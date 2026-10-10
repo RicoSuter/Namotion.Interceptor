@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.ComponentModel.DataAnnotations;
 using System.Linq;
 using System.Text.Json;
@@ -123,8 +124,8 @@ public static class SubjectAspNetCoreServiceCollection
             }
 
             // validate update value
-            var errors = new Dictionary<string, ValidationResult[]>();
-            var propertyValidatorsArray = propertyValidators.ToArray();
+            Dictionary<string, List<string?>>? errors = null;
+            var serviceValidators = propertyValidators as IPropertyValidator[] ?? propertyValidators.ToArray();
             foreach (var update in resolvedUpdates)
             {
                 var validationContext = new PropertyValidationContext<object?>(
@@ -132,32 +133,50 @@ public static class SubjectAspNetCoreServiceCollection
                     update.Value,
                     ChangeOrigin.Local);
 
-                var updateErrors = propertyValidatorsArray
-                    .SelectMany(v => v.Validate(validationContext))
-                    .ToArray();
+                // The subject's own context validators are the ones its setter enforces; validators
+                // registered in both places run once.
+                var contextValidators = update.Subject!.Context.GetServices<IPropertyValidator>();
 
-                if (updateErrors.Any())
+                List<string?>? updateErrors = null;
+                foreach (var validator in contextValidators)
                 {
+                    CollectValidationErrors(validator, validationContext, ref updateErrors);
+                }
+
+                foreach (var validator in serviceValidators)
+                {
+                    if (!ContainsReference(contextValidators, validator))
+                    {
+                        CollectValidationErrors(validator, validationContext, ref updateErrors);
+                    }
+                }
+
+                if (updateErrors is not null)
+                {
+                    errors ??= new Dictionary<string, List<string?>>();
                     errors.Add(update.Key, updateErrors);
                 }
             }
 
-            if (errors.Any())
+            if (errors is not null)
             {
-                return TypedResults.BadRequest(new ProblemDetails
-                {
-                    Detail = "Property updates have invalid values.",
-                    Extensions =
-                    {
-                        { "errors", errors.ToDictionary(e => e.Key, e => e.Value.Select(v => v.ErrorMessage)) }
-                    }
-                });
+                return CreateInvalidValuesResult(errors);
             }
 
             // write updates
             foreach (var update in resolvedUpdates)
             {
-                update.Property.SetValue?.Invoke(update.Subject!, update.Value);
+                try
+                {
+                    update.Property.SetValue?.Invoke(update.Subject!, update.Value);
+                }
+                catch (ValidationException exception)
+                {
+                    return CreateInvalidValuesResult(new Dictionary<string, List<string?>>
+                    {
+                        { update.Key, GetErrorMessages(exception) }
+                    });
+                }
             }
 
             return TypedResults.Ok();
@@ -169,6 +188,50 @@ public static class SubjectAspNetCoreServiceCollection
                 Detail = "Invalid property value."
             });
         }
+    }
+
+    private static void CollectValidationErrors(
+        IPropertyValidator validator,
+        in PropertyValidationContext<object?> validationContext,
+        ref List<string?>? errors)
+    {
+        foreach (var result in validator.Validate(in validationContext))
+        {
+            errors ??= [];
+            errors.Add(result.ErrorMessage);
+        }
+    }
+
+    private static bool ContainsReference(ImmutableArray<IPropertyValidator> validators, IPropertyValidator validator)
+    {
+        foreach (var candidate in validators)
+        {
+            if (ReferenceEquals(candidate, validator))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static List<string?> GetErrorMessages(ValidationException exception)
+    {
+        // The validation interceptor joins the messages of all failed validators with line breaks.
+        var messages = exception.Message.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return messages.Length > 0 ? [..messages] : [exception.Message];
+    }
+
+    private static BadRequest<ProblemDetails> CreateInvalidValuesResult(Dictionary<string, List<string?>> errors)
+    {
+        return TypedResults.BadRequest(new ProblemDetails
+        {
+            Detail = "Property updates have invalid values.",
+            Extensions =
+            {
+                { "errors", errors }
+            }
+        });
     }
 }
 

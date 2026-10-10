@@ -100,7 +100,7 @@ Content-Type: application/json
 The endpoint:
 1. Resolves JSON paths to properties (supports dot notation and array indexing)
 2. Validates that paths exist and properties are writable
-3. Runs registered `IPropertyValidator` validators
+3. Runs the `IPropertyValidator` validators (see [Validation Integration](#validation-integration))
 4. Applies all updates atomically
 
 #### Error Responses
@@ -189,7 +189,7 @@ Returns `(null, default)` if the path cannot be resolved.
 
 ## Validation Integration
 
-The POST endpoint automatically validates incoming updates using registered `IPropertyValidator` implementations.
+The POST endpoint validates each incoming update with the `IPropertyValidator` services of the updated subject's context and the `IPropertyValidator` services registered in the ASP.NET Core service collection. A validator instance registered in both runs once. Invalid values are rejected with a `400 Bad Request` listing the validation errors (see [Error Responses](#error-responses)), and no update is applied. A `ValidationException` thrown while writing a value, for example by a custom write interceptor, is returned in the same format for the update that failed.
 
 **Recommended approach** - use the context extension:
 ```csharp
