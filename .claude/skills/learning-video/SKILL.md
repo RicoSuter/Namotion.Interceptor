@@ -36,6 +36,7 @@ For a revision of an earlier stage (changed docs, new chapter), edit that stage'
 
 ## Rules for every stage
 
+- **Concepts, shown in samples.** An episode explains how the feature works and why, shown on the running sample, not a tour of the doc. Cover the most important scenarios and only the edge cases a typical user will hit; options, diagnostics, internals and rare cases stay in the docs, which the recap points to.
 - **Self-contained.** Assume the viewer has seen no other episode. Recap the coffee machine in one or two beats when the episode relies on it; other episodes are optional pointers only ("the tracking episode goes deeper").
 - **Do not say "Namotion".** Only the intro episode names the library aloud; elsewhere say "the library" or the feature name. Identifiers stay on screen and are read aloud only when the viewer needs to hear one.
 - **No invented API.** Every type, member and extension method shown or narrated exists in `src/`; the companion sample compiles it.
@@ -63,7 +64,7 @@ For a revision of an earlier stage (changed docs, new chapter), edit that stage'
 
 Copy `.claude/skills/learning-video/templates/outline.md` to the episode folder and fill it in.
 
-- Order by importance: hook, setup, core feature, the sample running live, advanced topics, recap. A viewer who stops halfway has learned the most useful half.
+- Order by importance: hook, setup, core feature, the sample running live, advanced topics, recap. A viewer who stops halfway has learned the most useful half. Most doc sections end up under "Left out" with "documented"; that is the expected outcome, not a gap.
 - Give every chapter a time budget; the total is the target length in `videos/README.md`. Hook and recap stay under 45 seconds each.
 - Per chapter: what the viewer learns, what is on screen, the sample code (files and regions to create), and the API members used with their source files.
 - Describe the companion sample (projects, ports, pages, simulator events, demos), the doc sections left out with a reason, and the doc mismatches. Set `Status: awaiting approval`.

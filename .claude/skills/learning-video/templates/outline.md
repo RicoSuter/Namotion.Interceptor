@@ -65,7 +65,7 @@ Ranked by importance. Budgets total the target length.
 
 | Doc section | Reason |
 |---|---|
-| <section> | <too advanced for this length, covered by another episode, no visual story> |
+| <section> | <documented: detail or edge case beyond the concepts, covered by another episode, no visual story> |
 
 ## Doc mismatches
 
