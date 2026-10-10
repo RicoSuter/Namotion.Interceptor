@@ -134,6 +134,14 @@ public class MqttSubjectServer : SubjectConnectorBase, IFaultInjectable, IAsyncD
     /// <inheritdoc />
     protected override async Task RunAsync(CancellationToken stoppingToken)
     {
+        // Thrown before the first await, so StartAsync itself fails instead of running a broker that
+        // can resolve no topic and silently publishes nothing.
+        if (_subject.TryGetRegisteredSubject() is null)
+        {
+            throw new InvalidOperationException(
+                "Cannot start MQTT server: the subject is not registered. Add WithRegistry() to the subject's context.");
+        }
+
         var optionsBuilder = new MqttServerOptionsBuilder()
             .WithDefaultEndpoint()
             .WithDefaultEndpointPort(_configuration.BrokerPort)

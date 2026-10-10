@@ -104,6 +104,21 @@ internal sealed class MqttSubjectClientSource : SubjectSourceBase, IFaultInjecta
     public override int WriteBatchSize => 0; // No server-imposed limit for MQTT
 
     /// <inheritdoc />
+    /// <exception cref="InvalidOperationException">The subject is not registered.</exception>
+    public override Task StartAsync(CancellationToken cancellationToken)
+    {
+        // Checked here because StartListeningAsync failures are retried forever, so a source that can
+        // resolve no topic would otherwise run silently subscribed to nothing.
+        if (_subject.TryGetRegisteredSubject() is null)
+        {
+            throw new InvalidOperationException(
+                "Cannot start MQTT client: the subject is not registered. Add WithRegistry() to the subject's context.");
+        }
+
+        return base.StartAsync(cancellationToken);
+    }
+
+    /// <inheritdoc />
     protected override async Task<IAsyncDisposable?> StartListeningAsync(SubjectPropertyWriter propertyWriter, CancellationToken cancellationToken)
     {
         _propertyWriter = propertyWriter;
