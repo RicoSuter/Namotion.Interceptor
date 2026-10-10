@@ -142,18 +142,14 @@ public class MqttSubjectServer : SubjectConnectorBase, IFaultInjectable, IAsyncD
                 "Cannot start MQTT server: the subject is not registered. Add WithRegistry() to the subject's context.");
         }
 
-        var optionsBuilder = new MqttServerOptionsBuilder()
+        var (boundAddress, boundV6Address) = _configuration.GetBoundAddresses();
+        var options = new MqttServerOptionsBuilder()
             .WithDefaultEndpoint()
             .WithDefaultEndpointPort(_configuration.BrokerPort)
-            .WithMaxPendingMessagesPerClient(_configuration.MaxPendingMessagesPerClient);
-
-        if (!string.IsNullOrEmpty(_configuration.BrokerHost))
-        {
-            var boundAddress = System.Net.IPAddress.Parse(_configuration.BrokerHost);
-            optionsBuilder.WithDefaultEndpointBoundIPAddress(boundAddress);
-        }
-
-        var options = optionsBuilder.Build();
+            .WithDefaultEndpointBoundIPAddress(boundAddress)
+            .WithDefaultEndpointBoundIPV6Address(boundV6Address)
+            .WithMaxPendingMessagesPerClient(_configuration.MaxPendingMessagesPerClient)
+            .Build();
         var server = new MqttServerFactory().CreateMqttServer(options);
         var lifecycleInterceptor = _context.TryGetLifecycleInterceptor();
         var shutdownCts = new CancellationTokenSource();

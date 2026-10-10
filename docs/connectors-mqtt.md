@@ -146,7 +146,7 @@ builder.Services.AddMqttSubjectServer(
     subjectSelector: sp => sp.GetRequiredService<Device>(),
     configurationProvider: sp => new MqttServerConfiguration
     {
-        BrokerHost = "127.0.0.1", // Optional: bind to specific interface (default: all interfaces)
+        BrokerHost = "127.0.0.1", // Optional: "localhost" or an IP address to bind to (default: all interfaces)
         BrokerPort = 1883,
         Mapper = new MqttPathProviderMapper(new AttributeBasedPathProvider("mqtt", '/')),
 
