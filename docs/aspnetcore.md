@@ -101,7 +101,9 @@ The endpoint:
 1. Resolves JSON paths to properties (see [JSON Paths](#json-paths))
 2. Validates that paths exist and properties are writable
 3. Runs the `IPropertyValidator` validators (see [Validation Integration](#validation-integration))
-4. Applies all updates atomically
+4. Applies the updates one after another
+
+The updates are not applied atomically. Steps 1 to 3 check all updates before any is written, so a request rejected there changes nothing. A write that still fails, for example because a setter throws, leaves the updates applied before it in place.
 
 #### JSON Paths
 
