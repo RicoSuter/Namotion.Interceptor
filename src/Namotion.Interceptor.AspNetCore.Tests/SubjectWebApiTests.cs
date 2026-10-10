@@ -65,6 +65,48 @@ public class SubjectWebApiTests
         Assert.Equal("boiler.unknown", problem?["unknownPaths"]?[0]?.GetValue<string>());
     }
 
+    [Fact]
+    public async Task WhenPostingDictionaryKeyPath_ThenDictionaryEntryIsUpdated()
+    {
+        // Arrange
+        var machine = CreateMachine();
+        machine.Recipes = new Dictionary<string, Recipe>
+        {
+            ["Espresso"] = new Recipe { WaterAmount = 30 }
+        };
+        await using var server = await SubjectWebApiTestServer<Machine>.StartAsync(machine);
+
+        // Act
+        var response = await server.Client.PostAsJsonAsync("api/subject", new Dictionary<string, object>
+        {
+            ["recipes[Espresso].waterAmount"] = 40
+        });
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(40, machine.Recipes["Espresso"].WaterAmount);
+    }
+
+    [Fact]
+    public async Task WhenPostingUnparsableCollectionIndex_ThenReturnsBadRequestWithUnknownPaths()
+    {
+        // Arrange
+        var machine = CreateMachine();
+        machine.Queue = [new Recipe()];
+        await using var server = await SubjectWebApiTestServer<Machine>.StartAsync(machine);
+
+        // Act
+        var response = await server.Client.PostAsJsonAsync("api/subject", new Dictionary<string, object>
+        {
+            ["queue[first].waterAmount"] = 40
+        });
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<JsonObject>();
+        Assert.Equal("queue[first].waterAmount", problem?["unknownPaths"]?[0]?.GetValue<string>());
+    }
+
     private static Machine CreateMachine(Func<IInterceptorSubjectContext, IInterceptorSubjectContext>? configure = null)
     {
         var context = InterceptorSubjectContext

@@ -11,10 +11,16 @@ public partial class Machine
 
     public partial IReadOnlyDictionary<string, Recipe> Recipes { get; set; }
 
+    public partial Dictionary<int, Recipe> Slots { get; set; }
+
+    public partial Recipe[] Queue { get; set; }
+
     public Machine()
     {
         Name = "Machine";
         Boiler = new Boiler();
         Recipes = new Dictionary<string, Recipe>();
+        Slots = [];
+        Queue = [];
     }
 }

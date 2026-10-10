@@ -98,10 +98,23 @@ Content-Type: application/json
 ```
 
 The endpoint:
-1. Resolves JSON paths to properties (supports dot notation and array indexing)
+1. Resolves JSON paths to properties (see [JSON Paths](#json-paths))
 2. Validates that paths exist and properties are writable
 3. Runs the `IPropertyValidator` validators (see [Validation Integration](#validation-integration))
 4. Applies all updates atomically
+
+#### JSON Paths
+
+A path names properties in camelCase, separated by dots. A bracketed segment addresses an item of a collection or dictionary property, the same way the GET response nests them:
+
+| Path | Addresses |
+|------|-----------|
+| `name` | A property of the root subject |
+| `engine.power` | A property of a child subject |
+| `tires[0].pressure` | A property of the collection item at the zero-based position `0` |
+| `recipes[Espresso].waterAmount` | A property of the dictionary entry with the key `Espresso` |
+
+A dictionary key is written as its invariant text without quotes, for example `slots[42]` for an integer key. Keys containing `.`, `[` or `]` cannot be addressed. A position or key that does not address an item is reported as an unknown path.
 
 #### Error Responses
 
@@ -177,7 +190,7 @@ Requires `WithRegistry()` for dynamic properties to be included.
 
 #### FindPropertyFromJsonPath
 
-Resolves a JSON path to a property:
+Resolves a JSON path (see [JSON Paths](#json-paths)) to a property:
 
 ```csharp
 var (subject, property) = rootSubject.FindPropertyFromJsonPath("tires[0].pressure");
