@@ -2,6 +2,7 @@ using System;
 using System.Buffers;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -744,7 +745,7 @@ internal sealed class MqttSubjectClientSource : SubjectSourceBase, IFaultInjecta
             // Static delegate and value-tuple state keep the message hot path allocation-free. The
             // lease lock is not held while SetValueFromSource invokes interceptors or user code.
             propertyWriter.Write(
-                (propertyReference, value, source: this, client, transportOwnership, sourceTimestamp, receivedTimestamp),
+                (propertyReference, value, source: this, client, transportOwnership, sourceTimestamp, receivedTimestamp, topic),
                 static state =>
                 {
                     if (!state.transportOwnership.TryAcquireCommit())
@@ -762,6 +763,11 @@ internal sealed class MqttSubjectClientSource : SubjectSourceBase, IFaultInjecta
                                 state.receivedTimestamp,
                                 state.value);
                         }
+                    }
+                    catch (ValidationException exception)
+                    {
+                        state.source._logger.LogWarning(
+                            "Rejected value for topic {Topic}: {Reason}", state.topic, exception.Message.Trim());
                     }
                     finally
                     {

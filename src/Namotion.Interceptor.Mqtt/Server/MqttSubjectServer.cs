@@ -2,6 +2,7 @@ using System;
 using System.Buffers;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -719,43 +720,49 @@ public class MqttSubjectServer : SubjectConnectorBase, IFaultInjectable, IAsyncD
             // This ensures consistent ordering of all values through the server.
             args.ProcessPublish = false;
 
+            object? value;
             try
             {
                 var payload = args.ApplicationMessage.Payload;
-                var value = _configuration.ValueConverter.Deserialize(payload, registeredProperty.Type);
-
-                var receivedTimestamp = DateTimeOffset.UtcNow;
-                var sourceTimestamp = MqttHelper.ExtractSourceTimestamp(
-                    args.ApplicationMessage.UserProperties,
-                    _configuration.SourceTimestampPropertyName,
-                    _configuration.SourceTimestampDeserializer) ?? receivedTimestamp;
-
-                if (shutdownToken.IsCancellationRequested ||
-                    args.CancellationToken.IsCancellationRequested ||
-                    !publishLease.TryAcquireCommit())
-                {
-                    return;
-                }
-
-                try
-                {
-                    if (ReferenceEquals(_mqttServer, server))
-                    {
-                        propertyReference.SetValueFromSource(
-                            _mqttClientSource,
-                            sourceTimestamp,
-                            receivedTimestamp,
-                            value);
-                    }
-                }
-                finally
-                {
-                    publishLease.ReleaseCommit();
-                }
+                value = _configuration.ValueConverter.Deserialize(payload, registeredProperty.Type);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Failed to deserialize MQTT payload for topic {Topic}.", topic);
+                return;
+            }
+
+            var receivedTimestamp = DateTimeOffset.UtcNow;
+            var sourceTimestamp = MqttHelper.ExtractSourceTimestamp(
+                args.ApplicationMessage.UserProperties,
+                _configuration.SourceTimestampPropertyName,
+                _configuration.SourceTimestampDeserializer) ?? receivedTimestamp;
+
+            if (shutdownToken.IsCancellationRequested ||
+                args.CancellationToken.IsCancellationRequested ||
+                !publishLease.TryAcquireCommit())
+            {
+                return;
+            }
+
+            try
+            {
+                if (ReferenceEquals(_mqttServer, server))
+                {
+                    propertyReference.SetValueFromSource(
+                        _mqttClientSource,
+                        sourceTimestamp,
+                        receivedTimestamp,
+                        value);
+                }
+            }
+            catch (ValidationException ex)
+            {
+                _logger.LogWarning("Rejected value for topic {Topic}: {Reason}", topic, ex.Message.Trim());
+            }
+            finally
+            {
+                publishLease.ReleaseCommit();
             }
         }
         catch (Exception ex)
