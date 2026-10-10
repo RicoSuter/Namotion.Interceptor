@@ -809,6 +809,161 @@ namespace Repro
         Assert.Contains("public Machine(IInterceptorSubjectContext context) : this()", generated.SingleSource());
     }
 
+    [Theory]
+    [InlineData("public Machine() { }", "public Machine(int speed) { }")]
+    [InlineData("public Machine(int speed) { }", "public Machine() { }")]
+    [InlineData("public Machine(int speed) { }", "public Machine(string name) { }\n        private Machine() { }")]
+    [InlineData("public Machine(int speed) { }", "protected Machine() { }")]
+    public void WhenAnyDeclaredConstructorIsParameterless_ThenOnlyTheContextConstructorIsGenerated(
+        string firstConstructor,
+        string secondConstructor)
+    {
+        // Arrange: the generated constructor chains with ': this()' from inside the class, so a
+        // parameterless constructor of any accessibility and at any position can be its target.
+        var source = $@"
+using Namotion.Interceptor.Attributes;
+namespace Repro
+{{
+    [InterceptorSubject]
+    public partial class Machine
+    {{
+        public partial string Name {{ get; set; }}
+
+        {firstConstructor}
+        {secondConstructor}
+    }}
+}}";
+
+        // Act
+        var generated = GeneratorTestHost.RunExpectingNoWarnings(source);
+
+        // Assert
+        Assert.DoesNotContain("public Machine()", generated.SingleSource());
+        Assert.Contains("public Machine(IInterceptorSubjectContext context) : this()", generated.SingleSource());
+    }
+
+    [Fact]
+    public void WhenTheParameterlessConstructorIsInAnotherPartialDeclaration_ThenTheContextConstructorIsGenerated()
+    {
+        // Arrange
+        const string source = @"
+using Namotion.Interceptor.Attributes;
+namespace Repro
+{
+    [InterceptorSubject]
+    public partial class Machine
+    {
+        public partial string Name { get; set; }
+
+        public Machine(int speed) { }
+    }
+
+    public partial class Machine
+    {
+        public Machine() { }
+    }
+}";
+
+        // Act
+        var generated = GeneratorTestHost.RunExpectingNoWarnings(source);
+
+        // Assert
+        Assert.DoesNotContain("public Machine()", generated.SingleSource());
+        Assert.Contains("public Machine(IInterceptorSubjectContext context) : this()", generated.SingleSource());
+    }
+
+    [Theory]
+    [InlineData("public Machine(int speed) { }")]
+    [InlineData("public Machine(int speed) { }\n        public Machine(string name) { }")]
+    public void WhenNoDeclaredConstructorIsParameterless_ThenNoConstructorIsGenerated(string constructorDeclarations)
+    {
+        // Arrange
+        var source = $@"
+using Namotion.Interceptor.Attributes;
+namespace Repro
+{{
+    [InterceptorSubject]
+    public partial class Machine
+    {{
+        public partial string Name {{ get; set; }}
+
+        {constructorDeclarations}
+    }}
+}}";
+
+        // Act
+        var generated = GeneratorTestHost.RunExpectingNoWarnings(source);
+
+        // Assert
+        Assert.DoesNotContain("public Machine(", generated.SingleSource());
+        Assert.Empty(generated.GeneratorDiagnostics);
+    }
+
+    [Theory]
+    [InlineData("(int speed)", "public int Speed { get; } = speed;", false)]
+    [InlineData("()", "", true)]
+    public void WhenTheSubjectHasAPrimaryConstructor_ThenTheContextConstructorDependsOnItsParameters(
+        string primaryConstructorParameters,
+        string memberDeclaration,
+        bool expectsContextConstructor)
+    {
+        // Arrange: a primary constructor is a declared instance constructor, so the generator must
+        // not add a parameterless one that bypasses it.
+        var source = $@"
+using Namotion.Interceptor.Attributes;
+namespace Repro
+{{
+    [InterceptorSubject]
+    public partial class Machine{primaryConstructorParameters}
+    {{
+        public partial string Name {{ get; set; }}
+
+        {memberDeclaration}
+    }}
+}}";
+
+        // Act
+        var generated = GeneratorTestHost.RunExpectingNoWarnings(source);
+
+        // Assert
+        Assert.DoesNotContain("public Machine()", generated.SingleSource());
+        Assert.Equal(
+            expectsContextConstructor,
+            generated.SingleSource().Contains("public Machine(IInterceptorSubjectContext context) : this()"));
+    }
+
+    [Theory]
+    [InlineData("public Machine() { }", "public Machine(IInterceptorSubjectContext context) : this() { }")]
+    [InlineData("public Machine(IInterceptorSubjectContext context) : this() { }", "public Machine() { }")]
+    [InlineData("public Machine(IInterceptorSubjectContext? context) : this() { }", "public Machine() { }")]
+    public void WhenTheContextConstructorIsDeclared_ThenItIsNotGeneratedAgain(
+        string firstConstructor,
+        string secondConstructor)
+    {
+        // Arrange
+        var source = $@"
+#nullable enable
+using Namotion.Interceptor;
+using Namotion.Interceptor.Attributes;
+namespace Repro
+{{
+    [InterceptorSubject]
+    public partial class Machine
+    {{
+        public partial string Name {{ get; set; }}
+
+        {firstConstructor}
+        {secondConstructor}
+    }}
+}}";
+
+        // Act
+        var generated = GeneratorTestHost.RunExpectingNoWarnings(source);
+
+        // Assert
+        Assert.DoesNotContain("public Machine(", generated.SingleSource());
+    }
+
     [Fact]
     public void WhenChainedConstructorSetsRequiredMembers_ThenGeneratedContextConstructorRepeatsTheAttribute()
     {

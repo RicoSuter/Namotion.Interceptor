@@ -10,7 +10,7 @@ internal sealed record SubjectMetadata(
     string FullTypeName,
     ContainingType[] ContainingTypes,
     bool NeedsGeneratedParameterlessConstructor,
-    bool HasOrWillHaveParameterlessConstructor,
+    bool NeedsGeneratedContextConstructor,
     bool ParameterlessConstructorSetsRequiredMembers,
     SubjectBaseClass BaseClass,
     IReadOnlyList<PropertyMetadata> Properties,

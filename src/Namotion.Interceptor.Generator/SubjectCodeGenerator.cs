@@ -337,7 +337,7 @@ internal static class SubjectCodeGenerator
             builder.AppendLine();
         }
 
-        if (metadata.HasOrWillHaveParameterlessConstructor)
+        if (metadata.NeedsGeneratedContextConstructor)
         {
             EmitSetsRequiredMembersAttribute(builder, metadata);
             builder.AppendLine($"        public {metadata.ClassName}(IInterceptorSubjectContext context) : this()");
