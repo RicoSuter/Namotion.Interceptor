@@ -142,6 +142,7 @@
     <Project Path="Namotion.Interceptor.Validation.Tests/Namotion.Interceptor.Validation.Tests.csproj" />
     <Project Path="Namotion.Interceptor.WebSocket.Tests/Namotion.Interceptor.WebSocket.Tests.csproj" />
     <Project Path="Namotion.Interceptor.ConnectorTester.Tests/Namotion.Interceptor.ConnectorTester.Tests.csproj" />
+    <Project Path="Namotion.Interceptor.AspNetCore.Tests/Namotion.Interceptor.AspNetCore.Tests.csproj" />
   </Folder>
   <Folder Name="/Videos/">
     <Project Path="../videos/domain/Coffee/Coffee.csproj" />
