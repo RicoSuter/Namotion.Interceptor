@@ -55,7 +55,7 @@ public static class SubjectAspNetCoreServiceCollection
                     var subject = subjectSelector(context.RequestServices);
                     return UpdatePropertyValues(subject, updates, propertyValidators);
                 })
-            .Produces<OkResult>()
+            .Produces(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .WithTags(typeof(TSubject).Name);
 

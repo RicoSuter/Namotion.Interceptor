@@ -271,7 +271,7 @@ app.Run();
 **OpenAPI behavior:**
 - All endpoints are tagged with `typeof(TSubject).Name` (e.g., "Car")
 - The GET endpoint declares `.Produces<TSubject>()` so Swagger displays the subject's schema
-- The POST endpoint documents `Dictionary<string, JsonElement>` as input and `ProblemDetails` for errors
+- The POST endpoint documents `Dictionary<string, JsonElement>` as input, an empty `200` response on success and `ProblemDetails` for errors
 
 ## Complete Example
 
