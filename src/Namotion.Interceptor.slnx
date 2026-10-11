@@ -147,6 +147,9 @@
   <Folder Name="/Videos/">
     <Project Path="../videos/domain/Coffee/Coffee.csproj" />
     <Project Path="../videos/domain/Coffee.Tests/Coffee.Tests.csproj" />
+    <Project Path="../videos/episodes/00-intro/sample/Basics/Basics.Sample.csproj" />
+    <Project Path="../videos/episodes/00-intro/sample/Dashboard/Dashboard.Sample.csproj" />
+    <Project Path="../videos/episodes/00-intro/sample/Machine/Machine.Sample.csproj" />
     <Project Path="../videos/episodes/smoke/sample/Smoke.Sample.csproj" />
   </Folder>
   <Project Path="Namotion.Interceptor.Dynamic/Namotion.Interceptor.Dynamic.csproj" />

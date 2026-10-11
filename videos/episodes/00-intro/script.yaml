@@ -194,7 +194,7 @@ chapters:
         terminal: tracking
       - id: tracking-ui
         narration: For a user interface, this is the hard part solved. The status label refreshes on its own, and nobody raises an event for it.
-        visual: A small status label card reading "Heating 91 °C" sits beside the flow and flips to "Ready" as the Status node pulses once more.
+        visual: A small status label card reading "Heating 92 °C" sits beside the flow and flips to "Ready" as the Status node pulses once more.
         components: [FlowDiagram, Card]
       - id: tracking-dependencies
         narration: Every time a derived property is evaluated, the library records what it read, so these dependencies are always current.
@@ -259,7 +259,7 @@ chapters:
         components: [CodeCard, Camera]
         code: {file: sample/Basics/Program.cs, region: RegisterInterceptor}
       - id: hood-output
-        narration: The log shows every write, even derived values that tracking recalculates, because they pass through the same chain.
+        narration: The log shows every change, even derived values that tracking recalculates, because they pass through the same chain.
         visual: A terminal streams the logging output; a pill "derived values too" springs in next to a recalculated Status line, and the camera eases toward it.
         components: [Terminal, Camera, Card]
         terminal: interceptor
@@ -345,7 +345,7 @@ chapters:
         components: [CodeCard, FlowDiagram, Camera]
         code: {file: sample/Dashboard/Program.cs, region: WebApis}
       - id: web-graphql
-        narration: Three more lines add a GraphQL query and a subscription on the same machine.
+        narration: A few more lines add a GraphQL query and a subscription on the same machine.
         visual: Focus moves to the GraphQL lines while a GraphQL node grows next to Swagger UI.
         components: [CodeCard, FlowDiagram]
         code: {file: sample/Dashboard/Program.cs, region: WebApis}
@@ -355,7 +355,7 @@ chapters:
         components: [CodeCard, FlowDiagram, Card]
         code: {file: sample/Dashboard/Program.cs, region: DashboardHost}
       - id: web-live
-        narration: Here is the running dashboard, while the machine still warms up from cold. Swagger UI is on the left.
+        narration: Here is the running dashboard, while the machine is still warming up. Swagger UI is on the left.
         hold: 0.6
         visual: The flow fades; two browser windows spring in with the split recording; the camera rests on the left window with the endpoint list.
         components: [BrowserFrame, Camera]
