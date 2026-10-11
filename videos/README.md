@@ -8,7 +8,7 @@ Each episode covers the docs of one row and lives in `episodes/<folder>/`. Statu
 
 | # | Folder | Docs | Status |
 |---|---|---|---|
-| 00 | `00-intro` | `README.md`, `docs/interceptor.md`, `docs/generator.md` | open |
+| 00 | `00-intro` | `README.md`, `docs/interceptor.md`, `docs/generator.md` | in progress |
 | 01 | `01-tracking` | `docs/tracking.md`, `docs/tracking-transactions.md` | open |
 | 02 | `02-subject-design` | `docs/subject-guidelines.md` (mainly the rules and contracts every subject must follow, modeling recommendations second; validation, registry attributes and hosted subjects only briefly, with a pointer to their episodes) | open |
 | 03 | `03-validation` | `docs/validation.md` | open |
