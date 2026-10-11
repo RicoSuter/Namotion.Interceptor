@@ -4,7 +4,7 @@ Status: awaiting approval
 
 - Episode: `<nn>-<name>`
 - Sources: `docs/<doc>.md`
-- Target length: 10 min
+- Target length: 10 to 15 min, as long as the story needs
 - Viewer: a .NET developer who knows C# and has not used the library before.
 
 ## Promise

@@ -82,7 +82,7 @@ Kokoro's own speed keeps the prosody natural, but Kokoro rounds every sound to w
 
 ## Length
 
-Episodes run 10 to 12 minutes, 10 by default. With the default voice a minute of finished video holds about 165 words, the pauses between beats included (1608 words in 9.9 minutes and 1881 words in 10.9 minutes on two trial episodes), so budget about 1650 words for 10 minutes. `npm run validate` prints the words and seconds per chapter: estimated from the script's voice and tempo (`speechRates` in `tools/estimate.ts`), or measured from `timing.json` once `npm run tts` has run.
+Episodes run 10 to 15 minutes: take the time the story needs to explain the concepts well, but add no filler. With the default voice a minute of finished video holds about 165 words, the pauses between beats included (1608 words in 9.9 minutes and 1881 words in 10.9 minutes on two trial episodes), so budget about 1650 words for 10 minutes. `npm run validate` prints the words and seconds per chapter: estimated from the script's voice and tempo (`speechRates` in `tools/estimate.ts`), or measured from `timing.json` once `npm run tts` has run.
 
 ## Output and checks
 
