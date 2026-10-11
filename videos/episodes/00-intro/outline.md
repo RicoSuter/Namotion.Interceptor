@@ -19,16 +19,18 @@ Ranked by importance. Concepts on the running sample; details stay in the docs.
 
 | # | Chapter | Budget | The viewer learns |
 |---|---|---|---|
-| 1 | Hook | 0:35 | a write in Swagger UI heats a coffee machine over MQTT and streams back through GraphQL |
-| 2 | The libraries | 1:30 | the packages, how they build on each other, and the main feature of each; you take only what you need |
-| 3 | A subject | 1:10 | install, `[InterceptorSubject]`, partial properties, derived properties, the coffee machine as an object graph |
-| 4 | The context | 0:50 | the context drives every subject; children inherit it; attach and detach |
-| 5 | What the generator writes | 1:05 | every partial property becomes a getter and setter that route through the context; no reflection on property access |
-| 6 | Tracking | 1:40 | one stream of changes for the whole graph; derived values recalculate on their own |
-| 7 | Interceptors | 1:00 | the pipeline every feature plugs into; a write interceptor of your own |
-| 8 | The full stack | 3:05 | hosting in DI, an MQTT server and client, REST with Swagger UI, a GraphQL subscription, validation |
-| 9 | Recap | 0:30 | what they can do now, pointers to the episodes |
-| | **Total** | **11:25** | |
+| 1 | Hook | 0:35 | the problem (glue code) and the result: a write in Swagger UI heats a coffee machine over MQTT and streams back through GraphQL |
+| 2 | The packages | 1:00 | the packages, how they depend on each other, the main feature of each |
+| 3 | A subject | 1:05 | install, `[InterceptorSubject]`, partial properties, derived properties, the machine as a graph |
+| 4 | The context | 0:50 | why a context exists, one call per feature, inheritance, attach and detach, the collection rule |
+| 5 | Tracking | 1:20 | one stream of changes, derived values recalculate on their own, what that solves for a UI |
+| 6 | Under the hood | 1:40 | what the generator writes, the interceptor chain, equality check and validation as interceptors, the read chain, your own interceptor |
+| 7 | Sharing over MQTT | 1:30 | two apps, hosting in DI, MQTT server and client source, the same class with a different context, local-first writes |
+| 8 | Swagger UI and GraphQL | 2:00 | REST with Swagger UI, a GraphQL subscription, validation in both apps, the live demo |
+| 9 | Recap | 0:35 | what they can do now, the next episodes |
+| | **Total** | **10:35** | |
+
+Revised after the script review (story, wording and correctness reviews): generator and interceptors merged into "Under the hood" after Tracking, the full stack split into two chapters, detail beats (Dynamic, method interception, ordering attributes, change origin, queue and per-property subscriptions, transactions, retry queue) left to their episodes. The chapter sections below keep the original planning notes; `script.yaml` is the current storyboard.
 
 ### 1. Hook (0:35)
 
@@ -99,15 +101,15 @@ Ranked by importance. Concepts on the running sample; details stay in the docs.
 ## Companion sample
 
 - Projects:
-  - `sample/Basics/Basics.Sample.csproj` (console): creates the machine, subscribes, registers the logging interceptor, runs the simulator deterministically in steps (no clock) and prints the interesting changes. Arguments select the capture: `tracking`, `interceptor`, `lifecycle`.
+  - `sample/Basics/Basics.Sample.csproj` (console): creates the machine, subscribes, registers the logging interceptor, runs the simulator deterministically in steps (no clock) and prints the interesting changes. Arguments select the capture: `tracking`, `interceptor`.
   - `sample/Machine/Machine.Sample.csproj` (ASP.NET Core): machine, simulator, MQTT server, `/status`.
-  - `sample/Dashboard/Dashboard.Sample.csproj` (ASP.NET Core): mirrored machine via MQTT client source, `MapSubjectWebApis` at `api/machine`, NSwag Swagger UI, HotChocolate GraphQL with in-memory subscriptions.
+  - `sample/Dashboard/Dashboard.Sample.csproj` (ASP.NET Core): mirrored machine via MQTT client source, context with registry and data annotation validation (so the API rejects 120 with a 400), `MapSubjectWebApis` at `api/machine`, NSwag Swagger UI, HotChocolate GraphQL with in-memory subscriptions.
 - Topics: `MqttPathProviderMapper(new DefaultPathProvider('/'))` on both sides, so the shared domain needs no `[Path]` attributes (topics like `Boiler/TargetTemperature`).
 - Ports: machine 5300, dashboard 5301, MQTT broker 5302.
 - Pages: Swagger UI `/swagger` and the GraphQL IDE (Nitro) `/graphql/` of the dashboard, both served locally. No custom page needed.
 - Simulator: default (heats from 20 °C to 93 °C at 4 °C/s); the demo raises the target to 95.
-- Demos: `full-stack` is one split recording of the dashboard's two pages: Swagger UI left, the GraphQL IDE right with `subscription { root { status boiler { temperature targetTemperature } } }` running. `prepare` waits until the machine is ready at 93 °C. Marks: `subscribed`, `execute-95`, `ready-95`, `execute-120`, `rejected`.
-- Terminal captures: `install` (`dotnet add package` of the three packages in a scratch project), `tracking`, `interceptor`, `lifecycle` (the Basics sample with an argument).
+- Demos: `full-stack` is one split recording of the dashboard's two pages: Swagger UI left, the GraphQL IDE right with `subscription { root { status boiler { temperature targetTemperature } } }` running. `prepare` starts recording right after the apps start, so the machine is still cold; the target is raised to 95 mid-climb (around 50 to 60 °C) so the subscription visibly climbs to Ready. Marks: `subscribed`, `execute-95`, `ready-95`, `execute-120`, `rejected`.
+- Terminal captures: `install` (`dotnet add package` of the three packages in a scratch project), `tracking`, `interceptor` (the Basics sample with an argument).
 
 ## Coffee machine recap
 

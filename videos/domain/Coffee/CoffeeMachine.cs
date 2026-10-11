@@ -16,6 +16,7 @@ public partial class CoffeeMachine
 
     public partial int CupsBrewed { get; internal set; }
 
+    #region Children
     public partial Boiler Boiler { get; set; }
 
     public partial Pump Pump { get; set; }
@@ -25,6 +26,7 @@ public partial class CoffeeMachine
     public partial BeanHopper BeanHopper { get; set; }
 
     public partial IReadOnlyDictionary<string, Recipe> Recipes { get; set; }
+    #endregion
 
     #region Derived
     [Derived]
