@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {cutAfterMatch, runTerminalCapture, stripAnsi} from './terminal';
+import {cutAfterMatch, excludeLines, runTerminalCapture, stripAnsi} from './terminal';
 
 describe('stripAnsi', () => {
   it('WhenTextHasColorCodes_ThenTheyAreRemoved', () => {
@@ -20,6 +20,45 @@ describe('runTerminalCapture', () => {
     expect(text).toBe('$ node -e console.log("hello")\nhello\n');
   });
 
+  it('WhenFurtherCommandsFollow_ThenEachGetsItsOwnPromptLine', async () => {
+    // Act
+    const text = await runTerminalCapture({
+      name: 'steps',
+      command: 'node',
+      args: ['-e', 'console.log("one")'],
+      then: [{command: 'node', args: ['-e', 'console.log("two")']}],
+    }, process.cwd());
+
+    // Assert
+    expect(text).toBe('$ node -e console.log("one")\none\n$ node -e console.log("two")\ntwo\n');
+  });
+
+  it('WhenScratchIsSet_ThenCommandsRunInAnEmptyDirectoryAfterTheUncapturedSetup', async () => {
+    // Act
+    const text = await runTerminalCapture({
+      name: 'scratch',
+      command: 'node',
+      args: ['-e', 'console.log(require("fs").readdirSync(".").join(","))'],
+      scratch: [{command: 'node', args: ['-e', 'require("fs").writeFileSync("setup.txt", ""); console.log("hidden")']}],
+    }, process.cwd());
+
+    // Assert
+    expect(text).toBe('$ node -e console.log(require("fs").readdirSync(".").join(","))\nsetup.txt\n');
+  });
+
+  it('WhenEnvIsSet_ThenCommandsSeeTheVariables', async () => {
+    // Act
+    const text = await runTerminalCapture({
+      name: 'env',
+      command: 'node',
+      args: ['-e', 'console.log(process.env.CAPTURE_SETTING)'],
+      env: {CAPTURE_SETTING: 'quiet'},
+    }, process.cwd());
+
+    // Assert
+    expect(text).toBe('$ node -e console.log(process.env.CAPTURE_SETTING)\nquiet\n');
+  });
+
   it('WhenUntilMatches_ThenLongRunningProcessIsStopped', async () => {
     // Arrange
     const script = 'console.log("Now listening on: http://localhost:5000"); setInterval(() => {}, 1000)';
@@ -29,6 +68,29 @@ describe('runTerminalCapture', () => {
 
     // Assert
     expect(text).toContain('Now listening on: http://localhost:5000');
+  });
+});
+
+describe('excludeLines', () => {
+  it('WhenLinesMatch_ThenOnlyThoseAreDropped', () => {
+    // Act
+    const text = excludeLines('notice: /home/user/bundle.pem\nadded package\nnotice: other\ndone\n', /^notice:/);
+
+    // Assert
+    expect(text).toBe('added package\ndone\n');
+  });
+
+  it('WhenExcludeIsSet_ThenTheTranscriptKeepsPromptsAndOtherLines', async () => {
+    // Act
+    const text = await runTerminalCapture({
+      name: 'exclude',
+      command: 'node',
+      args: ['-e', 'console.log("noise"); console.log("kept")'],
+      exclude: '^noise$',
+    }, process.cwd());
+
+    // Assert
+    expect(text).toBe('$ node -e console.log("noise"); console.log("kept")\nkept\n');
   });
 });
 

@@ -21,11 +21,26 @@ export type Demo = (page: Page, context: DemoContext) => Promise<void>;
  */
 export type DemoPreparation = (context: AppUrls) => Promise<void>;
 
-export interface TerminalCapture {
-  name: string;
+export interface TerminalCommand {
   command: string;
   args: string[];
-  /** Stop the process once its output matches this regular expression. */
+}
+
+export interface TerminalCapture extends TerminalCommand {
+  name: string;
+  /** Further commands, each captured after its own prompt line once the previous one succeeded. */
+  then?: TerminalCommand[];
+  /**
+   * Runs the commands in an empty directory named after the capture in the temporary directory instead of the
+   * episode directory, after these setup commands, whose output is not captured. For example `dotnet new console`
+   * for a scratch project. The fixed name keeps paths in the output short and the same in every capture.
+   */
+  scratch?: TerminalCommand[];
+  /** Drops output lines that match this regular expression from the transcript, such as notices that show local paths. */
+  exclude?: string;
+  /** Environment variables for the commands, for example a setting that silences output the episode does not need. */
+  env?: Record<string, string>;
+  /** Stop a process once its output matches this regular expression. */
   until?: string;
   timeoutSeconds?: number;
   /** Runs while the apps are up, for example a client that connects to one of them. Otherwise it runs before they start. */

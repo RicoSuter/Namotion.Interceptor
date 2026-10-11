@@ -4,7 +4,7 @@ import {pathToFileURL} from 'node:url';
 import {loadCaptureConfig, validateEpisode} from '../episode';
 import {probeVideoDuration} from '../ffmpeg';
 import {episodeArgument, episodePaths} from '../paths';
-import {startApp, type RunningApp} from './app';
+import {buildApps, startApp, type RunningApp} from './app';
 import {appUrls, resolveApps, type Demo, type DemoPreparation, type TerminalCapture} from './config';
 import {recordDemo} from './record';
 import {runTerminalCapture} from './terminal';
@@ -38,6 +38,7 @@ if (demoFiles.length > 0 || terminalsWhileAppsRun.length > 0) {
   if (apps.length === 0) {
     throw new Error('Demos and terminal captures with whileAppsRun need an app or apps entry in capture.ts');
   }
+  buildApps(apps, paths.episodeDirectory);
   const running: Array<RunningApp & {name: string}> = [];
   try {
     for (const app of apps) {
