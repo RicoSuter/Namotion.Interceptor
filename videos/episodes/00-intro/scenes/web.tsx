@@ -94,26 +94,29 @@ export default makeScene2D('web', function* (view) {
   const marks = {
     subscribed: windows.mark('subscribed'),
     get: windows.mark('get'),
-    postOpen: windows.mark('post-open'),
+    post: windows.mark('post'),
     execute: windows.mark('execute-95'),
     ready: windows.mark('ready-95'),
     invalid: windows.mark('execute-120'),
     rejected: windows.mark('rejected'),
   };
   // Clip time where each beat that plays the recording starts; the next beat's start is where it ends.
-  // The demo's choreography: the subscription starts before 'subscribed', GET is expanded and executed before 'get' and
-  // collapsed about a second later, the body is typed before 'post-open', and 120 is typed shortly before 'execute-120'.
+  // The demo's choreography: the stream runs for a while after 'subscribed', GET is expanded and executed shortly
+  // before 'get' and stays open until 'post', the body is typed before 'post-open', the boiler climbs from
+  // 'execute-95' to 'ready-95', and 120 is typed shortly before 'execute-120'.
+  const streaming = marks.get - 1.5 - (marks.subscribed - 2);
   const [liveStart, subscriptionStart, getStart, postStart, executeStart, travelStart, streamStart, readyStart, invalidStart, rejectedStart] = cutPoints([
     marks.subscribed - 2,
-    marks.subscribed - 0.6,
-    marks.subscribed + 0.4,
-    marks.get + 0.5,
-    Math.min(marks.postOpen, marks.execute) - 0.5,
-    marks.execute + 1.5,
-    marks.execute + (marks.ready - marks.execute) * 0.4,
+    marks.subscribed - 2 + streaming * 0.39,
+    marks.get - 1.5,
+    // GET collapses right after 'post'; the GET beat ends while its response is still on screen.
+    marks.post - 0.4,
+    marks.execute - 1.2,
+    marks.execute + 2,
+    marks.execute + 2 + (marks.ready - 0.2 - marks.execute - 2) * 0.4,
     marks.ready - 0.2,
-    marks.ready + 1.4,
-    marks.rejected - 0.3,
+    marks.invalid - 1.6,
+    marks.rejected - 0.2,
   ]);
   const cuts = {live: liveStart, subscription: subscriptionStart, get: getStart, post: postStart, execute: executeStart, travel: travelStart, stream: streamStart, ready: readyStart, invalid: invalidStart, rejected: rejectedStart};
   const live = narrator.duration('web-live');
@@ -219,7 +222,7 @@ export default makeScene2D('web', function* (view) {
   );
   readyPill.remove();
 
-  const rejectedPill = pillAt(camera, windows.pagePoint(windows.left, fullStackPoints.rejection.x, fullStackPoints.rejection.y), {text: '85 to 96 °C', color: 'pink'}, [180, -150]);
+  const rejectedPill = pillAt(camera, windows.pagePoint(windows.left, fullStackPoints.rejection.x, fullStackPoints.rejection.y), {text: '85 to 96 °C', color: 'pink'}, [150, 70]);
   const rejected = narrator.duration('web-rejected');
   yield* narrator.beat('web-rejected',
     playRange(windows, rejected, cuts.rejected),

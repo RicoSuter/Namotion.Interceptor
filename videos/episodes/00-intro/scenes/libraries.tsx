@@ -27,7 +27,7 @@ export default makeScene2D('libraries', function* (view) {
   const point = (id: string) => toLocal(camera, flow.node(id).absolutePosition());
   // Start close to the core, where the stack begins; the chapter card covers this setup.
   camera.scale(1.3);
-  camera.position(new Vector2(0, 250).scale(-1.3));
+  camera.position(new Vector2(0, 330).scale(-1.3));
   yield* narrator.beat('libraries-title', card.enter());
 
   const compileTime = pillAt(camera, flow.node('generator').absolutePosition(), {text: 'compile time', color: 'blue'}, [0, -80]);
@@ -35,6 +35,8 @@ export default makeScene2D('libraries', function* (view) {
     card.exit(),
     delay(0.6, flow.reveal(packageSteps.core)),
     delay(3.2, flow.reveal(packageSteps.generator)),
+    // Frames the pair once the generator joins the core.
+    delay(2.8, camera.focusOnPoint(new Vector2(270, 330), {zoom: 1.22, duration: 1.6})),
     delay(3.9, arrive(compileTime)),
     delay(4.6, generatorArrow.grow(0.8)),
   );
@@ -43,7 +45,7 @@ export default makeScene2D('libraries', function* (view) {
   yield* narrator.beat('libraries-tracking',
     leave(compileTime, 0, -20),
     delay(0.3, flow.reveal(packageSteps.tracking)),
-    delay(0.5, camera.focusOnPoint(new Vector2(0, 170), {zoom: 1.2, duration: 2.2})),
+    delay(0.5, camera.focusOnPoint(new Vector2(140, 260), {zoom: 1.2, duration: 2.2})),
     delay(2.2, arrive(changes)),
   );
   compileTime.remove();
@@ -115,7 +117,7 @@ export default makeScene2D('libraries', function* (view) {
   const gatewayPath = ['core', 'tracking', 'registry', 'connectors', 'opcua'];
   const gatewayGlows = gatewayPath.map(id => glowBehind(flow, id, 'pink'));
   const gatewayEdges = [['tracking', 'core'], ['registry', 'tracking'], ['connectors', 'registry'], ['opcua', 'connectors']].map(([from, to]) => overlayEdge(flow, from, to, 'pink'));
-  const gateway = pillAt(camera, flow.node('opcua').absolutePosition(), {text: 'gateway', color: 'pink'}, [-250, -80]);
+  const gateway = pillAt(camera, flow.node('opcua').absolutePosition(), {text: 'gateway', color: 'pink'}, [-210, 0]);
   yield* narrator.beat('libraries-layers',
     camera.reset(1),
     delay(0.4, all(...packageFlow.edges.map(edge => flow.pulse(edge.from, edge.to, 0.9)))),

@@ -45,8 +45,7 @@ static void RunTracking()
             var name = $"{subject}.{change.Property.Name}";
             var oldValue = change.GetOldValue<object?>();
             var newValue = change.GetNewValue<object?>();
-            Console.WriteLine(
-                $"{name,-24} {oldValue,13} -> {newValue}");
+            Console.WriteLine($"{name}: {oldValue} → {newValue}");
         });
     #endregion
 

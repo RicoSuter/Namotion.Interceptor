@@ -29,7 +29,7 @@ export default makeScene2D('recap', function* (view) {
     card.exit(),
     delay(0.2, revealAllPackages(diagram)),
     delay(2, sequence(1.1, flash(flow, 'core', 'neutral'), flash(flow, 'generator', 'neutral'), flash(flow, 'tracking', 'green'))),
-    delay(1.6, camera.focusOnPoint(new Vector2(0, 260), {zoom: 1.12, duration: 2.4, clear: flow.boxes})),
+    delay(1.6, camera.focusOnPoint(new Vector2(0, 150), {zoom: 1.05, duration: 2.4, clear: flow.boxes})),
   );
 
   // Your own interceptor sits below the core, in the chain every read and write runs through.
@@ -41,7 +41,7 @@ export default makeScene2D('recap', function* (view) {
     delay(0.4, flash(flow, 'validation', 'cyan')),
     delay(1.8, arrive(yours)),
     delay(2.8, all(flash(flow, 'core', 'neutral'), yours.scale(1.08, 0.2, enterEasing).to(1, 0.4))),
-    delay(3.4, camera.focusOnPoint(new Vector2(0, 60), {zoom: 1.04, duration: pipeline - 3.6, clear: [...flow.boxes, yours]})),
+    delay(3.4, camera.focusOnPoint(new Vector2(0, 80), {zoom: 1.02, duration: pipeline - 3.6, clear: [...flow.boxes, yours]})),
   );
 
   yield* narrator.beat('recap-stack',

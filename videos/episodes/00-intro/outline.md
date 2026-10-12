@@ -107,7 +107,7 @@ Revised after the script review (story, wording and correctness reviews): genera
 - Topics: `MqttPathProviderMapper(new DefaultPathProvider('/'))` on both sides, so the shared domain needs no `[Path]` attributes (topics like `Boiler/TargetTemperature`).
 - Ports: machine 5300, dashboard 5301, MQTT broker 5302.
 - Pages: Swagger UI `/swagger` and the GraphQL IDE (Nitro) `/graphql/` of the dashboard, both served locally. No custom page needed.
-- Simulator: default (heats from 20 °C to 93 °C at 4 °C/s); the demo raises the target to 95.
+- Simulator: default (heats from 20 °C to 93 °C at 2 °C/s); the demo raises the target to 95.
 - Demos: `full-stack` is one split recording of the dashboard's two pages: Swagger UI left, the GraphQL IDE right with `subscription { root { status boiler { temperature targetTemperature } } }` running. `prepare` starts recording right after the apps start, so the machine is still cold; the target is raised to 95 mid-climb (around 50 to 60 °C) so the subscription visibly climbs to Ready. Marks: `subscribed`, `execute-95`, `ready-95`, `execute-120`, `rejected`.
 - Terminal captures: `install` (`dotnet add package` of the three packages in a scratch project), `tracking`, `interceptor` (the Basics sample with an argument).
 

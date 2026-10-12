@@ -24,10 +24,10 @@ const register = extractRegion(programSource, 'RegisterInterceptor');
 
 /** Box of the layer in a slot of the write chain, from the outermost slot 0 inward; labels sit in the top band. */
 function slotBox(slot: number): {left: number; right: number; top: number; bottom: number} {
-  return {left: -560 + slot * 90, right: 560 - slot * 90, top: -280 + slot * 60, bottom: 250 - slot * 26};
+  return {left: -700 + slot * 110, right: 700 - slot * 110, top: -330 + slot * 68, bottom: 300 - slot * 30};
 }
 
-const fieldBox = {left: -120, right: 120, top: 30, bottom: 136};
+const fieldBox = {left: -150, right: 150, top: 30, bottom: 160};
 /** The row values travel along, through the left walls in and the right walls out. */
 const pathY = (fieldBox.top + fieldBox.bottom) / 2;
 const layerFills = ['#2c2c2e', '#353538', '#2c2c2e', '#353538', '#2c2c2e'];
@@ -45,7 +45,7 @@ class LayerChain extends Node {
   public readonly field: Rect;
   public readonly value: Txt;
 
-  public constructor(labels: Array<string | null>, value: string, props: {x?: number; y?: number; scale?: number; slot?: (index: number) => ReturnType<typeof slotBox>; field?: typeof fieldBox}) {
+  public constructor(labels: Array<string | null>, value: string, props: {x?: number; y?: number; scale?: number; slot?: (index: number) => ReturnType<typeof slotBox>; field?: typeof fieldBox; labelsBelow?: boolean}) {
     super({x: props.x ?? 0, y: props.y ?? 0, scale: props.scale ?? 1});
     const box = props.slot ?? slotBox;
     labels.forEach((text, index) => {
@@ -55,8 +55,10 @@ class LayerChain extends Node {
       const center = new Vector2((slot.left + slot.right) / 2, (slot.top + slot.bottom) / 2);
       const rect = new Rect({position: center, width, height, radius: 36, fill: layerFills[index], opacity: text === null ? 0 : 1, shadowColor: 'rgba(0, 0, 0, 0.35)', shadowBlur: 24, shadowOffsetY: 6});
       const flash = new Rect({position: center, width, height, radius: 36, fill: palette.secondaryText, opacity: 0});
-      const dot = new Circle({x: slot.left + 34, y: slot.top + 32, size: 14, fill: palette.secondaryText, opacity: text === null ? 0 : 1});
-      const label = new Txt({x: slot.left + 54, y: slot.top + 32, offset: [-1, 0], text: text ?? '', fontFamily: fonts.text, fontWeight: 600, fontSize: 36, fill: palette.text, opacity: text === null ? 0 : 1});
+      // A read chain mirrors the write chain, with its labels in the bottom band.
+      const labelY = props.labelsBelow ? slot.bottom - 36 : slot.top + 36;
+      const dot = new Circle({x: slot.left + 36, y: labelY, size: 16, fill: palette.secondaryText, opacity: text === null ? 0 : 1});
+      const label = new Txt({x: slot.left + 58, y: labelY, offset: [-1, 0], text: text ?? '', fontFamily: fonts.text, fontWeight: 600, fontSize: 38, fill: palette.text, opacity: text === null ? 0 : 1});
       this.add(rect);
       this.add(flash);
       this.add(dot);
@@ -69,8 +71,8 @@ class LayerChain extends Node {
       width: fieldArea.right - fieldArea.left, height: fieldArea.bottom - fieldArea.top, radius: 24, fill: palette.elevated,
       layout: true, direction: 'column', justifyContent: 'center', alignItems: 'center', gap: 2,
     });
-    this.field.add(new Txt({text: 'field', fontFamily: fonts.text, fontWeight: 500, fontSize: 24, fill: palette.secondaryText}));
-    this.value = new Txt({text: value, fontFamily: fonts.code, fontWeight: 600, fontSize: 36, fill: palette.text});
+    this.field.add(new Txt({text: 'field', fontFamily: fonts.text, fontWeight: 500, fontSize: 36, fill: palette.secondaryText}));
+    this.value = new Txt({text: value, fontFamily: fonts.code, fontWeight: 600, fontSize: 44, fill: palette.text});
     this.field.add(this.value);
     this.add(this.field);
   }
@@ -120,24 +122,26 @@ export default makeScene2D('hood', function* (view) {
   yield* narrator.beat('hood-title', card.enter());
 
   // The target temperature line lifts out of the class and splits into its two generated halves.
-  const code = new CodeCard({fileName: 'Boiler.cs', width: 1240, height: cardHeight(lineCount(boiler), 26), codeFontSize: 26, code: boiler, y: 60, opacity: 0, scale: 0.94});
+  // Scaled so the code stays at 22 px on screen, leaving room above it for the halves of the line.
+  const codeScale = 0.85;
+  const code = new CodeCard({fileName: 'Boiler.cs', width: 1240, height: cardHeight(lineCount(boiler), 26), codeFontSize: 26, code: boiler, y: 140, opacity: 0, scale: codeScale * 0.94});
   camera.add(code);
   const target = lineOf(boiler, 'double TargetTemperature');
   const line = new Pill({text: boiler.split('\n')[target].trim(), code: true, size: 28, opacity: 0});
   camera.add(line);
-  const getter = new Pill({text: 'getter', color: 'blue', size: 32, opacity: 0, position: [-260, -330]});
-  const setter = new Pill({text: 'setter', color: 'pink', size: 32, opacity: 0, position: [260, -330]});
+  const getter = new Pill({text: 'getter', color: 'blue', size: 34, opacity: 0, position: [-260, -320]});
+  const setter = new Pill({text: 'setter', color: 'pink', size: 34, opacity: 0, position: [260, -320]});
   camera.add(getter);
   camera.add(setter);
   yield* narrator.beat('hood-expand',
     card.exit(),
-    delay(0.2, cardIn(code)),
+    delay(0.2, all(code.opacity(1, 0.5, enterEasing), code.scale(codeScale, 0.6, enterEasing))),
     delay(1, code.focus(target, target, 0.6)),
     delay(1.6, chain(
       (function* () {
         line.position(toLocal(camera, code.linesCenter(target)).add([-90, 0]));
       })(),
-      all(line.opacity(1, 0.4, enterEasing), line.position(new Vector2(0, -330), 1.2, moveEasing), code.opacity(0.35, 1, moveEasing)),
+      all(line.opacity(1, 0.4, enterEasing), line.position(new Vector2(0, -320), 1.2, moveEasing)),
     )),
     delay(4.4, all(line.opacity(0, 0.5, moveEasing), line.scale(0.8, 0.5, moveEasing))),
     delay(4.5, all(arrive(getter), arrive(setter))),
@@ -145,7 +149,7 @@ export default makeScene2D('hood', function* (view) {
   line.remove();
 
   // The setter opens into the write chain: nested interceptors around the field.
-  const writeChain = new LayerChain(['equality check', 'validation', 'derived properties', 'change events', null], '93', {y: 30});
+  const writeChain = new LayerChain(['equality check', 'validation', 'derived properties', 'change events', null], '93', {x: -60, y: 60});
   camera.add(writeChain);
   for (const layer of writeChain.layers) {
     layer.rect.opacity(0);
@@ -156,11 +160,11 @@ export default makeScene2D('hood', function* (view) {
   const outer = writeChain.layers[0].rect;
   const outerSize = outer.size();
   const outerPosition = outer.position();
-  const changing = new Pill({text: 'OnTargetTemperatureChanging', code: true, color: 'orange', size: 26, opacity: 0, position: [-560, -350]});
+  const changing = new Pill({text: 'OnTargetTemperatureChanging', code: true, color: 'orange', size: 26, opacity: 0, position: [-520, -340]});
   camera.add(changing);
   const value = new Pill({text: '95', code: true, color: 'pink', size: 30, opacity: 0});
   writeChain.add(value);
-  value.position(new Vector2(-860, pathY));
+  value.position(new Vector2(-840, pathY));
   yield* narrator.beat('hood-setter',
     all(code.opacity(0, 0.6, moveEasing), leave(getter, 0, -20)),
     chain(
@@ -196,14 +200,15 @@ export default makeScene2D('hood', function* (view) {
       all(writeChain.value.opacity(0, 0.15).do(() => writeChain.value.text('95')).to(1, 0.25), nudge(writeChain.field, 1.08)),
       ...[3, 2, 1, 0].map(slot => all(ride(value, -slotBox(slot).left - 50, 0.5), delay(0.05, writeChain.flashLayer(slot, palette.pink, 0.2, 0.45)))),
     ),
-    camera.focusOnPoint(new Vector2(0, 40), {zoom: 1.06, duration: narrator.duration('hood-chain') - 0.3}),
+    camera.focusOnPoint(new Vector2(-60, 60), {zoom: 1.04, duration: narrator.duration('hood-chain') - 0.3}),
   );
   changing.remove();
 
   // After the chain: the changed hook and the event that UI bindings listen to.
-  const changed = new Pill({text: 'OnTargetTemperatureChanged', code: true, color: 'orange', size: 26, opacity: 0, position: [560, -350]});
-  const propertyChanged = new Pill({text: 'PropertyChanged', code: true, color: 'green', size: 26, opacity: 0, position: [560, 0]});
-  const ui = labelCard('UI', 'green', {x: 780, y: 330, width: 160, height: 72});
+  const changed = new Pill({text: 'OnTargetTemperatureChanged', code: true, color: 'orange', size: 26, opacity: 0, position: [420, -340]});
+  // Right of the chain, between its exit and a small UI that listens.
+  const propertyChanged = new Pill({text: 'PropertyChanged', code: true, color: 'green', size: 26, opacity: 0, position: [800, 250]});
+  const ui = labelCard('UI', 'green', {x: 800, y: 450, width: 160, height: 72});
   camera.add(changed);
   camera.add(propertyChanged);
   camera.add(ui);
@@ -212,18 +217,18 @@ export default makeScene2D('hood', function* (view) {
     all(ride(value, 900, 0.9), value.opacity(0, 0.9, moveEasing)),
     delay(0.6, arrive(changed)),
     delay(2.6, all(arrive(ui), arrive(propertyChanged))),
-    delay(3.4, propertyChanged.position(new Vector2(700, 250), 1.2, moveEasing)),
+    delay(3.4, propertyChanged.position(new Vector2(800, 360), 1.2, moveEasing)),
     delay(4.6, nudge(ui, 1.1)),
   );
 
   // Writing the same value again stops at the equality check.
-  const again = new Pill({text: '95', code: true, color: 'pink', size: 30, opacity: 0, position: [-860, pathY]});
+  const again = new Pill({text: '95', code: true, color: 'pink', size: 30, opacity: 0, position: [-840, pathY]});
   writeChain.add(again);
   yield* narrator.beat('hood-equality',
     all(leave(changed, 0, -20), leave(propertyChanged, 0, -20), leave(ui, 0, 20)),
     delay(0.4, all(again.opacity(1, 0.3, enterEasing), ride(again, writeChain.wall(0) + 50, 1.2))),
     delay(2.2, chain(ride(again, writeChain.wall(1) - 40, 0.6), all(writeChain.flashLayer(0, palette.secondaryText, 0.4), nudge(again, 1.15)))),
-    camera.focusOnPoint(new Vector2(-150, 40), {zoom: 1.08, duration: 3}),
+    camera.focusOnPoint(new Vector2(-200, 60), {zoom: 1.08, duration: 3, clear: writeChain.layers[0].rect}),
     delay(6, again.opacity(0, 0.6, moveEasing)),
   );
   changed.remove();
@@ -232,12 +237,12 @@ export default makeScene2D('hood', function* (view) {
   again.remove();
 
   // Validation stops an out-of-range value before the field changes.
-  const invalid = new Pill({text: '120', code: true, color: 'pink', size: 30, opacity: 0, position: [-860, pathY]});
+  const invalid = new Pill({text: '120', code: true, color: 'pink', size: 30, opacity: 0, position: [-840, pathY]});
   writeChain.add(invalid);
   const range = new Pill({text: '85 to 96 °C', color: 'pink', size: 28, opacity: 0, position: [slotBox(1).left + 60, slotBox(0).bottom + 50]});
   writeChain.add(range);
   yield* narrator.beat('hood-validation',
-    camera.focusOnPoint(new Vector2(-200, 40), {zoom: 1.08, duration: 1.6}),
+    camera.focusOnPoint(new Vector2(-240, 60), {zoom: 1.08, duration: 1.6, clear: writeChain.layers[0].rect}),
     delay(1.6, chain(
       all(invalid.opacity(1, 0.3, enterEasing), ride(invalid, writeChain.wall(1) + 50, 1.4)),
       ride(invalid, writeChain.wall(2) - 40, 0.5),
@@ -246,33 +251,42 @@ export default makeScene2D('hood', function* (view) {
     delay(5.4, nudge(writeChain.field, 1.08)),
   );
 
-  // Reads have their own chain below; the derived properties layer records them.
+  // Reads have their own chain, mirrored below the write chain; the derived properties layer records each read.
+  const chainScale = 0.7;
   const readChain = new LayerChain(['derived properties'], '95', {
-    y: 290, scale: 0.85,
-    slot: () => ({left: -450, right: 450, top: -120, bottom: 120}),
-    field: {left: -120, right: 120, top: -40, bottom: 80},
+    x: 40, y: 300, scale: chainScale, labelsBelow: true,
+    slot: () => ({left: -700, right: 700, top: -150, bottom: 170}),
+    field: {left: -150, right: 150, top: -110, bottom: 20},
   });
   readChain.opacity(0);
   camera.add(readChain);
-  const readValue = new Pill({text: '95', code: true, color: 'green', size: 30, opacity: 0, position: [0, 20]});
+  const readPath = -45;
+  const readValue = new Pill({text: '95', code: true, color: 'green', size: 36, opacity: 0, position: [0, readPath]});
   readChain.add(readValue);
-  const recorded = new Pill({text: 'recorded', color: 'green', size: 26, opacity: 0, position: [260, -84]});
+  const recorded = new Pill({text: 'recorded', color: 'green', size: 36, opacity: 0, position: [330, 134]});
   readChain.add(recorded);
+  const writeTag = new Pill({text: 'write', color: 'pink', size: 28, opacity: 0, position: [-620, -170]});
+  const readTag = new Pill({text: 'read', color: 'green', size: 28, opacity: 0, position: [-620, 280]});
+  camera.add(writeTag);
+  camera.add(readTag);
   yield* narrator.beat('hood-reads',
     camera.reset(1),
     all(invalid.opacity(0, 0.5), leave(range, 0, -20)),
-    delay(0.3, all(writeChain.scale(0.7, 1.1, moveEasing), writeChain.y(-200, 1.1, moveEasing))),
-    delay(1, all(readChain.opacity(1, 0.6, enterEasing), readChain.y(260, 0.8, moveEasing))),
-    delay(2.6, all(readValue.opacity(1, 0.3, enterEasing), readValue.position(new Vector2(-600, 20), 1.6, moveEasing), delay(1.2, readValue.opacity(0, 0.4)))),
-    delay(4.4, arrive(recorded)),
-    delay(5, readChain.flashLayer(0, palette.green, 0.3)),
+    delay(0.3, all(writeChain.scale(chainScale, 1.1, moveEasing), writeChain.position(new Vector2(40, -170), 1.1, moveEasing))),
+    delay(1, all(readChain.opacity(1, 0.6, enterEasing), readChain.y(280, 0.8, moveEasing), arrive(writeTag), delay(0.2, arrive(readTag)))),
+    delay(2.4, chain(
+      all(readValue.opacity(1, 0.3, enterEasing), nudge(readChain.field, 1.06)),
+      all(readValue.position(new Vector2(-560, readPath), 1, moveEasing), delay(0.4, readChain.flashLayer(0, palette.green, 0.3, 0.6))),
+      all(readValue.position(new Vector2(-950, readPath), 0.8, moveEasing), readValue.opacity(0, 0.8, moveEasing)),
+    )),
+    delay(4.6, arrive(recorded)),
   );
   invalid.remove();
   range.remove();
 
   // Tracking and validation are layers of the chain; connectors listen to the change events.
-  const featuresPosition = new Vector2(-150, 30);
-  const featuresScale = 0.78;
+  const featuresPosition = new Vector2(-150, 50);
+  const featuresScale = 0.72;
   const connectors = labelCard('Connectors', 'pink', {x: 760, y: -60, width: 240, height: 76});
   camera.add(connectors);
   // The arrow leaves the change events band through the right walls of the outer layers.
@@ -281,20 +295,22 @@ export default makeScene2D('hood', function* (view) {
   const listen = new Arrow({curve: {p0: {x: start.x, y: start.y}, p1: {x: start.x + 160, y: start.y}, p2: {x: end.x - 120, y: end.y}, p3: {x: end.x, y: end.y}}, color: palette.pink});
   camera.add(listen);
   yield* narrator.beat('hood-features',
-    all(readChain.opacity(0, 0.6, moveEasing), writeChain.position(featuresPosition, 1, moveEasing), writeChain.scale(featuresScale, 1, moveEasing)),
+    all(readChain.opacity(0, 0.6, moveEasing), writeTag.opacity(0, 0.5), readTag.opacity(0, 0.5), writeChain.position(featuresPosition, 1, moveEasing), writeChain.scale(featuresScale, 1, moveEasing)),
     delay(1, sequence(0.3, writeChain.mark(0, 'green'), writeChain.mark(1, 'cyan'), writeChain.mark(2, 'green'), writeChain.mark(3, 'green'))),
     delay(3.4, arrive(connectors)),
     delay(4, listen.grow(0.8)),
   );
   readChain.remove();
+  writeTag.remove();
+  readTag.remove();
 
   // Your own interceptor: a class with a few lines, then a new layer in the chain.
-  const own = new CodeCard({fileName: 'LoggingInterceptor.cs', width: 1080, height: cardHeight(lineCount(logging), 26), codeFontSize: 26, code: logging, x: 400, y: 40, opacity: 0, scale: 0.94});
+  const own = new CodeCard({fileName: 'LoggingInterceptor.cs', width: 1070, height: cardHeight(lineCount(logging), 26), codeFontSize: 26, code: logging, x: 415, y: 40, opacity: 0, scale: 0.94});
   camera.add(own);
   const next = lineOf(logging, 'next(');
   yield* narrator.beat('hood-own',
     all(connectors.opacity(0, 0.5), listen.opacity(0, 0.5)),
-    delay(0.3, all(writeChain.position(new Vector2(-560, 40), 1, moveEasing), writeChain.scale(0.62, 1, moveEasing))),
+    delay(0.3, all(writeChain.position(new Vector2(-540, 40), 1, moveEasing), writeChain.scale(0.56, 1, moveEasing))),
     delay(1.3, cardIn(own)),
     delay(3, own.focus(next, next, 0.5)),
     delay(3.8, writeChain.addLayer(4, 'your interceptor')),
@@ -302,13 +318,20 @@ export default makeScene2D('hood', function* (view) {
   connectors.remove();
   listen.remove();
 
+  // The morphed card hands over to one sized to the four registration lines, top-aligned so the text stays put.
   const withService = lineOf(register, 'WithService');
+  const registerHeight = cardHeight(lineCount(register), 26);
+  const registration = new CodeCard({fileName: 'Program.cs', width: 1070, height: registerHeight, codeFontSize: 26, code: register, x: 415, y: own.y() - own.height() / 2 + registerHeight / 2, opacity: 0});
+  camera.add(registration);
+  const registerDuration = narrator.duration('hood-register');
   yield* narrator.beat('hood-register',
     own.morph(register, 1.1, 'Program.cs'),
-    delay(1.2, own.focus(withService, withService, 0.5)),
     writeChain.opacity(0, 0.8, moveEasing),
-    camera.focusOnPoint(new Vector2(400, 0), {zoom: 1.1, duration: 2.4, clear: own}),
+    delay(1.2, all(registration.opacity(1, 0.4), own.opacity(0, 0.4))),
+    delay(1.7, registration.focus(withService, withService, 0.5)),
+    delay(1.2, camera.focusOn(registration, {zoom: 1.45, duration: registerDuration - 1.4, clear: registration})),
   );
+  own.remove();
 
   // Its log shows every write, derived values included.
   const derivedToo = new Pill({text: 'derived values too', color: 'green', size: 26, opacity: 0});
@@ -320,7 +343,7 @@ export default makeScene2D('hood', function* (view) {
   const outputDuration = narrator.duration('hood-output');
   yield* narrator.beat('hood-output',
     camera.reset(0.8),
-    all(own.opacity(0, 0.5, moveEasing), own.y(-40, 0.6, moveEasing)),
+    all(registration.opacity(0, 0.5, moveEasing), registration.y(registration.y() - 60, 0.6, moveEasing)),
     delay(0.3, cardIn(terminal)),
     delay(0.5, terminal.run(outputDuration - 2.6)),
     delay(outputDuration - 2, all(terminal.highlight(/CoffeeMachine\.Status/, 'green'), delay(0.3, chain(
@@ -331,33 +354,33 @@ export default makeScene2D('hood', function* (view) {
     )))),
     delay(outputDuration - 1.6, camera.focusOnPoint(new Vector2(320, 100), {zoom: 1.05, duration: 1.4, clear: terminal})),
   );
-  own.remove();
+  registration.remove();
 
-  // What else the generator writes, around the class.
-  const small = new CodeCard({fileName: 'Boiler.cs', width: 1240, height: cardHeight(lineCount(boiler), 26), codeFontSize: 26, code: boiler, y: 40, opacity: 0, scale: 0.6});
+  // What else the generator writes, beside the class, which stays at a readable size.
+  const small = new CodeCard({fileName: 'Boiler.cs', width: 1240, height: cardHeight(lineCount(boiler), 26), codeFontSize: 26, code: boiler, x: -170, y: 20, opacity: 0, scale: 0.8});
   camera.add(small);
   const extras = [
-    new Pill({text: 'INotifyPropertyChanged', code: true, color: 'green', size: 28, opacity: 0, position: [-560, -300]}),
-    new Pill({text: 'property metadata', color: 'purple', size: 28, opacity: 0, position: [600, -60]}),
-    new Pill({text: 'constructor (context)', color: 'blue', size: 28, opacity: 0, position: [-560, 380]}),
+    new Pill({text: 'INotifyPropertyChanged', code: true, color: 'green', size: 28, opacity: 0, position: [680, -180]}),
+    new Pill({text: 'property metadata', color: 'purple', size: 28, opacity: 0, position: [680, 0]}),
+    new Pill({text: 'constructor (context)', color: 'blue', size: 28, opacity: 0, position: [680, 180]}),
   ];
   for (const pill of extras) {
     camera.add(pill);
   }
   yield* narrator.beat('hood-generated',
     delay(0.4, all(terminal.opacity(0, 0.6, moveEasing), leave(derivedToo, 0, -20), writeChain.opacity(0, 0.6, moveEasing), camera.reset(0.8))),
-    delay(1, all(small.opacity(1, 0.6, enterEasing), small.scale(0.68, 0.8, enterEasing))),
+    delay(1, all(small.opacity(1, 0.6, enterEasing), small.scale(0.85, 0.8, enterEasing))),
     delay(2.6, sequence(1.4, ...extras.map(pill => arrive(pill)))),
   );
   terminal.remove();
   writeChain.remove();
   derivedToo.remove();
 
-  const plain = new Pill({text: 'no reflection on property access', color: 'green', size: 30, opacity: 0, position: [0, 400]});
+  const plain = new Pill({text: 'no reflection on property access', color: 'green', size: 32, opacity: 0, position: [-170, 450]});
   camera.add(plain);
   yield* narrator.beat('hood-plain',
     all(...extras.map(pill => pill.opacity(0, 0.6, moveEasing))),
     delay(0.6, arrive(plain)),
-    camera.focusOnPoint(new Vector2(0, 100), {zoom: 1.05, duration: narrator.duration('hood-plain') - 0.3}),
+    camera.focusOnPoint(new Vector2(-170, 80), {zoom: 1.04, duration: narrator.duration('hood-plain') - 0.3, clear: small}),
   );
 });

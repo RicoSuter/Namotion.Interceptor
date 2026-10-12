@@ -9,7 +9,7 @@ public class LoggingInterceptor : IWriteInterceptor
     {
         var subject = context.Property.Subject.GetType().Name;
         var name = $"{subject}.{context.Property.Name}";
-        Console.WriteLine($"{name,-24} = {context.NewValue}");
+        Console.WriteLine($"{name} = {context.NewValue}");
         next(ref context);
     }
 }

@@ -23,7 +23,7 @@ const raiseTarget = extractRegion(programSource, 'RaiseTarget');
 /** Lines of the tracking capture the beats stream to and highlight, in output order. */
 const output = {
   hot: /Boiler\.IsHot/,
-  status: /CoffeeMachine\.Status.*-> Ready/,
+  status: /CoffeeMachine\.Status.*→ Ready/,
   state: /CoffeeMachine\.State/,
   ready: /CoffeeMachine\.IsReady/,
   cooled: /Boiler\.IsHot/,
@@ -44,7 +44,7 @@ export default makeScene2D('tracking', function* (view) {
   const subscribe = lineOf(changeObservable, '.Subscribe(');
   const observable = lineOf(changeObservable, 'GetPropertyChangeObservable');
   const printFrom = lineOf(changeObservable, 'var name');
-  const printTo = lineOf(changeObservable, '-> {newValue}');
+  const printTo = lineOf(changeObservable, '{newValue}"');
   const lineRight = (line: number, characters: number) => toLocal(camera, code.linesCenter(line)).add([-620 + 40 + characters * 18 + 40, 0]);
   const lines = changeObservable.split('\n');
   yield* narrator.beat('tracking-subscribe',
@@ -77,7 +77,7 @@ export default makeScene2D('tracking', function* (view) {
 
   // The sample runs; its changes stream into a terminal on the right.
   const transcript = useTerminal('tracking');
-  const terminal = new Terminal({transcript, title: 'Basics', width: 1100, x: 400, opacity: 0, scale: 0.94});
+  const terminal = new Terminal({transcript, title: 'Basics', width: 1060, x: 120, opacity: 0, scale: 0.94});
   // The run stops on the line before the boiler turns hot, which the next beat streams.
   const printed = parseTranscript(transcript).output;
   const beforeHot = printed[printed.findIndex(line => output.hot.test(line)) - 1];
@@ -86,7 +86,8 @@ export default makeScene2D('tracking', function* (view) {
   yield* narrator.beat('tracking-run',
     camera.reset(1.2),
     all(leave(immediate, 0, -20), code.unfocus(0.6)),
-    all(code.x(-520, 1.2, moveEasing), code.scale(0.62, 1.2, moveEasing), code.opacity(0.5, 1.2, moveEasing)),
+    // The card slides out to the left while the terminal takes the middle; the next beat moves the terminal right.
+    all(code.x(-900, 1.4, moveEasing), code.scale(0.62, 1.4, moveEasing), delay(0.4, code.opacity(0, 1.2, moveEasing))),
     delay(0.8, cardIn(terminal)),
     delay(1.1, terminal.run(run - 1.2, beforeHot)),
   );
@@ -97,16 +98,17 @@ export default makeScene2D('tracking', function* (view) {
   camera.add(flow);
   yield* flow.build();
   yield* narrator.beat('tracking-hot',
-    all(code.opacity(0, 0.6, moveEasing), code.x(-800, 0.8, moveEasing)),
+    terminal.x(420, 1, moveEasing),
     delay(0.4, flow.reveal(0)),
     delay(0.4, chain(terminal.stream(0.6, output.hot), terminal.highlight(output.hot))),
     delay(2.8, chain(flow.pulse('temperature', 'isHot', 1), flow.pulse('target', 'isHot', 0.8))),
   );
   code.remove();
 
-  const machinePill = new Pill({text: 'machine', color: 'purple', size: 30, opacity: 0});
+  const machinePill = new Pill({text: 'machine', color: 'purple', size: 28, opacity: 0});
   flow.add(machinePill);
-  machinePill.position(flow.node('status').position().add([0, -100]));
+  // In the gap above the node.
+  machinePill.position(flow.node('status').position().add([0, -84]));
   yield* narrator.beat('tracking-ripple',
     terminal.stream(1.2, output.status),
     delay(0.6, terminal.highlight(output.status, 'purple')),
@@ -150,11 +152,11 @@ export default makeScene2D('tracking', function* (view) {
   camera.add(raise);
   const notHot = new Pill({text: 'false', color: 'pink', size: 30, opacity: 0, code: true});
   flow.add(notHot);
-  notHot.position(flow.node('isHot').position().add([0, -95]));
+  notHot.position(flow.node('isHot').position().add([0, -84]));
   yield* narrator.beat('tracking-reverse',
     camera.reset(0.8),
     all(flow.position(new Vector2(-500, -100), 1, moveEasing), flow.scale(0.78, 1, moveEasing)),
-    delay(0.3, all(terminal.opacity(1, 0.6, enterEasing), terminal.x(400, 0.8, moveEasing))),
+    delay(0.3, all(terminal.opacity(1, 0.6, enterEasing), terminal.x(420, 0.8, moveEasing))),
     delay(0.5, all(raise.opacity(1, 0.6, enterEasing), raise.y(300, 0.8, moveEasing))),
     delay(1.4, terminal.stream(narrator.duration('tracking-reverse') - 1.6)),
     delay(2, all(flow.pulse('target', 'isHot', 0.9), flow.pulse('target', 'status', 0.9), flow.pulse('target', 'isReady', 0.9))),

@@ -104,7 +104,7 @@ export default makeScene2D('subject', function* (view) {
     all(generated.x(code.x(), 0.9, moveEasing), generated.opacity(0, 0.8, moveEasing), leave(generatedPill, 0, 0)),
     delay(0.6, arrive(measured)),
     delay(3.6, all(code.focus(range, target, 0.6), leave(measured, 0, -20), delay(0.4, arrive(valid)))),
-    camera.focusOnPoint(new Vector2(-60, 50), {zoom: 1.06, duration: state - 0.2, clear: code}),
+    camera.focusOnPoint(new Vector2(-40, 50), {zoom: 1.02, duration: state - 0.2, clear: code}),
   );
   declare.remove();
   generated.remove();
@@ -136,7 +136,7 @@ export default makeScene2D('subject', function* (view) {
   yield* narrator.beat('subject-constructor',
     all(leave(derived, 0, -20), fromTemperature.opacity(0, 0.5), fromTarget.opacity(0, 0.5)),
     delay(0.2, code.focus(constructorStart, constructorEnd, 0.6)),
-    camera.focusOnPoint(new Vector2(-100, 70), {zoom: 1.07, duration: 2.4, clear: code}),
+    camera.focusOnPoint(new Vector2(-60, 60), {zoom: 1.02, duration: 2.4, clear: code}),
     delay(5.6, arrive(cold)),
     delay(6.6, arrive(warm)),
   );
@@ -174,7 +174,7 @@ export default makeScene2D('subject', function* (view) {
   const tankPoint = toLocal(camera, tree.node('tank').absolutePosition());
   const graphDerived = narrator.duration('subject-graph-derived');
   yield* narrator.beat('subject-graph-derived',
-    childrenCard.opacity(0.35, 0.8, moveEasing),
+    all(childrenCard.opacity(0, 0.8, moveEasing), childrenCard.y(300, 0.8, moveEasing)),
     delay(0.3, sequence(0.4, arrive(ready), arrive(status))),
     delay(2.2, chain(
       all(travel(camera, boilerPoint, ready.position(), 'pink', 0.9), travel(camera, tankPoint, ready.position(), 'cyan', 0.9)),

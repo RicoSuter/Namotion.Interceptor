@@ -97,7 +97,8 @@ export default makeScene2D('mqtt', function* (view) {
   marker.remove();
 
   // The devices become the two apps of the sample.
-  const flow = new FlowDiagram({definition: architectureFlow});
+  // Shifted right so the nodes this chapter shows are centered; the web nodes on the right come in the next chapter.
+  const flow = new FlowDiagram({definition: architectureFlow, x: 115});
   camera.add(flow);
   yield* flow.build();
   const point = (id: string) => toLocal(camera, flow.node(id).absolutePosition());
@@ -203,7 +204,7 @@ export default makeScene2D('mqtt', function* (view) {
     camera.add(node);
   }
   yield* narrator.beat('mqtt-server-source',
-    camera.focusOnPoint(new Vector2(0, -60), {zoom: 1.1, duration: 2, clear: flow.boxes}),
+    camera.focusOnPoint(new Vector2(0, -50), {zoom: 1.06, duration: 2, clear: flow.boxes}),
     delay(0.6, all(arrive(server), delay(0.3, outward.grow(0.6)))),
     delay(4.2, all(arrive(source), delay(0.3, inward.grow(0.6)))),
   );

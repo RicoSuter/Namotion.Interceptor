@@ -31,28 +31,29 @@ function node(id: keyof typeof packageSteps, label: string, color: FlowNodeDefin
 
 /**
  * The packages and their project dependencies, every node placed by hand: the core at the bottom, dependents above
- * their dependencies, and edges from a package down to the package it depends on. The generator has no project
- * dependency; scenes draw its dashed arrow to the core themselves.
+ * their dependencies, and edges from a package down to the package it depends on. Integrations sit next to what
+ * they build on, so edges cross as little as possible. The generator has no project dependency; scenes draw its
+ * dashed arrow to the core themselves.
  */
 export const packageFlow: FlowDefinition = {
   direction: 'down',
   nodes: [
     node('core', 'Core', 'neutral', 0, layer[0], 300),
     node('generator', 'Generator', 'neutral', 560, layer[0]),
-    node('dynamic', 'Dynamic', 'neutral', -560, layer[0]),
+    node('dynamic', 'Dynamic', 'neutral', -700, layer[0]),
     node('tracking', 'Tracking', 'green', 0, layer[1], 460),
-    node('blazor', 'Blazor', 'blue', -760, layer[2]),
-    node('hosting', 'Hosting', 'orange', -360, layer[2]),
+    node('blazor', 'Blazor', 'blue', -820, layer[2]),
+    node('validation', 'Validation', 'cyan', -360, layer[2]),
     node('registry', 'Registry', 'purple', 0, layer[2]),
-    node('validation', 'Validation', 'cyan', 360, layer[2]),
-    node('graphql', 'GraphQL', 'blue', 760, layer[2]),
+    node('hosting', 'Hosting', 'orange', 360, layer[2]),
+    node('graphql', 'GraphQL', 'blue', 820, layer[2]),
+    node('aspnetcore', 'ASP.NET Core', 'blue', -330, layer[3]),
     node('connectors', 'Connectors', 'pink', 0, layer[3]),
-    node('mcp', 'MCP', 'blue', -800, layer[4]),
-    node('opcua', 'OPC UA', 'pink', -405, layer[4]),
-    node('mqtt', 'MQTT', 'pink', -135, layer[4]),
-    node('websocket', 'WebSocket', 'pink', 135, layer[4]),
-    node('modbus', 'Modbus', 'pink', 405, layer[4]),
-    node('aspnetcore', 'ASP.NET Core', 'blue', 800, layer[4]),
+    node('mcp', 'MCP', 'blue', 330, layer[3]),
+    node('opcua', 'OPC UA', 'pink', -540, layer[4]),
+    node('mqtt', 'MQTT', 'pink', -270, layer[4]),
+    node('websocket', 'WebSocket', 'pink', 0, layer[4]),
+    node('modbus', 'Modbus', 'pink', 270, layer[4]),
   ],
   edges: [
     {from: 'tracking', to: 'core'},

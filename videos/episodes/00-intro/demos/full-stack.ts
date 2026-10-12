@@ -30,6 +30,8 @@ const demo: Demo = async (page, {baseUrls, mark}) => {
   // The editors repaint once when the first event arrives; the mark waits until both show their text again.
   await page.waitForTimeout(250);
   mark('subscribed');
+  // Holds on the stream, which the video narrates over before it turns to Swagger UI.
+  await page.waitForTimeout(6000);
 
   const get = left.locator('.opblock-get').first();
   await get.locator('.opblock-summary').click();
@@ -40,9 +42,10 @@ const demo: Demo = async (page, {baseUrls, mark}) => {
   await getResponse.waitFor();
   await scrollTo(left, '.opblock-get .live-responses-table', 'start');
   mark('get');
-  await page.waitForTimeout(700);
+  await page.waitForTimeout(3500);
 
   // Collapse GET so the POST operation sits right below it.
+  mark('post');
   await get.locator('.opblock-summary').click();
   const post = left.locator('.opblock-post').first();
   await post.locator('.opblock-summary').click();
@@ -53,8 +56,13 @@ const demo: Demo = async (page, {baseUrls, mark}) => {
   await body.pressSequentially('{"boiler.targetTemperature": 95}', {delay: 12});
   mark('post-open');
 
-  // Raises the target while the boiler still climbs, so the subscription keeps climbing to the new target.
-  await waitForTemperature(dashboard, 52);
+  // Holds on the filled body, then raises the target while the boiler still climbs, so the subscription keeps
+  // climbing to the new target for long enough to watch.
+  await page.waitForTimeout(2500);
+  const temperature = await waitForTemperature(dashboard, 45);
+  if (temperature > 65) {
+    console.warn(`full-stack: the target is raised at ${temperature} °C, later than the 45 to 65 °C the video expects`);
+  }
   await post.getByRole('button', {name: 'Execute'}).click();
   mark('execute-95');
   await post.locator('.live-responses-table .response-col_status').first().waitFor();
@@ -63,7 +71,7 @@ const demo: Demo = async (page, {baseUrls, mark}) => {
   // The editor renders spaces as non-breaking spaces, which \s matches.
   await right.waitForFunction(() => /"status":\s*"Ready"/.test(document.body.innerText), null, {timeout: 60_000});
   mark('ready-95');
-  await page.waitForTimeout(1500);
+  await page.waitForTimeout(2500);
 
   await scrollTo(left, '.opblock-post', 'start');
   await page.waitForTimeout(300);
@@ -76,7 +84,7 @@ const demo: Demo = async (page, {baseUrls, mark}) => {
   await scrollTo(left, '.opblock-post .live-responses-table .response-col_description', 'start');
   mark('rejected');
   // Hold on the end state so the clip ends on the rejection.
-  await page.waitForTimeout(1500);
+  await page.waitForTimeout(4500);
 };
 
 export default demo;
@@ -140,11 +148,12 @@ async function scrollTo(frame: Frame, selector: string, block: 'start' | 'center
   await frame.waitForTimeout(400);
 }
 
-async function waitForTemperature(dashboard: string, minimum: number): Promise<void> {
+/** Waits until the boiler reaches the temperature and returns the temperature it has then. */
+async function waitForTemperature(dashboard: string, minimum: number): Promise<number> {
   for (;;) {
     const machine = (await (await fetch(`${dashboard}/api/machine`)).json()) as {boiler: {temperature: number}};
     if (machine.boiler.temperature >= minimum) {
-      return;
+      return machine.boiler.temperature;
     }
     await new Promise(resolve => setTimeout(resolve, 100));
   }
