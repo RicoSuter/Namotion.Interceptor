@@ -132,7 +132,11 @@ export default makeScene2D('main', function* (view) {
   yield* narrator.beat('live-terminal',
     all(windows.opacity(0, 0.5, moveEasing), windows.y(0, 0.6, moveEasing)),
     delay(0.4, all(terminal.opacity(1, 0.4, enterEasing), spring(arrivalSpring, 0.94, 1, value => terminal.scale(value)))),
-    delay(0.8, terminal.run(narrator.duration('live-terminal') - 0.8)),
+    delay(0.8, chain(
+      terminal.run(narrator.duration('live-terminal') - 2.4, 'Simulating'),
+      terminal.stream(0.6),
+      terminal.highlight('Now listening'),
+    )),
   );
   windows.remove();
   const browser = new BrowserFrame({demo: 'status', address: 'localhost:5280', width: 1180, y: 550, opacity: 0});

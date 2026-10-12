@@ -18,6 +18,13 @@ export const palette = {
 
 export type AccentColor = 'blue' | 'cyan' | 'green' | 'orange' | 'pink' | 'purple';
 
+/** An accent color, or `neutral` for parts that belong to no feature area. */
+export type NodeColor = AccentColor | 'neutral';
+
+export function nodeColor(color: NodeColor): string {
+  return color === 'neutral' ? palette.secondaryText : palette[color];
+}
+
 /** Window control colors of a macOS title bar. */
 export const trafficLights = ['#ff5f57', '#febc2e', '#28c840'] as const;
 

@@ -72,7 +72,7 @@ chapters:
       - id: live-terminal
         narration: Start the sample with dotnet run.
         hold: 1.2
-        visual: A terminal types the command and streams the startup log.
+        visual: A terminal types the command and streams the startup log; the listening line lights up.
         components: [Terminal]
         terminal: run-sample
       - id: live-browser

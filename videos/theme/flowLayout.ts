@@ -1,13 +1,13 @@
 import ELK, {type ElkNode} from 'elkjs/lib/elk.bundled.js';
 import {routeEdges, type Box, type CubicCurve, type Point} from './geometry';
-import type {AccentColor} from './palette';
+import type {NodeColor} from './palette';
 
 export interface FlowNodeDefinition {
   id: string;
   label: string;
   /** Second, smaller line under the label. */
   detail?: string;
-  color?: AccentColor;
+  color?: NodeColor;
   /** Reveal step the node appears in. Defaults to 0. */
   step?: number;
   width?: number;

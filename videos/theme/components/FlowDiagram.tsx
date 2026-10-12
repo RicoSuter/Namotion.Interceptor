@@ -1,7 +1,7 @@
 import {Circle, Node, Rect, Txt, type NodeProps} from '@revideo/2d';
 import {all, createRef, createSignal, delay, sequence, spring, type ThreadGenerator} from '@revideo/core';
 import {edgeStep, layoutFlow, type FlowDefinition, type FlowLayout} from '../flowLayout';
-import {palette} from '../palette';
+import {nodeColor, palette} from '../palette';
 import {arrivalSpring, enterEasing, fonts, fontSize, moveEasing} from '../style';
 import {Arrow} from './Arrow';
 import {Card} from './Card';
@@ -47,7 +47,7 @@ export class FlowDiagram extends Node {
 
     for (const definition of this.definition.nodes) {
       const box = flowLayout.boxes.get(definition.id)!;
-      const accent = palette[definition.color ?? 'blue'];
+      const accent = nodeColor(definition.color ?? 'blue');
       const label = createRef<Txt>();
       const detail = createRef<Txt>();
       const node = (
@@ -80,6 +80,15 @@ export class FlowDiagram extends Node {
       throw new Error(`Flow diagram has no node '${id}'`);
     }
     return node;
+  }
+
+  /** The edge between two nodes, for example to dim it or to trace a path over it. */
+  public edge(from: string, to: string): Arrow {
+    const index = this.definition.edges.findIndex(edge => edge.from === from && edge.to === to);
+    if (index < 0) {
+      throw new Error(`Flow diagram has no edge from '${from}' to '${to}'`);
+    }
+    return this.arrows[index];
   }
 
   /**
@@ -119,13 +128,9 @@ export class FlowDiagram extends Node {
 
   /** Sends a particle along the edge between two nodes and nudges the target when it arrives. */
   public *pulse(from: string, to: string, duration = 1): ThreadGenerator {
-    const index = this.definition.edges.findIndex(edge => edge.from === from && edge.to === to);
-    if (index < 0) {
-      throw new Error(`Flow diagram has no edge from '${from}' to '${to}'`);
-    }
-    const line = this.arrows[index].line;
+    const line = this.edge(from, to).line;
     const target = this.node(to);
-    const color = palette[this.definition.nodes.find(node => node.id === to)?.color ?? 'blue'];
+    const color = nodeColor(this.definition.nodes.find(node => node.id === to)?.color ?? 'blue');
     const progress = createSignal(0);
     const particle = (
       <Circle size={16} fill={color} opacity={0} shadowColor={'rgba(0, 0, 0, 0.5)'} shadowBlur={8}
