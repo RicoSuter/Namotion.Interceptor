@@ -13,3 +13,4 @@
 - {match: ml, say: milliliters}
 - {match: C#, say: C sharp}
 - {match: ASP.NET, say: A S P dot net, kokoro: '[ASP.NET](/ˌAɛspˈi dɑt nˈɛt/)'}
+- {match: .NET, say: dot net}

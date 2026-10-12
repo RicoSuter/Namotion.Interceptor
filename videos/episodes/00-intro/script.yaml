@@ -5,48 +5,48 @@ chapters:
   - id: hook
     title: From a class to a live system
     beats:
-      - id: hook-glimpse
-        narration: Behind these two windows runs a coffee machine, modeled as plain C# classes. On the left, you raise its boiler target to 95 °C.
-        visual: The full-stack split recording springs in as two windows, Swagger UI left and the GraphQL IDE right, while the boiler is still warming up; the camera eases toward the Swagger request body as Execute is clicked.
-        components: [BrowserFrame, Camera]
-        demo: full-stack
-      - id: hook-stream
-        narration: The change travels over MQTT to the machine, the boiler heats up, and a GraphQL subscription on the right streams every new value back.
-        visual: The camera glides to the right window, where the subscription result climbs live and flips to Ready at the end of the beat; a pill "Ready" springs in beside it.
+      - id: hook-name
+        narration: This is Namotion Interceptor, a .NET library that intercepts every property read and write of your C# classes, without proxies.
+        visual: The library name rises in letter by letter over the background wash with the kicker "From a class to a live system"; it then moves up and a small Boiler class card springs in under it.
+        components: [ChapterCard, CodeCard, Camera]
+        code: {file: ../../domain/Coffee/Boiler.cs, region: Boiler}
+      - id: hook-flow
+        narration: Raise the boiler's target temperature, and the new value is checked, then stored, then tracked, then published to your UI and other systems.
+        visual: A value pill "95" leaves the TargetTemperature line of the Boiler card and rides through four stations that spring in left to right as they are named (checked, stored, tracked, published); at "tracked" a small derived pill "is hot" next to it flips from true to false; at "published" the pill fans out into three small cards, UI, MQTT and GraphQL; the camera follows the pill.
+        components: [FlowDiagram, Card, Camera]
+      - id: hook-plumbing
+        narration: Usually, that means glue code by hand. Here, you declare plain classes and switch on the features you need.
+        visual: The four stations fold into the machine app's context setup; focus on the context lines while its three With calls (full property tracking, registry, data annotation validation) glow one by one.
+        components: [CodeCard, FlowDiagram, Camera]
+        code: {file: sample/Machine/Program.cs, region: MachineHost}
+      - id: hook-preview
+        narration: 'In ten minutes, you build this: one request in Swagger UI raises a coffee machine''s target over MQTT, and GraphQL streams every reading back.'
+        visual: The code card shrinks away; the full-stack split recording springs in as two windows, Swagger UI left and the GraphQL IDE right, playing from the Execute click to Ready as a time-lapse (about 2x); a pill "Ready" springs in beside the right window at the end.
         components: [BrowserFrame, Camera, Card]
         demo: full-stack
-      - id: hook-problem
-        narration: Keeping a model, its UI and outside systems in sync usually takes a lot of glue code. Here it took a few lines of setup.
-        visual: The windows shrink into the Dashboard app node of an architecture flow that grows around them (Simulator, Machine app, MQTT broker, Dashboard app, Swagger UI, GraphQL); particles travel the edges in both directions.
-        components: [FlowDiagram, Camera]
-      - id: hook-title
-        narration: This is Namotion Interceptor. Let's build that system up, piece by piece, starting from one class.
-        hold: 0.6
-        visual: The flow fades back; a chapter card with the library name rises in letter by letter, kicker "From a class to a live system".
-        components: [ChapterCard]
 
   - id: libraries
     title: The packages
     beats:
       - id: libraries-title
-        narration: First, a quick map of the packages.
+        narration: To get there, start with a quick map of the packages.
         hold: 0.4
         visual: Chapter card "The packages".
         components: [ChapterCard]
       - id: libraries-core
-        narration: At the bottom sits the core. Together with a source generator, it sends every property read and write through a chain of interceptors.
+        narration: At the bottom sits the core, with the source generator beside it. Together, they make every property of your classes interceptable.
         visual: The Core node springs in at the bottom of a package diagram; the Generator node joins beside it with a pill "compile time", and a dashed arrow points from Generator to Core.
         components: [FlowDiagram, Card]
       - id: libraries-tracking
-        narration: Tracking sits on the core. It reports every change, keeps derived values current, and follows objects as they join and leave your model.
+        narration: Tracking builds on the core. It reports every change, keeps derived values current, and follows objects as they join and leave your model.
         visual: The green Tracking node rises on top of Core with an edge down to it and one pill "changes"; the camera follows the growing stack upward.
         components: [FlowDiagram, Camera, Card]
       - id: libraries-middle
-        narration: Validation, the registry and hosting sit on tracking. They check writes, keep an index of every object and property, and run background services.
+        narration: On top of tracking, validation checks writes, the registry indexes every object and property, and hosting runs background services.
         visual: Validation (yellow), Registry (purple) and Hosting (orange) spring in on the next layer one by one as they are named, each with edges down to Tracking; the previous pill fades.
         components: [FlowDiagram, Camera]
       - id: libraries-connectors
-        narration: Connectors sit on the registry. They sync your model with MQTT, OPC UA and WebSocket in both directions, and read devices over Modbus.
+        narration: Connectors build on the registry. They sync your model with MQTT, OPC UA and WebSocket both ways, and read devices over Modbus.
         visual: The red Connectors node grows above Registry, then MQTT, OPC UA, WebSocket and Modbus fan out above it, OPC UA with a second edge down to a small Dynamic node beside Core; a double-headed arrow pulses between MQTT and a small "broker" card outside the stack, and a one-way arrow runs from a "device" card into Modbus.
         components: [FlowDiagram, Camera, Card]
       - id: libraries-integrations
@@ -58,7 +58,7 @@ chapters:
         visual: The camera pulls back to the whole diagram and every edge pulses downward once; then two outlined paths trace through it in turn, Core to Tracking with a label card "console tool", and Core through Registry and Connectors to OPC UA with a label card "gateway".
         components: [FlowDiagram, Camera, Card]
       - id: libraries-roadmap
-        narration: This video starts at the core and tracking, then connects two apps over MQTT and adds a REST API and GraphQL.
+        narration: This video starts at the core and tracking, connects two apps over MQTT, and ends with the web demo you just saw.
         visual: Core, Generator, Tracking, Registry, Validation, MQTT, ASP.NET Core and GraphQL brighten while the other nodes dim to a soft gray; a slow camera move travels up the highlighted path.
         components: [FlowDiagram, Camera]
 
@@ -87,12 +87,12 @@ chapters:
         components: [CodeCard, Card]
         code: {file: ../../domain/Coffee/Boiler.cs, region: Boiler}
       - id: subject-state
-        narration: Only the machine measures the temperature, so its setter is internal. The target temperature is configuration that any code may set, within a valid range.
+        narration: Only the machine measures the temperature, so its setter is internal. The target temperature is configuration that any code can set, within a valid range.
         visual: Focus moves to the Temperature line with a pill "measured"; then to the Range and TargetTemperature lines with a pill "85 to 96 °C"; the camera leans in.
         components: [CodeCard, Camera, Card]
         code: {file: ../../domain/Coffee/Boiler.cs, region: Boiler}
       - id: subject-derived
-        narration: The last property tells you whether the boiler is hot. It is derived from temperature and target, and the library keeps it current.
+        narration: The last property tells you whether the boiler is hot. It is derived from temperature and target, and recalculates whenever either changes.
         visual: Focus moves to the IsHot lines; a green pill "derived" springs in next to them; thin arrows curve from Temperature and TargetTemperature down to IsHot.
         components: [CodeCard, Camera, Card]
         code: {file: ../../domain/Coffee/Boiler.cs, region: IsHot}
@@ -144,7 +144,7 @@ chapters:
         components: [CodeCard, FlowDiagram, Card]
         code: {file: sample/Basics/Program.cs, region: ReplaceWaterTank}
       - id: context-collections
-        narration: One rule matters early. The library sees assignments, not edits inside a collection, so replace a collection as a whole instead of editing it.
+        narration: 'One rule to know from day one: the library sees assignments, not edits inside a collection, so replace collections as a whole.'
         visual: The Recipes node pulses; a small pink pill "edit inside" bounces off it, then a green pill "assign a new one" lands and the node is replaced like the tank.
         components: [FlowDiagram, Card]
 
@@ -172,7 +172,7 @@ chapters:
         components: [CodeCard, Card, Camera]
         code: {file: sample/Basics/Program.cs, region: ChangeObservable}
       - id: tracking-run
-        narration: Start the simulator, which plays the real hardware, and watch the changes arrive as the boiler heats.
+        narration: Start the simulator, which stands in for the real hardware, and watch the changes arrive as the boiler heats.
         hold: 3
         visual: The card slides left and a terminal opens at the right; the sample runs and change lines stream in as the temperature climbs.
         components: [Terminal, Camera]
@@ -193,11 +193,11 @@ chapters:
         components: [FlowDiagram, Terminal, Card]
         terminal: tracking
       - id: tracking-ui
-        narration: For a user interface, this is the hard part solved. The status label refreshes on its own, and nobody raises an event for it.
+        narration: For a user interface, that solves the hard part. The status label refreshes on its own, and nobody raises an event for it.
         visual: A small status label card reading "Heating 92 °C" sits beside the flow and flips to "Ready" as the Status node pulses once more.
         components: [FlowDiagram, Card]
       - id: tracking-dependencies
-        narration: Every time a derived property is evaluated, the library records what it read, so these dependencies are always current.
+        narration: Each time a derived property runs, the library records what it read, so its dependencies never go stale.
         visual: The dependency flow scales up to the center; small "read" ticks run along each edge into the derived nodes as the camera drifts slowly across it.
         components: [FlowDiagram, Camera, Card]
       - id: tracking-reverse
@@ -241,7 +241,7 @@ chapters:
         visual: A pill "120" rides in, passes the equality layer and stops at the validation layer, which flashes pink with a small pill "85 to 96 °C"; the field at the center keeps 95.
         components: [FlowDiagram, Card]
       - id: hood-reads
-        narration: Reads have their own chain. Remember how derived properties record what they read? A read interceptor does that recording.
+        narration: Reads have their own chain, and that is where derived properties record what they read.
         visual: A mirrored read chain grows below; a value pill rides back out of it and a small "recorded" pill ticks onto the derived properties layer.
         components: [FlowDiagram, Card, Camera]
       - id: hood-features
@@ -264,7 +264,7 @@ chapters:
         components: [Terminal, Camera, Card]
         terminal: interceptor
       - id: hood-generated
-        narration: The generator also implements the property changed event, adds metadata for every property, and adds a constructor that takes the context.
+        narration: The generator also implements the property changed event, emits metadata for every property, and adds a constructor that takes the context.
         visual: The Boiler card returns small; three pills arrive around it one by one, "INotifyPropertyChanged", "property metadata", "constructor (context)".
         components: [CodeCard, Card, Camera]
         code: {file: ../../domain/Coffee/Boiler.cs, region: Boiler}
@@ -287,7 +287,7 @@ chapters:
         visual: The package diagram returns with Core, Generator and Tracking marked done in green; a soft marker climbs from Tracking through Registry and Connectors to MQTT, then to ASP.NET Core and GraphQL.
         components: [FlowDiagram, Camera]
       - id: mqtt-why
-        narration: In a real plant, the machine runs on its own device, and a dashboard runs anywhere on the network. MQTT links the two.
+        narration: In real life, the machine runs on its own device, and a dashboard runs anywhere on the network. MQTT links the two.
         visual: The map fades; two device cards slide apart, a small machine box and a laptop, and a dashed line between them turns into an MQTT link.
         components: [Card, Camera]
       - id: mqtt-architecture
@@ -314,11 +314,11 @@ chapters:
         visual: A small tree of topics fans out from the broker node (Boiler/Temperature, Boiler/TargetTemperature, Status) with a purple pill "registry", then folds back.
         components: [FlowDiagram, Card]
       - id: mqtt-server-source
-        narration: That registration is a server, it publishes a model that lives here. A source does the opposite, it feeds a model whose truth lives elsewhere.
+        narration: 'That registration is a server: it publishes a model that lives here. A source does the opposite and feeds a model that lives elsewhere.'
         visual: A pill "server" attaches to the Machine app node with an arrow outward; a pill "source" appears on the empty Dashboard app node with an arrow inward.
         components: [FlowDiagram, Card]
       - id: mqtt-dashboard
-        narration: The dashboard app holds its own copy of the machine. An MQTT client source keeps both copies in sync, in both directions.
+        narration: The dashboard app holds its own copy of the machine. An MQTT client source keeps the two copies in sync, in both directions.
         visual: The Dashboard app node opens into the dashboard host code card with the client source in focus; when it closes, a double-headed edge draws between the broker and the Dashboard app and particles travel both ways.
         components: [CodeCard, FlowDiagram, Camera]
         code: {file: sample/Dashboard/Program.cs, region: DashboardHost}
@@ -332,12 +332,12 @@ chapters:
         components: [FlowDiagram, Card]
 
   - id: web
-    title: Swagger UI and GraphQL
+    title: A REST API and GraphQL
     beats:
       - id: web-title
         narration: Finally, the web.
         hold: 0.4
-        visual: Chapter card "Swagger UI and GraphQL".
+        visual: Chapter card "A REST API and GraphQL".
         components: [ChapterCard]
       - id: web-rest
         narration: One line maps REST endpoints for the machine. Swagger UI then documents them, so you can try every call in the browser.
@@ -378,7 +378,7 @@ chapters:
         components: [BrowserFrame, Camera, Card]
         demo: full-stack
       - id: web-execute
-        narration: This is the request from the start of the video. Set the target to 95, and execute.
+        narration: Here is that one request from the start. Set the target to 95, and execute.
         hold: 0.6
         visual: The request body is filled and Execute is clicked while the camera eases in; the response shows 200.
         components: [BrowserFrame, Camera]
@@ -429,7 +429,7 @@ chapters:
         visual: The package diagram returns; Core, Generator and Tracking pulse as they are named.
         components: [FlowDiagram, Camera]
       - id: recap-pipeline
-        narration: You can hook your own code into the chain that every read and write runs through, just like tracking and validation.
+        narration: 'You know what happens on every write: checked, stored, tracked, published. And you can add your own interceptor to that chain.'
         visual: Validation pulses, and a small "your interceptor" card slides in beside Core and pulses with it; the camera moves up the stack.
         components: [FlowDiagram, Camera, Card]
       - id: recap-stack
