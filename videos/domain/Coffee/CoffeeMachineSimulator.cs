@@ -5,7 +5,7 @@ namespace Coffee;
 /// </summary>
 public sealed class CoffeeMachineSimulator
 {
-    public const double HeatingRate = 4.0;
+    public const double HeatingRate = 2.0;
     public const double CoolingRate = 0.3;
     public const double BrewCoolingRate = 1.5;
     public const double PressureRate = 6.0;

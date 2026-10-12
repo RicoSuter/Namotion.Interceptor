@@ -32,7 +32,7 @@ public class CoffeeMachineSimulatorTests
         // Act
         simulator.Step(Tick);
         var stateWhileCold = machine.State;
-        Run(simulator, TimeSpan.FromSeconds(30));
+        Run(simulator, TimeSpan.FromSeconds(45));
 
         // Assert
         Assert.Equal(CoffeeMachineState.Heating, stateWhileCold);
@@ -47,7 +47,7 @@ public class CoffeeMachineSimulatorTests
         // Arrange
         var machine = CreateMachine();
         var simulator = new CoffeeMachineSimulator(machine);
-        Run(simulator, TimeSpan.FromSeconds(30));
+        Run(simulator, TimeSpan.FromSeconds(45));
 
         // Act
         machine.Brew("Espresso");
