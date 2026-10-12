@@ -155,7 +155,8 @@ export interface PackageDiagram {
 
 /** The package diagram with the dashed arrow from the generator to the core. Run `build` before revealing. */
 export function packageDiagram(props: {x?: number; y?: number; scale?: number} = {}): PackageDiagram {
-  const flow = new FlowDiagram({definition: packageFlow, x: props.x ?? 0, y: props.y ?? 40, scale: props.scale ?? 0.88});
+  // The layout reaches further left (OPC UA and Dynamic) than right, so it sits a little right of center.
+  const flow = new FlowDiagram({definition: packageFlow, x: props.x ?? 95, y: props.y ?? 40, scale: props.scale ?? 0.88});
   const core = packageFlow.nodes.find(node => node.id === 'core')!;
   const generator = packageFlow.nodes.find(node => node.id === 'generator')!;
   const y = core.position!.y;

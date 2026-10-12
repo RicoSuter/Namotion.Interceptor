@@ -77,7 +77,7 @@ export default makeScene2D('tracking', function* (view) {
 
   // The sample runs; its changes stream into a terminal on the right.
   const transcript = useTerminal('tracking');
-  const terminal = new Terminal({transcript, title: 'Basics', width: 1060, x: 120, opacity: 0, scale: 0.94});
+  const terminal = new Terminal({transcript, title: 'Basics', width: 1060, x: 140, opacity: 0, scale: 0.94});
   // The run stops on the line before the boiler turns hot, which the next beat streams.
   const printed = parseTranscript(transcript).output;
   const beforeHot = printed[printed.findIndex(line => output.hot.test(line)) - 1];
@@ -94,21 +94,21 @@ export default makeScene2D('tracking', function* (view) {
   immediate.remove();
 
   // What the derived properties read, beside the terminal.
-  const flow = new FlowDiagram({definition: dependencyFlow, x: -500, y: -40, scale: 0.78});
+  const flow = new FlowDiagram({definition: dependencyFlow, x: -534, y: -40, scale: 0.74});
   camera.add(flow);
   yield* flow.build();
   yield* narrator.beat('tracking-hot',
-    terminal.x(420, 1, moveEasing),
+    terminal.x(440, 1, moveEasing),
     delay(0.4, flow.reveal(0)),
     delay(0.4, chain(terminal.stream(0.6, output.hot), terminal.highlight(output.hot))),
     delay(2.8, chain(flow.pulse('temperature', 'isHot', 1), flow.pulse('target', 'isHot', 0.8))),
   );
   code.remove();
 
-  const machinePill = new Pill({text: 'machine', color: 'purple', size: 28, opacity: 0});
+  const machinePill = new Pill({text: 'machine', color: 'purple', size: 32, opacity: 0});
   flow.add(machinePill);
-  // In the gap above the node.
-  machinePill.position(flow.node('status').position().add([0, -84]));
+  // A badge on the node's top edge.
+  machinePill.position(flow.node('status').position().add([0, -56]));
   yield* narrator.beat('tracking-ripple',
     terminal.stream(1.2, output.status),
     delay(0.6, terminal.highlight(output.status, 'purple')),
@@ -127,7 +127,7 @@ export default makeScene2D('tracking', function* (view) {
   machinePill.remove();
 
   // A status label in a user interface follows on its own.
-  const label = new Pill({text: 'Heating 92 °C', color: 'orange', size: 34, opacity: 0, position: [-500, 330]});
+  const label = new Pill({text: 'Heating 92 °C', color: 'orange', size: 34, opacity: 0, position: [-534, 330]});
   camera.add(label);
   yield* narrator.beat('tracking-ui',
     terminal.unhighlight(0.6),
@@ -141,7 +141,7 @@ export default makeScene2D('tracking', function* (view) {
   yield* narrator.beat('tracking-dependencies',
     all(leave(label, 0, 20), terminal.opacity(0, 0.6, moveEasing), terminal.x(700, 0.8, moveEasing)),
     camera.reset(0.8),
-    delay(0.3, all(flow.position(new Vector2(0, 20), 1.2, moveEasing), flow.scale(1.05, 1.2, moveEasing))),
+    delay(0.3, all(flow.position(new Vector2(-30, 20), 1.2, moveEasing), flow.scale(1.05, 1.2, moveEasing))),
     delay(1.6, sequence(0.25, ...dependencyFlow.edges.map(edge => flow.pulse(edge.from, edge.to, 0.8)))),
     delay(1.4, camera.focusOnPoint(new Vector2(-60, 0), {zoom: 1.08, duration: dependencies - 1.6})),
   );
@@ -155,8 +155,8 @@ export default makeScene2D('tracking', function* (view) {
   notHot.position(flow.node('isHot').position().add([0, -84]));
   yield* narrator.beat('tracking-reverse',
     camera.reset(0.8),
-    all(flow.position(new Vector2(-500, -100), 1, moveEasing), flow.scale(0.78, 1, moveEasing)),
-    delay(0.3, all(terminal.opacity(1, 0.6, enterEasing), terminal.x(420, 0.8, moveEasing))),
+    all(flow.position(new Vector2(-534, -100), 1, moveEasing), flow.scale(0.74, 1, moveEasing)),
+    delay(0.3, all(terminal.opacity(1, 0.6, enterEasing), terminal.x(440, 0.8, moveEasing))),
     delay(0.5, all(raise.opacity(1, 0.6, enterEasing), raise.y(300, 0.8, moveEasing))),
     delay(1.4, terminal.stream(narrator.duration('tracking-reverse') - 1.6)),
     delay(2, all(flow.pulse('target', 'isHot', 0.9), flow.pulse('target', 'status', 0.9), flow.pulse('target', 'isReady', 0.9))),

@@ -25,7 +25,7 @@ export default makeScene2D('web', function* (view) {
   const camera = new Camera({});
   view.add(camera);
 
-  const card = new ChapterCard({title: 'Swagger UI and GraphQL'});
+  const card = new ChapterCard({title: 'A REST API and GraphQL'});
   view.add(card);
   yield* narrator.beat('web-title', card.enter());
 

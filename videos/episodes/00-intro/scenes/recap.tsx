@@ -6,7 +6,8 @@ import {Pill} from '../../../theme/components/Pill';
 import {waitForFonts} from '../../../theme/fonts';
 import {arrive, leave, toLocal} from '../../../theme/motion';
 import {Narrator} from '../../../theme/narrator';
-import {enterEasing} from '../../../theme/style';
+import {type NodeColor} from '../../../theme/palette';
+import {enterEasing, moveEasing} from '../../../theme/style';
 import {useTiming} from '../../../theme/variables';
 import {connectorPackages} from '../diagrams/packages';
 import {buildPackages, flash, glowBehind, labelCard, packageDiagram, revealAllPackages} from './helpers';
@@ -32,19 +33,26 @@ export default makeScene2D('recap', function* (view) {
     delay(1.6, camera.focusOnPoint(new Vector2(0, 150), {zoom: 1.05, duration: 2.4, clear: flow.boxes})),
   );
 
-  // Your own interceptor sits below the core, in the chain every read and write runs through.
+  // The four steps of every write from the opening, echoed above the diagram, and your own interceptor below the core.
+  const steps: Array<[string, NodeColor]> = [['checked', 'cyan'], ['stored', 'neutral'], ['tracked', 'green'], ['published', 'blue']];
+  const stepCards = steps.map(([text, color], index) => {
+    const card = labelCard(text, color, {x: -330 + index * 220, y: -350, width: 200, height: 60});
+    camera.add(card);
+    return card;
+  });
   const yours = labelCard('your interceptor', 'orange', {width: 300, height: 64});
   camera.add(yours);
   yours.position(toLocal(camera, flow.node('core').absolutePosition()).add([0, 100]));
   const pipeline = narrator.duration('recap-pipeline');
   yield* narrator.beat('recap-pipeline',
-    delay(0.4, flash(flow, 'validation', 'cyan')),
-    delay(1.8, arrive(yours)),
-    delay(2.8, all(flash(flow, 'core', 'neutral'), yours.scale(1.08, 0.2, enterEasing).to(1, 0.4))),
-    delay(3.4, camera.focusOnPoint(new Vector2(0, 80), {zoom: 1.02, duration: pipeline - 3.6, clear: [...flow.boxes, yours]})),
+    camera.reset(1),
+    // The steps are named in the first half of the line.
+    delay(1.2, sequence(0.45, ...stepCards.map(card => arrive(card)))),
+    delay(pipeline * 0.62, arrive(yours)),
+    delay(pipeline * 0.62 + 1, all(flash(flow, 'core', 'neutral'), yours.scale(1.08, 0.2, enterEasing).to(1, 0.4))),
   );
-
   yield* narrator.beat('recap-stack',
+    all(...stepCards.map(card => card.opacity(0, 0.6, moveEasing))),
     sequence(0.9, flash(flow, 'registry', 'purple'), flash(flow, 'mqtt', 'pink'), flash(flow, 'aspnetcore', 'blue'), flash(flow, 'graphql', 'blue')),
     camera.reset(narrator.duration('recap-stack') - 0.4),
   );
