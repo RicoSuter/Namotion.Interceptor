@@ -6,6 +6,7 @@
 - {match: GraphQL, say: Graph Q L}
 - {match: DI, say: D I}
 - {match: API, say: A P I}
+- {match: GET, say: get}
 - {match: JSON, say: jason}
 - {match: kW, say: kilowatt}
 - {match: °C, say: degrees}

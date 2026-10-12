@@ -244,6 +244,7 @@ Run `validate`, `capture`, `tts` and `render` as listed in `videos/README.md`; `
 - **Camera coordinates.** `focusOn` takes world coordinates, whose origin is the top left corner of the frame; use `focusOnPoint` for content coordinates. A target measured before an earlier move in the same `chain` is stale, so pass `() => node.absolutePosition()`.
 - **Small motion counts as still.** The review's freeze detection ignores the background and small changes (a particle, a ticking number, a nudge). Give such beats a slow camera move across most of their length (`focusOnPoint` with a zoom of 1.05 to 1.15).
 - **Eager arguments.** Helper arguments such as `all(...nodes.map(...))` are evaluated when the beat starts; read a list that fills during the beat inside a generator that runs later.
+- **Terminal text.** Terminal transcripts collapse runs of spaces and JetBrains Mono draws `->` as a ligature, so print sample output without column alignment and with a real `→` between values.
 - **Tree layouts.** Flow layouts keep the definition order within a layer and connect top-down layers vertically. A fixed `position` still takes part in the layout, so a node meant to stand apart is better a separate one-node `FlowDiagram`.
 
 ## Commits
