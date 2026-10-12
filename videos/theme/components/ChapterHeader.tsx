@@ -1,6 +1,7 @@
 import {Node, Rect, Txt, type NodeProps} from '@revideo/2d';
 import {all, createSignal, delay, type SimpleSignal, type ThreadGenerator} from '@revideo/core';
 import type {HeaderZone} from '../geometry';
+import {chapterLabel} from '../headerText';
 import {palette} from '../palette';
 import {enterEasing, fonts, fontSize, moveEasing, safeMargin} from '../style';
 
@@ -34,18 +35,24 @@ export class ChapterHeader extends Node {
   public readonly coverage = createSignal(0);
   /** Left edge of the chapter title, relative to the header's left edge. */
   private readonly chapterX: number;
+  private readonly videoTitle: string;
+  /** Shows the separator before the chapter title; hidden while the chapter title would repeat the video title. */
+  private readonly chapterSeparator = createSignal(1);
   private title: string | null = null;
   private titleWidth = 0;
   private current: {text: Txt; opacity: SimpleSignal<number>} | null = null;
 
   public constructor({videoTitle = '', ...props}: ChapterHeaderProps = {}) {
     super({zIndex: 100, ...props});
+    this.videoTitle = videoTitle;
     const top = frameTop + safeMargin.y + fontSize.header / 2;
     // Children carry the opacity: a node with opacity below 1 draws through a cache that misses its children's
     // paint changes, such as the title cross fade.
     this.position(() => [frameLeft + safeMargin.x, top + slide * (1 - this.presence())]);
     let x = 0;
-    for (const segment of [productName, videoTitle].filter(text => text.length > 0)) {
+    const segments = [productName, videoTitle].filter(text => text.length > 0);
+    for (const [index, segment] of segments.entries()) {
+      const last = index === segments.length - 1;
       this.add(
         <Txt text={segment} offset={[-1, 0]} x={x} opacity={() => this.presence()}
           fontFamily={fonts.text} fontWeight={quietWeight} fontSize={fontSize.header} letterSpacing={letterSpacing}
@@ -53,7 +60,8 @@ export class ChapterHeader extends Node {
       );
       x += measureWidth(segment, quietWeight) + separatorGap;
       this.add(
-        <Rect x={x} width={1.5} height={fontSize.header * 0.9} fill={palette.separator} opacity={() => this.presence()} />,
+        <Rect x={x} width={1.5} height={fontSize.header * 0.9} fill={palette.separator}
+          opacity={() => this.presence() * (last ? this.chapterSeparator() : 1)} />,
       );
       x += separatorGap;
     }
@@ -81,28 +89,35 @@ export class ChapterHeader extends Node {
     yield* this.visibility(1, duration, enterEasing);
   }
 
-  /** Shows the chapter title; the previous one fades out sliding up while the new one rises from below. */
+  /**
+   * Shows the chapter title; the previous one fades out sliding up while the new one rises from below. A chapter
+   * title equal to the video title is left out, with its separator, so the header does not repeat itself.
+   */
   public *show(title: string): ThreadGenerator {
     if (title === this.title) {
       return;
     }
     this.title = title;
-    this.titleWidth = measureWidth(title, chapterWeight);
+    const label = chapterLabel(this.videoTitle, title);
+    this.titleWidth = label === '' ? 0 : measureWidth(label, chapterWeight);
     const opacity = createSignal(0);
     const text = (
-      <Txt text={title} offset={[-1, 0]} x={this.chapterX} opacity={() => this.presence() * opacity()}
+      <Txt text={label} offset={[-1, 0]} x={this.chapterX} opacity={() => this.presence() * opacity()}
         fontFamily={fonts.text} fontWeight={chapterWeight} fontSize={fontSize.header} letterSpacing={letterSpacing}
         fill={palette.text} />
     ) as Txt;
     this.add(text);
     const previous = this.current;
     this.current = {text, opacity};
+    const separator = label === '' ? 0 : 1;
     if (!previous) {
       opacity(1);
+      this.chapterSeparator(separator);
       return;
     }
     text.y(slide);
     yield* all(
+      this.chapterSeparator(separator, 0.5, moveEasing),
       previous.opacity(0, 0.3, moveEasing),
       previous.text.y(-slide, 0.4, moveEasing),
       delay(0.25, all(opacity(1, 0.5, enterEasing), text.y(0, 0.6, enterEasing))),

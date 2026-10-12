@@ -50,7 +50,7 @@ npm run render -- <episode> --final
 npm run transcribe -- <episode> # Whisper transcript of every narrated beat, lists the beats that differ from the script
 ```
 
-Every scene gets a background layer and a chapter header ("Namotion.Interceptor | <video title> | <chapter title>", top left) from the scene runtime. Choose the background with `background:` in `script.yaml` or `--background <variant>` on the render command; `--beats <id>,<id> --out <name>` renders only those beats, for quick comparisons.
+Every scene gets a background layer and a chapter header ("Namotion.Interceptor | <video title> | <chapter title>", top left, without the chapter title when it equals the video title) from the scene runtime. Choose the background with `background:` in `script.yaml` or `--background <variant>` on the render command; `--beats <id>,<id> --out <name>` renders only those beats, for quick comparisons.
 
 | Background | Look |
 |---|---|
