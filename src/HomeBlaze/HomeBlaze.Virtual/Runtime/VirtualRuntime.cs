@@ -1,0 +1,16 @@
+using HomeBlaze.Services;
+using HomeBlaze.Virtual.Validation;
+using Microsoft.Extensions.Logging;
+
+namespace HomeBlaze.Virtual.Runtime;
+
+/// <summary>What the subjects of one virtual subject share to materialize and compute their properties.</summary>
+internal sealed record VirtualRuntime(SubjectPathResolver Resolver, ILogger Logger)
+{
+    /// <summary>
+    /// The entries the materializer skipped because another property of their subject has their name, nested subjects
+    /// included.
+    /// The virtual subject clears it before it applies its entries and reports it after; used under the lifecycle lock.
+    /// </summary>
+    public List<VirtualPropertyIssue> TakenNames { get; } = [];
+}
