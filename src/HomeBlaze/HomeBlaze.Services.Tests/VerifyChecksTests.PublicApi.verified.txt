@@ -41,6 +41,11 @@ namespace HomeBlaze.Services
         JsonProperty = 0,
         CSharpProperty = 1,
     }
+    public static class ConfigurationUpdatePolicy
+    {
+        public static bool CanUpdateInPlace(System.Type type, string json, string? appliedJson, System.Collections.Generic.IReadOnlyCollection<string>? appliedKeys, HomeBlaze.Services.ConfigurationNaming naming, bool replaces = false) { }
+        public static bool HasRecreateOnChangeProperties(System.Type type) { }
+    }
     public static class DataDirectorySeeder
     {
         public const string SeedRootFileName = "Root.json";
