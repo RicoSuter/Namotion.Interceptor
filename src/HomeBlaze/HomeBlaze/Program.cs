@@ -175,6 +175,7 @@ typeProvider
     .AddAssembly(typeof(HomeBlaze.Automation.Automation).Assembly)                          // HomeBlaze.Automation
     .AddAssembly(typeof(HomeBlaze.Automation.Blazor.AutomationPage).Assembly)               // HomeBlaze.Automation.Blazor
     .AddAssembly(typeof(HomeBlaze.Virtual.VirtualSubject).Assembly)                             // HomeBlaze.Virtual
+    .AddAssembly(typeof(HomeBlaze.Virtual.Blazor.VirtualSubjectEditComponent).Assembly)         // HomeBlaze.Virtual.Blazor
     .AddAssembly(typeof(LlmAgent).Assembly)                                                     // HomeBlaze.AI
     .AddAssembly(typeof(HomeBlaze.AI.ClaudeCli.ClaudeCliProvider).Assembly)                     // HomeBlaze.AI.ClaudeCli
     .AddAssembly(typeof(HomeBlaze.AI.ClaudeCli.Blazor.ClaudeCliProviderEditComponent).Assembly) // HomeBlaze.AI.ClaudeCli.Blazor

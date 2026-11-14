@@ -594,7 +594,9 @@ namespace HomeBlaze.Services.Display
         public const char PathSeparator = '/';
         public static Namotion.Interceptor.Expressions.ExpressionValue ApplyPipe(string name, System.Collections.Immutable.ImmutableArray<string> arguments, Namotion.Interceptor.Expressions.ExpressionValue input, HomeBlaze.Services.SubjectPathResolver resolver, Namotion.Interceptor.IInterceptorSubject scope, HomeBlaze.Components.Abstractions.TimeZones.ITimeZoneDisplay? timeZone) { }
         public static string? Check(Namotion.Interceptor.Expressions.ParsedExpression expression, HomeBlaze.Services.Display.ExpressionUse use) { }
+        public static HomeBlaze.Components.Abstractions.Expressions.ExpressionPreview ToPreview(System.Func<Namotion.Interceptor.Expressions.ExpressionValue> evaluate, HomeBlaze.Components.Abstractions.TimeZones.ITimeZoneDisplay? timeZone) { }
         public static string ToText(Namotion.Interceptor.Expressions.ExpressionValue result, HomeBlaze.Components.Abstractions.TimeZones.ITimeZoneDisplay? timeZone) { }
+        public static string ToUnreadableText(System.Exception exception) { }
     }
     public enum ExpressionUse
     {
