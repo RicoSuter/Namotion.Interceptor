@@ -449,6 +449,13 @@
 
                 if (Options.OnCreatedAsync is { } onCreatedAsync)
                 {
+                    // Checked again right before the subject is stored: the roles may have changed while the edits were applied.
+                    if (!IsCreateAllowed)
+                    {
+                        Snackbar.Add(AccessDeniedTexts.Administer, Severity.Error);
+                        return;
+                    }
+
                     try
                     {
                         await onCreatedAsync(new CreateSubjectResult(createdSubject, name));

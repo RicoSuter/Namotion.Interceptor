@@ -470,6 +470,47 @@ public sealed class AdministrationGateTests : BunitContext, IAsyncLifetime
     }
 
     [Fact]
+    public void WhenTheViewerMayNoLongerCreateRightBeforeTheSubjectIsStored_ThenItIsNotStored()
+    {
+        // Arrange
+        var checksSinceClick = -1;
+        var isStored = false;
+        var gate = StoreDeviceMember;
+        var provider = Render<MudDialogProvider>();
+        var dialog = ShowCreateDialog(provider, new SubjectSetupOptions
+        {
+            Type = typeof(AdministeredDevice),
+            NameField = new SubjectNameOptions("File name", ".json", []),
+            AdministerMember = gate,
+            OnCreatedAsync = _ =>
+            {
+                isStored = true;
+                return Task.CompletedTask;
+            }
+        });
+        provider.WaitForAssertion(() => Assert.False(provider.Find("[data-testid='create-button']").HasAttribute("disabled")));
+
+        // The check when Create is clicked passes; the one right before the subject is stored refuses.
+        _permissions.AdministerChecking = member =>
+        {
+            if (ReferenceEquals(member, gate) && checksSinceClick >= 0 && checksSinceClick++ == 1)
+            {
+                _permissions.CannotAdminister.Add(gate);
+            }
+        };
+
+        // Act
+        checksSinceClick = 0;
+        provider.Find("[data-testid='create-button']").Click();
+
+        // Assert
+        Assert.True(checksSinceClick >= 2);
+        Assert.False(isStored);
+        Assert.False(dialog.IsCompleted);
+        Assert.Contains(Refusal, SnackbarMessages);
+    }
+
+    [Fact]
     public void WhenPersistingTheAttachedSubjectIsRefused_ThenItIsDetachedAndTheDialogStaysOpen()
     {
         // Arrange
