@@ -28,7 +28,7 @@ public sealed class SubjectPathPickerTests : BunitContext, IAsyncLifetime
         var context = _context = SubjectContextFactory.Create(new ServiceCollection());
         var typeProvider = new TypeProvider();
         RootManager? rootManager = null;
-        var pathResolver = new SubjectPathResolver(() => rootManager?.Root);
+        var pathResolver = new SubjectPathResolver(context, () => rootManager?.Root);
         _rootManager = rootManager = new RootManager(
             new SubjectTypeRegistry(typeProvider),
             new ConfigurableSubjectSerializer(typeProvider, _serviceProvider),

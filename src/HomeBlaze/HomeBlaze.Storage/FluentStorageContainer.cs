@@ -810,22 +810,6 @@ public partial class FluentStorageContainer :
     public static string GetNoSubjectMessage(string path) => $"No subject at {NameList.Format([path])} in this storage.";
 
     /// <summary>
-    /// Resolves the path that <see cref="SetMetadataAsync(string, string?, JsonElement, CancellationToken)"/> takes,
-    /// relative to <paramref name="storage"/> with the <see cref="ISubjectPathResolver"/> of its context, so that a
-    /// caller that checks the path resolves it alike: the storage itself for a path of only whitespace and slashes,
-    /// and null when no subject is at the path or the context has no resolver.
-    /// </summary>
-    public static IInterceptorSubject? ResolveMetadataPath(IInterceptorSubject storage, string path)
-    {
-        // Without leading slashes, which lead the resolver to the root of the application; "./" keeps the resolution
-        // inside the storage, which a leading "../" would leave.
-        var relativePath = path.AsSpan().Trim().TrimStart('/');
-        return relativePath.IsEmpty
-            ? storage
-            : storage.Context.TryGetService<ISubjectPathResolver>()?.ResolveSubject(string.Concat("./", relativePath), PathStyle.Canonical, storage);
-    }
-
-    /// <summary>
     /// Gets the member that holds the metadata of <paramref name="subject"/>, or of its property
     /// <paramref name="propertyName"/>, so that a caller can check access to it before a write: the dynamic property
     /// <see cref="KnownAttributes.Metadata"/> of the subject, or that attribute of the property. A missing member is
@@ -879,13 +863,13 @@ public partial class FluentStorageContainer :
     /// <param name="permissions">The permissions of the reader; null finds nothing.</param>
     /// <returns>
     /// The first 100 matches, in order, with the path of its subject relative to this storage, as <see cref="SetMetadataAsync(string, string?, JsonElement, CancellationToken)"/>
-    /// takes it; none when <paramref name="path"/> is given and <see cref="ResolveMetadataPath"/> resolves it to no subject.
+    /// takes it; none when <paramref name="path"/> is given and <see cref="MetadataSearch.ResolvePath"/> resolves it to no subject.
     /// </returns>
     [Query(Title = "Search Metadata", Description = StorageMetadataMethods.SearchMetadataDescription, Position = 6)]
     [ExcludeFrom(ExclusionTarget.UserInterface)]
     public MetadataSearchMatch[] SearchMetadata(string? tag, string? key, string? value, string? path, [FromServices] IUserPermissions? permissions)
     {
-        var start = path is null ? this : ResolveMetadataPath(this, path);
+        var start = path is null ? this : MetadataSearch.ResolvePath(this, path);
         return start is null || permissions is null ? [] : StorageMetadataMethods.Search(this, start, tag, key, value, permissions);
     }
 
@@ -910,11 +894,11 @@ public partial class FluentStorageContainer :
         => StorageMetadataMethods.RunAsync(() => MetadataStoreExtensions.SetOrderAsync(this, names, cancellationToken));
 
     /// <summary>
-    /// Opens the create subject dialog to add a new subject to this storage.
+    /// Opens the create subject dialog to add new subjects to this storage.
     /// </summary>
     [Operation(Title = "Create", Icon = "Add", Position = 1, RequiresAdministration = true)]
     public Task CreateAsync([FromServices] ISubjectSetupService subjectSetupService, CancellationToken cancellationToken)
-        => subjectSetupService.CreateSubjectAndAddToStorageAsync(this, cancellationToken);
+        => subjectSetupService.CreateSubjectsAndAddToStorageAsync(this, cancellationToken);
 
     /// <summary>
     /// Creates a Markdown file in the root folder of this storage and adds it as a page.
@@ -1197,5 +1181,16 @@ public partial class FluentStorageContainer :
         // Ended outside the lock, because cancelling it runs code of the work it cancels.
         connection?.Dispose();
         base.Dispose();
+    }
+
+    /// <summary>
+    /// Disposes the container and completes once the worker of its connection has stopped: the item that it was
+    /// running has finished. A call into the storage that the item gave up can still be running, see
+    /// <see cref="IsStorageUnresponsive"/>.
+    /// </summary>
+    internal Task DisposeAndWaitForWorkerAsync()
+    {
+        Dispose();
+        return _connection?.Worker.StopAsync() ?? Task.CompletedTask;
     }
 }

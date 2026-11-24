@@ -60,7 +60,7 @@ public class AuthorizationPersistenceTests
         {
             Children = new Dictionary<string, IInterceptorSubject> { ["Authorization"] = authorization }
         };
-        var resolver = new SubjectPathResolver(() => root);
+        var resolver = new SubjectPathResolver(context, () => root);
 
         // Act
         var resolved = resolver.ResolveSubject("/Authorization/myrole", PathStyle.Canonical);

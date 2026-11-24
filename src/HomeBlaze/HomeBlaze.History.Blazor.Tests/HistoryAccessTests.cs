@@ -37,7 +37,7 @@ public sealed class HistoryAccessTests : BunitContext, IAsyncLifetime
             .Add(TemperaturePath, now.AddHours(-2), 20)
             .Add(TemperaturePath, now.AddHours(-1), 22);
         _root = new ChartAccessRoot(context) { Temperature = 21, Store = new ChartStoreSubject(_history) };
-        _resolver = new SubjectPathResolver(() => _root);
+        _resolver = new SubjectPathResolver(context, () => _root);
         _registry = context.GetService<ISubjectRegistry>();
 
         Services.AddSingleton(context);

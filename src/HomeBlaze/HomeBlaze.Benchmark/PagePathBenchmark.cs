@@ -59,7 +59,7 @@ public class PagePathBenchmark
         {
             Children = new Dictionary<string, IInterceptorSubject> { ["Authorization"] = authorization, ["Home"] = CreateFolder(5) }
         };
-        _resolver = new SubjectPathResolver(() => _root);
+        _resolver = new SubjectPathResolver(context, () => _root);
 
         authorization.ReplaceRoles(
         [

@@ -374,6 +374,7 @@ public sealed class SonosWidgetAccessTests : BunitContext, IAsyncLifetime
         // Arrange
         var system = _connected!.System;
         _permissions.CannotShow.Add(Player);
+        Services.AddSingleton(((IInterceptorSubject)system).Context);
 
         // Act
         var rendered = Render<SonosSystemEditComponent>(parameters => parameters.Add(component => component.Subject, system));

@@ -30,7 +30,7 @@ public sealed partial class HistoryChartWidgetAccessTests : BunitContext, IAsync
 
         var context = SubjectContextFactory.Create(new ServiceCollection());
         _root = new ChartAccessRoot(context) { Temperature = 21, Pressure = 2 };
-        var resolver = new SubjectPathResolver(() => _root);
+        var resolver = new SubjectPathResolver(context, () => _root);
 
         Services.AddSingleton(context);
         Services.AddSingleton(resolver);

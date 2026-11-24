@@ -32,7 +32,7 @@ public sealed class AgentRoleNameReferencesTests : IDisposable
             new SubjectTypeRegistry(typeProvider),
             new ConfigurableSubjectSerializer(typeProvider, _serializerServices),
             context,
-            new SubjectPathResolver(() => _root));
+            new SubjectPathResolver(context, () => _root));
         _services = AgentTestContext.CreateServices(_root);
     }
 

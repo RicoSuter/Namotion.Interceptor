@@ -1,16 +1,18 @@
 using Bunit;
-using Excubo.Blazor.Diagrams;
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components.Abstractions;
 using HomeBlaze.Components.Abstractions.TimeZones;
 using HomeBlaze.Components.Components;
+using HomeBlaze.Components.Controls;
 using HomeBlaze.Components.Dialogs;
 using HomeBlaze.Components.Editors;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Components;
+using HomeBlaze.Services.Discovery;
 using HomeBlaze.Storage.Abstractions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using MudBlazor;
 using MudBlazor.Services;
 using Namotion.Interceptor;
@@ -42,7 +44,7 @@ public sealed class AdministrationGateTests : BunitContext, IAsyncLifetime
         var context = SubjectContextFactory.Create(new ServiceCollection());
         var typeProvider = new TypeProvider().AddAssembly(typeof(Widget).Assembly).AddAssembly(typeof(AdministrationGateTests).Assembly);
         RootManager? rootManager = null;
-        var pathResolver = new SubjectPathResolver(() => rootManager?.Root);
+        var pathResolver = new SubjectPathResolver(context, () => rootManager?.Root);
 
         var subjectServices = new ServiceCollection();
         subjectServices.AddSingleton(context);
@@ -61,7 +63,12 @@ public sealed class AdministrationGateTests : BunitContext, IAsyncLifetime
 
         Services.AddSingleton(_rootManager);
         Services.AddSingleton(pathResolver);
-        Services.AddSingleton(new SubjectComponentRegistry(typeProvider));
+        var componentRegistry = new SubjectComponentRegistry(typeProvider);
+        Services.AddSingleton(componentRegistry);
+        Services.AddSingleton(new SubjectDiscoveryService(
+            new SubjectDiscoveryRegistry(typeProvider, componentRegistry, _subjectServices, NullLogger<SubjectDiscoveryRegistry>.Instance),
+            TimeProvider.System,
+            NullLogger<SubjectDiscoveryService>.Instance));
         Services.AddSingleton(new SubjectFactory(_subjectServices));
         Services.AddSingleton(new SubjectTypeCatalog(typeRegistry));
         Services.AddSingleton<ITimeZoneDisplay, TimeZoneDisplayService>();
@@ -644,7 +651,7 @@ public sealed class AdministrationGateTests : BunitContext, IAsyncLifetime
     private CanvasLayout CreateCanvas()
     {
         // The diagram measures itself through its script after it rendered, which a test has not.
-        ComponentFactories.Add<Diagram>(() => new UnmeasuredDiagram());
+        ComponentFactories.Add<CanvasDiagram>(() => new UnmeasuredDiagram());
         var factory = Services.GetRequiredService<SubjectFactory>();
         var canvas = factory.CreateSubject<CanvasLayout>();
         var node = factory.CreateSubject<CanvasNode>();
@@ -662,7 +669,7 @@ public sealed class AdministrationGateTests : BunitContext, IAsyncLifetime
                 .AddChildContent<TWidget>(widget => widget.Add(component => component.Subject, layout)))
             .FindComponent<TWidget>();
 
-    private sealed class UnmeasuredDiagram : Diagram
+    private sealed class UnmeasuredDiagram : CanvasDiagram
     {
         protected override Task OnAfterRenderAsync(bool first_render) => Task.CompletedTask;
     }
