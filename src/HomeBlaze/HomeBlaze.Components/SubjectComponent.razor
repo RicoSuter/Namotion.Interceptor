@@ -328,8 +328,22 @@
 
     // A widget renders only for a subject the viewer may see, and otherwise as for no subject. A block of text is exempt: it
     // is markup of its page, whose expressions are checked where they are evaluated, and its subject has no members.
-    private bool IsShown(IInterceptorSubject subject) =>
-        Type != SubjectComponentType.Widget || _isTextBlock || Permissions.CanShow(subject);
+    private bool IsShown(IInterceptorSubject subject)
+    {
+        if (Type != SubjectComponentType.Widget || _isTextBlock)
+        {
+            return true;
+        }
+
+        // A subject that is not registered yet, as right after a replacement, is decided once it is: the version is read
+        // before the check, so that the attach, which changes it once the registry has the subject, renders the widget again.
+        if (subject.TryGetRegisteredSubject() is null)
+        {
+            _ = PathResolver.PathsVersion;
+        }
+
+        return Permissions.CanShow(subject);
+    }
 
     private void OnPermissionsChanged() => _ = InvokeAsync(StateHasChanged);
 
