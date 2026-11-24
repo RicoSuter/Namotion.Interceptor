@@ -32,7 +32,7 @@ public sealed class RoleOperationsTests : IDisposable
             new SubjectTypeRegistry(typeProvider),
             new ConfigurableSubjectSerializer(typeProvider, _serializerServices),
             _context,
-            new SubjectPathResolver(() => null));
+            new SubjectPathResolver(_context, () => null));
         _service = new AuthorizationService(_context, new DefaultPathProvider('/'));
         _authorization = new Authorization
         {

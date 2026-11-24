@@ -88,4 +88,20 @@ public sealed class ConfigurationPropertiesEditorTests : BunitContext, IAsyncLif
         // Assert
         Assert.False(hasEditableProperties);
     }
+
+    [Fact]
+    public void WhenSubjectHasNestedConfigurationSubject_ThenItGetsNoField()
+    {
+        // Arrange
+        using var graph = new PersistenceTestGraph();
+
+        // Act
+        var properties = ConfigurationPropertiesEditor.GetEditableProperties(graph.Device);
+
+        // Assert
+        var names = properties.Select(property => property.Name).ToList();
+        Assert.Contains(nameof(PersistedDevice.Speed), names);
+        Assert.Contains(nameof(PersistedDevice.Mode), names);
+        Assert.DoesNotContain(nameof(PersistedDevice.Settings), names);
+    }
 }

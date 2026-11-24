@@ -135,6 +135,16 @@ else
         return false;
     }
 
+    /// <summary>
+    /// Returns the configuration properties of the subject that get a field, in display order: those with a setter
+    /// that are no slot and cannot hold subjects. Empty when the subject is not registered.
+    /// </summary>
+    internal static List<RegisteredSubjectProperty> GetEditableProperties(IInterceptorSubject subject) =>
+        subject.TryGetRegisteredSubject()?.Properties
+            .Where(IsEditableProperty)
+            .OrderBy(p => p.GetDisplayPosition())
+            .ToList() ?? [];
+
     // A slot or a property that can hold subjects is edited through the subjects it holds, which this editor has no
     // field for.
     private static bool IsEditableProperty(RegisteredSubjectProperty property)
@@ -162,10 +172,7 @@ else
 
         if (Subject != null)
         {
-            _configurationProperties = Subject.TryGetRegisteredSubject()?.Properties
-                .Where(IsEditableProperty)
-                .OrderBy(p => p.GetDisplayPosition())
-                .ToList() ?? [];
+            _configurationProperties = GetEditableProperties(Subject);
 
             _editValues = _configurationProperties.ToDictionary(
                 p => p.Name,

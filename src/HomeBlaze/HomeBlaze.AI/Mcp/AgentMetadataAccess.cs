@@ -83,7 +83,7 @@ internal static class AgentMetadataAccess
 
         var propertyName = arguments[1] as string;
         return GetSetMetadataError(subject, path, propertyName, configuration) ??
-            (propertyName is null && FluentStorageContainer.ResolveMetadataPath(subject.Subject, path) is { } target
+            (propertyName is null && MetadataSearch.ResolvePath(subject.Subject, path) is { } target
                 ? AgentOrderAccess.GetMetadataOrderError(target, values, configuration, root)
                 : null);
     }
@@ -152,7 +152,7 @@ internal static class AgentMetadataAccess
     private static bool MatchesShownMetadata(
         RegisteredSubject storage, MetadataSearchMatch match, McpServerConfiguration configuration, string? tag, string? key, string? value)
     {
-        var target = FluentStorageContainer.ResolveMetadataPath(storage.Subject, match.Path)?.TryGetRegisteredSubject();
+        var target = MetadataSearch.ResolvePath(storage.Subject, match.Path)?.TryGetRegisteredSubject();
         var member = match.Property is null
             ? target?.TryGetProperty(KnownAttributes.Metadata)
             : target?.TryGetProperty(match.Property)?.TryGetAttribute(KnownAttributes.Metadata);
@@ -181,7 +181,7 @@ internal static class AgentMetadataAccess
     // The subject at the path of the storage when the tools resolve the path to it and list it, else null.
     private static RegisteredSubject? TryGetListedTarget(RegisteredSubject storage, string path, McpServerConfiguration configuration)
     {
-        var target = FluentStorageContainer.ResolveMetadataPath(storage.Subject, path);
+        var target = MetadataSearch.ResolvePath(storage.Subject, path);
         var trimmedPath = path.Trim();
         var listedTarget = trimmedPath.AsSpan().TrimStart('/').IsEmpty ? storage : configuration.TryGetReadableSubject(storage, trimmedPath);
         return target is not null && ReferenceEquals(listedTarget?.Subject, target) && !IsOfExcludedType(listedTarget, storage.Subject, configuration.ExcludeTypes)

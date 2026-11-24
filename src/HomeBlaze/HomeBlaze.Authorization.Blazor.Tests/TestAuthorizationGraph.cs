@@ -47,7 +47,7 @@ internal sealed class TestAuthorizationGraph : IDisposable
             .WithService<IPropertyLifecycleHandler>(() => new PropertyAttributeInitializer(), handler => handler is PropertyAttributeInitializer);
 
         TestRoot? root = null;
-        var pathResolver = new SubjectPathResolver(() => root);
+        var pathResolver = new SubjectPathResolver(context, () => root);
         context.AddService<ISubjectPathResolver>(pathResolver);
 
         var service = new AuthorizationService(context, SlashPathProvider.Instance);

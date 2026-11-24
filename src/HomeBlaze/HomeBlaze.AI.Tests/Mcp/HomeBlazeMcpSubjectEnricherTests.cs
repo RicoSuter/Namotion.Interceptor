@@ -385,7 +385,7 @@ public class HomeBlazeMcpSubjectEnricherTests
     {
         var configuration = CreateConfiguration(accessPolicy);
         var getPageUrl = HomeBlazeMcpSubjectEnricher.CreatePageUrlGetter(
-            _ => true, new SubjectPathResolver(() => graph.Root), configuration, () => graph.Root);
+            _ => true, new SubjectPathResolver(((IInterceptorSubject)graph.Root).Context, () => graph.Root), configuration, () => graph.Root);
         return new HomeBlazeMcpSubjectEnricher([], configuration, isReadOnly: false, getPageUrl);
     }
 

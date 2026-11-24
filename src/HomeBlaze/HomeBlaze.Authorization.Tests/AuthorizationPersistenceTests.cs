@@ -96,7 +96,7 @@ public class AuthorizationPersistenceTests
                 }
             }
         };
-        var resolver = new SubjectPathResolver(() => root);
+        var resolver = new SubjectPathResolver(context, () => root);
 
         // Act
         var resolved = resolver.ResolveSubject("/Authorization/MyRole", PathStyle.Canonical);
