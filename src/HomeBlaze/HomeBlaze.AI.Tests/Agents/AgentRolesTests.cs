@@ -812,7 +812,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
         services.AddSingleton<ConfigurableSubjectSerializer>();
         AgentTestRoot? root = null;
         // In the context as well, so that its paths follow the changes of the graph, such as an attached agent.
-        var pathResolver = new SubjectPathResolver(() => root);
+        var pathResolver = new SubjectPathResolver(context, () => root);
         context.AddService(pathResolver);
         services.AddSingleton(pathResolver);
         services.AddSingleton<MarkdownContentParser>();

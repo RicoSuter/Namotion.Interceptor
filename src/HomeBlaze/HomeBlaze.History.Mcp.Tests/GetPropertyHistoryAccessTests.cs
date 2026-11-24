@@ -111,7 +111,7 @@ public class GetPropertyHistoryAccessTests
         // Arrange
         var context = CreateContext();
         var root = new HistoryToolTestFolder(context);
-        context.AddService<ISubjectPathResolver>(new SubjectPathResolver(() => root));
+        context.AddService<ISubjectPathResolver>(new SubjectPathResolver(context, () => root));
         root.Children = new Dictionary<string, HistoryToolTestSubject> { ["Kitchen"] = new() { Name = "Kitchen" } };
         var store = new TestHistoryStore(context);
         var configuration = new McpServerConfiguration
