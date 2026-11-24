@@ -1306,8 +1306,10 @@
                     @method.Title
                 </MudButton>;
 
-                @* A disabled button gets no pointer events, so the tooltip sits on the element around it. *@
-                @if (string.IsNullOrEmpty(method.Description))
+                @* A disabled button gets no pointer events, so the tooltip sits on the element around it. A denied method says
+                   why it cannot run instead of what it does. *@
+                var tooltip = isDenied ? AccessDeniedTexts.Tooltip : method.Description;
+                @if (string.IsNullOrEmpty(tooltip))
                 {
                     @button
                 }
@@ -1315,7 +1317,7 @@
                 {
                     <MudTooltip>
                         <ChildContent>@button</ChildContent>
-                        <TooltipContent><div class="subject-pane-method-tooltip">@method.Description</div></TooltipContent>
+                        <TooltipContent><div class="subject-pane-method-tooltip">@tooltip</div></TooltipContent>
                     </MudTooltip>
                 }
             }
