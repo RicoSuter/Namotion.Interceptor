@@ -157,7 +157,7 @@
             // A load that a newer one or a change of the automation superseded leaves the runs alone, so a slow older query
             // cannot replace newer runs or show the runs of another automation.
             var version = ++_loadVersion;
-            var recentRuns = await RecentRuns.LoadAsync(automation, PathResolver, TimeProvider.GetUtcNow(), cancellationToken);
+            var recentRuns = await RecentRuns.LoadAsync(automation, PathResolver, Permissions, TimeProvider.GetUtcNow(), cancellationToken);
             if (version != _loadVersion || cancellationToken.IsCancellationRequested)
             {
                 return;
