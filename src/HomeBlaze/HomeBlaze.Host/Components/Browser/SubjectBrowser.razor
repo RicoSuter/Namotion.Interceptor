@@ -710,7 +710,7 @@
             }
 
             var subject = FindChild(property, pane.Index);
-            if (ReferenceEquals(subject, pane.Subject) || pane.Index is not null && ContainsChild(property, pane.Subject))
+            if (!pane.IsPending && (ReferenceEquals(subject, pane.Subject) || pane.Index is not null && ContainsChild(property, pane.Subject)))
             {
                 // A subject that moved to another index of a collection, after an item before it was removed, is the
                 // one the pane shows, not the subject that now has its index.
@@ -725,8 +725,25 @@
 
             // The same pane and so the same element: the row keeps its scroll position.
             pane.Subject = subject;
-            pane.DisplayName = GetChildDisplayName(property, subject, pane.Index);
             hasChanged = true;
+
+            // Nothing tells yet whether the viewer may see a subject that is not registered, so its pane waits without a
+            // title. The registration changes the paths again, which checks it then.
+            pane.IsPending = subject.TryGetRegisteredSubject() is null;
+            if (pane.IsPending)
+            {
+                pane.DisplayName = "";
+                continue;
+            }
+
+            // A replacement the viewer may not see closes the panes from here, as if the subject were gone.
+            if (!IsShown(pane, _panes[i - 1]))
+            {
+                RemovePanesFrom(i);
+                return true;
+            }
+
+            pane.DisplayName = GetChildDisplayName(property, subject, pane.Index);
         }
 
         return hasChanged;
@@ -800,5 +817,8 @@
         public string? PropertyName { get; init; }
         
         public object? Index { get; init; }
+
+        // Whether the pane follows a replacement that is not registered yet, see FollowReplacedSubjects.
+        public bool IsPending { get; set; }
     }
 }
