@@ -10,7 +10,6 @@ using HomeBlaze.Services;
 using HomeBlaze.Services.Clients;
 using HomeBlaze.Services.Components;
 using HomeBlaze.Services.Metadata;
-using HomeBlaze.Storage;
 using HomeBlaze.Storage.Abstractions.Metadata;
 using HomeBlaze.Storage.Blazor.Tests;
 using HomeBlaze.Storage.Metadata;
@@ -73,7 +72,7 @@ public sealed class DialogGateTests : BunitContext, IAsyncLifetime
     Task IAsyncLifetime.DisposeAsync() => DisposeAsync().AsTask();
 
     private RegisteredSubjectProperty PageMetadataMember =>
-        FluentStorageContainer.GetOrAddMetadataMember(_graph.Page.TryGetRegisteredSubject()!, null)!;
+        MetadataValues.GetOrAddMember(_graph.Page.TryGetRegisteredSubject()!, null)!;
 
     private IEnumerable<string?> SnackbarMessages => Services.GetRequiredService<ISnackbar>().ShownSnackbars.Select(snackbar => snackbar.Message);
 

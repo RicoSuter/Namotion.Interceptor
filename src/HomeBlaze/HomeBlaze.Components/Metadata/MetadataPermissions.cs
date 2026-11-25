@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 using System.Text.Json;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Authorization.Abstractions;
-using HomeBlaze.Storage;
+using HomeBlaze.Services.Metadata;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
@@ -18,11 +18,11 @@ public static class MetadataPermissions
     /// <summary>
     /// Gets whether the viewer may write the metadata of the subject, or of its property <paramref name="propertyName"/>;
     /// false when there is no member for it. Adds the member when it is missing, see
-    /// <see cref="FluentStorageContainer.GetOrAddMetadataMember"/>.
+    /// <see cref="MetadataValues.GetOrAddMember"/>.
     /// </summary>
     public static bool CanWriteMetadata(this IUserPermissions permissions, IInterceptorSubject subject, string? propertyName) =>
         subject.TryGetRegisteredSubject() is { } registered &&
-        FluentStorageContainer.GetOrAddMetadataMember(registered, propertyName) is { } member &&
+        MetadataValues.GetOrAddMember(registered, propertyName) is { } member &&
         permissions.CanWrite(member);
 
     /// <summary>
