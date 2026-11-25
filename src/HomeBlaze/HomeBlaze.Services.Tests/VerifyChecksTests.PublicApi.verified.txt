@@ -681,6 +681,12 @@ namespace HomeBlaze.Services.Metadata
         public const int MaxTagLength = 64;
         public static bool HasControlOrFormatCharacter(string text) { }
     }
+    public static class MetadataValues
+    {
+        public static object GetLock(Namotion.Interceptor.IInterceptorSubject subject) { }
+        public static Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty? GetOrAddMember(Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject, string? propertyName) { }
+        public static void Set(Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject, string? propertyName, System.Collections.Immutable.ImmutableDictionary<string, System.Text.Json.JsonElement>? values) { }
+    }
     public sealed class ResolvedMetadataLink : System.IEquatable<HomeBlaze.Services.Metadata.ResolvedMetadataLink>
     {
         public ResolvedMetadataLink(string Title, string? Href, bool IsExternal) { }

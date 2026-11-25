@@ -6,13 +6,14 @@ using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
 
-namespace HomeBlaze.Storage.Metadata;
+namespace HomeBlaze.Services.Metadata;
 
 /// <summary>
 /// Sets the metadata of a subject, in its dynamic property <see cref="KnownAttributes.Metadata"/>, and of a property,
-/// in its attribute of that name. Neither has a setter, so the values change only here.
+/// in its attribute of that name. Neither has a setter, so the values change only here. A metadata store sets the
+/// values it loads; a value set here is not persisted.
 /// </summary>
-internal static class StorageMetadataValues
+public static class MetadataValues
 {
     // The key in the data of a subject, by the name of the metadata property, of the value that this class added. On
     // the subject, as the registry builds new properties when a subject attaches again after a detach.
@@ -66,10 +67,11 @@ internal static class StorageMetadataValues
 
     /// <summary>
     /// Gets the member that <see cref="Set"/> sets the metadata of the subject, or of its property
-    /// <paramref name="propertyName"/>, in, and adds it with null when it is missing, which is the same as no metadata
-    /// and the state that a removal leaves. Null when <paramref name="propertyName"/> names no property of the subject
-    /// other than an attribute or the metadata of the subject, as such metadata cannot be set, and when the registration
-    /// is no longer the current one of the subject.
+    /// <paramref name="propertyName"/>, in, so that a caller can check access to it before a write: the dynamic property
+    /// <see cref="KnownAttributes.Metadata"/> of the subject, or that attribute of the property. A missing member is
+    /// added with null, which is the same as no metadata and the state that a removal leaves. Null when
+    /// <paramref name="propertyName"/> names no property of the subject other than an attribute or the metadata of the
+    /// subject, as such metadata cannot be set, and when the registration is no longer the current one of the subject.
     /// </summary>
     /// <remarks>Holds the lock of the subject, see <see cref="Set"/>.</remarks>
     public static RegisteredSubjectProperty? GetOrAddMember(RegisteredSubject subject, string? propertyName)
@@ -102,21 +104,6 @@ internal static class StorageMetadataValues
     /// <summary>Gets the lock that <see cref="Set"/> holds for the subject, the same instance on each call.</summary>
     public static object GetLock(IInterceptorSubject subject)
         => Locks.GetValue(subject, static _ => new object());
-
-    /// <summary>
-    /// Sets the own metadata of a folder or of the root of a storage from its <c>.metadata.json</c>, or none without one,
-    /// and gets the order of its children from it; null when it equals <paramref name="childOrder"/>, the order it has.
-    /// </summary>
-    public static ImmutableArray<string>? SetOwnMetadata(IInterceptorSubject container, ImmutableArray<string> childOrder, StorageMetadataFile? file)
-    {
-        if (container.TryGetRegisteredSubject() is { } registered)
-        {
-            Set(registered, null, file?.Own);
-        }
-
-        var order = file?.Order ?? [];
-        return order.SequenceEqual(childOrder) ? null : order;
-    }
 
     // The same keys with values that are equal as JSON; a file that is read again gives new instances of the entries
     // that did not change.
