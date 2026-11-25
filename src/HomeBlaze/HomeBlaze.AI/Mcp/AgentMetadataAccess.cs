@@ -122,7 +122,7 @@ internal static class AgentMetadataAccess
     {
         // A member that is added here and then refused keeps null, which is the same as no metadata: the tools do not
         // list it and the next write sets it.
-        if (FluentStorageContainer.GetOrAddMetadataMember(target, propertyName) is { } member)
+        if (MetadataValues.GetOrAddMember(target, propertyName) is { } member)
         {
             return configuration.IsAllowed(member, McpAccessActions.Write) ? null : GetNotWritableMessage(path, propertyName);
         }

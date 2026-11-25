@@ -60,7 +60,7 @@ internal static class AgentOrderAccess
         RegisteredSubject folder, object?[] arguments, McpServerConfiguration configuration, IInterceptorSubject root)
     {
         // A member that is added here and then refused keeps null, which is the same as no metadata.
-        if (FluentStorageContainer.GetOrAddMetadataMember(folder, null) is not { } member || !configuration.IsAllowed(member, McpAccessActions.Write))
+        if (MetadataValues.GetOrAddMember(folder, null) is not { } member || !configuration.IsAllowed(member, McpAccessActions.Write))
         {
             return AgentMetadataAccess.GetNotWritableMessage(GetToolPath(folder, configuration, root), null);
         }

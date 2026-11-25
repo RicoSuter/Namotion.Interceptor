@@ -2,15 +2,14 @@ using System.Collections.Immutable;
 using System.Text.Json;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Services.Metadata;
-using HomeBlaze.Storage.Metadata;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Tracking;
 using Namotion.Interceptor.Tracking.Lifecycle;
 
-namespace HomeBlaze.Storage.Tests.Metadata;
+namespace HomeBlaze.Services.Tests.Metadata;
 
-public class StorageMetadataValuesTests
+public class MetadataValuesTests
 {
     private static ImmutableDictionary<string, JsonElement> Parse(string json)
         => JsonElement.Parse(json).EnumerateObject().ToImmutableDictionary(property => property.Name, property => property.Value);
@@ -20,25 +19,25 @@ public class StorageMetadataValuesTests
     {
         // Arrange
         var context = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry();
-        var channel = new MetadataTestChannel();
-        var device = new MetadataTestDevice(context) { Channel = channel };
-        var staleRegistration = channel.TryGetRegisteredSubject()!;
-        device.Channel = null;
-        device.Channel = channel;
+        var child = new MetadataTestSubject();
+        var store = new MetadataTestStore(context) { Child = child };
+        var staleRegistration = child.TryGetRegisteredSubject()!;
+        store.Child = null;
+        store.Child = child;
         var current = Parse("""{ "navTitle": "Fan" }""");
         var stale = Parse("""{ "navTitle": "Pump" }""");
-        var registration = channel.TryGetRegisteredSubject()!;
+        var registration = child.TryGetRegisteredSubject()!;
 
         // Act
-        StorageMetadataValues.Set(registration, null, current);
-        StorageMetadataValues.Set(registration, nameof(MetadataTestChannel.Power), current);
-        StorageMetadataValues.Set(staleRegistration, null, stale);
-        StorageMetadataValues.Set(staleRegistration, nameof(MetadataTestChannel.Power), stale);
+        MetadataValues.Set(registration, null, current);
+        MetadataValues.Set(registration, nameof(MetadataTestSubject.Name), current);
+        MetadataValues.Set(staleRegistration, null, stale);
+        MetadataValues.Set(staleRegistration, nameof(MetadataTestSubject.Name), stale);
 
         // Assert
         Assert.NotSame(staleRegistration, registration);
-        Assert.Same(current, channel.GetMetadata());
-        Assert.Same(current, registration.TryGetProperty(nameof(MetadataTestChannel.Power))!.GetMetadata());
+        Assert.Same(current, child.GetMetadata());
+        Assert.Same(current, registration.TryGetProperty(nameof(MetadataTestSubject.Name))!.GetMetadata());
     }
 
     [Fact]
@@ -46,18 +45,18 @@ public class StorageMetadataValuesTests
     {
         // Arrange
         var context = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry();
-        var channel = new MetadataTestChannel();
-        var device = new MetadataTestDevice(context) { Channel = channel };
-        var staleRegistration = channel.TryGetRegisteredSubject()!;
-        device.Channel = null;
-        device.Channel = channel;
+        var child = new MetadataTestSubject();
+        var store = new MetadataTestStore(context) { Child = child };
+        var staleRegistration = child.TryGetRegisteredSubject()!;
+        store.Child = null;
+        store.Child = child;
 
         // Act
-        StorageMetadataValues.Set(staleRegistration, null, Parse("""{ "navTitle": "Pump" }"""));
+        MetadataValues.Set(staleRegistration, null, Parse("""{ "navTitle": "Pump" }"""));
 
         // Assert
-        Assert.Null(channel.GetMetadata());
-        Assert.Null(channel.TryGetRegisteredSubject()!.TryGetProperty(KnownAttributes.Metadata));
+        Assert.Null(child.GetMetadata());
+        Assert.Null(child.TryGetRegisteredSubject()!.TryGetProperty(KnownAttributes.Metadata));
     }
 
     [Fact]
@@ -65,13 +64,13 @@ public class StorageMetadataValuesTests
     {
         // Arrange
         var context = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry();
-        var channel = new MetadataTestChannel();
-        var device = new MetadataTestDevice(context) { Channel = channel };
-        var staleRegistration = channel.TryGetRegisteredSubject()!;
-        device.Channel = null;
+        var child = new MetadataTestSubject();
+        var store = new MetadataTestStore(context) { Child = child };
+        var staleRegistration = child.TryGetRegisteredSubject()!;
+        store.Child = null;
 
         // Act
-        StorageMetadataValues.Set(staleRegistration, null, Parse("""{ "navTitle": "Pump" }"""));
+        MetadataValues.Set(staleRegistration, null, Parse("""{ "navTitle": "Pump" }"""));
 
         // Assert
         Assert.Null(staleRegistration.TryGetProperty(KnownAttributes.Metadata));
@@ -84,13 +83,13 @@ public class StorageMetadataValuesTests
         var handler = new LockRecordingHandler();
         var context = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry()
             .WithService<IPropertyLifecycleHandler>(() => handler, existing => ReferenceEquals(existing, handler));
-        var channel = new MetadataTestChannel();
-        _ = new MetadataTestDevice(context) { Channel = channel };
-        var registration = channel.TryGetRegisteredSubject()!;
+        var child = new MetadataTestSubject();
+        _ = new MetadataTestStore(context) { Child = child };
+        var registration = child.TryGetRegisteredSubject()!;
 
         // Act
-        StorageMetadataValues.Set(registration, null, Parse("""{ "navTitle": "Pump" }"""));
-        StorageMetadataValues.Set(registration, nameof(MetadataTestChannel.Power), Parse("""{ "comment": "outside" }"""));
+        MetadataValues.Set(registration, null, Parse("""{ "navTitle": "Pump" }"""));
+        MetadataValues.Set(registration, nameof(MetadataTestSubject.Name), Parse("""{ "comment": "outside" }"""));
 
         // Assert
         Assert.Equal([true, true], handler.AddedUnderLock);
@@ -98,26 +97,26 @@ public class StorageMetadataValuesTests
 
     [Theory]
     [InlineData(null)]
-    [InlineData(nameof(MetadataTestChannel.Power))]
+    [InlineData(nameof(MetadataTestSubject.Name))]
     public void WhenTheMetadataMemberIsMissing_ThenItIsAddedWithoutMetadataAndALaterValueIsSetInIt(string? propertyName)
     {
         // Arrange
         var context = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry();
-        var channel = new MetadataTestChannel();
-        _ = new MetadataTestDevice(context) { Channel = channel };
-        var registration = channel.TryGetRegisteredSubject()!;
+        var child = new MetadataTestSubject();
+        _ = new MetadataTestStore(context) { Child = child };
+        var registration = child.TryGetRegisteredSubject()!;
         var values = Parse("""{ "navTitle": "Pump" }""");
 
         // Act
-        var member = StorageMetadataValues.GetOrAddMember(registration, propertyName);
+        var member = MetadataValues.GetOrAddMember(registration, propertyName);
         var valueBefore = member?.GetValue();
-        StorageMetadataValues.Set(registration, propertyName, values);
+        MetadataValues.Set(registration, propertyName, values);
 
         // Assert
         Assert.NotNull(member);
         Assert.True(member.IsMetadata());
         Assert.Null(valueBefore);
-        Assert.Same(member, StorageMetadataValues.GetOrAddMember(registration, propertyName));
+        Assert.Same(member, MetadataValues.GetOrAddMember(registration, propertyName));
         Assert.Same(values, member.GetValue());
     }
 
@@ -126,37 +125,37 @@ public class StorageMetadataValuesTests
     {
         // Arrange
         var context = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry();
-        var channel = new MetadataTestChannel();
-        _ = new MetadataTestDevice(context) { Channel = channel };
-        var registration = channel.TryGetRegisteredSubject()!;
+        var child = new MetadataTestSubject();
+        _ = new MetadataTestStore(context) { Child = child };
+        var registration = child.TryGetRegisteredSubject()!;
         var values = Parse("""{ "navTitle": "Pump" }""");
-        StorageMetadataValues.Set(registration, null, values);
+        MetadataValues.Set(registration, null, values);
 
         // Act
-        var member = StorageMetadataValues.GetOrAddMember(registration, null);
+        var member = MetadataValues.GetOrAddMember(registration, null);
 
         // Assert
         Assert.Same(registration.TryGetProperty(KnownAttributes.Metadata), member);
-        Assert.Same(values, channel.GetMetadata());
+        Assert.Same(values, child.GetMetadata());
     }
 
     [Theory]
     [InlineData("Missing")]
     [InlineData(KnownAttributes.Metadata)]
-    [InlineData(nameof(MetadataTestChannel.Power) + "@" + KnownAttributes.Metadata)]
+    [InlineData(nameof(MetadataTestSubject.Name) + "@" + KnownAttributes.Metadata)]
     public void WhenThePropertyCannotHaveMetadata_ThenNoMemberIsAdded(string propertyName)
     {
         // Arrange
         var context = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry();
-        var channel = new MetadataTestChannel();
-        _ = new MetadataTestDevice(context) { Channel = channel };
-        var registration = channel.TryGetRegisteredSubject()!;
-        StorageMetadataValues.GetOrAddMember(registration, null);
-        StorageMetadataValues.GetOrAddMember(registration, nameof(MetadataTestChannel.Power));
+        var child = new MetadataTestSubject();
+        _ = new MetadataTestStore(context) { Child = child };
+        var registration = child.TryGetRegisteredSubject()!;
+        MetadataValues.GetOrAddMember(registration, null);
+        MetadataValues.GetOrAddMember(registration, nameof(MetadataTestSubject.Name));
         var propertyCount = registration.Properties.Length;
 
         // Act
-        var member = StorageMetadataValues.GetOrAddMember(registration, propertyName);
+        var member = MetadataValues.GetOrAddMember(registration, propertyName);
 
         // Assert
         Assert.Null(member);
@@ -168,20 +167,20 @@ public class StorageMetadataValuesTests
     {
         // Arrange
         var context = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry();
-        var channel = new MetadataTestChannel();
-        var device = new MetadataTestDevice(context) { Channel = channel };
-        var staleRegistration = channel.TryGetRegisteredSubject()!;
-        device.Channel = null;
-        device.Channel = channel;
+        var child = new MetadataTestSubject();
+        var store = new MetadataTestStore(context) { Child = child };
+        var staleRegistration = child.TryGetRegisteredSubject()!;
+        store.Child = null;
+        store.Child = child;
 
         // Act
-        var member = StorageMetadataValues.GetOrAddMember(staleRegistration, null);
-        StorageMetadataValues.Set(channel.TryGetRegisteredSubject()!, null, Parse("""{ "navTitle": "Pump" }"""));
+        var member = MetadataValues.GetOrAddMember(staleRegistration, null);
+        MetadataValues.Set(child.TryGetRegisteredSubject()!, null, Parse("""{ "navTitle": "Pump" }"""));
 
         // Assert
         Assert.Null(member);
         Assert.Null(staleRegistration.TryGetProperty(KnownAttributes.Metadata));
-        Assert.Equal("Pump", channel.GetMetadata()!["navTitle"].GetString());
+        Assert.Equal("Pump", child.GetMetadata()!["navTitle"].GetString());
     }
 
     private sealed class LockRecordingHandler : IPropertyLifecycleHandler
@@ -192,7 +191,7 @@ public class StorageMetadataValuesTests
         {
             if (change.Property.Name == KnownAttributes.Metadata || change.Property.Name.EndsWith($"@{KnownAttributes.Metadata}", StringComparison.Ordinal))
             {
-                AddedUnderLock.Add(Monitor.IsEntered(StorageMetadataValues.GetLock(change.Subject)));
+                AddedUnderLock.Add(Monitor.IsEntered(MetadataValues.GetLock(change.Subject)));
             }
         }
 

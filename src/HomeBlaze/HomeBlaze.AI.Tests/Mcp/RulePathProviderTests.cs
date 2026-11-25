@@ -3,7 +3,7 @@ using HomeBlaze.AI.Mcp;
 using HomeBlaze.AI.Tests.Agents;
 using HomeBlaze.Authorization;
 using HomeBlaze.Services.Lifecycle;
-using HomeBlaze.Storage;
+using HomeBlaze.Services.Metadata;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Mcp;
@@ -25,7 +25,7 @@ public class RulePathProviderTests
     {
         // Arrange
         var thing = new TestThing(CreateContext()) { Name = "Pump" };
-        var member = FluentStorageContainer.GetOrAddMetadataMember(thing.TryGetRegisteredSubject()!, propertyName)!;
+        var member = MetadataValues.GetOrAddMember(thing.TryGetRegisteredSubject()!, propertyName)!;
 
         // Act
         var isListed = new StateAttributePathProvider().TryGetPropertySegment(member, out _);
