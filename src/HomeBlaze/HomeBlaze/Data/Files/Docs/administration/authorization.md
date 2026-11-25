@@ -403,7 +403,7 @@ A subject the roles hide gives "Subject not found." in the method and Markdown t
 
 ## Administration
 
-Changing configuration can run code or point the application at its own data, such as the path of the CLI of an agent, the connection string of a storage or the instructions of an agent. HomeBlaze therefore treats configuration as administration, not as writing: the action `administer` covers it, and a deny rule of the [system rules](#system-rules) keeps `write` and `execute` from reaching it. Operations that grant power or change what the application is carry the tag `administration` and run only for a person who may administer them: `Create` and `Create Markdown File` of storages and folders, `Run Now` of agents, adding and removing plugins, renaming and forgetting clients, `Install update` of the installation, and every operation of `Authorization` and `User`.
+Changing configuration can run code or point the application at its own data, such as the path of the CLI of an agent, the connection string of a storage or the instructions of an agent. HomeBlaze therefore treats configuration as administration, not as writing: the action `administer` covers it, and a deny rule of the [system rules](#system-rules) keeps `write` and `execute` from reaching it. Operations that grant power or change what the application is carry the tag `administration` and run only for a person who may administer them: `Create` and `Create Markdown File` of storages and folders, `Run Now` of agents, adding and removing plugins, renaming and forgetting clients, `Install update` of the installation, blocking and allowing the internet access of a FRITZ!Box client, and every operation of `Authorization` and `User`.
 
 **Who may administer**
 
