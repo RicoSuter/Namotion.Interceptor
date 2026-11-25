@@ -135,6 +135,16 @@ public static class UserPermissionsExtensions
         permissions.CanRead(member) && permissions.CanShow(member.Parent);
 
     /// <summary>
+    /// Gets whether <see cref="CanReadShown(IUserPermissions, RegisteredSubjectProperty)"/> allows the member
+    /// <paramref name="propertyName"/> of the subject; false when the subject has no such member.
+    /// </summary>
+    /// <param name="permissions">The permissions of the user.</param>
+    /// <param name="subject">The subject that has the member.</param>
+    /// <param name="propertyName">The name of the member, such as <c>nameof(HostSystem.CpuUsage)</c>.</param>
+    public static bool CanReadShown(this IUserPermissions permissions, IInterceptorSubject subject, string propertyName) =>
+        subject.TryGetRegisteredSubject()?.TryGetProperty(propertyName) is { } member && permissions.CanReadShown(member);
+
+    /// <summary>
     /// Gets whether the user may administer the member <paramref name="propertyName"/> of the subject; false when the
     /// subject has no such member.
     /// </summary>

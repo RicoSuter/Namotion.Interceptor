@@ -1,33 +1,44 @@
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(BluelinkAccount))]
+@inherits PermissionsComponentBase
 @implements ISubjectComponent
 
-<MudPaper Class="pa-4">
-    <MudStack Spacing="2">
-        <MudStack Row="true" AlignItems="AlignItems.Center">
-            <MudIcon Icon="@Icons.Material.Filled.DirectionsCar" Class="mr-2" />
-            <MudText Typo="Typo.h6">@(Account?.Title ?? "Hyundai")</MudText>
-            <MudSpacer />
-            <MudChip T="string" Size="Size.Small" Variant="Variant.Filled" Color="@GetStatusColor(Account?.Status)">
-                @Account?.Status
-            </MudChip>
+@if (Subject is BluelinkAccount account)
+{
+    // A value the roles hide renders as missing, and a vehicle they hide is not counted.
+    var status = Read<global::HomeBlaze.Abstractions.ServiceStatus>(account, nameof(BluelinkAccount.Status), account.Status);
+    var requestsToday = Read<int>(account, nameof(BluelinkAccount.RequestsToday), account.RequestsToday);
+    var dailyRequestLimit = Read<int>(account, nameof(BluelinkAccount.DailyRequestLimit), account.DailyRequestLimit);
+    <MudPaper Class="pa-4">
+        <MudStack Spacing="2">
+            <MudStack Row="true" AlignItems="AlignItems.Center">
+                <MudIcon Icon="@Icons.Material.Filled.DirectionsCar" Class="mr-2" />
+                <MudText Typo="Typo.h6">@(Read(account, nameof(BluelinkAccount.Title), account.Title) ?? "Hyundai")</MudText>
+                <MudSpacer />
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Filled" Color="@GetStatusColor(status)">
+                    @status
+                </MudChip>
+            </MudStack>
+            <MudText Typo="Typo.body2">@CountShownVehicles(account) vehicle(s)@(requestsToday is { } requests && dailyRequestLimit is { } limit ? $", {requests} of {limit} requests today" : "")</MudText>
+            @if (Read<bool>(account, nameof(BluelinkAccount.IsReauthenticationRequired), account.IsReauthenticationRequired) == true)
+            {
+                <MudAlert Severity="Severity.Warning" Dense="true">Re-authentication required: replace the credentials in the settings.</MudAlert>
+            }
+            else if (Read(account, nameof(BluelinkAccount.StatusMessage), account.StatusMessage) is { } message)
+            {
+                <MudText Typo="Typo.caption">@message</MudText>
+            }
         </MudStack>
-        <MudText Typo="Typo.body2">@(Account?.Vehicles.Count ?? 0) vehicle(s), @(Account?.RequestsToday ?? 0) of @(Account?.DailyRequestLimit ?? 0) requests today</MudText>
-        @if (Account is { IsReauthenticationRequired: true })
-        {
-            <MudAlert Severity="Severity.Warning" Dense="true">Re-authentication required: replace the credentials in the settings.</MudAlert>
-        }
-        else if (Account?.StatusMessage is { } message)
-        {
-            <MudText Typo="Typo.caption">@message</MudText>
-        }
-    </MudStack>
-</MudPaper>
+    </MudPaper>
+}
 
 @code {
     [Parameter]
     public IInterceptorSubject? Subject { get; set; }
 
-    private BluelinkAccount? Account => Subject as BluelinkAccount;
+    private int CountShownVehicles(BluelinkAccount account) =>
+        Permissions.CanReadShown(account, nameof(BluelinkAccount.Vehicles))
+            ? account.Vehicles.Values.Count(vehicle => Permissions.CanShow(vehicle))
+            : 0;
 
     private static Color GetStatusColor(global::HomeBlaze.Abstractions.ServiceStatus? status) => status switch
     {

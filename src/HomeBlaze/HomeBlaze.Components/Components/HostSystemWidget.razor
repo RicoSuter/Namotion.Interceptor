@@ -39,7 +39,7 @@
             <MudProgressLinear Value="@(ValueReader.GetProgressPercent(memoryUsage, 0, 1) ?? 0)" Min="0" Max="100" Rounded="true" />
 
             <MudText Typo="Typo.caption">Uptime @FormatUptime(Read(host, nameof(HostSystem.Uptime), host.Uptime))</MudText>
-            @if (Shown(host) is { } process)
+            @if (Shown(host, nameof(HostSystem.Process), host.Process) is { } process)
             {
                 <MudText Typo="Typo.caption">
                     Process: CPU @FormatPercent(Read(process, nameof(HostProcess.CpuUsage), process.CpuUsage)),
@@ -55,19 +55,8 @@
     [Parameter]
     public IInterceptorSubject? Subject { get; set; }
 
-    // A value the roles hide renders as missing, and a process they hide, or whose reference they hide, as absent.
-    private HostProcess? Shown(HostSystem host) =>
-        host.Process is { } process && CanRead(host, nameof(HostSystem.Process)) && Permissions.CanShow(process) ? process : null;
-
-    private bool CanRead(IInterceptorSubject subject, string propertyName) =>
-        subject.TryGetRegisteredProperty(propertyName) is { } property && Permissions.CanReadShown(property);
-
-    private T? Read<T>(IInterceptorSubject subject, string propertyName, T? value)
-        where T : struct =>
-        CanRead(subject, propertyName) ? value : null;
-
     private string ReadText(IInterceptorSubject subject, string propertyName, string? value) =>
-        CanRead(subject, propertyName) && value is not null ? value : ValueReader.MissingText;
+        Read(subject, propertyName, value) ?? ValueReader.MissingText;
 
     private static string FormatPercent(decimal? fraction) =>
         fraction is { } value ? StateUnitExtensions.FormatPercent(value) : ValueReader.MissingText;

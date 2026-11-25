@@ -46,7 +46,7 @@ internal static class StorageMetadataMethods
     /// <summary>
     /// Gets the first <see cref="MaxSearchMetadataMatches"/> subjects and properties at or below <paramref name="start"/>
     /// whose metadata member <paramref name="permissions"/> allow to read on a shown subject, see
-    /// <see cref="UserPermissionsExtensions.CanReadShown"/>, and whose metadata, as <paramref name="permissions"/> show it,
+    /// <see cref="UserPermissionsExtensions.CanReadShown(IUserPermissions, Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty)"/>, and whose metadata, as <paramref name="permissions"/> show it,
     /// matches every filter that is given, each with a path through members that <paramref name="permissions"/> allow to
     /// read on shown subjects, and none without such a path; see <see cref="MetadataSearch.Search"/>.
     /// </summary>
