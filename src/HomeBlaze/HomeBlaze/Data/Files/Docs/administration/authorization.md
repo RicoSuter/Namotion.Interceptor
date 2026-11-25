@@ -23,7 +23,7 @@ On this page:
 - [Agents](#agents): the `Roles` setting, the "Invalid roles" status and who may chat with an agent
 - [Anonymous and MCP](#anonymous-and-mcp): the roles of signed-out visitors and of `/mcp` clients, and the `mcp` key
 - [Watch Paths](#watch-paths) and [Page Expressions](#page-expressions)
-- [Role Recipes](#role-recipes): household member, guest, user manager and a wall tablet
+- [Role Recipes](#role-recipes): household member, guest, user manager, a wall tablet, vehicle charging and the location of vehicles
 - [Remote Access](#remote-access): the unencrypted HTTP warning and reverse proxy settings
 - [Role Settings](#role-settings): `includes`, `allow` and `deny`
 - [Known Limits](#known-limits)
@@ -565,6 +565,26 @@ A person who adds and manages the users of a household without holding `everythi
 ### Wall Tablet
 
 A tablet on the wall that shows a dashboard without anyone signing in: give `anonymous` the role `reader`, or a custom role that reads only the dashboard, and use `operator` when the tablet should also switch devices. Everyone who can reach HomeBlaze then gets these rights without signing in. With `operator` that includes operations that require confirmation, such as unlocking a door: the system rules for people and visitors do not deny `requires-confirmation`, so anyone who reaches the server can run them through their confirmation dialog. For a tablet that switches devices, create a custom role that includes `operator` and has a deny rule with the tag `requires-confirmation` and the action `execute`, or restrict the role to the paths the tablet needs. Do this only on a network that only trusted devices reach, never on one that is reachable from the internet, and not behind a reverse proxy that is open to the internet. The alternative is a user for the tablet, signed in once with "Keep me signed in", which lasts 14 days and renews while it is used.
+
+### Vehicle Charging
+
+An agent that charges an electric vehicle, such as on solar surplus, needs to start and stop charging and set the charge limit, and nothing else of the vehicle. Create a custom role `vehicle-charging`:
+
+1. On the tab "Roles", include `reader`, or a role that reads only what the agent decides from, such as the vehicles and the meters.
+2. On the tab "Allow", add a rule with the types `IVehicleChargingController`, the members `StartCharging, StopCharging, SetChargeLimit*` and the actions `execute` and `read`. `SetChargeLimit*` also covers `Set Charge Limits` of a Bluelink vehicle.
+3. Check the result on the tab "Preview" as "Agent or MCP client" with the `Charge` subject of a vehicle, such as `/Devices/Bluelink/Vehicles[VIN]/Charge`.
+
+Give the agent `"roles": ["vehicle-charging"]` and allow `invoke_operation`. The commands that reach the vehicle for anything else ask for confirmation, so the [system rules](#system-rules) refuse them to agents and `/mcp` clients whatever a role allows: `Start Climate`, `Start Climate With Defrost` and `Stop Climate`, `Refresh` of a Bluelink vehicle and `Wake Up` of a Tesla vehicle.
+
+### Location of Vehicles
+
+The `Location` of a vehicle, and the navigation of a Tesla vehicle, tell where its driver is. Hide them from guests and `/mcp` clients with a deny rule on `read` and `history`:
+
+1. Add a rule to the tab "Deny" of the role, such as `guest`, with the types `IVehicle`, the members `Location` and the actions `read` and `history`.
+2. For a Tesla vehicle, add a second deny rule with the types `TeslaNavigation` and the same actions, which hides the destination of the active route.
+3. For `/mcp` clients, create a custom role `mcp-reader` that includes `reader` and has these deny rules, and give it to the user `mcp` in place of `reader` with "Set Roles".
+
+The VIN of a vehicle, `Vin` and `SerialNumber`, and the email address of an account, `Email` of a Bluelink account and `AuthenticatedUser` of a Tesla account, are plain values, not secrets, so every role that reads them shows them; deny them the same way when they must stay private. The vehicles of an account are keyed by VIN, so their paths, such as `Vehicles[VIN]`, still name it.
 
 ---
 

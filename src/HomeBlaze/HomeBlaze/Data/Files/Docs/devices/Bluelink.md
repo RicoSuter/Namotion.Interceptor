@@ -175,14 +175,14 @@ The title is the nickname, else the model (or "Hyundai" without one), a colon an
 | `Start Charging`, `Stop Charging` | `Charge` | Yes | Starts or stops charging. A `Ccs2` vehicle needs the PIN. |
 | `Set Charge Limit` | `Charge` | Yes | Sets the AC charge limit (0.5 to 1.0 in steps of 0.1) and keeps the DC limit, because the API always takes both. Fails while the DC limit is unknown or not a valid setting; use `Set Charge Limits` then. No PIN needed. |
 | `Set Charge Limits` | `Charge` | Yes | Sets the AC and the DC charge limit, each from 0.5 to 1.0 in steps of 0.1. No PIN needed. |
-| `Start Climate`, `Start Climate With Defrost` | `Climate` | Yes | Starts the climate with a temperature from 14.0 to 31.5 °C in steps of 0.5, for `ClimateDuration`. A `Ccs2` vehicle needs the PIN. |
-| `Stop Climate` | `Climate` | Yes | Stops the climate. A `Ccs2` vehicle needs the PIN. |
+| `Start Climate`, `Start Climate With Defrost` | `Climate` | Yes | Starts the climate with a temperature from 14.0 to 31.5 °C in steps of 0.5, for `ClimateDuration`. A `Ccs2` vehicle needs the PIN. Asks for confirmation. |
+| `Stop Climate` | `Climate` | Yes | Stops the climate. A `Ccs2` vehicle needs the PIN. Asks for confirmation. |
 
 A command fails before any call when the account has no credentials, is not connected, is paused after Hyundai's request limit, has spent its budget or has fewer calls left than the command may need (see [Call budget](#call-budget)), when a `Ccs2` vehicle needs a PIN that is not stored, and when the temperature, a charge limit or `ClimateDuration` is invalid. A command waits for its result: the account checks the notification records of the vehicle every 10 seconds for at most 90 seconds, then reads the stored status and parking location once. A rejected command, a vehicle that does not respond and a result that does not arrive in time fail the operation with the reason. Once the vehicle confirmed the command, a failing status read is logged as a warning and does not fail the command, unless it concerns the whole account, such as rejected credentials or Hyundai's request limit. Hyundai rejecting the PIN fails the command without a retry, because five wrong PINs lock PIN entry for a while. Values change only from what the vehicle reports, never from what a command asked for. Canceling a command does not change the status of the account. The operations are disabled while the account is not connected or has fewer calls left than they may need, and the commands that need the PIN while a `Ccs2` vehicle has none; `Refresh` also while the 12 V battery is below the minimum or unknown.
 
 While one operation of a vehicle runs, `IsBusy` is `true` and all operations of that vehicle are disabled. A call that arrives anyway fails at once with "Another operation of this vehicle is running.", before any call. An operation of another vehicle of the same account waits until the running one and any poll in progress have finished.
 
-A HomeBlaze automation can call `Refresh` on a schedule when fresher values are needed; the 12 V guard and the call budget apply.
+An operation that asks for confirmation runs only for a person: agents and MCP clients cannot call `Refresh` or the climate commands, see [System Rules](../administration/authorization.md#system-rules). The charging commands and the charge limits ask for no confirmation, so a role can allow them to an agent, see [the vehicle charging recipe](../administration/authorization.md#vehicle-charging).
 
 ## Polling and call budget
 
@@ -221,7 +221,7 @@ One vehicle with the default interval needs about 100 calls a day. A poll needs 
 - **No seat heating, no lock or unlock, no charging current.** Seat heating fails on some older vehicles, and unlocking from HomeBlaze is not wanted.
 - **The charging power unit is not verified on every vehicle.** It is read as kW.
 - **Signing in again can log out the official app.** It happens only when Hyundai rejected a refresh. When the sign in that follows fails for another reason than the credentials, such as a server error or a blocked request, the account tries the refresh and the sign in again after every `RetryInterval`, which can log out the official app repeatedly. Raise `RetryInterval` if that happens.
-- **The location is state like any other.** It is readable by automations, pages, history and AI agents with access to the vehicle. Restrict access accordingly.
+- **The location is state like any other.** It is readable by automations, pages, history and AI agents with access to the vehicle. Hide it with a deny rule, see [Location of Vehicles](../administration/authorization.md#location-of-vehicles).
 - **The account has to live in a storage file.** See [Setup](#setup).
 
 ## API Reference
