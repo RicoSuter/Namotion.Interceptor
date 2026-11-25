@@ -23,7 +23,7 @@ On this page:
 - [Agents](#agents): the `Roles` setting, the "Invalid roles" status and who may chat with an agent
 - [Anonymous and MCP](#anonymous-and-mcp): the roles of signed-out visitors and of `/mcp` clients, and the `mcp` key
 - [Watch Paths](#watch-paths) and [Page Expressions](#page-expressions)
-- [Role Recipes](#role-recipes): household member, guest, user manager, a wall tablet, vehicle charging and the location of vehicles
+- [Role Recipes](#role-recipes): household member, guest, user manager, a wall tablet, MCP clients, vehicle charging and the location of vehicles
 - [Remote Access](#remote-access): the unencrypted HTTP warning and reverse proxy settings
 - [Role Settings](#role-settings): `includes`, `allow` and `deny`
 - [Known Limits](#known-limits)
@@ -554,7 +554,8 @@ Create a custom role that allows what a guest needs and nothing else. For exampl
 1. Do not include `reader`. A role that does not include it needs `read` on the properties that hold subjects along the way, so add an allow rule with the tag `subjects` and the action `read`.
 2. Add an allow rule with the paths `/Guest/**`, a folder that holds the pages of the guest, and `/Devices/LivingRoom/**` and the action `read`.
 3. Add an allow rule with the types `ILightbulb`, the members `TurnOn, TurnOff, Toggle` and the action `execute`, plus `read` so that the methods are listed.
-4. Check the result on the tab "Preview" with a subject of each branch.
+4. On the tab "Deny", add a rule with the types `HostLogs`, the members `GetRecentLogs` and the action `execute`, so that the recent logs stay hidden also when a later rule allows queries, see [Known Limits](#known-limits).
+5. Check the result on the tab "Preview" with a subject of each branch.
 
 A guest then sees only what these rules allow. Mind the [known limits](#known-limits): a read deny hides a member path, it does not stop data that flows through a derived property or the source of a page.
 
@@ -564,7 +565,11 @@ A person who adds and manages the users of a household without holding `everythi
 
 ### Wall Tablet
 
-A tablet on the wall that shows a dashboard without anyone signing in: give `anonymous` the role `reader`, or a custom role that reads only the dashboard, and use `operator` when the tablet should also switch devices. Everyone who can reach HomeBlaze then gets these rights without signing in. With `operator` that includes operations that require confirmation, such as unlocking a door: the system rules for people and visitors do not deny `requires-confirmation`, so anyone who reaches the server can run them through their confirmation dialog. For a tablet that switches devices, create a custom role that includes `operator` and has a deny rule with the tag `requires-confirmation` and the action `execute`, or restrict the role to the paths the tablet needs. Do this only on a network that only trusted devices reach, never on one that is reachable from the internet, and not behind a reverse proxy that is open to the internet. The alternative is a user for the tablet, signed in once with "Keep me signed in", which lasts 14 days and renews while it is used.
+A tablet on the wall that shows a dashboard without anyone signing in: give `anonymous` the role `reader`, or a custom role that reads only the dashboard, and use `operator` when the tablet should also switch devices. Everyone who can reach HomeBlaze then gets these rights without signing in. With `operator` that includes operations that require confirmation, such as unlocking a door: the system rules for people and visitors do not deny `requires-confirmation`, so anyone who reaches the server can run them through their confirmation dialog. For a tablet that switches devices, create a custom role that includes `operator` and has a deny rule with the tag `requires-confirmation` and the action `execute`, or restrict the role to the paths the tablet needs. `reader` and `operator` also run `Get Recent Logs`, whose entries are not filtered by roles, so give the role of the tablet, also one that only reads, a deny rule with the types `HostLogs`, the members `GetRecentLogs` and the action `execute`, see [Known Limits](#known-limits). Do this only on a network that only trusted devices reach, never on one that is reachable from the internet, and not behind a reverse proxy that is open to the internet. The alternative is a user for the tablet, signed in once with "Keep me signed in", which lasts 14 days and renews while it is used.
+
+### MCP Clients
+
+The user `mcp` holds `reader` by default, which reads everything but secrets and runs every query, including `Get Recent Logs`, whose entries are not filtered by roles, see [Known Limits](#known-limits). For clients that should not read the logs, create a custom role `mcp-reader` that includes `reader` and has a deny rule with the types `HostLogs`, the members `GetRecentLogs` and the action `execute`, and give it to `mcp` in place of `reader` with "Set Roles". Add further deny rules to this role for what the clients must not read, such as [the location of vehicles](#location-of-vehicles).
 
 ### Vehicle Charging
 
@@ -582,7 +587,7 @@ The `Location` of a vehicle, and the navigation of a Tesla vehicle, tell where i
 
 1. Add a rule to the tab "Deny" of the role, such as `guest`, with the types `IVehicle`, the members `Location` and the actions `read` and `history`.
 2. For a Tesla vehicle, add a second deny rule with the types `TeslaNavigation` and the same actions, which hides the destination of the active route.
-3. For `/mcp` clients, create a custom role `mcp-reader` that includes `reader` and has these deny rules, and give it to the user `mcp` in place of `reader` with "Set Roles".
+3. For `/mcp` clients, add these deny rules to the role `mcp-reader` of the [MCP clients](#mcp-clients) recipe.
 
 The VIN of a vehicle, `Vin` and `SerialNumber`, and the email address of an account, `Email` of a Bluelink account and `AuthenticatedUser` of a Tesla account, are plain values, not secrets, so every role that reads them shows them; deny them the same way when they must stay private. The vehicles of an account are keyed by VIN, so their paths, such as `Vehicles[VIN]`, still name it.
 
@@ -637,6 +642,7 @@ A role has these settings, each optional. Roles are added, renamed and deleted w
 - **Addresses through hidden folders**: a subject that is held in more than one place has one address, through the first place, which navigation, links and the address bar show also to a viewer who may see the subject only through another place. The name of a hidden folder can therefore appear in such an address. Keep a page in one folder only, or name folders so that their names reveal nothing.
 - **Operations are decided by the operation, not by what they change**: running an operation needs `execute` on it, or `administer` when it requires administration, also when it writes configuration or other members as part of its work, which the roles may not allow writing directly. Deny `execute` on such operations for roles that must not cause these changes.
 - **Metadata checked before a write**: before it decides `SetMetadata` or `SetOrder`, the check adds an empty `HomeBlaze:Metadata` member to the target, also when the write is then refused, so a client without write rights can add such an empty member and raise a structure change. It holds no value and grants nothing.
+- **Recent logs are not filtered**: `Get Recent Logs` of the host system is a query, so every role that runs queries, `reader` included, runs it, for people, agents and `/mcp` clients alike. Its entries are not filtered by roles: they can contain values of subjects the reader cannot otherwise see, and the user names that the logging of sign-ins records. Values that look like secrets are replaced by `***`, which is best effort, see [Recent logs](monitoring.md#recent-logs). Deny `execute` on `GetRecentLogs` for roles that must not see them, as the recipes for a [guest](#guest), a [wall tablet](#wall-tablet) and [MCP clients](#mcp-clients) do.
 - **Unknown type names**: a rule may name a type that is not loaded, such as a type of a plugin that is not installed yet, so the role is saved and the name only shows as a warning; until the type is loaded, the rule matches nothing.
 
 ---
