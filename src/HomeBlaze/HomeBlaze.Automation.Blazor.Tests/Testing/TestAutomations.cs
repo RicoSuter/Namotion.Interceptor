@@ -2,6 +2,7 @@ using HomeBlaze.Automation.Blazor.Editing;
 using HomeBlaze.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Namotion.Interceptor;
 
 namespace HomeBlaze.Automation.Blazor.Tests.Testing;
 
@@ -11,7 +12,7 @@ internal static class TestAutomations
     public static Automation Create(Action<Automation>? configure = null, IAutomationAuthorizer? authorizer = null)
     {
         var automation = new Automation(
-            new SubjectPathResolver(() => null),
+            new SubjectPathResolver(InterceptorSubjectContext.Create(), () => null),
             TimeProvider.System,
             authorizer ?? new AllowAllAutomationAuthorizer(),
             new ServiceCollection().BuildServiceProvider(),

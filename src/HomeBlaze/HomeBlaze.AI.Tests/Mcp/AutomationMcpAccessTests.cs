@@ -38,7 +38,7 @@ public sealed class AutomationMcpAccessTests : IDisposable
             .WithService<IPropertyLifecycleHandler>(() => new PropertyAttributeInitializer(), handler => handler is PropertyAttributeInitializer);
         _root = new TestAutomationRoot(context);
         _automation = new Automation.Automation(
-            new SubjectPathResolver(() => _root),
+            new SubjectPathResolver(context, () => _root),
             TimeProvider.System,
             new AllowAllAutomationAuthorizer(),
             new ServiceCollection().BuildServiceProvider(),

@@ -2,6 +2,7 @@ using Bunit;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Messaging;
 using HomeBlaze.Authorization.Abstractions;
+using HomeBlaze.Components.Metadata;
 using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.Host.Components.Clients;
 using HomeBlaze.Host.Components.Dialogs;
@@ -10,7 +11,9 @@ using HomeBlaze.Services.Clients;
 using HomeBlaze.Services.Components;
 using HomeBlaze.Services.Metadata;
 using HomeBlaze.Storage;
+using HomeBlaze.Storage.Abstractions.Metadata;
 using HomeBlaze.Storage.Blazor.Tests;
+using HomeBlaze.Storage.Metadata;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
@@ -56,6 +59,7 @@ public sealed class DialogGateTests : BunitContext, IAsyncLifetime
         Services.AddSingleton<IUserPermissions>(_permissions);
         Services.AddSingleton(_clientConnections);
         Services.AddSingleton(new SubjectComponentRegistry(new TypeProvider()));
+        Services.AddSingleton<IMetadataNotesFormat, MetadataNotesFormat>();
     }
 
     public async Task InitializeAsync()

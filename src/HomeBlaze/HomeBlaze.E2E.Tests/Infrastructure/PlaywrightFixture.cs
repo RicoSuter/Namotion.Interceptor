@@ -74,7 +74,7 @@ public class PlaywrightFixture : IAsyncLifetime
     {
         // Start the test server with Kestrel. It learns the test subjects and the widget before it loads anything.
         _factory = new WebTestingHostFactory<App>(
-            [typeof(ControlsTestSubject), typeof(ControlsTestWidget), typeof(HistoryValuesSubject), typeof(LiveValuesSubject), typeof(LiveGridSubject), typeof(LiveGridWidget)],
+            [typeof(ControlsTestSubject), typeof(ControlsTestWidget), typeof(HistoryValuesSubject), typeof(LiveValuesSubject), typeof(LiveGridSubject), typeof(LiveGridWidget), typeof(NestedConfigurationSubject), typeof(NestedConfigurationChild), typeof(ChildListSubject), typeof(DiscoverableTestSubject), typeof(DiscoverableTestEditComponent), typeof(DiscoverableTestDiscovery)],
             Path.Combine(_authenticationDirectory, "authentication.db"));
         // Accessing the address starts the server
         var address = _factory.ServerAddress;
@@ -633,6 +633,16 @@ public class PlaywrightFixture : IAsyncLifetime
 
         return page;
     }
+
+    /// <summary>
+    /// Creates a browser context signed in as the administrator next to the one of the current page, for a test that needs a
+    /// second browser at once. The caller disposes it.
+    /// </summary>
+    public Task<IBrowserContext> CreateAdministratorContextAsync() => Browser.NewContextAsync(new BrowserNewContextOptions
+    {
+        ExtraHTTPHeaders = new Dictionary<string, string> { ["X-Forwarded-For"] = CreateClientAddress() },
+        StorageState = _adminStorageState ?? throw new InvalidOperationException("This fixture did not sign in the administrator")
+    });
 
     // A network of its own per browser context, as the rate limits count an IPv6 /64 network as one client.
     private static string CreateClientAddress() => $"2001:db8:{Interlocked.Increment(ref _clientCount):x}::1";

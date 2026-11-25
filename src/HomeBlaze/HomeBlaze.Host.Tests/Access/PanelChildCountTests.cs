@@ -9,7 +9,10 @@ using HomeBlaze.Host.Services.Display;
 using HomeBlaze.Host.Services.Navigation;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Components;
+using HomeBlaze.Services.Metadata;
+using HomeBlaze.Storage.Abstractions.Metadata;
 using HomeBlaze.Storage.Blazor.Files;
+using HomeBlaze.Storage.Metadata;
 using HomeBlaze.Storage.Blazor.Tests;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Http;
@@ -66,6 +69,7 @@ public sealed class PanelChildCountTests : BunitContext, IAsyncLifetime
         Services.AddSingleton(new SubjectComponentRegistry(new TypeProvider().AddAssembly(typeof(MarkdownFileEditComponent).Assembly)));
         Services.AddSingleton<PropertyRowLayoutService>();
         Services.AddSingleton<MetadataLinkResolver>();
+        Services.AddSingleton<IMetadataNotesFormat, MetadataNotesFormat>();
         Services.AddSingleton<IHttpContextAccessor>(new HttpContextAccessor());
         Services.AddSingleton<BrowserPreferences>();
     }

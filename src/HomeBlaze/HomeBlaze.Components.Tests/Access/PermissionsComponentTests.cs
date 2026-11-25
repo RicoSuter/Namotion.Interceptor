@@ -1,9 +1,9 @@
 using System.Reflection;
 using Bunit;
-using Excubo.Blazor.Diagrams;
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components.Abstractions;
 using HomeBlaze.Components.Abstractions.Attributes;
+using HomeBlaze.Components.Controls;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -27,7 +27,7 @@ public sealed class PermissionsComponentTests : BunitContext, IAsyncLifetime
         Services.AddSingleton<IUserPermissions>(_permissions);
 
         // The diagram of a canvas measures itself through its script after it rendered, which a test has not.
-        ComponentFactories.Add<Diagram>(() => new UnmeasuredDiagram());
+        ComponentFactories.Add<CanvasDiagram>(() => new UnmeasuredDiagram());
     }
 
     public static TheoryData<Type> WidgetComponentTypes()
@@ -123,7 +123,7 @@ public sealed class PermissionsComponentTests : BunitContext, IAsyncLifetime
         return types;
     }
 
-    private sealed class UnmeasuredDiagram : Diagram
+    private sealed class UnmeasuredDiagram : CanvasDiagram
     {
         protected override Task OnAfterRenderAsync(bool first_render) => Task.CompletedTask;
     }

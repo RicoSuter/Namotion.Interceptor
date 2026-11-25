@@ -4,13 +4,14 @@ using HomeBlaze.Automation.Tests.Testing;
 using HomeBlaze.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Namotion.Interceptor;
 
 namespace HomeBlaze.Automation.Tests;
 
 public sealed class AutomationValidatorTests : IDisposable
 {
     private readonly Automation _automation = new(
-        new SubjectPathResolver(() => null), TimeProvider.System, new AllowAllAutomationAuthorizer(), new ServiceCollection().BuildServiceProvider(), NullLogger<Automation>.Instance);
+        new SubjectPathResolver(InterceptorSubjectContext.Create(), () => null), TimeProvider.System, new AllowAllAutomationAuthorizer(), new ServiceCollection().BuildServiceProvider(), NullLogger<Automation>.Instance);
 
     public void Dispose() => _automation.Dispose();
 
@@ -169,7 +170,7 @@ public sealed class AutomationValidatorTests : IDisposable
     {
         // Arrange
         using var automation = new Automation(
-            new SubjectPathResolver(() => null),
+            new SubjectPathResolver(InterceptorSubjectContext.Create(), () => null),
             TimeProvider.System,
             new RecordingAuthorizer(new DenyingPermissions("the roles of the automation cannot be used: No roles are assigned.")),
             new ServiceCollection().BuildServiceProvider(),

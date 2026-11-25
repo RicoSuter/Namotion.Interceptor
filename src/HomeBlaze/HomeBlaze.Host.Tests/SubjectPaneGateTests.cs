@@ -1,6 +1,7 @@
 using Bunit;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Authorization.Abstractions;
+using HomeBlaze.Components.Abstractions.Access;
 using HomeBlaze.Components.Abstractions.TimeZones;
 using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.Host.Components.Browser;
@@ -9,8 +10,11 @@ using HomeBlaze.Host.Services.Display;
 using HomeBlaze.Host.Services.Navigation;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Components;
+using HomeBlaze.Services.Metadata;
 using HomeBlaze.Storage;
+using HomeBlaze.Storage.Abstractions.Metadata;
 using HomeBlaze.Storage.Blazor.Files;
+using HomeBlaze.Storage.Metadata;
 using HomeBlaze.Storage.Blazor.Tests;
 using HomeBlaze.Storage.Files;
 using Microsoft.AspNetCore.Components.Web;
@@ -50,6 +54,7 @@ public sealed class SubjectPaneGateTests : BunitContext, IAsyncLifetime
             .AddAssembly(typeof(SubjectPaneGateTests).Assembly)));
         Services.AddSingleton<PropertyRowLayoutService>();
         Services.AddSingleton<MetadataLinkResolver>();
+        Services.AddSingleton<IMetadataNotesFormat, MetadataNotesFormat>();
         Services.AddSingleton<IHttpContextAccessor>(new HttpContextAccessor());
         Services.AddSingleton<BrowserPreferences>();
         AddBunitPersistentComponentState();
@@ -285,6 +290,25 @@ public sealed class SubjectPaneGateTests : BunitContext, IAsyncLifetime
         var button = panel.FindAll("button.subject-pane-method").Single(candidate => candidate.TextContent.Contains(member.TryGetMethodMetadata()!.Title, StringComparison.Ordinal));
         Assert.True(button.HasAttribute("disabled"));
         Assert.Equal("Not while the storage is read-only.", button.GetAttribute("title"));
+    }
+
+    [Fact]
+    public void WhenTheViewerMayNotInvokeAnOperationWithADescription_ThenItsTooltipSaysWhyInsteadOfTheDescription()
+    {
+        // Arrange
+        var member = ((IInterceptorSubject)_graph.Storage).TryGetMethodMember(nameof(FluentStorageContainer.CreateMarkdownFileAsync))!;
+        var metadata = member.TryGetMethodMetadata()!;
+        _permissions.CannotInvoke.Add(member);
+
+        // Act
+        var panel = RenderPanel(_graph.Storage);
+
+        // Assert
+        var tooltip = panel.FindComponents<MudTooltip>()
+            .Single(candidate => candidate.FindAll("button.subject-pane-method").Any(button => button.TextContent.Contains(metadata.Title, StringComparison.Ordinal)));
+        var content = Render(tooltip.Instance.TooltipContent!).Markup;
+        Assert.Contains(AccessDeniedTexts.Tooltip, content, StringComparison.Ordinal);
+        Assert.DoesNotContain(metadata.Description!, content, StringComparison.Ordinal);
     }
 
     [Fact]

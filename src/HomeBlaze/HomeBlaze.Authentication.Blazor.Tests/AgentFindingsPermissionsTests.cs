@@ -37,7 +37,7 @@ public class AgentFindingsPermissionsTests
         var lastAnalysis = GetMember(agent, nameof(agent.LastAnalysis));
 
         // Act
-        var reading = ValueReader.ReadResolved(new SubjectPathResolver(() => graph.Root), lastAnalysis, null, null, graph.Permissions);
+        var reading = ValueReader.ReadResolved(new SubjectPathResolver(((IInterceptorSubject)graph.Root).Context, () => graph.Root), lastAnalysis, null, null, graph.Permissions);
 
         // Assert
         Assert.True(reading.IsMissing);
@@ -55,7 +55,7 @@ public class AgentFindingsPermissionsTests
         var lastAnalysis = GetMember(agent, nameof(agent.LastAnalysis));
 
         // Act
-        var reading = ValueReader.ReadResolved(new SubjectPathResolver(() => graph.Root), lastAnalysis, null, null, graph.Permissions);
+        var reading = ValueReader.ReadResolved(new SubjectPathResolver(((IInterceptorSubject)graph.Root).Context, () => graph.Root), lastAnalysis, null, null, graph.Permissions);
 
         // Assert
         Assert.Equal(Finding, reading.Value);

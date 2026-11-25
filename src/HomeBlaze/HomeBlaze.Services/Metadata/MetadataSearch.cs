@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
+using HomeBlaze.Abstractions;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
@@ -78,6 +79,22 @@ public static class MetadataSearch
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Order(StringComparer.OrdinalIgnoreCase)
             .ToList();
+    }
+
+    /// <summary>
+    /// Resolves a path relative to <paramref name="root"/> with the <see cref="ISubjectPathResolver"/> of its context, as
+    /// <see cref="Search"/> builds the paths of its matches and the metadata methods of a storage take them: the root
+    /// itself for a path of only whitespace and slashes, and null when no subject is at the path or the context has no
+    /// resolver.
+    /// </summary>
+    public static IInterceptorSubject? ResolvePath(IInterceptorSubject root, string path)
+    {
+        // Without leading slashes, which lead the resolver to the root of the application; "./" keeps the resolution
+        // inside the root, which a leading "../" would leave.
+        var relativePath = path.AsSpan().Trim().TrimStart('/');
+        return relativePath.IsEmpty
+            ? root
+            : root.Context.TryGetService<ISubjectPathResolver>()?.ResolveSubject(string.Concat("./", relativePath), PathStyle.Canonical, root);
     }
 
     /// <summary>

@@ -37,7 +37,7 @@ public sealed class WidgetTestGraph : IAsyncDisposable
         Context = SubjectContextFactory.Create(new ServiceCollection());
         var typeProvider = new TypeProvider().AddAssembly(typeof(Widget).Assembly);
         RootManager? rootManager = null;
-        PathResolver = new SubjectPathResolver(() => rootManager?.Root);
+        PathResolver = new SubjectPathResolver(Context, () => rootManager?.Root);
 
         var subjectServices = new ServiceCollection();
         subjectServices.AddSingleton(Context);

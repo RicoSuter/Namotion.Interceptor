@@ -31,7 +31,7 @@ public class ValueWidgetPermissionsTests
             ChildOrder = ["Secret", "Docs"]
         };
         graph.Root.Children = new Dictionary<string, IInterceptorSubject>(graph.Root.Children) { ["Folder"] = folder };
-        var resolver = new SubjectPathResolver(() => graph.Root);
+        var resolver = new SubjectPathResolver(((IInterceptorSubject)graph.Root).Context, () => graph.Root);
         var childOrder = folder.TryGetRegisteredSubject()!.TryGetProperty(nameof(PermissionsTestFolder.ChildOrder))!;
 
         // Act

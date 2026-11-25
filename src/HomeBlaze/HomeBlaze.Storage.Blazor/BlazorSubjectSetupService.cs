@@ -15,13 +15,17 @@ public class BlazorSubjectSetupService : ISubjectSetupService
         _dialogService = dialogService;
     }
 
-    public Task<CreateSubjectResult?> CreateSubjectAsync(IStorageContainer target, CancellationToken cancellationToken)
+    public Task CreateSubjectsAsync(
+        IStorageContainer target,
+        Func<CreateSubjectResult, CancellationToken, Task> addSubjectAsync,
+        CancellationToken cancellationToken)
     {
         // The Create operation of the folder requires administration, which creating the subject in the folder is.
         return SubjectSetupDialog.ShowAsync(_dialogService, new SubjectSetupOptions
         {
             NameField = new SubjectNameOptions("File name", FileExtensions.Json, target.ChildNames),
-            InvokeMember = (target as IInterceptorSubject)?.TryGetMethodMember(nameof(VirtualFolder.CreateAsync))
+            InvokeMember = (target as IInterceptorSubject)?.TryGetMethodMember(nameof(VirtualFolder.CreateAsync)),
+            OnCreatedAsync = result => addSubjectAsync(result, cancellationToken)
         });
     }
 }

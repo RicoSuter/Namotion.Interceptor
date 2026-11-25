@@ -26,7 +26,7 @@ public class ValueReaderAccessTests
             Lock = new AccessTestLock { LockState = DoorLockState.Locked },
             Devices = [new AccessTestRow { Name = "Row" }]
         };
-        _resolver = new SubjectPathResolver(() => device);
+        _resolver = new SubjectPathResolver(context, () => device);
     }
 
     [Fact]

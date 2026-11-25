@@ -79,7 +79,7 @@ public sealed class PageTestGraph
         services.AddSingleton(context);
         services.AddSingleton<SubjectFactory>();
         services.AddSingleton<ConfigurableSubjectSerializer>();
-        services.AddSingleton(_ => new SubjectPathResolver(() => storage));
+        services.AddSingleton(_ => new SubjectPathResolver(context, () => storage));
         services.AddSingleton<RootManager>();
         services.AddSingleton<MarkdownContentParser>();
         var serviceProvider = services.BuildServiceProvider();
