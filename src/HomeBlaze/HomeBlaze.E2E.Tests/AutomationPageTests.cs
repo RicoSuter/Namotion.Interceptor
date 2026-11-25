@@ -345,7 +345,7 @@ public class AutomationPageTests
         // Arrange
         await using var washer = await _fixture.AddStoredAutomationAsync(WasherAutomation.Configure);
         var page = await _fixture.OpenSubjectPageAsync(washer.Name);
-        await using var otherContext = await _fixture.Browser.NewContextAsync();
+        await using var otherContext = await _fixture.CreateAdministratorContextAsync();
         var otherPage = await otherContext.NewPageAsync();
         await otherPage.GotoAsync($"{_fixture.ServerAddress}pages/{washer.Name}");
         await otherPage.WaitUntilInteractiveAsync();
