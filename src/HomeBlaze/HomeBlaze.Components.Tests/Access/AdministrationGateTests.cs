@@ -52,8 +52,8 @@ public sealed class AdministrationGateTests : BunitContext, IAsyncLifetime
         _subjectServices = subjectServices.BuildServiceProvider();
 
         var typeRegistry = new SubjectTypeRegistry(typeProvider);
-        _rootManager = rootManager = new RootManager(
-            typeRegistry, new ConfigurableSubjectSerializer(typeProvider, _subjectServices), context, pathResolver);
+        var serializer = new ConfigurableSubjectSerializer(typeProvider, _subjectServices);
+        _rootManager = rootManager = new RootManager(typeRegistry, serializer, context, pathResolver);
         _store = new AdministeredStore(context)
         {
             Device = new AdministeredDevice { Host = "old", Label = "Pump" },
@@ -69,7 +69,7 @@ public sealed class AdministrationGateTests : BunitContext, IAsyncLifetime
             new SubjectDiscoveryRegistry(typeProvider, componentRegistry, _subjectServices, NullLogger<SubjectDiscoveryRegistry>.Instance),
             TimeProvider.System,
             NullLogger<SubjectDiscoveryService>.Instance));
-        Services.AddSingleton(new SubjectFactory(_subjectServices));
+        Services.AddSingleton(new SubjectFactory(_subjectServices, serializer));
         Services.AddSingleton(new SubjectTypeCatalog(typeRegistry));
         Services.AddSingleton<ITimeZoneDisplay, TimeZoneDisplayService>();
         Services.AddSingleton<IUserPermissions>(_permissions);

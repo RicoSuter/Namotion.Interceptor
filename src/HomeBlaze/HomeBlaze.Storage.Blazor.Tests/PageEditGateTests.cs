@@ -177,6 +177,7 @@ public sealed class PageEditGateTests : BunitContext, IAsyncLifetime
 
     private MarkdownPageStructureEditor CreateStructureEditor(MarkdownFile page)
     {
+        var services = new ServiceCollection().BuildServiceProvider();
         var snackbar = new Mock<ISnackbar>();
         snackbar
             .Setup(instance => instance.Add(It.IsAny<string>(), It.IsAny<Severity>(), It.IsAny<Action<SnackbarOptions>>(), It.IsAny<string>()))
@@ -188,7 +189,7 @@ public sealed class PageEditGateTests : BunitContext, IAsyncLifetime
             null,
             _dialogService.Object,
             snackbar.Object,
-            new SubjectFactory(new ServiceCollection().BuildServiceProvider()),
+            new SubjectFactory(services, new ConfigurableSubjectSerializer(new TypeProvider(), services)),
             NullLogger.Instance,
             _permissions,
             () => false);
