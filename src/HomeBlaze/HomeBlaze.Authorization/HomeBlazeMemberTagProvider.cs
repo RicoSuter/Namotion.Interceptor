@@ -37,6 +37,9 @@ public sealed class HomeBlazeMemberTagProvider : IMemberTagProvider
 
     private static readonly string[]?[] TagsByMarkers = new string[]?[1 << TagNames.Length];
 
+    /// <summary>The tags members can carry, separated by commas.</summary>
+    internal static readonly string KnownTagList = string.Join(", ", TagNames);
+
     [Flags]
     private enum Markers
     {
@@ -55,6 +58,20 @@ public sealed class HomeBlazeMemberTagProvider : IMemberTagProvider
     // The tags of each member with the number of its attributes when they were computed: markers are attributes
     // registered while a subject attaches, so a changed number computes them again.
     private static readonly ConditionalWeakTable<RegisteredSubjectProperty, CachedTags> TagsByMember = new();
+
+    /// <summary>Whether members can carry <paramref name="tag"/>, ignoring case as rules match tags.</summary>
+    internal static bool IsKnownTag(string tag)
+    {
+        foreach (var name in TagNames)
+        {
+            if (string.Equals(name, tag, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /// <inheritdoc />
     public ImmutableArray<string> GetTags(RegisteredSubjectProperty member)
