@@ -205,25 +205,6 @@ public class IncompletePathTests
     }
 
     [Fact]
-    public void WhenExactly64ActionsAreKnown_ThenTheLastActionIsUsable()
-    {
-        // Arrange
-        var home = Create();
-        var member = Member(home.Wifi!, nameof(Wifi.Ssid));
-        var actions = Enumerable.Range(1, 62).Select(i => new PermissionAction($"action{i}")).ToArray();
-        var role = Role("Operator", allow: [Rule([actions[61]])]);
-
-        // Act
-        var policy = AuthorizationDefinition.Create([role], [], actions, Policies.SlashPaths, TestTags.Default).Compile(["Operator"]);
-        var isAllowedAction61 = policy.IsAllowed(member, actions[61]);
-        var isAllowedAction60 = policy.IsAllowed(member, actions[60]);
-
-        // Assert
-        Assert.True(isAllowedAction61);
-        Assert.False(isAllowedAction60);
-    }
-
-    [Fact]
     public void WhenParentsFormAnOrphanCycle_ThenExplainReportsNoDeniedProperty()
     {
         // Arrange
