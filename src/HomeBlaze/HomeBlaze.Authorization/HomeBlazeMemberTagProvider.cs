@@ -96,15 +96,6 @@ public sealed class HomeBlazeMemberTagProvider : IMemberTagProvider
             markers |= Markers.State;
         }
 
-        if (member.TryGetAttribute(KnownAttributes.Configuration) is { } configuration)
-        {
-            markers |= Markers.Configuration;
-            if (configuration.GetValue() is ConfigurationMetadata { IsSecret: true })
-            {
-                markers |= Markers.Secret;
-            }
-        }
-
         markers |= GetDeclaredConfigurationMarkers(member);
 
         markers |= GetMethodMarkers(member);
@@ -127,8 +118,8 @@ public sealed class HomeBlazeMemberTagProvider : IMemberTagProvider
         return markers;
     }
 
-    // The configuration attribute is added only after the subject is registered, so a member of a subject that is still
-    // attaching is readable through the registry without it; its declaration is there from the start.
+    // Read from the declaration, which is there from the start, because the registry's configuration attribute is added
+    // only after the subject is registered and a member of a subject that is still attaching is readable without it.
     private static Markers GetDeclaredConfigurationMarkers(RegisteredSubjectProperty member)
     {
         foreach (var attribute in member.ReflectionAttributes)
