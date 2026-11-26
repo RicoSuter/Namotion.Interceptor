@@ -37,6 +37,9 @@ public sealed class HomeBlazeMemberTagProvider : IMemberTagProvider
 
     private static readonly string[]?[] TagsByMarkers = new string[]?[1 << TagNames.Length];
 
+    /// <summary>The tags members can carry, separated by commas.</summary>
+    internal static readonly string KnownTagList = string.Join(", ", TagNames);
+
     [Flags]
     private enum Markers
     {
@@ -55,6 +58,20 @@ public sealed class HomeBlazeMemberTagProvider : IMemberTagProvider
     // The tags of each member with the number of its attributes when they were computed: markers are attributes
     // registered while a subject attaches, so a changed number computes them again.
     private static readonly ConditionalWeakTable<RegisteredSubjectProperty, CachedTags> TagsByMember = new();
+
+    /// <summary>Whether members can carry <paramref name="tag"/>, ignoring case as rules match tags.</summary>
+    internal static bool IsKnownTag(string tag)
+    {
+        foreach (var name in TagNames)
+        {
+            if (string.Equals(name, tag, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /// <inheritdoc />
     public ImmutableArray<string> GetTags(RegisteredSubjectProperty member)
@@ -79,15 +96,6 @@ public sealed class HomeBlazeMemberTagProvider : IMemberTagProvider
             markers |= Markers.State;
         }
 
-        if (member.TryGetAttribute(KnownAttributes.Configuration) is { } configuration)
-        {
-            markers |= Markers.Configuration;
-            if (configuration.GetValue() is ConfigurationMetadata { IsSecret: true })
-            {
-                markers |= Markers.Secret;
-            }
-        }
-
         markers |= GetDeclaredConfigurationMarkers(member);
 
         markers |= GetMethodMarkers(member);
@@ -110,8 +118,8 @@ public sealed class HomeBlazeMemberTagProvider : IMemberTagProvider
         return markers;
     }
 
-    // The configuration attribute is added only after the subject is registered, so a member of a subject that is still
-    // attaching is readable through the registry without it; its declaration is there from the start.
+    // Read from the declaration, which is there from the start, because the registry's configuration attribute is added
+    // only after the subject is registered and a member of a subject that is still attaching is readable without it.
     private static Markers GetDeclaredConfigurationMarkers(RegisteredSubjectProperty member)
     {
         foreach (var attribute in member.ReflectionAttributes)

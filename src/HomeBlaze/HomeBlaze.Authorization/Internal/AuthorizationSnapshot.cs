@@ -22,8 +22,8 @@ internal sealed class AuthorizationSnapshot
     private readonly ConcurrentDictionary<RoleNameSet, AuthorizationResult> _policies = new();
     private readonly RoleCompiler _compiler;
 
-    // The error of each role with a path pattern the application refuses, see PathPatternChecks; null when there is none.
-    private readonly Dictionary<string, string>? _leadingSeparatorErrors;
+    // The error of each role with a rule the application refuses, see RuleChecks; null when there is none.
+    private readonly Dictionary<string, string>? _ruleErrors;
 
     private AuthorizationSnapshot(
         long version,
@@ -39,7 +39,7 @@ internal sealed class AuthorizationSnapshot
         UnavailableRoles = unavailableRoles.AsReadOnly();
         _customRolesError = customRolesError;
         _compiler = new RoleCompiler(roles, pathProvider);
-        _leadingSeparatorErrors = PathPatternChecks.GetLeadingSeparatorErrors(roles, pathProvider.PathSeparator);
+        _ruleErrors = RuleChecks.GetErrors(roles, pathProvider.PathSeparator);
         RoleNames = ImmutableArray.CreateRange(roles, static role => role.Name);
     }
 
@@ -180,10 +180,9 @@ internal sealed class AuthorizationSnapshot
             }
         }
 
-        if (_leadingSeparatorErrors is not null &&
-            PathPatternChecks.FindLeadingSeparatorError(roleNames, _roles, _leadingSeparatorErrors) is { } patternError)
+        if (_ruleErrors is not null && RuleChecks.FindError(roleNames, _roles, _ruleErrors) is { } ruleError)
         {
-            return new AuthorizationResult(AuthorizationPolicy.DenyAll, patternError);
+            return new AuthorizationResult(AuthorizationPolicy.DenyAll, ruleError);
         }
 
         return _compiler.Compile(roleNames);
