@@ -31,6 +31,7 @@
     <ItemGroup>
         <ProjectReference Include="..\HomeBlaze.Automation.Blazor\HomeBlaze.Automation.Blazor.csproj" />
         <ProjectReference Include="..\HomeBlaze.History.Abstractions\HomeBlaze.History.Abstractions.csproj" />
+        <ProjectReference Include="..\..\Namotion.Interceptor.Testing\Namotion.Interceptor.Testing.csproj" />
     </ItemGroup>
 
     <ItemGroup>
