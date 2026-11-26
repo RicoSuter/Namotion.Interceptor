@@ -138,7 +138,7 @@ public partial class OpcUaServer : BackgroundService, IConfigurable, ITitleProvi
     /// <summary>
     /// Starts the OPC UA server and enables auto-start on next application startup.
     /// </summary>
-    [Operation(Title = "Start", Position = 1, Icon = "Start", RequiresConfirmation = true)]
+    [Operation(Title = "Start", Position = 1, Icon = "Start", RequiresConfirmation = true, RequiresAdministration = true)]
     public Task StartAsync()
     {
         IsEnabled = true;
