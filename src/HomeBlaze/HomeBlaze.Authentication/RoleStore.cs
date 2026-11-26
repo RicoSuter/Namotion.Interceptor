@@ -123,7 +123,13 @@ public sealed class RoleStore : IRoleStore
     }
 
     /// <inheritdoc />
-    public async Task<RoleChangeResult> SaveRoleAsync(string? originalName, AuthorizationRole role, string? concurrencyStamp, CancellationToken cancellationToken)
+    /// <remarks>Logged without an actor; <see cref="RoleAdministration"/> logs the acting person.</remarks>
+    public Task<RoleChangeResult> SaveRoleAsync(string? originalName, AuthorizationRole role, string? concurrencyStamp, CancellationToken cancellationToken) =>
+        SaveRoleAsync(null, originalName, role, concurrencyStamp, cancellationToken);
+
+    /// <summary>Saves <paramref name="role"/> as <see cref="IRoleStore.SaveRoleAsync"/> does, logged as changed by <paramref name="actor"/>.</summary>
+    internal async Task<RoleChangeResult> SaveRoleAsync(
+        string? actor, string? originalName, AuthorizationRole role, string? concurrencyStamp, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(role);
 
@@ -135,7 +141,7 @@ public sealed class RoleStore : IRoleStore
         await _gate.WaitAsync(cancellationToken);
         try
         {
-            return await SaveCoreAsync(originalName, role, concurrencyStamp, cancellationToken);
+            return await SaveCoreAsync(actor, originalName, role, concurrencyStamp, cancellationToken);
         }
         finally
         {
@@ -144,7 +150,12 @@ public sealed class RoleStore : IRoleStore
     }
 
     /// <inheritdoc />
-    public async Task<RoleChangeResult> RenameRoleAsync(string oldName, string newName, CancellationToken cancellationToken)
+    /// <remarks>Logged without an actor; <see cref="RoleAdministration"/> logs the acting person.</remarks>
+    public Task<RoleChangeResult> RenameRoleAsync(string oldName, string newName, CancellationToken cancellationToken) =>
+        RenameRoleAsync(null, oldName, newName, cancellationToken);
+
+    /// <summary>Renames the role as <see cref="IRoleStore.RenameRoleAsync"/> does, logged as changed by <paramref name="actor"/>.</summary>
+    internal async Task<RoleChangeResult> RenameRoleAsync(string? actor, string oldName, string newName, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(oldName);
         ArgumentNullException.ThrowIfNull(newName);
@@ -162,7 +173,7 @@ public sealed class RoleStore : IRoleStore
                 return new RoleChangeResult(false, $"The role '{oldName}' no longer exists.");
             }
 
-            return await SaveCoreAsync(oldName, stored.Role with { Name = newName }, stored.Stamp, cancellationToken);
+            return await SaveCoreAsync(actor, oldName, stored.Role with { Name = newName }, stored.Stamp, cancellationToken);
         }
         finally
         {
@@ -171,7 +182,12 @@ public sealed class RoleStore : IRoleStore
     }
 
     /// <inheritdoc />
-    public async Task<RoleChangeResult> DeleteRoleAsync(string name, string? concurrencyStamp, CancellationToken cancellationToken)
+    /// <remarks>Logged without an actor; <see cref="RoleAdministration"/> logs the acting person.</remarks>
+    public Task<RoleChangeResult> DeleteRoleAsync(string name, string? concurrencyStamp, CancellationToken cancellationToken) =>
+        DeleteRoleAsync(null, name, concurrencyStamp, cancellationToken);
+
+    /// <summary>Deletes the role as <see cref="IRoleStore.DeleteRoleAsync"/> does, logged as changed by <paramref name="actor"/>.</summary>
+    internal async Task<RoleChangeResult> DeleteRoleAsync(string? actor, string name, string? concurrencyStamp, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(name);
 
@@ -216,7 +232,7 @@ public sealed class RoleStore : IRoleStore
             }
 
             Publish(updated);
-            EventLog.RoleDeleted(name);
+            EventLog.RoleDeleted(name, actor);
             return new RoleChangeResult(true, null);
         }
         catch (DbUpdateConcurrencyException)
@@ -230,7 +246,8 @@ public sealed class RoleStore : IRoleStore
     }
 
     // The caller holds _gate.
-    private async Task<RoleChangeResult> SaveCoreAsync(string? originalName, AuthorizationRole role, string? concurrencyStamp, CancellationToken cancellationToken)
+    private async Task<RoleChangeResult> SaveCoreAsync(
+        string? actor, string? originalName, AuthorizationRole role, string? concurrencyStamp, CancellationToken cancellationToken)
     {
         try
         {
@@ -260,7 +277,7 @@ public sealed class RoleStore : IRoleStore
             // open circuits follow, find the renamed role under the name their users hold.
             var usersWarning = renamedFrom is null ? null : RaiseRoleRenamed(renamedFrom, role.Name);
             Publish(ApplyChanges(roles, changes, stamps));
-            EventLog.RoleSaved(role.Name, originalName, renamedFrom);
+            EventLog.RoleSaved(role.Name, originalName, renamedFrom, actor);
 
             var referencesWarning = renamedFrom is null ? null : await RenameReferencesAsync(renamedFrom, role.Name);
             return new RoleChangeResult(true, null, JoinWarnings(usersWarning, referencesWarning), stamps[role.Name]);

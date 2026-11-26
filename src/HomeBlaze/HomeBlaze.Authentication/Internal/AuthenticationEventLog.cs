@@ -9,7 +9,7 @@ namespace HomeBlaze.Authentication.Internal;
 /// </summary>
 internal sealed partial class AuthenticationEventLog(ILogger logger)
 {
-    // The role store is not told who changes a role.
+    // A role change made through the role store itself, such as by the host, names no actor.
     private const string UnknownActor = "unknown";
 
     /// <summary>A log that writes nothing.</summary>
@@ -43,7 +43,7 @@ internal sealed partial class AuthenticationEventLog(ILogger logger)
     public void McpKeyChanged(bool isCreated, string actor) =>
         AuthenticationEvents.McpKeyChanged(logger, isCreated ? "created" : "revoked", actor);
 
-    public void RoleSaved(string roleName, string? originalName, string? renamedFrom)
+    public void RoleSaved(string roleName, string? originalName, string? renamedFrom, string? actor)
     {
         var description = (originalName, renamedFrom) switch
         {
@@ -52,10 +52,10 @@ internal sealed partial class AuthenticationEventLog(ILogger logger)
             _ => $"renamed from {renamedFrom}"
         };
 
-        AuthenticationEvents.RoleChanged(logger, roleName, description, UnknownActor);
+        AuthenticationEvents.RoleChanged(logger, roleName, description, actor ?? UnknownActor);
     }
 
-    public void RoleDeleted(string roleName) => AuthenticationEvents.RoleChanged(logger, roleName, "deleted", UnknownActor);
+    public void RoleDeleted(string roleName, string? actor) => AuthenticationEvents.RoleChanged(logger, roleName, "deleted", actor ?? UnknownActor);
 
     /// <summary>
     /// Invokes every handler of <paramref name="handlers"/> with <paramref name="userId"/>, logging the exception of each one

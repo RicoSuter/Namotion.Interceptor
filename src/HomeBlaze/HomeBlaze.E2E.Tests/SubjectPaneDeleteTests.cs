@@ -1,3 +1,4 @@
+using HomeBlaze.Authentication;
 using HomeBlaze.Authorization;
 using HomeBlaze.E2E.Tests.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
@@ -206,14 +207,14 @@ public class SubjectPaneDeleteTests
 
     private async Task SaveRoleAsync(string roleName)
     {
-        var result = await _fixture.ServerServices.GetRequiredService<IRoleStore>()
+        var result = await _fixture.ServerServices.GetRequiredService<RoleStore>()
             .SaveRoleAsync(null, new AuthorizationRole { Name = roleName }, null, CancellationToken.None);
         Assert.True(result.Succeeded, result.Error);
     }
 
     private async Task DeleteRoleAsync(string roleName)
     {
-        var roleStore = _fixture.ServerServices.GetRequiredService<IRoleStore>();
+        var roleStore = _fixture.ServerServices.GetRequiredService<RoleStore>();
         if (roleStore.GetConcurrencyStamp(roleName) is { } stamp)
         {
             var result = await roleStore.DeleteRoleAsync(roleName, stamp, CancellationToken.None);

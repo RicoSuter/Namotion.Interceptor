@@ -82,7 +82,7 @@ The action each tool needs and the text it refuses with are in [Actions](../../a
 - The history of a path that does not resolve is not available, whatever the access policy, so the history of a removed device is not available to agents and `/mcp` clients.
 - A subject whose only members other than attributes are secrets is empty for every policy and hidden from every agent and `/mcp` client.
 - A started OPC UA server (`HomeBlaze.OpcUa`) is an anonymous read-write gateway over what it exposes and ignores roles. Starting it needs only `execute` of **Start**, no `administer`; **Start** requires confirmation, so agents and `/mcp` clients cannot start it, while a person whose roles allow `execute` on it can.
-- `RoleStore` does not check who changes a role: the operations that call it, through which the role dialog saves as well, require a full administrator. Code that calls it directly, such as a plugin, is trusted.
+- `RoleStore` does not check who changes a role: the operations that call it, through which the role dialog saves as well, require a full administrator. Code that calls it directly, such as a plugin, is trusted. The operations get the `IRoleStore` of their scope, a `RoleAdministration` that logs each change as made by the signed-in person; a change through `RoleStore` itself is logged as made by `unknown`.
 - That components run operations and queries only through `OperationInvoker` or `UserPermissionsExtensions` is checked by a test that scans the sources by method name (`WidgetOperationGuardTests`), not by the compiler, and plugins are not scanned.
 - The other limits of roles, sign-in and agents are listed in [Known Limits](../../administration/authorization.md#known-limits).
 

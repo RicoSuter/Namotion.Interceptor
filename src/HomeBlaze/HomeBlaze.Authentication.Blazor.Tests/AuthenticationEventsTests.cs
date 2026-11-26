@@ -35,7 +35,45 @@ public class AuthenticationEventsTests
     }
 
     [Fact]
-    public async Task WhenARoleIsSaved_ThenTheChangeIsLogged()
+    public async Task WhenAPersonChangesRoles_ThenEachChangeIsLoggedWithTheirName()
+    {
+        // Arrange
+        var logger = new RecordingLogger();
+        await using var host = await AuthenticationTestHost.StartAsync(logger: logger);
+        var roleStore = new RoleAdministration(
+            host.Services.GetRequiredService<RoleStore>(), host.UserStore, () => host.UserStore.GetUserId(AdminSeeding.AdminUserName));
+
+        // Act
+        var saved = await roleStore.SaveRoleAsync(null, new AuthorizationRole { Name = "family", Includes = [BuiltInRoles.OperatorName] }, null, CancellationToken.None);
+        var renamed = await roleStore.RenameRoleAsync("family", "household", CancellationToken.None);
+        var deleted = await roleStore.DeleteRoleAsync("household", roleStore.GetConcurrencyStamp("household"), CancellationToken.None);
+
+        // Assert
+        Assert.True(saved.Succeeded, saved.Error);
+        Assert.True(renamed.Succeeded, renamed.Error);
+        Assert.True(deleted.Succeeded, deleted.Error);
+        var messages = logger.Entries.Select(entry => entry.Message).ToList();
+        Assert.Contains("The role family was changed by admin: created.", messages);
+        Assert.Contains("The role household was changed by admin: renamed from family.", messages);
+        Assert.Contains("The role household was changed by admin: deleted.", messages);
+    }
+
+    [Fact]
+    public async Task WhenTheRoleStoreOfAScopeIsResolved_ThenItActsAsThePersonOfTheScope()
+    {
+        // Arrange
+        await using var host = await AuthenticationTestHost.StartAsync();
+        await using var scope = host.Services.CreateAsyncScope();
+
+        // Act
+        var roleStore = scope.ServiceProvider.GetRequiredService<IRoleStore>();
+
+        // Assert
+        Assert.IsType<RoleAdministration>(roleStore);
+    }
+
+    [Fact]
+    public async Task WhenARoleIsChangedThroughTheStoreItself_ThenTheChangeIsLoggedWithoutAnActor()
     {
         // Arrange
         var logger = new RecordingLogger();

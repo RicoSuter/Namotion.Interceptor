@@ -191,6 +191,9 @@ public sealed class UserStore : IMcpClientAccess
         return _state.ByName.TryGetValue(userName, out var user) ? user.Id : null;
     }
 
+    /// <summary>Gets the name of the user with <paramref name="actingUserId"/> as change logs name the actor: the user name, else the id.</summary>
+    internal string GetActorName(string actingUserId) => GetActorName(_state, actingUserId);
+
     /// <summary>Gets the display name of the user with <paramref name="userId"/>, or null when they have none or do not exist.</summary>
     public string? GetDisplayName(string userId)
     {
