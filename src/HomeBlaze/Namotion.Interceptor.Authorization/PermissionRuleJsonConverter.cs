@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -13,9 +12,6 @@ namespace Namotion.Interceptor.Authorization;
 /// </summary>
 public sealed class PermissionRuleJsonConverter : JsonConverter<PermissionRule>
 {
-    // Longer than every known name even when fully escaped; a longer name is unknown and read as a string for the message.
-    private const int MaxStackNameLength = 64;
-
     // An unknown name is echoed in the message only up to this length, so a hostile document cannot inflate the message.
     private const int MaxEchoedNameLength = 64;
 
@@ -36,10 +32,9 @@ public sealed class PermissionRuleJsonConverter : JsonConverter<PermissionRule>
 
         var values = new RuleValues();
         var seen = Property.None;
-        Span<char> nameBuffer = stackalloc char[MaxStackNameLength];
         while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
         {
-            var property = ReadPropertyName(ref reader, nameBuffer, ref seen);
+            var property = ReadPropertyName(ref reader, ref seen);
             reader.Read();
             values.Read(ref reader, property, options);
         }
@@ -73,14 +68,9 @@ public sealed class PermissionRuleJsonConverter : JsonConverter<PermissionRule>
         writer.WriteEndObject();
     }
 
-    private static Property ReadPropertyName(ref Utf8JsonReader reader, scoped Span<char> nameBuffer, ref Property seen)
+    private static Property ReadPropertyName(ref Utf8JsonReader reader, ref Property seen)
     {
-        // The unescaped name has at most as many characters as its raw text has bytes, so it fits the buffer.
-        var rawLength = reader.HasValueSequence ? reader.ValueSequence.Length : reader.ValueSpan.Length;
-        ReadOnlySpan<char> name = rawLength <= nameBuffer.Length
-            ? nameBuffer[..reader.CopyString(nameBuffer)]
-            : reader.GetString();
-
+        var name = reader.GetString()!;
         var property = GetProperty(name);
         if (property == Property.None)
         {
@@ -96,19 +86,19 @@ public sealed class PermissionRuleJsonConverter : JsonConverter<PermissionRule>
         return property;
     }
 
-    private static string GetEchoedName(ReadOnlySpan<char> name)
+    private static string GetEchoedName(string name)
     {
         if (name.Length <= MaxEchoedNameLength)
         {
-            return name.ToString();
+            return name;
         }
 
         // Cutting between the halves of a surrogate pair would leave an invalid character in the message.
         var length = char.IsHighSurrogate(name[MaxEchoedNameLength - 1]) ? MaxEchoedNameLength - 1 : MaxEchoedNameLength;
-        return $"{name[..length]}...";
+        return $"{name.AsSpan(0, length)}...";
     }
 
-    private static Property GetProperty(ReadOnlySpan<char> name)
+    private static Property GetProperty(string name)
     {
         if (name.Equals("paths", StringComparison.OrdinalIgnoreCase)) return Property.Paths;
         if (name.Equals("types", StringComparison.OrdinalIgnoreCase)) return Property.Types;
@@ -165,66 +155,39 @@ public sealed class PermissionRuleJsonConverter : JsonConverter<PermissionRule>
 
         private static ImmutableArray<string> ReadStrings(ref Utf8JsonReader reader, string propertyName)
         {
-            var count = CountItems(ref reader, propertyName);
-            if (count == 0)
+            EnsureArray(ref reader, propertyName);
+            var items = ImmutableArray.CreateBuilder<string>();
+            while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
             {
-                reader.Read();
-                return [];
-            }
-
-            var items = new string[count];
-            for (var index = 0; index < count; index++)
-            {
-                reader.Read();
                 if (reader.TokenType != JsonTokenType.String)
                 {
                     throw new JsonException($"The '{propertyName}' of a permission rule is an array of strings.");
                 }
 
-                items[index] = reader.GetString()!;
+                items.Add(reader.GetString()!);
             }
 
-            reader.Read();
-            return ImmutableCollectionsMarshal.AsImmutableArray(items);
+            return items.DrainToImmutable();
         }
 
         private static ImmutableArray<PermissionAction> ReadActions(ref Utf8JsonReader reader, JsonSerializerOptions options)
         {
-            var count = CountItems(ref reader, "actions");
-            if (count == 0)
+            EnsureArray(ref reader, "actions");
+            var items = ImmutableArray.CreateBuilder<PermissionAction>();
+            while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
             {
-                reader.Read();
-                return [];
+                items.Add(ActionConverter.Read(ref reader, typeof(PermissionAction), options));
             }
 
-            var items = new PermissionAction[count];
-            for (var index = 0; index < count; index++)
-            {
-                reader.Read();
-                items[index] = ActionConverter.Read(ref reader, typeof(PermissionAction), options);
-            }
-
-            reader.Read();
-            return ImmutableCollectionsMarshal.AsImmutableArray(items);
+            return items.DrainToImmutable();
         }
 
-        /// <summary>Counts the items of the array at the reader without moving it; a converter is given the whole value, so a copy can read ahead.</summary>
-        private static int CountItems(ref Utf8JsonReader reader, string propertyName)
+        private static void EnsureArray(ref Utf8JsonReader reader, string propertyName)
         {
             if (reader.TokenType != JsonTokenType.StartArray)
             {
                 throw new JsonException($"The '{propertyName}' of a permission rule is an array, not {reader.TokenType}.");
             }
-
-            var lookahead = reader;
-            var count = 0;
-            while (lookahead.Read() && lookahead.TokenType != JsonTokenType.EndArray)
-            {
-                lookahead.Skip();
-                count++;
-            }
-
-            return count;
         }
     }
 
