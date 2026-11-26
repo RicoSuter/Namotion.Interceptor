@@ -60,11 +60,11 @@ A file `authentication.db.seeded` next to the database file records that this se
 
 ### Setup Codes
 
-A new user has no password. Adding a user and resetting a password create a one-time setup code that is valid for 24 hours and shown once, to the person who did it, in the dialog "Setup code for NAME" with a button that copies it and a link to the setup page. The code is kept only by that dialog, so note it before you click "Done". Pass it on to the person in a safe way. They open `/account/setup` of your installation, which shows the setup dialog, and enter the user name, the code and their new password; they are then signed in and the code is spent. A refused password, such as one that is too short, spends no code.
+A new user has no password. Adding a user and resetting a password create a one-time setup code that is valid for 24 hours and shown once, to the person who did it, in the dialog "Setup code for NAME" with a button that copies it and a link to the setup page. The code is kept only by that dialog, so note it before you click "Done". Pass it on to the person in a safe way. They open `/account/setup` of your installation, which shows the setup dialog, and enter the user name, the code and their new password; they are then signed in and the code is spent. A refused password, such as one that is too short, spends no code. A code also stops working once the user has a password set another way, such as after `--reset-admin`.
 
 ### Recovery
 
-`--reset-admin` creates `admin` when it is missing, sets its roles to `everything` alone, so that no other role, such as one that denies `administer`, keeps it from administering, removes its password so that it signs in with an empty one and must set a new one, unlocks it, ends every session of every user and writes the seed marker. It then exits without starting the server, so it can run while no one can sign in. Stop HomeBlaze first, then run it once:
+`--reset-admin` creates `admin` when it is missing, sets its roles to `everything` alone, so that no other role, such as one that denies `administer`, keeps it from administering, removes its password and a setup code it was given so that it signs in with an empty password and must set a new one, unlocks it, ends every session of every user and writes the seed marker. It then exits without starting the server, so it can run while no one can sign in. Stop HomeBlaze first, then run it once:
 
 ```bash
 dotnet run --project src/HomeBlaze/HomeBlaze -- --reset-admin

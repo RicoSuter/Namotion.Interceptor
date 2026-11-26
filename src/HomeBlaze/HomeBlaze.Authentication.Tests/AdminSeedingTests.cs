@@ -232,6 +232,25 @@ public class AdminSeedingTests
     }
 
     [Fact]
+    public async Task WhenAdminWithAPendingSetupCodeIsReset_ThenTheCodeNoLongerRedeems()
+    {
+        // Arrange
+        await using var graph = await AuthenticationTestGraph.CreateAsync();
+        await graph.AddUserAsync("boss", [BuiltInRoles.EverythingName]);
+        var reset = await graph.AdministrationAs(graph.UserStore.GetUserId("boss")).ResetPasswordAsync("admin", CancellationToken.None);
+
+        // Act
+        await graph.ResetAdminAsync();
+
+        // Assert
+        Assert.True(reset.Succeeded, reset.Error);
+        var userManager = graph.UserManager;
+        var admin = (await userManager.FindByNameAsync("admin"))!;
+        Assert.Null(await userManager.GetAuthenticationTokenAsync(admin, "HomeBlaze", "SetupCode"));
+        Assert.False(await SetupCodes.TryRedeemAsync(userManager, admin, reset.SetupCode!, graph.Time));
+    }
+
+    [Fact]
     public async Task WhenAdminIsMissingAndIsReset_ThenItIsCreatedAndTheMarkerIsWritten()
     {
         // Arrange

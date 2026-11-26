@@ -127,6 +127,42 @@ public class SetupCodesTests
     }
 
     [Fact]
+    public async Task WhenTheUserHasAPassword_ThenTheRightCodeIsRefusedAndSpent()
+    {
+        // Arrange
+        await using var graph = await AuthenticationTestGraph.CreateAsync();
+        var user = await graph.CreateUserAsync("mom");
+        var code = await SetupCodes.CreateAsync(graph.UserManager, user, graph.Time);
+        Assert.True((await graph.UserManager.AddPasswordAsync(user, "Secret-Password-1")).Succeeded);
+
+        // Act
+        var redeemed = await SetupCodes.TryRedeemAsync(graph.UserManager, user, code, graph.Time);
+
+        // Assert
+        Assert.False(redeemed);
+        var stored = (await graph.UserManager.FindByIdAsync(user.Id))!;
+        Assert.Null(await graph.UserManager.GetAuthenticationTokenAsync(stored, "HomeBlaze", "SetupCode"));
+        Assert.Equal(1, stored.AccessFailedCount);
+    }
+
+    [Fact]
+    public async Task WhenTheUserNoLongerMustChangeThePassword_ThenTheRightCodeIsRefused()
+    {
+        // Arrange
+        await using var graph = await AuthenticationTestGraph.CreateAsync();
+        var user = await graph.CreateUserAsync("mom");
+        var code = await SetupCodes.CreateAsync(graph.UserManager, user, graph.Time);
+        user.MustChangePassword = false;
+        Assert.True((await graph.UserManager.UpdateAsync(user)).Succeeded);
+
+        // Act
+        var redeemed = await SetupCodes.TryRedeemAsync(graph.UserManager, user, code, graph.Time);
+
+        // Assert
+        Assert.False(redeemed);
+    }
+
+    [Fact]
     public async Task WhenANewCodeIsCreated_ThenTheEarlierCodeFailsAndAPasswordChangeIsRequired()
     {
         // Arrange

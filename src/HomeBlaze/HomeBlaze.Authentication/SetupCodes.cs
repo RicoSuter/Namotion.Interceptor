@@ -14,8 +14,8 @@ namespace HomeBlaze.Authentication;
 /// </summary>
 public static class SetupCodes
 {
-    private const string LoginProvider = "HomeBlaze";
-    private const string TokenName = "SetupCode";
+    internal const string LoginProvider = "HomeBlaze";
+    internal const string TokenName = "SetupCode";
 
     private static readonly byte[] DummyHash = Encoding.ASCII.GetBytes(Hash(string.Empty));
 
@@ -34,10 +34,14 @@ public static class SetupCodes
         return code;
     }
 
+    /// <summary>Removes the code of <paramref name="user"/>, if any.</summary>
+    public static Task<IdentityResult> RemoveAsync(UserManager<ApplicationUser> userManager, ApplicationUser user) =>
+        userManager.RemoveAuthenticationTokenAsync(user, LoginProvider, TokenName);
+
     /// <summary>
     /// Redeems <paramref name="code"/>, ignoring case and surrounding white space: true and the code is spent when it
     /// matches and has not expired; otherwise false, counted as a failed access for lockout. Always false while the user
-    /// is locked out.
+    /// is locked out. Always false, and the code is spent, when the user has a password or no longer must change it.
     /// </summary>
     /// <remarks>
     /// The lockout end is compared with <paramref name="timeProvider"/>, like the expiry, but Identity sets it from the
@@ -53,14 +57,15 @@ public static class SetupCodes
             return false;
         }
 
-        var stored = await userManager.GetAuthenticationTokenAsync(user, LoginProvider, TokenName);
-        var parts = stored?.Split('|');
-        var isValid = parts is { Length: 2 } &&
-            long.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var ticks) &&
-            now.UtcTicks <= ticks &&
-            CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(parts[0]), Encoding.ASCII.GetBytes(Hash(code.Trim().ToUpperInvariant())));
+        // A code signs in a user who has no password, so one left from before a password was set is never redeemed.
+        if (user.PasswordHash is not null || !user.MustChangePassword)
+        {
+            LogIfFailed(userManager, user, await RemoveAsync(userManager, user), "spend the setup code");
+            LogIfFailed(userManager, user, await userManager.AccessFailedAsync(user), "count the failed access");
+            return false;
+        }
 
-        if (!isValid)
+        if (!Matches(await userManager.GetAuthenticationTokenAsync(user, LoginProvider, TokenName), code, now))
         {
             LogIfFailed(userManager, user, await userManager.AccessFailedAsync(user), "count the failed access");
             return false;
@@ -68,7 +73,7 @@ public static class SetupCodes
 
         // The count is reset before the code is spent, so that neither failing strands the user with a spent code.
         if (LogIfFailed(userManager, user, await userManager.ResetAccessFailedCountAsync(user), "reset the failed access count") ||
-            LogIfFailed(userManager, user, await userManager.RemoveAuthenticationTokenAsync(user, LoginProvider, TokenName), "spend the setup code"))
+            LogIfFailed(userManager, user, await RemoveAsync(userManager, user), "spend the setup code"))
         {
             return false;
         }
@@ -91,6 +96,15 @@ public static class SetupCodes
 
         _ = CryptographicOperations.FixedTimeEquals(DummyHash, Encoding.ASCII.GetBytes(Hash(code.Trim().ToUpperInvariant())));
         return false;
+    }
+
+    private static bool Matches(string? stored, string code, DateTimeOffset now)
+    {
+        var parts = stored?.Split('|');
+        return parts is { Length: 2 } &&
+            long.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var ticks) &&
+            now.UtcTicks <= ticks &&
+            CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(parts[0]), Encoding.ASCII.GetBytes(Hash(code.Trim().ToUpperInvariant())));
     }
 
     // Logs the user id and Identity's error codes, never the code or its hash. Returns whether the result failed.
