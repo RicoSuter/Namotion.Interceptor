@@ -9,10 +9,10 @@ namespace HomeBlaze.Automation;
 
 /// <summary>
 /// Checks the configuration of an automation without applying or running it: everything an automation checks before it
-/// applies a configuration, the targets of actions against the roles included, and the checks of the editor on top of
-/// that, which are unique rule names, unique action identifiers within a rule, state names without white space at their
-/// ends, and roles that can be used while a rule calls an operation or writes a property. An automation still applies a
-/// configuration that fails only the checks of the editor.
+/// applies a configuration, and the checks of the editor on top of that, which are unique rule names, unique action
+/// identifiers within a rule, state names without white space at their ends, the targets of actions that resolve, and
+/// roles that can be used while a rule calls an operation or writes a property. An automation still applies a
+/// configuration that fails only the checks of the editor, and refuses a target that is not allowed when the action runs.
 /// </summary>
 public static class AutomationValidator
 {
@@ -22,7 +22,7 @@ public static class AutomationValidator
     /// <summary>
     /// Gets the errors of a configuration of the automation, those of the automation first and then those of each rule in
     /// run order. Relative paths start at the saved rules of the automation, so the relative targets of a rule that is not
-    /// saved yet are checked when the saved configuration is applied and when the action runs.
+    /// saved yet are checked when the action runs.
     /// </summary>
     /// <param name="automation">The automation whose path resolver and authorizer check the targets.</param>
     /// <param name="roles">The roles of the configuration, which may differ from the saved <see cref="Automation.Roles"/>.</param>

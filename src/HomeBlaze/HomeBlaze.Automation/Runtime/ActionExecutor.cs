@@ -9,8 +9,7 @@ namespace HomeBlaze.Automation.Runtime;
 
 /// <summary>
 /// Runs the operation calls and property writes of rules: resolves the target, refuses what an automation may not do,
-/// what its roles or the roles of a rejected configuration do not allow or what the authorizer failed to decide, binds the
-/// arguments and executes. A failure is a result with its reason; an exception is thrown only once the caller's token is
+/// what its roles do not allow or what the authorizer failed to decide, binds the arguments and executes. A failure is a result with its reason; an exception is thrown only once the caller's token is
 /// canceled, which need not be an <see cref="OperationCanceledException"/>.
 /// </summary>
 internal sealed class ActionExecutor(
@@ -169,13 +168,7 @@ internal sealed class ActionExecutor(
     }
 
     // Asked for every action, so that a changed custom role applies to the next action of a run.
-    private IAutomationPermissions GetPermissions(ActionScope scope)
-    {
-        var permissions = AutomationTargets.GetPermissions(authorizer, scope.Roles);
-        return scope.RejectedRoles is { } rejectedRoles
-            ? new RejectedRolesPermissions(permissions, AutomationTargets.GetPermissions(authorizer, rejectedRoles))
-            : permissions;
-    }
+    private IAutomationPermissions GetPermissions(ActionScope scope) => AutomationTargets.GetPermissions(authorizer, scope.Roles);
 
     private sealed record PreparedOperation(MethodMetadata Method, object?[] Arguments, string Description);
 

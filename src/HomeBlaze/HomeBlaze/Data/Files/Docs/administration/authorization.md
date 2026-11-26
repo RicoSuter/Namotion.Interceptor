@@ -508,7 +508,7 @@ A change of the agent's roles applies to its open pages at once: a person who ma
 
 ## Automations
 
-An automation names its roles in `Roles`, as an agent does, and has none by default, so it calls no operation and writes no property until a role allows it. It needs `execute` on each operation it calls and `write` on each property it writes, with the system rules of agents and `/mcp` clients; its conditions and texts read without its roles. The roles are checked when its configuration is applied and before each action, see [Authorization](automation.md#authorization) in the automation guide.
+An automation names its roles in `Roles`, as an agent does, and has none by default, so it calls no operation and writes no property until a role allows it. It needs `execute` on each operation it calls and `write` on each property it writes, with the system rules of agents and `/mcp` clients; its conditions and texts read without its roles. The roles are checked before each action, and the editor checks them on Save, see [Authorization](automation.md#authorization) in the automation guide.
 
 - **Edit form**: the field "Roles" on the tab General of its edit dialog, the same picker as for agents. Unlike an agent, an automation may have no roles; the dialog then lists every action that calls an operation or writes a property as refused.
 - **Usage**: `UsedByAgents` does not count automations, and the dialogs of Rename and Delete do not name them. An automation that names a renamed or deleted role refuses its calls and writes with "the roles of the automation cannot be used: Role '...' is not defined." until it is given the new name.

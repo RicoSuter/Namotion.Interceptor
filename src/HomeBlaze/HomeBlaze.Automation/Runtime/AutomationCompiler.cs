@@ -18,37 +18,13 @@ internal static class AutomationCompiler
         IReadOnlyDictionary<string, AutomationRule> rules,
         IReadOnlyList<string> ruleOrder,
         [NotNullWhen(true)] out CompiledAutomation? compiled,
-        [NotNullWhen(false)] out string? error) =>
-        TryCompile(states, initialState, rules, ruleOrder, targets: null, out compiled, out error);
-
-    /// <summary>
-    /// Compiles the configuration of the automation with the rules and roles read from it, checking the targets of actions
-    /// that resolve against the roles.
-    /// </summary>
-    public static bool TryCompile(
-        Automation automation,
-        IReadOnlyList<string> roles,
-        IReadOnlyDictionary<string, AutomationRule> rules,
-        [NotNullWhen(true)] out CompiledAutomation? compiled,
-        [NotNullWhen(false)] out string? error) =>
-        TryCompile(
-            automation.States, automation.InitialState, rules, automation.RuleOrder, ActionTargetCheck.Create(automation, roles), out compiled, out error);
-
-    /// <summary>Compiles the configuration; <paramref name="targets"/> also checks the targets of actions that resolve.</summary>
-    public static bool TryCompile(
-        IReadOnlyList<string> states,
-        string? initialState,
-        IReadOnlyDictionary<string, AutomationRule> rules,
-        IReadOnlyList<string> ruleOrder,
-        ActionTargetCheck? targets,
-        [NotNullWhen(true)] out CompiledAutomation? compiled,
         [NotNullWhen(false)] out string? error)
     {
         var errors = CheckStates(states, initialState);
         var compiledRules = new List<CompiledRule>();
         foreach (var key in OrderKeys(rules.Keys, ruleOrder))
         {
-            if (TryCompileRule(key, rules[key], states, targets, out var rule, out var ruleError))
+            if (TryCompileRule(key, rules[key], states, out var rule, out var ruleError))
             {
                 compiledRules.Add(rule);
             }
@@ -75,18 +51,9 @@ internal static class AutomationCompiler
         AutomationRule rule,
         IReadOnlyList<string> states,
         [NotNullWhen(true)] out CompiledRule? compiled,
-        [NotNullWhen(false)] out string? error) =>
-        TryCompileRule(key, rule, states, targets: null, out compiled, out error);
-
-    public static bool TryCompileRule(
-        string key,
-        AutomationRule rule,
-        IReadOnlyList<string> states,
-        ActionTargetCheck? targets,
-        [NotNullWhen(true)] out CompiledRule? compiled,
         [NotNullWhen(false)] out string? error)
     {
-        var candidate = Compile(key, rule, states, targets, out var errors);
+        var candidate = Compile(key, rule, states, targets: null, out var errors);
         if (errors.Count > 0)
         {
             compiled = null;
@@ -100,8 +67,8 @@ internal static class AutomationCompiler
     }
 
     /// <summary>
-    /// The errors of a rule as <see cref="TryCompileRule(string, AutomationRule, IReadOnlyList{string}, ActionTargetCheck, out CompiledRule, out string)"/>
-    /// finds them, without the name of the rule in front.
+    /// The errors of a rule as <see cref="TryCompileRule"/> finds them, without the name of the rule in front, and with
+    /// <paramref name="targets"/> also those of the targets of its actions that resolve.
     /// </summary>
     public static IReadOnlyList<string> GetRuleErrors(string key, AutomationRule rule, IReadOnlyList<string> states, ActionTargetCheck? targets = null)
     {

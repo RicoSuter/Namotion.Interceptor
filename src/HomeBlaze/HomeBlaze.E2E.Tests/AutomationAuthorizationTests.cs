@@ -7,7 +7,7 @@ namespace HomeBlaze.E2E.Tests;
 
 /// <summary>
 /// E2E tests for the roles of an automation: the editor lists an action the roles do not allow until a role allows it, a
-/// stored automation with such an action is not applied, and roles that cannot be used are named on the page.
+/// stored automation with such an action is applied, and roles that cannot be used are named on the page.
 /// </summary>
 [Collection(nameof(PlaywrightCollection))]
 [Trait("Category", "Integration")]
@@ -115,7 +115,7 @@ public class AutomationAuthorizationTests
     }
 
     [Fact]
-    public async Task WhenAStoredActionIsNotAllowedByTheRoles_ThenTheConfigurationIsNotAppliedAndThePageSaysWhy()
+    public async Task WhenAStoredActionIsNotAllowedByTheRoles_ThenTheConfigurationIsApplied()
     {
         // Arrange
         await using var automation = await _fixture.AddStoredAutomationAsync(configured =>
@@ -128,8 +128,7 @@ public class AutomationAuthorizationTests
         var page = await _fixture.OpenSubjectPageAsync(automation.Name);
 
         // Assert
-        await Assertions.Expect(page.GetByTestId("automation-status")).ToHaveTextAsync("Error");
-        await Assertions.Expect(page.GetByTestId("automation-page")).ToContainTextAsync(Denial);
+        await Assertions.Expect(page.GetByTestId("automation-status")).ToHaveTextAsync("Running");
         await Assertions.Expect(page.GetByTestId("automation-roles")).ToContainTextAsync("reader");
         await Assertions.Expect(page.GetByTestId("automation-roles-error")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
     }

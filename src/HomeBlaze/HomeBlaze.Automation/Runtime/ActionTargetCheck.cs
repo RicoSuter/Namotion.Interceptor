@@ -6,11 +6,11 @@ using Namotion.Interceptor.Registry.Abstractions;
 namespace HomeBlaze.Automation.Runtime;
 
 /// <summary>
-/// Checks the targets of actions while a configuration is validated, with the checks the actions run with: what an
-/// automation never does, and what its roles do not allow. A target that does not resolve yet, such as a device that is
-/// not loaded or a relative path of a rule that is not saved, is not checkable and passes; it is checked when the saved
-/// configuration is applied and when the action runs. While the roles cannot be used, for example before the custom roles
-/// are loaded, the roles are not checked here either, and every call and write is refused when it runs.
+/// Checks the targets of actions while the editor validates a configuration, with the checks the actions run with: what
+/// an automation never does, and what its roles do not allow. A target that does not resolve yet, such as a device that
+/// is not loaded or a relative path of a rule that is not saved, is not checkable and passes; it is checked when the
+/// action runs. While the roles cannot be used, for example before the custom roles are loaded, the roles are not checked
+/// here either, and every call and write is refused when it runs.
 /// </summary>
 internal sealed class ActionTargetCheck
 {
@@ -27,12 +27,6 @@ internal sealed class ActionTargetCheck
         _permissions = permissions;
         _getAnchor = getAnchor;
     }
-
-    /// <summary>The check of the automation with the roles, whose relative paths start at its saved rules.</summary>
-    public static ActionTargetCheck Create(Automation automation, IReadOnlyList<string> roles) => new(
-        automation.PathResolver,
-        AutomationTargets.GetPermissions(automation, roles),
-        key => AutomationPreview.GetAnchor(automation, key));
 
     /// <summary>Gets why the action cannot run on its target, or null when it can or the target does not resolve yet.</summary>
     public string? Check(string ruleKey, AutomationAction action) => action switch
