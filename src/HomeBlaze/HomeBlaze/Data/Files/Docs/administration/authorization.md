@@ -24,7 +24,7 @@ On this page:
 - [Automations](#automations): the `Roles` of an automation
 - [Anonymous and MCP](#anonymous-and-mcp): the roles of signed-out visitors and of `/mcp` clients, and the `mcp` key
 - [Watch Paths](#watch-paths) and [Page Expressions](#page-expressions)
-- [Role Recipes](#role-recipes): household member, guest, user manager and a wall tablet
+- [Role Recipes](#role-recipes): household member, guest, user manager, a wall tablet, MCP clients, vehicle charging and the location of vehicles
 - [Remote Access](#remote-access): the unencrypted HTTP warning and reverse proxy settings
 - [Role Settings](#role-settings): `includes`, `allow` and `deny`
 - [Known Limits](#known-limits)
@@ -405,7 +405,7 @@ A subject the roles hide gives "Subject not found." in the method and Markdown t
 
 ## Administration
 
-Changing configuration can run code or point the application at its own data, such as the path of the CLI of an agent, the connection string of a storage or the instructions of an agent. HomeBlaze therefore treats configuration as administration, not as writing: the action `administer` covers it, and a deny rule of the [system rules](#system-rules) keeps `write` and `execute` from reaching it. Operations that grant power or change what the application is carry the tag `administration` and run only for a person who may administer them: `Create` and `Create Markdown File` of storages and folders, `Run Now` of agents, adding and removing plugins, renaming and forgetting clients, and every operation of `Authorization` and `User`.
+Changing configuration can run code or point the application at its own data, such as the path of the CLI of an agent, the connection string of a storage or the instructions of an agent. HomeBlaze therefore treats configuration as administration, not as writing: the action `administer` covers it, and a deny rule of the [system rules](#system-rules) keeps `write` and `execute` from reaching it. Operations that grant power or change what the application is carry the tag `administration` and run only for a person who may administer them: `Create` and `Create Markdown File` of storages and folders, `Run Now` of agents, adding and removing plugins, renaming and forgetting clients, `Install update` of the installation, blocking and allowing the internet access of a FRITZ!Box client, `Apply Raspberry Pi Defaults` of a GPIO subject, and every operation of `Authorization` and `User`.
 
 **Who may administer**
 
@@ -452,7 +452,7 @@ The system rules are deny rules that apply whatever the roles allow. The kind of
 
 - **Confirmation first**: for an agent or `/mcp` client, an operation that requires confirmation is refused with "'Name' requires confirmation by a person and cannot be called through MCP; run it from the HomeBlaze UI.", which names the actual reason. `list_methods` marks such methods with `requiresConfirmation`.
 - **Effects of operations**: the rules decide about members, not about what an operation does. An operation may still change configuration as part of its work, such as **Set Speed** of the sample motor setting `TargetSpeed`, so grant `execute` on operations as carefully as `invoke_operation`. The writes an operation makes are not checked again.
-- **OPC UA server**: a started OPC UA server is an anonymous read-write gateway over the graph that ignores roles: every OPC UA client that reaches its port reads and writes what the server exposes below its `Path`, whatever the roles of a person, an agent or an `/mcp` client hide. Starting it needs only `execute` on its operation **Start**, no `administer`; as **Start** requires confirmation, only a person starts it, from the HomeBlaze UI. Whoever starts it decides about this access for every OPC UA client.
+- **OPC UA server**: a started OPC UA server is an anonymous read-write gateway over the graph that ignores roles: every OPC UA client that reaches its port reads and writes what the server exposes below its `Path`, whatever the roles of a person, an agent or an `/mcp` client hide. Starting it needs only `execute` on its operation **Start**, no `administer`; as **Start** requires confirmation, only a person starts it, from the HomeBlaze UI. Whoever starts it decides about this access for every OPC UA client. A secured endpoint authenticates OPC UA client applications by their certificates, not people or roles, so a trusted client still reads and writes everything the server exposes.
 
 ---
 
@@ -567,7 +567,8 @@ Create a custom role that allows what a guest needs and nothing else. For exampl
 1. Do not include `reader`. A role that does not include it needs `read` on the properties that hold subjects along the way, so add an allow rule with the tag `subjects` and the action `read`.
 2. Add an allow rule with the paths `/Guest/**`, a folder that holds the pages of the guest, and `/Devices/LivingRoom/**` and the action `read`.
 3. Add an allow rule with the types `ILightbulb`, the members `TurnOn, TurnOff, Toggle` and the action `execute`, plus `read` so that the methods are listed.
-4. Check the result on the tab "Preview" with a subject of each branch.
+4. On the tab "Deny", add a rule with the types `HostLogs`, the members `GetRecentLogs` and the action `execute`, so that the recent logs stay hidden also when a later rule allows queries, see [Known Limits](#known-limits).
+5. Check the result on the tab "Preview" with a subject of each branch.
 
 A guest then sees only what these rules allow. Mind the [known limits](#known-limits): a read deny hides a member path, it does not stop data that flows through a derived property or the source of a page.
 
@@ -577,7 +578,31 @@ A person who adds and manages the users of a household without holding `everythi
 
 ### Wall Tablet
 
-A tablet on the wall that shows a dashboard without anyone signing in: give `anonymous` the role `reader`, or a custom role that reads only the dashboard, and use `operator` when the tablet should also switch devices. Everyone who can reach HomeBlaze then gets these rights without signing in. With `operator` that includes operations that require confirmation, such as unlocking a door: the system rules for people and visitors do not deny `requires-confirmation`, so anyone who reaches the server can run them through their confirmation dialog. For a tablet that switches devices, create a custom role that includes `operator` and has a deny rule with the tag `requires-confirmation` and the action `execute`, or restrict the role to the paths the tablet needs. Do this only on a network that only trusted devices reach, never on one that is reachable from the internet, and not behind a reverse proxy that is open to the internet. The alternative is a user for the tablet, signed in once with "Keep me signed in", which lasts 14 days and renews while it is used.
+A tablet on the wall that shows a dashboard without anyone signing in: give `anonymous` the role `reader`, or a custom role that reads only the dashboard, and use `operator` when the tablet should also switch devices. Everyone who can reach HomeBlaze then gets these rights without signing in. With `operator` that includes operations that require confirmation, such as unlocking a door: the system rules for people and visitors do not deny `requires-confirmation`, so anyone who reaches the server can run them through their confirmation dialog. For a tablet that switches devices, create a custom role that includes `operator` and has a deny rule with the tag `requires-confirmation` and the action `execute`, or restrict the role to the paths the tablet needs. `reader` and `operator` also run `Get Recent Logs`, whose entries are not filtered by roles, so give the role of the tablet, also one that only reads, a deny rule with the types `HostLogs`, the members `GetRecentLogs` and the action `execute`, see [Known Limits](#known-limits). Do this only on a network that only trusted devices reach, never on one that is reachable from the internet, and not behind a reverse proxy that is open to the internet. The alternative is a user for the tablet, signed in once with "Keep me signed in", which lasts 14 days and renews while it is used.
+
+### MCP Clients
+
+The user `mcp` holds `reader` by default, which reads everything but secrets and runs every query, including `Get Recent Logs`, whose entries are not filtered by roles, see [Known Limits](#known-limits). For clients that should not read the logs, create a custom role `mcp-reader` that includes `reader` and has a deny rule with the types `HostLogs`, the members `GetRecentLogs` and the action `execute`, and give it to `mcp` in place of `reader` with "Set Roles". Add further deny rules to this role for what the clients must not read, such as [the location of vehicles](#location-of-vehicles).
+
+### Vehicle Charging
+
+An agent that charges an electric vehicle, such as on solar surplus, needs to start and stop charging and set the charge limit, and nothing else of the vehicle. Create a custom role `vehicle-charging`:
+
+1. On the tab "Roles", include `reader`, or a role that reads only what the agent decides from, such as the vehicles and the meters.
+2. On the tab "Allow", add a rule with the types `IVehicleChargingController`, the members `StartCharging, StopCharging, SetChargeLimit*` and the actions `execute` and `read`. `SetChargeLimit*` also covers `Set Charge Limits` of a Bluelink vehicle.
+3. Check the result on the tab "Preview" as "Agent or MCP client" with the `Charge` subject of a vehicle, such as `/Devices/Bluelink/Vehicles[VIN]/Charge`.
+
+Give the agent `"roles": ["vehicle-charging"]` and allow `invoke_operation`. The commands that reach the vehicle for anything else ask for confirmation, so the [system rules](#system-rules) refuse them to agents and `/mcp` clients whatever a role allows: `Start Climate`, `Start Climate With Defrost` and `Stop Climate`, `Refresh` of a Bluelink vehicle and `Wake Up` of a Tesla vehicle.
+
+### Location of Vehicles
+
+The `Location` of a vehicle, and the navigation of a Tesla vehicle, tell where its driver is. Hide them from guests and `/mcp` clients with a deny rule on `read` and `history`:
+
+1. Add a rule to the tab "Deny" of the role, such as `guest`, with the types `IVehicle`, the members `Location` and the actions `read` and `history`.
+2. For a Tesla vehicle, add a second deny rule with the types `TeslaNavigation` and the same actions, which hides the destination of the active route.
+3. For `/mcp` clients, add these deny rules to the role `mcp-reader` of the [MCP clients](#mcp-clients) recipe.
+
+The VIN of a vehicle, `Vin` and `SerialNumber`, and the email address of an account, `Email` of a Bluelink account and `AuthenticatedUser` of a Tesla account, are plain values, not secrets, so every role that reads them shows them; deny them the same way when they must stay private. The vehicles of an account are keyed by VIN, so their paths, such as `Vehicles[VIN]`, still name it.
 
 ---
 
@@ -630,6 +655,7 @@ A role has these settings, each optional. Roles are added, renamed and deleted w
 - **Addresses through hidden folders**: a subject that is held in more than one place has one address, through the first place, which navigation, links and the address bar show also to a viewer who may see the subject only through another place. The name of a hidden folder can therefore appear in such an address. Keep a page in one folder only, or name folders so that their names reveal nothing.
 - **Operations are decided by the operation, not by what they change**: running an operation needs `execute` on it, or `administer` when it requires administration, also when it writes configuration or other members as part of its work, which the roles may not allow writing directly. Deny `execute` on such operations for roles that must not cause these changes.
 - **Metadata checked before a write**: before it decides `SetMetadata` or `SetOrder`, the check adds an empty `HomeBlaze:Metadata` member to the target, also when the write is then refused, so a client without write rights can add such an empty member and raise a structure change. It holds no value and grants nothing.
+- **Recent logs are not filtered**: `Get Recent Logs` of the host system is a query, so every role that runs queries, `reader` included, runs it, for people, agents and `/mcp` clients alike. Its entries are not filtered by roles: they can contain values of subjects the reader cannot otherwise see, and the user names that the logging of sign-ins records. Values that look like secrets are replaced by `***`, which is best effort, see [Recent logs](monitoring.md#recent-logs). Deny `execute` on `GetRecentLogs` for roles that must not see them, as the recipes for a [guest](#guest), a [wall tablet](#wall-tablet) and [MCP clients](#mcp-clients) do.
 - **Unknown type names**: a rule may name a type that is not loaded, such as a type of a plugin that is not installed yet, so the role is saved and the name only shows as a warning; until the type is loaded, the rule matches nothing.
 
 ---

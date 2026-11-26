@@ -1,7 +1,9 @@
 using System.Reactive.Concurrency;
+using System.Reflection;
 using System.Text.Json;
 using CarServer;
 using Google.Protobuf.WellKnownTypes;
+using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Common;
 using HomeBlaze.Abstractions.Devices.Locks;
 using HomeBlaze.Abstractions.Devices.Vehicles;
@@ -33,6 +35,17 @@ public class TeslaVehicleTests
         var vehicle = new TeslaVehicle(products[0].Id, Vin, time, NullLogger.Instance);
         vehicle.ApplyProduct(products[0]);
         return vehicle;
+    }
+
+    [Fact]
+    public void WhenWakeUpIsDeclared_ThenItRequiresConfirmation()
+    {
+        // Act
+        var attribute = typeof(TeslaVehicle).GetMethod(nameof(TeslaVehicle.WakeUpAsync))!.GetCustomAttribute<OperationAttribute>();
+
+        // Assert
+        Assert.NotNull(attribute);
+        Assert.True(attribute.RequiresConfirmation);
     }
 
     private static TeslaVehicleDataDto ChargeData(string chargingState, int power, int current, int voltage, int phases, int pilotCurrent, int maximumCurrent) => new()

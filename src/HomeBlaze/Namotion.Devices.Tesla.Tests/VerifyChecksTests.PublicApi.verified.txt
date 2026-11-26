@@ -687,7 +687,7 @@ namespace Namotion.Devices.Tesla
         protected void RaisePropertyChanged(string propertyName) { }
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
         [HomeBlaze.Abstractions.Attributes.Operation(Description="Wakes the vehicle so that its data is read. Waking costs battery; the vehicle fal" +
-            "ls asleep again by itself.", Icon="Alarm", Title="Wake Up")]
+            "ls asleep again by itself.", Icon="Alarm", RequiresConfirmation=true, Title="Wake Up")]
         public System.Threading.Tasks.Task WakeUpAsync(System.Threading.CancellationToken cancellationToken) { }
     }
     [HomeBlaze.Abstractions.Attributes.ExcludeFromCreation]

@@ -520,7 +520,7 @@ public partial class FluentStorageContainer :
     /// </summary>
     internal void ApplyMetadata(StorageMetadataFile? file)
     {
-        if (StorageMetadataValues.SetOwnMetadata(this, ChildOrder, file) is { } childOrder)
+        if (StorageMetadataApplier.ApplyOwn(this, ChildOrder, file) is { } childOrder)
         {
             ChildOrder = childOrder;
         }
@@ -808,18 +808,6 @@ public partial class FluentStorageContainer :
     /// refuses a path at which it finds no subject, so that a caller that hides a subject refuses it alike.
     /// </summary>
     public static string GetNoSubjectMessage(string path) => $"No subject at {NameList.Format([path])} in this storage.";
-
-    /// <summary>
-    /// Gets the member that holds the metadata of <paramref name="subject"/>, or of its property
-    /// <paramref name="propertyName"/>, so that a caller can check access to it before a write: the dynamic property
-    /// <see cref="KnownAttributes.Metadata"/> of the subject, or that attribute of the property. A missing member is
-    /// added with null, which is the same as no metadata and the state that a removal of the metadata leaves. Null when
-    /// <paramref name="propertyName"/> names no property of the subject other than an attribute or the metadata of the
-    /// subject, whose metadata a write refuses, and when <paramref name="subject"/> is no longer the current
-    /// registration of its subject.
-    /// </summary>
-    public static RegisteredSubjectProperty? GetOrAddMetadataMember(RegisteredSubject subject, string? propertyName)
-        => StorageMetadataValues.GetOrAddMember(subject, propertyName);
 
     /// <summary>
     /// Gets the message with which an order write, of <c>SetOrder</c> or of the order in the metadata of a folder,

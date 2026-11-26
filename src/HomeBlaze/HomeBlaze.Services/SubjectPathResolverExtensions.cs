@@ -47,7 +47,7 @@ public static class SubjectPathResolverExtensions
     /// <see cref="ResolveDisplayablePropertyFrom(SubjectPathResolver, string, PathStyle, IInterceptorSubject)"/> finds, when
     /// the viewer may read every member the path reads through, see
     /// <see cref="SubjectPathResolver.ResolveSubject(string, PathStyle, IInterceptorSubject?, IUserPermissions?)"/>, and is
-    /// shown its value, see <see cref="UserPermissionsExtensions.CanReadShown"/>; otherwise null.
+    /// shown its value, see <see cref="UserPermissionsExtensions.CanReadShown(IUserPermissions, RegisteredSubjectProperty)"/>; otherwise null.
     /// </summary>
     /// <param name="resolver">The path resolver.</param>
     /// <param name="path">The canonical path of the property.</param>

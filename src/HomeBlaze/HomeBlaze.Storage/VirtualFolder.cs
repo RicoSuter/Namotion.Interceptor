@@ -67,7 +67,7 @@ public partial class VirtualFolder : ITitleProvider, IIconProvider, IStorageCont
     /// </summary>
     internal void ApplyMetadata(StorageMetadataFile? file)
     {
-        if (StorageMetadataValues.SetOwnMetadata(this, ChildOrder, file) is { } childOrder)
+        if (StorageMetadataApplier.ApplyOwn(this, ChildOrder, file) is { } childOrder)
         {
             ChildOrder = childOrder;
         }

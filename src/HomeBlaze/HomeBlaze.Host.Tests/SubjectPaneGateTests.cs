@@ -208,7 +208,7 @@ public sealed class SubjectPaneGateTests : BunitContext, IAsyncLifetime
     public void WhenTheViewerMayNotWriteTheMetadataOfAFolder_ThenItsPaneShowsNoReorderButton()
     {
         // Arrange
-        _permissions.CannotWrite.Add(FluentStorageContainer.GetOrAddMetadataMember(_graph.Storage.TryGetRegisteredSubject()!, null)!);
+        _permissions.CannotWrite.Add(MetadataValues.GetOrAddMember(_graph.Storage.TryGetRegisteredSubject()!, null)!);
 
         // Act
         var panel = RenderPanel(_graph.Storage);
@@ -236,7 +236,7 @@ public sealed class SubjectPaneGateTests : BunitContext, IAsyncLifetime
         var order = _graph.Storage.ChildOrder;
 
         // Act
-        _permissions.CannotWrite.Add(FluentStorageContainer.GetOrAddMetadataMember(_graph.Storage.TryGetRegisteredSubject()!, null)!);
+        _permissions.CannotWrite.Add(MetadataValues.GetOrAddMember(_graph.Storage.TryGetRegisteredSubject()!, null)!);
         await panel.InvokeAsync(() => panel.Instance.OnChildDropped("data.json", "page.md"));
 
         // Assert

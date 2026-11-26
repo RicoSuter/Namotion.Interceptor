@@ -1,5 +1,6 @@
 using HomeBlaze.Authorization.Abstractions;
 using Microsoft.AspNetCore.Components;
+using Namotion.Interceptor;
 
 namespace HomeBlaze.Components.Abstractions;
 
@@ -18,6 +19,28 @@ public abstract class PermissionsComponentBase : ComponentBase, IDisposable
     {
         Permissions.Changed += OnPermissionsChanged;
     }
+
+    /// <summary>
+    /// Gets <paramref name="value"/> when the viewer is shown the property of the subject, see
+    /// <see cref="UserPermissionsExtensions.CanReadShown(IUserPermissions, IInterceptorSubject, string)"/>; null otherwise,
+    /// so that a value the roles hide renders as missing.
+    /// </summary>
+    protected T? Read<T>(IInterceptorSubject subject, string propertyName, T? value)
+        where T : struct =>
+        Permissions.CanReadShown(subject, propertyName) ? value : null;
+
+    /// <inheritdoc cref="Read{T}(IInterceptorSubject, string, T?)"/>
+    protected string? Read(IInterceptorSubject subject, string propertyName, string? value) =>
+        Permissions.CanReadShown(subject, propertyName) ? value : null;
+
+    /// <summary>
+    /// Gets <paramref name="subject"/>, held by the property <paramref name="propertyName"/> of <paramref name="holder"/>,
+    /// when the viewer is shown that property and the subject; null otherwise, so that a subject the roles hide, or whose
+    /// reference they hide, renders as absent.
+    /// </summary>
+    protected TSubject? Shown<TSubject>(IInterceptorSubject holder, string propertyName, TSubject? subject)
+        where TSubject : class, IInterceptorSubject =>
+        subject is not null && Permissions.CanReadShown(holder, propertyName) && Permissions.CanShow(subject) ? subject : null;
 
     private void OnPermissionsChanged() => _ = InvokeAsync(StateHasChanged);
 

@@ -1,4 +1,6 @@
+@using System.Globalization
 @using global::HomeBlaze.Authorization.Abstractions
+@using global::HomeBlaze.Components
 @using global::HomeBlaze.Components.Abstractions.Access
 @using global::HomeBlaze.Components.Metadata
 @using global::HomeBlaze.Services.Metadata
@@ -6,7 +8,7 @@
 @inject TimeProvider TimeProvider
 @inject IDialogService DialogService
 @inject SubjectPathResolver PathResolver
-@inject IUserPermissions Permissions
+@inherits PermissionsComponentBase
 
 <div class="automation-overview d-flex flex-column gap-6">
     @* The diagram keeps its width and the notes take the rest, at least 320 px, else they wrap below it. *@
@@ -94,10 +96,10 @@
                                 </td>
                                 <td class="automation-nowrap">@AutomationSummary.FormatMode(rule.Mode)</td>
                                 <td>
-                                    @StatusChip(rule.Status)
+                                    @StatusChip(Read(rule, nameof(AutomationRule.Status), rule.Status))
                                 </td>
-                                <td class="automation-nowrap">@FormatInstant(rule.LastTriggeredAt, "Never")</td>
-                                <td class="automation-nowrap">@(rule.RunCount ?? 0)</td>
+                                <td class="automation-nowrap">@FormatLastTriggeredCell(rule)</td>
+                                <td class="automation-nowrap">@FormatRunCountCell(rule)</td>
                                 <td class="automation-nowrap">
                                     <div class="d-flex align-center justify-end gap-2">
                                         <span @onclick:stopPropagation="true">
@@ -132,9 +134,9 @@
                             <MudText Typo="Typo.caption" Color="Color.Info" Class="d-block">@dryRunHint</MudText>
                         }
                         <div class="d-flex flex-wrap align-center gap-2 mt-2">
-                            @StatusChip(rule.Status)
+                            @StatusChip(Read(rule, nameof(AutomationRule.Status), rule.Status))
                             <MudText Typo="Typo.caption" Class="mud-text-secondary flex-grow-1">
-                                @FormatLastTriggered(rule.LastTriggeredAt) · @FormatRunCount(rule.RunCount ?? 0)
+                                @FormatLastTriggered(rule) · @FormatRunCount(rule)
                             </MudText>
                             <span @onclick:stopPropagation="true">
                                 <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Science"
@@ -191,13 +193,32 @@
     private static string? GetDryRunHint(AutomationRule rule) =>
         AutomationSummary.GetDryRunHint(rule.Mode, rule.InState, (rule.Actions ?? []).OfType<ChangeStateAction>().Select(action => action.TargetState));
 
-    private string FormatInstant(DateTimeOffset? instant, string fallback) =>
-        instant is { } value ? AutomationTime.Format(TimeZone, value, TimeProvider.GetUtcNow()) : fallback;
+    // The run count, last trigger and status of a rule the roles hide render as missing, as the Runs tab leaves out its runs.
+    private string FormatLastTriggeredCell(AutomationRule rule)
+    {
+        if (!Permissions.CanReadShown(rule, nameof(AutomationRule.LastTriggeredAt)))
+        {
+            return ValueReader.MissingText;
+        }
 
-    private string FormatLastTriggered(DateTimeOffset? instant) =>
-        instant is { } value ? $"Last {AutomationTime.Format(TimeZone, value, TimeProvider.GetUtcNow())}" : "Never triggered";
+        return rule.LastTriggeredAt is { } value ? AutomationTime.Format(TimeZone, value, TimeProvider.GetUtcNow()) : "Never";
+    }
 
-    private static string FormatRunCount(long count) => count == 1 ? "1 run" : $"{count} runs";
+    private string FormatLastTriggered(AutomationRule rule) =>
+        rule.LastTriggeredAt is null && Permissions.CanReadShown(rule, nameof(AutomationRule.LastTriggeredAt))
+            ? "Never triggered"
+            : $"Last {FormatLastTriggeredCell(rule)}";
+
+    private string FormatRunCountCell(AutomationRule rule) =>
+        Read<long>(rule, nameof(AutomationRule.RunCount), rule.RunCount ?? 0) is { } count ? count.ToString(CultureInfo.CurrentCulture) : ValueReader.MissingText;
+
+    private string FormatRunCount(AutomationRule rule) =>
+        Read<long>(rule, nameof(AutomationRule.RunCount), rule.RunCount ?? 0) switch
+        {
+            null => $"{ValueReader.MissingText} runs",
+            1 => "1 run",
+            var count => $"{count} runs"
+        };
 
     private string? DescribeScope(AutomationRule rule)
     {

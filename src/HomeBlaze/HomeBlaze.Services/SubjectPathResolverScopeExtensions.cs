@@ -163,7 +163,7 @@ public static class SubjectPathResolverScopeExtensions
     /// <see cref="ResolveScopedDisplayableProperty(SubjectPathResolver, string, PathStyle, IInterceptorSubject)"/> finds,
     /// when the viewer may read every member the path reads through, see
     /// <see cref="ResolveScopedSubject(SubjectPathResolver, string, PathStyle, IInterceptorSubject, IUserPermissions?)"/>,
-    /// and is shown its value, see <see cref="UserPermissionsExtensions.CanReadShown"/>; otherwise null. The one place
+    /// and is shown its value, see <see cref="UserPermissionsExtensions.CanReadShown(IUserPermissions, RegisteredSubjectProperty)"/>; otherwise null. The one place
     /// where a path that shows a value to a viewer is checked.
     /// </summary>
     /// <param name="resolver">The path resolver.</param>

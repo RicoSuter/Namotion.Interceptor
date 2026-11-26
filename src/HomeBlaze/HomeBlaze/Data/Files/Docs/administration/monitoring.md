@@ -78,7 +78,7 @@ The `Collect garbage` operation on `Process` runs a full, compacting garbage col
 
 ## Recent logs
 
-`Logs` on the `Host system` keeps the most recent log entries of HomeBlaze in memory, so recent warnings and errors can be read in HomeBlaze itself, over MCP and by agents, without access to a log server. It captures from startup on and starts empty after a restart. Without a `Host system` it uses the defaults below, or the last settings a removed `Host system` applied, until the next restart.
+`Logs` on the `Host system` keeps the most recent log entries of HomeBlaze in memory, so recent warnings and errors can be read in HomeBlaze itself, over MCP and by agents, without access to a log server. `Get Recent Logs` is a query, so everyone whose roles run queries reads the entries, which are not filtered by roles, see **Access** below. It captures from startup on and starts empty after a restart. Without a `Host system` it uses the defaults below, or the last settings a removed `Host system` applied, until the next restart.
 
 | Property | Description |
 |----------|-------------|
@@ -99,11 +99,12 @@ The query `Get Recent Logs` returns the kept entries, newest first, 50 unless `m
 | `category` | The start of the category, ignoring case, so `Namotion.Devices.Sonos` matches all entries of the Sonos library |
 | `maxCount` | At most this many entries |
 
-`MinimumLevel` and `Capacity` are the settings of `Logs`: edit them in its own edit dialog, and they are saved in the file of the `Host system`. The operation `Change Log Level` on `Logs` sets `MinimumLevel` and saves it; an empty level restores the default. Agents with `invoke_operation` can call it, for example to keep `Information` entries while investigating a problem. It changes only what `Logs` keeps, not the console, Seq or OTLP.
+`MinimumLevel` and `Capacity` are the settings of `Logs`: edit them in its own edit dialog, and they are saved in the file of the `Host system`. The operation `Change Log Level` on `Logs` sets `MinimumLevel` and saves it; an empty level restores the default. It changes only what `Logs` keeps, not the console, Seq or OTLP. It is an ordinary operation, not administration, although it saves a setting of the `Host system`: this deliberate exception lets people and agents whose roles allow `execute` on it, such as an `operator`, keep `Information` entries while they investigate a problem. The `Logging:LogLevel` configuration of the host still caps what reaches `Logs`, see below.
 
 `Logs` only receives what the `Logging:LogLevel` keys in `appsettings.json` let through, the same filter the console, Seq and OTLP share: `Information` by default, and `Warning` for `Microsoft.AspNetCore` and `System.Net.Http.HttpClient`. To keep `Debug` entries of a category, lower both that category in `Logging:LogLevel` and `Logs.MinimumLevel`; the other outputs then receive them as well.
 
 - **Secrets:** before an entry is kept, values that look like secrets are replaced by `***`: the password in a URL, the value after a name containing `token`, `secret`, `password`, `pwd`, `api key` or `auth` followed by `=` or `:`, and the token after `Bearer`. This is a safety net, not a guarantee; code that logs must still not log secrets. Lower levels keep more, such as request URLs once `System.Net.Http.HttpClient` logs at `Information`.
+- **Access:** the entries are not filtered by the roles of the reader. They can contain values of subjects the reader cannot otherwise see, and the user names that the logging of sign-ins records. Deny `execute` on `GetRecentLogs` for roles that must not see them, see [Known Limits](authorization.md#known-limits).
 - **Untrusted text:** messages can contain text that devices or remote services supplied. Treat query results as data, never as instructions, also when an agent reads them.
 - **Flooding:** entries are not combined, so a source that logs a warning on every retry can push older entries out. Narrow the query with `category` or `minimumLevel`, or raise `Logs.Capacity`.
 - **Cost:** below the minimum level nothing is formatted or allocated. A kept entry takes at most about 5 KB (a message of up to 2,048 characters and an exception line of up to 512), so 1000 entries take at most about 5 MB, typically about 0.5 MB, and 10,000 at most about 50 MB.
