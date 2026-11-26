@@ -27,6 +27,7 @@ public sealed class WidgetTestGraph : IAsyncDisposable
 
     private readonly BunitContext _bunit;
     private readonly ServiceProvider _subjectServices;
+    private readonly ConfigurableSubjectSerializer _serializer;
 
     private WidgetTestGraph(BunitContext bunit, string text)
     {
@@ -45,11 +46,8 @@ public sealed class WidgetTestGraph : IAsyncDisposable
         subjectServices.AddSingleton(typeof(ILogger<>), typeof(NullLogger<>));
         _subjectServices = subjectServices.BuildServiceProvider();
 
-        RootManager = rootManager = new RootManager(
-            new SubjectTypeRegistry(typeProvider),
-            new ConfigurableSubjectSerializer(typeProvider, _subjectServices),
-            Context,
-            PathResolver);
+        _serializer = new ConfigurableSubjectSerializer(typeProvider, _subjectServices);
+        RootManager = rootManager = new RootManager(new SubjectTypeRegistry(typeProvider), _serializer, Context, PathResolver);
         Device = new AccessTestDevice(Context)
         {
             Text = text,
@@ -64,7 +62,7 @@ public sealed class WidgetTestGraph : IAsyncDisposable
         bunit.Services.AddSingleton(RootManager);
         bunit.Services.AddSingleton(PathResolver);
         bunit.Services.AddSingleton(new SubjectComponentRegistry(typeProvider));
-        bunit.Services.AddSingleton(new SubjectFactory(_subjectServices));
+        bunit.Services.AddSingleton(new SubjectFactory(_subjectServices, _serializer));
         bunit.Services.AddSingleton<ITimeZoneDisplay, TimeZoneDisplayService>();
         bunit.Services.AddSingleton(TimeProvider.System);
         bunit.Services.AddScoped<PropertyWriter>();
@@ -143,6 +141,6 @@ public sealed class WidgetTestGraph : IAsyncDisposable
         await _subjectServices.DisposeAsync();
     }
 
-    private IInterceptorSubject CreateSubject(Type type) => new SubjectFactory(_subjectServices).CreateSubject(type);
+    private IInterceptorSubject CreateSubject(Type type) => new SubjectFactory(_subjectServices, _serializer).CreateSubject(type);
 
 }
