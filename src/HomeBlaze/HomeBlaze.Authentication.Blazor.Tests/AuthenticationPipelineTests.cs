@@ -493,76 +493,31 @@ public class AuthenticationPipelineTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
-    [Fact]
-    public async Task WhenTheBlazorHubIsOpenedFromAnotherOrigin_ThenItIsForbidden()
-    {
-        // Arrange
-        await using var host = await AuthenticationTestHost.StartAsync(anonymousRoles: [BuiltInRoles.ReaderName]);
-        var client = host.CreateClient();
-        var request = new HttpRequestMessage(HttpMethod.Post, "/_blazor/negotiate?negotiateVersion=1");
-        request.Headers.Add("Origin", "http://localhost:9999");
-
-        // Act
-        var response = await client.SendAsync(request);
-
-        // Assert
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-    }
-
-    [Fact]
-    public async Task WhenTheBlazorHubIsOpenedFromTheSameOrigin_ThenTheRequestReachesTheHub()
-    {
-        // Arrange
-        await using var host = await AuthenticationTestHost.StartAsync(anonymousRoles: [BuiltInRoles.ReaderName]);
-        var client = host.CreateClient();
-        var request = new HttpRequestMessage(HttpMethod.Post, "/_blazor/negotiate?negotiateVersion=1");
-        request.Headers.Add("Origin", "http://localhost");
-
-        // Act
-        var response = await client.SendAsync(request);
-
-        // Assert
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-    }
-
     [Theory]
-    [InlineData("http://localhost:9999")]
-    [InlineData("https://localhost")]
-    [InlineData("http://evil.example")]
-    [InlineData("null")]
-    public async Task WhenASignedInPersonOpensTheBlazorHubFromAnotherOrigin_ThenItIsForbidden(string origin)
+    [InlineData(false, "http://localhost:9999", HttpStatusCode.Forbidden)]
+    [InlineData(false, "http://localhost", HttpStatusCode.OK)]
+    [InlineData(true, "https://localhost", HttpStatusCode.Forbidden)]
+    [InlineData(true, "http://evil.example", HttpStatusCode.Forbidden)]
+    [InlineData(true, "null", HttpStatusCode.Forbidden)]
+    [InlineData(true, "http://localhost", HttpStatusCode.OK)]
+    public async Task WhenTheBlazorHubIsOpenedWithAnOrigin_ThenOnlyTheSameOriginReachesTheHub(bool isSignedIn, string origin, HttpStatusCode expected)
     {
         // Arrange
-        await using var host = await AuthenticationTestHost.StartAsync();
-        var cookie = await host.SignInAsAdminAsync();
+        await using var host = await AuthenticationTestHost.StartAsync(anonymousRoles: isSignedIn ? null : [BuiltInRoles.ReaderName]);
         var client = host.CreateClient();
         var request = new HttpRequestMessage(HttpMethod.Post, "/_blazor/negotiate?negotiateVersion=1");
-        request.Headers.Add("Cookie", cookie);
+        if (isSignedIn)
+        {
+            request.Headers.Add("Cookie", await host.SignInAsAdminAsync());
+        }
+
         request.Headers.Add("Origin", origin);
 
         // Act
         var response = await client.SendAsync(request);
 
         // Assert
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-    }
-
-    [Fact]
-    public async Task WhenASignedInPersonOpensTheBlazorHubFromTheSameOrigin_ThenTheRequestReachesTheHub()
-    {
-        // Arrange
-        await using var host = await AuthenticationTestHost.StartAsync();
-        var cookie = await host.SignInAsAdminAsync();
-        var client = host.CreateClient();
-        var request = new HttpRequestMessage(HttpMethod.Post, "/_blazor/negotiate?negotiateVersion=1");
-        request.Headers.Add("Cookie", cookie);
-        request.Headers.Add("Origin", "http://localhost");
-
-        // Act
-        var response = await client.SendAsync(request);
-
-        // Assert
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(expected, response.StatusCode);
     }
 
     [Theory]
