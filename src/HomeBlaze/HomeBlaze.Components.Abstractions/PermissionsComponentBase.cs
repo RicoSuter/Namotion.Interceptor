@@ -42,6 +42,17 @@ public abstract class PermissionsComponentBase : ComponentBase, IDisposable
         where TSubject : class, IInterceptorSubject =>
         subject is not null && Permissions.CanReadShown(holder, propertyName) && Permissions.CanShow(subject) ? subject : null;
 
+    /// <summary>
+    /// Gets how many of <paramref name="subjects"/>, held by the property <paramref name="propertyName"/> of
+    /// <paramref name="holder"/>, the viewer is shown: none when the viewer is not shown that property, see
+    /// <see cref="UserPermissionsExtensions.CanReadShown(IUserPermissions, IInterceptorSubject, string)"/>, else those it may
+    /// see, so that a subject the roles hide, or whose holding property they hide, is not counted. Zero without a holder.
+    /// </summary>
+    protected int CountShown(IInterceptorSubject? holder, string propertyName, IEnumerable<IInterceptorSubject>? subjects) =>
+        holder is not null && subjects is not null && Permissions.CanReadShown(holder, propertyName)
+            ? subjects.Count(subject => Permissions.CanShow(subject))
+            : 0;
+
     private void OnPermissionsChanged() => _ = InvokeAsync(StateHasChanged);
 
     public void Dispose()

@@ -16,7 +16,7 @@
                     @status
                 </MudChip>
             </MudStack>
-            <MudText Typo="Typo.body2">@CountShownVehicles(account) vehicle(s)</MudText>
+            <MudText Typo="Typo.body2">@CountShown(account, nameof(TeslaAccount.Vehicles), account.Vehicles.Values) vehicle(s)</MudText>
             @if (Read<bool>(account, nameof(TeslaAccount.IsReauthenticationRequired), account.IsReauthenticationRequired) == true)
             {
                 <MudAlert Severity="Severity.Warning" Dense="true">Re-authentication required: replace the token in the settings.</MudAlert>
@@ -32,11 +32,6 @@
 @code {
     [Parameter]
     public IInterceptorSubject? Subject { get; set; }
-
-    private int CountShownVehicles(TeslaAccount account) =>
-        Permissions.CanReadShown(account, nameof(TeslaAccount.Vehicles))
-            ? account.Vehicles.Values.Count(vehicle => Permissions.CanShow(vehicle))
-            : 0;
 
     private static Color GetStatusColor(global::HomeBlaze.Abstractions.ServiceStatus? status) => status switch
     {

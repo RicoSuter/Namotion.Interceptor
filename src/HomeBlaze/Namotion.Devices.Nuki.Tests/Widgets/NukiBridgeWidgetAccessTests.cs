@@ -59,4 +59,20 @@ public sealed class NukiBridgeWidgetAccessTests : BunitContext, IAsyncLifetime
         // Assert
         Assert.Equal(["1", "0"], GetValues(rendered));
     }
+
+    [Fact]
+    public void WhenTheViewerMayNotReadTheLocksOfTheBridge_ThenTheWidgetCountsNone()
+    {
+        // Arrange
+        var bridge = Attach(new NukiBridge(NullLogger<NukiBridge>.Instance));
+        bridge.Locks = new Dictionary<string, NukiSmartLock> { ["1"] = new(bridge, 1, NukiDeviceType.SmartLock) };
+        bridge.Openers = new Dictionary<string, NukiOpener> { ["3"] = new(bridge, 3) };
+        _permissions.CannotRead.Add(bridge.TryGetRegisteredSubject()!.TryGetProperty(nameof(NukiBridge.Locks))!);
+
+        // Act
+        var rendered = Render<NukiBridgeWidget>(parameters => parameters.Add(widget => widget.Subject, bridge));
+
+        // Assert
+        Assert.Equal(["0", "1"], GetValues(rendered));
+    }
 }
