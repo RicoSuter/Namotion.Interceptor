@@ -1,4 +1,5 @@
 using HomeBlaze.Authentication.Data;
+using HomeBlaze.Authentication.Internal;
 using HomeBlaze.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -69,8 +70,8 @@ public static class AdminSeeding
                 }
 
                 var admin = new ApplicationUser { UserName = AdminUserName, AllowsEmptyPassword = true, MustChangePassword = true, LockoutEnabled = true };
-                ThrowIfFailed(await userManager.CreateAsync(admin));
-                ThrowIfFailed(await userManager.AddToRoleAsync(admin, BuiltInRoles.EverythingName));
+                IdentityStorage.ThrowIfFailed(await userManager.CreateAsync(admin));
+                IdentityStorage.ThrowIfFailed(await userManager.AddToRoleAsync(admin, BuiltInRoles.EverythingName));
                 // Before the commit: a marker that cannot be written rolls the admin back, and a commit that fails
                 // after it leaves a marker without users, which refuses to seed again.
                 await WriteMarkerAsync(markerPath, cancellationToken);
@@ -122,24 +123,24 @@ public static class AdminSeeding
             if (admin is null)
             {
                 admin = new ApplicationUser { UserName = AdminUserName, LockoutEnabled = true };
-                ThrowIfFailed(await userManager.CreateAsync(admin));
+                IdentityStorage.ThrowIfFailed(await userManager.CreateAsync(admin));
             }
 
             if (await userManager.HasPasswordAsync(admin))
             {
-                ThrowIfFailed(await userManager.RemovePasswordAsync(admin));
+                IdentityStorage.ThrowIfFailed(await userManager.RemovePasswordAsync(admin));
             }
 
             // A pending code would sign in as the administrator, also after the owner sets a new password.
-            ThrowIfFailed(await SetupCodes.RemoveAsync(userManager, admin));
+            IdentityStorage.ThrowIfFailed(await SetupCodes.RemoveAsync(userManager, admin));
 
             admin.AllowsEmptyPassword = true;
             admin.MustChangePassword = true;
-            ThrowIfFailed(await userManager.UpdateAsync(admin));
+            IdentityStorage.ThrowIfFailed(await userManager.UpdateAsync(admin));
             // Identity refuses to change the lockout end of a user whose lockout is disabled.
-            ThrowIfFailed(await userManager.SetLockoutEnabledAsync(admin, true));
-            ThrowIfFailed(await userManager.SetLockoutEndDateAsync(admin, null));
-            ThrowIfFailed(await userManager.ResetAccessFailedCountAsync(admin));
+            IdentityStorage.ThrowIfFailed(await userManager.SetLockoutEnabledAsync(admin, true));
+            IdentityStorage.ThrowIfFailed(await userManager.SetLockoutEndDateAsync(admin, null));
+            IdentityStorage.ThrowIfFailed(await userManager.ResetAccessFailedCountAsync(admin));
             // Only everything, so that no other role, such as one that denies administer, keeps the administrator from
             // administering.
             var otherRoles = (await userManager.GetRolesAsync(admin))
@@ -147,17 +148,17 @@ public static class AdminSeeding
                 .ToArray();
             if (otherRoles.Length > 0)
             {
-                ThrowIfFailed(await userManager.RemoveFromRolesAsync(admin, otherRoles));
+                IdentityStorage.ThrowIfFailed(await userManager.RemoveFromRolesAsync(admin, otherRoles));
             }
 
             if (!await userManager.IsInRoleAsync(admin, BuiltInRoles.EverythingName))
             {
-                ThrowIfFailed(await userManager.AddToRoleAsync(admin, BuiltInRoles.EverythingName));
+                IdentityStorage.ThrowIfFailed(await userManager.AddToRoleAsync(admin, BuiltInRoles.EverythingName));
             }
 
             foreach (var user in await userManager.Users.ToListAsync(cancellationToken))
             {
-                ThrowIfFailed(await userManager.UpdateSecurityStampAsync(user));
+                IdentityStorage.ThrowIfFailed(await userManager.UpdateSecurityStampAsync(user));
             }
 
             await WriteMarkerAsync(MarkerPath(database.Path), cancellationToken);
@@ -186,7 +187,7 @@ public static class AdminSeeding
         {
             if (!await roleManager.RoleExistsAsync(role.Name))
             {
-                ThrowIfFailed(await roleManager.CreateAsync(new ApplicationRole { Name = role.Name, IsBuiltIn = true }));
+                IdentityStorage.ThrowIfFailed(await roleManager.CreateAsync(new ApplicationRole { Name = role.Name, IsBuiltIn = true }));
             }
         }
 
@@ -203,12 +204,12 @@ public static class AdminSeeding
         }
 
         var user = new ApplicationUser { UserName = userName, IsBuiltIn = true };
-        ThrowIfFailed(await userManager.CreateAsync(user));
+        IdentityStorage.ThrowIfFailed(await userManager.CreateAsync(user));
         // Identity enables lockout for every new user; a built-in user cannot sign in, so it is never locked out.
-        ThrowIfFailed(await userManager.SetLockoutEnabledAsync(user, false));
+        IdentityStorage.ThrowIfFailed(await userManager.SetLockoutEnabledAsync(user, false));
         if (roleNames.Length > 0)
         {
-            ThrowIfFailed(await userManager.AddToRolesAsync(user, roleNames));
+            IdentityStorage.ThrowIfFailed(await userManager.AddToRolesAsync(user, roleNames));
         }
     }
 
@@ -217,14 +218,6 @@ public static class AdminSeeding
         if (!File.Exists(markerPath))
         {
             await File.WriteAllTextAsync(markerPath, "seeded", cancellationToken);
-        }
-    }
-
-    private static void ThrowIfFailed(IdentityResult result)
-    {
-        if (!result.Succeeded)
-        {
-            throw new InvalidOperationException(string.Join(" ", result.Errors.Select(error => error.Description)));
         }
     }
 }

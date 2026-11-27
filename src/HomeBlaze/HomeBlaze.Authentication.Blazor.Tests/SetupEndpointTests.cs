@@ -72,7 +72,7 @@ public class SetupEndpointTests
         await using (var scope = host.Services.CreateAsyncScope())
         {
             var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-            code = await SetupCodes.CreateAsync(userManager, (await userManager.FindByNameAsync("admin"))!, TimeProvider.System);
+            code = (await SetupCodes.CreateAsync(userManager, (await userManager.FindByNameAsync("admin"))!, TimeProvider.System)).Code!;
         }
 
         using var browser = host.CreateBrowser();

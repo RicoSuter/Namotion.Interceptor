@@ -10,7 +10,7 @@ public class SetupCodesTests
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
         var user = await graph.CreateUserAsync("mom");
-        var code = await SetupCodes.CreateAsync(graph.UserManager, user, graph.Time);
+        var code = (await SetupCodes.CreateAsync(graph.UserManager, user, graph.Time)).Code!;
 
         // Act
         var first = await SetupCodes.TryRedeemAsync(graph.UserManager, user, code, graph.Time);
@@ -27,7 +27,7 @@ public class SetupCodesTests
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
         var user = await graph.CreateUserAsync("mom");
-        var code = await SetupCodes.CreateAsync(graph.UserManager, user, graph.Time);
+        var code = (await SetupCodes.CreateAsync(graph.UserManager, user, graph.Time)).Code!;
         graph.Time.Advance(TimeSpan.FromHours(24) + TimeSpan.FromSeconds(1));
 
         // Act
@@ -43,7 +43,7 @@ public class SetupCodesTests
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
         var user = await graph.CreateUserAsync("mom");
-        var code = await SetupCodes.CreateAsync(graph.UserManager, user, graph.Time);
+        var code = (await SetupCodes.CreateAsync(graph.UserManager, user, graph.Time)).Code!;
 
         // Act
         var redeemed = await SetupCodes.TryRedeemAsync(graph.UserManager, user, $" {code.ToLowerInvariant()} ", graph.Time);
@@ -58,7 +58,7 @@ public class SetupCodesTests
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
         var user = await graph.CreateUserAsync("mom");
-        var code = await SetupCodes.CreateAsync(graph.UserManager, user, graph.Time);
+        var code = (await SetupCodes.CreateAsync(graph.UserManager, user, graph.Time)).Code!;
 
         // Act
         var redeemed = await SetupCodes.TryRedeemAsync(graph.UserManager, user, "0000000000", graph.Time);
@@ -76,7 +76,7 @@ public class SetupCodesTests
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
         var user = await graph.CreateUserAsync("mom");
-        var code = await SetupCodes.CreateAsync(graph.UserManager, user, graph.Time);
+        var code = (await SetupCodes.CreateAsync(graph.UserManager, user, graph.Time)).Code!;
         graph.Time.Advance(SetupCodes.Lifetime + TimeSpan.FromSeconds(1));
 
         // Act
@@ -93,7 +93,7 @@ public class SetupCodesTests
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
         var user = await graph.CreateUserAsync("mom");
-        var code = await SetupCodes.CreateAsync(graph.UserManager, user, graph.Time);
+        var code = (await SetupCodes.CreateAsync(graph.UserManager, user, graph.Time)).Code!;
         var maximumAttempts = graph.UserManager.Options.Lockout.MaxFailedAccessAttempts;
         for (var attempt = 0; attempt < maximumAttempts; attempt++)
         {
@@ -116,7 +116,7 @@ public class SetupCodesTests
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
         var user = await graph.CreateUserAsync("mom");
-        var code = await SetupCodes.CreateAsync(graph.UserManager, user, graph.Time);
+        var code = (await SetupCodes.CreateAsync(graph.UserManager, user, graph.Time)).Code!;
         await graph.UserManager.SetLockoutEndDateAsync(user, DateTimeOffset.MaxValue);
 
         // Act
@@ -132,7 +132,7 @@ public class SetupCodesTests
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
         var user = await graph.CreateUserAsync("mom");
-        var code = await SetupCodes.CreateAsync(graph.UserManager, user, graph.Time);
+        var code = (await SetupCodes.CreateAsync(graph.UserManager, user, graph.Time)).Code!;
         Assert.True((await graph.UserManager.AddPasswordAsync(user, "Secret-Password-1")).Succeeded);
 
         // Act
@@ -151,7 +151,7 @@ public class SetupCodesTests
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
         var user = await graph.CreateUserAsync("mom");
-        var code = await SetupCodes.CreateAsync(graph.UserManager, user, graph.Time);
+        var code = (await SetupCodes.CreateAsync(graph.UserManager, user, graph.Time)).Code!;
         user.MustChangePassword = false;
         Assert.True((await graph.UserManager.UpdateAsync(user)).Succeeded);
 
@@ -168,10 +168,10 @@ public class SetupCodesTests
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
         var user = await graph.CreateUserAsync("mom");
-        var earlier = await SetupCodes.CreateAsync(graph.UserManager, user, graph.Time);
+        var earlier = (await SetupCodes.CreateAsync(graph.UserManager, user, graph.Time)).Code!;
 
         // Act
-        var later = await SetupCodes.CreateAsync(graph.UserManager, user, graph.Time);
+        var later = (await SetupCodes.CreateAsync(graph.UserManager, user, graph.Time)).Code!;
 
         // Assert
         Assert.True(user.MustChangePassword);

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using HomeBlaze.Authentication.Data;
+using HomeBlaze.Authentication.Internal;
 using HomeBlaze.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
@@ -14,24 +15,31 @@ namespace HomeBlaze.Authentication;
 /// </summary>
 public static class SetupCodes
 {
-    internal const string LoginProvider = "HomeBlaze";
-    internal const string TokenName = "SetupCode";
+    private const string LoginProvider = IdentityStorage.TokenLoginProvider;
+    private const string TokenName = "SetupCode";
 
-    private static readonly byte[] DummyHash = Encoding.ASCII.GetBytes(Hash(string.Empty));
+    private static readonly byte[] DummyHash = Encoding.ASCII.GetBytes(IdentityStorage.Hash(string.Empty));
 
     /// <summary>How long a code is valid.</summary>
     public static TimeSpan Lifetime => UserChangeResult.SetupCodeLifetime;
 
-    /// <summary>Creates a code for <paramref name="user"/>, replacing an earlier one, and requires a password change.</summary>
-    /// <exception cref="InvalidOperationException">The code or the password change could not be stored; the message says why.</exception>
-    public static async Task<string> CreateAsync(UserManager<ApplicationUser> userManager, ApplicationUser user, TimeProvider timeProvider)
+    /// <summary>
+    /// Creates a code for <paramref name="user"/>, replacing an earlier one, requires a password change and returns the
+    /// code; or why the code or the password change could not be stored.
+    /// </summary>
+    internal static async Task<(string? Code, string? Error)> CreateAsync(UserManager<ApplicationUser> userManager, ApplicationUser user, TimeProvider timeProvider)
     {
         var code = Convert.ToHexString(RandomNumberGenerator.GetBytes(10));
         var expiry = timeProvider.GetUtcNow().Add(Lifetime).UtcTicks.ToString(CultureInfo.InvariantCulture);
-        ThrowIfFailed(await userManager.SetAuthenticationTokenAsync(user, LoginProvider, TokenName, $"{Hash(code)}|{expiry}"));
-        user.MustChangePassword = true;
-        ThrowIfFailed(await userManager.UpdateAsync(user));
-        return code;
+        var error = IdentityStorage.GetError(
+            await userManager.SetAuthenticationTokenAsync(user, LoginProvider, TokenName, $"{IdentityStorage.Hash(code)}|{expiry}"));
+        if (error is null)
+        {
+            user.MustChangePassword = true;
+            error = IdentityStorage.GetError(await userManager.UpdateAsync(user));
+        }
+
+        return error is null ? (code, null) : (null, error);
     }
 
     /// <summary>Removes the code of <paramref name="user"/>, if any.</summary>
@@ -94,7 +102,7 @@ public static class SetupCodes
     {
         ArgumentNullException.ThrowIfNull(code);
 
-        _ = CryptographicOperations.FixedTimeEquals(DummyHash, Encoding.ASCII.GetBytes(Hash(code.Trim().ToUpperInvariant())));
+        _ = CryptographicOperations.FixedTimeEquals(DummyHash, Encoding.ASCII.GetBytes(IdentityStorage.Hash(code.Trim().ToUpperInvariant())));
         return false;
     }
 
@@ -104,7 +112,7 @@ public static class SetupCodes
         return parts is { Length: 2 } &&
             long.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var ticks) &&
             now.UtcTicks <= ticks &&
-            CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(parts[0]), Encoding.ASCII.GetBytes(Hash(code.Trim().ToUpperInvariant())));
+            CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(parts[0]), Encoding.ASCII.GetBytes(IdentityStorage.Hash(code.Trim().ToUpperInvariant())));
     }
 
     // Logs the user id and Identity's error codes, never the code or its hash. Returns whether the result failed.
@@ -119,14 +127,4 @@ public static class SetupCodes
             "Could not {Step} of user {UserId}: {Errors}", step, user.Id, string.Join(", ", result.Errors.Select(error => error.Code)));
         return true;
     }
-
-    private static void ThrowIfFailed(IdentityResult result)
-    {
-        if (!result.Succeeded)
-        {
-            throw new InvalidOperationException(string.Join(" ", result.Errors.Select(error => error.Description)));
-        }
-    }
-
-    private static string Hash(string code) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(code)));
 }
