@@ -17,12 +17,12 @@ public static class MetadataPermissions
 {
     /// <summary>
     /// Gets whether the viewer may write the metadata of the subject, or of its property <paramref name="propertyName"/>;
-    /// false when there is no member for it. Adds the member when it is missing, see
-    /// <see cref="MetadataValues.GetOrAddMember"/>.
+    /// false when there is no member for it. Changes nothing: a missing member is decided as the member the first write
+    /// adds, see <see cref="MetadataValues.GetMemberToCheck"/>.
     /// </summary>
     public static bool CanWriteMetadata(this IUserPermissions permissions, IInterceptorSubject subject, string? propertyName) =>
         subject.TryGetRegisteredSubject() is { } registered &&
-        MetadataValues.GetOrAddMember(registered, propertyName) is { } member &&
+        MetadataValues.GetMemberToCheck(registered, propertyName) is { } member &&
         permissions.CanWrite(member);
 
     /// <summary>

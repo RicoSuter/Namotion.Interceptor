@@ -183,6 +183,68 @@ public class MetadataValuesTests
         Assert.Equal("Pump", child.GetMetadata()!["navTitle"].GetString());
     }
 
+    [Theory]
+    [InlineData(null, KnownAttributes.Metadata)]
+    [InlineData(nameof(MetadataTestSubject.Name), nameof(MetadataTestSubject.Name) + "@" + KnownAttributes.Metadata)]
+    public void WhenTheMemberToCheckIsMissing_ThenAStandInIsReturnedAndNothingIsAdded(string? propertyName, string memberName)
+    {
+        // Arrange
+        var context = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry();
+        var child = new MetadataTestSubject();
+        _ = new MetadataTestStore(context) { Child = child };
+        var registration = child.TryGetRegisteredSubject()!;
+        var propertyCount = registration.Properties.Length;
+
+        // Act
+        var member = MetadataValues.GetMemberToCheck(registration, propertyName);
+
+        // Assert
+        Assert.NotNull(member);
+        Assert.Equal(memberName, member.Name);
+        Assert.True(member.IsMetadata());
+        Assert.Same(registration, member.Parent);
+        Assert.Equal(propertyCount, registration.Properties.Length);
+        Assert.Null(registration.TryGetProperty(memberName));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(nameof(MetadataTestSubject.Name))]
+    public void WhenTheMemberToCheckExists_ThenItIsReturned(string? propertyName)
+    {
+        // Arrange
+        var context = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry();
+        var child = new MetadataTestSubject();
+        _ = new MetadataTestStore(context) { Child = child };
+        var registration = child.TryGetRegisteredSubject()!;
+        var existing = MetadataValues.GetOrAddMember(registration, propertyName);
+
+        // Act
+        var member = MetadataValues.GetMemberToCheck(registration, propertyName);
+
+        // Assert
+        Assert.Same(existing, member);
+    }
+
+    [Theory]
+    [InlineData("Missing")]
+    [InlineData(KnownAttributes.Metadata)]
+    [InlineData(nameof(MetadataTestSubject.Name) + "@" + KnownAttributes.Metadata)]
+    public void WhenThePropertyCannotHaveMetadata_ThenThereIsNoMemberToCheck(string propertyName)
+    {
+        // Arrange
+        var context = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry();
+        var child = new MetadataTestSubject();
+        _ = new MetadataTestStore(context) { Child = child };
+        MetadataValues.GetOrAddMember(child.TryGetRegisteredSubject()!, nameof(MetadataTestSubject.Name));
+
+        // Act
+        var member = MetadataValues.GetMemberToCheck(child.TryGetRegisteredSubject()!, propertyName);
+
+        // Assert
+        Assert.Null(member);
+    }
+
     private sealed class LockRecordingHandler : IPropertyLifecycleHandler
     {
         public List<bool> AddedUnderLock { get; } = [];

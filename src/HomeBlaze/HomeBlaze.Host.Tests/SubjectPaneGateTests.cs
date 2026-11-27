@@ -218,6 +218,25 @@ public sealed class SubjectPaneGateTests : BunitContext, IAsyncLifetime
     }
 
     [Fact]
+    public void WhenThePaneOfAFolderWithoutMetadataRenders_ThenTheCheckOfItsReorderButtonAddsNoProperty()
+    {
+        // Arrange
+        var storage = _graph.Storage.TryGetRegisteredSubject()!;
+        var pathResolver = Services.GetRequiredService<SubjectPathResolver>();
+        var propertyCount = storage.Properties.Length;
+        var pathsVersion = pathResolver.PathsVersion;
+
+        // Act
+        var panel = RenderPanel(_graph.Storage);
+
+        // Assert
+        Assert.Single(panel.FindAll("[data-testid='reorder-children-button']"));
+        Assert.Null(storage.TryGetProperty(KnownAttributes.Metadata));
+        Assert.Equal(propertyCount, storage.Properties.Length);
+        Assert.Equal(pathsVersion, pathResolver.PathsVersion);
+    }
+
+    [Fact]
     public void WhenTheViewerMayWriteTheMetadataOfAFolder_ThenItsPaneShowsTheReorderButton()
     {
         // Act

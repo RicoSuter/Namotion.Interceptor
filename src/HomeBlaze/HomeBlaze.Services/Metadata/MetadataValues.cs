@@ -5,6 +5,7 @@ using HomeBlaze.Abstractions;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
+using Namotion.Interceptor.Registry.Attributes;
 
 namespace HomeBlaze.Services.Metadata;
 
@@ -99,6 +100,38 @@ public static class MetadataValues
             Add(subject, name, propertyName, null);
             return subject.TryGetProperty(name);
         }
+    }
+
+    /// <summary>
+    /// Gets the member to check access to before <see cref="Set"/> writes the metadata of the subject, or of its property
+    /// <paramref name="propertyName"/>, without changing the graph: the member that holds it, see <see cref="GetOrAddMember"/>,
+    /// or while there is none, an unregistered stand-in with the name, type and attributes that <see cref="Set"/> adds it
+    /// with. Rules name a metadata member by its path whatever its value, so a check decides about the stand-in as about
+    /// the member the first write adds. The stand-in is never registered and has no value: use it for the check only,
+    /// and never read its value. Null in the cases that <see cref="GetOrAddMember"/> gives null.
+    /// </summary>
+    public static RegisteredSubjectProperty? GetMemberToCheck(RegisteredSubject subject, string? propertyName)
+    {
+        if (propertyName == KnownAttributes.Metadata || !ReferenceEquals(subject.Subject.TryGetRegisteredSubject(), subject))
+        {
+            return null;
+        }
+
+        var name = GetMemberName(propertyName);
+        if (subject.TryGetProperty(name) is { } member)
+        {
+            return member;
+        }
+
+        if (propertyName is null)
+        {
+            return new RegisteredSubjectProperty(subject, name, typeof(ImmutableDictionary<string, JsonElement>), []);
+        }
+
+        return subject.TryGetProperty(propertyName) is { IsAttribute: false }
+            ? new RegisteredSubjectProperty(
+                subject, name, typeof(ImmutableDictionary<string, JsonElement>), [new PropertyAttributeAttribute(propertyName, KnownAttributes.Metadata)])
+            : null;
     }
 
     /// <summary>Gets the lock that <see cref="Set"/> holds for the subject, the same instance on each call.</summary>

@@ -699,6 +699,7 @@ namespace HomeBlaze.Services.Metadata
     public static class MetadataValues
     {
         public static object GetLock(Namotion.Interceptor.IInterceptorSubject subject) { }
+        public static Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty? GetMemberToCheck(Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject, string? propertyName) { }
         public static Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty? GetOrAddMember(Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject, string? propertyName) { }
         public static void Set(Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject, string? propertyName, System.Collections.Immutable.ImmutableDictionary<string, System.Text.Json.JsonElement>? values) { }
     }
