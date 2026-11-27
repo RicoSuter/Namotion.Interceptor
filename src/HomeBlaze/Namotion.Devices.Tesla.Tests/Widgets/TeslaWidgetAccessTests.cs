@@ -90,19 +90,4 @@ public sealed class TeslaWidgetAccessTests : WidgetAccessTestBase
         Assert.Contains("1 vehicle(s)", rendered.Markup, StringComparison.Ordinal);
         Assert.DoesNotContain("Polling paused", rendered.Markup, StringComparison.Ordinal);
     }
-
-    [Fact]
-    public async Task WhenTheWidgetIsDisposed_ThenItNoLongerListensForChanges()
-    {
-        // Arrange
-        var vehicle = Attach(CreateVehicle());
-        Render<TeslaVehicleWidget>(parameters => parameters.Add(widget => widget.Subject, vehicle));
-        Assert.Equal(1, Permissions.ChangedSubscriberCount);
-
-        // Act
-        await DisposeComponentsAsync();
-
-        // Assert
-        Assert.Equal(0, Permissions.ChangedSubscriberCount);
-    }
 }

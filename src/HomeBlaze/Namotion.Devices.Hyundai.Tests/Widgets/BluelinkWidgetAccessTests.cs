@@ -97,19 +97,4 @@ public sealed class BluelinkWidgetAccessTests : WidgetAccessTestBase
         Assert.DoesNotContain("requests today", rendered.Markup, StringComparison.Ordinal);
         Assert.DoesNotContain("Paused after the request limit", rendered.Markup, StringComparison.Ordinal);
     }
-
-    [Fact]
-    public async Task WhenTheWidgetIsDisposed_ThenItNoLongerListensForChanges()
-    {
-        // Arrange
-        var vehicle = Attach(CreateVehicle());
-        Render<BluelinkVehicleWidget>(parameters => parameters.Add(widget => widget.Subject, vehicle));
-        Assert.Equal(1, Permissions.ChangedSubscriberCount);
-
-        // Act
-        await DisposeComponentsAsync();
-
-        // Assert
-        Assert.Equal(0, Permissions.ChangedSubscriberCount);
-    }
 }

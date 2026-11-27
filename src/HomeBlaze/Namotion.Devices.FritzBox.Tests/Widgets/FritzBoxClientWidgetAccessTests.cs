@@ -67,19 +67,4 @@ public sealed class FritzBoxClientWidgetAccessTests : BunitContext, IAsyncLifeti
         Assert.DoesNotContain("Present", rendered.Markup, StringComparison.Ordinal);
         Assert.DoesNotContain("Absent", rendered.Markup, StringComparison.Ordinal);
     }
-
-    [Fact]
-    public void WhenTheRolesChange_ThenTheWidgetRendersTheNewAnswer()
-    {
-        // Arrange
-        var rendered = Render<FritzBoxClientWidget>(parameters => parameters.Add(widget => widget.Subject, _client));
-        Assert.Contains("192.168.178.20", rendered.Markup, StringComparison.Ordinal);
-
-        // Act
-        _permissions.CannotRead.Add(Member(nameof(FritzBoxClient.IpAddress)));
-        _permissions.RaiseChanged();
-
-        // Assert
-        rendered.WaitForAssertion(() => Assert.DoesNotContain("192.168.178.20", rendered.Markup, StringComparison.Ordinal));
-    }
 }

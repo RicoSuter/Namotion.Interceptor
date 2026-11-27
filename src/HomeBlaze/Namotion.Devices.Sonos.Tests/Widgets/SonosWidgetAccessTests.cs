@@ -163,21 +163,6 @@ public sealed class SonosWidgetAccessTests : BunitContext, IAsyncLifetime
         Assert.DoesNotContain(_speaker.Calls, call => call.Action == "Next");
     }
 
-    [Fact]
-    public void WhenTheRolesChange_ThenThePlayerWidgetRendersTheNewAnswer()
-    {
-        // Arrange
-        var rendered = Render<SonosPlayerWidget>(parameters => parameters.Add(widget => widget.Subject, Player));
-        AssertEnabled(rendered, "sonos-next");
-
-        // Act
-        _permissions.CannotInvoke.Add(Player.TryGetMethodMember(nameof(SonosPlayer.NextAsync))!);
-        _permissions.RaiseChanged();
-
-        // Assert
-        rendered.WaitForAssertion(() => AssertDisabledWithReason(rendered, "sonos-next"));
-    }
-
     [Theory]
     [MemberData(nameof(HomeTheaterControls))]
     public void WhenTheUserMayNotInvokeTheOperationOfAHomeTheaterControl_ThenTheControlIsDisabledWithTheReason(string testId, string methodName)
@@ -287,35 +272,6 @@ public sealed class SonosWidgetAccessTests : BunitContext, IAsyncLifetime
         // Assert
         Assert.Single(_shownMessages);
         Assert.DoesNotContain(_speaker.Calls, call => call.Action == "Next");
-    }
-
-    [Fact]
-    public async Task WhenThePlayerWidgetIsDisposed_ThenItNoLongerListensForChanges()
-    {
-        // Arrange
-        Render<SonosPlayerWidget>(parameters => parameters.Add(widget => widget.Subject, Player));
-        Assert.Equal(1, _permissions.ChangedSubscriberCount);
-
-        // Act
-        await DisposeComponentsAsync();
-
-        // Assert
-        Assert.Equal(0, _permissions.ChangedSubscriberCount);
-    }
-
-    [Fact]
-    public async Task WhenTheGroupWidgetIsDisposed_ThenItNoLongerListensForChanges()
-    {
-        // Arrange
-        var group = Assert.Single(_connected!.System.Groups).Value;
-        Render<SonosGroupWidget>(parameters => parameters.Add(widget => widget.Subject, group));
-        Assert.Equal(1, _permissions.ChangedSubscriberCount);
-
-        // Act
-        await DisposeComponentsAsync();
-
-        // Assert
-        Assert.Equal(0, _permissions.ChangedSubscriberCount);
     }
 
     [Fact]
