@@ -301,6 +301,40 @@ public class SignInTests
         }
     }
 
+    [Fact]
+    public async Task WhenAPersonSignsOutInOneTab_ThenTheOtherTabOfTheBrowserIsSignedOutToo()
+    {
+        // Arrange
+        var userName = TestNames.Create("tabs");
+        await _fixture.AddPersonAsync(userName, BuiltInRoles.ReaderName);
+        try
+        {
+            var page = await _fixture.CreatePageAsync(SignedInAs.User(userName));
+            await page.GotoAsync($"{_fixture.ServerAddress}pages/Demo/Controls.md");
+            await page.WaitUntilInteractiveAsync();
+            var otherPage = await page.Context.NewPageAsync();
+            await otherPage.GotoAsync($"{_fixture.ServerAddress}pages/Demo/Controls.md");
+            await otherPage.WaitUntilInteractiveAsync();
+            await Assertions.Expect(otherPage.GetByTestId("user-menu")).ToBeVisibleAsync();
+            // The user menu loads the script that reloads the tab once another tab signed out.
+            await otherPage.WaitForFunctionAsync(
+                "() => performance.getEntriesByType('resource').some(entry => entry.name.includes('/SignOutForm.'))");
+
+            // Act
+            await page.GetByTestId("user-menu").ClickAsync();
+            await page.Locator(".mud-popover-open").GetByRole(AriaRole.Menuitem, new() { Name = "Sign out" }).ClickAsync();
+
+            // Assert
+            await Assertions.Expect(otherPage.Locator("#sign-in-user-name")).ToBeVisibleAsync();
+            await Assertions.Expect(otherPage.GetByTestId("user-menu")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
+            Assert.Equal("/pages/Demo/Controls.md", new Uri(otherPage.Url).AbsolutePath);
+        }
+        finally
+        {
+            await _fixture.RemovePersonAsync(userName);
+        }
+    }
+
     private async Task SetAnonymousRolesAsync(IReadOnlyCollection<string> roles)
     {
         var result = await _fixture.CreateAdministration().SetRolesAsync(NameRules.AnonymousUserName, roles, CancellationToken.None);

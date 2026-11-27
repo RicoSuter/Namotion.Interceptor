@@ -1,6 +1,9 @@
-@* A plain form, posted by the browser and not by the circuit, as only a request can remove the session cookie. *@
+@* A plain form, posted by the browser and not by the circuit, as only a request can remove the session cookie. The
+   script of SignOutScript posts it with fetch, so that it can reload the other tabs once the cookie is gone. *@
 
-<form method="post" action="@AccountEndpoints.LogoutPath.TrimStart('/')" data-testid="@TestId">
+@inject IJSRuntime JsRuntime
+
+<form method="post" action="@AccountEndpoints.LogoutPath.TrimStart('/')" data-sign-out data-testid="@TestId">
     <AntiforgeryToken />
     @if (IsMenuItem)
     {
@@ -26,4 +29,7 @@
     /// <summary>Whether the button is shown as an entry of a menu.</summary>
     [Parameter]
     public bool IsMenuItem { get; set; }
+
+    protected override Task OnAfterRenderAsync(bool firstRender) =>
+        firstRender ? SignOutScript.LoadAsync(JsRuntime) : Task.CompletedTask;
 }

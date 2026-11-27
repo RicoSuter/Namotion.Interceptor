@@ -4,6 +4,7 @@
 @inject IDialogService DialogService
 @inject NavigationManager Navigation
 @inject CurrentUser CurrentUser
+@inject IJSRuntime JsRuntime
 
 @* Takes the person from the cascading authentication state, so that it renders again when they sign out on the circuit. *@
 @if (_user?.Identity is { IsAuthenticated: true } identity)
@@ -41,12 +42,23 @@ else
     private ClaimsPrincipal? _user;
     private MudMenu? _menu;
     private bool _isDisposed;
+    private bool _isSignOutScriptLoaded;
 
     protected override void OnInitialized() => CurrentUser.Changed += OnCurrentUserChanged;
 
     protected override async Task OnParametersSetAsync()
     {
         _user = AuthenticationState is null ? null : (await AuthenticationState).User;
+    }
+
+    // Loaded while signed in, also before the menu opens, so that this tab reloads when another tab signs out.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_isSignOutScriptLoaded && _user?.Identity?.IsAuthenticated == true)
+        {
+            _isSignOutScriptLoaded = true;
+            await SignOutScript.LoadAsync(JsRuntime);
+        }
     }
 
     public void Dispose()
