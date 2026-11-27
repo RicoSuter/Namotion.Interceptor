@@ -8,23 +8,18 @@ namespace HomeBlaze.Authentication.Blazor;
 /// <see cref="NameRules.McpUserName"/> as a bearer token while that user has a key; passes every request while it has
 /// none. Refuses with 403 every request that carries an <c>Origin</c> header, as only a web page sends one, and MCP
 /// clients are no web pages; a page whose host name points to this server (DNS rebinding) sends an origin equal to the
-/// host of the request. Refuses every request with 503, not cached, until the
-/// <see cref="AuthenticationDatabase"/> is ready, as whether a key exists is not known before. It grants nothing: what a
-/// client may do is decided by the policy of that user's roles.
+/// host of the request. It grants nothing: what a client may do is decided by the policy of that user's roles.
 /// </summary>
-internal sealed class McpClientKeyMiddleware(RequestDelegate next, UserStore userStore, AuthenticationDatabase database)
+/// <remarks>
+/// Runs after <see cref="AuthenticationUnavailableMiddleware"/>, which refuses every request until the users are loaded,
+/// as whether a key exists is not known before.
+/// </remarks>
+internal sealed class McpClientKeyMiddleware(RequestDelegate next, UserStore userStore)
 {
     private const string BearerPrefix = "Bearer ";
 
     public Task InvokeAsync(HttpContext context)
     {
-        if (!database.IsReady)
-        {
-            context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
-            context.Response.Headers.CacheControl = "no-store";
-            return Task.CompletedTask;
-        }
-
         if (context.Request.Headers.Origin.Count > 0)
         {
             context.Response.StatusCode = StatusCodes.Status403Forbidden;
