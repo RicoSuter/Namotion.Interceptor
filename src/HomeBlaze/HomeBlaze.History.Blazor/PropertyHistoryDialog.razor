@@ -369,7 +369,7 @@
     public static async Task<IDialogReference?> ShowAsync(
         IDialogService dialogService,
         ISubjectRegistry registry,
-        ISubjectPathResolver pathResolver,
+        SubjectPathResolver pathResolver,
         IUserPermissions permissions,
         RegisteredSubjectProperty property,
         string displayName,
@@ -406,8 +406,9 @@
         return await dialogService.ShowAsync<PropertyHistoryDialog>(title, parameters, options);
     }
 
-    // The path of a history is the canonical path of the subject joined with the name of the property.
-    private static bool CanReadHistory(ISubjectPathResolver pathResolver, IUserPermissions permissions, string propertyPath)
+    // The path of a history is the canonical path of the subject joined with the name of the property, which must lead to
+    // the property for the viewer.
+    private static bool CanReadHistory(SubjectPathResolver pathResolver, IUserPermissions permissions, string propertyPath)
     {
         var separator = propertyPath.LastIndexOf('/');
         if (separator < 0 || separator == propertyPath.Length - 1)
@@ -417,7 +418,7 @@
 
         try
         {
-            var subject = pathResolver.ResolveSubject(separator == 0 ? "/" : propertyPath[..separator], PathStyle.Canonical);
+            var subject = pathResolver.ResolveShownSubject(separator == 0 ? "/" : propertyPath[..separator], PathStyle.Canonical, relativeTo: null, permissions);
             return subject?.TryGetRegisteredSubject()?.TryGetProperty(propertyPath[(separator + 1)..]) is { } property &&
                    permissions.CanReadHistory(property);
         }

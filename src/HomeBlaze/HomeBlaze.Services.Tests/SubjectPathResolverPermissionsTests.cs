@@ -109,6 +109,67 @@ public class SubjectPathResolverPermissionsTests : SubjectPathResolverTestBase
         Assert.Null(hidden);
     }
 
+    [Fact]
+    public void WhenAPathLeadsThroughAReferenceTheViewerMayNotRead_ThenNoSubjectIsShownAlthoughAnotherPathShowsIt()
+    {
+        // Arrange
+        var (root, alice) = CreatePersonHeldTwice();
+        var permissions = new MemberPermissions(GetMember(root, nameof(TestContainer.Child)));
+
+        // Act
+        var throughReference = Resolver.ResolveShownSubject("/Child", PathStyle.Canonical, relativeTo: null, permissions);
+        var throughPeople = Resolver.ResolveShownSubject(PeoplePath, PathStyle.Canonical, relativeTo: null, permissions);
+
+        // Assert
+        Assert.Same(alice, Resolver.ResolveSubject("/Child", PathStyle.Canonical));
+        Assert.Null(throughReference);
+        Assert.Same(alice, throughPeople);
+    }
+
+    [Fact]
+    public void WhenTheSubjectAtTheEndOfAReadablePathIsNotShown_ThenItIsNotResolvedForTheViewer()
+    {
+        // Arrange
+        var (_, alice) = CreatePersonHeldTwice();
+        var permissions = new MemberPermissions(hiddenSubject: alice);
+
+        // Act
+        var forViewer = Resolver.ResolveShownSubject(PeoplePath, PathStyle.Canonical, relativeTo: null, permissions);
+
+        // Assert
+        Assert.Null(forViewer);
+    }
+
+    [Fact]
+    public void WhenTheFirstPathOfASubjectGoesThroughAReferenceTheViewerMayNotRead_ThenTheShownPathIsAnotherOne()
+    {
+        // Arrange
+        var (root, alice) = CreatePersonHeldTwice();
+        var permissions = new MemberPermissions(GetMember(root, nameof(TestContainer.Child)));
+
+        // Act
+        var firstPath = Resolver.GetPath(alice, PathStyle.Canonical);
+        var shownPath = Resolver.GetShownPath(alice, PathStyle.Canonical, permissions);
+        var hiddenPath = Resolver.GetShownPath(alice, PathStyle.Canonical, new MemberPermissions(hiddenSubject: alice));
+
+        // Assert
+        Assert.Equal("/Child", firstPath);
+        Assert.Equal(PeoplePath, shownPath);
+        Assert.Null(hiddenPath);
+    }
+
+    private const string PeoplePath = "/Children[People]/Children[Alice]";
+
+    // A person held by a reference of the root, the shallowest and so the first path, and in a folder of people.
+    private (TestContainer Root, TestContainer Alice) CreatePersonHeldTwice()
+    {
+        var alice = new TestContainer(Context) { Name = "Alice" };
+        var people = new TestContainer(Context) { Name = "People", Children = new Dictionary<string, TestContainer> { ["Alice"] = alice } };
+        var root = new TestContainer(Context) { Name = "Root", Child = alice, Children = new Dictionary<string, TestContainer> { ["People"] = people } };
+        RootManager.Root = root;
+        return (root, alice);
+    }
+
     private static RegisteredSubjectProperty GetMember(IInterceptorSubject subject, string name) =>
         subject.TryGetRegisteredSubject()!.TryGetProperty(name)!;
 

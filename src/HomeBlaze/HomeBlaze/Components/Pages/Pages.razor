@@ -387,8 +387,7 @@ else
             return;
 
         // A page the viewer may not see is not found, like a path that leads nowhere.
-        var subject = PathResolver.ResolveSubject(path, PathStyle.Route);
-        if (subject != null && Permissions.CanShow(subject))
+        if (PathResolver.ResolveShownSubject(path, PathStyle.Route, relativeTo: null, Permissions) is { } subject)
         {
             _title = GetTitle(subject);
             _subject = subject;

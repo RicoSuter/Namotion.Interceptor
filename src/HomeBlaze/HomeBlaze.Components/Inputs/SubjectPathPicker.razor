@@ -650,7 +650,7 @@
                         var key = Value[..slashIndex];
                         if (LocalSubjects.TryGetValue(key, out var local))
                         {
-                            subject = PathResolver.ResolveSubject(Value[(slashIndex + 1)..], PathStyle.Canonical, relativeTo: local);
+                            subject = PathResolver.ResolveShownSubject(Value[(slashIndex + 1)..], PathStyle.Canonical, local, Permissions);
                         }
                     }
                     else if (LocalSubjects.ContainsKey(Value))
@@ -660,9 +660,9 @@
                     }
                 }
 
-                subject ??= PathResolver.ResolveSubject(Value, PathStyle.Canonical);
+                subject ??= PathResolver.ResolveShownSubject(Value, PathStyle.Canonical, relativeTo: null, Permissions);
 
-                if (subject != null && Permissions.CanShow(subject))
+                if (subject != null)
                 {
                     _isValidPath = true;
                 }
@@ -674,13 +674,10 @@
         }
     }
 
-    // The value as the viewer is shown it of a displayable property that the viewer may read, of a subject it may see, else
-    // null as for a path that leads nowhere.
+    // The value as the viewer is shown it of a property it is shown through the path, else null as for a path that leads
+    // nowhere.
     private object? ResolveReadableValue(string path, IInterceptorSubject from) =>
-        PathResolver.ResolveDisplayablePropertyFrom(path, PathStyle.Canonical, from) is { } property &&
-        Permissions.CanRead(property) && Permissions.CanShow(property.Subject)
-            ? Permissions.GetValue(property)
-            : null;
+        PathResolver.ResolveShownPropertyFrom(path, from, Permissions) is { } property ? Permissions.GetValue(property) : null;
 
     private static List<TreeItemData<PathTreeItem>>? GetChildItems(ITreeItemData<PathTreeItem> context)
     {

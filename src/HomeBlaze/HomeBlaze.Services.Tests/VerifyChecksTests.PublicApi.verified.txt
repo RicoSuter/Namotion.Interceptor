@@ -188,8 +188,10 @@ namespace HomeBlaze.Services
     public static class SubjectPathResolverExtensions
     {
         public static Namotion.Interceptor.IInterceptorSubject? FindChildByIndex(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property, string indexStr) { }
+        public static string? GetShownPath(this HomeBlaze.Services.SubjectPathResolver resolver, Namotion.Interceptor.IInterceptorSubject subject, HomeBlaze.Abstractions.PathStyle style, HomeBlaze.Authorization.Abstractions.IUserPermissions permissions) { }
         public static Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty? ResolveDisplayablePropertyFrom(this HomeBlaze.Services.SubjectPathResolver resolver, string path, HomeBlaze.Abstractions.PathStyle style, Namotion.Interceptor.IInterceptorSubject from) { }
         public static Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty? ResolveShownPropertyFrom(this HomeBlaze.Services.SubjectPathResolver resolver, string path, Namotion.Interceptor.IInterceptorSubject from, HomeBlaze.Authorization.Abstractions.IUserPermissions permissions) { }
+        public static Namotion.Interceptor.IInterceptorSubject? ResolveShownSubject(this HomeBlaze.Services.SubjectPathResolver resolver, string path, HomeBlaze.Abstractions.PathStyle style, Namotion.Interceptor.IInterceptorSubject? relativeTo, HomeBlaze.Authorization.Abstractions.IUserPermissions permissions) { }
         public static object? ResolveValue(this HomeBlaze.Services.SubjectPathResolver resolver, string path, HomeBlaze.Abstractions.PathStyle style, Namotion.Interceptor.IInterceptorSubject? relativeTo = null) { }
     }
     public static class SubjectPathResolverScopeExtensions
@@ -666,7 +668,7 @@ namespace HomeBlaze.Services.Metadata
         public const string PropertyQueryParameter = "property";
         public MetadataLinkResolver(HomeBlaze.Services.SubjectPathResolver pathResolver, HomeBlaze.Services.Components.SubjectComponentRegistry componentRegistry) { }
         public HomeBlaze.Services.Metadata.ResolvedMetadataLink Resolve(HomeBlaze.Services.Metadata.MetadataLink link, HomeBlaze.Authorization.Abstractions.IUserPermissions permissions) { }
-        public HomeBlaze.Services.Metadata.ResolvedMetadataLink Resolve(Namotion.Interceptor.IInterceptorSubject subject, string? propertyName, string? title = null) { }
+        public HomeBlaze.Services.Metadata.ResolvedMetadataLink Resolve(Namotion.Interceptor.IInterceptorSubject subject, string? propertyName, HomeBlaze.Authorization.Abstractions.IUserPermissions permissions, string? title = null) { }
     }
     public static class MetadataSearch
     {
