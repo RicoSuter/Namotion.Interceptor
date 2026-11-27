@@ -88,16 +88,16 @@ internal sealed class PasswordChange(
     }
 
     /// <summary>
-    /// Adds <paramref name="newPassword"/> to <paramref name="user"/>, who has none, clears the required password change
-    /// and the empty password, and renews the security stamp, which ends the other sessions of the user. When it fails,
-    /// nothing is stored and <paramref name="user"/> is reloaded as stored.
+    /// Adds <paramref name="newPassword"/> to <paramref name="user"/>, who has none, removes a pending setup code, clears
+    /// the required password change and the empty password, and renews the security stamp, which ends the other sessions
+    /// of the user. When it fails, nothing is stored and <paramref name="user"/> is reloaded as stored.
     /// </summary>
     public static Task<IdentityResult> AddPasswordAsync(
         AuthenticationDbContext database, UserManager<ApplicationUser> userManager, ApplicationUser user, string newPassword) =>
         StorePasswordAsync(database, userManager, user, hasPassword: false, currentPassword: string.Empty, newPassword);
 
-    // Two saves, so in one transaction: a password stored without the second would be refused to the person and end their
-    // session at the next stamp check.
+    // Several saves, so in one transaction: a password stored without the stamp would be refused to the person and end
+    // their session at the next stamp check.
     private static async Task<IdentityResult> StorePasswordAsync(
         AuthenticationDbContext database, UserManager<ApplicationUser> userManager, ApplicationUser user, bool hasPassword,
         string currentPassword, string newPassword)
@@ -106,6 +106,11 @@ internal sealed class PasswordChange(
         var result = hasPassword
             ? await userManager.ChangePasswordAsync(user, currentPassword, newPassword)
             : await userManager.AddPasswordAsync(user, newPassword);
+        if (result.Succeeded)
+        {
+            result = await SetupCodes.RemoveAsync(userManager, user);
+        }
+
         if (result.Succeeded)
         {
             user.MustChangePassword = false;

@@ -44,7 +44,6 @@ public static class AuthenticationServiceCollectionExtensions
         {
             EventLog = serviceProvider.GetRequiredService<AuthenticationEventLog>()
         });
-        services.AddSingleton<IRoleStore>(serviceProvider => serviceProvider.GetRequiredService<RoleStore>());
         services.AddSingleton(serviceProvider => new UserStore(
             serviceProvider.GetRequiredService<IServiceScopeFactory>(),
             serviceProvider.GetRequiredService<AuthorizationService>(),

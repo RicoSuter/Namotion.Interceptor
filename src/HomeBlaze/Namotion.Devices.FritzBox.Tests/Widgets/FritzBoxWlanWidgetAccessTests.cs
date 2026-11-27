@@ -155,35 +155,6 @@ public sealed class FritzBoxWlanWidgetAccessTests : BunitContext, IAsyncLifetime
         Assert.Equal(wasOn, _fake.IsGuestWlanEnabled);
     }
 
-    [Fact]
-    public void WhenTheRolesChange_ThenTheSwitchRendersTheNewAnswer()
-    {
-        // Arrange
-        var rendered = Render<FritzBoxWlanWidget>(parameters => parameters.Add(widget => widget.Subject, Guest));
-        Assert.False(FindSwitch(rendered).HasAttribute("disabled"), rendered.Markup);
-
-        // Act
-        _permissions.CannotInvoke.Add(Guest.TryGetMethodMember(SwitchMethod)!);
-        _permissions.RaiseChanged();
-
-        // Assert
-        rendered.WaitForAssertion(() => Assert.True(FindSwitch(rendered).HasAttribute("disabled"), rendered.Markup));
-    }
-
-    [Fact]
-    public async Task WhenTheWidgetIsDisposed_ThenItNoLongerListensForChanges()
-    {
-        // Arrange
-        Render<FritzBoxWlanWidget>(parameters => parameters.Add(widget => widget.Subject, Guest));
-        Assert.Equal(1, _permissions.ChangedSubscriberCount);
-
-        // Act
-        await DisposeComponentsAsync();
-
-        // Assert
-        Assert.Equal(0, _permissions.ChangedSubscriberCount);
-    }
-
     private static AngleSharp.Dom.IElement FindSwitch(IRenderedComponent<FritzBoxWlanWidget> rendered) =>
         rendered.Find("input[type=checkbox]");
 }

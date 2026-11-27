@@ -78,9 +78,7 @@ internal sealed class SetupCodeSignIn(
 
     private async Task StorePasswordAsync(ApplicationUser user, string newPassword)
     {
-        var result = await userManager.HasPasswordAsync(user)
-            ? IdentityResult.Failed(new IdentityError { Code = "HasPassword", Description = "The user has a password." })
-            : await PasswordChange.AddPasswordAsync(database, userManager, user, newPassword);
+        var result = await PasswordChange.AddPasswordAsync(database, userManager, user, newPassword);
         if (result.Succeeded)
         {
             AuthenticationEvents.PasswordChanged(logger, user.UserName ?? user.Id);

@@ -191,10 +191,7 @@
     private bool CanCreate => _createdSubject is not null && _nameError is null && _isEditPanelValid && !_isCreating;
 
     // Without a member there is nothing that says where the subject goes, so Create is refused.
-    private bool IsCreateAllowed =>
-        Options is not { InvokeMember: null, AdministerMember: null } &&
-        (Options.InvokeMember is not { } invokeMember || Permissions.CanInvoke(invokeMember)) &&
-        (Options.AdministerMember is not { } administerMember || Permissions.CanAdminister(administerMember));
+    private bool IsCreateAllowed => Options.AdministerMember is { } member && Permissions.CanAdminister(member);
 
     protected override void OnInitialized()
     {

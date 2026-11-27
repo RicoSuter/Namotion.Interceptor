@@ -26,12 +26,16 @@ public class MetadataLinkResolverTests
             .WithFullPropertyTracking()
             .WithRegistry()
             .WithService<IPropertyLifecycleHandler>(() => new PropertyAttributeInitializer(), handler => handler is PropertyAttributeInitializer);
+        // Alice is the owner of the root and listed under People; the shallower path, through the owner, is her first path.
+        var alice = new MetadataLinkTestFolder(context) { Name = "Alice" };
         root = new MetadataLinkTestFolder(context)
         {
+            Owner = alice,
             Children = new Dictionary<string, IInterceptorSubject>
             {
                 ["Readme.md"] = new MetadataLinkTestPage(context),
-                ["Devices"] = new MetadataLinkTestFolder(context)
+                ["Devices"] = new MetadataLinkTestFolder(context),
+                ["People"] = new MetadataLinkTestFolder(context) { Children = new Dictionary<string, IInterceptorSubject> { ["Alice"] = alice } }
             }
         };
 
@@ -183,6 +187,45 @@ public class MetadataLinkResolverTests
         Assert.False(shown.IsBroken);
     }
 
+    [Fact]
+    public void WhenAPathLeadsThroughAReferenceTheViewerMayNotRead_ThenTheLinkIsBrokenAlthoughTheTargetIsShownElsewhere()
+    {
+        // Arrange
+        var resolver = CreateResolver(out var root);
+        var viewer = new TestUserPermissions { CannotRead = { GetMember(root, nameof(MetadataLinkTestFolder.Owner)) } };
+
+        // Act
+        var throughOwner = resolver.Resolve(new MetadataLink(null, null, "/Owner"), viewer);
+        var propertyThroughOwner = resolver.Resolve(new MetadataLink(null, null, "/Owner/Name"), viewer);
+        var throughPeople = resolver.Resolve(new MetadataLink(null, null, "/People/Alice"), viewer);
+
+        // Assert
+        Assert.False(resolver.Resolve(new MetadataLink(null, null, "/Owner"), UnrestrictedPermissions.Instance).IsBroken);
+        Assert.Equal(new ResolvedMetadataLink("/Owner", null, IsExternal: false), throughOwner);
+        Assert.Equal(new ResolvedMetadataLink("/Owner/Name", null, IsExternal: false), propertyThroughOwner);
+        Assert.False(throughPeople.IsBroken);
+    }
+
+    [Fact]
+    public void WhenTheFirstPathOfTheTargetGoesThroughAReferenceTheViewerMayNotRead_ThenTheAddressUsesAPathTheViewerMayRead()
+    {
+        // Arrange
+        var resolver = CreateResolver(out var root);
+        var viewer = new TestUserPermissions { CannotRead = { GetMember(root, nameof(MetadataLinkTestFolder.Owner)) } };
+
+        // Act
+        var unrestricted = resolver.Resolve(new MetadataLink(null, null, "/People/Alice"), UnrestrictedPermissions.Instance);
+        var forViewer = resolver.Resolve(new MetadataLink(null, null, "/People/Alice"), viewer);
+
+        // Assert
+        Assert.Contains("Owner", unrestricted.Href, StringComparison.Ordinal);
+        Assert.NotNull(forViewer.Href);
+        Assert.DoesNotContain("Owner", forViewer.Href, StringComparison.Ordinal);
+    }
+
+    private static Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty GetMember(IInterceptorSubject subject, string name) =>
+        subject.TryGetRegisteredSubject()!.TryGetProperty(name)!;
+
     [Theory]
     [InlineData("/Devices/Internal")]
     [InlineData("/Devices/Children")]
@@ -193,7 +236,7 @@ public class MetadataLinkResolverTests
 
         // Act
         var link = resolver.Resolve(new MetadataLink(null, null, path), UnrestrictedPermissions.Instance);
-        var propertyLink = resolver.Resolve(root.Children["Devices"], path.Split('/')[^1]);
+        var propertyLink = resolver.Resolve(root.Children["Devices"], path.Split('/')[^1], UnrestrictedPermissions.Instance);
 
         // Assert
         Assert.True(link.IsBroken);
@@ -209,6 +252,9 @@ public partial class MetadataLinkTestFolder
 
     [State]
     public partial string? Name { get; set; }
+
+    [State]
+    public partial MetadataLinkTestFolder? Owner { get; set; }
 
     public partial string? Internal { get; set; }
 

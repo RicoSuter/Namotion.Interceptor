@@ -1,12 +1,8 @@
 using Bunit;
-using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components.Tests.Access;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
-using MudBlazor.Services;
 using Namotion.Devices.Shelly.HomeBlaze;
 using Namotion.Interceptor;
-using Namotion.Interceptor.Registry;
 using Xunit;
 
 namespace Namotion.Devices.Shelly.Tests.Widgets;
@@ -14,28 +10,8 @@ namespace Namotion.Devices.Shelly.Tests.Widgets;
 /// <summary>
 /// The widget leaves out the subjects below the device that the viewer may not see.
 /// </summary>
-public sealed class ShellyDeviceWidgetAccessTests : BunitContext, IAsyncLifetime
+public sealed class ShellyDeviceWidgetAccessTests : WidgetAccessTestBase
 {
-    private readonly TestUserPermissions _permissions = new();
-
-    public ShellyDeviceWidgetAccessTests()
-    {
-        Services.AddMudServices(options => options.PopoverOptions.CheckForPopoverProvider = false);
-        Services.AddSingleton<IUserPermissions>(_permissions);
-    }
-
-    public Task InitializeAsync() => Task.CompletedTask;
-
-    // MudBlazor's services only dispose asynchronously, which xUnit 2 calls through IAsyncLifetime alone.
-    async Task IAsyncLifetime.DisposeAsync() => await DisposeAsync();
-
-    private static TSubject Attach<TSubject>(TSubject subject)
-        where TSubject : IInterceptorSubject
-    {
-        subject.Context.AddFallbackContext(InterceptorSubjectContext.Create().WithRegistry());
-        return subject;
-    }
-
     private static string[] GetValues(IRenderedComponent<ShellyDeviceWidget> rendered) =>
         rendered.FindAll(".mud-typography-h5").Select(value => value.TextContent.Trim()).ToArray();
 
@@ -49,10 +25,10 @@ public sealed class ShellyDeviceWidgetAccessTests : BunitContext, IAsyncLifetime
         device.Inputs = [new ShellyInput(0), new ShellyInput(1)];
         device.EnergyMeter = new ShellyEnergyMeter { MeasuredPower = 4321m };
         var shownMarkup = Render<ShellyDeviceWidget>(parameters => parameters.Add(widget => widget.Subject, device)).Markup;
-        _permissions.CannotShow.Add(device.Switches[1]);
-        _permissions.CannotShow.Add(device.Covers[0]);
-        _permissions.CannotShow.Add(device.Inputs[0]);
-        _permissions.CannotShow.Add(device.EnergyMeter);
+        Permissions.CannotShow.Add(device.Switches[1]);
+        Permissions.CannotShow.Add(device.Covers[0]);
+        Permissions.CannotShow.Add(device.Inputs[0]);
+        Permissions.CannotShow.Add(device.EnergyMeter);
 
         // Act
         var rendered = Render<ShellyDeviceWidget>(parameters => parameters.Add(widget => widget.Subject, device));

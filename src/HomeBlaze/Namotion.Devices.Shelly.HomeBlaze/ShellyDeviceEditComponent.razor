@@ -20,8 +20,9 @@
                   Class="mt-4" />
 
     <MudTextField @bind-Value="_password"
-                  Label="Password (optional)"
+                  Label="@(_hasPassword ? "Password (leave empty to keep the current one)" : "Password (optional)")"
                   InputType="InputType.Password"
+                  UserAttributes="_passwordAttributes"
                   Immediate="true"
                   OnKeyUp="OnFieldChanged"
                   Class="mt-4" />
@@ -92,21 +93,26 @@
     private string _name = string.Empty;
     private string? _hostAddress;
     private string? _password;
+    private bool _hasPassword;
     private int _pollingIntervalSeconds = 15;
     private int _retryIntervalSeconds = 30;
 
     private string _originalName = string.Empty;
     private string? _originalHostAddress;
-    private string? _originalPassword;
     private int _originalPollingIntervalSeconds = 15;
     private int _originalRetryIntervalSeconds = 30;
+
+    // Keeps the browser from autofilling a stored password into the device password.
+    private readonly Dictionary<string, object?> _passwordAttributes = new() { ["autocomplete"] = "new-password" };
 
     public bool IsValid => !string.IsNullOrWhiteSpace(_hostAddress);
     public bool IsDirty => _name != _originalName ||
                            _hostAddress != _originalHostAddress ||
-                           _password != _originalPassword ||
+                           IsPasswordChanged ||
                            _pollingIntervalSeconds != _originalPollingIntervalSeconds ||
                            _retryIntervalSeconds != _originalRetryIntervalSeconds;
+
+    private bool IsPasswordChanged => !string.IsNullOrEmpty(_password);
 
     public event Action<bool>? IsValidChanged;
     public event Action<bool>? IsDirtyChanged;
@@ -117,13 +123,12 @@
         {
             _name = DeviceSubject.Name;
             _hostAddress = DeviceSubject.HostAddress;
-            _password = DeviceSubject.Password;
+            _hasPassword = !string.IsNullOrEmpty(DeviceSubject.Password);
             _pollingIntervalSeconds = (int)DeviceSubject.PollingInterval.TotalSeconds;
             _retryIntervalSeconds = (int)DeviceSubject.RetryInterval.TotalSeconds;
 
             _originalName = _name;
             _originalHostAddress = _hostAddress;
-            _originalPassword = _password;
             _originalPollingIntervalSeconds = _pollingIntervalSeconds;
             _originalRetryIntervalSeconds = _retryIntervalSeconds;
 
@@ -154,13 +159,18 @@
             DeviceSubject.Name = _name;
             DeviceSubject.HostAddress = _hostAddress;
 
-            DeviceSubject.Password = _password;
+            if (IsPasswordChanged)
+            {
+                DeviceSubject.Password = _password;
+                _hasPassword = true;
+                _password = null;
+            }
+
             DeviceSubject.PollingInterval = TimeSpan.FromSeconds(_pollingIntervalSeconds);
             DeviceSubject.RetryInterval = TimeSpan.FromSeconds(_retryIntervalSeconds);
 
             _originalName = _name;
             _originalHostAddress = _hostAddress;
-            _originalPassword = _password;
             _originalPollingIntervalSeconds = _pollingIntervalSeconds;
             _originalRetryIntervalSeconds = _retryIntervalSeconds;
 

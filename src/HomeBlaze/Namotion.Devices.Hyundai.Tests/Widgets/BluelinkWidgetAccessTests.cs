@@ -1,17 +1,13 @@
 using Bunit;
-using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components.Abstractions.TimeZones;
 using HomeBlaze.Components.Tests.Access;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
-using MudBlazor.Services;
 using Namotion.Devices.Hyundai.Client;
 using Namotion.Devices.Hyundai.HomeBlaze;
 using Namotion.Devices.Hyundai.Tests.Testing;
 using Namotion.Interceptor;
-using Namotion.Interceptor.Registry;
-using Namotion.Interceptor.Registry.Abstractions;
 using Xunit;
 
 namespace Namotion.Devices.Hyundai.Tests.Widgets;
@@ -19,27 +15,11 @@ namespace Namotion.Devices.Hyundai.Tests.Widgets;
 /// <summary>
 /// The widgets of a vehicle and of an account show only the values and the subjects the viewer may read.
 /// </summary>
-public sealed class BluelinkWidgetAccessTests : BunitContext, IAsyncLifetime
+public sealed class BluelinkWidgetAccessTests : WidgetAccessTestBase
 {
-    private readonly TestUserPermissions _permissions = new();
-
     public BluelinkWidgetAccessTests()
     {
-        Services.AddMudServices(options => options.PopoverOptions.CheckForPopoverProvider = false);
         Services.AddSingleton<ITimeZoneDisplay, TimeZoneDisplayService>();
-        Services.AddSingleton<IUserPermissions>(_permissions);
-    }
-
-    public Task InitializeAsync() => Task.CompletedTask;
-
-    // MudBlazor's services only dispose asynchronously, which xUnit 2 calls through IAsyncLifetime alone.
-    async Task IAsyncLifetime.DisposeAsync() => await DisposeAsync();
-
-    private static TSubject Attach<TSubject>(TSubject subject)
-        where TSubject : IInterceptorSubject
-    {
-        subject.Context.AddFallbackContext(InterceptorSubjectContext.Create().WithRegistry());
-        return subject;
     }
 
     private static BluelinkVehicle CreateVehicle(string vin = "TESTVIN0000000001")
@@ -54,17 +34,14 @@ public sealed class BluelinkWidgetAccessTests : BunitContext, IAsyncLifetime
         return vehicle;
     }
 
-    private static RegisteredSubjectProperty Member(IInterceptorSubject subject, string propertyName) =>
-        subject.TryGetRegisteredSubject()!.TryGetProperty(propertyName)!;
-
     [Fact]
     public void WhenTheChargeAndClimateOfTheVehicleAreHidden_ThenTheWidgetShowsNoneOfTheirValues()
     {
         // Arrange
         var vehicle = Attach(CreateVehicle());
         var shownMarkup = Render<BluelinkVehicleWidget>(parameters => parameters.Add(widget => widget.Subject, vehicle)).Markup;
-        _permissions.CannotShow.Add(vehicle.Charge);
-        _permissions.CannotShow.Add(vehicle.Climate);
+        Permissions.CannotShow.Add(vehicle.Charge);
+        Permissions.CannotShow.Add(vehicle.Climate);
 
         // Act
         var rendered = Render<BluelinkVehicleWidget>(parameters => parameters.Add(widget => widget.Subject, vehicle));
@@ -83,9 +60,9 @@ public sealed class BluelinkWidgetAccessTests : BunitContext, IAsyncLifetime
     {
         // Arrange
         var vehicle = Attach(CreateVehicle());
-        _permissions.CannotRead.Add(Member(vehicle, nameof(BluelinkVehicle.Title)));
-        _permissions.CannotRead.Add(Member(vehicle, nameof(BluelinkVehicle.AuxiliaryBatteryLevel)));
-        _permissions.CannotRead.Add(Member(vehicle.Charge, nameof(BluelinkChargeState.Range)));
+        Permissions.CannotRead.Add(Member(vehicle, nameof(BluelinkVehicle.Title)));
+        Permissions.CannotRead.Add(Member(vehicle, nameof(BluelinkVehicle.AuxiliaryBatteryLevel)));
+        Permissions.CannotRead.Add(Member(vehicle.Charge, nameof(BluelinkChargeState.Range)));
 
         // Act
         var rendered = Render<BluelinkVehicleWidget>(parameters => parameters.Add(widget => widget.Subject, vehicle));
@@ -106,9 +83,9 @@ public sealed class BluelinkWidgetAccessTests : BunitContext, IAsyncLifetime
         account.Vehicles = new Dictionary<string, BluelinkVehicle> { ["TESTVIN0000000001"] = CreateVehicle(), ["TESTVIN0000000002"] = hidden };
         account.StatusMessage = "Paused after the request limit";
         var shownMarkup = Render<BluelinkAccountWidget>(parameters => parameters.Add(widget => widget.Subject, account)).Markup;
-        _permissions.CannotShow.Add(hidden);
-        _permissions.CannotRead.Add(Member(account, nameof(BluelinkAccount.StatusMessage)));
-        _permissions.CannotRead.Add(Member(account, nameof(BluelinkAccount.RequestsToday)));
+        Permissions.CannotShow.Add(hidden);
+        Permissions.CannotRead.Add(Member(account, nameof(BluelinkAccount.StatusMessage)));
+        Permissions.CannotRead.Add(Member(account, nameof(BluelinkAccount.RequestsToday)));
 
         // Act
         var rendered = Render<BluelinkAccountWidget>(parameters => parameters.Add(widget => widget.Subject, account));
@@ -119,20 +96,5 @@ public sealed class BluelinkWidgetAccessTests : BunitContext, IAsyncLifetime
         Assert.Contains("1 vehicle(s)", rendered.Markup, StringComparison.Ordinal);
         Assert.DoesNotContain("requests today", rendered.Markup, StringComparison.Ordinal);
         Assert.DoesNotContain("Paused after the request limit", rendered.Markup, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task WhenTheWidgetIsDisposed_ThenItNoLongerListensForChanges()
-    {
-        // Arrange
-        var vehicle = Attach(CreateVehicle());
-        Render<BluelinkVehicleWidget>(parameters => parameters.Add(widget => widget.Subject, vehicle));
-        Assert.Equal(1, _permissions.ChangedSubscriberCount);
-
-        // Act
-        await DisposeComponentsAsync();
-
-        // Assert
-        Assert.Equal(0, _permissions.ChangedSubscriberCount);
     }
 }

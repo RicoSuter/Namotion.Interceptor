@@ -613,7 +613,7 @@ namespace HomeBlaze.Components
         protected void RaisePropertyChanged(string propertyName) { }
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
     }
-    public abstract class SelectionContainingWidgetBase : Microsoft.AspNetCore.Components.ComponentBase, System.IDisposable
+    public abstract class SelectionContainingWidgetBase : HomeBlaze.Components.Abstractions.PermissionsComponentBase
     {
         protected SelectionContainingWidgetBase() { }
         protected bool ContainsSelection { get; }
@@ -623,8 +623,7 @@ namespace HomeBlaze.Components
         public HomeBlaze.Components.SubjectComponent? Owner { get; set; }
         [Microsoft.AspNetCore.Components.CascadingParameter]
         public HomeBlaze.Components.WidgetSelection? Selection { get; set; }
-        public void Dispose() { }
-        protected virtual void Dispose(bool disposing) { }
+        protected override void Dispose(bool disposing) { }
         protected override void OnParametersSet() { }
     }
     [HomeBlaze.Abstractions.Attributes.SubjectIcon("Tune")]
@@ -1556,8 +1555,6 @@ namespace HomeBlaze.Components.Components
         [Microsoft.AspNetCore.Components.Parameter]
         public Namotion.Interceptor.IInterceptorSubject? Subject { get; set; }
         protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
-        protected override void Dispose(bool disposing) { }
-        protected override void OnInitialized() { }
     }
     [HomeBlaze.Components.Abstractions.Attributes.SubjectComponent(HomeBlaze.Components.Abstractions.Attributes.SubjectComponentType.Widget, typeof(HomeBlaze.Components.ValueMapCase?))]
     public class ValueMapCaseWidget : Microsoft.AspNetCore.Components.ComponentBase, HomeBlaze.Components.Abstractions.ISubjectComponent
@@ -1796,7 +1793,6 @@ namespace HomeBlaze.Components.Dialogs
         public SubjectSetupOptions() { }
         public Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty? AdministerMember { get; init; }
         public System.Action<Namotion.Interceptor.IInterceptorSubject>? BeforeSave { get; init; }
-        public Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty? InvokeMember { get; init; }
         public HomeBlaze.Components.Dialogs.SubjectNameOptions? NameField { get; init; }
         public System.Func<HomeBlaze.Storage.Abstractions.CreateSubjectResult, System.Threading.Tasks.Task>? OnCreatedAsync { get; init; }
         public System.Action<Namotion.Interceptor.IInterceptorSubject>? RevertBeforeSave { get; init; }

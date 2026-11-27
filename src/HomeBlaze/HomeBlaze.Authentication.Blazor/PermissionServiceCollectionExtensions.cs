@@ -16,6 +16,12 @@ internal static class PermissionServiceCollectionExtensions
         services.AddScoped<IUserPermissions, PolicyUserPermissions>();
         services.AddScoped<IUserAdministration>(serviceProvider => CreateUserAdministration(
             serviceProvider.GetRequiredService<UserStore>(), serviceProvider.GetRequiredService<CurrentUser>()));
+        services.AddScoped<IRoleStore>(serviceProvider =>
+        {
+            var currentUser = serviceProvider.GetRequiredService<CurrentUser>();
+            return new RoleAdministration(
+                serviceProvider.GetRequiredService<RoleStore>(), serviceProvider.GetRequiredService<UserStore>(), () => currentUser.UserId);
+        });
         services.AddSingleton<IRequestUserPermissionsFactory, RequestUserPermissionsFactory>();
     }
 

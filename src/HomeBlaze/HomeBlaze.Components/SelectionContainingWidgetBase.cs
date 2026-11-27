@@ -1,13 +1,14 @@
+using HomeBlaze.Components.Abstractions;
 using Microsoft.AspNetCore.Components;
 
 namespace HomeBlaze.Components;
 
 /// <summary>
 /// A widget that renders more while its page is edited and the selection is on it or on a widget inside it, such as a list
-/// whose rows become selectable. It renders again when that changes. A widget that overrides
-/// <see cref="OnParametersSet"/> calls the base first.
+/// whose rows become selectable. It renders again when that changes, and when the permissions of the viewer change. A
+/// widget that overrides <see cref="OnParametersSet"/> calls the base first.
 /// </summary>
-public abstract class SelectionContainingWidgetBase : ComponentBase, IDisposable
+public abstract class SelectionContainingWidgetBase : PermissionsComponentBase
 {
     private WidgetSelection? _subscribedSelection;
 
@@ -60,18 +61,14 @@ public abstract class SelectionContainingWidgetBase : ComponentBase, IDisposable
         }
     }
 
-    public void Dispose()
-    {
-        Dispose(disposing: true);
-        GC.SuppressFinalize(this);
-    }
-
     /// <summary>Releases what the widget subscribed to. A widget that overrides it calls the base.</summary>
-    protected virtual void Dispose(bool disposing)
+    protected override void Dispose(bool disposing)
     {
         if (disposing)
         {
             Unsubscribe();
         }
+
+        base.Dispose(disposing);
     }
 }

@@ -389,7 +389,7 @@ internal static partial class HistoryChartSeriesResolver
 
         try
         {
-            var property = resolver.ResolveScopedDisplayableProperty(path, PathStyle.Canonical, series, permissions);
+            var property = resolver.ResolveShownProperty(path, series, permissions);
             return property is not null && permissions.CanReadHistory(property) ? property : null;
         }
         catch

@@ -40,7 +40,7 @@ internal static class UserDatabase
         var mcpKeyHash = mcpUserId is null
             ? null
             : await context.UserTokens.AsNoTracking()
-                .Where(token => token.UserId == mcpUserId && token.LoginProvider == McpClientKey.LoginProvider && token.Name == McpClientKey.TokenName)
+                .Where(token => token.UserId == mcpUserId && token.LoginProvider == IdentityStorage.TokenLoginProvider && token.Name == McpClientKey.TokenName)
                 .Select(token => token.Value)
                 .FirstOrDefaultAsync(cancellationToken);
 
@@ -67,7 +67,7 @@ internal static class UserDatabase
         {
             var lastLogin = stored.LastLogin;
             stored.LastLogin = signInTime;
-            if (GetError(await userManager.UpdateAsync(stored)) is { } error)
+            if (IdentityStorage.GetError(await userManager.UpdateAsync(stored)) is { } error)
             {
                 userManager.Logger.LogWarning("Could not store the last sign-in of user {UserId}: {Error}", user.Id, error);
                 stored.LastLogin = lastLogin;
@@ -85,10 +85,10 @@ internal static class UserDatabase
         var user = new ApplicationUser { UserName = userName, Email = email, MustChangePassword = true };
         return CommitAsync(scopeFactory, async userManager =>
         {
-            var error = GetError(await userManager.CreateAsync(user));
+            var error = IdentityStorage.GetError(await userManager.CreateAsync(user));
             if (error is null && roles.Count > 0)
             {
-                error = GetError(await userManager.AddToRolesAsync(user, roles));
+                error = IdentityStorage.GetError(await userManager.AddToRolesAsync(user, roles));
             }
 
             return error is null
@@ -128,20 +128,8 @@ internal static class UserDatabase
                 return new CommitResult("The user no longer exists.");
             }
 
-            try
-            {
-                if (!create)
-                {
-                    await McpClientKey.RevokeAsync(userManager, user);
-                    return new CommitResult(null);
-                }
-
-                return new CommitResult(null, McpKey: await McpClientKey.CreateAsync(userManager, user));
-            }
-            catch (InvalidOperationException exception)
-            {
-                return new CommitResult($"The key could not be stored: {exception.Message}");
-            }
+            var (key, error) = create ? await McpClientKey.CreateAsync(userManager, user) : (null, await McpClientKey.RevokeAsync(userManager, user));
+            return error is null ? new CommitResult(null, McpKey: key) : new CommitResult($"The key could not be stored: {error}");
         }, cancellationToken);
 
     private static async Task<CommitResult> ApplyAsync(
@@ -176,25 +164,25 @@ internal static class UserDatabase
     // same name inherits none.
     private static async Task<string?> RemoveAsync(UserManager<ApplicationUser> userManager, ApplicationUser user)
     {
-        if (GetError(await userManager.UpdateSecurityStampAsync(user)) is { } error)
+        if (IdentityStorage.GetError(await userManager.UpdateSecurityStampAsync(user)) is { } error)
         {
             return error;
         }
 
         foreach (var login in await userManager.GetLoginsAsync(user))
         {
-            if (GetError(await userManager.RemoveLoginAsync(user, login.LoginProvider, login.ProviderKey)) is { } loginError)
+            if (IdentityStorage.GetError(await userManager.RemoveLoginAsync(user, login.LoginProvider, login.ProviderKey)) is { } loginError)
             {
                 return loginError;
             }
         }
 
-        return GetError(await userManager.DeleteAsync(user));
+        return IdentityStorage.GetError(await userManager.DeleteAsync(user));
     }
 
     private static async Task<CommitResult> ResetPasswordAsync(UserManager<ApplicationUser> userManager, ApplicationUser user, TimeProvider timeProvider)
     {
-        if (await userManager.HasPasswordAsync(user) && GetError(await userManager.RemovePasswordAsync(user)) is { } error)
+        if (await userManager.HasPasswordAsync(user) && IdentityStorage.GetError(await userManager.RemovePasswordAsync(user)) is { } error)
         {
             return new CommitResult(error);
         }
@@ -206,42 +194,36 @@ internal static class UserDatabase
             return setupCode;
         }
 
-        return GetError(await userManager.UpdateSecurityStampAsync(user)) is { } stampError ? new CommitResult(stampError) : setupCode;
+        return IdentityStorage.GetError(await userManager.UpdateSecurityStampAsync(user)) is { } stampError ? new CommitResult(stampError) : setupCode;
     }
 
     private static async Task<CommitResult> CreateSetupCodeAsync(UserManager<ApplicationUser> userManager, ApplicationUser user, TimeProvider timeProvider)
     {
-        try
-        {
-            return new CommitResult(null, await SetupCodes.CreateAsync(userManager, user, timeProvider));
-        }
-        catch (InvalidOperationException exception)
-        {
-            return new CommitResult($"The setup code could not be stored: {exception.Message}");
-        }
+        var (code, error) = await SetupCodes.CreateAsync(userManager, user, timeProvider);
+        return error is null ? new CommitResult(null, code) : new CommitResult($"The setup code could not be stored: {error}");
     }
 
     private static async Task<string?> SetLockedAsync(UserManager<ApplicationUser> userManager, ApplicationUser user, bool isLocked)
     {
-        if (!await userManager.GetLockoutEnabledAsync(user) && GetError(await userManager.SetLockoutEnabledAsync(user, true)) is { } enableError)
+        if (!await userManager.GetLockoutEnabledAsync(user) && IdentityStorage.GetError(await userManager.SetLockoutEnabledAsync(user, true)) is { } enableError)
         {
             return enableError;
         }
 
-        var error = GetError(await userManager.SetLockoutEndDateAsync(user, isLocked ? ApplicationUser.AdministratorLockoutEnd : null));
+        var error = IdentityStorage.GetError(await userManager.SetLockoutEndDateAsync(user, isLocked ? ApplicationUser.AdministratorLockoutEnd : null));
         if (error is null && !isLocked)
         {
-            error = GetError(await userManager.ResetAccessFailedCountAsync(user));
+            error = IdentityStorage.GetError(await userManager.ResetAccessFailedCountAsync(user));
         }
 
-        return error ?? GetError(await userManager.UpdateSecurityStampAsync(user));
+        return error ?? IdentityStorage.GetError(await userManager.UpdateSecurityStampAsync(user));
     }
 
     // The stamp stays, so that open sessions keep going.
     private static async Task<string?> SetDisplayNameAsync(UserManager<ApplicationUser> userManager, ApplicationUser user, string? displayName)
     {
         user.DisplayName = displayName;
-        return GetError(await userManager.UpdateAsync(user));
+        return IdentityStorage.GetError(await userManager.UpdateAsync(user));
     }
 
     private static async Task<string?> SetRolesAsync(UserManager<ApplicationUser> userManager, ApplicationUser user, IReadOnlyCollection<string> roles)
@@ -249,18 +231,15 @@ internal static class UserDatabase
         var current = await userManager.GetRolesAsync(user);
         var removed = current.Where(role => !roles.Contains(role, StringComparer.Ordinal)).ToArray();
         var added = roles.Where(role => !current.Contains(role, StringComparer.Ordinal)).ToArray();
-        var error = removed.Length > 0 ? GetError(await userManager.RemoveFromRolesAsync(user, removed)) : null;
+        var error = removed.Length > 0 ? IdentityStorage.GetError(await userManager.RemoveFromRolesAsync(user, removed)) : null;
         if (error is null && added.Length > 0)
         {
-            error = GetError(await userManager.AddToRolesAsync(user, added));
+            error = IdentityStorage.GetError(await userManager.AddToRolesAsync(user, added));
         }
 
         // The stamp stays, so that open sessions keep going and take the new roles from the store at once.
         return error;
     }
-
-    private static string? GetError(IdentityResult result) =>
-        result.Succeeded ? null : string.Join(" ", result.Errors.Select(error => error.Description));
 }
 
 /// <summary>The outcome of a write of <see cref="UserDatabase"/>.</summary>

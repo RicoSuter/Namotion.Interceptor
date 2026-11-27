@@ -107,24 +107,6 @@ public class PolicyUserPermissionsTests
     }
 
     [Fact]
-    public async Task WhenTheUsersRolesChange_ThenTheRoleCheckFollows()
-    {
-        // Arrange
-        await using var graph = await PermissionsTestGraph.CreateAsync(roles: [BuiltInRoles.ReaderName]);
-        var changed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        graph.Permissions.Changed += () => changed.TrySetResult();
-        var before = graph.Permissions.HoldsAllRoles([BuiltInRoles.OperatorName]);
-
-        // Act
-        await graph.SetRolesAsync([BuiltInRoles.OperatorName]);
-
-        // Assert
-        Assert.False(before);
-        await changed.Task.WaitAsync(TestTimeouts.Default);
-        Assert.True(graph.Permissions.HoldsAllRoles([BuiltInRoles.OperatorName]));
-    }
-
-    [Fact]
     public async Task WhenTheUserHoldsEverything_ThenTheyAdministerAnyMemberAndInvokeAnyOperationThatRequiresAdministration()
     {
         // Arrange
@@ -302,12 +284,15 @@ public class PolicyUserPermissionsTests
         var temperature = graph.Device.TryGetRegisteredSubject()!.TryGetProperty("Temperature")!;
         var changed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         graph.Permissions.Changed += () => changed.TrySetResult();
+        var heldBefore = graph.Permissions.HoldsAllRoles([BuiltInRoles.OperatorName]);
 
         // Act
         await graph.SetRolesAsync([BuiltInRoles.OperatorName]);
 
         // Assert
+        Assert.False(heldBefore);
         await changed.Task.WaitAsync(TestTimeouts.Default);
+        Assert.True(graph.Permissions.HoldsAllRoles([BuiltInRoles.OperatorName]));
         Assert.True(graph.Permissions.CanWrite(temperature));
     }
 

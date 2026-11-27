@@ -12,72 +12,25 @@ public class HomeBlazeMemberTagProviderTests
 {
     private readonly HomeBlazeMemberTagProvider _provider = new();
 
-    [Fact]
-    public void WhenAnOperationRequiresAdministration_ThenItIsTaggedAdministration()
+    [Theory]
+    [InlineData(nameof(TagTestSubject.Temperature), MemberTags.State)]
+    [InlineData(nameof(TagTestSubject.Host), MemberTags.Configuration)]
+    [InlineData(nameof(TagTestSubject.Password), MemberTags.Configuration, MemberTags.Secret)]
+    [InlineData("GetCount", MemberTags.Query)]
+    [InlineData("Start", MemberTags.Operation)]
+    [InlineData("Reset", MemberTags.Operation, MemberTags.RequiresConfirmation)]
+    [InlineData("Configure", MemberTags.Operation, MemberTags.Administration)]
+    [InlineData(nameof(TagTestSubject.Child), MemberTags.Subjects)]
+    public void WhenAMemberHasMarkers_ThenItIsTaggedWithTheirTags(string memberName, params string[] expectedTags)
     {
         // Arrange
-        var subject = new TagTestSubject(TestContext.Create()).TryGetRegisteredSubject()!;
-        var provider = new HomeBlazeMemberTagProvider();
-
-        // Act
-        var tags = provider.GetTags(subject.TryGetProperty("Configure")!);
-
-        // Assert
-        Assert.Contains(MemberTags.Operation, tags);
-        Assert.Contains(MemberTags.Administration, tags);
-    }
-
-    [Fact]
-    public void WhenAnOperationDoesNotRequireAdministration_ThenItIsNotTaggedAdministration()
-    {
-        // Arrange
-        var subject = new TagTestSubject(TestContext.Create()).TryGetRegisteredSubject()!;
-        var provider = new HomeBlazeMemberTagProvider();
-
-        // Act
-        var tags = provider.GetTags(subject.TryGetProperty("Start")!);
-
-        // Assert
-        Assert.DoesNotContain(MemberTags.Administration, tags);
-    }
-
-    [Fact]
-    public void WhenAPropertyIsState_ThenItIsTaggedState()
-    {
-        // Arrange
-        var member = GetMember(nameof(TagTestSubject.Temperature));
+        var member = GetMember(memberName);
 
         // Act
         var tags = _provider.GetTags(member);
 
         // Assert
-        AssertTags([MemberTags.State], tags);
-    }
-
-    [Fact]
-    public void WhenAPropertyIsConfiguration_ThenItIsTaggedConfiguration()
-    {
-        // Arrange
-        var member = GetMember(nameof(TagTestSubject.Host));
-
-        // Act
-        var tags = _provider.GetTags(member);
-
-        // Assert
-        AssertTags([MemberTags.Configuration], tags);
-    }
-
-    [Fact]
-    public void WhenAPropertyIsSecretConfiguration_ThenItIsTaggedConfigurationAndSecret()
-    {
-        // Arrange
-        var member = GetMember(nameof(TagTestSubject.Password));
-
-        // Act
-        var tags = _provider.GetTags(member);
-
-        // Assert
-        AssertTags([MemberTags.Configuration, MemberTags.Secret], tags);
+        AssertTags(expectedTags, tags);
     }
 
     [Fact]
@@ -108,58 +61,6 @@ public class HomeBlazeMemberTagProviderTests
         // Assert
         Assert.Null(member.TryGetAttribute(KnownAttributes.Configuration));
         AssertTags([MemberTags.Configuration], tags);
-    }
-
-    [Fact]
-    public void WhenAMemberIsAQuery_ThenItIsTaggedQuery()
-    {
-        // Arrange
-        var member = GetMember("GetCount");
-
-        // Act
-        var tags = _provider.GetTags(member);
-
-        // Assert
-        AssertTags([MemberTags.Query], tags);
-    }
-
-    [Fact]
-    public void WhenAMemberIsAnOperation_ThenItIsTaggedOperation()
-    {
-        // Arrange
-        var member = GetMember("Start");
-
-        // Act
-        var tags = _provider.GetTags(member);
-
-        // Assert
-        AssertTags([MemberTags.Operation], tags);
-    }
-
-    [Fact]
-    public void WhenAnOperationRequiresConfirmation_ThenItIsTaggedOperationAndRequiresConfirmation()
-    {
-        // Arrange
-        var member = GetMember("Reset");
-
-        // Act
-        var tags = _provider.GetTags(member);
-
-        // Assert
-        AssertTags([MemberTags.Operation, MemberTags.RequiresConfirmation], tags);
-    }
-
-    [Fact]
-    public void WhenAPropertyCanContainSubjects_ThenItIsTaggedSubjects()
-    {
-        // Arrange
-        var member = GetMember(nameof(TagTestSubject.Child));
-
-        // Act
-        var tags = _provider.GetTags(member);
-
-        // Assert
-        AssertTags([MemberTags.Subjects], tags);
     }
 
     [Fact]

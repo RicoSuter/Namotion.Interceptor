@@ -24,7 +24,7 @@ public class BlazorSubjectSetupService : ISubjectSetupService
         return SubjectSetupDialog.ShowAsync(_dialogService, new SubjectSetupOptions
         {
             NameField = new SubjectNameOptions("File name", FileExtensions.Json, target.ChildNames),
-            InvokeMember = (target as IInterceptorSubject)?.TryGetMethodMember(nameof(VirtualFolder.CreateAsync)),
+            AdministerMember = (target as IInterceptorSubject)?.TryGetMethodMember(nameof(VirtualFolder.CreateAsync)),
             OnCreatedAsync = result => addSubjectAsync(result, cancellationToken)
         });
     }

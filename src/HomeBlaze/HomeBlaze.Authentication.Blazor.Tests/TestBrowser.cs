@@ -75,9 +75,7 @@ internal sealed partial class TestBrowser : IDisposable
     {
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         using var answer = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        return answer.RootElement.TryGetProperty("error", out var error)
-            ? [error.GetString()!]
-            : [.. answer.RootElement.GetProperty("errors").EnumerateArray().Select(message => message.GetString()!)];
+        return [.. answer.RootElement.GetProperty("errors").EnumerateArray().Select(message => message.GetString()!)];
     }
 
     /// <summary>Gets the page at <paramref name="path"/> and returns the hidden fields of its forms.</summary>

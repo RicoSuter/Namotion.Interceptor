@@ -182,43 +182,13 @@ internal static class SubjectTableRows
 
     private static RegisteredSubjectProperty? FindRowsProperty(SubjectPathResolver resolver, IInterceptorSubject widget, string source, IUserPermissions permissions)
     {
-        RegisteredSubjectProperty? property;
-        try
+        if (ValueReader.ResolveProperty(resolver, widget, source, permissions) is { CanContainSubjects: true } property)
         {
-            property = resolver.ResolveScopedDisplayableProperty(source, PathStyle.Canonical, widget, permissions);
-        }
-        catch
-        {
-            // The source is written by the author of a page, and a malformed one must not take the page down.
-            return null;
+            return property;
         }
 
-        if (property is not null)
-        {
-            // Not resolved as a subject instead, which would follow a reference the viewer may not read.
-            if (!permissions.CanRead(property))
-            {
-                return null;
-            }
-
-            if (property.CanContainSubjects)
-            {
-                return property;
-            }
-        }
-
-        // The property the source ends at, if any, was checked for the viewer above.
-        IInterceptorSubject? subject;
-        try
-        {
-            subject = resolver.ResolveScopedSubject(source, PathStyle.Canonical, widget, permissions);
-        }
-        catch
-        {
-            return null;
-        }
-
-        if (subject is null)
+        // A property the source ends at that the viewer may not read is not followed as a subject.
+        if (ValueReader.ResolveSubject(resolver, widget, source, permissions) is not { } subject)
         {
             return null;
         }

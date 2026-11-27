@@ -307,10 +307,6 @@ public partial class AdministeredStore : IConfigurationWriter
 
     public IReadOnlyCollection<IInterceptorSubject> WrittenSubjects => _writtenSubjects;
 
-    /// <summary>The operation whose member gates creating a subject in the store.</summary>
-    [Operation(Title = "Create")]
-    public Task CreateAsync() => Task.CompletedTask;
-
     public Task<bool> WriteConfigurationAsync(IInterceptorSubject subject, CancellationToken cancellationToken)
     {
         _writtenSubjects.Enqueue(subject);

@@ -91,8 +91,8 @@ public sealed class AuthorizationPolicy
         // The version validates only reads of the registry that holds this instance. An instance that the context's
         // registry does not hold is detached, is being attached, or belongs to another graph's registry; no walk over
         // it could be validated, so it is hidden.
-        var registry = subject.Subject.Context.TryGetService<ISubjectRegistry>();
-        if (registry is null || !ReferenceEquals(registry.TryGetRegisteredSubject(subject.Subject), subject))
+        var registry = TryGetHoldingRegistry(subject);
+        if (registry is null)
         {
             return new VisibilityDecision(isVisible: false, hasReadableMember: false, deniedProperty: null);
         }
@@ -324,8 +324,8 @@ public sealed class AuthorizationPolicy
         }
 
         // Only the registry that holds this instance validates reads of its paths; without one the paths are unknown.
-        var registry = subject.Subject.Context.TryGetService<ISubjectRegistry>();
-        if (registry is null || !ReferenceEquals(registry.TryGetRegisteredSubject(subject.Subject), subject))
+        var registry = TryGetHoldingRegistry(subject);
+        if (registry is null)
         {
             return PathList.Unknown;
         }
@@ -344,6 +344,13 @@ public sealed class AuthorizationPolicy
         }
 
         return PathList.Unknown;
+    }
+
+    // The registry of the subject's context when it holds this instance; null otherwise.
+    private static ISubjectRegistry? TryGetHoldingRegistry(RegisteredSubject subject)
+    {
+        var registry = subject.Subject.Context.TryGetService<ISubjectRegistry>();
+        return registry is not null && ReferenceEquals(registry.TryGetRegisteredSubject(subject.Subject), subject) ? registry : null;
     }
 
     // Also hands out the subject's paths when a rule needed them, for the walk to derive its owners' paths from; none otherwise.

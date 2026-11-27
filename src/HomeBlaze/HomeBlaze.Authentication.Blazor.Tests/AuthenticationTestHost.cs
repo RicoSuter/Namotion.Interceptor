@@ -186,9 +186,8 @@ internal sealed class AuthenticationTestHost : IAsyncDisposable
             .AddAssembly(typeof(AuthenticationTestHost).Assembly);
 
         application.UseHomeBlazeForwardedHeaders();
-        application.UseHomeBlazeWebAuthentication();
+        application.UseHomeBlazeWebAuthentication(McpPath);
         application.UseAntiforgery();
-        application.UseHomeBlazeMcpClientKey(McpPath);
         application.MapDefaultEndpoints();
         application.MapGet("/protected", () => "protected");
         application.MapStorageFiles();

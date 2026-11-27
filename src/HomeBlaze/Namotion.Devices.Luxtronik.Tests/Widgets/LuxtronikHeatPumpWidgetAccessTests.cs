@@ -1,13 +1,9 @@
 using Bunit;
-using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components.Tests.Access;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
-using MudBlazor.Services;
 using Namotion.Devices.Luxtronik.Enums;
 using Namotion.Devices.Luxtronik.HomeBlaze;
 using Namotion.Interceptor;
-using Namotion.Interceptor.Registry;
 using Xunit;
 
 namespace Namotion.Devices.Luxtronik.Tests.Widgets;
@@ -15,28 +11,8 @@ namespace Namotion.Devices.Luxtronik.Tests.Widgets;
 /// <summary>
 /// The widget leaves out the subjects below the device that the viewer may not see.
 /// </summary>
-public sealed class LuxtronikHeatPumpWidgetAccessTests : BunitContext, IAsyncLifetime
+public sealed class LuxtronikHeatPumpWidgetAccessTests : WidgetAccessTestBase
 {
-    private readonly TestUserPermissions _permissions = new();
-
-    public LuxtronikHeatPumpWidgetAccessTests()
-    {
-        Services.AddMudServices(options => options.PopoverOptions.CheckForPopoverProvider = false);
-        Services.AddSingleton<IUserPermissions>(_permissions);
-    }
-
-    public Task InitializeAsync() => Task.CompletedTask;
-
-    // MudBlazor's services only dispose asynchronously, which xUnit 2 calls through IAsyncLifetime alone.
-    async Task IAsyncLifetime.DisposeAsync() => await DisposeAsync();
-
-    private static TSubject Attach<TSubject>(TSubject subject)
-        where TSubject : IInterceptorSubject
-    {
-        subject.Context.AddFallbackContext(InterceptorSubjectContext.Create().WithRegistry());
-        return subject;
-    }
-
     private static string[] GetValues(IRenderedComponent<LuxtronikHeatPumpWidget> rendered) =>
         rendered.FindAll(".mud-typography-h5").Select(value => value.TextContent.Trim()).ToArray();
 
@@ -52,11 +28,11 @@ public sealed class LuxtronikHeatPumpWidgetAccessTests : BunitContext, IAsyncLif
         heatPump.Energy.ElectricalPower = 1234m;
         heatPump.Energy.ThermalPower = 5678m;
         var shownMarkup = Render<LuxtronikHeatPumpWidget>(parameters => parameters.Add(widget => widget.Subject, heatPump)).Markup;
-        _permissions.CannotShow.Add(heatPump.OperatingStatus);
-        _permissions.CannotShow.Add(heatPump.Temperatures.Outside);
-        _permissions.CannotShow.Add(heatPump.Temperatures.Flow);
-        _permissions.CannotShow.Add(heatPump.HotWater.Temperature);
-        _permissions.CannotShow.Add(heatPump.Energy);
+        Permissions.CannotShow.Add(heatPump.OperatingStatus);
+        Permissions.CannotShow.Add(heatPump.Temperatures.Outside);
+        Permissions.CannotShow.Add(heatPump.Temperatures.Flow);
+        Permissions.CannotShow.Add(heatPump.HotWater.Temperature);
+        Permissions.CannotShow.Add(heatPump.Energy);
 
         // Act
         var rendered = Render<LuxtronikHeatPumpWidget>(parameters => parameters.Add(widget => widget.Subject, heatPump));

@@ -25,22 +25,6 @@ public class UserStoreTests
     }
 
     [Fact]
-    public async Task WhenTheLastFullAdministratorWouldLoseEverything_ThenItIsRefused()
-    {
-        // Arrange
-        await using var graph = await AuthenticationTestGraph.CreateAsync();
-        var administration = graph.AdministrationAs(graph.AdminUserId);
-
-        // Act
-        var result = await administration.SetRolesAsync("admin", [BuiltInRoles.OperatorName], CancellationToken.None);
-
-        // Assert
-        Assert.False(result.Succeeded);
-        Assert.Equal("This change would leave no unlocked user with everything and no deny rule on administer; give another user everything without a role that denies administer first.", result.Error);
-        Assert.Equal([BuiltInRoles.EverythingName], graph.UserStore.GetRoles(graph.AdminUserId));
-    }
-
-    [Fact]
     public async Task WhenRolesChange_ThenUserChangedIsRaisedAndTheStampIsUnchanged()
     {
         // Arrange
@@ -611,20 +595,23 @@ public class UserStoreTests
     }
 
     [Fact]
-    public async Task WhenTheLastFullAdministratorIsRemovedOrLocked_ThenItIsRefused()
+    public async Task WhenTheLastFullAdministratorIsDemotedRemovedOrLocked_ThenItIsRefused()
     {
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
         var administration = graph.AdministrationAs(graph.AdminUserId);
-        var expected = "This change would leave no unlocked user with everything and no deny rule on administer; give another user everything without a role that denies administer first.";
 
         // Act
+        var demoted = await administration.SetRolesAsync("admin", [BuiltInRoles.OperatorName], CancellationToken.None);
         var removed = await administration.RemoveAsync("admin", CancellationToken.None);
         var locked = await administration.SetLockedAsync("admin", true, CancellationToken.None);
 
         // Assert
-        Assert.Equal(expected, removed.Error);
-        Assert.Equal(expected, locked.Error);
+        Assert.False(demoted.Succeeded);
+        Assert.Equal(FullAdministratorRefusals.NoUnlockedAdministrator, demoted.Error);
+        Assert.Equal(FullAdministratorRefusals.NoUnlockedAdministrator, removed.Error);
+        Assert.Equal(FullAdministratorRefusals.NoUnlockedAdministrator, locked.Error);
+        Assert.Equal([BuiltInRoles.EverythingName], graph.UserStore.GetRoles(graph.AdminUserId));
         Assert.False(graph.Authorization.Users["admin"].IsLockedOut);
     }
 
@@ -641,7 +628,7 @@ public class UserStoreTests
         var result = await administration.SetRolesAsync("admin", [BuiltInRoles.OperatorName], CancellationToken.None);
 
         // Assert
-        Assert.Equal("This change would leave no unlocked user with everything and no deny rule on administer; give another user everything without a role that denies administer first.", result.Error);
+        Assert.Equal(FullAdministratorRefusals.NoUnlockedAdministrator, result.Error);
     }
 
     [Fact]
@@ -656,7 +643,7 @@ public class UserStoreTests
         var result = await administration.SetRolesAsync("admin", [BuiltInRoles.EverythingName, NoAdministrationRole().Name], CancellationToken.None);
 
         // Assert
-        Assert.Equal("This change would leave no unlocked user with everything and no deny rule on administer; give another user everything without a role that denies administer first.", result.Error);
+        Assert.Equal(FullAdministratorRefusals.NoUnlockedAdministrator, result.Error);
         Assert.Equal([BuiltInRoles.EverythingName], graph.UserStore.GetRoles(graph.AdminUserId));
     }
 
@@ -675,7 +662,7 @@ public class UserStoreTests
         var locked = await administration.SetLockedAsync("admin", true, CancellationToken.None);
 
         // Assert
-        var expected = "This change would leave no unlocked user with everything and no deny rule on administer; give another user everything without a role that denies administer first.";
+        var expected = FullAdministratorRefusals.NoUnlockedAdministrator;
         Assert.Equal(expected, demoted.Error);
         Assert.Equal(expected, removed.Error);
         Assert.Equal(expected, locked.Error);
@@ -697,7 +684,7 @@ public class UserStoreTests
         var removed = await administration.RemoveAsync("admin", CancellationToken.None);
 
         // Assert
-        var expected = "This change would leave no user with everything and no deny rule on administer; give another user everything without a role that denies administer first.";
+        var expected = FullAdministratorRefusals.NoAdministrator;
         Assert.Equal(expected, demoted.Error);
         Assert.Equal(expected, removed.Error);
         Assert.NotNull(graph.UserStore.GetUserId("admin"));

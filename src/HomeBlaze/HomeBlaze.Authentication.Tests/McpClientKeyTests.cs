@@ -1,3 +1,4 @@
+using HomeBlaze.Authentication.Internal;
 using HomeBlaze.Authorization;
 using Xunit;
 
@@ -19,37 +20,6 @@ public class McpClientKeyTests
     }
 
     [Fact]
-    public async Task WhenAKeyIsCreated_ThenOnlyThatKeyVerifies()
-    {
-        // Arrange
-        await using var graph = await AuthenticationTestGraph.CreateAsync();
-        var mcp = (await graph.UserManager.FindByNameAsync(NameRules.McpUserName))!;
-
-        // Act
-        var key = await McpClientKey.CreateAsync(graph.UserManager, mcp);
-
-        // Assert
-        Assert.True(McpClientKey.Matches(await GetStoredHashAsync(graph), key));
-        Assert.False(McpClientKey.Matches(await GetStoredHashAsync(graph), key + "x"));
-    }
-
-    [Fact]
-    public async Task WhenTheKeyIsRevoked_ThenNoKeyIsRequiredAndNoneVerifies()
-    {
-        // Arrange
-        await using var graph = await AuthenticationTestGraph.CreateAsync();
-        var mcp = (await graph.UserManager.FindByNameAsync(NameRules.McpUserName))!;
-        var key = await McpClientKey.CreateAsync(graph.UserManager, mcp);
-
-        // Act
-        await McpClientKey.RevokeAsync(graph.UserManager, mcp);
-
-        // Assert
-        Assert.Null(await GetStoredHashAsync(graph));
-        Assert.False(McpClientKey.Matches(await GetStoredHashAsync(graph), key));
-    }
-
-    [Fact]
     public async Task WhenAKeyIsCreated_ThenItIsUrlSafeAndOnlyItsHashIsStored()
     {
         // Arrange
@@ -57,8 +27,8 @@ public class McpClientKeyTests
         var mcp = (await graph.UserManager.FindByNameAsync(NameRules.McpUserName))!;
 
         // Act
-        var first = await McpClientKey.CreateAsync(graph.UserManager, mcp);
-        var second = await McpClientKey.CreateAsync(graph.UserManager, mcp);
+        var first = (await McpClientKey.CreateAsync(graph.UserManager, mcp)).Key!;
+        var second = (await McpClientKey.CreateAsync(graph.UserManager, mcp)).Key!;
         var stored = await graph.UserManager.GetAuthenticationTokenAsync(mcp, "HomeBlaze", "McpKey");
 
         // Assert
@@ -139,7 +109,7 @@ public class McpClientKeyTests
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
         var mcp = (await graph.UserManager.FindByNameAsync(NameRules.McpUserName))!;
-        var key = await McpClientKey.CreateAsync(graph.UserManager, mcp);
+        var key = (await McpClientKey.CreateAsync(graph.UserManager, mcp)).Key!;
         var access = graph.UserStore;
         var requiredBeforeLoad = access.RequiresKey;
 
@@ -264,6 +234,6 @@ public class McpClientKeyTests
     private static async Task<string?> GetStoredHashAsync(AuthenticationTestGraph graph)
     {
         var mcp = (await graph.UserManager.FindByNameAsync(NameRules.McpUserName))!;
-        return await graph.UserManager.GetAuthenticationTokenAsync(mcp, McpClientKey.LoginProvider, McpClientKey.TokenName);
+        return await graph.UserManager.GetAuthenticationTokenAsync(mcp, IdentityStorage.TokenLoginProvider, McpClientKey.TokenName);
     }
 }

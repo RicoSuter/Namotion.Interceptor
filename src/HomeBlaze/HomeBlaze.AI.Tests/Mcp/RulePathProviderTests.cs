@@ -89,6 +89,39 @@ public class RulePathProviderTests
         Assert.Equal(!deniesUnit, result.TryGetProperty("attributes", out var attributes) && attributes.TryGetProperty("Unit", out _));
     }
 
+    [Theory]
+    [InlineData(null, "/Thing/HomeBlaze:Metadata")]
+    [InlineData("Temperature", "/Thing/Temperature@HomeBlaze:Metadata")]
+    public void WhenARoleDeniesWritingMetadataThatDoesNotExistYet_ThenTheMemberToCheckIsDeniedAndNothingIsAdded(string? propertyName, string path)
+    {
+        // Arrange
+        var context = CreateContext();
+        var thing = new TestThing(context) { Name = "Pump" };
+        _ = new AgentTestRoot(context) { Children = new Dictionary<string, IInterceptorSubject> { ["Thing"] = thing } };
+        var registered = thing.TryGetRegisteredSubject()!;
+        var propertyCount = registered.Properties.Length;
+        var role = new AuthorizationRole
+        {
+            Name = "NoMetadata",
+            Includes = [BuiltInRoles.OperatorName],
+            Deny = [new PermissionRule { Paths = [path], Actions = [PermissionAction.Write] }]
+        };
+        var definition = AuthorizationDefinition.Create(
+            [.. BuiltInRoles.All, role], SystemRules.For(PrincipalKind.Person), AuthorizationActions.All,
+            McpAuthorization.PathProvider, new HomeBlazeMemberTagProvider());
+
+        // Act
+        var member = MetadataValues.GetMemberToCheck(registered, propertyName)!;
+        var isDenied = !definition.Compile([role.Name]).CanWrite(member);
+        var isAllowedWithoutTheRule = definition.Compile([BuiltInRoles.OperatorName]).CanWrite(member);
+
+        // Assert
+        Assert.True(isDenied);
+        Assert.True(isAllowedWithoutTheRule);
+        Assert.Equal(propertyCount, registered.Properties.Length);
+        Assert.Null(registered.TryGetProperty(member.Name));
+    }
+
     private static IInterceptorSubjectContext CreateContext()
     {
         return InterceptorSubjectContext.Create()

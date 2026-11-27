@@ -110,11 +110,19 @@ public static class AuthenticationWebExtensions
     /// <summary>
     /// Adds the request pipeline of sign-in: "authentication unavailable" while the database cannot be used,
     /// authentication, the refusal of every other endpoint than the app and the account endpoints while a person must
-    /// change their password, authorization with the fallback policy, rate limiting and the origin check of the Blazor
-    /// hub. Call it after HTTPS redirection and before antiforgery, map the account endpoints with
-    /// <see cref="AccountEndpoints.MapHomeBlazeAccountEndpoints"/>, and the app with <see cref="WithHomeBlazeAccountGate"/>.
+    /// change their password, authorization with the fallback policy, rate limiting, the key check of the external MCP
+    /// endpoint and the origin check of the Blazor hub. Call it after HTTPS redirection and before antiforgery, map the
+    /// account endpoints with <see cref="AccountEndpoints.MapHomeBlazeAccountEndpoints"/>, and the app with
+    /// <see cref="WithHomeBlazeAccountGate"/>.
     /// </summary>
-    public static WebApplication UseHomeBlazeWebAuthentication(this WebApplication app)
+    /// <param name="app">The application.</param>
+    /// <param name="mcpPath">
+    /// The path of the external MCP endpoint, or null when there is none. Below it, the key of the MCP user is required as
+    /// a bearer token while that user has a key, and every request that carries an <c>Origin</c> header, which web pages
+    /// send, is refused with 403. The endpoint itself must allow anonymous access, as it is not authenticated with the
+    /// session cookie.
+    /// </param>
+    public static WebApplication UseHomeBlazeWebAuthentication(this WebApplication app, PathString? mcpPath = null)
     {
         ArgumentNullException.ThrowIfNull(app);
 
@@ -123,6 +131,11 @@ public static class AuthenticationWebExtensions
         app.UseMiddleware<MustChangePasswordMiddleware>();
         app.UseAuthorization();
         app.UseRateLimiter();
+        if (mcpPath is { } path)
+        {
+            app.UseWhen(context => context.Request.Path.StartsWithSegments(path), branch => branch.UseMiddleware<McpClientKeyMiddleware>());
+        }
+
         app.UseMiddleware<BlazorOriginCheckMiddleware>();
         return app;
     }
@@ -188,16 +201,4 @@ public static class AuthenticationWebExtensions
         }
     }
 
-    /// <summary>
-    /// Requires the key of the MCP user as a bearer token below <paramref name="path"/> while that user has a key, and
-    /// refuses with 403 a request whose <c>Origin</c> header names another scheme, host or port than the request. The
-    /// endpoint itself must allow anonymous access, as it is not authenticated with the session cookie.
-    /// </summary>
-    public static WebApplication UseHomeBlazeMcpClientKey(this WebApplication app, PathString path)
-    {
-        ArgumentNullException.ThrowIfNull(app);
-
-        app.UseWhen(context => context.Request.Path.StartsWithSegments(path), branch => branch.UseMiddleware<McpClientKeyMiddleware>());
-        return app;
-    }
 }

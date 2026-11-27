@@ -39,8 +39,9 @@
                   Class="mt-4" />
 
     <MudTextField @bind-Value="_password"
-                  Label="Password (optional)"
+                  Label="@(_hasPassword ? "Password (leave empty to keep the current one)" : "Password (optional)")"
                   InputType="InputType.Password"
+                  UserAttributes="_passwordAttributes"
                   Immediate="true"
                   OnKeyUp="OnFieldChanged"
                   Class="mt-4" />
@@ -91,6 +92,7 @@
     private string? _rootPath;
     private string? _username;
     private string? _password;
+    private bool _hasPassword;
     private bool _acceptUntrustedServerCertificates;
     private int? _samplingInterval;
     private bool _isEnabled = true;
@@ -99,10 +101,12 @@
     private string _originalServerUrl = string.Empty;
     private string? _originalRootPath;
     private string? _originalUsername;
-    private string? _originalPassword;
     private bool _originalAcceptUntrustedServerCertificates;
     private int? _originalSamplingInterval;
     private bool _originalIsEnabled = true;
+
+    // Keeps the browser from autofilling a stored password into the server password.
+    private readonly Dictionary<string, object?> _passwordAttributes = new() { ["autocomplete"] = "new-password" };
 
     public bool IsValid => !string.IsNullOrWhiteSpace(_name) && !string.IsNullOrWhiteSpace(_serverUrl);
 
@@ -110,10 +114,12 @@
                            _serverUrl != _originalServerUrl ||
                            _rootPath != _originalRootPath ||
                            _username != _originalUsername ||
-                           _password != _originalPassword ||
+                           IsPasswordChanged ||
                            _acceptUntrustedServerCertificates != _originalAcceptUntrustedServerCertificates ||
                            _samplingInterval != _originalSamplingInterval ||
                            _isEnabled != _originalIsEnabled;
+
+    private bool IsPasswordChanged => !string.IsNullOrEmpty(_password);
 
     public string PreferredDialogSize => "Medium";
 
@@ -128,7 +134,7 @@
             _serverUrl = ClientSubject.ServerUrl ?? string.Empty;
             _rootPath = ClientSubject.RootPath;
             _username = ClientSubject.Username;
-            _password = ClientSubject.Password;
+            _hasPassword = !string.IsNullOrEmpty(ClientSubject.Password);
             _acceptUntrustedServerCertificates = ClientSubject.AcceptUntrustedServerCertificates;
             _samplingInterval = ClientSubject.SamplingInterval;
             _isEnabled = ClientSubject.IsEnabled;
@@ -137,7 +143,6 @@
             _originalServerUrl = _serverUrl;
             _originalRootPath = _rootPath;
             _originalUsername = _username;
-            _originalPassword = _password;
             _originalAcceptUntrustedServerCertificates = _acceptUntrustedServerCertificates;
             _originalSamplingInterval = _samplingInterval;
             _originalIsEnabled = _isEnabled;
@@ -158,7 +163,13 @@
             ClientSubject.ServerUrl = _serverUrl;
             ClientSubject.RootPath = _rootPath;
             ClientSubject.Username = _username;
-            ClientSubject.Password = _password;
+            if (IsPasswordChanged)
+            {
+                ClientSubject.Password = _password;
+                _hasPassword = true;
+                _password = null;
+            }
+
             ClientSubject.AcceptUntrustedServerCertificates = _acceptUntrustedServerCertificates;
             ClientSubject.SamplingInterval = _samplingInterval;
             ClientSubject.IsEnabled = _isEnabled;
@@ -167,7 +178,6 @@
             _originalServerUrl = _serverUrl;
             _originalRootPath = _rootPath;
             _originalUsername = _username;
-            _originalPassword = _password;
             _originalAcceptUntrustedServerCertificates = _acceptUntrustedServerCertificates;
             _originalSamplingInterval = _samplingInterval;
             _originalIsEnabled = _isEnabled;

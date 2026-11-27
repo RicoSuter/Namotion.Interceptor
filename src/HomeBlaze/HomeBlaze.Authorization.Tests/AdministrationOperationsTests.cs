@@ -17,6 +17,8 @@ public class AdministrationOperationsTests
         { typeof(HomeBlaze.Plugins.Plugin), "RemovePlugin" },
         { typeof(HomeBlaze.Installation.HomeBlazeClient), "RenameAsync" },
         { typeof(HomeBlaze.Installation.HomeBlazeClient), "ForgetAsync" },
+        { typeof(HomeBlaze.OpcUa.OpcUaServer), "StartAsync" },
+        { typeof(HomeBlaze.OpcUa.OpcUaClient), "StartAsync" },
         { typeof(User), "CreateKeyAsync" },
         { typeof(User), "RevokeKeyAsync" },
         { typeof(Authorization), "AddRoleAsync" },

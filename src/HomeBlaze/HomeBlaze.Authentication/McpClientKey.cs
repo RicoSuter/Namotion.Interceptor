@@ -2,6 +2,7 @@ using System.Buffers.Text;
 using System.Security.Cryptography;
 using System.Text;
 using HomeBlaze.Authentication.Data;
+using HomeBlaze.Authentication.Internal;
 using HomeBlaze.Authorization;
 using Microsoft.AspNetCore.Identity;
 
@@ -14,31 +15,32 @@ namespace HomeBlaze.Authentication;
 /// </summary>
 internal static class McpClientKey
 {
-    internal const string LoginProvider = "HomeBlaze";
     internal const string TokenName = "McpKey";
 
     private const string Prefix = "hb_";
 
-    /// <summary>Creates a key for <paramref name="mcpUser"/>, replacing an earlier one, and returns it; it is never stored.</summary>
-    /// <exception cref="InvalidOperationException">The key could not be stored; the message says why.</exception>
-    public static async Task<string> CreateAsync(UserManager<ApplicationUser> userManager, ApplicationUser mcpUser)
+    /// <summary>
+    /// Creates a key for <paramref name="mcpUser"/>, replacing an earlier one, and returns it, which is never stored; or
+    /// why it could not be stored.
+    /// </summary>
+    public static async Task<(string? Key, string? Error)> CreateAsync(UserManager<ApplicationUser> userManager, ApplicationUser mcpUser)
     {
         ArgumentNullException.ThrowIfNull(userManager);
         ArgumentNullException.ThrowIfNull(mcpUser);
 
         var key = Prefix + Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
-        ThrowIfFailed(await userManager.SetAuthenticationTokenAsync(mcpUser, LoginProvider, TokenName, Hash(key)));
-        return key;
+        var error = IdentityStorage.GetError(
+            await userManager.SetAuthenticationTokenAsync(mcpUser, IdentityStorage.TokenLoginProvider, TokenName, Hash(key)));
+        return error is null ? (key, null) : (null, error);
     }
 
-    /// <summary>Removes the key of <paramref name="mcpUser"/>, if any.</summary>
-    /// <exception cref="InvalidOperationException">The key could not be removed; the message says why.</exception>
-    public static async Task RevokeAsync(UserManager<ApplicationUser> userManager, ApplicationUser mcpUser)
+    /// <summary>Removes the key of <paramref name="mcpUser"/>, if any, and returns why it could not be removed, or null.</summary>
+    public static async Task<string?> RevokeAsync(UserManager<ApplicationUser> userManager, ApplicationUser mcpUser)
     {
         ArgumentNullException.ThrowIfNull(userManager);
         ArgumentNullException.ThrowIfNull(mcpUser);
 
-        ThrowIfFailed(await userManager.RemoveAuthenticationTokenAsync(mcpUser, LoginProvider, TokenName));
+        return IdentityStorage.GetError(await userManager.RemoveAuthenticationTokenAsync(mcpUser, IdentityStorage.TokenLoginProvider, TokenName));
     }
 
     /// <summary>
@@ -50,13 +52,5 @@ internal static class McpClientKey
         CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(storedHash), Encoding.ASCII.GetBytes(Hash(presented)));
 
     /// <summary>Gets the stored form of <paramref name="key"/>.</summary>
-    internal static string Hash(string key) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)));
-
-    private static void ThrowIfFailed(IdentityResult result)
-    {
-        if (!result.Succeeded)
-        {
-            throw new InvalidOperationException(string.Join(" ", result.Errors.Select(error => error.Description)));
-        }
-    }
+    internal static string Hash(string key) => IdentityStorage.Hash(key);
 }

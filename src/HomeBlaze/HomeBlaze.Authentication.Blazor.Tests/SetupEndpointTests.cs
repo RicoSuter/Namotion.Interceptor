@@ -1,5 +1,8 @@
 using System.Net;
+using HomeBlaze.Authentication.Data;
 using HomeBlaze.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Namotion.Interceptor.Testing;
 using Xunit;
@@ -58,6 +61,37 @@ public class SetupEndpointTests
         Assert.False(hadPassword);
         Assert.Equal("/", await TestBrowser.GetAccountRedirectAsync(response));
         Assert.Equal(HttpStatusCode.OK, (await browser.GetAsync("/protected")).StatusCode);
+    }
+
+    [Fact]
+    public async Task WhenAPasswordIsSetWhileASetupCodeIsPending_ThenTheCodeIsRemovedAndRefused()
+    {
+        // Arrange
+        await using var host = await AuthenticationTestHost.StartAsync();
+        string code;
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            code = (await SetupCodes.CreateAsync(userManager, (await userManager.FindByNameAsync("admin"))!, TimeProvider.System)).Code!;
+        }
+
+        using var browser = host.CreateBrowser();
+        Assert.Equal("/", await TestBrowser.GetAccountRedirectAsync(await SignInAsync(browser, "admin", string.Empty)));
+
+        // Act
+        var response = await SetPasswordAsync(browser, Password);
+
+        // Assert
+        Assert.Equal("/", await TestBrowser.GetAccountRedirectAsync(response));
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            Assert.Null(await userManager.GetAuthenticationTokenAsync((await userManager.FindByNameAsync("admin"))!, "HomeBlaze", "SetupCode"));
+        }
+
+        using var attackerBrowser = host.CreateBrowser();
+        Assert.Equal([InvalidSignIn], await TestBrowser.GetAccountErrorsAsync(await RedeemSetupCodeAsync(attackerBrowser, "admin", code, "a password of the attacker")));
+        Assert.False(attackerBrowser.HasSessionCookie);
     }
 
     [Fact]

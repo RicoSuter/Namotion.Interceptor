@@ -18,10 +18,11 @@
                   Class="mt-4" />
 
     <MudTextField @bind-Value="_password"
-                  Label="Password"
-                  Required="true"
+                  Label="@(_hasPassword ? "Password (leave empty to keep the current one)" : "Password")"
+                  Required="@(!_hasPassword)"
                   RequiredError="Password is required"
                   InputType="InputType.Password"
+                  UserAttributes="_passwordAttributes"
                   Immediate="true"
                   OnKeyUp="OnFieldChanged"
                   Class="mt-4" />
@@ -75,25 +76,30 @@
 
     private string _name = string.Empty;
     private string _email = string.Empty;
-    private string _password = string.Empty;
+    private string? _password;
+    private bool _hasPassword;
     private string _serialNumber = string.Empty;
     private int _pollingIntervalSeconds = 90;
 
     private string _originalName = string.Empty;
     private string _originalEmail = string.Empty;
-    private string _originalPassword = string.Empty;
     private string _originalSerialNumber = string.Empty;
     private int _originalPollingIntervalSeconds = 90;
 
+    // Keeps the browser from autofilling a stored password into the account password.
+    private readonly Dictionary<string, object?> _passwordAttributes = new() { ["autocomplete"] = "new-password" };
+
     public bool IsValid => !string.IsNullOrWhiteSpace(_email) &&
-                           !string.IsNullOrWhiteSpace(_password) &&
+                           (_hasPassword || !string.IsNullOrWhiteSpace(_password)) &&
                            !string.IsNullOrWhiteSpace(_serialNumber);
 
     public bool IsDirty => _name != _originalName ||
                            _email != _originalEmail ||
-                           _password != _originalPassword ||
+                           IsPasswordChanged ||
                            _serialNumber != _originalSerialNumber ||
                            _pollingIntervalSeconds != _originalPollingIntervalSeconds;
+
+    private bool IsPasswordChanged => !string.IsNullOrEmpty(_password);
 
     public event Action<bool>? IsValidChanged;
     public event Action<bool>? IsDirtyChanged;
@@ -104,13 +110,12 @@
         {
             _name = Charger.Name;
             _email = Charger.Email;
-            _password = Charger.Password;
+            _hasPassword = !string.IsNullOrEmpty(Charger.Password);
             _serialNumber = Charger.SerialNumber;
             _pollingIntervalSeconds = (int)Charger.PollingInterval.TotalSeconds;
 
             _originalName = _name;
             _originalEmail = _email;
-            _originalPassword = _password;
             _originalSerialNumber = _serialNumber;
             _originalPollingIntervalSeconds = _pollingIntervalSeconds;
         }
@@ -128,13 +133,18 @@
         {
             Charger.Name = _name;
             Charger.Email = _email;
-            Charger.Password = _password;
+            if (IsPasswordChanged)
+            {
+                Charger.Password = _password!;
+                _hasPassword = true;
+                _password = null;
+            }
+
             Charger.SerialNumber = _serialNumber;
             Charger.PollingInterval = TimeSpan.FromSeconds(_pollingIntervalSeconds);
 
             _originalName = _name;
             _originalEmail = _email;
-            _originalPassword = _password;
             _originalSerialNumber = _serialNumber;
             _originalPollingIntervalSeconds = _pollingIntervalSeconds;
 

@@ -1,5 +1,4 @@
 using System.Net;
-using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -68,24 +67,5 @@ public class ReadinessTests
         Assert.Contains(AuthenticationStartup.BindingFailedReason, page);
         Assert.DoesNotContain("--reset-admin", page);
         Assert.DoesNotContain("authentication database", page, StringComparison.OrdinalIgnoreCase);
-    }
-
-    [Fact]
-    public async Task WhenTheDatabaseIsNotReady_ThenTheMcpKeyCheckRefusesWithoutCallingTheEndpoint()
-    {
-        // Arrange
-        await using var host = await AuthenticationTestHost.StartAsync(rootType: typeof(NeverLoadingStorageRoot), waitForStartup: false);
-        var isEndpointCalled = false;
-        var middleware = new McpClientKeyMiddleware(_ => { isEndpointCalled = true; return Task.CompletedTask; }, host.UserStore, host.Database);
-        var context = new DefaultHttpContext();
-
-        // Act
-        await middleware.InvokeAsync(context);
-
-        // Assert
-        Assert.False(host.Database.IsReady);
-        Assert.Equal(StatusCodes.Status503ServiceUnavailable, context.Response.StatusCode);
-        Assert.Equal("no-store", context.Response.Headers.CacheControl.ToString());
-        Assert.False(isEndpointCalled);
     }
 }

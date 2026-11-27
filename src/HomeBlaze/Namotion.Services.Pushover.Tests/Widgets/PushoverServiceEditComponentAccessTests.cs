@@ -1,8 +1,6 @@
 using Bunit;
-using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components.Tests.Access;
 using Microsoft.Extensions.DependencyInjection;
-using MudBlazor.Services;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Services.Pushover.HomeBlaze;
@@ -14,21 +12,12 @@ namespace Namotion.Services.Pushover.Tests.Widgets;
 /// <summary>
 /// The edit component neither lists nor removes the targets the viewer may not see, and edits no target hidden since it opened.
 /// </summary>
-public sealed class PushoverServiceEditComponentAccessTests : BunitContext, IAsyncLifetime
+public sealed class PushoverServiceEditComponentAccessTests : WidgetAccessTestBase
 {
-    private readonly TestUserPermissions _permissions = new();
-
     public PushoverServiceEditComponentAccessTests()
     {
-        Services.AddMudServices(options => options.PopoverOptions.CheckForPopoverProvider = false);
-        Services.AddSingleton<IUserPermissions>(_permissions);
         JSInterop.Mode = JSRuntimeMode.Loose;
     }
-
-    public Task InitializeAsync() => Task.CompletedTask;
-
-    // MudBlazor's services only dispose asynchronously, which xUnit 2 calls through IAsyncLifetime alone.
-    async Task IAsyncLifetime.DisposeAsync() => await DisposeAsync();
 
     [Fact]
     public async Task WhenATargetIsHidden_ThenTheComponentDoesNotListItAndASaveKeepsIt()
@@ -36,7 +25,7 @@ public sealed class PushoverServiceEditComponentAccessTests : BunitContext, IAsy
         // Arrange
         var service = CreateService("Alice", "Bob");
         var bob = service.Targets["Bob"];
-        _permissions.CannotShow.Add(bob);
+        Permissions.CannotShow.Add(bob);
         var rendered = Render<PushoverServiceEditComponent>(parameters => parameters.Add(component => component.Subject, service));
 
         // Act
@@ -54,7 +43,7 @@ public sealed class PushoverServiceEditComponentAccessTests : BunitContext, IAsy
     {
         // Arrange
         var service = CreateService("Alice", "Bob");
-        _permissions.CannotShow.Add(service.Targets["Bob"]);
+        Permissions.CannotShow.Add(service.Targets["Bob"]);
         var rendered = Render<PushoverServiceEditComponent>(parameters => parameters.Add(component => component.Subject, service));
 
         // Act
@@ -71,7 +60,7 @@ public sealed class PushoverServiceEditComponentAccessTests : BunitContext, IAsy
     {
         // Arrange
         var service = CreateService("Alice", "Bob", "Carol");
-        _permissions.CannotShow.Add(service.Targets["Bob"]);
+        Permissions.CannotShow.Add(service.Targets["Bob"]);
         var rendered = Render<PushoverServiceEditComponent>(parameters => parameters.Add(component => component.Subject, service));
 
         // Act
@@ -89,7 +78,7 @@ public sealed class PushoverServiceEditComponentAccessTests : BunitContext, IAsy
         var targets = service.Targets;
         var rendered = Render<PushoverServiceEditComponent>(parameters => parameters.Add(component => component.Subject, service));
         await rendered.InvokeAsync(() => rendered.FindAll("button").Last(button => button.TextContent.Contains("Remove")).Click());
-        _permissions.CannotShow.Add(service.Targets["Bob"]);
+        Permissions.CannotShow.Add(service.Targets["Bob"]);
 
         // Act
         var exception = await Record.ExceptionAsync(() => rendered.InvokeAsync(() => rendered.Instance.SaveAsync(CancellationToken.None)));

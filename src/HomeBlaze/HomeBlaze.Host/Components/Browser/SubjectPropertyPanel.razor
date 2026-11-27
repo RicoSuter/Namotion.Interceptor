@@ -983,8 +983,8 @@
             _linkedSubjectTypes[property] = subjectType;
         }
 
-        return subjectType is not null && PathResolver.ResolveSubject(path, PathStyle.Canonical) is { } subject &&
-            subjectType.IsInstanceOfType(subject) && Permissions.CanShow(subject)
+        return subjectType is not null && PathResolver.ResolveShownSubject(path, PathStyle.Canonical, relativeTo: null, Permissions) is { } subject &&
+            subjectType.IsInstanceOfType(subject)
             ? subject
             : null;
     }
