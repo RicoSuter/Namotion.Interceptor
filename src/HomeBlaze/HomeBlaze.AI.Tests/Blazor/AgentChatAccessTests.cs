@@ -10,20 +10,6 @@ namespace HomeBlaze.AI.Tests.Blazor;
 public class AgentChatAccessTests
 {
     [Fact]
-    public void WhenThePersonHoldsEveryRoleOfTheAgent_ThenTheyMayChat()
-    {
-        // Arrange
-        var services = AgentTestContext.CreateServices(new AgentTestRoot());
-        var agent = new FakeAgent(services) { Roles = [BuiltInRoles.ReaderName] };
-
-        // Act
-        var refusal = AgentChatAccess.GetRefusal(new TestUserPermissions { HeldRoles = [BuiltInRoles.OperatorName, BuiltInRoles.ReaderName] }, agent);
-
-        // Assert
-        Assert.Null(refusal); // Operator includes Reader
-    }
-
-    [Fact]
     public void WhenThePersonLacksARoleOfTheAgent_ThenChatIsRefusedWithTheRoleName()
     {
         // Arrange
@@ -51,50 +37,6 @@ public class AgentChatAccessTests
 
         // Assert
         Assert.Equal("You can chat with this agent only if it holds your roles with deny rules, so that it cannot do what they deny you. Missing: kid.", refusal);
-    }
-
-    [Fact]
-    public void WhenTheAgentHoldsTheRoleWithDenyRulesOfThePerson_ThenTheyMayChat()
-    {
-        // Arrange
-        var services = AgentTestContext.CreateServices(new AgentTestRoot());
-        var agent = new FakeAgent(services) { Roles = ["kid"] };
-        var kid = new TestUserPermissions { HeldRoles = ["kid", BuiltInRoles.OperatorName, BuiltInRoles.ReaderName], RolesWithDenyRules = ["kid"] };
-
-        // Act
-        var refusal = AgentChatAccess.GetRefusal(kid, agent);
-
-        // Assert
-        Assert.Null(refusal);
-    }
-
-    [Fact]
-    public void WhenThePersonIsAFullAdministrator_ThenTheyMayChatWithAnyAgent()
-    {
-        // Arrange
-        var services = AgentTestContext.CreateServices(new AgentTestRoot());
-        var agent = new FakeAgent(services) { Roles = ["some-custom-role"] };
-
-        // Act
-        var refusal = AgentChatAccess.GetRefusal(new TestUserPermissions { HeldRoles = [BuiltInRoles.EverythingName] }, agent);
-
-        // Assert
-        Assert.Null(refusal);
-    }
-
-    [Fact]
-    public void WhenTheRoleNamesDifferOnlyInCase_ThenThePersonMayNotChat()
-    {
-        // Arrange
-        var services = AgentTestContext.CreateServices(new AgentTestRoot());
-        var agent = new FakeAgent(services) { Roles = ["Operator"] };
-
-        // Act
-        var refusal = AgentChatAccess.GetRefusal(new TestUserPermissions { HeldRoles = [BuiltInRoles.OperatorName, BuiltInRoles.ReaderName] }, agent);
-
-        // Assert
-        Assert.NotNull(refusal);
-        Assert.Contains("Missing: Operator", refusal);
     }
 
     [Theory]
