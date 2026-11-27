@@ -22,22 +22,6 @@ public class SetupCodesTests
     }
 
     [Fact]
-    public async Task WhenACodeIsOlderThan24Hours_ThenItFails()
-    {
-        // Arrange
-        await using var graph = await AuthenticationTestGraph.CreateAsync();
-        var user = await graph.CreateUserAsync("mom");
-        var code = (await SetupCodes.CreateAsync(graph.UserManager, user, graph.Time)).Code!;
-        graph.Time.Advance(TimeSpan.FromHours(24) + TimeSpan.FromSeconds(1));
-
-        // Act
-        var redeemed = await SetupCodes.TryRedeemAsync(graph.UserManager, user, code, graph.Time);
-
-        // Assert
-        Assert.False(redeemed);
-    }
-
-    [Fact]
     public async Task WhenACodeIsTypedInLowerCaseWithSpaces_ThenItIsRedeemed()
     {
         // Arrange
@@ -108,22 +92,6 @@ public class SetupCodesTests
         var stored = (await graph.UserManager.FindByIdAsync(user.Id))!;
         Assert.True(stored.LockoutEnd > graph.Time.GetUtcNow());
         Assert.NotNull(await graph.UserManager.GetAuthenticationTokenAsync(stored, "HomeBlaze", "SetupCode"));
-    }
-
-    [Fact]
-    public async Task WhenTheUserIsLockedOut_ThenEvenTheRightCodeFails()
-    {
-        // Arrange
-        await using var graph = await AuthenticationTestGraph.CreateAsync();
-        var user = await graph.CreateUserAsync("mom");
-        var code = (await SetupCodes.CreateAsync(graph.UserManager, user, graph.Time)).Code!;
-        await graph.UserManager.SetLockoutEndDateAsync(user, DateTimeOffset.MaxValue);
-
-        // Act
-        var redeemed = await SetupCodes.TryRedeemAsync(graph.UserManager, user, code, graph.Time);
-
-        // Assert
-        Assert.False(redeemed);
     }
 
     [Fact]

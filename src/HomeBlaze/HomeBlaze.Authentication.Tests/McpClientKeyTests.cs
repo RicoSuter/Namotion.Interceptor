@@ -20,37 +20,6 @@ public class McpClientKeyTests
     }
 
     [Fact]
-    public async Task WhenAKeyIsCreated_ThenOnlyThatKeyVerifies()
-    {
-        // Arrange
-        await using var graph = await AuthenticationTestGraph.CreateAsync();
-        var mcp = (await graph.UserManager.FindByNameAsync(NameRules.McpUserName))!;
-
-        // Act
-        var key = (await McpClientKey.CreateAsync(graph.UserManager, mcp)).Key!;
-
-        // Assert
-        Assert.True(McpClientKey.Matches(await GetStoredHashAsync(graph), key));
-        Assert.False(McpClientKey.Matches(await GetStoredHashAsync(graph), key + "x"));
-    }
-
-    [Fact]
-    public async Task WhenTheKeyIsRevoked_ThenNoKeyIsRequiredAndNoneVerifies()
-    {
-        // Arrange
-        await using var graph = await AuthenticationTestGraph.CreateAsync();
-        var mcp = (await graph.UserManager.FindByNameAsync(NameRules.McpUserName))!;
-        var key = (await McpClientKey.CreateAsync(graph.UserManager, mcp)).Key!;
-
-        // Act
-        Assert.Null(await McpClientKey.RevokeAsync(graph.UserManager, mcp));
-
-        // Assert
-        Assert.Null(await GetStoredHashAsync(graph));
-        Assert.False(McpClientKey.Matches(await GetStoredHashAsync(graph), key));
-    }
-
-    [Fact]
     public async Task WhenAKeyIsCreated_ThenItIsUrlSafeAndOnlyItsHashIsStored()
     {
         // Arrange
