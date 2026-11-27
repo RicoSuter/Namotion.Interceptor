@@ -26,30 +26,7 @@ Authorization is role-based, with roles as data. The generic engine is the libra
 
 ### System Rules
 
-`SystemRules.For(PrincipalKind)` gives the deny rules compiled into every policy of a kind of principal. No role lifts them, because a deny always wins.
-
-```text
-Every kind:
-deny  [secret]                         read, history
-deny  [configuration]                  write
-deny  [administration]                 execute
-
-Non-human (agents and /mcp) additionally:
-deny  [secret]                         write
-deny  [requires-confirmation]          execute
-deny  (every member)                   administer
-deny  types: LlmAgentBase              read, write, execute, history, administer
-deny  types: Authorization, Role, User read, write, execute, history, administer
-
-People additionally:
-deny  types: Authorization, Role       write, execute
-deny  types: User                      read, write, execute, history
-
-Visitors who are not signed in: the people rules, and
-deny  (every member)                   administer
-```
-
-`LlmAgentBase` is named by its full type name, since `HomeBlaze.Authorization` does not reference `HomeBlaze.AI`. `McpMethodInvoker` has its own refusal of an operation that requires confirmation, checked before the policy, so the client is told the actual reason. `[ExcludeFrom]` stays separate: it decides what is offered, not who may reach it.
+`SystemRules.For(PrincipalKind)` gives the deny rules listed in [System Rules](../../administration/authorization.md#system-rules), compiled into every policy of a kind of principal. No role lifts them, because a deny always wins. `LlmAgentBase` is named by its full type name, since `HomeBlaze.Authorization` does not reference `HomeBlaze.AI`. `McpMethodInvoker` has its own refusal of an operation that requires confirmation, checked before the policy, so the client is told the actual reason. `[ExcludeFrom]` stays separate: it decides what is offered, not who may reach it.
 
 Configuration is administration, not writing: changing it can run code or point the application at its own data. `[Operation(RequiresAdministration = true)]` marks the operations that grant power or change what the application is, and the tag `administration` carries it. The system rules keep `write` from reaching configuration and `execute` from reaching these operations, so the generic property panel, `PropertyWriter` and `OperationInvoker` never change configuration through them. Administration is decided where something changes: `IUserPermissions.CanAdminister(member)` allows `administer` on a user-management member when the policy allows it, and on any other member only for a full administrator. Scoped administration of configuration and pages needs a per-type safety classification and is a later step.
 
@@ -80,16 +57,15 @@ The generic editor of a subject, its Edit button (`EditPermissions.CanEdit`) and
 
 `HomeBlazeMcpConfigurationFactory.Create` takes the access policy and sets it on the `McpServerConfiguration`, so every tool provider, including the one of `HomeBlaze.History.Mcp`, decides with `configuration.IsAllowed`, `TryGetReadableProperty` and `TryGetReadableSubject`. The CLI agent route serves the turn's tool set, so it is covered.
 
+The action each tool needs and the text it refuses with are in [Actions](../../administration/authorization.md#actions). The mechanisms:
+
 | Tool | With a policy |
 |------|---------------|
 | `browse`, `search`, `get_property`, `set_property` | The rules of `Namotion.Interceptor.Mcp`: hidden reads as missing, writable needs `write` |
-| `list_methods`, `$methods`, `$title`, `$icon` | Only methods with `read`; the title and the icon only with `read` on them when they are registered members, such as a derived title |
-| `invoke_query`, `invoke_operation`, Markdown tools | Subject resolved with `TryGetReadableSubject`, else "Subject not found."; `read` on the method, else "Method not found"; `execute`, else "Operation 'Name' is not permitted. The access policy does not allow it." |
-| `get_property_history` | Path resolved with `TryGetReadableProperty`, else "Path not found"; then `history`, else "History is not available: path. The access policy does not allow it."; the store is queried with the recorded path of the resolved property (`GetHistoryPath`), whichever spelling the client used |
-| `search_markdown` | Pages readable at their path with `read` and `execute` on `ReadRawContent`; notes whose metadata member is readable |
-| `SetMetadata` | A target that the tools list, and `write` on its metadata member; a target without metadata gets its member registered with a null value first, which is the same as no metadata |
-| `SearchMetadata` | A query with the permissions of the policy: matches whose subject they show and whose metadata member they allow to read, matched on the metadata as they show it |
-| `GetOrder`, `SetOrder` | `GetOrder`, a query, names only the children its permissions show, with read on the member that holds them, and so do the `order` in the metadata of a folder and its property `ChildOrder`, which holds the same order and which the tools do not list. A value filter of the configuration (`IMcpValueFilter`) reduces both where the built-in tools `get_property`, `browse`, `search` and `set_property` return or compare them, `McpMethodInvoker` hands the same filters to page expressions of a query through the permissions it gives the query (`IUserPermissions.GetValue`), the permissions of a person reduce both in their `GetValue` to the children the person is shown, with the same `ChildOrdering.FilterOrder`, and `SearchMetadata` matches the metadata as its permissions show it, so a hidden name cannot be confirmed by searching for it. Other results of `invoke_query`, such as the text of `ReadRawContent`, are method results and are not filtered. `SetOrder` needs `write` on the metadata member of the folder, as `SetMetadata` does. An order in `SetOrder` or in the `order` of `SetMetadata` that names a child the tools do not list is refused with the storage's text for a name that is no child, which names only the children they list, so unlisted and missing cannot be told apart |
+| `invoke_query`, `invoke_operation`, Markdown tools | `McpMethodInvoker` resolves the subject with `TryGetReadableSubject` and checks the method |
+| `get_property_history` | The path is resolved with `TryGetReadableProperty`, and the store is queried with the recorded path of the resolved property (`GetHistoryPath`), whichever spelling the client used |
+| `SetMetadata` | A target without metadata gets its member registered with a null value first, which is the same as no metadata |
+| `GetOrder`, `SetOrder`, `SearchMetadata` | A value filter of the configuration (`IMcpValueFilter`) reduces the `order` of a folder and its property `ChildOrder` where the built-in tools `get_property`, `browse`, `search` and `set_property` return or compare them, `McpMethodInvoker` hands the same filters to page expressions of a query through the permissions it gives the query (`IUserPermissions.GetValue`), the permissions of a person reduce both in their `GetValue` to the children the person is shown, with the same `ChildOrdering.FilterOrder`, and `SearchMetadata` matches the metadata as its permissions show it, so a hidden name cannot be confirmed by searching for it. Other results of `invoke_query`, such as the text of `ReadRawContent`, are method results and are not filtered |
 
 **Page expressions.** `ReadEvaluatedContent` is a query of the shared page subject, and agents and people read the same page concurrently, so the reader is passed in: the method takes `IUserPermissions` as a `[FromServices]` parameter, and `MarkdownExpressionContext` resolves a property as missing, which renders empty like a secret, when the permissions do not allow to read it or a member its path reads through, or do not show its subject: `ResolveShownProperty` resolves the path through readable members only (`SubjectPathResolver.ResolveSubject` with the permissions, which checks the members an absolute path reads through from its cache entry) and then checks the property with `CanReadShown`. Value widgets bound by path, and the texts and value maps of widgets, use the same resolution. `McpMethodInvoker`, which every method and Markdown tool calls through, invokes each method with a service provider that resolves `IUserPermissions` to the permissions of the configuration's access policy, so agents and `/mcp` clients get the same rule in one place. In the browser the scope of the circuit resolves the permissions of the person.
 

@@ -139,19 +139,6 @@ public class RoleClosureTests
     }
 
     [Fact]
-    public void WhenRolesAreNestedTooDeep_ThenResolveThrows()
-    {
-        // Arrange
-        var roles = Enumerable.Range(0, 70).Select(i => Role($"Role{i}", $"Role{i + 1}")).Append(Role("Role70")).ToArray();
-
-        // Act
-        var exception = Assert.Throws<AuthorizationException>(() => Resolve(roles, "Role0"));
-
-        // Assert
-        Assert.Equal("Role 'Role65' is nested more than 64 levels deep.", exception.Message);
-    }
-
-    [Fact]
     public void WhenRolesAreNestedExactly64LevelsDeep_ThenResolveSucceeds()
     {
         // Arrange

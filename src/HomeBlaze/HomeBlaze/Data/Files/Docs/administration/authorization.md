@@ -186,7 +186,7 @@ Rules select members by tag. HomeBlaze tags each member from its markers:
 | `metadata` | The metadata of a subject, `HomeBlaze:Metadata`, or of a property, `Temperature@HomeBlaze:Metadata`, which is also an `attribute` |
 | `administration` | An operation that grants power or changes what the application is, such as `Create` of a storage, `Run Now` of an agent, adding or removing a plugin or any operation of `Authorization` and `User`; it also has `operation` |
 
-A member can have several tags, such as a property that is both `[State]` and `[Configuration]`.
+A member can have several tags, such as a property that is both `[State]` and `[Configuration]`. A tag that is not in this table makes the role fail to compile, so a misspelled tag in a `deny` cannot silently match nothing.
 
 ---
 

@@ -20,7 +20,7 @@ internal static class PathPatternChecks
 
     /// <summary>
     /// Gets why a path pattern is invalid, or null when it is valid: the application refuses it, see
-    /// <see cref="GetLeadingSeparatorErrors"/>, or it does not compile in a role with one rule holding it, as the
+    /// <see cref="FindLeadingSeparatorError(AuthorizationRole, char)"/>, or it does not compile in a role with one rule holding it, as the
     /// library parses patterns only while compiling.
     /// </summary>
     public static string? Validate(string pattern, PathProviderBase pathProvider)
@@ -48,58 +48,16 @@ internal static class PathPatternChecks
     }
 
     /// <summary>
-    /// Gets the error of each of <paramref name="roles"/> with a path pattern that does not start with
-    /// <paramref name="separator"/> or is the separator alone, by role name, or null when there is none.
+    /// Gets the error of the first path pattern of <paramref name="role"/> that does not start with
+    /// <paramref name="separator"/> or is the separator alone, or null when there is none.
     /// </summary>
     /// <remarks>
     /// The policy also takes a pattern without a leading separator, and its hint for the separator alone names
     /// <c>**</c>; every path the application shows starts with the separator, so its rules keep that one spelling.
     /// </remarks>
-    public static Dictionary<string, string>? GetLeadingSeparatorErrors(ImmutableArray<AuthorizationRole> roles, char separator)
-    {
-        Dictionary<string, string>? errors = null;
-        foreach (var role in roles)
-        {
-            if ((FindLeadingSeparatorError(role.Allow, role.Name, separator) ??
-                 FindLeadingSeparatorError(role.Deny, role.Name, separator)) is { } error)
-            {
-                (errors ??= new Dictionary<string, string>(StringComparer.Ordinal))[role.Name] = error;
-            }
-        }
-
-        return errors;
-    }
-
-    /// <summary>
-    /// Gets the error in <paramref name="errors"/> of the first role among <paramref name="roleNames"/> and the roles
-    /// they include, or null. Called before the policy compiles, so a name that is empty or names no role is skipped
-    /// for the policy to report.
-    /// </summary>
-    public static string? FindLeadingSeparatorError(
-        string[] roleNames, ImmutableArray<AuthorizationRole> roles, Dictionary<string, string> errors)
-    {
-        var pending = new Stack<string>(roleNames);
-        var visited = new HashSet<string>(StringComparer.Ordinal);
-        while (pending.TryPop(out var name))
-        {
-            if (string.IsNullOrEmpty(name) || !visited.Add(name))
-            {
-                continue;
-            }
-
-            if (errors.TryGetValue(name, out var error))
-            {
-                return error;
-            }
-
-            foreach (var include in GetIncludes(roles, name))
-            {
-                pending.Push(include);
-            }
-        }
-
-        return null;
-    }
+    public static string? FindLeadingSeparatorError(AuthorizationRole role, char separator) =>
+        FindLeadingSeparatorError(role.Allow, role.Name, separator) ??
+        FindLeadingSeparatorError(role.Deny, role.Name, separator);
 
     // A pattern without a wildcard that resolves to an entry of a dictionary or collection, such as a device in a folder,
     // names a subject that has no member of its own and matches nothing, which the policy cannot tell without the graph.
@@ -273,18 +231,5 @@ internal static class PathPatternChecks
         return pattern.Length == 1
             ? $"Path pattern '{pattern}'{ofRole} matches no member; use '{separator}**' for every member, or '{separator}*' for the members of the root."
             : null;
-    }
-
-    private static ImmutableArray<string> GetIncludes(ImmutableArray<AuthorizationRole> roles, string name)
-    {
-        foreach (var role in roles)
-        {
-            if (string.Equals(role.Name, name, StringComparison.Ordinal))
-            {
-                return role.Includes.IsDefault ? [] : role.Includes;
-            }
-        }
-
-        return [];
     }
 }

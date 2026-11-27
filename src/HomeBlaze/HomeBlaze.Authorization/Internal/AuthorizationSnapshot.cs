@@ -25,8 +25,8 @@ internal sealed class AuthorizationSnapshot
     private readonly ConcurrentDictionary<RoleNameSet, AuthorizationResult>[] _policies = CreatePolicyCaches();
     private readonly RoleCompiler _compiler;
 
-    // The error of each role with a path pattern the application refuses, see PathPatternChecks; null when there is none.
-    private readonly Dictionary<string, string>? _leadingSeparatorErrors;
+    // The error of each role with a rule the application refuses, see RuleChecks; null when there is none.
+    private readonly Dictionary<string, string>? _ruleErrors;
 
     private static ConcurrentDictionary<RoleNameSet, AuthorizationResult>[] CreatePolicyCaches()
     {
@@ -53,7 +53,7 @@ internal sealed class AuthorizationSnapshot
         UnavailableRoles = unavailableRoles.AsReadOnly();
         _customRolesError = customRolesError;
         _compiler = new RoleCompiler(roles, pathProvider);
-        _leadingSeparatorErrors = PathPatternChecks.GetLeadingSeparatorErrors(roles, pathProvider.PathSeparator);
+        _ruleErrors = RuleChecks.GetErrors(roles, pathProvider.PathSeparator);
         RoleNames = ImmutableArray.CreateRange(roles, static role => role.Name);
     }
 
@@ -233,7 +233,7 @@ internal sealed class AuthorizationSnapshot
         var index = IndexOfRole(name);
         var roles = index >= 0 ? _roles.SetItem(index, editedRole) : _roles.Add(editedRole);
         return Compile(
-            roles, [name], PathPatternChecks.GetLeadingSeparatorErrors(roles, _pathProvider.PathSeparator),
+            roles, [name], RuleChecks.GetErrors(roles, _pathProvider.PathSeparator),
             new RoleCompiler(roles, _pathProvider), kind);
     }
 
@@ -249,20 +249,19 @@ internal sealed class AuthorizationSnapshot
             }
         }
 
-        return Compile(_roles, roleNames, _leadingSeparatorErrors, _compiler, kind);
+        return Compile(_roles, roleNames, _ruleErrors, _compiler, kind);
     }
 
     private static AuthorizationResult Compile(
         ImmutableArray<AuthorizationRole> roles,
         string[] roleNames,
-        Dictionary<string, string>? leadingSeparatorErrors,
+        Dictionary<string, string>? ruleErrors,
         RoleCompiler compiler,
         PrincipalKind kind)
     {
-        if (leadingSeparatorErrors is not null &&
-            PathPatternChecks.FindLeadingSeparatorError(roleNames, roles, leadingSeparatorErrors) is { } patternError)
+        if (ruleErrors is not null && RuleChecks.FindError(roleNames, roles, ruleErrors) is { } ruleError)
         {
-            return new AuthorizationResult(AuthorizationPolicy.DenyAll, patternError);
+            return new AuthorizationResult(AuthorizationPolicy.DenyAll, ruleError);
         }
 
         return compiler.Compile(roleNames, kind);
