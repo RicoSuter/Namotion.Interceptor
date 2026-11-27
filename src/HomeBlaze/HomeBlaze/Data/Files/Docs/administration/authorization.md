@@ -70,7 +70,7 @@ Rules select members by tag. HomeBlaze tags each member from its markers:
 | `attribute` | An attribute of a property, such as its metadata |
 | `metadata` | The metadata of a subject, `HomeBlaze:Metadata`, or of a property, `Temperature@HomeBlaze:Metadata`, which is also an `attribute` |
 
-A member can have several tags, such as a property that is both `[State]` and `[Configuration]`.
+A member can have several tags, such as a property that is both `[State]` and `[Configuration]`. A tag that is not in this table makes the role fail to compile, so a misspelled tag in a `deny` cannot silently match nothing.
 
 ---
 

@@ -26,15 +26,7 @@ Authorization is role-based, with roles as data. The generic engine is the libra
 
 ### System Rules
 
-```text
-deny  [secret]                         read, write, history
-deny  [configuration]                  write
-deny  [requires-confirmation]          execute
-deny  types: LlmAgentBase              read, write, execute, history
-deny  types: Authorization, Role       read, write, execute, history
-```
-
-They apply to every non-human client, agents and `/mcp` alike, and no role lifts them, because a deny always wins. `LlmAgentBase` is named by its full type name, since `HomeBlaze.Authorization` does not reference `HomeBlaze.AI`. `McpMethodInvoker` has its own refusal of an operation that requires confirmation, checked before the policy, so the client is told the actual reason. `[ExcludeFrom]` stays separate: it decides what is offered, not who may reach it.
+`SystemRules` holds the deny rules listed in [System Rules](../../administration/authorization.md#system-rules), which apply to every non-human client. `LlmAgentBase` is named by its full type name, since `HomeBlaze.Authorization` does not reference `HomeBlaze.AI`. `McpMethodInvoker` has its own refusal of an operation that requires confirmation, checked before the policy, so the client is told the actual reason. `[ExcludeFrom]` stays separate: it decides what is offered, not who may reach it.
 
 ### Policies
 
@@ -60,16 +52,15 @@ They apply to every non-human client, agents and `/mcp` alike, and no role lifts
 
 `HomeBlazeMcpConfigurationFactory.Create` takes the access policy and sets it on the `McpServerConfiguration`, so every tool provider, including the one of `HomeBlaze.History.Mcp`, decides with `configuration.IsAllowed`, `TryGetReadableProperty` and `TryGetReadableSubject`. The CLI agent route serves the turn's tool set, so it is covered.
 
+The action each tool needs and the text it refuses with are in [Actions](../../administration/authorization.md#actions). The mechanisms:
+
 | Tool | With a policy |
 |------|---------------|
 | `browse`, `search`, `get_property`, `set_property` | The rules of `Namotion.Interceptor.Mcp`: hidden reads as missing, writable needs `write` |
-| `list_methods`, `$methods`, `$title`, `$icon` | Only methods with `read`; the title and the icon only with `read` on them when they are registered members, such as a derived title |
-| `invoke_query`, `invoke_operation`, Markdown tools | Subject resolved with `TryGetReadableSubject`, else "Subject not found."; `read` on the method, else "Method not found"; `execute`, else "Operation 'Name' is not permitted. The access policy does not allow it." |
-| `get_property_history` | Path resolved with `TryGetReadableProperty`, else "Path not found"; then `history`, else "History is not available: path. The access policy does not allow it."; the store is queried with the recorded path of the resolved property (`GetHistoryPath`), whichever spelling the client used |
-| `search_markdown` | Pages readable at their path with `read` and `execute` on `ReadRawContent`; notes whose metadata member is readable |
-| `SetMetadata` | A target that the tools list, and `write` on its metadata member; a target without metadata gets its member registered with a null value first, which is the same as no metadata |
-| `SearchMetadata` | Matches whose subject the tools list and whose metadata member is readable |
-| `GetOrder`, `SetOrder` | `GetOrder` names only the children that the tools list at their path, and so do the `order` in the metadata of a folder and its property `ChildOrder`, which holds the same order and which the tools do not list. A value filter of the configuration (`IMcpValueFilter`) reduces both where the built-in tools `get_property`, `browse`, `search` and `set_property` return or compare them, `McpMethodInvoker` hands the same filters to page expressions of a query through `PropertyReadAccess`, and `SearchMetadata` keeps a match only when the filtered metadata still matches, so a hidden name cannot be confirmed by searching for it. Other results of `invoke_query`, such as the text of `ReadRawContent`, are method results and are not filtered. `SetOrder` needs `write` on the metadata member of the folder, as `SetMetadata` does. An order in `SetOrder` or in the `order` of `SetMetadata` that names a child the tools do not list is refused with the storage's text for a name that is no child, which names only the children they list, so unlisted and missing cannot be told apart |
+| `invoke_query`, `invoke_operation`, Markdown tools | `McpMethodInvoker` resolves the subject with `TryGetReadableSubject` and checks the method |
+| `get_property_history` | The path is resolved with `TryGetReadableProperty`, and the store is queried with the recorded path of the resolved property (`GetHistoryPath`), whichever spelling the client used |
+| `SetMetadata` | A target without metadata gets its member registered with a null value first, which is the same as no metadata |
+| `GetOrder`, `SetOrder`, `SearchMetadata` | A value filter of the configuration (`IMcpValueFilter`) reduces the `order` of a folder and its property `ChildOrder` where the built-in tools `get_property`, `browse`, `search` and `set_property` return or compare them, `McpMethodInvoker` hands the same filters to page expressions of a query through `PropertyReadAccess`, and `SearchMetadata` compares the filtered metadata, so a hidden name cannot be confirmed by searching for it. Other results of `invoke_query`, such as the text of `ReadRawContent`, are method results and are not filtered |
 
 **Page expressions.** `ReadEvaluatedContent` is a query of the shared page subject, called with the MCP arguments, so the caller cannot be passed in, and agents and people read the same page concurrently. `McpMethodInvoker`, which every method and Markdown tool calls through, therefore sets an ambient read check (`PropertyReadAccess`, an `AsyncLocal`) from the configuration's access policy for the duration of each query, as `MarkdownPageLayoutPermission` does for page layout, and `MarkdownExpressionContext` resolves a property the check refuses as missing, which renders empty like a secret. Agents and `/mcp` clients get the same rule in one place, and a scope is entered for every method, without a check for an operation and without a policy, so a check of the calling flow never carries over.
 

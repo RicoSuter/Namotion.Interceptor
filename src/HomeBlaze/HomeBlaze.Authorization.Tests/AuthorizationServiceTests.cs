@@ -182,6 +182,47 @@ public sealed class AuthorizationServiceTests : IDisposable
         await StatusAssert.EqualAsync(result.Error, () => including.Status);
     }
 
+    [Theory]
+    [InlineData("operations")]
+    [InlineData("requires_confirmation")]
+    public async Task WhenADenyNamesAnUnknownTag_ThenTheRoleAndPrincipalsIncludingItAreDenied(string tag)
+    {
+        // Arrange
+        var role = new Role
+        {
+            Includes = ["Operator"],
+            Deny = [new PermissionRule { Tags = [tag], Actions = [AuthorizationActions.Execute] }]
+        };
+        var including = new Role { Includes = ["Custom"] };
+        AddAuthorization(("Custom", role), ("Including", including));
+
+        // Act
+        var result = _service.GetPolicy(["Custom"]);
+        var includingResult = _service.GetPolicy(["Including"]);
+
+        // Assert
+        var expected = $"Tag '{tag}' of role 'Custom' is unknown; the tags are state, configuration, secret, query, operation, requires-confirmation, subjects, attribute, metadata.";
+        Assert.Same(AuthorizationPolicy.DenyAll, result.Policy);
+        Assert.Equal(expected, result.Error);
+        Assert.Same(AuthorizationPolicy.DenyAll, includingResult.Policy);
+        Assert.Equal(expected, includingResult.Error);
+        await StatusAssert.EqualAsync(expected, () => role.Status);
+    }
+
+    [Fact]
+    public void WhenARuleNamesAKnownTagInAnotherCase_ThenTheRoleCompiles()
+    {
+        // Arrange
+        var role = new Role { Deny = [new PermissionRule { Tags = ["Operation"], Actions = [AuthorizationActions.Execute] }] };
+        AddAuthorization(("Custom", role));
+
+        // Act
+        var result = _service.GetPolicy(["Custom"]);
+
+        // Assert
+        Assert.Null(result.Error);
+    }
+
     [Fact]
     public async Task WhenACustomRoleHasABuiltInName_ThenItIsNotUsedAndItsStatusSaysTheNameIsReserved()
     {
