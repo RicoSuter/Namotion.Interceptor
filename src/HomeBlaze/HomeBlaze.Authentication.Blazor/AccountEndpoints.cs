@@ -11,8 +11,8 @@ namespace HomeBlaze.Authentication.Blazor;
 
 /// <summary>
 /// The account endpoints, which the dialogs of the app post their forms to, as only a request, not a circuit, can set the
-/// session cookie. Each answers in JSON: <c>{ "redirect": url }</c> to load next, <c>{ "error": message }</c> or
-/// <c>{ "errors": [messages] }</c> with 400.
+/// session cookie. Each answers in JSON: <c>{ "redirect": url }</c> to load next, or <c>{ "errors": [messages] }</c> with
+/// 400.
 /// </summary>
 public static class AccountEndpoints
 {
@@ -190,8 +190,7 @@ public static class AccountEndpoints
     private static IResult Redirect(string url) =>
         TypedResults.Json(new AccountRedirect(url), AccountJsonContext.Default.AccountRedirect);
 
-    private static IResult Error(string message) =>
-        TypedResults.Json(new AccountError(message), AccountJsonContext.Default.AccountError, statusCode: StatusCodes.Status400BadRequest);
+    private static IResult Error(string message) => Errors([message]);
 
     private static IResult Errors(IReadOnlyList<string> messages) =>
         TypedResults.Json(new AccountErrors(messages), AccountJsonContext.Default.AccountErrors, statusCode: StatusCodes.Status400BadRequest);
@@ -209,12 +208,9 @@ public static class AccountEndpoints
 
 internal sealed record AccountRedirect(string Redirect);
 
-internal sealed record AccountError(string Error);
-
 internal sealed record AccountErrors(IReadOnlyList<string> Errors);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(AccountRedirect))]
-[JsonSerializable(typeof(AccountError))]
 [JsonSerializable(typeof(AccountErrors))]
 internal sealed partial class AccountJsonContext : JsonSerializerContext;

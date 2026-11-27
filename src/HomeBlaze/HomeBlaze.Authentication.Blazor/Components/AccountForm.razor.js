@@ -58,10 +58,6 @@ async function submit(form) {
         return null;
     }
 
-    if (answer !== null && typeof answer.error === 'string') {
-        return [answer.error];
-    }
-
     if (answer !== null && Array.isArray(answer.errors)) {
         const errors = answer.errors.filter(error => typeof error === 'string');
         if (errors.length > 0) {
