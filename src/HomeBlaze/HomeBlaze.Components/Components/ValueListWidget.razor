@@ -3,7 +3,6 @@
 @inherits SelectionContainingWidgetBase
 @inject SubjectPathResolver PathResolver
 @inject ITimeZoneDisplay TimeZone
-@inject IUserPermissions Permissions
 
 @{
     // Read once per render and never kept in a field: its render records the read, so that it renders again when it changes.
@@ -48,21 +47,4 @@
 @code {
     [Parameter]
     public IInterceptorSubject? Subject { get; set; }
-
-    protected override void OnInitialized()
-    {
-        Permissions.Changed += OnPermissionsChanged;
-    }
-
-    private void OnPermissionsChanged() => _ = InvokeAsync(StateHasChanged);
-
-    protected override void Dispose(bool disposing)
-    {
-        if (disposing)
-        {
-            Permissions.Changed -= OnPermissionsChanged;
-        }
-
-        base.Dispose(disposing);
-    }
 }
