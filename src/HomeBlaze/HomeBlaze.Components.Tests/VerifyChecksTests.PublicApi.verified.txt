@@ -1796,7 +1796,6 @@ namespace HomeBlaze.Components.Dialogs
         public SubjectSetupOptions() { }
         public Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty? AdministerMember { get; init; }
         public System.Action<Namotion.Interceptor.IInterceptorSubject>? BeforeSave { get; init; }
-        public Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty? InvokeMember { get; init; }
         public HomeBlaze.Components.Dialogs.SubjectNameOptions? NameField { get; init; }
         public System.Func<HomeBlaze.Storage.Abstractions.CreateSubjectResult, System.Threading.Tasks.Task>? OnCreatedAsync { get; init; }
         public System.Action<Namotion.Interceptor.IInterceptorSubject>? RevertBeforeSave { get; init; }

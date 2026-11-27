@@ -49,19 +49,13 @@ public sealed record SubjectSetupOptions
     public Type? Type { get; init; }
 
     /// <summary>
-    /// The member of the method that creates the subject where the caller puts it, such as the <c>Create</c> operation of a
-    /// folder: Create requires <see cref="IUserPermissions.CanInvoke"/> on it.
+    /// The member that will hold the subject, such as the content of a page or the nodes of a layout, or the method that
+    /// creates it where the caller puts it, such as the <c>Create</c> operation of a folder: Create requires
+    /// <see cref="IUserPermissions.CanAdminister"/> on it, and is refused without it.
     /// </summary>
     /// <remarks>
-    /// Create is refused unless at least one of <see cref="InvokeMember"/> and <see cref="AdministerMember"/> is set, and every
-    /// member that is set must allow it. Checked when Create is clicked, before anything is applied, and again right before
-    /// <see cref="BeforeSave"/> or <see cref="OnCreatedAsync"/>.
+    /// Checked when Create is clicked, before anything is applied, and again right before <see cref="BeforeSave"/> or
+    /// <see cref="OnCreatedAsync"/>.
     /// </remarks>
-    public RegisteredSubjectProperty? InvokeMember { get; init; }
-
-    /// <summary>
-    /// The member that will hold the subject, such as the content of a page or the nodes of a layout: Create requires
-    /// <see cref="IUserPermissions.CanAdminister"/> on it. See <see cref="InvokeMember"/> for how the two combine.
-    /// </summary>
     public RegisteredSubjectProperty? AdministerMember { get; init; }
 }
