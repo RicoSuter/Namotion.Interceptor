@@ -1,11 +1,7 @@
 using Bunit;
-using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components.Tests.Access;
-using Microsoft.Extensions.DependencyInjection;
-using MudBlazor.Services;
 using Namotion.Devices.Gpio.HomeBlaze;
 using Namotion.Interceptor;
-using Namotion.Interceptor.Registry;
 using Xunit;
 
 namespace Namotion.Devices.Gpio.Tests.Widgets;
@@ -13,28 +9,8 @@ namespace Namotion.Devices.Gpio.Tests.Widgets;
 /// <summary>
 /// The widget leaves out the subjects below the device that the viewer may not see.
 /// </summary>
-public sealed class GpioSubjectWidgetAccessTests : BunitContext, IAsyncLifetime
+public sealed class GpioSubjectWidgetAccessTests : WidgetAccessTestBase
 {
-    private readonly TestUserPermissions _permissions = new();
-
-    public GpioSubjectWidgetAccessTests()
-    {
-        Services.AddMudServices(options => options.PopoverOptions.CheckForPopoverProvider = false);
-        Services.AddSingleton<IUserPermissions>(_permissions);
-    }
-
-    public Task InitializeAsync() => Task.CompletedTask;
-
-    // MudBlazor's services only dispose asynchronously, which xUnit 2 calls through IAsyncLifetime alone.
-    async Task IAsyncLifetime.DisposeAsync() => await DisposeAsync();
-
-    private static TSubject Attach<TSubject>(TSubject subject)
-        where TSubject : IInterceptorSubject
-    {
-        subject.Context.AddFallbackContext(InterceptorSubjectContext.Create().WithRegistry());
-        return subject;
-    }
-
     private static string[] GetValues(IRenderedComponent<GpioSubjectWidget> rendered) =>
         rendered.FindAll(".mud-typography-h5").Select(value => value.TextContent.Trim()).ToArray();
 
@@ -51,9 +27,9 @@ public sealed class GpioSubjectWidgetAccessTests : BunitContext, IAsyncLifetime
         };
         gpio.AnalogChannels = new Dictionary<int, AnalogChannel> { [0] = new() };
         var shownMarkup = Render<GpioSubjectWidget>(parameters => parameters.Add(widget => widget.Subject, gpio)).Markup;
-        _permissions.CannotShow.Add(gpio.Pins[1]);
-        _permissions.CannotShow.Add(gpio.Pins[3]);
-        _permissions.CannotShow.Add(gpio.AnalogChannels[0]);
+        Permissions.CannotShow.Add(gpio.Pins[1]);
+        Permissions.CannotShow.Add(gpio.Pins[3]);
+        Permissions.CannotShow.Add(gpio.AnalogChannels[0]);
 
         // Act
         var rendered = Render<GpioSubjectWidget>(parameters => parameters.Add(widget => widget.Subject, gpio));

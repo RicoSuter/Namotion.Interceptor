@@ -1,13 +1,9 @@
 using Bunit;
-using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components.Tests.Access;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
-using MudBlazor.Services;
 using Namotion.Devices.SunSpec.HomeBlaze;
 using Namotion.Devices.SunSpec.Models;
 using Namotion.Interceptor;
-using Namotion.Interceptor.Registry;
 using Xunit;
 
 namespace Namotion.Devices.SunSpec.Tests.Widgets;
@@ -15,27 +11,11 @@ namespace Namotion.Devices.SunSpec.Tests.Widgets;
 /// <summary>
 /// The widget leaves out the subjects below the device that the viewer may not see.
 /// </summary>
-public sealed class SunSpecDeviceWidgetAccessTests : BunitContext, IAsyncLifetime
+public sealed class SunSpecDeviceWidgetAccessTests : WidgetAccessTestBase
 {
-    private readonly TestUserPermissions _permissions = new();
-
     public SunSpecDeviceWidgetAccessTests()
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
-        Services.AddMudServices(options => options.PopoverOptions.CheckForPopoverProvider = false);
-        Services.AddSingleton<IUserPermissions>(_permissions);
-    }
-
-    public Task InitializeAsync() => Task.CompletedTask;
-
-    // MudBlazor's services only dispose asynchronously, which xUnit 2 calls through IAsyncLifetime alone.
-    async Task IAsyncLifetime.DisposeAsync() => await DisposeAsync();
-
-    private static TSubject Attach<TSubject>(TSubject subject)
-        where TSubject : IInterceptorSubject
-    {
-        subject.Context.AddFallbackContext(InterceptorSubjectContext.Create().WithRegistry());
-        return subject;
     }
 
     private static string[] GetValues(IRenderedComponent<SunSpecDeviceWidget> rendered) =>
@@ -50,7 +30,7 @@ public sealed class SunSpecDeviceWidgetAccessTests : BunitContext, IAsyncLifetim
         var logicalDevice = new SunSpecLogicalDevice(1, 0) { Models = [meter] };
         device.Units = new Dictionary<int, SunSpecUnit> { [1] = new(1) { Devices = [logicalDevice] } };
         var shownMarkup = Render<SunSpecDeviceWidget>(parameters => parameters.Add(widget => widget.Subject, device)).Markup;
-        _permissions.CannotShow.Add(meter);
+        Permissions.CannotShow.Add(meter);
 
         // Act
         var rendered = Render<SunSpecDeviceWidget>(parameters => parameters.Add(widget => widget.Subject, device));
@@ -69,7 +49,7 @@ public sealed class SunSpecDeviceWidgetAccessTests : BunitContext, IAsyncLifetim
         var shownDevice = new SunSpecLogicalDevice(1, 0);
         var hiddenDevice = new SunSpecLogicalDevice(1, 1);
         device.Units = new Dictionary<int, SunSpecUnit> { [1] = new(1) { Devices = [shownDevice, hiddenDevice] } };
-        _permissions.CannotShow.Add(hiddenDevice);
+        Permissions.CannotShow.Add(hiddenDevice);
 
         // Act
         var rendered = Render<SunSpecDeviceEditComponent>(parameters => parameters.Add(component => component.Subject, device));
