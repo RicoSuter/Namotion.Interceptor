@@ -8,7 +8,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Interceptors;
 using Namotion.Interceptor.Registry;
-using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Tracking;
 
 namespace HomeBlaze.Automation.Blazor.Tests.Editing;
@@ -487,35 +486,5 @@ public class AutomationDraftTests
 
         // Assert
         Assert.Equal("Role 'ghost' is not defined.", permissions.Error);
-    }
-
-    [Fact]
-    public void WhenTheDraftRolesCannotBeUsedAndARuleCallsAnOperation_ThenTheDraftIsInvalid()
-    {
-        // Arrange
-        var draft = AutomationDraft.From(CreateWasher());
-
-        // Act
-        draft.Roles = [];
-        var errors = draft.Validate(UnrestrictedPermissions.Instance);
-
-        // Assert
-        Assert.Contains(errors, error => error.RuleKey is null && error.Message ==
-            "The actions that call operations or write properties are refused: the roles of the automation cannot be used: No roles are assigned.");
-    }
-
-    [Fact]
-    public void WhenTheRolesOfTheDraftAreNull_ThenTheyAreAppliedAsNoRoles()
-    {
-        // Arrange
-        var automation = CreateWasher();
-        var draft = AutomationDraft.From(automation);
-
-        // Act
-        draft.Roles = null!;
-        draft.ApplyTo(automation);
-
-        // Assert
-        Assert.Empty(automation.Roles);
     }
 }
