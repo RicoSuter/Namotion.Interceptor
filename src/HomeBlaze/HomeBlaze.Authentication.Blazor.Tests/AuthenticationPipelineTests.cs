@@ -684,11 +684,9 @@ public class AuthenticationPipelineTests
     }
 
     [Theory]
-    [InlineData("http://localhost:9999")]
-    [InlineData("https://localhost")]
+    [InlineData("http://localhost")]
     [InlineData("http://evil.example")]
-    [InlineData("null")]
-    public async Task WhenTheMcpEndpointIsCalledFromAnotherOrigin_ThenItIsForbidden(string origin)
+    public async Task WhenTheMcpEndpointIsCalledWithAnOrigin_ThenItIsForbidden(string origin)
     {
         // Arrange
         await using var host = await AuthenticationTestHost.StartAsync();
@@ -720,22 +718,6 @@ public class AuthenticationPipelineTests
 
         // Assert
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-    }
-
-    [Fact]
-    public async Task WhenTheMcpEndpointIsCalledFromTheSameOrigin_ThenItPasses()
-    {
-        // Arrange
-        await using var host = await AuthenticationTestHost.StartAsync();
-        var client = host.CreateClient();
-        var request = new HttpRequestMessage(HttpMethod.Post, AuthenticationTestHost.McpPath);
-        request.Headers.Add("Origin", "http://localhost");
-
-        // Act
-        var response = await client.SendAsync(request);
-
-        // Assert
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
     // Directly in the database, which the stamp check of a fresh cookie does not read, and then in the user store; returns the stamp before.

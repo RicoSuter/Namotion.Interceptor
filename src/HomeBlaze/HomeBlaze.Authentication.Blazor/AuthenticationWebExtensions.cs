@@ -190,7 +190,7 @@ public static class AuthenticationWebExtensions
 
     /// <summary>
     /// Requires the key of the MCP user as a bearer token below <paramref name="path"/> while that user has a key, and
-    /// refuses with 403 a request whose <c>Origin</c> header names another scheme, host or port than the request. The
+    /// refuses with 403 every request that carries an <c>Origin</c> header, as web pages send one. The
     /// endpoint itself must allow anonymous access, as it is not authenticated with the session cookie.
     /// </summary>
     public static WebApplication UseHomeBlazeMcpClientKey(this WebApplication app, PathString path)

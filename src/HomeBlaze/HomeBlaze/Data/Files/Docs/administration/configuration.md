@@ -42,13 +42,15 @@ The shared HTTP clients of HomeBlaze give up connecting after 10 seconds, so an 
 
 ## AllowedHosts
 
-Restricts which `Host` header values the server will accept. `*` allows any host.
+Restricts which `Host` header values the server will accept, separated by `;`. `*` allows any host, which is the default.
 
 ```json
 {
   "AllowedHosts": "*"
 }
 ```
+
+Set it to the host names and addresses under which HomeBlaze is reached whenever other devices than the server can reach it, such as `"homeblaze.local;192.168.1.20"`. With `*`, a web page that makes its own host name point to the server (DNS rebinding) passes the origin check of the app, see [Known Limits](authorization.md#known-limits).
 
 ---
 
