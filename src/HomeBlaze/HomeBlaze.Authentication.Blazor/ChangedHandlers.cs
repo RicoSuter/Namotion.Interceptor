@@ -2,7 +2,10 @@ using Microsoft.Extensions.Logging;
 
 namespace HomeBlaze.Authentication.Blazor;
 
-/// <summary>Raises a change event so that a failing handler, such as the one of another circuit, skips no other handler.</summary>
+/// <summary>
+/// Raises a change event of a circuit so that a failing handler, such as one of a component, skips no other handler, such
+/// as the one that narrows the permissions after a role was removed.
+/// </summary>
 internal static partial class ChangedHandlers
 {
     /// <summary>Invokes every handler of <paramref name="handlers"/>, logging the exception of each one that throws.</summary>
