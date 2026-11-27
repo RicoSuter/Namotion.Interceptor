@@ -24,7 +24,7 @@ public static class AutomationValidator
     /// run order. Relative paths start at the saved rules of the automation, so the relative targets of a rule that is not
     /// saved yet are checked when the action runs.
     /// </summary>
-    /// <param name="automation">The automation whose path resolver and authorizer check the targets.</param>
+    /// <param name="automation">The automation whose path resolver and authorization service check the targets.</param>
     /// <param name="roles">The roles of the configuration, which may differ from the saved <see cref="Automation.Roles"/>.</param>
     /// <param name="states">The states of the configuration.</param>
     /// <param name="initialState">The initial state of the configuration.</param>

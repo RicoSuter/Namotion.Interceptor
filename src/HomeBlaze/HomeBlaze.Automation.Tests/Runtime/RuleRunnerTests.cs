@@ -16,7 +16,7 @@ public class RuleRunnerTests
 
     private RuleRunner CreateRunner()
     {
-        var executor = new ActionExecutor(_graph.Resolver, new AllowAllAutomationAuthorizer(), serviceProvider: null, _time);
+        var executor = new ActionExecutor(_graph.Resolver, TestAuthorization.Shared, serviceProvider: null, _time);
         return new RuleRunner(executor, _graph.Resolver, _time, NullLogger.Instance);
     }
 
@@ -223,7 +223,7 @@ public class RuleRunnerTests
 
         public string? CurrentState { get; private set; }
 
-        public IReadOnlyList<string> Roles { get; } = [];
+        public IReadOnlyList<string> Roles { get; } = TestAuthorization.Everything;
 
         public bool RunUnlessAbandoned(Action write)
         {

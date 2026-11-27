@@ -11,7 +11,7 @@ namespace HomeBlaze.Automation.Tests;
 public sealed class AutomationValidatorTests : IDisposable
 {
     private readonly Automation _automation = new(
-        new SubjectPathResolver(InterceptorSubjectContext.Create(), () => null), TimeProvider.System, new AllowAllAutomationAuthorizer(), new ServiceCollection().BuildServiceProvider(), NullLogger<Automation>.Instance);
+        new SubjectPathResolver(InterceptorSubjectContext.Create(), () => null), TimeProvider.System, TestAuthorization.Shared, new ServiceCollection().BuildServiceProvider(), NullLogger<Automation>.Instance);
 
     public void Dispose() => _automation.Dispose();
 
@@ -37,7 +37,7 @@ public sealed class AutomationValidatorTests : IDisposable
         var rules = new Dictionary<string, AutomationRule> { ["a"] = Rule(), ["b"] = Rule("Rain") };
 
         // Act
-        var errors = AutomationValidator.Validate(_automation, [], ["Day", "Night"], "Day", rules, ["b"]);
+        var errors = AutomationValidator.Validate(_automation, TestAuthorization.Everything, ["Day", "Night"], "Day", rules, ["b"]);
 
         // Assert
         Assert.Empty(errors);
@@ -53,7 +53,7 @@ public sealed class AutomationValidatorTests : IDisposable
         };
 
         // Act
-        var errors = AutomationValidator.Validate(_automation, [], [], null, rules, []);
+        var errors = AutomationValidator.Validate(_automation, TestAuthorization.Everything, [], null, rules, []);
 
         // Assert
         Assert.Contains(errors, error => error.RuleKey == "a" && error.Message.Contains("the arguments are missing", StringComparison.Ordinal));
@@ -66,7 +66,7 @@ public sealed class AutomationValidatorTests : IDisposable
         var rules = new Dictionary<string, AutomationRule> { ["a"] = Rule(onlyIf: "/Weather/Gust >", actions: []) };
 
         // Act
-        var errors = AutomationValidator.Validate(_automation, [], [], null, rules, []);
+        var errors = AutomationValidator.Validate(_automation, TestAuthorization.Everything, [], null, rules, []);
 
         // Assert
         Assert.Equal(2, errors.Length);
@@ -82,7 +82,7 @@ public sealed class AutomationValidatorTests : IDisposable
         var rules = new Dictionary<string, AutomationRule> { ["a"] = null! };
 
         // Act
-        var errors = AutomationValidator.Validate(_automation, [], null!, null, rules, null!);
+        var errors = AutomationValidator.Validate(_automation, TestAuthorization.Everything, null!, null, rules, null!);
 
         // Assert
         Assert.Equal(["it has no trigger", "it has no action"], errors.Select(error => error.Message).ToArray());
@@ -100,7 +100,7 @@ public sealed class AutomationValidatorTests : IDisposable
         };
 
         // Act
-        var errors = AutomationValidator.Validate(_automation, [], [], null, rules, ["b", "a"]);
+        var errors = AutomationValidator.Validate(_automation, TestAuthorization.Everything, [], null, rules, ["b", "a"]);
 
         // Assert
         Assert.Equal(["b", "a"], errors.Select(error => error.RuleKey!).ToArray());
@@ -110,7 +110,7 @@ public sealed class AutomationValidatorTests : IDisposable
     public void WhenAStateIsDefinedTwice_ThenTheErrorBelongsToTheAutomation()
     {
         // Act
-        var errors = AutomationValidator.Validate(_automation, [], ["Day", "Day"], "Day", new Dictionary<string, AutomationRule>(), []);
+        var errors = AutomationValidator.Validate(_automation, TestAuthorization.Everything, ["Day", "Day"], "Day", new Dictionary<string, AutomationRule>(), []);
 
         // Assert
         var error = Assert.Single(errors);
@@ -122,7 +122,7 @@ public sealed class AutomationValidatorTests : IDisposable
     public void WhenAStateNameStartsOrEndsWithWhiteSpace_ThenItIsAnError()
     {
         // Act
-        var errors = AutomationValidator.Validate(_automation, [], [" Day", "Night"], " Day", new Dictionary<string, AutomationRule>(), []);
+        var errors = AutomationValidator.Validate(_automation, TestAuthorization.Everything, [" Day", "Night"], " Day", new Dictionary<string, AutomationRule>(), []);
 
         // Assert
         var error = Assert.Single(errors);
@@ -137,7 +137,7 @@ public sealed class AutomationValidatorTests : IDisposable
         var rules = new Dictionary<string, AutomationRule> { ["a"] = Rule("Storm"), ["b"] = Rule("storm ") };
 
         // Act
-        var errors = AutomationValidator.Validate(_automation, [], [], null, rules, ["a", "b"]);
+        var errors = AutomationValidator.Validate(_automation, TestAuthorization.Everything, [], null, rules, ["a", "b"]);
 
         // Assert
         var error = Assert.Single(errors);
@@ -157,7 +157,7 @@ public sealed class AutomationValidatorTests : IDisposable
         };
 
         // Act
-        var errors = AutomationValidator.Validate(_automation, [], [], null, rules, []);
+        var errors = AutomationValidator.Validate(_automation, TestAuthorization.Everything, [], null, rules, []);
 
         // Assert
         var error = Assert.Single(errors);
@@ -169,18 +169,12 @@ public sealed class AutomationValidatorTests : IDisposable
     public void WhenTheRolesCannotBeUsedAndARuleCallsAnOperation_ThenTheAutomationHasTheRolesError()
     {
         // Arrange
-        using var automation = new Automation(
-            new SubjectPathResolver(InterceptorSubjectContext.Create(), () => null),
-            TimeProvider.System,
-            new RecordingAuthorizer(new DenyingPermissions("the roles of the automation cannot be used: No roles are assigned.")),
-            new ServiceCollection().BuildServiceProvider(),
-            NullLogger<Automation>.Instance);
         var calling = new Dictionary<string, AutomationRule> { ["a"] = Rule() };
         var stateOnly = new Dictionary<string, AutomationRule> { ["a"] = Rule(actions: [new ChangeStateAction { Id = "night", TargetState = "Night" }]) };
 
         // Act
-        var callingErrors = AutomationValidator.Validate(automation, [], ["Night"], "Night", calling, []);
-        var stateOnlyErrors = AutomationValidator.Validate(automation, [], ["Night"], "Night", stateOnly, []);
+        var callingErrors = AutomationValidator.Validate(_automation, [], ["Night"], "Night", calling, []);
+        var stateOnlyErrors = AutomationValidator.Validate(_automation, [], ["Night"], "Night", stateOnly, []);
 
         // Assert
         var error = Assert.Single(callingErrors);
@@ -195,7 +189,7 @@ public sealed class AutomationValidatorTests : IDisposable
     public async Task WhenTheRolesOfAnEditDenyAResolvedTarget_ThenTheRuleHasTheDenial()
     {
         // Arrange
-        await using var host = await AutomationTestHost.StartAsync(_ => { }, authorizer: graph => TestAuthorization.Create(graph));
+        await using var host = await AutomationTestHost.StartAsync(_ => { });
         var rules = new Dictionary<string, AutomationRule> { ["a"] = Rule() };
 
         // Act
@@ -214,8 +208,7 @@ public sealed class AutomationValidatorTests : IDisposable
     {
         // Arrange
         await using var host = await AutomationTestHost.StartAsync(
-            automation => automation.Rules = new Dictionary<string, AutomationRule> { ["saved"] = Rule() },
-            authorizer: graph => TestAuthorization.Create(graph));
+            automation => automation.Rules = new Dictionary<string, AutomationRule> { ["saved"] = Rule() });
         var reset = new AutomationAction[] { new InvokeOperationAction { Id = "reset", OperationPath = "../ResetState" } };
         var rules = new Dictionary<string, AutomationRule> { ["saved"] = Rule(actions: reset), ["new"] = Rule("New", actions: reset) };
 
@@ -285,7 +278,7 @@ public sealed class AutomationValidatorTests : IDisposable
         // Arrange
         var graph = new TestGraph();
         using var automation = new Automation(
-            graph.Resolver, TimeProvider.System, new AllowAllAutomationAuthorizer(), new ServiceCollection().BuildServiceProvider(), NullLogger<Automation>.Instance)
+            graph.Resolver, TimeProvider.System, TestAuthorization.Shared, new ServiceCollection().BuildServiceProvider(), NullLogger<Automation>.Instance)
         {
             Rules = new Dictionary<string, AutomationRule> { ["b"] = Rule("B"), ["a"] = Rule("A"), ["c"] = Rule("C") },
             RuleOrder = ["c", "missing"]

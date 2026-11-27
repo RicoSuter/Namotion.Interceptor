@@ -10,20 +10,26 @@ internal static class TestAuthorization
     /// <summary>The name of the role of <see cref="DenyOpen"/>.</summary>
     public const string StormBlinds = "storm-blinds";
 
-    /// <summary>Creates the authorizer of automations over the roles of the graph, and adds the custom roles when given.</summary>
-    public static RoleAutomationAuthorizer Create(TestGraph graph, params AuthorizationRole[] roles)
+    /// <summary>The roles of the automations of the tests that need no other: <c>everything</c>.</summary>
+    public static readonly string[] Everything = [BuiltInRoles.EverythingName];
+
+    /// <summary>The roles of HomeBlaze over an empty graph, for automations outside a graph or with built-in roles only.</summary>
+    public static AuthorizationService Shared { get; } = CreateService(new TestGraph());
+
+    /// <summary>
+    /// The roles of HomeBlaze over the graph, with paths separated by <c>/</c>, and the custom roles when given; the provider
+    /// of the tools of agents is internal to another project.
+    /// </summary>
+    public static AuthorizationService CreateService(TestGraph graph, params AuthorizationRole[] roles)
     {
-        var service = CreateService(graph);
+        var service = new AuthorizationService(graph.Context, new DefaultPathProvider('/'));
         if (roles.Length > 0)
         {
             AddRoles(graph, roles);
         }
 
-        return new RoleAutomationAuthorizer(service);
+        return service;
     }
-
-    /// <summary>The roles of HomeBlaze over the graph, with paths separated by <c>/</c>; the provider of the tools of agents is internal to another project.</summary>
-    public static AuthorizationService CreateService(TestGraph graph) => new(graph.Context, new DefaultPathProvider('/'));
 
     /// <summary>Attaches an <c>Authorization</c> subject with the custom roles under <c>/Authorization</c>, replacing an earlier one.</summary>
     public static void AddRoles(TestGraph graph, params AuthorizationRole[] roles)

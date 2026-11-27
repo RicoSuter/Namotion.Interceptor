@@ -1,41 +1,38 @@
+using HomeBlaze.Authorization;
 using HomeBlaze.Automation.Blazor.Editing;
 using HomeBlaze.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor;
+using Namotion.Interceptor.Registry;
+using Namotion.Interceptor.Registry.Paths;
+using Namotion.Interceptor.Tracking;
 
 namespace HomeBlaze.Automation.Blazor.Tests.Testing;
 
 /// <summary>Automations outside a graph, for tests of the editor that need their configuration only.</summary>
 internal static class TestAutomations
 {
-    public static Automation Create(Action<Automation>? configure = null, IAutomationAuthorizer? authorizer = null)
+    /// <summary>The built-in roles of HomeBlaze over an empty graph, which every automation of the tests uses.</summary>
+    public static AuthorizationService Authorization { get; } =
+        new(InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry(), new DefaultPathProvider('/'));
+
+    /// <summary>Creates an automation with the role <c>everything</c>, which <paramref name="configure"/> may change.</summary>
+    public static Automation Create(Action<Automation>? configure = null)
     {
         var automation = new Automation(
             new SubjectPathResolver(InterceptorSubjectContext.Create(), () => null),
             TimeProvider.System,
-            authorizer ?? new AllowAllAutomationAuthorizer(),
+            Authorization,
             new ServiceCollection().BuildServiceProvider(),
-            NullLogger<Automation>.Instance);
+            NullLogger<Automation>.Instance)
+        {
+            Roles = [BuiltInRoles.EverythingName]
+        };
         configure?.Invoke(automation);
         return automation;
     }
 
     /// <summary>The expressions of a rule with the key <c>rule</c> of a new automation.</summary>
     public static RuleExpressions Expressions(bool allowsEvent = false) => new(Create(), "rule", allowsEvent);
-}
-
-/// <summary>Permissions that refuse every call and write with an error, as while the roles cannot be used.</summary>
-internal sealed class UnusableRolesAuthorizer(string error) : IAutomationAuthorizer
-{
-    public IAutomationPermissions GetPermissions(IReadOnlyList<string> roles) => new UnusablePermissions(error);
-
-    private sealed class UnusablePermissions(string error) : IAutomationPermissions
-    {
-        public string? Error { get; } = error;
-
-        public string? GetOperationDenial(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty operation) => Error;
-
-        public string? GetPropertyWriteDenial(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property) => Error;
-    }
 }

@@ -24,7 +24,7 @@ public class AutomationDraftTests
 
     private static ChangeStateAction Enter(string state) => new() { Id = "state-1", TargetState = state };
 
-    private static Automation CreateWasher(IAutomationAuthorizer? authorizer = null) => TestAutomations.Create(automation =>
+    private static Automation CreateWasher() => TestAutomations.Create(automation =>
     {
         automation.Name = "Washer";
         automation.States = ["Idle", "Running"];
@@ -35,7 +35,7 @@ public class AutomationDraftTests
             ["finished"] = Rule("Finished", "Running", new InvokeOperationAction { Id = "call-1", OperationPath = "/Notify/Send" }, Enter("Idle")),
             ["started"] = Rule("Started", "Idle", Enter("Running"))
         };
-    }, authorizer);
+    });
 
     [Fact]
     public void WhenARuleFileHoldsExplicitNulls_ThenTheDraftOpensValidatesAndSavesWithoutThem()
@@ -181,8 +181,7 @@ public class AutomationDraftTests
     public void WhenTheRolesCannotBeUsedAndARuleCallsAnOperation_ThenTheDraftHasTheRolesErrorWhichBlocksSave()
     {
         // Arrange
-        var automation = TestAutomations.Create(
-            authorizer: new UnusableRolesAuthorizer("the roles of the automation cannot be used: No roles are assigned."));
+        var automation = TestAutomations.Create(automation => automation.Roles = []);
         automation.Rules = new Dictionary<string, AutomationRule>
         {
             ["call"] = Rule("Call", null, new InvokeOperationAction { Id = "call-1", OperationPath = "/Notify/Send" })
@@ -460,30 +459,29 @@ public class AutomationDraftTests
     public void WhenThePermissionsOfTheDraftAreRequested_ThenTheyAreThoseOfItsUnsavedRoles()
     {
         // Arrange
-        var authorizer = new RecordingAuthorizer();
-        var draft = AutomationDraft.From(TestAutomations.Create(automation => automation.Roles = ["Reader"], authorizer));
+        var draft = AutomationDraft.From(TestAutomations.Create(automation => automation.Roles = ["reader"]));
 
         // Act
-        draft.Roles = ["Operator"];
+        draft.Roles = ["ghost"];
         var permissions = draft.GetPermissions();
 
         // Assert
-        Assert.Equal("Operator", permissions.Error);
-        Assert.Equal(["Operator"], authorizer.LastRoles!.ToArray());
+        Assert.Equal("Role 'ghost' is not defined.", permissions.Error);
     }
 
     [Fact]
     public void WhenTheDraftRolesCannotBeUsedAndARuleCallsAnOperation_ThenTheDraftIsInvalid()
     {
         // Arrange
-        var draft = AutomationDraft.From(CreateWasher(new RecordingAuthorizer()));
+        var draft = AutomationDraft.From(CreateWasher());
 
         // Act
         draft.Roles = [];
         var errors = draft.Validate();
 
         // Assert
-        Assert.Contains(errors, error => error.RuleKey is null && error.Message == "The actions that call operations or write properties are refused: ");
+        Assert.Contains(errors, error => error.RuleKey is null && error.Message ==
+            "The actions that call operations or write properties are refused: the roles of the automation cannot be used: No roles are assigned.");
     }
 
     [Fact]
@@ -499,26 +497,5 @@ public class AutomationDraftTests
 
         // Assert
         Assert.Empty(automation.Roles);
-    }
-
-    // Answers every request with permissions whose error is the requested roles, so a test sees which roles were asked.
-    private sealed class RecordingAuthorizer : IAutomationAuthorizer
-    {
-        public IReadOnlyList<string>? LastRoles { get; private set; }
-
-        public IAutomationPermissions GetPermissions(IReadOnlyList<string> roles)
-        {
-            LastRoles = roles;
-            return new NamedPermissions(string.Join(", ", roles));
-        }
-
-        private sealed class NamedPermissions(string error) : IAutomationPermissions
-        {
-            public string? Error { get; } = error;
-
-            public string? GetOperationDenial(RegisteredSubjectProperty operation) => Error;
-
-            public string? GetPropertyWriteDenial(RegisteredSubjectProperty property) => Error;
-        }
     }
 }

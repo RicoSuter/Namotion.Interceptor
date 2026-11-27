@@ -149,8 +149,7 @@ public class AutomationConfigurationTests
             {
                 automation.Roles = [BuiltInRoles.OperatorName];
                 automation.Rules = Keyed(("retract", Retract()));
-            },
-            authorizer: graph => TestAuthorization.Create(graph));
+            });
 
         // Act
         host.Automation.Roles = [BuiltInRoles.ReaderName];
@@ -366,7 +365,7 @@ public class AutomationConfigurationTests
                 automation.Roles = [TestAuthorization.StormBlinds];
                 automation.Rules = Keyed(("retract", Retract()));
             },
-            authorizer: graph => TestAuthorization.Create(graph, TestAuthorization.DenyOpen()));
+            customRoles: [TestAuthorization.DenyOpen()]);
 
         // Act
         await host.SaveAsync(Keyed(("retract", On("Retract", When("/Weather/Gust > 8"), Invoke("/Blinds/Open")))));
@@ -396,8 +395,7 @@ public class AutomationConfigurationTests
             {
                 automation.Roles = ["ghost"];
                 automation.Rules = Keyed(("retract", Retract()));
-            },
-            authorizer: graph => TestAuthorization.Create(graph));
+            });
 
         // Act
         host.Weather.Gust = 9;

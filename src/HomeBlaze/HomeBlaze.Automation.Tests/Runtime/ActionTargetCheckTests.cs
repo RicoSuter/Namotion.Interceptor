@@ -1,3 +1,4 @@
+using HomeBlaze.Authorization;
 using HomeBlaze.Automation.Runtime;
 using HomeBlaze.Automation.Tests.Testing;
 using static HomeBlaze.Automation.Tests.Testing.RuleBuilder;
@@ -11,9 +12,7 @@ public class ActionTargetCheckTests
 
     public ActionTargetCheckTests() => _graph.Add("Blinds", new TestBlinds());
 
-    private ActionTargetCheck Create(IAutomationPermissions permissions) => new(_graph.Resolver, permissions, _ => _rule);
-
-    private static IAutomationPermissions AllowAll => new AllowAllAutomationAuthorizer().GetPermissions([]);
+    private ActionTargetCheck Create(params string[] roles) => new(_graph.Resolver, TestAuthorization.Shared.GetPolicy(roles), _ => _rule);
 
     [Theory]
     [InlineData("/Nothing/Close")]
@@ -21,7 +20,7 @@ public class ActionTargetCheckTests
     public void WhenATargetDoesNotResolve_ThenItIsNotCheckableYet(string path)
     {
         // Act
-        var error = Create(new DenyingPermissions()).Check("r", Invoke(path));
+        var error = Create(BuiltInRoles.ReaderName).Check("r", Invoke(path));
 
         // Assert
         Assert.Null(error);
@@ -31,7 +30,7 @@ public class ActionTargetCheckTests
     public void WhenResolvedTargetsAreWhatAnAutomationNeverDoes_ThenEachHasItsError()
     {
         // Arrange
-        var check = Create(AllowAll);
+        var check = Create(BuiltInRoles.EverythingName);
 
         // Act
         var query = check.Check("r", Invoke("/Blinds/GetPosition"));
@@ -49,25 +48,25 @@ public class ActionTargetCheckTests
     }
 
     [Fact]
-    public void WhenThePermissionsDenyAResolvedTarget_ThenTheDenialIsTheError()
+    public void WhenTheRolesDenyAResolvedTarget_ThenTheDenialIsTheError()
     {
         // Arrange
-        var check = Create(new DenyingPermissions());
+        var check = Create(BuiltInRoles.ReaderName);
 
         // Act
         var call = check.Check("r", Invoke("/Blinds/Close"));
         var write = check.Check("r", Set("/Blinds/Position", "1"));
 
         // Assert
-        Assert.Equal("/Blinds/Close: the automation may not call Close", call);
-        Assert.Equal("/Blinds/Position: the automation may not write Position", write);
+        Assert.Equal("/Blinds/Close: no role of the automation allows calling it", call);
+        Assert.Equal("/Blinds/Position: no role of the automation allows writing it", write);
     }
 
     [Fact]
     public void WhenTheRolesCannotBeUsed_ThenOnlyWhatAnAutomationNeverDoesIsAnError()
     {
         // Arrange
-        var check = Create(new DenyingPermissions("the roles of the automation cannot be used: Role 'Ghost' is not defined."));
+        var check = Create("Ghost");
 
         // Act
         var call = check.Check("r", Invoke("/Blinds/Close"));

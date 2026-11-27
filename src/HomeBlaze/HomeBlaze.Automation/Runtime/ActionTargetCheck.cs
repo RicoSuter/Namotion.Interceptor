@@ -1,3 +1,4 @@
+using HomeBlaze.Authorization;
 using HomeBlaze.Automation.Expressions;
 using HomeBlaze.Services;
 using Namotion.Interceptor;
@@ -15,13 +16,13 @@ namespace HomeBlaze.Automation.Runtime;
 internal sealed class ActionTargetCheck
 {
     private readonly SubjectPathResolver _resolver;
-    private readonly IAutomationPermissions _permissions;
+    private readonly AuthorizationResult _permissions;
     private readonly Func<string, AutomationRule> _getAnchor;
 
     /// <param name="resolver">Resolves the paths of the targets.</param>
     /// <param name="permissions">What the roles allow.</param>
     /// <param name="getAnchor">The subject that relative paths of the rule with the key start at.</param>
-    public ActionTargetCheck(SubjectPathResolver resolver, IAutomationPermissions permissions, Func<string, AutomationRule> getAnchor)
+    public ActionTargetCheck(SubjectPathResolver resolver, AuthorizationResult permissions, Func<string, AutomationRule> getAnchor)
     {
         _resolver = resolver;
         _permissions = permissions;
@@ -44,17 +45,18 @@ internal sealed class ActionTargetCheck
         }
 
         return property.TryGetMethodMetadata() is { } method
-            ? AutomationTargets.CheckOperationNever(path, method) ?? CheckRoles(() => AutomationTargets.GetDenial(path, property, _permissions, isWrite: false))
+            ? AutomationTargets.CheckOperationNever(path, method) ?? CheckRoles(path, property, isWrite: false)
             : $"No operation at {path}";
     }
 
     private string? CheckWrite(string ruleKey, string path) =>
         Resolve(ruleKey, path) is { } property
-            ? AutomationTargets.CheckWriteNever(path, property) ?? CheckRoles(() => AutomationTargets.GetDenial(path, property, _permissions, isWrite: true))
+            ? AutomationTargets.CheckWriteNever(path, property) ?? CheckRoles(path, property, isWrite: true)
             : null;
 
     // The roles are checked only when they can be used; otherwise the run refuses, with the reason.
-    private string? CheckRoles(Func<string?> check) => _permissions.Error is null ? check() : null;
+    private string? CheckRoles(string path, RegisteredSubjectProperty property, bool isWrite) =>
+        _permissions.Error is null ? AutomationTargets.GetDenial(path, property, _permissions, isWrite) : null;
 
     private RegisteredSubjectProperty? Resolve(string ruleKey, string path) =>
         string.IsNullOrWhiteSpace(path) ? null : _resolver.ResolveTarget(path, _getAnchor(ruleKey));

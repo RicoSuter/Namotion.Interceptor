@@ -22,7 +22,7 @@ public class AutomationServiceCollectionExtensionsTests
     }
 
     [Fact]
-    public void WhenAutomationIsAdded_ThenTheRolesDecideAndAnAutomationCanBeCreatedFromTheServices()
+    public void WhenAutomationIsAdded_ThenAnAutomationCanBeCreatedFromTheServicesWithTheirAuthorization()
     {
         // Arrange
         var services = CreateServices();
@@ -34,7 +34,7 @@ public class AutomationServiceCollectionExtensionsTests
         using var automation = ActivatorUtilities.CreateInstance<Automation>(provider);
 
         // Assert
-        Assert.IsType<RoleAutomationAuthorizer>(automation.Authorizer);
+        Assert.Same(provider.GetRequiredService<AuthorizationService>(), automation.AuthorizationService);
         Assert.Same(TimeProvider.System, automation.TimeProvider);
         Assert.True(automation.Enabled);
         Assert.Empty(automation.Roles);
@@ -45,7 +45,7 @@ public class AutomationServiceCollectionExtensionsTests
     {
         // Arrange
         var services = CreateServices();
-        services.AddSingleton<IAutomationAuthorizer, AllowAllAutomationAuthorizer>();
+        services.AddSingleton(TestAuthorization.Shared);
         services.AddHomeBlazeAutomation();
         using var provider = services.BuildServiceProvider();
 
@@ -66,30 +66,14 @@ public class AutomationServiceCollectionExtensionsTests
 
         // Act
         using var automation = new Automation(
-            new SubjectPathResolver(InterceptorSubjectContext.Create(), () => null), TimeProvider.System, new AllowAllAutomationAuthorizer(), provider, NullLogger<Automation>.Instance);
+            new SubjectPathResolver(InterceptorSubjectContext.Create(), () => null), TimeProvider.System, TestAuthorization.Shared, provider, NullLogger<Automation>.Instance);
 
         // Assert
         Assert.Same(AutomationChangeDispatcher.From(provider), automation.ChangeDispatcher);
     }
 
     [Fact]
-    public void WhenAnAuthorizerIsRegisteredFirst_ThenItIsKept()
-    {
-        // Arrange
-        var services = CreateServices();
-        services.AddSingleton<IAutomationAuthorizer, AllowAllAutomationAuthorizer>();
-
-        // Act
-        services.AddHomeBlazeAutomation();
-        using var provider = services.BuildServiceProvider();
-        using var automation = ActivatorUtilities.CreateInstance<Automation>(provider);
-
-        // Assert
-        Assert.IsType<AllowAllAutomationAuthorizer>(automation.Authorizer);
-    }
-
-    [Fact]
-    public void WhenAuthorizationIsNotRegistered_ThenResolvingTheAuthorizerThrowsInsteadOfAllowingAll()
+    public void WhenAuthorizationIsNotRegistered_ThenCreatingAnAutomationThrowsInsteadOfAllowingAll()
     {
         // Arrange
         var services = CreateServices();
@@ -97,7 +81,6 @@ public class AutomationServiceCollectionExtensionsTests
         using var provider = services.BuildServiceProvider();
 
         // Act & Assert
-        Assert.Throws<InvalidOperationException>(() => provider.GetRequiredService<IAutomationAuthorizer>());
         Assert.Throws<InvalidOperationException>(() => ActivatorUtilities.CreateInstance<Automation>(provider));
     }
 }

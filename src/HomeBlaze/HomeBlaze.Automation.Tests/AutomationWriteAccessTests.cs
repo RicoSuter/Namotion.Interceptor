@@ -27,7 +27,7 @@ public sealed class AutomationWriteAccessTests : IDisposable
     {
         _service = TestAuthorization.CreateService(_graph);
         _automation = new Automation(
-            _graph.Resolver, TimeProvider.System, new AllowAllAutomationAuthorizer(), new ServiceCollection().BuildServiceProvider(), NullLogger<Automation>.Instance)
+            _graph.Resolver, TimeProvider.System, _service, new ServiceCollection().BuildServiceProvider(), NullLogger<Automation>.Instance)
         {
             Roles = [BuiltInRoles.OperatorName],
             Rules = Keyed(("retract", On("Retract", When("/Weather/Gust > 8"), Invoke("/Blinds/Close"))))

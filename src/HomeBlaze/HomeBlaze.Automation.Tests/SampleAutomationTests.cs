@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using HomeBlaze.Automation.Runtime;
+using HomeBlaze.Automation.Tests.Testing;
 using HomeBlaze.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -56,7 +57,7 @@ public partial class SampleAutomationTests
             using var automation = Deserialize(json, provider);
             var written = CreateSerializer(provider).Serialize(automation);
             errors.AddRange(FindUnreadMembers(JsonDocument.Parse(json).RootElement, JsonDocument.Parse(written).RootElement, automation.Name ?? "?"));
-            errors.AddRange(AutomationValidator.Validate(automation, automation.Roles, automation.States, automation.InitialState, automation.Rules, automation.RuleOrder)
+            errors.AddRange(AutomationValidator.Validate(automation, TestAuthorization.Everything, automation.States, automation.InitialState, automation.Rules, automation.RuleOrder)
                 .Select(error => $"{automation.Name}: {error.Message}"));
         }
 
@@ -98,13 +99,13 @@ public partial class SampleAutomationTests
         }
     }
 
-    // The samples are checked without the roles of an installation, which need its graph.
+    // The samples are checked with the role everything, without the custom roles of an installation, which need its graph.
     private static ServiceProvider CreateServices()
     {
         var services = new ServiceCollection();
         services.AddSingleton(new SubjectPathResolver(InterceptorSubjectContext.Create(), () => null));
         services.AddSingleton(typeof(ILogger<>), typeof(NullLogger<>));
-        services.AddSingleton<IAutomationAuthorizer, AllowAllAutomationAuthorizer>();
+        services.AddSingleton(TestAuthorization.Shared);
         services.AddHomeBlazeAutomation();
         return services.BuildServiceProvider();
     }

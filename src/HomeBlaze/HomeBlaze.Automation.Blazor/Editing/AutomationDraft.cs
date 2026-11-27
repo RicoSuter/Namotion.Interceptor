@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Text.RegularExpressions;
+using HomeBlaze.Authorization;
 
 namespace HomeBlaze.Automation.Blazor.Editing;
 
@@ -56,7 +57,7 @@ public sealed class AutomationDraft
     }
 
     /// <summary>What the automation may call and write with the roles of the draft, for the targets the editor offers.</summary>
-    internal IAutomationPermissions GetPermissions() => AutomationTargets.GetPermissions(_automation, Roles ?? []);
+    internal AuthorizationResult GetPermissions() => AutomationTargets.GetPermissions(_automation, Roles ?? []);
 
     /// <summary>The errors of the configuration as the automation and the editor check it.</summary>
     internal ImmutableArray<AutomationValidationError> Validate() =>

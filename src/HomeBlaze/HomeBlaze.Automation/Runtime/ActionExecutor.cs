@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using HomeBlaze.Abstractions.Metadata;
+using HomeBlaze.Authorization;
 using HomeBlaze.Automation.Expressions;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Display;
@@ -8,13 +9,13 @@ using Namotion.Interceptor.Registry.Abstractions;
 namespace HomeBlaze.Automation.Runtime;
 
 /// <summary>
-/// Runs the operation calls and property writes of rules: resolves the target, refuses what an automation may not do,
-/// what its roles do not allow or what the authorizer failed to decide, binds the arguments and executes. A failure is a result with its reason; an exception is thrown only once the caller's token is
+/// Runs the operation calls and property writes of rules: resolves the target, refuses what an automation may not do or
+/// what its roles do not allow, binds the arguments and executes. A failure is a result with its reason; an exception is thrown only once the caller's token is
 /// canceled, which need not be an <see cref="OperationCanceledException"/>.
 /// </summary>
 internal sealed class ActionExecutor(
     SubjectPathResolver resolver,
-    IAutomationAuthorizer authorizer,
+    AuthorizationService authorizationService,
     IServiceProvider? serviceProvider,
     TimeProvider timeProvider)
 {
@@ -23,7 +24,7 @@ internal sealed class ActionExecutor(
 
     /// <summary>Creates the executor of the rules of the automation, with its services.</summary>
     public static ActionExecutor For(Automation automation) =>
-        new(automation.PathResolver, automation.Authorizer, automation.ServiceProvider, automation.TimeProvider);
+        new(automation.PathResolver, automation.AuthorizationService, automation.ServiceProvider, automation.TimeProvider);
 
     public async Task<ActionResult> InvokeOperationAsync(InvokeOperationAction action, ActionScope scope, CancellationToken cancellationToken)
     {
@@ -121,7 +122,7 @@ internal sealed class ActionExecutor(
             return false;
         }
 
-        // Refused before the authorizer is asked: what an automation never does, and a disabled operation.
+        // Refused before the roles are asked: what an automation never does, and a disabled operation.
         error = AutomationTargets.CheckOperationNever(path, method) ??
             (property.IsMethodEnabled() ? null : $"{path} is disabled") ??
             AutomationTargets.GetDenial(path, property, GetPermissions(scope), isWrite: false);
@@ -168,7 +169,7 @@ internal sealed class ActionExecutor(
     }
 
     // Asked for every action, so that a changed custom role applies to the next action of a run.
-    private IAutomationPermissions GetPermissions(ActionScope scope) => AutomationTargets.GetPermissions(authorizer, scope.Roles);
+    private AuthorizationResult GetPermissions(ActionScope scope) => authorizationService.GetPolicy(scope.Roles);
 
     private sealed record PreparedOperation(MethodMetadata Method, object?[] Arguments, string Description);
 
