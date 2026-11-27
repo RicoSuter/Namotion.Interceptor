@@ -234,7 +234,7 @@ An automation runs as its own principal with the roles in its `Roles`, which the
 What the roles do not decide:
 
 - **Reading**: conditions, filters and texts read every value except secrets, as the [watch paths](authorization.md#watch-paths) of agents do, because the person who writes a rule chose its paths. **Test now** and the previews of the editor show only the values the caller may read: what the roles of an agent allow when it calls `invoke_query`, and what the roles of the person allow in the browser. **Test now** only describes the actions and never runs them, and it describes them with the roles the automation has now. The run records of a rule hold its rendered arguments and are readable to whoever may read the rule.
-- **The person who edits**: creating or changing an automation is configuration, which only a full administrator may change, see [Administration](authorization.md#administration), so nobody else can give an automation roles.
+- **The person who edits**: creating or changing an automation is configuration, which only a full administrator may change, see [Administration](authorization.md#administration), so nobody else can give an automation roles. The roles must also include each role of that person with deny rules, so that the automation cannot do what those rules deny them: the editor lists `The roles must include your roles with deny rules: kid.` and blocks Save, see [Roles With Deny Rules](authorization.md#roles-with-deny-rules). A configuration file changed in the data folder is not checked, as its writer is not known.
 - **What an operation does**: a role decides whether an operation runs, not what it changes as part of its work.
 
 **Agents and `/mcp` clients** can neither create nor change an automation, whatever their roles, so they never give an automation more than a person did: the system rules deny writing configuration, which covers `Roles`, the rules and every other setting, and the Markdown tools cannot add a block to a page or change one, other than layout blocks, so they can neither add an automation block nor change its roles. Agents have no tools that write files, and creating a subject in a folder opens a dialog for a person.
@@ -637,7 +637,6 @@ Each automation keeps its current state, when it entered it, and the last trigge
 
 The following features are not available yet:
 
-- Checking the rights of the person who edits an automation, once people have roles: today whoever can edit an automation can give it any role and any action.
 - Counting automations in the `UsedByAgents` of a role and naming them when a role is renamed or deleted: an automation that names a renamed or deleted role refuses its calls and writes until it is given the new name.
 - History functions in expressions, such as the maximum of a property over the last hours or "was above 500 W in the last 3 hours". Named states cover the washing machine without them.
 - A sun subject with sunrise and sunset instants for light rules.

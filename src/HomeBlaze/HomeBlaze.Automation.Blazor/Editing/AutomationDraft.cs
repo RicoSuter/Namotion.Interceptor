@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Text.RegularExpressions;
 using HomeBlaze.Authorization;
+using HomeBlaze.Authorization.Abstractions;
 
 namespace HomeBlaze.Automation.Blazor.Editing;
 
@@ -60,8 +61,10 @@ public sealed class AutomationDraft
     internal AuthorizationResult GetPermissions() => AutomationTargets.GetPermissions(_automation, Roles ?? []);
 
     /// <summary>The errors of the configuration as the automation and the editor check it.</summary>
-    internal ImmutableArray<AutomationValidationError> Validate() =>
+    /// <param name="editor">The permissions of the person who edits; the roles must include each of their roles with deny rules.</param>
+    internal ImmutableArray<AutomationValidationError> Validate(IUserPermissions editor) =>
     [
+        .. CheckRolesWithDenyRules(editor),
         .. AutomationValidator.Validate(
             _automation,
             Roles,
@@ -71,6 +74,12 @@ public sealed class AutomationDraft
             [.. Rules.Select(rule => rule.Key)]),
         .. CheckActionInputs()
     ];
+
+    // The automation acts for whoever gives it roles, so it must not escape the deny rules of that person, as for an agent they chat with.
+    private IEnumerable<AutomationValidationError> CheckRolesWithDenyRules(IUserPermissions editor) =>
+        editor.GetRolesWithDenyRulesMissingFrom(Roles) is { Count: > 0 } missing
+            ? [new AutomationValidationError(null, $"The roles must include your roles with deny rules: {string.Join(", ", missing)}.")]
+            : [];
 
     // The inputs of the actions are checked against the operations and properties they target, wherever the editor is showing.
     private IEnumerable<AutomationValidationError> CheckActionInputs() =>
