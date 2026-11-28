@@ -292,9 +292,9 @@ public sealed partial record MeterTblMonitorMeterTblTableCapabilityReport : IZWa
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(MeterTblMonitorMeterTblTableCapabilityReport));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(MeterType, 0x3F, 0, nameof(MeterType)) | ZWaveEncoding.Field(RateType, 0xC0, 6, nameof(RateType))));
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field((int)PayMeter, 0x0F, 0, nameof(PayMeter)));
-        ZWaveEncoding.WriteUInt24(buffer, DatasetSupported);
-        ZWaveEncoding.WriteUInt24(buffer, DatasetHistorySupported);
-        ZWaveEncoding.WriteUInt24(buffer, DataHistorySupported);
+        ZWaveEncoding.WriteUInt24(buffer, DatasetSupported, nameof(DatasetSupported));
+        ZWaveEncoding.WriteUInt24(buffer, DatasetHistorySupported, nameof(DatasetHistorySupported));
+        ZWaveEncoding.WriteUInt24(buffer, DataHistorySupported, nameof(DataHistorySupported));
     }
 }
 
@@ -377,7 +377,7 @@ public sealed partial record MeterTblMonitorMeterTblStatusSupportedReport : IZWa
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(MeterTblMonitorMeterTblStatusSupportedReport));
-        ZWaveEncoding.WriteUInt24(buffer, SupportedOperatingStatus);
+        ZWaveEncoding.WriteUInt24(buffer, SupportedOperatingStatus, nameof(SupportedOperatingStatus));
         ZWaveEncoding.WriteByte(buffer, StatusEventLogDepth);
     }
 }
@@ -615,7 +615,7 @@ public sealed partial record MeterTblMonitorMeterTblStatusReport : IZWaveCommand
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(MeterTblMonitorMeterTblStatusReport));
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(ZWaveEncoding.Count(Entries), 0xFF, 0, "Reports to follow"));
-        ZWaveEncoding.WriteUInt24(buffer, CurrentOperatingStatus);
+        ZWaveEncoding.WriteUInt24(buffer, CurrentOperatingStatus, nameof(CurrentOperatingStatus));
         foreach (var entry in ZWaveEncoding.OrEmpty(Entries))
         {
             entry.Encode(buffer);
@@ -763,7 +763,7 @@ public sealed partial record MeterTblMonitorMeterTblCurrentDataGet : IZWaveComma
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(MeterTblMonitorMeterTblCurrentDataGet));
-        ZWaveEncoding.WriteUInt24(buffer, DatasetRequested);
+        ZWaveEncoding.WriteUInt24(buffer, DatasetRequested, nameof(DatasetRequested));
     }
 }
 
@@ -872,7 +872,7 @@ public sealed partial record MeterTblMonitorMeterTblCurrentDataReport : IZWaveCo
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(MeterTblMonitorMeterTblCurrentDataReport));
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(ZWaveEncoding.Count(Entries), 0xFF, 0, "Reports to Follow"));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(RateType, 0x03, 0, nameof(RateType)) | ZWaveEncoding.Flag(OperatingStatusIndication, 0x80)));
-        ZWaveEncoding.WriteUInt24(buffer, Dataset);
+        ZWaveEncoding.WriteUInt24(buffer, Dataset, nameof(Dataset));
         ZWaveEncoding.WriteUInt16(buffer, Year);
         ZWaveEncoding.WriteByte(buffer, Month);
         ZWaveEncoding.WriteByte(buffer, Day);
@@ -1078,7 +1078,7 @@ public sealed partial record MeterTblMonitorMeterTblHistoricalDataGet : IZWaveCo
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(MeterTblMonitorMeterTblHistoricalDataGet));
         ZWaveEncoding.WriteByte(buffer, MaximumReports);
-        ZWaveEncoding.WriteUInt24(buffer, HistoricalDatasetRequested);
+        ZWaveEncoding.WriteUInt24(buffer, HistoricalDatasetRequested, nameof(HistoricalDatasetRequested));
         ZWaveEncoding.WriteUInt16(buffer, StartYear);
         ZWaveEncoding.WriteByte(buffer, StartMonth);
         ZWaveEncoding.WriteByte(buffer, StartDay);
@@ -1199,7 +1199,7 @@ public sealed partial record MeterTblMonitorMeterTblHistoricalDataReport : IZWav
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(MeterTblMonitorMeterTblHistoricalDataReport));
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(ZWaveEncoding.Count(Entries), 0xFF, 0, "Reports to Follow"));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(RateType, 0x03, 0, nameof(RateType)) | ZWaveEncoding.Flag(OperatingStatusIndication, 0x80)));
-        ZWaveEncoding.WriteUInt24(buffer, Dataset);
+        ZWaveEncoding.WriteUInt24(buffer, Dataset, nameof(Dataset));
         ZWaveEncoding.WriteUInt16(buffer, Year);
         ZWaveEncoding.WriteByte(buffer, Month);
         ZWaveEncoding.WriteByte(buffer, Day);

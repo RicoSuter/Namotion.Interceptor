@@ -56,7 +56,7 @@ public sealed partial record LanguageSet : IZWaveCommand<LanguageSet>
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(LanguageSet));
-        ZWaveEncoding.WriteUInt24(buffer, Language);
+        ZWaveEncoding.WriteUInt24(buffer, Language, nameof(Language));
         ZWaveEncoding.WriteUInt16(buffer, Country);
     }
 }
@@ -140,7 +140,7 @@ public sealed partial record LanguageReport : IZWaveCommand<LanguageReport>
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(LanguageReport));
-        ZWaveEncoding.WriteUInt24(buffer, Language);
+        ZWaveEncoding.WriteUInt24(buffer, Language, nameof(Language));
         ZWaveEncoding.WriteUInt16(buffer, Country);
     }
 }

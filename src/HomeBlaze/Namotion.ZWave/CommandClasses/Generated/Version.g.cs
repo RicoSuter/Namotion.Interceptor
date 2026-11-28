@@ -563,14 +563,14 @@ public sealed partial record VersionZWaveSoftwareReport : IZWaveCommand<VersionZ
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(VersionZWaveSoftwareReport));
-        ZWaveEncoding.WriteUInt24(buffer, SdkVersion);
-        ZWaveEncoding.WriteUInt24(buffer, ApplicationFrameworkApiVersion);
+        ZWaveEncoding.WriteUInt24(buffer, SdkVersion, nameof(SdkVersion));
+        ZWaveEncoding.WriteUInt24(buffer, ApplicationFrameworkApiVersion, nameof(ApplicationFrameworkApiVersion));
         ZWaveEncoding.WriteUInt16(buffer, ApplicationFrameworkBuildNumber);
-        ZWaveEncoding.WriteUInt24(buffer, HostInterfaceVersion);
+        ZWaveEncoding.WriteUInt24(buffer, HostInterfaceVersion, nameof(HostInterfaceVersion));
         ZWaveEncoding.WriteUInt16(buffer, HostInterfaceBuildNumber);
-        ZWaveEncoding.WriteUInt24(buffer, ZWaveProtocolVersion);
+        ZWaveEncoding.WriteUInt24(buffer, ZWaveProtocolVersion, nameof(ZWaveProtocolVersion));
         ZWaveEncoding.WriteUInt16(buffer, ZWaveProtocolBuildNumber);
-        ZWaveEncoding.WriteUInt24(buffer, ApplicationVersion);
+        ZWaveEncoding.WriteUInt24(buffer, ApplicationVersion, nameof(ApplicationVersion));
         ZWaveEncoding.WriteUInt16(buffer, ApplicationBuildNumber);
     }
 }

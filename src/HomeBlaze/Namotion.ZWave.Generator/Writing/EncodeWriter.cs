@@ -119,6 +119,9 @@ internal static class EncodeWriter
     private static string NameLiteral(ScopePlan scope, ParameterModel parameter)
         => CSharpText.Literal(GetOwnMembers(scope, parameter).FirstOrDefault()?.Name ?? parameter.XmlName);
 
+    private static string NameArgument(ScopePlan scope, ParameterModel parameter)
+        => scope.FindMember(parameter.Key) is { } member ? $"nameof({member.Name})" : CSharpText.Literal(parameter.XmlName);
+
     private static List<MemberPlan> GetLaterMembers(ScopePlan scope, int index)
         => scope.Parameters.Skip(index + 1).SelectMany(parameter => scope.GetMembers(parameter.Key)).ToList();
 
@@ -132,7 +135,8 @@ internal static class EncodeWriter
         switch (parameter)
         {
             case IntegerParameter integer:
-                Write(writer, WriteMethod(integer.Width), GetIntegerValue(scope, integer), local);
+                Write(writer, WriteMethod(integer.Width), GetIntegerValue(scope, integer), local,
+                    integer.Width == 3 ? NameArgument(scope, integer) : null);
                 break;
             case StructByteParameter structByte:
                 Write(writer, "WriteByte", GetStructValue(scope, structByte), local);
@@ -161,16 +165,17 @@ internal static class EncodeWriter
         _ => "WriteUInt32"
     };
 
-    private static void Write(CodeWriter writer, string method, string value, string? local)
+    private static void Write(CodeWriter writer, string method, string value, string? local, string? name = null)
     {
+        var nameArgument = name is null ? "" : ", " + name;
         if (local is null)
         {
-            writer.Line($"ZWaveEncoding.{method}(buffer, {value});");
+            writer.Line($"ZWaveEncoding.{method}(buffer, {value}{nameArgument});");
             return;
         }
 
         writer.Line($"var {local} = {value};");
-        writer.Line($"ZWaveEncoding.{method}(buffer, {local});");
+        writer.Line($"ZWaveEncoding.{method}(buffer, {local}{nameArgument});");
     }
 
     private static string Unwrapped(MemberPlan member) => member.IsNullable ? member.Name + ".GetValueOrDefault()" : member.Name;

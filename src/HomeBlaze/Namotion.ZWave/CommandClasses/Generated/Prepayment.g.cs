@@ -183,7 +183,7 @@ public sealed partial record PrepaymentBalanceReport : IZWaveCommand<PrepaymentB
         ZWaveEncoding.WriteUInt32(buffer, Debt);
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(EmerCreditPrecision, 0xE0, 5, nameof(EmerCreditPrecision)));
         ZWaveEncoding.WriteUInt32(buffer, EmerCredit);
-        ZWaveEncoding.WriteUInt24(buffer, Currency);
+        ZWaveEncoding.WriteUInt24(buffer, Currency, nameof(Currency));
         ZWaveEncoding.WriteByte(buffer, DebtRecoveryPercentage);
     }
 }

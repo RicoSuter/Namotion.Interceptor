@@ -18,17 +18,16 @@ internal static class ZWaveEncoding
     }
 
     /// <summary>
-    /// Shifts a field value into its bits, failing when it does not fit the mask.
+    /// Shifts a field value into its bits, failing when it does not fit the mask. The mask is one contiguous run of bits.
     /// </summary>
     public static byte Field(int value, int mask, int shift, string name)
     {
-        var shifted = value << shift;
-        if (value < 0 || (shifted & ~mask) != 0)
+        if (value < 0 || value > mask >> shift)
         {
             throw new ArgumentOutOfRangeException(name, value, $"The value of {name} does not fit its field (mask 0x{mask:X2}).");
         }
 
-        return (byte)shifted;
+        return (byte)(value << shift);
     }
 
     public static byte Flag(bool value, int mask) => value ? (byte)mask : (byte)0;
@@ -84,9 +83,13 @@ internal static class ZWaveEncoding
         buffer.Advance(2);
     }
 
-    public static void WriteUInt24(IBufferWriter<byte> buffer, uint value)
+    public static void WriteUInt24(IBufferWriter<byte> buffer, uint value, string name)
     {
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(value, 0xFFFFFFu);
+        if (value > 0xFFFFFFu)
+        {
+            throw new ArgumentOutOfRangeException(name, value, $"The value of {name} does not fit in three bytes.");
+        }
+
         var span = buffer.GetSpan(3);
         span[0] = (byte)(value >> 16);
         span[1] = (byte)(value >> 8);

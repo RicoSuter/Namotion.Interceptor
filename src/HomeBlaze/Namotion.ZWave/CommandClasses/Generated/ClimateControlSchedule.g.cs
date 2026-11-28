@@ -151,15 +151,15 @@ public sealed partial record ClimateControlScheduleScheduleSet : IZWaveCommand<C
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ClimateControlScheduleScheduleSet));
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(Weekday, 0x07, 0, nameof(Weekday)));
-        ZWaveEncoding.WriteUInt24(buffer, Switchpoint0);
-        ZWaveEncoding.WriteUInt24(buffer, Switchpoint1);
-        ZWaveEncoding.WriteUInt24(buffer, Switchpoint2);
-        ZWaveEncoding.WriteUInt24(buffer, Switchpoint3);
-        ZWaveEncoding.WriteUInt24(buffer, Switchpoint4);
-        ZWaveEncoding.WriteUInt24(buffer, Switchpoint5);
-        ZWaveEncoding.WriteUInt24(buffer, Switchpoint6);
-        ZWaveEncoding.WriteUInt24(buffer, Switchpoint7);
-        ZWaveEncoding.WriteUInt24(buffer, Switchpoint8);
+        ZWaveEncoding.WriteUInt24(buffer, Switchpoint0, nameof(Switchpoint0));
+        ZWaveEncoding.WriteUInt24(buffer, Switchpoint1, nameof(Switchpoint1));
+        ZWaveEncoding.WriteUInt24(buffer, Switchpoint2, nameof(Switchpoint2));
+        ZWaveEncoding.WriteUInt24(buffer, Switchpoint3, nameof(Switchpoint3));
+        ZWaveEncoding.WriteUInt24(buffer, Switchpoint4, nameof(Switchpoint4));
+        ZWaveEncoding.WriteUInt24(buffer, Switchpoint5, nameof(Switchpoint5));
+        ZWaveEncoding.WriteUInt24(buffer, Switchpoint6, nameof(Switchpoint6));
+        ZWaveEncoding.WriteUInt24(buffer, Switchpoint7, nameof(Switchpoint7));
+        ZWaveEncoding.WriteUInt24(buffer, Switchpoint8, nameof(Switchpoint8));
     }
 }
 
@@ -311,15 +311,15 @@ public sealed partial record ClimateControlScheduleScheduleReport : IZWaveComman
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ClimateControlScheduleScheduleReport));
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(Weekday, 0x07, 0, nameof(Weekday)));
-        ZWaveEncoding.WriteUInt24(buffer, Switchpoint0);
-        ZWaveEncoding.WriteUInt24(buffer, Switchpoint1);
-        ZWaveEncoding.WriteUInt24(buffer, Switchpoint2);
-        ZWaveEncoding.WriteUInt24(buffer, Switchpoint3);
-        ZWaveEncoding.WriteUInt24(buffer, Switchpoint4);
-        ZWaveEncoding.WriteUInt24(buffer, Switchpoint5);
-        ZWaveEncoding.WriteUInt24(buffer, Switchpoint6);
-        ZWaveEncoding.WriteUInt24(buffer, Switchpoint7);
-        ZWaveEncoding.WriteUInt24(buffer, Switchpoint8);
+        ZWaveEncoding.WriteUInt24(buffer, Switchpoint0, nameof(Switchpoint0));
+        ZWaveEncoding.WriteUInt24(buffer, Switchpoint1, nameof(Switchpoint1));
+        ZWaveEncoding.WriteUInt24(buffer, Switchpoint2, nameof(Switchpoint2));
+        ZWaveEncoding.WriteUInt24(buffer, Switchpoint3, nameof(Switchpoint3));
+        ZWaveEncoding.WriteUInt24(buffer, Switchpoint4, nameof(Switchpoint4));
+        ZWaveEncoding.WriteUInt24(buffer, Switchpoint5, nameof(Switchpoint5));
+        ZWaveEncoding.WriteUInt24(buffer, Switchpoint6, nameof(Switchpoint6));
+        ZWaveEncoding.WriteUInt24(buffer, Switchpoint7, nameof(Switchpoint7));
+        ZWaveEncoding.WriteUInt24(buffer, Switchpoint8, nameof(Switchpoint8));
     }
 }
 

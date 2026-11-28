@@ -56,7 +56,7 @@ public sealed partial record WakeUpIntervalSet : IZWaveCommand<WakeUpIntervalSet
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(WakeUpIntervalSet));
-        ZWaveEncoding.WriteUInt24(buffer, Seconds);
+        ZWaveEncoding.WriteUInt24(buffer, Seconds, nameof(Seconds));
         ZWaveEncoding.WriteByte(buffer, NodeId);
     }
 }
@@ -140,7 +140,7 @@ public sealed partial record WakeUpIntervalReport : IZWaveCommand<WakeUpInterval
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(WakeUpIntervalReport));
-        ZWaveEncoding.WriteUInt24(buffer, Seconds);
+        ZWaveEncoding.WriteUInt24(buffer, Seconds, nameof(Seconds));
         ZWaveEncoding.WriteByte(buffer, NodeId);
     }
 }
@@ -311,10 +311,10 @@ public sealed partial record WakeUpIntervalCapabilitiesReport : IZWaveCommand<Wa
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(WakeUpIntervalCapabilitiesReport));
-        ZWaveEncoding.WriteUInt24(buffer, MinimumWakeUpIntervalSeconds);
-        ZWaveEncoding.WriteUInt24(buffer, MaximumWakeUpIntervalSeconds);
-        ZWaveEncoding.WriteUInt24(buffer, DefaultWakeUpIntervalSeconds);
-        ZWaveEncoding.WriteUInt24(buffer, WakeUpIntervalStepSeconds);
+        ZWaveEncoding.WriteUInt24(buffer, MinimumWakeUpIntervalSeconds, nameof(MinimumWakeUpIntervalSeconds));
+        ZWaveEncoding.WriteUInt24(buffer, MaximumWakeUpIntervalSeconds, nameof(MaximumWakeUpIntervalSeconds));
+        ZWaveEncoding.WriteUInt24(buffer, DefaultWakeUpIntervalSeconds, nameof(DefaultWakeUpIntervalSeconds));
+        ZWaveEncoding.WriteUInt24(buffer, WakeUpIntervalStepSeconds, nameof(WakeUpIntervalStepSeconds));
         if (version < 3) return;
         if (WakeUpOnDemand is null) return;
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Flag(WakeUpOnDemand.GetValueOrDefault(), 0x01));

@@ -405,7 +405,7 @@ public sealed partial record RateTblMonitorRateTblCurrentDataGet : IZWaveCommand
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(RateTblMonitorRateTblCurrentDataGet));
         ZWaveEncoding.WriteByte(buffer, RateParameterSetId);
-        ZWaveEncoding.WriteUInt24(buffer, DatasetRequested);
+        ZWaveEncoding.WriteUInt24(buffer, DatasetRequested, nameof(DatasetRequested));
     }
 }
 
@@ -508,7 +508,7 @@ public sealed partial record RateTblMonitorRateTblCurrentDataReport : IZWaveComm
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(RateTblMonitorRateTblCurrentDataReport));
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(ZWaveEncoding.Count(Entries), 0xFF, 0, "Reports to Follow"));
         ZWaveEncoding.WriteByte(buffer, RateParameterSetId);
-        ZWaveEncoding.WriteUInt24(buffer, Dataset);
+        ZWaveEncoding.WriteUInt24(buffer, Dataset, nameof(Dataset));
         ZWaveEncoding.WriteUInt16(buffer, Year);
         ZWaveEncoding.WriteByte(buffer, Month);
         ZWaveEncoding.WriteByte(buffer, Day);
@@ -722,7 +722,7 @@ public sealed partial record RateTblMonitorRateTblHistoricalDataGet : IZWaveComm
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(RateTblMonitorRateTblHistoricalDataGet));
         ZWaveEncoding.WriteByte(buffer, MaximumReports);
         ZWaveEncoding.WriteByte(buffer, RateParameterSetId);
-        ZWaveEncoding.WriteUInt24(buffer, DatasetRequested);
+        ZWaveEncoding.WriteUInt24(buffer, DatasetRequested, nameof(DatasetRequested));
         ZWaveEncoding.WriteUInt16(buffer, StartYear);
         ZWaveEncoding.WriteByte(buffer, StartMonth);
         ZWaveEncoding.WriteByte(buffer, StartDay);
@@ -837,7 +837,7 @@ public sealed partial record RateTblMonitorRateTblHistoricalDataReport : IZWaveC
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(RateTblMonitorRateTblHistoricalDataReport));
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(ZWaveEncoding.Count(Entries), 0xFF, 0, "Reports to Follow"));
         ZWaveEncoding.WriteByte(buffer, RateParameterSetId);
-        ZWaveEncoding.WriteUInt24(buffer, Dataset);
+        ZWaveEncoding.WriteUInt24(buffer, Dataset, nameof(Dataset));
         ZWaveEncoding.WriteUInt16(buffer, Year);
         ZWaveEncoding.WriteByte(buffer, Month);
         ZWaveEncoding.WriteByte(buffer, Day);

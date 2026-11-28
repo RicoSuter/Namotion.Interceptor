@@ -157,7 +157,7 @@ public sealed partial record TariffTblMonitorTariffTblSupplierReport : IZWaveCom
         ZWaveEncoding.WriteByte(buffer, HourLocalTime);
         ZWaveEncoding.WriteByte(buffer, MinuteLocalTime);
         ZWaveEncoding.WriteByte(buffer, SecondLocalTime);
-        ZWaveEncoding.WriteUInt24(buffer, Currency);
+        ZWaveEncoding.WriteUInt24(buffer, Currency, nameof(Currency));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(StandingChargePeriod, 0x1F, 0, nameof(StandingChargePeriod)) | ZWaveEncoding.Field(StandingChargePrecision, 0xE0, 5, nameof(StandingChargePrecision))));
         ZWaveEncoding.WriteUInt32(buffer, StandingChargeValue);
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(SupplierCharacter.Length, 0x1F, 0, "Number of Supplier Characters"));
@@ -543,7 +543,7 @@ public sealed partial record TariffTblMonitorTariffTblCostReport : IZWaveCommand
         ZWaveEncoding.WriteByte(buffer, StopDay);
         ZWaveEncoding.WriteByte(buffer, StopHourLocalTime);
         ZWaveEncoding.WriteByte(buffer, StopMinuteLocalTime);
-        ZWaveEncoding.WriteUInt24(buffer, Currency);
+        ZWaveEncoding.WriteUInt24(buffer, Currency, nameof(Currency));
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(CostPrecision, 0xE0, 5, nameof(CostPrecision)));
         ZWaveEncoding.WriteUInt32(buffer, CostValue);
     }

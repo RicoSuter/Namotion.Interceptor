@@ -18,6 +18,8 @@ public class ZWaveEncodingTests
     [Theory]
     [InlineData(8)]
     [InlineData(-1)]
+    [InlineData(0x20000000)]
+    [InlineData(int.MaxValue)]
     public void WhenAFieldValueDoesNotFitItsMask_ThenEncodingFails(int value)
     {
         // Act & Assert
@@ -34,7 +36,7 @@ public class ZWaveEncodingTests
         // Act
         ZWaveEncoding.WriteByte(buffer, 0x12);
         ZWaveEncoding.WriteUInt16(buffer, 0x3456);
-        ZWaveEncoding.WriteUInt24(buffer, 0x789A01);
+        ZWaveEncoding.WriteUInt24(buffer, 0x789A01, "Value");
         ZWaveEncoding.WriteUInt32(buffer, 0x02030405);
 
         // Assert
@@ -45,7 +47,8 @@ public class ZWaveEncodingTests
     public void WhenAThreeByteIntegerIsTooLarge_ThenWritingFails()
     {
         // Act & Assert
-        Assert.Throws<ArgumentOutOfRangeException>(() => ZWaveEncoding.WriteUInt24(new ArrayBufferWriter<byte>(), 0x1000000));
+        var exception = Assert.Throws<ArgumentOutOfRangeException>(() => ZWaveEncoding.WriteUInt24(new ArrayBufferWriter<byte>(), 0x1000000, "Currency"));
+        Assert.Equal("Currency", exception.ParamName);
     }
 
     [Fact]

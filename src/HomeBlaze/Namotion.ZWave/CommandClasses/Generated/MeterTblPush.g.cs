@@ -98,7 +98,7 @@ public sealed partial record MeterTblPushConfigurationSet : IZWaveCommand<MeterT
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(MeterTblPushConfigurationSet));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(OperatingStatusPushMode, 0x0F, 0, nameof(OperatingStatusPushMode)) | ZWaveEncoding.Flag(Ps, 0x10)));
-        ZWaveEncoding.WriteUInt24(buffer, PushDataset);
+        ZWaveEncoding.WriteUInt24(buffer, PushDataset, nameof(PushDataset));
         ZWaveEncoding.WriteByte(buffer, IntervalMonths);
         ZWaveEncoding.WriteByte(buffer, IntervalDays);
         ZWaveEncoding.WriteByte(buffer, IntervalHours);
@@ -228,7 +228,7 @@ public sealed partial record MeterTblPushConfigurationReport : IZWaveCommand<Met
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(MeterTblPushConfigurationReport));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(OperatingStatusPushMode, 0x0F, 0, nameof(OperatingStatusPushMode)) | ZWaveEncoding.Flag(Ps, 0x10)));
-        ZWaveEncoding.WriteUInt24(buffer, PushDataset);
+        ZWaveEncoding.WriteUInt24(buffer, PushDataset, nameof(PushDataset));
         ZWaveEncoding.WriteByte(buffer, IntervalMonths);
         ZWaveEncoding.WriteByte(buffer, IntervalDays);
         ZWaveEncoding.WriteByte(buffer, IntervalHours);
