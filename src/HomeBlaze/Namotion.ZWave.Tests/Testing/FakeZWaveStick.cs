@@ -85,7 +85,8 @@ internal sealed class FakeZWaveStick : IZWaveTransport
 
     /// <summary>
     /// Creates a stick that answers the startup requests like a 500-series static controller
-    /// with home ID 0xC0FFEE01, own node ID 1 and the nodes 1, 2 and 5.
+    /// with home ID 0xC0FFEE01, own node ID 1 and the nodes 1, 2 and 5, which GetNodeProtocolInfo all reports as
+    /// listening binary switches.
     /// </summary>
     public static FakeZWaveStick CreateWithController()
     {
@@ -99,6 +100,7 @@ internal sealed class FakeZWaveStick : IZWaveTransport
         nodeBitmask[0] = 0b0001_0011;
         stick.SetResponse(FunctionId.GetSerialApiInitData, [0x05, 0x08, 29, .. nodeBitmask, 0x05, 0x00]);
         stick.SetResponse(FunctionId.GetControllerCapabilities, 0x1C);
+        stick.SetResponse(FunctionId.GetNodeProtocolInfo, 0xD3, 0x9C, 0x01, 0x04, 0x10, 0x01);
         return stick;
     }
 
