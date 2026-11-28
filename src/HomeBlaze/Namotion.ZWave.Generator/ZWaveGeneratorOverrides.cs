@@ -95,9 +95,13 @@ internal sealed class ConditionalParameterOverride
     [JsonPropertyName("mask")]
     public required string Mask { get; init; }
 
-    public byte ParseMask() => Mask.StartsWith("0x", StringComparison.OrdinalIgnoreCase)
-        ? byte.Parse(Mask.AsSpan(2), NumberStyles.HexNumber, CultureInfo.InvariantCulture)
-        : throw new InvalidDataException($"The mask '{Mask}' in overrides.json must be a hexadecimal byte such as 0x80.");
+    /// <exception cref="InvalidDataException">The mask is not a nonzero hexadecimal byte.</exception>
+    public byte ParseMask()
+        => Mask.StartsWith("0x", StringComparison.OrdinalIgnoreCase)
+           && byte.TryParse(Mask.AsSpan(2), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var mask)
+           && mask != 0
+            ? mask
+            : throw new InvalidDataException($"The mask '{Mask}' of {CommandClass} {Command} '{Parameter}' in overrides.json must be a nonzero hexadecimal byte such as 0x80.");
 }
 
 [JsonSourceGenerationOptions(AllowTrailingCommas = true, ReadCommentHandling = JsonCommentHandling.Skip, UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow, RespectNullableAnnotations = true)]

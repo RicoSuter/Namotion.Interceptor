@@ -51,4 +51,33 @@ public class ZWaveGeneratorOverridesTests
         // Act & Assert
         Assert.Throws<InvalidDataException>(() => ZWaveGeneratorOverrides.Parse(json));
     }
+
+    [Theory]
+    [InlineData("0x80", 0x80)]
+    [InlineData("0X0f", 0x0F)]
+    public void WhenParsingAHexadecimalMask_ThenItIsTheByte(string mask, byte expected)
+    {
+        // Act
+        var value = CreateConditionalParameter(mask).ParseMask();
+
+        // Assert
+        Assert.Equal(expected, value);
+    }
+
+    [Theory]
+    [InlineData("0x00")]
+    [InlineData("0x100")]
+    [InlineData("0x")]
+    [InlineData("0xZZ")]
+    [InlineData("128")]
+    [InlineData("0x-1")]
+    public void WhenAMaskIsZeroWiderThanAByteOrNoHexadecimalNumber_ThenParsingFails(string mask)
+    {
+        // Act & Assert
+        var exception = Assert.Throws<InvalidDataException>(() => CreateConditionalParameter(mask).ParseMask());
+        Assert.Contains($"'{mask}'", exception.Message);
+    }
+
+    private static ConditionalParameterOverride CreateConditionalParameter(string mask)
+        => new() { CommandClass = "COMMAND_CLASS_TEST", Command = "TEST_REPORT", Parameter = "Value", WhenParameter = "Properties1", Mask = mask };
 }
