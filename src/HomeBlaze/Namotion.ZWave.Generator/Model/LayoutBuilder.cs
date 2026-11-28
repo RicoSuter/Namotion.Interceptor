@@ -244,9 +244,12 @@ internal static class LayoutBuilder
             return (null, $"The size of '{name}' references a parameter outside its group.");
         }
 
-        return mask is > 0 and <= byte.MaxValue
-            ? (new ReferencedSize(offset, (byte)mask, shift, change), null)
-            : (null, $"The size of '{name}' has no mask.");
+        return mask switch
+        {
+            > byte.MaxValue => (null, $"The size of '{name}' has a size mask wider than a byte."),
+            > 0 => (new ReferencedSize(offset, (byte)mask, shift, change), null),
+            _ => (null, $"The size of '{name}' has no mask.")
+        };
     }
 
     private static bool TryBuildGroup(XElement element, int key, string name, bool isGroup, [NotNullWhen(true)] out ParameterModel? parameter, [NotNullWhen(false)] out string? reason)

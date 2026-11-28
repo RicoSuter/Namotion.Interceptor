@@ -81,7 +81,7 @@ public sealed partial record NetworkManagementProxyNodeListGet : IZWaveCommand<N
 /// <summary>
 /// Node List Report (NODE_LIST_REPORT, command class version 1 and later).
 /// </summary>
-/// <remarks>The payload is not decoded: The size of 'Extended Node List' has no mask.</remarks>
+/// <remarks>The payload is not decoded: The size of 'Extended Node List' has a size mask wider than a byte.</remarks>
 public sealed partial record NetworkManagementProxyNodeListReport : IZWaveCommand<NetworkManagementProxyNodeListReport>
 {
     /// <summary>
@@ -985,7 +985,7 @@ public sealed partial record NetworkManagementProxyFailedNodeListGet : IZWaveCom
 /// <summary>
 /// Failed Node List Report (FAILED_NODE_LIST_REPORT, command class version 3 and later).
 /// </summary>
-/// <remarks>The payload is not decoded: The size of 'Extended Failed Node List' has no mask.</remarks>
+/// <remarks>The payload is not decoded: The size of 'Extended Failed Node List' has a size mask wider than a byte.</remarks>
 public sealed partial record NetworkManagementProxyFailedNodeListReport : IZWaveCommand<NetworkManagementProxyFailedNodeListReport>
 {
     /// <summary>
