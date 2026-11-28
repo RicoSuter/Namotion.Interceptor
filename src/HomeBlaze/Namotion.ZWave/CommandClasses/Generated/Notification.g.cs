@@ -487,7 +487,10 @@ public sealed partial record NotificationReport : IZWaveCommand<NotificationRepo
         if (version < 3) return;
         if ((p6 & 0x80) != 0)
         {
-            if (SequenceNumber is null) throw ZWaveEncoding.MissingParameter(nameof(NotificationReport), "SequenceNumber");
+            if (SequenceNumber is null)
+            {
+                return;
+            }
             ZWaveEncoding.WriteByte(buffer, SequenceNumber.GetValueOrDefault());
         }
         else if (SequenceNumber is not null) throw ZWaveEncoding.UnexpectedParameter(nameof(NotificationReport), "SequenceNumber");

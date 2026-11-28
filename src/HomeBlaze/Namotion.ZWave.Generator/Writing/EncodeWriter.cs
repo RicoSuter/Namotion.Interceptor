@@ -69,10 +69,34 @@ internal static class EncodeWriter
         var name = CSharpText.Literal(DisplayName(scope, parameter));
         writer.Line($"if ({Expressions.Condition(scope, condition, Local(condition.ParameterKey))})");
         writer.Open();
-        writer.Line($"if ({AllNull(members)}) throw ZWaveEncoding.MissingParameter(nameof({scope.TypeName}), {name});");
+        WriteStopIfConditionalMissing(writer, scope, index, members, name);
         WriteValue(writer, scope, parameter);
         writer.Close();
         writer.Line($"else if ({AnySet(members)}) throw ZWaveEncoding.UnexpectedParameter(nameof({scope.TypeName}), {name});");
+    }
+
+    // A decoded record of a truncated frame lacks the conditional parameter and everything after it; it encodes back to the same bytes.
+    private static void WriteStopIfConditionalMissing(CodeWriter writer, ScopePlan scope, int index, List<MemberPlan> members, string name)
+    {
+        var laterOnly = GetLaterMembers(scope, index).Except(members).ToList();
+        var missing = $"ZWaveEncoding.MissingParameter(nameof({scope.TypeName}), {name})";
+        writer.Line($"if ({AllNull(members)})");
+        writer.Open();
+        if (laterOnly.Any(member => !member.IsNullable))
+        {
+            writer.Line($"throw {missing};");
+        }
+        else
+        {
+            if (laterOnly.Count > 0)
+            {
+                writer.Line($"if ({AnySet(laterOnly)}) throw {missing};");
+            }
+
+            writer.Line("return;");
+        }
+
+        writer.Close();
     }
 
     // Returns false when the parameter can never be present, so nothing after it is written.

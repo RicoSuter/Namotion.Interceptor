@@ -94,11 +94,44 @@ public class GeneratedCommandTests
     }
 
     [Fact]
-    public void WhenAConditionalParameterDoesNotMatchItsCondition_ThenEncodingFails()
+    public void WhenAConditionalParameterIsSetAlthoughItsConditionIsFalse_ThenEncodingFails()
     {
         // Act & Assert
         Assert.Throws<InvalidOperationException>(() => (CreateMeterReport() with { DeltaTime = 0, PreviousMeterValue = new byte[] { 0x01 } }).Encode(6));
-        Assert.Throws<InvalidOperationException>(() => (CreateMeterReport() with { DeltaTime = 5 }).Encode(6));
+    }
+
+    [Fact]
+    public void WhenAConditionalParameterIsMissingAlthoughItsConditionHolds_ThenEncodingStopsBeforeIt()
+    {
+        // Act
+        var bytes = (CreateMeterReport() with { DeltaTime = 5 }).Encode(6);
+
+        // Assert
+        Assert.Equal(new byte[] { 0x32, 0x02, 0x21, 0x31, 0x64, 0x00, 0x05 }, bytes);
+    }
+
+    [Fact]
+    public void WhenAConditionalParameterIsMissingButALaterOneIsSet_ThenEncodingFails()
+    {
+        // Act & Assert
+        Assert.Throws<InvalidOperationException>(() => (CreateMeterReport() with { DeltaTime = 5, Scale2 = 0 }).Encode(6));
+    }
+
+    [Fact]
+    public void WhenTheSequenceNumberOfATruncatedNotificationReportIsMissing_ThenItEncodesBackToTheSameBytes()
+    {
+        // Arrange
+        byte[] payload = [0x00, 0x00, 0x00, 0xFF, 0x06, 0x16, 0x80];
+
+        // Act
+        var decoded = NotificationReport.TryDecode(payload, out var report);
+        var encoded = report!.Encode(ZWaveCommandClasses.GetLatestVersion(ZWaveCommandClassId.Notification));
+
+        // Assert
+        Assert.True(decoded);
+        Assert.True(report!.Sequence);
+        Assert.Null(report.SequenceNumber);
+        Assert.Equal([0x71, 0x05, .. payload], encoded);
     }
 
     [Fact]

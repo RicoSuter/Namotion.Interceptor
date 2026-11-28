@@ -303,7 +303,11 @@ public sealed partial record MeterReport : IZWaveCommand<MeterReport>
         ZWaveEncoding.WriteUInt16(buffer, p3);
         if (p3 != 0)
         {
-            if (PreviousMeterValue is null) throw ZWaveEncoding.MissingParameter(nameof(MeterReport), "PreviousMeterValue");
+            if (PreviousMeterValue is null)
+            {
+                if (Scale2 is not null) throw ZWaveEncoding.MissingParameter(nameof(MeterReport), "PreviousMeterValue");
+                return;
+            }
             ZWaveEncoding.WriteBytes(buffer, PreviousMeterValue.GetValueOrDefault().Span);
         }
         else if (PreviousMeterValue is not null) throw ZWaveEncoding.UnexpectedParameter(nameof(MeterReport), "PreviousMeterValue");

@@ -67,7 +67,7 @@ internal static class ZWaveEncoding
     public static int Count<T>(ImmutableArray<T>? entries) => entries is null ? -1 : OrEmpty(entries).Length;
 
     public static InvalidOperationException MissingParameter(string command, string parameter)
-        => new($"{command}.{parameter} must be set, as a later parameter is set or its condition requires it.");
+        => new($"{command}.{parameter} must be set, as a later parameter is set.");
 
     public static InvalidOperationException UnexpectedParameter(string command, string parameter)
         => new($"{command}.{parameter} must not be set, as its condition excludes it.");

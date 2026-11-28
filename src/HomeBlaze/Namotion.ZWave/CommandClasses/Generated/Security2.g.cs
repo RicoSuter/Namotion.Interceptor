@@ -178,7 +178,10 @@ public sealed partial record Security2NonceReport : IZWaveCommand<Security2Nonce
         ZWaveEncoding.WriteByte(buffer, p1);
         if ((p1 & 0x01) != 0)
         {
-            if (ReceiversEntropyInput is null) throw ZWaveEncoding.MissingParameter(nameof(Security2NonceReport), "ReceiversEntropyInput");
+            if (ReceiversEntropyInput is null)
+            {
+                return;
+            }
             ZWaveEncoding.WriteFixed(buffer, ReceiversEntropyInput.GetValueOrDefault().Span, 16, nameof(ReceiversEntropyInput));
         }
         else if (ReceiversEntropyInput is not null) throw ZWaveEncoding.UnexpectedParameter(nameof(Security2NonceReport), "ReceiversEntropyInput");
