@@ -154,6 +154,22 @@ public class SemanticTests
         Assert.Null(report.State);
     }
 
+    [Theory]
+    [InlineData((byte)0xFE, (byte)0x16)]
+    [InlineData((byte)0xFF, (byte)0xFE)]
+    public void WhenAReportSaysNoNotificationIsPending_ThenTheTypeIsIdleWithoutAState(byte status, byte notificationEvent)
+    {
+        // Act
+        var report = Decode<NotificationReport>(0x71, 0x05, 0x00, 0x00, 0x00, status, 0x06, notificationEvent, 0x01, 0x16);
+
+        // Assert
+        Assert.True(report.IsIdle);
+        Assert.Null(report.Variable);
+        Assert.Null(report.State);
+        Assert.Null(report.EventDefinition);
+        Assert.Equal("Access Control", report.TypeDefinition!.Name);
+    }
+
     [Fact]
     public void WhenAVersion1AlarmReports_ThenNoNotificationTypeIsKnown()
     {
