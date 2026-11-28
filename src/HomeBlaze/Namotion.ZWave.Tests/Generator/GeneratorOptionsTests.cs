@@ -41,6 +41,9 @@ public class GeneratorOptionsTests
     [InlineData("src/HomeBlaze", "--zwave-js-config", "config", "--zwave-js-commit", "4737036")]
     [InlineData("src/HomeBlaze", "--zwave-js-config", "config", "--zwave-js-commit", "473703662970725e75fcf8d6f2d226c48dc4f3bg")]
     [InlineData("src/HomeBlaze", "--zwave-js-config", "config", "--zwave-js-commit", "v15.0.0")]
+    [InlineData("")]
+    [InlineData(" ", "--zwave-js-config", "config", "--zwave-js-commit", Commit)]
+    [InlineData("src/HomeBlaze", "--zwave-js-config", "", "--zwave-js-commit", Commit)]
     public void WhenTheArgumentsAreInvalid_ThenParsingFails(params string[] arguments)
     {
         // Act

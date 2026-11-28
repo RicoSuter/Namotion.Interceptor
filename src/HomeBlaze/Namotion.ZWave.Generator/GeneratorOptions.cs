@@ -15,8 +15,8 @@ internal sealed record GeneratorOptions(string Root, string? ZWaveJsConfigDirect
     private const int CommitLength = 40;
 
     /// <summary>
-    /// Parses the arguments: the root first, then both options or neither, in any order, each with its value. The commit
-    /// must be 40 hexadecimal characters.
+    /// Parses the arguments: the root first, then both options or neither, in any order, each with its value. The root
+    /// and the config directory must not be empty or whitespace, and the commit must be 40 hexadecimal characters.
     /// </summary>
     public static bool TryParse(IReadOnlyList<string> arguments, [NotNullWhen(true)] out GeneratorOptions? options)
     {
@@ -44,6 +44,12 @@ internal sealed record GeneratorOptions(string Root, string? ZWaveJsConfigDirect
         }
 
         if (commit is not null && (commit.Length != CommitLength || !commit.All(char.IsAsciiHexDigit)))
+        {
+            return false;
+        }
+
+        // Path.GetFullPath throws for an empty path instead of naming the argument.
+        if (string.IsNullOrWhiteSpace(arguments[0]) || (configDirectory is not null && string.IsNullOrWhiteSpace(configDirectory)))
         {
             return false;
         }
