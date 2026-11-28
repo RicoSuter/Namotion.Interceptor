@@ -104,11 +104,9 @@ public class ZWaveDeviceDatabaseTests
     }
 
     [Theory]
-    [InlineData(1, 3, false)]
-    [InlineData(1, 4, true)]
-    [InlineData(1, 8, true)]
-    [InlineData(1, 9, false)]
-    public void WhenTheFirmwareIsOutsideEveryRange_ThenNothingIsFound(byte major, byte minor, bool expected)
+    [InlineData(1, 4)]
+    [InlineData(1, 8)]
+    public void WhenTheFirmwareIsInTheRangeOfTheOnlyFile_ThenItIsFound(byte major, byte minor)
     {
         // Arrange: 0x0330/ves-zw-swi-002.json, the only file of the product, covers 1.4 to 1.8.
         const ushort productType = 0x0200;
@@ -118,8 +116,25 @@ public class ZWaveDeviceDatabaseTests
         var found = ZWaveDeviceDatabase.TryFind(0x0330, productType, productId, new ZWaveVersion(major, minor), null, out var description);
 
         // Assert
-        Assert.Equal(expected, found);
-        Assert.Equal(expected ? "VES-ZW-SWI-002" : null, description?.Label);
+        Assert.True(found);
+        Assert.Equal("VES-ZW-SWI-002", description!.Label);
+    }
+
+    [Theory]
+    [InlineData(1, 3)]
+    [InlineData(1, 9)]
+    public void WhenTheFirmwareIsOutsideEveryRange_ThenNothingIsFound(byte major, byte minor)
+    {
+        // Arrange: 0x0330/ves-zw-swi-002.json, the only file of the product, covers 1.4 to 1.8.
+        const ushort productType = 0x0200;
+        const ushort productId = 0xD00F;
+
+        // Act
+        var found = ZWaveDeviceDatabase.TryFind(0x0330, productType, productId, new ZWaveVersion(major, minor), null, out var description);
+
+        // Assert
+        Assert.False(found);
+        Assert.Null(description);
     }
 
     [Fact]
@@ -142,10 +157,15 @@ public class ZWaveDeviceDatabaseTests
     [Fact]
     public void WhenLookingUpAManufacturer_ThenItsNameIsFound()
     {
-        // Act & Assert
-        Assert.Equal("AEON Labs", ZWaveDeviceDatabase.GetManufacturerName(0x0086));
-        Assert.Equal("Silicon Labs", ZWaveDeviceDatabase.GetManufacturerName(0x0000));
-        Assert.Null(ZWaveDeviceDatabase.GetManufacturerName(0xFFFE));
+        // Act
+        var aeotec = ZWaveDeviceDatabase.GetManufacturerName(0x0086);
+        var siliconLabs = ZWaveDeviceDatabase.GetManufacturerName(0x0000);
+        var unknown = ZWaveDeviceDatabase.GetManufacturerName(0xFFFE);
+
+        // Assert
+        Assert.Equal("AEON Labs", aeotec);
+        Assert.Equal("Silicon Labs", siliconLabs);
+        Assert.Null(unknown);
     }
 
     [Fact]

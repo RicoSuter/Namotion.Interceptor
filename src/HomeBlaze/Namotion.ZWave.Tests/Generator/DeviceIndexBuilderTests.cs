@@ -20,7 +20,12 @@ public sealed class DeviceIndexBuilderTests : IDisposable
                 "0x027a": "Zooz",
             }
             """);
-        Write("devices/templates/master_template.json", """{ "default_metadata": { "reset": "Hold the button.", "manual": "https://example.com/master" } }""");
+        Write("devices/templates/master_template.json", """
+            {
+                "default_metadata": { "reset": "Hold the button.", "manual": "https://example.com/master" },
+                "old_firmware_comment": { "level": "warning", "text": "Old firmware." }
+            }
+            """);
         Write("devices/0x0086/templates/aeotec.json", """{ "metadata": { "$import": "~/templates/master_template.json#default_metadata", "inclusion": "Press once." } }""");
         Write("devices/0x0086/stick.json", """
             {
@@ -88,6 +93,27 @@ public sealed class DeviceIndexBuilderTests : IDisposable
         var device = index.Devices.Single(device => device.File == "0x0086/order.json");
         Assert.Equal(expected, device.Inclusion.Single().Value);
         Assert.Equal("Hold the button.", device.Reset.Single().Value);
+    }
+
+    [Fact]
+    public void WhenAListItemImports_ThenTheImportIsResolvedBesideItsCondition()
+    {
+        // Arrange
+        Write("devices/0x0086/commented.json", """
+            {
+                "manufacturer": "AEON Labs", "manufacturerId": "0x0086", "label": "L", "description": "D",
+                "devices": [{ "productType": "0x0001", "productId": "0x0006" }],
+                "firmwareVersion": { "min": "0.0", "max": "255.255" },
+                "metadata": { "comments": [{ "$if": "firmwareVersion < 1.5", "$import": "~/templates/master_template.json#old_firmware_comment" }] }
+            }
+            """);
+
+        // Act
+        var index = DeviceIndexBuilder.Build(_root, "test");
+
+        // Assert
+        var comment = index.Devices.Single(device => device.File == "0x0086/commented.json").Comments.Single();
+        Assert.Equal(("firmwareVersion < 1.5", "warning", "Old firmware."), (comment.If, comment.Level, comment.Text));
     }
 
     [Fact]
