@@ -131,38 +131,9 @@ internal static class VersionHistory
         [NotNullWhen(false)] out string? reason)
     {
         fields = structByte.Fields;
-        var latestFields = structByte.Fields.Where(field => !ZWaveNames.IsReserved(field.XmlName)).ToList();
-        var masks = latestFields.ToDictionary(field => field, _ => new List<(byte Version, byte? Mask)>());
-        var unknownVersions = new List<byte>();
-        foreach (var version in versions)
+        if (!TryCollectMasks(structByte, path, versions, out var masks, out reason))
         {
-            if (!version.Elements.TryGetValue(path, out var element))
-            {
-                continue;
-            }
-
-            // An older integer in place of the STRUCT_BYTE has no fields, so its version takes the fields of the next version.
-            if (XmlValues.OptionalText(element, "type") != "STRUCT_BYTE")
-            {
-                unknownVersions.Add(version.Version);
-                continue;
-            }
-
-            var olderFields = LayoutBuilder.BuildFields(element).Where(field => !ZWaveNames.IsReserved(field.XmlName)).ToList();
-            if (FindMisfit(olderFields, latestFields) is { } misfit)
-            {
-                reason = $"The field '{misfit.XmlName}' of '{structByte.XmlName}' in version {version.Version} does not fit the fields of version {versions[^1].Version}.";
-                return false;
-            }
-
-            foreach (var field in latestFields)
-            {
-                var mask = olderFields.FirstOrDefault(older => (older.Mask & field.Mask) != 0)?.Mask;
-                masks[field].AddRange(unknownVersions.Select(unknown => (unknown, mask)));
-                masks[field].Add((version.Version, mask));
-            }
-
-            unknownVersions.Clear();
+            return false;
         }
 
         var result = new List<FieldModel>(structByte.Fields.Count);
@@ -184,8 +155,66 @@ internal static class VersionHistory
         }
 
         fields = result;
+        return true;
+    }
+
+    private static bool TryCollectMasks(
+        StructByteParameter structByte,
+        string path,
+        List<VersionElements> versions,
+        out Dictionary<FieldModel, List<(byte Version, byte? Mask)>> masks,
+        [NotNullWhen(false)] out string? reason)
+    {
+        var latestFields = structByte.Fields.Where(field => !ZWaveNames.IsReserved(field.XmlName)).ToList();
+        masks = latestFields.ToDictionary(field => field, _ => new List<(byte Version, byte? Mask)>());
+        var integerVersions = new List<(byte Version, bool IsReserved)>();
+        foreach (var version in versions)
+        {
+            if (!version.Elements.TryGetValue(path, out var element))
+            {
+                continue;
+            }
+
+            if (XmlValues.OptionalText(element, "type") != "STRUCT_BYTE")
+            {
+                integerVersions.Add((version.Version, ZWaveNames.IsReserved(XmlValues.Text(element, "name"))));
+                continue;
+            }
+
+            var olderFields = LayoutBuilder.BuildFields(element).Where(field => !ZWaveNames.IsReserved(field.XmlName)).ToList();
+            if (FindMisfit(olderFields, latestFields) is { } misfit)
+            {
+                reason = $"The field '{misfit.XmlName}' of '{structByte.XmlName}' in version {version.Version} does not fit the fields of version {versions[^1].Version}.";
+                return false;
+            }
+
+            AddMasks(masks, olderFields, version.Version, integerVersions);
+            integerVersions.Clear();
+        }
+
         reason = null;
         return true;
+    }
+
+    // An older integer in place of the STRUCT_BYTE carries only the value of the field at bit 0, with the mask that field
+    // has in the next version, unless the integer is reserved. The other fields get no mask for it, so they start later.
+    private static void AddMasks(
+        Dictionary<FieldModel, List<(byte Version, byte? Mask)>> masks,
+        List<FieldModel> olderFields,
+        byte version,
+        List<(byte Version, bool IsReserved)> integerVersions)
+    {
+        foreach (var (field, history) in masks)
+        {
+            var mask = olderFields.FirstOrDefault(older => (older.Mask & field.Mask) != 0)?.Mask;
+            var integerMask = (field.Mask & 0x01) != 0 ? mask : null;
+            foreach (var (integerVersion, isReserved) in integerVersions)
+            {
+                history.Add((integerVersion, isReserved ? null : integerMask));
+            }
+
+            history.Add((version, mask));
+        }
     }
 
     // Each older field lies within one latest field that no other older field shares, starting at the same bit, or only

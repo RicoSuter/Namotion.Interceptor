@@ -76,7 +76,7 @@ public class GeneratedCommandTests
         var version6 = report.Encode(6);
 
         // Assert
-        Assert.Equal(new byte[] { 0x32, 0x02, 0x21, 0x31, 0x64 }, version1);
+        Assert.Equal(new byte[] { 0x32, 0x02, 0x01, 0x31, 0x64 }, version1);
         Assert.Equal(new byte[] { 0x32, 0x02, 0x21, 0x31, 0x64, 0x00, 0x00, 0x00 }, version6);
     }
 

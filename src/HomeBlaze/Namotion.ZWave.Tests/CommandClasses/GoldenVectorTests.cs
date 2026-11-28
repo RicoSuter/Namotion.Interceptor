@@ -71,6 +71,45 @@ public class GoldenVectorTests
         Assert.Equal(expected, bytes);
     }
 
+    [Theory]
+    [InlineData("7105000000FF0616810142", 2, "7105000000FF06160101")]
+    [InlineData("320221740000012C003C0000010000", 1, "320201740000012C")]
+    [InlineData("3204FF8F02A0A1", 3, "32049F0F")]
+    [InlineData("4D01110133", 1, "4D01110033")]
+    public void WhenAnOlderVersionHasAnIntegerInPlaceOfTheFields_ThenOnlyTheFieldOfItsValueIsWritten(string frame, byte version, string expected)
+    {
+        // Arrange
+        var command = ZWaveCommandDecoder.Decode(Convert.FromHexString(frame));
+
+        // Act
+        var bytes = command.Encode(version);
+
+        // Assert
+        Assert.IsNotType<UnknownCommand>(command);
+        Assert.Equal(expected, Convert.ToHexString(bytes));
+    }
+
+    [Fact]
+    public void WhenEncodingAVersion1MeterReport_ThenTheRateTypeIsNotWritten()
+    {
+        // Arrange
+        var report = new MeterReport
+        {
+            MeterType = MeterType.ElectricMeter,
+            RateType = MeterReportRateType.Import,
+            ScaleBit2 = false,
+            ScaleBits10 = 0,
+            Precision = 0,
+            MeterValue = new byte[] { 0x05 }
+        };
+
+        // Act
+        var bytes = report.Encode(1);
+
+        // Assert
+        Assert.Equal(new byte[] { 0x32, 0x02, 0x01, 0x01, 0x05 }, bytes);
+    }
+
     [Fact]
     public void WhenDecodingAMultiChannelEndPointReport_ThenTheFlagsAndCountsAreRead()
     {

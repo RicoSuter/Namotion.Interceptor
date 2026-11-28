@@ -33,7 +33,7 @@ public sealed partial record NetworkManagementBasicLearnModeSet : IZWaveCommand<
     public required byte SeqNo { get; init; }
 
     /// <summary>
-    /// Return interview status.
+    /// Return interview status. Available from version 2.
     /// </summary>
     public required bool ReturnInterviewStatus { get; init; }
 
@@ -64,7 +64,7 @@ public sealed partial record NetworkManagementBasicLearnModeSet : IZWaveCommand<
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(NetworkManagementBasicLearnModeSet));
         ZWaveEncoding.WriteByte(buffer, SeqNo);
-        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Flag(ReturnInterviewStatus, 0x01));
+        ZWaveEncoding.WriteByte(buffer, (version < 2 ? (byte)0 : ZWaveEncoding.Flag(ReturnInterviewStatus, 0x01)));
         ZWaveEncoding.WriteByte(buffer, Mode);
     }
 }

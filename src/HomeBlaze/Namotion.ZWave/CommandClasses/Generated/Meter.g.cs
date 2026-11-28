@@ -188,7 +188,7 @@ public sealed partial record MeterReport : IZWaveCommand<MeterReport>
     public required MeterType MeterType { get; init; }
 
     /// <summary>
-    /// Rate Type.
+    /// Rate Type. Available from version 2.
     /// </summary>
     public required MeterReportRateType RateType { get; init; }
 
@@ -264,7 +264,7 @@ public sealed partial record MeterReport : IZWaveCommand<MeterReport>
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(MeterReport));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field((int)MeterType, 0x1F, 0, nameof(MeterType)) | ZWaveEncoding.Field((int)RateType, 0x60, 5, nameof(RateType)) | (version < 3 ? (byte)0 : ZWaveEncoding.Flag(ScaleBit2, 0x80))));
+        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field((int)MeterType, 0x1F, 0, nameof(MeterType)) | (version < 2 ? (byte)0 : ZWaveEncoding.Field((int)RateType, 0x60, 5, nameof(RateType))) | (version < 3 ? (byte)0 : ZWaveEncoding.Flag(ScaleBit2, 0x80))));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(ZWaveEncoding.SharedLength(nameof(MeterReport), "Size", MeterValue.Length, (version < 2 ? -1 : PreviousMeterValue?.Length ?? -1)), 0x07, 0, "Size") | ZWaveEncoding.Field(ScaleBits10, 0x18, 3, nameof(ScaleBits10)) | ZWaveEncoding.Field(Precision, 0xE0, 5, nameof(Precision))));
         ZWaveEncoding.WriteBytes(buffer, MeterValue.Span);
         if (version < 2) return;
@@ -393,7 +393,7 @@ public sealed partial record MeterSupportedReport : IZWaveCommand<MeterSupported
     public required byte ScaleSupported0 { get; init; }
 
     /// <summary>
-    /// M.S.T. Available from version 3.
+    /// M.S.T. Available from version 4.
     /// </summary>
     public required bool MST { get; init; }
 
@@ -431,7 +431,7 @@ public sealed partial record MeterSupportedReport : IZWaveCommand<MeterSupported
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(MeterSupportedReport));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field((int)MeterType, 0x1F, 0, nameof(MeterType)) | (version < 4 ? (byte)0 : ZWaveEncoding.Field((int)RateType, 0x60, 5, nameof(RateType))) | ZWaveEncoding.Flag(MeterReset, 0x80)));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(ScaleSupported0, version < 3 ? 0x0F : 0x7F, 0, nameof(ScaleSupported0)) | (version < 3 ? (byte)0 : ZWaveEncoding.Flag(MST, 0x80))));
+        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(ScaleSupported0, version < 3 ? 0x0F : 0x7F, 0, nameof(ScaleSupported0)) | (version < 4 ? (byte)0 : ZWaveEncoding.Flag(MST, 0x80))));
         if (version < 4) return;
         if (ScaleSupported is null) return;
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(ZWaveEncoding.SharedLength(nameof(MeterSupportedReport), "Number of Scale Supported Bytes to Follow", ScaleSupported?.Length ?? -1), 0xFF, 0, "Number of Scale Supported Bytes to Follow"));

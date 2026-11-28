@@ -234,6 +234,37 @@ public class ZWaveXmlReaderTests
         Assert.Equal([new FieldVersionMask(4, 0xC0)], rateType.VersionMasks);
     }
 
+    [Theory]
+    [InlineData("Meter Type", 1)]
+    [InlineData("Reserved", 2)]
+    public void WhenAnOlderVersionHasAnIntegerInPlaceOfTheFields_ThenOnlyTheFieldOfItsValueHasThatVersion(string integerName, byte expectedTypeVersion)
+    {
+        // Arrange
+        var xml = $"""
+            <cmd_class key="0x32" version="1" name="COMMAND_CLASS_METER"><cmd key="0x02" name="METER_REPORT">
+              <param key="0x00" name="{integerName}" type="BYTE" />
+            </cmd></cmd_class>
+            <cmd_class key="0x32" version="2" name="COMMAND_CLASS_METER"><cmd key="0x02" name="METER_REPORT">
+              <param key="0x00" name="Properties1" type="STRUCT_BYTE">
+                <bitfield key="0x00" fieldname="Meter Type" fieldmask="0x1F" />
+                <bitfield key="0x01" fieldname="Rate Type" fieldmask="0x60" shifter="5" />
+                <bitflag key="0x02" flagname="Scale Bit 2" flagmask="0x80" />
+              </param>
+            </cmd></cmd_class>
+            """;
+
+        // Act
+        var parameter = Assert.IsType<StructByteParameter>(Read(xml).Single().Commands.Single().Parameters.Single());
+
+        // Assert
+        var meterType = parameter.Fields.Single(field => field.XmlName == "Meter Type");
+        var rateType = parameter.Fields.Single(field => field.XmlName == "Rate Type");
+        var scaleBit = parameter.Fields.Single(field => field.XmlName == "Scale Bit 2");
+        Assert.Equal(expectedTypeVersion, meterType.MinimumVersion);
+        Assert.Equal(2, rateType.MinimumVersion);
+        Assert.Equal(2, scaleBit.MinimumVersion);
+    }
+
     [Fact]
     public void WhenAFieldMovesToOtherBitsInALaterVersion_ThenTheCommandIsOpaque()
     {
