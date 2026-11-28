@@ -115,7 +115,7 @@ node src/Namotion.Matter.Tests/Integration/node/export-model.mjs src/Namotion.Ma
 dotnet run --project src/Namotion.Matter.Generator -- src/Namotion.Matter/Clusters
 ```
 
-Then update the version in `DataModel/NOTICE`, review the diff of the export and of the generated files, and run the unit and integration tests. `MatterJsModelVersionTests` fails while the export is from another `@matter/model` version than `package-lock.json` installs, `GeneratedCodeTests` fails while the checked-in files differ from a fresh generation, and the integration test `MatterWireNameTests` compares every generated command, event and field name with the model the server uses. Why the types come from matter.js, and how to switch to another source, is in [Matter Code Generation](design/matter-code-generation.md).
+Then update the version in `DataModel/NOTICE`, review the diff of the export and of the generated files, and run the unit and integration tests. [Matter Code Generation](design/matter-code-generation.md) describes the tests that guard the export and the generated files, why the types come from matter.js, and how to switch to another source.
 
 ## Commissioning
 
