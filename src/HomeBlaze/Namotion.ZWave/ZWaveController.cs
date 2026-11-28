@@ -16,6 +16,7 @@ public sealed class ZWaveController : IAsyncDisposable
     private readonly SerialApiDriver _driver;
     private readonly SerialApiCapabilities _serialApiCapabilities;
     private readonly ZWaveNetwork _network;
+    private readonly ILogger _logger;
 
     private ZWaveController(
         SerialApiDriver driver,
@@ -27,13 +28,14 @@ public sealed class ZWaveController : IAsyncDisposable
         ZWaveControllerCapabilities capabilities)
     {
         _driver = driver;
+        _logger = logger;
         _serialApiCapabilities = serialApiCapabilities;
         LibraryVersion = version.LibraryVersion;
         LibraryType = version.LibraryType;
         HomeId = id.HomeId;
         OwnNodeId = id.OwnNodeId;
         Capabilities = capabilities;
-        _network = new ZWaveNetwork(driver, options, logger, id.OwnNodeId);
+        _network = new ZWaveNetwork(this, driver, options, logger, id.OwnNodeId);
     }
 
     /// <summary>The version of the Z-Wave protocol library, such as "Z-Wave 4.05".</summary>
@@ -63,6 +65,12 @@ public sealed class ZWaveController : IAsyncDisposable
     /// lifetime of the connection.
     /// </summary>
     public IReadOnlyDictionary<byte, ZWaveNode> Nodes => _network.Nodes;
+
+    /// <summary>
+    /// A node's status changed. Raised on the dispatch loop, one event at a time; a handler that throws is logged and the
+    /// next handlers still run. A handler must not block, as it delays every other state change and event.
+    /// </summary>
+    public event EventHandler<ZWaveNodeStatusChangedEventArgs>? NodeStatusChanged;
 
     /// <summary>
     /// Completes when the controller is disposed, and faults with <see cref="ZWaveConnectionException"/> when the connection fails.
@@ -156,6 +164,9 @@ public sealed class ZWaveController : IAsyncDisposable
 
     /// <summary>The nodes, the dispatch loop and the sending of this connection.</summary>
     internal ZWaveNetwork Network => _network;
+
+    /// <summary>Raises <see cref="NodeStatusChanged"/>; called on the dispatch loop.</summary>
+    internal void OnNodeStatusChanged(ZWaveNodeStatusChangedEventArgs args) => EventInvoker.Raise(NodeStatusChanged, this, args, _logger);
 
     /// <summary>
     /// Closes the transport and stops the dispatch loop once it ran the frames and work items received before. Every call

@@ -15,6 +15,7 @@ internal sealed class SimulatedNode
     private bool _isDead;
     private bool _isAwake;
     private int _missedAcknowledgements;
+    private int _jammedTransmissions;
     private int _droppedAnswers;
 
     public SimulatedNode(byte nodeId, byte[] protocolInfo, params ZWaveCommandClassId[] commandClasses)
@@ -52,6 +53,16 @@ internal sealed class SimulatedNode
     {
         get { lock (_lock) { return _missedAcknowledgements; } }
         set { lock (_lock) { _missedAcknowledgements = value; } }
+    }
+
+    /// <summary>
+    /// The number of following transmissions the controller reports as failed (status Fail), as when the radio channel is
+    /// jammed; the node does not receive them.
+    /// </summary>
+    public int JammedTransmissions
+    {
+        get { lock (_lock) { return _jammedTransmissions; } }
+        set { lock (_lock) { _jammedTransmissions = value; } }
     }
 
     /// <summary>The number of following answers the node does not send, so the host's report wait times out.</summary>
@@ -116,6 +127,12 @@ internal sealed class SimulatedNode
     {
         lock (_lock)
         {
+            if (_jammedTransmissions > 0)
+            {
+                _jammedTransmissions--;
+                return ZWaveTransmitStatus.Fail;
+            }
+
             if (!IsReachableUnderLock)
             {
                 return ZWaveTransmitStatus.NoAck;

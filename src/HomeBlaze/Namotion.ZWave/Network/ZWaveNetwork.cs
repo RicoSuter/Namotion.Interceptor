@@ -6,11 +6,12 @@ using Namotion.ZWave.SerialApi;
 namespace Namotion.ZWave.Network;
 
 /// <summary>
-/// The nodes of one connection, and the dispatch loop that applies every state change and raises every event. The
-/// network stops when its driver fails or is disposed.
+/// The nodes of one connection, the dispatch loop that applies every state change and raises every event, and one send
+/// queue per node. The network stops when its driver fails or is disposed.
 /// </summary>
 internal sealed class ZWaveNetwork : IAsyncDisposable
 {
+    private readonly ZWaveController _controller;
     private readonly ILogger _logger;
     private readonly Channel<DispatchItem> _dispatch = Channel.CreateUnbounded<DispatchItem>(new UnboundedChannelOptions { SingleReader = true });
     private readonly CancellationTokenSource _stopping = new();
@@ -19,8 +20,9 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
     private readonly Task _dispatchLoop;
     private volatile FrozenDictionary<byte, ZWaveNode> _nodes = FrozenDictionary<byte, ZWaveNode>.Empty;
 
-    public ZWaveNetwork(SerialApiDriver driver, ZWaveControllerOptions options, ILogger logger, byte ownNodeId)
+    public ZWaveNetwork(ZWaveController controller, SerialApiDriver driver, ZWaveControllerOptions options, ILogger logger, byte ownNodeId)
     {
+        _controller = controller;
         Driver = driver;
         Options = options;
         _logger = logger;
@@ -36,6 +38,8 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
 
     public byte OwnNodeId { get; }
 
+    public ILogger Logger => _logger;
+
     /// <summary>The nodes by node ID. Set once during the connect; the node objects are never replaced.</summary>
     public IReadOnlyDictionary<byte, ZWaveNode> Nodes => _nodes;
 
@@ -46,8 +50,8 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
     public CancellationToken Stopping => _stoppingToken;
 
     /// <summary>
-    /// Reads the protocol info of every node from the controller's memory and creates the nodes. A node the controller
-    /// has no protocol info for (generic device class 0) is left out with a Warning.
+    /// Reads the protocol info of every node from the controller's memory, creates the nodes and starts their send queues.
+    /// A node the controller has no protocol info for (generic device class 0) is left out with a Warning.
     /// </summary>
     /// <exception cref="ZWaveException">A response was invalid.</exception>
     public async Task InitializeNodesAsync(IReadOnlyList<byte> nodeIds, CancellationToken cancellationToken)
@@ -73,6 +77,39 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
         // On the dispatch loop, so that every frame it handles afterwards sees the nodes.
         var frozenNodes = nodes.ToFrozenDictionary();
         await InvokeAsync(() => _nodes = frozenNodes).ConfigureAwait(false);
+        foreach (var node in frozenNodes.Values)
+        {
+            node.SendQueue.Start();
+        }
+    }
+
+    /// <summary>On the dispatch loop: the node acknowledged a command.</summary>
+    public void OnTransmitted(ZWaveNode node) =>
+        SetStatus(node, node.ProtocolInfo.CanSleep ? ZWaveNodeStatus.Awake : ZWaveNodeStatus.Alive);
+
+    /// <summary>
+    /// On the dispatch loop: the node acknowledged no attempt of a command. Ignored when the node sent a frame since
+    /// <paramref name="sequence"/>, its <see cref="NodeState.ActivitySequence"/> before the last attempt.
+    /// </summary>
+    public void OnNotAcknowledged(ZWaveNode node, long sequence)
+    {
+        if (node.State.ActivitySequence == sequence)
+        {
+            SetStatus(node, node.ProtocolInfo.CanSleep ? ZWaveNodeStatus.Asleep : ZWaveNodeStatus.Dead);
+        }
+    }
+
+    private void SetStatus(ZWaveNode node, ZWaveNodeStatus status)
+    {
+        var previous = node.State.Status;
+        if (previous == status || node.Id == OwnNodeId)
+        {
+            return;
+        }
+
+        node.State = node.State with { Status = status };
+        _logger.TryLog(LogLevel.Information, null, "Node {NodeId} is {Status}.", node.Id, status);
+        _controller.OnNodeStatusChanged(new ZWaveNodeStatusChangedEventArgs(node, previous, status));
     }
 
     /// <summary>
@@ -164,8 +201,8 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
     }
 
     /// <summary>
-    /// Disposes the driver, then waits until the dispatch loop ran the frames and work items queued before. Every call
-    /// returns once the network stopped.
+    /// Disposes the driver, then waits until the dispatch loop ran the frames and work items queued before and every send
+    /// queue failed its requests. Every call returns once the network stopped.
     /// </summary>
     public async ValueTask DisposeAsync()
     {
@@ -173,6 +210,13 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
         await Driver.DisposeAsync().ConfigureAwait(false);
         await _forwarder.ConfigureAwait(false);
         await _dispatchLoop.ConfigureAwait(false);
+        var nodes = _nodes.Values;
+        foreach (var node in nodes)
+        {
+            node.SendQueue.Complete();
+        }
+
+        await Task.WhenAll(nodes.Select(node => node.SendQueue.Completion)).ConfigureAwait(false);
         _stopping.Dispose();
     }
 }

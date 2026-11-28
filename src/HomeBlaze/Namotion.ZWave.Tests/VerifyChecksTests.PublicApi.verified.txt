@@ -12491,6 +12491,7 @@ namespace Namotion.ZWave
         public ushort ProductId { get; }
         public ushort ProductType { get; }
         public string SerialApiVersion { get; }
+        public event System.EventHandler<Namotion.ZWave.ZWaveNodeStatusChangedEventArgs>? NodeStatusChanged;
         public System.Threading.Tasks.ValueTask DisposeAsync() { }
         public static System.Threading.Tasks.Task<Namotion.ZWave.ZWaveController> ConnectAsync(Namotion.ZWave.Transport.IZWaveTransport transport, Namotion.ZWave.ZWaveControllerOptions? options = null, Microsoft.Extensions.Logging.ILoggerFactory? loggerFactory = null, System.Threading.CancellationToken cancellationToken = default) { }
     }
@@ -12530,6 +12531,7 @@ namespace Namotion.ZWave
         public byte Index { get; }
         public Namotion.ZWave.ZWaveNode Node { get; }
         public System.Collections.Generic.IReadOnlyDictionary<Namotion.ZWave.CommandClasses.ZWaveCommandClassId, byte> SupportedCommandClasses { get; }
+        public System.Threading.Tasks.Task SendAsync(Namotion.ZWave.CommandClasses.IZWaveCommand command, System.Threading.CancellationToken cancellationToken = default) { }
         public bool Supports(Namotion.ZWave.CommandClasses.ZWaveCommandClassId commandClass) { }
     }
     public class ZWaveException : System.Exception
@@ -12559,6 +12561,7 @@ namespace Namotion.ZWave
         public byte Id { get; }
         public Namotion.ZWave.ZWaveProtocolInfo ProtocolInfo { get; }
         public Namotion.ZWave.ZWaveNodeStatus Status { get; }
+        public System.Threading.Tasks.Task<bool> PingAsync(System.Threading.CancellationToken cancellationToken = default) { }
     }
     public enum ZWaveNodeStatus
     {
@@ -12567,6 +12570,13 @@ namespace Namotion.ZWave
         Dead = 2,
         Asleep = 3,
         Awake = 4,
+    }
+    public sealed class ZWaveNodeStatusChangedEventArgs : System.EventArgs
+    {
+        public ZWaveNodeStatusChangedEventArgs(Namotion.ZWave.ZWaveNode node, Namotion.ZWave.ZWaveNodeStatus previousStatus, Namotion.ZWave.ZWaveNodeStatus status) { }
+        public Namotion.ZWave.ZWaveNode Node { get; }
+        public Namotion.ZWave.ZWaveNodeStatus PreviousStatus { get; }
+        public Namotion.ZWave.ZWaveNodeStatus Status { get; }
     }
     public sealed class ZWaveProtocolInfo : System.IEquatable<Namotion.ZWave.ZWaveProtocolInfo>
     {

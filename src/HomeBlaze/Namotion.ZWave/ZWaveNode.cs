@@ -16,6 +16,7 @@ public sealed class ZWaveNode
         Network = network;
         Id = id;
         _state = new NodeState(protocolInfo, status, [new ZWaveEndpoint(this, 0)], 0);
+        SendQueue = new NodeSendQueue(network, this);
     }
 
     /// <summary>The node ID, 1 to 232.</summary>
@@ -28,7 +29,22 @@ public sealed class ZWaveNode
     /// <summary>The root device at index 0, then the Multi Channel endpoints in ascending index order.</summary>
     public ImmutableArray<ZWaveEndpoint> Endpoints => _state.Endpoints;
 
+    /// <summary>
+    /// Sends No Operation once, in the node's queue but also while the node is asleep, and returns whether the node
+    /// acknowledged it. A node that does not becomes <see cref="ZWaveNodeStatus.Dead"/>, or
+    /// <see cref="ZWaveNodeStatus.Asleep"/> when it can sleep, unless it sent a frame meanwhile.
+    /// </summary>
+    /// <exception cref="ZWaveTimeoutException">The controller did not acknowledge, answer or report the transmission in time.</exception>
+    /// <exception cref="ZWaveControllerException">The controller rejected the request.</exception>
+    /// <exception cref="ZWaveConnectionException">The connection failed.</exception>
+    /// <exception cref="ObjectDisposedException">The controller was disposed.</exception>
+    /// <exception cref="OperationCanceledException">The <paramref name="cancellationToken"/> was canceled.</exception>
+    public Task<bool> PingAsync(CancellationToken cancellationToken = default) => SendQueue.PingAsync(cancellationToken);
+
     internal ZWaveNetwork Network { get; }
+
+    /// <summary>The node's requests, written one at a time in their order.</summary>
+    internal NodeSendQueue SendQueue { get; }
 
     /// <summary>The current snapshot; replaced only on the dispatch loop.</summary>
     internal NodeState State
