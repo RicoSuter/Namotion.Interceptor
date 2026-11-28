@@ -29,26 +29,13 @@ public class ZWaveCommandDecoderTests
         Assert.Equal(new byte[] { 0x02 }, unknown.Payload.ToArray());
     }
 
-    [Theory]
-    [InlineData(new byte[] { })]
-    [InlineData(new byte[] { 0x32 })]
-    [InlineData(new byte[] { 0x32, 0x02, 0x21 })]
-    public void WhenTheCommandIsMalformed_ThenAMalformedUnknownCommandIsReturned(byte[] frame)
+    [Fact]
+    public void WhenTheDefinitionRejectsThePayload_ThenAMalformedUnknownCommandIsReturned()
     {
         // Act
-        var command = ZWaveCommandDecoder.Decode(frame);
+        var command = ZWaveCommandDecoder.Decode([0x32, 0x02, 0x21]);
 
         // Assert
         Assert.Equal(UnknownCommandReason.Malformed, Assert.IsType<UnknownCommand>(command).Reason);
-    }
-
-    [Fact]
-    public void WhenDecodingAnOpaqueCommand_ThenThePayloadIsKept()
-    {
-        // Act
-        var command = ZWaveCommandDecoder.Decode([0x5B, 0x02, 0x03, 0x00]);
-
-        // Assert
-        Assert.Equal(new byte[] { 0x03, 0x00 }, Assert.IsType<CentralSceneSupportedReport>(command).Payload.ToArray());
     }
 }

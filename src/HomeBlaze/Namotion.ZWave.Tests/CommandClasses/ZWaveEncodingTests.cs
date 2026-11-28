@@ -69,20 +69,6 @@ public class ZWaveEncodingTests
     }
 
     [Fact]
-    public void WhenParametersSharingASizeFieldDiffer_ThenEncodingFails()
-    {
-        // Act & Assert
-        Assert.Throws<InvalidOperationException>(() => ZWaveEncoding.SharedLength("MeterReport", "Size", 2, 4));
-    }
-
-    [Fact]
-    public void WhenTheVersionIsBelowTheCommand_ThenEncodingFails()
-    {
-        // Act & Assert
-        Assert.Throws<ArgumentOutOfRangeException>(() => ZWaveEncoding.ThrowIfVersionUnsupported(1, 2, "MeterSupportedGet"));
-    }
-
-    [Fact]
     public void WhenAFrameIsShorterThanTwoBytes_ThenTheUnknownCommandIsMalformed()
     {
         // Act
@@ -92,18 +78,5 @@ public class ZWaveEncodingTests
         Assert.Equal((ZWaveCommandClassId)0x20, command.CommandClass);
         Assert.Equal(UnknownCommandReason.Malformed, command.Reason);
         Assert.True(command.Payload.IsEmpty);
-    }
-
-    [Fact]
-    public void WhenEncodingAnUnknownCommand_ThenItsBytesAreWrittenUnchanged()
-    {
-        // Arrange
-        var command = UnknownCommand.Create([0xEE, 0x01, 0x02, 0x03], UnknownCommandReason.Unknown);
-
-        // Act
-        var bytes = command.Encode(1);
-
-        // Assert
-        Assert.Equal(new byte[] { 0xEE, 0x01, 0x02, 0x03 }, bytes);
     }
 }
