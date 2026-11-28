@@ -28,6 +28,11 @@ internal sealed class JsonMatterValueWriter(Utf8JsonWriter writer) : IMatterValu
 
     public void WriteDouble(double value) => writer.WriteNumberValue(value);
 
+    // matterjs-server converts the epoch types to and from the Unix epoch.
+    public void WriteEpochSeconds(DateTimeOffset value) => writer.WriteNumberValue(value.ToUnixTimeSeconds());
+
+    public void WriteEpochMicroseconds(DateTimeOffset value) => writer.WriteNumberValue((value.UtcTicks - DateTimeOffset.UnixEpoch.UtcTicks) / 10);
+
     public void WriteString(string value) => writer.WriteStringValue(value);
 
     public void WriteBytes(ReadOnlySpan<byte> value) => writer.WriteBase64StringValue(value);

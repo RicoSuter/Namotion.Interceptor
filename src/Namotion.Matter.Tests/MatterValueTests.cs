@@ -172,4 +172,62 @@ public class MatterValueTests
         Assert.Equal(default, Parse("null"));
         Assert.NotEqual(default, Parse("0"));
     }
+
+    [Fact]
+    public void WhenReadingSizedIntegers_ThenValuesAreConverted()
+    {
+        // Act
+        var value = Parse("200");
+
+        // Assert
+        Assert.Equal((byte)200, value.GetByte());
+        Assert.Equal((ushort)200, value.GetUInt16());
+        Assert.Equal(200u, value.GetUInt32());
+        Assert.Equal((short)200, value.GetInt16());
+        Assert.Equal(200, value.GetInt32());
+        Assert.Equal(200f, value.GetSingle());
+    }
+
+    [Fact]
+    public void WhenNumberDoesNotFitSizedInteger_ThenGetterThrowsFormatException()
+    {
+        // Act & Assert
+        Assert.Throws<FormatException>(() => Parse("300").GetByte());
+        Assert.Throws<FormatException>(() => Parse("200").GetSByte());
+    }
+
+    [Fact]
+    public void WhenReadingEpochTimes_ThenUnixTimesAreConverted()
+    {
+        // Arrange: matterjs-server converts the epoch types to the Unix epoch
+        var time = new DateTimeOffset(2026, 11, 28, 12, 0, 0, TimeSpan.Zero).AddTicks(10);
+
+        // Act
+        var seconds = Parse(time.ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture)).GetEpochSeconds();
+        var microseconds = Parse(((time.UtcTicks - DateTimeOffset.UnixEpoch.UtcTicks) / 10).ToString(System.Globalization.CultureInfo.InvariantCulture)).GetEpochMicroseconds();
+
+        // Assert
+        Assert.Equal(time.AddTicks(-10), seconds);
+        Assert.Equal(time, microseconds);
+    }
+
+    [Fact]
+    public void WhenEpochTimeIsOutsideDateTimeOffset_ThenGetterThrowsFormatException()
+    {
+        // Act & Assert
+        Assert.Throws<FormatException>(() => Parse("9223372036854775807").GetEpochSeconds());
+        Assert.Throws<FormatException>(() => Parse("9223372036854775807").GetEpochMicroseconds());
+    }
+
+    [Fact]
+    public void WhenReadingList_ThenEachItemIsRead()
+    {
+        // Act
+        var items = Parse("[1,2,3]").GetList(static item => item.GetByte());
+        var empty = Parse("[]").GetList(static item => item.GetByte());
+
+        // Assert
+        Assert.Equal([(byte)1, 2, 3], items);
+        Assert.Empty(empty);
+    }
 }

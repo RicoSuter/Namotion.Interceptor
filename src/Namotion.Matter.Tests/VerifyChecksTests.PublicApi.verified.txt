@@ -54,6 +54,8 @@ namespace Namotion.Matter
         void WriteDouble(double value);
         void WriteEndList();
         void WriteEndStruct();
+        void WriteEpochMicroseconds(System.DateTimeOffset value);
+        void WriteEpochSeconds(System.DateTimeOffset value);
         void WriteFieldName(uint tag, string name);
         void WriteInt64(long value);
         void WriteNull();
@@ -225,12 +227,22 @@ namespace Namotion.Matter
         public bool Equals(Namotion.Matter.MatterValue other) { }
         public override bool Equals(object? obj) { }
         public bool GetBoolean() { }
+        public byte GetByte() { }
         public byte[] GetBytes() { }
         public double GetDouble() { }
+        public System.DateTimeOffset GetEpochMicroseconds() { }
+        public System.DateTimeOffset GetEpochSeconds() { }
         public override int GetHashCode() { }
+        public short GetInt16() { }
+        public int GetInt32() { }
         public long GetInt64() { }
+        public System.Collections.Generic.IReadOnlyList<T> GetList<T>(System.Func<Namotion.Matter.MatterValue, T> readItem) { }
         public int GetListLength() { }
+        public sbyte GetSByte() { }
+        public float GetSingle() { }
         public string GetString() { }
+        public ushort GetUInt16() { }
+        public uint GetUInt32() { }
         public ulong GetUInt64() { }
         public override string ToString() { }
         public bool TryGetField(uint tag, string name, out Namotion.Matter.MatterValue value) { }

@@ -6,8 +6,8 @@ namespace Namotion.Matter;
 /// <summary>
 /// An attribute value, event payload or command response received from a node. The default value is null.
 /// A getter that does not match <see cref="Kind"/> throws <see cref="InvalidOperationException"/>; a number getter whose
-/// type cannot hold the number, and <see cref="GetBytes"/> for text that is not valid base64, throw
-/// <see cref="FormatException"/>.
+/// type cannot hold the number, an epoch getter for a time outside <see cref="DateTimeOffset"/>, and
+/// <see cref="GetBytes"/> for text that is not valid base64, throw <see cref="FormatException"/>.
 /// </summary>
 /// <remarks>
 /// Values are equal when their content is: struct fields in any order, and numbers by value. The hash code only
@@ -39,11 +39,51 @@ public readonly struct MatterValue : IEquatable<MatterValue>
     /// <summary>Gets the value as a signed integer.</summary>
     public long GetInt64() => _element.GetInt64();
 
+    /// <summary>Gets the value as an 8-bit signed integer.</summary>
+    public sbyte GetSByte() => _element.GetSByte();
+
+    /// <summary>Gets the value as a 16-bit signed integer.</summary>
+    public short GetInt16() => _element.GetInt16();
+
+    /// <summary>Gets the value as a 32-bit signed integer.</summary>
+    public int GetInt32() => _element.GetInt32();
+
+    /// <summary>Gets the value as an 8-bit unsigned integer.</summary>
+    public byte GetByte() => _element.GetByte();
+
+    /// <summary>Gets the value as a 16-bit unsigned integer.</summary>
+    public ushort GetUInt16() => _element.GetUInt16();
+
+    /// <summary>Gets the value as a 32-bit unsigned integer.</summary>
+    public uint GetUInt32() => _element.GetUInt32();
+
     /// <summary>Gets the value as an unsigned integer.</summary>
     public ulong GetUInt64() => _element.GetUInt64();
 
     /// <summary>Gets the value as a floating point number.</summary>
     public double GetDouble() => _element.GetDouble();
+
+    /// <summary>Gets the value as a single precision floating point number.</summary>
+    public float GetSingle() => _element.GetSingle();
+
+    /// <summary>Gets a point in time of the <c>epoch-s</c> type, which counts seconds.</summary>
+    public DateTimeOffset GetEpochSeconds()
+    {
+        // matterjs-server converts the epoch types to and from the Unix epoch.
+        var seconds = _element.GetInt64();
+        return seconds is >= MinUnixSeconds and <= MaxUnixSeconds
+            ? DateTimeOffset.FromUnixTimeSeconds(seconds)
+            : throw new FormatException($"{seconds} seconds is outside the supported time range.");
+    }
+
+    /// <summary>Gets a point in time of the <c>epoch-us</c> type, which counts microseconds.</summary>
+    public DateTimeOffset GetEpochMicroseconds()
+    {
+        var microseconds = _element.GetInt64();
+        return microseconds is >= MinUnixMicroseconds and <= MaxUnixMicroseconds
+            ? DateTimeOffset.UnixEpoch.AddTicks(microseconds * 10)
+            : throw new FormatException($"{microseconds} microseconds is outside the supported time range.");
+    }
 
     /// <summary>Gets the value as a character string.</summary>
     public string GetString() => _element.GetString() ?? throw new InvalidOperationException("The value is null.");
@@ -56,6 +96,27 @@ public readonly struct MatterValue : IEquatable<MatterValue>
 
     /// <summary>Enumerates the items of a list.</summary>
     public ListEnumerator EnumerateList() => new(_element.EnumerateArray());
+
+    /// <summary>Reads the items of a list.</summary>
+    /// <param name="readItem">Reads one item.</param>
+    public IReadOnlyList<T> GetList<T>(Func<MatterValue, T> readItem)
+    {
+        ArgumentNullException.ThrowIfNull(readItem);
+        var length = _element.GetArrayLength();
+        if (length == 0)
+        {
+            return [];
+        }
+
+        var items = new T[length];
+        var index = 0;
+        foreach (var item in _element.EnumerateArray())
+        {
+            items[index++] = readItem(new MatterValue(item));
+        }
+
+        return items;
+    }
 
     /// <summary>
     /// Gets a field of a struct. Attribute values key fields by tag and event payloads and command responses by name,
@@ -102,6 +163,12 @@ public readonly struct MatterValue : IEquatable<MatterValue>
 
     /// <summary>Returns the value's text form for logging.</summary>
     public override string ToString() => _element.ValueKind == JsonValueKind.Undefined ? "null" : _element.GetRawText();
+
+    // The Unix times DateTimeOffset can represent, from 0001-01-01 to 9999-12-31.
+    private const long MinUnixSeconds = -62_135_596_800;
+    private const long MaxUnixSeconds = 253_402_300_799;
+    private const long MinUnixMicroseconds = MinUnixSeconds * 1_000_000;
+    private const long MaxUnixMicroseconds = MaxUnixSeconds * 1_000_000 + 999_999;
 
     /// <summary>Enumerates the items of a list value without allocating.</summary>
     public struct ListEnumerator

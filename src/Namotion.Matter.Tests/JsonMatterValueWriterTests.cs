@@ -70,4 +70,24 @@ public class JsonMatterValueWriterTests
         // Assert
         Assert.Equal("{}", json);
     }
+
+    [Fact]
+    public void WhenWritingEpochTimes_ThenUnixTimesAreWritten()
+    {
+        // Arrange: matterjs-server converts the epoch types from the Unix epoch
+        var time = new DateTimeOffset(2026, 11, 28, 12, 0, 0, TimeSpan.Zero).AddTicks(10);
+        var payload = MatterPayload.Create(writer =>
+        {
+            writer.WriteStartList();
+            writer.WriteEpochSeconds(time);
+            writer.WriteEpochMicroseconds(time);
+            writer.WriteEndList();
+        });
+
+        // Act
+        var json = Write(payload);
+
+        // Assert
+        Assert.Equal($"[{time.ToUnixTimeSeconds()},{(time.UtcTicks - DateTimeOffset.UnixEpoch.UtcTicks) / 10}]", json);
+    }
 }
