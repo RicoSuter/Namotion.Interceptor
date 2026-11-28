@@ -82,8 +82,9 @@ internal static class VersionHistory
         return null;
     }
 
-    // An older integer in place of the STRUCT_BYTE that holds a size has no fields to compare, as with field masks
-    // (Notification Report version 2 counts its event parameters in a whole byte).
+    // An older integer in place of the STRUCT_BYTE that holds a size may have a wider size mask, as it has no fields to
+    // compare. This exception exists for one command: Notification Report version 2 counts its event parameters in a
+    // whole byte, which version 3 narrows to the Event Parameters Length field (0x1F).
     private static bool IsWider(VersionElements older, string path, XElement element, XElement latestElement)
     {
         if (LayoutBuilder.GetSizeReference(element) is not { } olderSize
