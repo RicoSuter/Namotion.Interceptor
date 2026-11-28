@@ -22,8 +22,41 @@ internal sealed class ZWaveGeneratorOverrides
     {
         using var stream = typeof(ZWaveGeneratorOverrides).Assembly.GetManifestResourceStream("ZWave/overrides.json")
             ?? throw new InvalidOperationException("The embedded overrides.json is missing.");
-        return JsonSerializer.Deserialize(stream, ZWaveGeneratorJsonContext.Default.ZWaveGeneratorOverrides)
-            ?? throw new InvalidDataException("overrides.json is empty.");
+        using var reader = new StreamReader(stream);
+        return Parse(reader.ReadToEnd());
+    }
+
+    /// <exception cref="InvalidDataException">The JSON is invalid, has an unknown key or a null list or entry.</exception>
+    public static ZWaveGeneratorOverrides Parse(string json)
+    {
+        ZWaveGeneratorOverrides? overrides;
+        try
+        {
+            overrides = JsonSerializer.Deserialize(json, ZWaveGeneratorJsonContext.Default.ZWaveGeneratorOverrides);
+        }
+        catch (JsonException exception)
+        {
+            throw new InvalidDataException($"overrides.json is invalid: {exception.Message}", exception);
+        }
+
+        if (overrides is null)
+        {
+            throw new InvalidDataException("overrides.json is empty.");
+        }
+
+        ThrowIfMissingOrNull(overrides.ExcludedCommandClasses, "excludedCommandClasses");
+        ThrowIfMissingOrNull(overrides.OpaqueCommands, "opaqueCommands");
+        ThrowIfMissingOrNull(overrides.ConditionalParameters, "conditionalParameters");
+        return overrides;
+    }
+
+    // The source-generated deserializer sets an absent init-only list to null, and RespectNullableAnnotations does not check list elements.
+    private static void ThrowIfMissingOrNull<T>(IReadOnlyList<T>? list, string name)
+    {
+        if (list is null || list.Any(entry => entry is null))
+        {
+            throw new InvalidDataException($"The list '{name}' in overrides.json is missing or has a null entry.");
+        }
     }
 }
 
@@ -67,6 +100,6 @@ internal sealed class ConditionalParameterOverride
         : throw new InvalidDataException($"The mask '{Mask}' in overrides.json must be a hexadecimal byte such as 0x80.");
 }
 
-[JsonSourceGenerationOptions(AllowTrailingCommas = true, ReadCommentHandling = JsonCommentHandling.Skip)]
+[JsonSourceGenerationOptions(AllowTrailingCommas = true, ReadCommentHandling = JsonCommentHandling.Skip, UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow, RespectNullableAnnotations = true)]
 [JsonSerializable(typeof(ZWaveGeneratorOverrides))]
 internal sealed partial class ZWaveGeneratorJsonContext : JsonSerializerContext;
