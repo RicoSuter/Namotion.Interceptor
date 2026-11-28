@@ -12,12 +12,12 @@ namespace Namotion.ZWave.CommandClasses;
 /// <summary>
 /// NOP (ZWAVE_LR_CMD_NO_OPERATION, command class version 1 and later).
 /// </summary>
-public sealed partial record ZwaveLongRangeZwaveLrCmdNoOperation : IZWaveCommand<ZwaveLongRangeZwaveLrCmdNoOperation>
+public sealed partial record ZWaveLongRangeZWaveLrCmdNoOperation : IZWaveCommand<ZWaveLongRangeZWaveLrCmdNoOperation>
 {
     /// <summary>
     /// Gets the command class of the command.
     /// </summary>
-    public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ZwaveLongRange;
+    public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ZWaveLongRange;
 
     /// <summary>
     /// Gets the ID of the command within its command class.
@@ -34,28 +34,28 @@ public sealed partial record ZwaveLongRangeZwaveLrCmdNoOperation : IZWaveCommand
     byte IZWaveCommand.Command => CommandId;
 
     /// <inheritdoc />
-    public static bool TryDecode(ReadOnlySpan<byte> payload, [NotNullWhen(true)] out ZwaveLongRangeZwaveLrCmdNoOperation? command)
+    public static bool TryDecode(ReadOnlySpan<byte> payload, [NotNullWhen(true)] out ZWaveLongRangeZWaveLrCmdNoOperation? command)
     {
-        command = new ZwaveLongRangeZwaveLrCmdNoOperation();
+        command = new ZWaveLongRangeZWaveLrCmdNoOperation();
         return true;
     }
 
     /// <inheritdoc />
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
-        ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ZwaveLongRangeZwaveLrCmdNoOperation));
+        ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ZWaveLongRangeZWaveLrCmdNoOperation));
     }
 }
 
 /// <summary>
 /// Node Info (ZWAVE_LR_CMD_NODE_INFO_FRAME, command class version 1 and later).
 /// </summary>
-public sealed partial record ZwaveLongRangeZwaveLrCmdNodeInfoFrame : IZWaveCommand<ZwaveLongRangeZwaveLrCmdNodeInfoFrame>
+public sealed partial record ZWaveLongRangeZWaveLrCmdNodeInfoFrame : IZWaveCommand<ZWaveLongRangeZWaveLrCmdNodeInfoFrame>
 {
     /// <summary>
     /// Gets the command class of the command.
     /// </summary>
-    public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ZwaveLongRange;
+    public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ZWaveLongRange;
 
     /// <summary>
     /// Gets the ID of the command within its command class.
@@ -117,7 +117,7 @@ public sealed partial record ZwaveLongRangeZwaveLrCmdNodeInfoFrame : IZWaveComma
     public required ReadOnlyMemory<byte> CommandClasses { get; init; }
 
     /// <inheritdoc />
-    public static bool TryDecode(ReadOnlySpan<byte> payload, [NotNullWhen(true)] out ZwaveLongRangeZwaveLrCmdNodeInfoFrame? command)
+    public static bool TryDecode(ReadOnlySpan<byte> payload, [NotNullWhen(true)] out ZWaveLongRangeZWaveLrCmdNodeInfoFrame? command)
     {
         command = null;
         var reader = new ZWaveReader(payload);
@@ -129,7 +129,7 @@ public sealed partial record ZwaveLongRangeZwaveLrCmdNodeInfoFrame : IZWaveComma
         if (!reader.TryReadByte(out var p5)) return false;
         if (!reader.TryReadBytes((p5 & 0xFF), out var p6Span)) return false;
         var p6 = p6Span.ToArray();
-        command = new ZwaveLongRangeZwaveLrCmdNodeInfoFrame
+        command = new ZWaveLongRangeZWaveLrCmdNodeInfoFrame
         {
             Listening = (p0 & 0x80) != 0,
             Controller = (p1 & 0x02) != 0,
@@ -147,7 +147,7 @@ public sealed partial record ZwaveLongRangeZwaveLrCmdNodeInfoFrame : IZWaveComma
     /// <inheritdoc />
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
-        ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ZwaveLongRangeZwaveLrCmdNodeInfoFrame));
+        ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ZWaveLongRangeZWaveLrCmdNodeInfoFrame));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(Listening, 0x80)));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(Controller, 0x02) | ZWaveEncoding.Flag(Sensor1000ms, 0x40)));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(SupportedSpeedReserved, 0x01) | ZWaveEncoding.Flag(SupportedSpeed100Kbps, 0x02) | ZWaveEncoding.Flag(SupportedSpeedReserved2, 0x04)));
@@ -161,12 +161,12 @@ public sealed partial record ZwaveLongRangeZwaveLrCmdNodeInfoFrame : IZWaveComma
 /// <summary>
 /// Request Node Info (ZWAVE_LR_CMD_REQUEST_NODE_INFO, command class version 1 and later).
 /// </summary>
-public sealed partial record ZwaveLongRangeZwaveLrCmdRequestNodeInfo : IZWaveCommand<ZwaveLongRangeZwaveLrCmdRequestNodeInfo>
+public sealed partial record ZWaveLongRangeZWaveLrCmdRequestNodeInfo : IZWaveCommand<ZWaveLongRangeZWaveLrCmdRequestNodeInfo>
 {
     /// <summary>
     /// Gets the command class of the command.
     /// </summary>
-    public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ZwaveLongRange;
+    public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ZWaveLongRange;
 
     /// <summary>
     /// Gets the ID of the command within its command class.
@@ -183,28 +183,28 @@ public sealed partial record ZwaveLongRangeZwaveLrCmdRequestNodeInfo : IZWaveCom
     byte IZWaveCommand.Command => CommandId;
 
     /// <inheritdoc />
-    public static bool TryDecode(ReadOnlySpan<byte> payload, [NotNullWhen(true)] out ZwaveLongRangeZwaveLrCmdRequestNodeInfo? command)
+    public static bool TryDecode(ReadOnlySpan<byte> payload, [NotNullWhen(true)] out ZWaveLongRangeZWaveLrCmdRequestNodeInfo? command)
     {
-        command = new ZwaveLongRangeZwaveLrCmdRequestNodeInfo();
+        command = new ZWaveLongRangeZWaveLrCmdRequestNodeInfo();
         return true;
     }
 
     /// <inheritdoc />
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
-        ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ZwaveLongRangeZwaveLrCmdRequestNodeInfo));
+        ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ZWaveLongRangeZWaveLrCmdRequestNodeInfo));
     }
 }
 
 /// <summary>
 /// Assign IDs (ZWAVE_LR_CMD_ASSIGN_IDS, command class version 1 and later).
 /// </summary>
-public sealed partial record ZwaveLongRangeZwaveLrCmdAssignIds : IZWaveCommand<ZwaveLongRangeZwaveLrCmdAssignIds>
+public sealed partial record ZWaveLongRangeZWaveLrCmdAssignIds : IZWaveCommand<ZWaveLongRangeZWaveLrCmdAssignIds>
 {
     /// <summary>
     /// Gets the command class of the command.
     /// </summary>
-    public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ZwaveLongRange;
+    public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ZWaveLongRange;
 
     /// <summary>
     /// Gets the ID of the command within its command class.
@@ -231,13 +231,13 @@ public sealed partial record ZwaveLongRangeZwaveLrCmdAssignIds : IZWaveCommand<Z
     public required uint NewHomeId { get; init; }
 
     /// <inheritdoc />
-    public static bool TryDecode(ReadOnlySpan<byte> payload, [NotNullWhen(true)] out ZwaveLongRangeZwaveLrCmdAssignIds? command)
+    public static bool TryDecode(ReadOnlySpan<byte> payload, [NotNullWhen(true)] out ZWaveLongRangeZWaveLrCmdAssignIds? command)
     {
         command = null;
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadUInt16(out var p0)) return false;
         if (!reader.TryReadUInt32(out var p1)) return false;
-        command = new ZwaveLongRangeZwaveLrCmdAssignIds
+        command = new ZWaveLongRangeZWaveLrCmdAssignIds
         {
             NewNodeId = p0,
             NewHomeId = p1,
@@ -248,7 +248,7 @@ public sealed partial record ZwaveLongRangeZwaveLrCmdAssignIds : IZWaveCommand<Z
     /// <inheritdoc />
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
-        ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ZwaveLongRangeZwaveLrCmdAssignIds));
+        ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ZWaveLongRangeZWaveLrCmdAssignIds));
         ZWaveEncoding.WriteUInt16(buffer, NewNodeId);
         ZWaveEncoding.WriteUInt32(buffer, NewHomeId);
     }
@@ -257,12 +257,12 @@ public sealed partial record ZwaveLongRangeZwaveLrCmdAssignIds : IZWaveCommand<Z
 /// <summary>
 /// Exclude Request (ZWAVE_LR_CMD_EXCLUDE_REQUEST, command class version 1 and later).
 /// </summary>
-public sealed partial record ZwaveLongRangeZwaveLrCmdExcludeRequest : IZWaveCommand<ZwaveLongRangeZwaveLrCmdExcludeRequest>
+public sealed partial record ZWaveLongRangeZWaveLrCmdExcludeRequest : IZWaveCommand<ZWaveLongRangeZWaveLrCmdExcludeRequest>
 {
     /// <summary>
     /// Gets the command class of the command.
     /// </summary>
-    public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ZwaveLongRange;
+    public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ZWaveLongRange;
 
     /// <summary>
     /// Gets the ID of the command within its command class.
@@ -279,28 +279,28 @@ public sealed partial record ZwaveLongRangeZwaveLrCmdExcludeRequest : IZWaveComm
     byte IZWaveCommand.Command => CommandId;
 
     /// <inheritdoc />
-    public static bool TryDecode(ReadOnlySpan<byte> payload, [NotNullWhen(true)] out ZwaveLongRangeZwaveLrCmdExcludeRequest? command)
+    public static bool TryDecode(ReadOnlySpan<byte> payload, [NotNullWhen(true)] out ZWaveLongRangeZWaveLrCmdExcludeRequest? command)
     {
-        command = new ZwaveLongRangeZwaveLrCmdExcludeRequest();
+        command = new ZWaveLongRangeZWaveLrCmdExcludeRequest();
         return true;
     }
 
     /// <inheritdoc />
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
-        ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ZwaveLongRangeZwaveLrCmdExcludeRequest));
+        ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ZWaveLongRangeZWaveLrCmdExcludeRequest));
     }
 }
 
 /// <summary>
 /// SmartStart Included Node Info (ZWAVE_LR_CMD_INCLUDED_NODE_INFO, command class version 1 and later).
 /// </summary>
-public sealed partial record ZwaveLongRangeZwaveLrCmdIncludedNodeInfo : IZWaveCommand<ZwaveLongRangeZwaveLrCmdIncludedNodeInfo>
+public sealed partial record ZWaveLongRangeZWaveLrCmdIncludedNodeInfo : IZWaveCommand<ZWaveLongRangeZWaveLrCmdIncludedNodeInfo>
 {
     /// <summary>
     /// Gets the command class of the command.
     /// </summary>
-    public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ZwaveLongRange;
+    public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ZWaveLongRange;
 
     /// <summary>
     /// Gets the ID of the command within its command class.
@@ -322,12 +322,12 @@ public sealed partial record ZwaveLongRangeZwaveLrCmdIncludedNodeInfo : IZWaveCo
     public required uint NwiHomeId { get; init; }
 
     /// <inheritdoc />
-    public static bool TryDecode(ReadOnlySpan<byte> payload, [NotNullWhen(true)] out ZwaveLongRangeZwaveLrCmdIncludedNodeInfo? command)
+    public static bool TryDecode(ReadOnlySpan<byte> payload, [NotNullWhen(true)] out ZWaveLongRangeZWaveLrCmdIncludedNodeInfo? command)
     {
         command = null;
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadUInt32(out var p0)) return false;
-        command = new ZwaveLongRangeZwaveLrCmdIncludedNodeInfo
+        command = new ZWaveLongRangeZWaveLrCmdIncludedNodeInfo
         {
             NwiHomeId = p0,
         };
@@ -337,7 +337,7 @@ public sealed partial record ZwaveLongRangeZwaveLrCmdIncludedNodeInfo : IZWaveCo
     /// <inheritdoc />
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
-        ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ZwaveLongRangeZwaveLrCmdIncludedNodeInfo));
+        ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ZWaveLongRangeZWaveLrCmdIncludedNodeInfo));
         ZWaveEncoding.WriteUInt32(buffer, NwiHomeId);
     }
 }
@@ -345,12 +345,12 @@ public sealed partial record ZwaveLongRangeZwaveLrCmdIncludedNodeInfo : IZWaveCo
 /// <summary>
 /// SmartStart Prime (ZWAVE_LR_CMD_SMARTSTART_PRIME, command class version 1 and later).
 /// </summary>
-public sealed partial record ZwaveLongRangeZwaveLrCmdSmartstartPrime : IZWaveCommand<ZwaveLongRangeZwaveLrCmdSmartstartPrime>
+public sealed partial record ZWaveLongRangeZWaveLrCmdSmartstartPrime : IZWaveCommand<ZWaveLongRangeZWaveLrCmdSmartstartPrime>
 {
     /// <summary>
     /// Gets the command class of the command.
     /// </summary>
-    public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ZwaveLongRange;
+    public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ZWaveLongRange;
 
     /// <summary>
     /// Gets the ID of the command within its command class.
@@ -407,7 +407,7 @@ public sealed partial record ZwaveLongRangeZwaveLrCmdSmartstartPrime : IZWaveCom
     public required ReadOnlyMemory<byte> CommandClasses { get; init; }
 
     /// <inheritdoc />
-    public static bool TryDecode(ReadOnlySpan<byte> payload, [NotNullWhen(true)] out ZwaveLongRangeZwaveLrCmdSmartstartPrime? command)
+    public static bool TryDecode(ReadOnlySpan<byte> payload, [NotNullWhen(true)] out ZWaveLongRangeZWaveLrCmdSmartstartPrime? command)
     {
         command = null;
         var reader = new ZWaveReader(payload);
@@ -419,7 +419,7 @@ public sealed partial record ZwaveLongRangeZwaveLrCmdSmartstartPrime : IZWaveCom
         if (!reader.TryReadByte(out var p5)) return false;
         if (!reader.TryReadBytes((p5 & 0xFF), out var p6Span)) return false;
         var p6 = p6Span.ToArray();
-        command = new ZwaveLongRangeZwaveLrCmdSmartstartPrime
+        command = new ZWaveLongRangeZWaveLrCmdSmartstartPrime
         {
             Listening = (p0 & 0x80) != 0,
             Controller = (p1 & 0x02) != 0,
@@ -436,7 +436,7 @@ public sealed partial record ZwaveLongRangeZwaveLrCmdSmartstartPrime : IZWaveCom
     /// <inheritdoc />
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
-        ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ZwaveLongRangeZwaveLrCmdSmartstartPrime));
+        ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ZWaveLongRangeZWaveLrCmdSmartstartPrime));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(Listening, 0x80)));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(Controller, 0x02) | ZWaveEncoding.Flag(BeamCapability, 0x10) | ZWaveEncoding.Flag(Sensor250ms, 0x20) | ZWaveEncoding.Flag(Sensor1000ms, 0x40)));
         ZWaveEncoding.WriteByte(buffer, (byte)0);
@@ -450,12 +450,12 @@ public sealed partial record ZwaveLongRangeZwaveLrCmdSmartstartPrime : IZWaveCom
 /// <summary>
 /// SmartStart Inclusion Request (ZWAVE_LR_CMD_SMARTSTART_INCLUDE, command class version 1 and later).
 /// </summary>
-public sealed partial record ZwaveLongRangeZwaveLrCmdSmartstartInclude : IZWaveCommand<ZwaveLongRangeZwaveLrCmdSmartstartInclude>
+public sealed partial record ZWaveLongRangeZWaveLrCmdSmartstartInclude : IZWaveCommand<ZWaveLongRangeZWaveLrCmdSmartstartInclude>
 {
     /// <summary>
     /// Gets the command class of the command.
     /// </summary>
-    public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ZwaveLongRange;
+    public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ZWaveLongRange;
 
     /// <summary>
     /// Gets the ID of the command within its command class.
@@ -512,7 +512,7 @@ public sealed partial record ZwaveLongRangeZwaveLrCmdSmartstartInclude : IZWaveC
     public required ReadOnlyMemory<byte> CommandClasses { get; init; }
 
     /// <inheritdoc />
-    public static bool TryDecode(ReadOnlySpan<byte> payload, [NotNullWhen(true)] out ZwaveLongRangeZwaveLrCmdSmartstartInclude? command)
+    public static bool TryDecode(ReadOnlySpan<byte> payload, [NotNullWhen(true)] out ZWaveLongRangeZWaveLrCmdSmartstartInclude? command)
     {
         command = null;
         var reader = new ZWaveReader(payload);
@@ -524,7 +524,7 @@ public sealed partial record ZwaveLongRangeZwaveLrCmdSmartstartInclude : IZWaveC
         if (!reader.TryReadByte(out var p5)) return false;
         if (!reader.TryReadBytes((p5 & 0xFF), out var p6Span)) return false;
         var p6 = p6Span.ToArray();
-        command = new ZwaveLongRangeZwaveLrCmdSmartstartInclude
+        command = new ZWaveLongRangeZWaveLrCmdSmartstartInclude
         {
             Listening = (p0 & 0x80) != 0,
             Controller = (p1 & 0x02) != 0,
@@ -541,7 +541,7 @@ public sealed partial record ZwaveLongRangeZwaveLrCmdSmartstartInclude : IZWaveC
     /// <inheritdoc />
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
-        ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ZwaveLongRangeZwaveLrCmdSmartstartInclude));
+        ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ZWaveLongRangeZWaveLrCmdSmartstartInclude));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(Listening, 0x80)));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(Controller, 0x02) | ZWaveEncoding.Flag(BeamCapability, 0x10) | ZWaveEncoding.Flag(Sensor250ms, 0x20) | ZWaveEncoding.Flag(Sensor1000ms, 0x40)));
         ZWaveEncoding.WriteByte(buffer, (byte)0);
@@ -555,12 +555,12 @@ public sealed partial record ZwaveLongRangeZwaveLrCmdSmartstartInclude : IZWaveC
 /// <summary>
 /// Exclude Request Confirmation (ZWAVE_LR_CMD_EXCLUDE_REQUEST_CONFIRMATION, command class version 1 and later).
 /// </summary>
-public sealed partial record ZwaveLongRangeZwaveLrCmdExcludeRequestConfirmation : IZWaveCommand<ZwaveLongRangeZwaveLrCmdExcludeRequestConfirmation>
+public sealed partial record ZWaveLongRangeZWaveLrCmdExcludeRequestConfirmation : IZWaveCommand<ZWaveLongRangeZWaveLrCmdExcludeRequestConfirmation>
 {
     /// <summary>
     /// Gets the command class of the command.
     /// </summary>
-    public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ZwaveLongRange;
+    public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ZWaveLongRange;
 
     /// <summary>
     /// Gets the ID of the command within its command class.
@@ -592,14 +592,14 @@ public sealed partial record ZwaveLongRangeZwaveLrCmdExcludeRequestConfirmation 
     public required uint RequestingHomeId { get; init; }
 
     /// <inheritdoc />
-    public static bool TryDecode(ReadOnlySpan<byte> payload, [NotNullWhen(true)] out ZwaveLongRangeZwaveLrCmdExcludeRequestConfirmation? command)
+    public static bool TryDecode(ReadOnlySpan<byte> payload, [NotNullWhen(true)] out ZWaveLongRangeZWaveLrCmdExcludeRequestConfirmation? command)
     {
         command = null;
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
         if (!reader.TryReadUInt32(out var p2)) return false;
-        command = new ZwaveLongRangeZwaveLrCmdExcludeRequestConfirmation
+        command = new ZWaveLongRangeZWaveLrCmdExcludeRequestConfirmation
         {
             RequestingNodeIdMsb = (byte)(p0 & 0x0F),
             RequestingNodeIdLsb = p1,
@@ -611,7 +611,7 @@ public sealed partial record ZwaveLongRangeZwaveLrCmdExcludeRequestConfirmation 
     /// <inheritdoc />
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
-        ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ZwaveLongRangeZwaveLrCmdExcludeRequestConfirmation));
+        ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ZWaveLongRangeZWaveLrCmdExcludeRequestConfirmation));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(RequestingNodeIdMsb, 0x0F, 0, nameof(RequestingNodeIdMsb))));
         ZWaveEncoding.WriteByte(buffer, RequestingNodeIdLsb);
         ZWaveEncoding.WriteUInt32(buffer, RequestingHomeId);
@@ -621,12 +621,12 @@ public sealed partial record ZwaveLongRangeZwaveLrCmdExcludeRequestConfirmation 
 /// <summary>
 /// Non Secure Inclusion Step Complete (ZWAVE_LR_CMD_NON_SECURE_INCLUSION_STEP_COMPLETE, command class version 1 and later).
 /// </summary>
-public sealed partial record ZwaveLongRangeZwaveLrCmdNonSecureInclusionStepComplete : IZWaveCommand<ZwaveLongRangeZwaveLrCmdNonSecureInclusionStepComplete>
+public sealed partial record ZWaveLongRangeZWaveLrCmdNonSecureInclusionStepComplete : IZWaveCommand<ZWaveLongRangeZWaveLrCmdNonSecureInclusionStepComplete>
 {
     /// <summary>
     /// Gets the command class of the command.
     /// </summary>
-    public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ZwaveLongRange;
+    public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ZWaveLongRange;
 
     /// <summary>
     /// Gets the ID of the command within its command class.
@@ -643,15 +643,15 @@ public sealed partial record ZwaveLongRangeZwaveLrCmdNonSecureInclusionStepCompl
     byte IZWaveCommand.Command => CommandId;
 
     /// <inheritdoc />
-    public static bool TryDecode(ReadOnlySpan<byte> payload, [NotNullWhen(true)] out ZwaveLongRangeZwaveLrCmdNonSecureInclusionStepComplete? command)
+    public static bool TryDecode(ReadOnlySpan<byte> payload, [NotNullWhen(true)] out ZWaveLongRangeZWaveLrCmdNonSecureInclusionStepComplete? command)
     {
-        command = new ZwaveLongRangeZwaveLrCmdNonSecureInclusionStepComplete();
+        command = new ZWaveLongRangeZWaveLrCmdNonSecureInclusionStepComplete();
         return true;
     }
 
     /// <inheritdoc />
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
-        ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ZwaveLongRangeZwaveLrCmdNonSecureInclusionStepComplete));
+        ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ZWaveLongRangeZWaveLrCmdNonSecureInclusionStepComplete));
     }
 }

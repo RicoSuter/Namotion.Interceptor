@@ -486,7 +486,7 @@ public sealed partial record VersionCapabilitiesReport : IZWaveCommand<VersionCa
 /// <summary>
 /// Version Z-Wave Software Get (VERSION_ZWAVE_SOFTWARE_GET, command class version 3 and later).
 /// </summary>
-public sealed partial record VersionZwaveSoftwareGet : IZWaveCommand<VersionZwaveSoftwareGet>
+public sealed partial record VersionZWaveSoftwareGet : IZWaveCommand<VersionZWaveSoftwareGet>
 {
     /// <summary>
     /// Gets the command class of the command.
@@ -508,23 +508,23 @@ public sealed partial record VersionZwaveSoftwareGet : IZWaveCommand<VersionZwav
     byte IZWaveCommand.Command => CommandId;
 
     /// <inheritdoc />
-    public static bool TryDecode(ReadOnlySpan<byte> payload, [NotNullWhen(true)] out VersionZwaveSoftwareGet? command)
+    public static bool TryDecode(ReadOnlySpan<byte> payload, [NotNullWhen(true)] out VersionZWaveSoftwareGet? command)
     {
-        command = new VersionZwaveSoftwareGet();
+        command = new VersionZWaveSoftwareGet();
         return true;
     }
 
     /// <inheritdoc />
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
-        ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(VersionZwaveSoftwareGet));
+        ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(VersionZWaveSoftwareGet));
     }
 }
 
 /// <summary>
 /// Version Z-Wave Software Report (VERSION_ZWAVE_SOFTWARE_REPORT, command class version 3 and later).
 /// </summary>
-public sealed partial record VersionZwaveSoftwareReport : IZWaveCommand<VersionZwaveSoftwareReport>
+public sealed partial record VersionZWaveSoftwareReport : IZWaveCommand<VersionZWaveSoftwareReport>
 {
     /// <summary>
     /// Gets the command class of the command.
@@ -591,7 +591,7 @@ public sealed partial record VersionZwaveSoftwareReport : IZWaveCommand<VersionZ
     public required ushort ApplicationBuildNumber { get; init; }
 
     /// <inheritdoc />
-    public static bool TryDecode(ReadOnlySpan<byte> payload, [NotNullWhen(true)] out VersionZwaveSoftwareReport? command)
+    public static bool TryDecode(ReadOnlySpan<byte> payload, [NotNullWhen(true)] out VersionZWaveSoftwareReport? command)
     {
         command = null;
         var reader = new ZWaveReader(payload);
@@ -604,7 +604,7 @@ public sealed partial record VersionZwaveSoftwareReport : IZWaveCommand<VersionZ
         if (!reader.TryReadUInt16(out var p6)) return false;
         if (!reader.TryReadUInt24(out var p7)) return false;
         if (!reader.TryReadUInt16(out var p8)) return false;
-        command = new VersionZwaveSoftwareReport
+        command = new VersionZWaveSoftwareReport
         {
             SdkVersion = p0,
             ApplicationFrameworkApiVersion = p1,
@@ -622,7 +622,7 @@ public sealed partial record VersionZwaveSoftwareReport : IZWaveCommand<VersionZ
     /// <inheritdoc />
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
-        ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(VersionZwaveSoftwareReport));
+        ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(VersionZWaveSoftwareReport));
         ZWaveEncoding.WriteUInt24(buffer, SdkVersion);
         ZWaveEncoding.WriteUInt24(buffer, ApplicationFrameworkApiVersion);
         ZWaveEncoding.WriteUInt16(buffer, ApplicationFrameworkBuildNumber);

@@ -21,7 +21,7 @@ public enum ZWaveCommandClassId : byte
     /// <summary>
     /// Command Class Z-Wave Long Range
     /// </summary>
-    ZwaveLongRange = 0x04,
+    ZWaveLongRange = 0x04,
     /// <summary>
     /// Command Class Basic
     /// </summary>
@@ -273,7 +273,7 @@ public enum ZWaveCommandClassId : byte
     /// <summary>
     /// Command Class Z-Wave Plus Info
     /// </summary>
-    ZwaveplusInfo = 0x5E,
+    ZWavePlusInfo = 0x5E,
     /// <summary>
     /// Command Class Z/IP Gateway
     /// </summary>
@@ -576,7 +576,7 @@ public static class ZWaveCommandClasses
     {
         ZWaveCommandClassId.NoOperation => 1,
         ZWaveCommandClassId.ZensorNet => 1,
-        ZWaveCommandClassId.ZwaveLongRange => 1,
+        ZWaveCommandClassId.ZWaveLongRange => 1,
         ZWaveCommandClassId.Basic => 2,
         ZWaveCommandClassId.ControllerReplication => 1,
         ZWaveCommandClassId.ApplicationStatus => 1,
@@ -639,7 +639,7 @@ public static class ZWaveCommandClasses
         ZWaveCommandClassId.CentralScene => 3,
         ZWaveCommandClassId.IpAssociation => 1,
         ZWaveCommandClassId.Antitheft => 3,
-        ZWaveCommandClassId.ZwaveplusInfo => 2,
+        ZWaveCommandClassId.ZWavePlusInfo => 2,
         ZWaveCommandClassId.ZipGateway => 1,
         ZWaveCommandClassId.MultiChannel => 4,
         ZWaveCommandClassId.ZipPortal => 1,

@@ -10,9 +10,16 @@ internal static partial class ZWaveNames
 {
     private const string CommandClassPrefix = "COMMAND_CLASS_";
 
+    // Words with a fixed spelling that the case rules would get wrong ("ZWAVEPLUS" would become "Zwaveplus").
+    private static readonly Dictionary<string, string> FixedWords = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["ZWAVE"] = "ZWave",
+        ["ZWAVEPLUS"] = "ZWavePlus"
+    };
+
     /// <summary>
     /// Converts a name such as "Meter Type", "SWITCH_BINARY_REPORT" or "Off (0%)" into PascalCase ("MeterType", "SwitchBinaryReport", "Off").
-    /// Parenthesized text is dropped; all-uppercase and all-lowercase words are capitalized, mixed-case words keep their case except a trailing "ID".
+    /// Parenthesized text is dropped; "ZWAVE" and "ZWAVEPLUS" in any case become "ZWave" and "ZWavePlus"; other all-uppercase and all-lowercase words are capitalized, mixed-case words keep their case except a trailing "ID".
     /// </summary>
     /// <exception cref="InvalidDataException">The name has no letters or digits outside parentheses.</exception>
     public static string ToPascalCase(string name)
@@ -20,7 +27,11 @@ internal static partial class ZWaveNames
         var builder = new StringBuilder(name.Length);
         foreach (var word in Separators().Split(Parenthesized().Replace(name, " ")))
         {
-            if (word.Length > 0)
+            if (FixedWords.TryGetValue(word, out var fixedWord))
+            {
+                builder.Append(fixedWord);
+            }
+            else if (word.Length > 0)
             {
                 builder.Append(char.ToUpperInvariant(word[0])).Append(NormalizeTail(word));
             }

@@ -710,7 +710,7 @@ public sealed partial record NetworkManagementInstallationMaintenanceS2Resynchro
 /// <summary>
 /// Z-Wave Long Range Channel Configuration Set (ZWAVE_LR_CHANNEL_CONFIGURATION_SET, command class version 4 and later).
 /// </summary>
-public sealed partial record NetworkManagementInstallationMaintenanceZwaveLrChannelConfigurationSet : IZWaveCommand<NetworkManagementInstallationMaintenanceZwaveLrChannelConfigurationSet>
+public sealed partial record NetworkManagementInstallationMaintenanceZWaveLrChannelConfigurationSet : IZWaveCommand<NetworkManagementInstallationMaintenanceZWaveLrChannelConfigurationSet>
 {
     /// <summary>
     /// Gets the command class of the command.
@@ -737,12 +737,12 @@ public sealed partial record NetworkManagementInstallationMaintenanceZwaveLrChan
     public required byte ZWaveLongRangeChannel { get; init; }
 
     /// <inheritdoc />
-    public static bool TryDecode(ReadOnlySpan<byte> payload, [NotNullWhen(true)] out NetworkManagementInstallationMaintenanceZwaveLrChannelConfigurationSet? command)
+    public static bool TryDecode(ReadOnlySpan<byte> payload, [NotNullWhen(true)] out NetworkManagementInstallationMaintenanceZWaveLrChannelConfigurationSet? command)
     {
         command = null;
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
-        command = new NetworkManagementInstallationMaintenanceZwaveLrChannelConfigurationSet
+        command = new NetworkManagementInstallationMaintenanceZWaveLrChannelConfigurationSet
         {
             ZWaveLongRangeChannel = p0,
         };
@@ -752,7 +752,7 @@ public sealed partial record NetworkManagementInstallationMaintenanceZwaveLrChan
     /// <inheritdoc />
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
-        ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(NetworkManagementInstallationMaintenanceZwaveLrChannelConfigurationSet));
+        ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(NetworkManagementInstallationMaintenanceZWaveLrChannelConfigurationSet));
         ZWaveEncoding.WriteByte(buffer, ZWaveLongRangeChannel);
     }
 }
@@ -928,7 +928,7 @@ public sealed partial record NetworkManagementInstallationMaintenanceExtendedSta
 /// <summary>
 /// Z-Wave Long Range Channel Configuration Get (ZWAVE_LR_CHANNEL_CONFIGURATION_GET, command class version 4 and later).
 /// </summary>
-public sealed partial record NetworkManagementInstallationMaintenanceZwaveLrChannelConfigurationGet : IZWaveCommand<NetworkManagementInstallationMaintenanceZwaveLrChannelConfigurationGet>
+public sealed partial record NetworkManagementInstallationMaintenanceZWaveLrChannelConfigurationGet : IZWaveCommand<NetworkManagementInstallationMaintenanceZWaveLrChannelConfigurationGet>
 {
     /// <summary>
     /// Gets the command class of the command.
@@ -950,23 +950,23 @@ public sealed partial record NetworkManagementInstallationMaintenanceZwaveLrChan
     byte IZWaveCommand.Command => CommandId;
 
     /// <inheritdoc />
-    public static bool TryDecode(ReadOnlySpan<byte> payload, [NotNullWhen(true)] out NetworkManagementInstallationMaintenanceZwaveLrChannelConfigurationGet? command)
+    public static bool TryDecode(ReadOnlySpan<byte> payload, [NotNullWhen(true)] out NetworkManagementInstallationMaintenanceZWaveLrChannelConfigurationGet? command)
     {
-        command = new NetworkManagementInstallationMaintenanceZwaveLrChannelConfigurationGet();
+        command = new NetworkManagementInstallationMaintenanceZWaveLrChannelConfigurationGet();
         return true;
     }
 
     /// <inheritdoc />
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
-        ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(NetworkManagementInstallationMaintenanceZwaveLrChannelConfigurationGet));
+        ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(NetworkManagementInstallationMaintenanceZWaveLrChannelConfigurationGet));
     }
 }
 
 /// <summary>
 /// Z-Wave Long Range Channel Configuration Report (ZWAVE_LR_CHANNEL_CONFIGURATION_REPORT, command class version 4 and later).
 /// </summary>
-public sealed partial record NetworkManagementInstallationMaintenanceZwaveLrChannelConfigurationReport : IZWaveCommand<NetworkManagementInstallationMaintenanceZwaveLrChannelConfigurationReport>
+public sealed partial record NetworkManagementInstallationMaintenanceZWaveLrChannelConfigurationReport : IZWaveCommand<NetworkManagementInstallationMaintenanceZWaveLrChannelConfigurationReport>
 {
     /// <summary>
     /// Gets the command class of the command.
@@ -993,12 +993,12 @@ public sealed partial record NetworkManagementInstallationMaintenanceZwaveLrChan
     public required byte ZWaveLongRangeChannel { get; init; }
 
     /// <inheritdoc />
-    public static bool TryDecode(ReadOnlySpan<byte> payload, [NotNullWhen(true)] out NetworkManagementInstallationMaintenanceZwaveLrChannelConfigurationReport? command)
+    public static bool TryDecode(ReadOnlySpan<byte> payload, [NotNullWhen(true)] out NetworkManagementInstallationMaintenanceZWaveLrChannelConfigurationReport? command)
     {
         command = null;
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
-        command = new NetworkManagementInstallationMaintenanceZwaveLrChannelConfigurationReport
+        command = new NetworkManagementInstallationMaintenanceZWaveLrChannelConfigurationReport
         {
             ZWaveLongRangeChannel = p0,
         };
@@ -1008,7 +1008,7 @@ public sealed partial record NetworkManagementInstallationMaintenanceZwaveLrChan
     /// <inheritdoc />
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
-        ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(NetworkManagementInstallationMaintenanceZwaveLrChannelConfigurationReport));
+        ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(NetworkManagementInstallationMaintenanceZWaveLrChannelConfigurationReport));
         ZWaveEncoding.WriteByte(buffer, ZWaveLongRangeChannel);
     }
 }

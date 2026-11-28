@@ -12,22 +12,22 @@ namespace Namotion.ZWave.CommandClasses;
 /// <summary>
 /// The values of Node Type.
 /// </summary>
-public enum ZwaveplusInfoNodeType : byte
+public enum ZWavePlusInfoNodeType : byte
 {
     /// <summary>
     /// NODE_TYPE_ZWAVEPLUS_NODE
     /// </summary>
-    NodeTypeZwaveplusNode = 0x00,
+    NodeTypeZWavePlusNode = 0x00,
     /// <summary>
     /// NODE_TYPE_ZWAVEPLUS_FOR_IP_GATEWAY
     /// </summary>
-    NodeTypeZwaveplusForIpGateway = 0x02,
+    NodeTypeZWavePlusForIpGateway = 0x02,
 }
 
 /// <summary>
 /// The values of Role Type.
 /// </summary>
-public enum ZwaveplusInfoRoleType : byte
+public enum ZWavePlusInfoRoleType : byte
 {
     /// <summary>
     /// ROLE_TYPE_CONTROLLER_CENTRAL_STATIC
@@ -74,12 +74,12 @@ public enum ZwaveplusInfoRoleType : byte
 /// <summary>
 /// Z-Wave Plus Info Get (ZWAVEPLUS_INFO_GET, command class version 1 and later).
 /// </summary>
-public sealed partial record ZwaveplusInfoGet : IZWaveCommand<ZwaveplusInfoGet>
+public sealed partial record ZWavePlusInfoGet : IZWaveCommand<ZWavePlusInfoGet>
 {
     /// <summary>
     /// Gets the command class of the command.
     /// </summary>
-    public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ZwaveplusInfo;
+    public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ZWavePlusInfo;
 
     /// <summary>
     /// Gets the ID of the command within its command class.
@@ -96,28 +96,28 @@ public sealed partial record ZwaveplusInfoGet : IZWaveCommand<ZwaveplusInfoGet>
     byte IZWaveCommand.Command => CommandId;
 
     /// <inheritdoc />
-    public static bool TryDecode(ReadOnlySpan<byte> payload, [NotNullWhen(true)] out ZwaveplusInfoGet? command)
+    public static bool TryDecode(ReadOnlySpan<byte> payload, [NotNullWhen(true)] out ZWavePlusInfoGet? command)
     {
-        command = new ZwaveplusInfoGet();
+        command = new ZWavePlusInfoGet();
         return true;
     }
 
     /// <inheritdoc />
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
-        ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ZwaveplusInfoGet));
+        ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ZWavePlusInfoGet));
     }
 }
 
 /// <summary>
 /// Z-Wave Plus Info Report (ZWAVEPLUS_INFO_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record ZwaveplusInfoReport : IZWaveCommand<ZwaveplusInfoReport>
+public sealed partial record ZWavePlusInfoReport : IZWaveCommand<ZWavePlusInfoReport>
 {
     /// <summary>
     /// Gets the command class of the command.
     /// </summary>
-    public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ZwaveplusInfo;
+    public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ZWavePlusInfo;
 
     /// <summary>
     /// Gets the ID of the command within its command class.
@@ -141,12 +141,12 @@ public sealed partial record ZwaveplusInfoReport : IZWaveCommand<ZwaveplusInfoRe
     /// <summary>
     /// Role Type.
     /// </summary>
-    public required ZwaveplusInfoRoleType RoleType { get; init; }
+    public required ZWavePlusInfoRoleType RoleType { get; init; }
 
     /// <summary>
     /// Node Type.
     /// </summary>
-    public required ZwaveplusInfoNodeType NodeType { get; init; }
+    public required ZWavePlusInfoNodeType NodeType { get; init; }
 
     /// <summary>
     /// Installer Icon Type. Available from version 2.
@@ -159,7 +159,7 @@ public sealed partial record ZwaveplusInfoReport : IZWaveCommand<ZwaveplusInfoRe
     public ushort? UserIconType { get; init; }
 
     /// <inheritdoc />
-    public static bool TryDecode(ReadOnlySpan<byte> payload, [NotNullWhen(true)] out ZwaveplusInfoReport? command)
+    public static bool TryDecode(ReadOnlySpan<byte> payload, [NotNullWhen(true)] out ZWavePlusInfoReport? command)
     {
         command = null;
         var reader = new ZWaveReader(payload);
@@ -177,11 +177,11 @@ public sealed partial record ZwaveplusInfoReport : IZWaveCommand<ZwaveplusInfoRe
         {
             if (reader.TryReadUInt16(out var p4Value)) { p4 = p4Value; } else { truncated = true; }
         }
-        command = new ZwaveplusInfoReport
+        command = new ZWavePlusInfoReport
         {
             ZWaveVersion = p0,
-            RoleType = (ZwaveplusInfoRoleType)p1,
-            NodeType = (ZwaveplusInfoNodeType)p2,
+            RoleType = (ZWavePlusInfoRoleType)p1,
+            NodeType = (ZWavePlusInfoNodeType)p2,
             InstallerIconType = p3,
             UserIconType = p4,
         };
@@ -191,14 +191,14 @@ public sealed partial record ZwaveplusInfoReport : IZWaveCommand<ZwaveplusInfoRe
     /// <inheritdoc />
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
-        ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ZwaveplusInfoReport));
+        ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ZWavePlusInfoReport));
         ZWaveEncoding.WriteByte(buffer, ZWaveVersion);
         ZWaveEncoding.WriteByte(buffer, (byte)RoleType);
         ZWaveEncoding.WriteByte(buffer, (byte)NodeType);
         if (version < 2) return;
         if (InstallerIconType is null)
         {
-            if (UserIconType is not null) throw ZWaveEncoding.MissingParameter(nameof(ZwaveplusInfoReport), "InstallerIconType");
+            if (UserIconType is not null) throw ZWaveEncoding.MissingParameter(nameof(ZWavePlusInfoReport), "InstallerIconType");
             return;
         }
         ZWaveEncoding.WriteUInt16(buffer, InstallerIconType.GetValueOrDefault());

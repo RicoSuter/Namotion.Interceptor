@@ -17,6 +17,12 @@ public class ZWaveNamesTests
     [InlineData("M.S.T", "MST")]
     [InlineData("Replace/recharge", "ReplaceRecharge")]
     [InlineData("1 time", "Value1Time")]
+    [InlineData("ZWAVEPLUS_INFO_REPORT", "ZWavePlusInfoReport")]
+    [InlineData("ZWAVE_LONG_RANGE", "ZWaveLongRange")]
+    [InlineData("NODE_TYPE_ZWAVEPLUS_FOR_IP_GATEWAY", "NodeTypeZWavePlusForIpGateway")]
+    [InlineData("zwave zwaveplus", "ZWaveZWavePlus")]
+    [InlineData("ZWave Alarm Type", "ZWaveAlarmType")]
+    [InlineData("Zwave", "ZWave")]
     public void WhenConvertingANameToPascalCase_ThenItIsAnIdentifier(string name, string expected)
     {
         // Act
@@ -55,5 +61,6 @@ public class ZWaveNamesTests
     {
         // Act & Assert
         Assert.Equal("SensorMultilevel", ZWaveNames.CommandClassName("COMMAND_CLASS_SENSOR_MULTILEVEL"));
+        Assert.Equal("ZWavePlusInfo", ZWaveNames.CommandClassName("COMMAND_CLASS_ZWAVEPLUS_INFO"));
     }
 }

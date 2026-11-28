@@ -5742,34 +5742,34 @@ namespace Namotion.ZWave.CommandClasses
         SumOfTransmissionTimes = 4,
         SumOfTransmissionTimesSqurared = 5,
     }
-    public sealed class NetworkManagementInstallationMaintenanceZwaveLrChannelConfigurationGet : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.NetworkManagementInstallationMaintenanceZwaveLrChannelConfigurationGet>, System.IEquatable<Namotion.ZWave.CommandClasses.NetworkManagementInstallationMaintenanceZwaveLrChannelConfigurationGet>
+    public sealed class NetworkManagementInstallationMaintenanceZWaveLrChannelConfigurationGet : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.NetworkManagementInstallationMaintenanceZWaveLrChannelConfigurationGet>, System.IEquatable<Namotion.ZWave.CommandClasses.NetworkManagementInstallationMaintenanceZWaveLrChannelConfigurationGet>
     {
-        public NetworkManagementInstallationMaintenanceZwaveLrChannelConfigurationGet() { }
+        public NetworkManagementInstallationMaintenanceZWaveLrChannelConfigurationGet() { }
         public static Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
         public static byte CommandId { get; }
         public static byte MinimumVersion { get; }
         public void EncodePayload(System.Buffers.IBufferWriter<byte> buffer, byte version) { }
-        public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.NetworkManagementInstallationMaintenanceZwaveLrChannelConfigurationGet? command) { }
+        public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.NetworkManagementInstallationMaintenanceZWaveLrChannelConfigurationGet? command) { }
     }
-    public sealed class NetworkManagementInstallationMaintenanceZwaveLrChannelConfigurationReport : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.NetworkManagementInstallationMaintenanceZwaveLrChannelConfigurationReport>, System.IEquatable<Namotion.ZWave.CommandClasses.NetworkManagementInstallationMaintenanceZwaveLrChannelConfigurationReport>
+    public sealed class NetworkManagementInstallationMaintenanceZWaveLrChannelConfigurationReport : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.NetworkManagementInstallationMaintenanceZWaveLrChannelConfigurationReport>, System.IEquatable<Namotion.ZWave.CommandClasses.NetworkManagementInstallationMaintenanceZWaveLrChannelConfigurationReport>
     {
-        public NetworkManagementInstallationMaintenanceZwaveLrChannelConfigurationReport() { }
+        public NetworkManagementInstallationMaintenanceZWaveLrChannelConfigurationReport() { }
         public required byte ZWaveLongRangeChannel { get; init; }
         public static Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
         public static byte CommandId { get; }
         public static byte MinimumVersion { get; }
         public void EncodePayload(System.Buffers.IBufferWriter<byte> buffer, byte version) { }
-        public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.NetworkManagementInstallationMaintenanceZwaveLrChannelConfigurationReport? command) { }
+        public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.NetworkManagementInstallationMaintenanceZWaveLrChannelConfigurationReport? command) { }
     }
-    public sealed class NetworkManagementInstallationMaintenanceZwaveLrChannelConfigurationSet : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.NetworkManagementInstallationMaintenanceZwaveLrChannelConfigurationSet>, System.IEquatable<Namotion.ZWave.CommandClasses.NetworkManagementInstallationMaintenanceZwaveLrChannelConfigurationSet>
+    public sealed class NetworkManagementInstallationMaintenanceZWaveLrChannelConfigurationSet : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.NetworkManagementInstallationMaintenanceZWaveLrChannelConfigurationSet>, System.IEquatable<Namotion.ZWave.CommandClasses.NetworkManagementInstallationMaintenanceZWaveLrChannelConfigurationSet>
     {
-        public NetworkManagementInstallationMaintenanceZwaveLrChannelConfigurationSet() { }
+        public NetworkManagementInstallationMaintenanceZWaveLrChannelConfigurationSet() { }
         public required byte ZWaveLongRangeChannel { get; init; }
         public static Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
         public static byte CommandId { get; }
         public static byte MinimumVersion { get; }
         public void EncodePayload(System.Buffers.IBufferWriter<byte> buffer, byte version) { }
-        public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.NetworkManagementInstallationMaintenanceZwaveLrChannelConfigurationSet? command) { }
+        public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.NetworkManagementInstallationMaintenanceZWaveLrChannelConfigurationSet? command) { }
     }
     public sealed class NetworkManagementPrimaryControllerChange : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.NetworkManagementPrimaryControllerChange>, System.IEquatable<Namotion.ZWave.CommandClasses.NetworkManagementPrimaryControllerChange>
     {
@@ -10736,18 +10736,18 @@ namespace Namotion.ZWave.CommandClasses
         public required byte FirmwareSubVersion { get; init; }
         public required byte FirmwareVersion { get; init; }
     }
-    public sealed class VersionZwaveSoftwareGet : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.VersionZwaveSoftwareGet>, System.IEquatable<Namotion.ZWave.CommandClasses.VersionZwaveSoftwareGet>
+    public sealed class VersionZWaveSoftwareGet : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.VersionZWaveSoftwareGet>, System.IEquatable<Namotion.ZWave.CommandClasses.VersionZWaveSoftwareGet>
     {
-        public VersionZwaveSoftwareGet() { }
+        public VersionZWaveSoftwareGet() { }
         public static Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
         public static byte CommandId { get; }
         public static byte MinimumVersion { get; }
         public void EncodePayload(System.Buffers.IBufferWriter<byte> buffer, byte version) { }
-        public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.VersionZwaveSoftwareGet? command) { }
+        public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.VersionZWaveSoftwareGet? command) { }
     }
-    public sealed class VersionZwaveSoftwareReport : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.VersionZwaveSoftwareReport>, System.IEquatable<Namotion.ZWave.CommandClasses.VersionZwaveSoftwareReport>
+    public sealed class VersionZWaveSoftwareReport : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.VersionZWaveSoftwareReport>, System.IEquatable<Namotion.ZWave.CommandClasses.VersionZWaveSoftwareReport>
     {
-        public VersionZwaveSoftwareReport() { }
+        public VersionZWaveSoftwareReport() { }
         public required ushort ApplicationBuildNumber { get; init; }
         public required uint ApplicationFrameworkApiVersion { get; init; }
         public required ushort ApplicationFrameworkBuildNumber { get; init; }
@@ -10761,7 +10761,7 @@ namespace Namotion.ZWave.CommandClasses
         public static byte CommandId { get; }
         public static byte MinimumVersion { get; }
         public void EncodePayload(System.Buffers.IBufferWriter<byte> buffer, byte version) { }
-        public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.VersionZwaveSoftwareReport? command) { }
+        public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.VersionZWaveSoftwareReport? command) { }
     }
     public sealed class WakeOnCriticalMessageConfigurationGet : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.WakeOnCriticalMessageConfigurationGet>, System.IEquatable<Namotion.ZWave.CommandClasses.WakeOnCriticalMessageConfigurationGet>
     {
@@ -10987,7 +10987,7 @@ namespace Namotion.ZWave.CommandClasses
     {
         NoOperation = 0,
         ZensorNet = 2,
-        ZwaveLongRange = 4,
+        ZWaveLongRange = 4,
         Basic = 32,
         ControllerReplication = 33,
         ApplicationStatus = 34,
@@ -11050,7 +11050,7 @@ namespace Namotion.ZWave.CommandClasses
         CentralScene = 91,
         IpAssociation = 92,
         Antitheft = 93,
-        ZwaveplusInfo = 94,
+        ZWavePlusInfo = 94,
         ZipGateway = 95,
         MultiChannel = 96,
         ZipPortal = 97,
@@ -11131,6 +11131,168 @@ namespace Namotion.ZWave.CommandClasses
     public static class ZWaveCommandExtensions
     {
         public static byte[] Encode(this Namotion.ZWave.CommandClasses.IZWaveCommand command, byte version) { }
+    }
+    public sealed class ZWaveLongRangeZWaveLrCmdAssignIds : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.ZWaveLongRangeZWaveLrCmdAssignIds>, System.IEquatable<Namotion.ZWave.CommandClasses.ZWaveLongRangeZWaveLrCmdAssignIds>
+    {
+        public ZWaveLongRangeZWaveLrCmdAssignIds() { }
+        public required uint NewHomeId { get; init; }
+        public required ushort NewNodeId { get; init; }
+        public static Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
+        public static byte CommandId { get; }
+        public static byte MinimumVersion { get; }
+        public void EncodePayload(System.Buffers.IBufferWriter<byte> buffer, byte version) { }
+        public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.ZWaveLongRangeZWaveLrCmdAssignIds? command) { }
+    }
+    public sealed class ZWaveLongRangeZWaveLrCmdExcludeRequest : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.ZWaveLongRangeZWaveLrCmdExcludeRequest>, System.IEquatable<Namotion.ZWave.CommandClasses.ZWaveLongRangeZWaveLrCmdExcludeRequest>
+    {
+        public ZWaveLongRangeZWaveLrCmdExcludeRequest() { }
+        public static Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
+        public static byte CommandId { get; }
+        public static byte MinimumVersion { get; }
+        public void EncodePayload(System.Buffers.IBufferWriter<byte> buffer, byte version) { }
+        public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.ZWaveLongRangeZWaveLrCmdExcludeRequest? command) { }
+    }
+    public sealed class ZWaveLongRangeZWaveLrCmdExcludeRequestConfirmation : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.ZWaveLongRangeZWaveLrCmdExcludeRequestConfirmation>, System.IEquatable<Namotion.ZWave.CommandClasses.ZWaveLongRangeZWaveLrCmdExcludeRequestConfirmation>
+    {
+        public ZWaveLongRangeZWaveLrCmdExcludeRequestConfirmation() { }
+        public required uint RequestingHomeId { get; init; }
+        public required byte RequestingNodeIdLsb { get; init; }
+        public required byte RequestingNodeIdMsb { get; init; }
+        public static Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
+        public static byte CommandId { get; }
+        public static byte MinimumVersion { get; }
+        public void EncodePayload(System.Buffers.IBufferWriter<byte> buffer, byte version) { }
+        public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.ZWaveLongRangeZWaveLrCmdExcludeRequestConfirmation? command) { }
+    }
+    public sealed class ZWaveLongRangeZWaveLrCmdIncludedNodeInfo : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.ZWaveLongRangeZWaveLrCmdIncludedNodeInfo>, System.IEquatable<Namotion.ZWave.CommandClasses.ZWaveLongRangeZWaveLrCmdIncludedNodeInfo>
+    {
+        public ZWaveLongRangeZWaveLrCmdIncludedNodeInfo() { }
+        public required uint NwiHomeId { get; init; }
+        public static Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
+        public static byte CommandId { get; }
+        public static byte MinimumVersion { get; }
+        public void EncodePayload(System.Buffers.IBufferWriter<byte> buffer, byte version) { }
+        public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.ZWaveLongRangeZWaveLrCmdIncludedNodeInfo? command) { }
+    }
+    public sealed class ZWaveLongRangeZWaveLrCmdNoOperation : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.ZWaveLongRangeZWaveLrCmdNoOperation>, System.IEquatable<Namotion.ZWave.CommandClasses.ZWaveLongRangeZWaveLrCmdNoOperation>
+    {
+        public ZWaveLongRangeZWaveLrCmdNoOperation() { }
+        public static Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
+        public static byte CommandId { get; }
+        public static byte MinimumVersion { get; }
+        public void EncodePayload(System.Buffers.IBufferWriter<byte> buffer, byte version) { }
+        public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.ZWaveLongRangeZWaveLrCmdNoOperation? command) { }
+    }
+    public sealed class ZWaveLongRangeZWaveLrCmdNodeInfoFrame : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.ZWaveLongRangeZWaveLrCmdNodeInfoFrame>, System.IEquatable<Namotion.ZWave.CommandClasses.ZWaveLongRangeZWaveLrCmdNodeInfoFrame>
+    {
+        public ZWaveLongRangeZWaveLrCmdNodeInfoFrame() { }
+        public required System.ReadOnlyMemory<byte> CommandClasses { get; init; }
+        public required bool Controller { get; init; }
+        public required byte GenericDeviceClass { get; init; }
+        public required bool Listening { get; init; }
+        public required bool Sensor1000ms { get; init; }
+        public required byte SpecificDeviceClass { get; init; }
+        public required bool SupportedSpeed100Kbps { get; init; }
+        public required bool SupportedSpeedReserved { get; init; }
+        public required bool SupportedSpeedReserved2 { get; init; }
+        public static Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
+        public static byte CommandId { get; }
+        public static byte MinimumVersion { get; }
+        public void EncodePayload(System.Buffers.IBufferWriter<byte> buffer, byte version) { }
+        public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.ZWaveLongRangeZWaveLrCmdNodeInfoFrame? command) { }
+    }
+    public sealed class ZWaveLongRangeZWaveLrCmdNonSecureInclusionStepComplete : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.ZWaveLongRangeZWaveLrCmdNonSecureInclusionStepComplete>, System.IEquatable<Namotion.ZWave.CommandClasses.ZWaveLongRangeZWaveLrCmdNonSecureInclusionStepComplete>
+    {
+        public ZWaveLongRangeZWaveLrCmdNonSecureInclusionStepComplete() { }
+        public static Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
+        public static byte CommandId { get; }
+        public static byte MinimumVersion { get; }
+        public void EncodePayload(System.Buffers.IBufferWriter<byte> buffer, byte version) { }
+        public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.ZWaveLongRangeZWaveLrCmdNonSecureInclusionStepComplete? command) { }
+    }
+    public sealed class ZWaveLongRangeZWaveLrCmdRequestNodeInfo : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.ZWaveLongRangeZWaveLrCmdRequestNodeInfo>, System.IEquatable<Namotion.ZWave.CommandClasses.ZWaveLongRangeZWaveLrCmdRequestNodeInfo>
+    {
+        public ZWaveLongRangeZWaveLrCmdRequestNodeInfo() { }
+        public static Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
+        public static byte CommandId { get; }
+        public static byte MinimumVersion { get; }
+        public void EncodePayload(System.Buffers.IBufferWriter<byte> buffer, byte version) { }
+        public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.ZWaveLongRangeZWaveLrCmdRequestNodeInfo? command) { }
+    }
+    public sealed class ZWaveLongRangeZWaveLrCmdSmartstartInclude : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.ZWaveLongRangeZWaveLrCmdSmartstartInclude>, System.IEquatable<Namotion.ZWave.CommandClasses.ZWaveLongRangeZWaveLrCmdSmartstartInclude>
+    {
+        public ZWaveLongRangeZWaveLrCmdSmartstartInclude() { }
+        public required bool BeamCapability { get; init; }
+        public required System.ReadOnlyMemory<byte> CommandClasses { get; init; }
+        public required bool Controller { get; init; }
+        public required byte GenericDeviceClass { get; init; }
+        public required bool Listening { get; init; }
+        public required bool Sensor1000ms { get; init; }
+        public required bool Sensor250ms { get; init; }
+        public required byte SpecificDeviceClass { get; init; }
+        public static Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
+        public static byte CommandId { get; }
+        public static byte MinimumVersion { get; }
+        public void EncodePayload(System.Buffers.IBufferWriter<byte> buffer, byte version) { }
+        public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.ZWaveLongRangeZWaveLrCmdSmartstartInclude? command) { }
+    }
+    public sealed class ZWaveLongRangeZWaveLrCmdSmartstartPrime : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.ZWaveLongRangeZWaveLrCmdSmartstartPrime>, System.IEquatable<Namotion.ZWave.CommandClasses.ZWaveLongRangeZWaveLrCmdSmartstartPrime>
+    {
+        public ZWaveLongRangeZWaveLrCmdSmartstartPrime() { }
+        public required bool BeamCapability { get; init; }
+        public required System.ReadOnlyMemory<byte> CommandClasses { get; init; }
+        public required bool Controller { get; init; }
+        public required byte GenericDeviceClass { get; init; }
+        public required bool Listening { get; init; }
+        public required bool Sensor1000ms { get; init; }
+        public required bool Sensor250ms { get; init; }
+        public required byte SpecificDeviceClass { get; init; }
+        public static Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
+        public static byte CommandId { get; }
+        public static byte MinimumVersion { get; }
+        public void EncodePayload(System.Buffers.IBufferWriter<byte> buffer, byte version) { }
+        public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.ZWaveLongRangeZWaveLrCmdSmartstartPrime? command) { }
+    }
+    public sealed class ZWavePlusInfoGet : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.ZWavePlusInfoGet>, System.IEquatable<Namotion.ZWave.CommandClasses.ZWavePlusInfoGet>
+    {
+        public ZWavePlusInfoGet() { }
+        public static Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
+        public static byte CommandId { get; }
+        public static byte MinimumVersion { get; }
+        public void EncodePayload(System.Buffers.IBufferWriter<byte> buffer, byte version) { }
+        public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.ZWavePlusInfoGet? command) { }
+    }
+    public enum ZWavePlusInfoNodeType : byte
+    {
+        NodeTypeZWavePlusNode = 0,
+        NodeTypeZWavePlusForIpGateway = 2,
+    }
+    public sealed class ZWavePlusInfoReport : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.ZWavePlusInfoReport>, System.IEquatable<Namotion.ZWave.CommandClasses.ZWavePlusInfoReport>
+    {
+        public ZWavePlusInfoReport() { }
+        public ushort? InstallerIconType { get; init; }
+        public required Namotion.ZWave.CommandClasses.ZWavePlusInfoNodeType NodeType { get; init; }
+        public required Namotion.ZWave.CommandClasses.ZWavePlusInfoRoleType RoleType { get; init; }
+        public ushort? UserIconType { get; init; }
+        public required byte ZWaveVersion { get; init; }
+        public static Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
+        public static byte CommandId { get; }
+        public static byte MinimumVersion { get; }
+        public void EncodePayload(System.Buffers.IBufferWriter<byte> buffer, byte version) { }
+        public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.ZWavePlusInfoReport? command) { }
+    }
+    public enum ZWavePlusInfoRoleType : byte
+    {
+        RoleTypeControllerCentralStatic = 0,
+        RoleTypeControllerSubStatic = 1,
+        RoleTypeControllerPortable = 2,
+        RoleTypeControllerPortableReporting = 3,
+        RoleTypeEndNodePortable = 4,
+        RoleTypeEndNodeAlwaysOn = 5,
+        RoleTypeEndNodeSleepingReporting = 6,
+        RoleTypeEndNodeSleepingListening = 7,
+        RoleTypeEndNodeNetworkAware = 8,
+        RoleTypeEndNodeWakeOnEvent = 9,
     }
     public sealed class ZensorNetBindAccept : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.ZensorNetBindAccept>, System.IEquatable<Namotion.ZWave.CommandClasses.ZensorNetBindAccept>
     {
@@ -11517,168 +11679,6 @@ namespace Namotion.ZWave.CommandClasses
         public static byte MinimumVersion { get; }
         public void EncodePayload(System.Buffers.IBufferWriter<byte> buffer, byte version) { }
         public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.ZipPortalGatewayUnregister? command) { }
-    }
-    public sealed class ZwaveLongRangeZwaveLrCmdAssignIds : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.ZwaveLongRangeZwaveLrCmdAssignIds>, System.IEquatable<Namotion.ZWave.CommandClasses.ZwaveLongRangeZwaveLrCmdAssignIds>
-    {
-        public ZwaveLongRangeZwaveLrCmdAssignIds() { }
-        public required uint NewHomeId { get; init; }
-        public required ushort NewNodeId { get; init; }
-        public static Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
-        public static byte CommandId { get; }
-        public static byte MinimumVersion { get; }
-        public void EncodePayload(System.Buffers.IBufferWriter<byte> buffer, byte version) { }
-        public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.ZwaveLongRangeZwaveLrCmdAssignIds? command) { }
-    }
-    public sealed class ZwaveLongRangeZwaveLrCmdExcludeRequest : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.ZwaveLongRangeZwaveLrCmdExcludeRequest>, System.IEquatable<Namotion.ZWave.CommandClasses.ZwaveLongRangeZwaveLrCmdExcludeRequest>
-    {
-        public ZwaveLongRangeZwaveLrCmdExcludeRequest() { }
-        public static Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
-        public static byte CommandId { get; }
-        public static byte MinimumVersion { get; }
-        public void EncodePayload(System.Buffers.IBufferWriter<byte> buffer, byte version) { }
-        public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.ZwaveLongRangeZwaveLrCmdExcludeRequest? command) { }
-    }
-    public sealed class ZwaveLongRangeZwaveLrCmdExcludeRequestConfirmation : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.ZwaveLongRangeZwaveLrCmdExcludeRequestConfirmation>, System.IEquatable<Namotion.ZWave.CommandClasses.ZwaveLongRangeZwaveLrCmdExcludeRequestConfirmation>
-    {
-        public ZwaveLongRangeZwaveLrCmdExcludeRequestConfirmation() { }
-        public required uint RequestingHomeId { get; init; }
-        public required byte RequestingNodeIdLsb { get; init; }
-        public required byte RequestingNodeIdMsb { get; init; }
-        public static Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
-        public static byte CommandId { get; }
-        public static byte MinimumVersion { get; }
-        public void EncodePayload(System.Buffers.IBufferWriter<byte> buffer, byte version) { }
-        public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.ZwaveLongRangeZwaveLrCmdExcludeRequestConfirmation? command) { }
-    }
-    public sealed class ZwaveLongRangeZwaveLrCmdIncludedNodeInfo : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.ZwaveLongRangeZwaveLrCmdIncludedNodeInfo>, System.IEquatable<Namotion.ZWave.CommandClasses.ZwaveLongRangeZwaveLrCmdIncludedNodeInfo>
-    {
-        public ZwaveLongRangeZwaveLrCmdIncludedNodeInfo() { }
-        public required uint NwiHomeId { get; init; }
-        public static Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
-        public static byte CommandId { get; }
-        public static byte MinimumVersion { get; }
-        public void EncodePayload(System.Buffers.IBufferWriter<byte> buffer, byte version) { }
-        public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.ZwaveLongRangeZwaveLrCmdIncludedNodeInfo? command) { }
-    }
-    public sealed class ZwaveLongRangeZwaveLrCmdNoOperation : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.ZwaveLongRangeZwaveLrCmdNoOperation>, System.IEquatable<Namotion.ZWave.CommandClasses.ZwaveLongRangeZwaveLrCmdNoOperation>
-    {
-        public ZwaveLongRangeZwaveLrCmdNoOperation() { }
-        public static Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
-        public static byte CommandId { get; }
-        public static byte MinimumVersion { get; }
-        public void EncodePayload(System.Buffers.IBufferWriter<byte> buffer, byte version) { }
-        public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.ZwaveLongRangeZwaveLrCmdNoOperation? command) { }
-    }
-    public sealed class ZwaveLongRangeZwaveLrCmdNodeInfoFrame : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.ZwaveLongRangeZwaveLrCmdNodeInfoFrame>, System.IEquatable<Namotion.ZWave.CommandClasses.ZwaveLongRangeZwaveLrCmdNodeInfoFrame>
-    {
-        public ZwaveLongRangeZwaveLrCmdNodeInfoFrame() { }
-        public required System.ReadOnlyMemory<byte> CommandClasses { get; init; }
-        public required bool Controller { get; init; }
-        public required byte GenericDeviceClass { get; init; }
-        public required bool Listening { get; init; }
-        public required bool Sensor1000ms { get; init; }
-        public required byte SpecificDeviceClass { get; init; }
-        public required bool SupportedSpeed100Kbps { get; init; }
-        public required bool SupportedSpeedReserved { get; init; }
-        public required bool SupportedSpeedReserved2 { get; init; }
-        public static Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
-        public static byte CommandId { get; }
-        public static byte MinimumVersion { get; }
-        public void EncodePayload(System.Buffers.IBufferWriter<byte> buffer, byte version) { }
-        public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.ZwaveLongRangeZwaveLrCmdNodeInfoFrame? command) { }
-    }
-    public sealed class ZwaveLongRangeZwaveLrCmdNonSecureInclusionStepComplete : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.ZwaveLongRangeZwaveLrCmdNonSecureInclusionStepComplete>, System.IEquatable<Namotion.ZWave.CommandClasses.ZwaveLongRangeZwaveLrCmdNonSecureInclusionStepComplete>
-    {
-        public ZwaveLongRangeZwaveLrCmdNonSecureInclusionStepComplete() { }
-        public static Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
-        public static byte CommandId { get; }
-        public static byte MinimumVersion { get; }
-        public void EncodePayload(System.Buffers.IBufferWriter<byte> buffer, byte version) { }
-        public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.ZwaveLongRangeZwaveLrCmdNonSecureInclusionStepComplete? command) { }
-    }
-    public sealed class ZwaveLongRangeZwaveLrCmdRequestNodeInfo : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.ZwaveLongRangeZwaveLrCmdRequestNodeInfo>, System.IEquatable<Namotion.ZWave.CommandClasses.ZwaveLongRangeZwaveLrCmdRequestNodeInfo>
-    {
-        public ZwaveLongRangeZwaveLrCmdRequestNodeInfo() { }
-        public static Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
-        public static byte CommandId { get; }
-        public static byte MinimumVersion { get; }
-        public void EncodePayload(System.Buffers.IBufferWriter<byte> buffer, byte version) { }
-        public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.ZwaveLongRangeZwaveLrCmdRequestNodeInfo? command) { }
-    }
-    public sealed class ZwaveLongRangeZwaveLrCmdSmartstartInclude : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.ZwaveLongRangeZwaveLrCmdSmartstartInclude>, System.IEquatable<Namotion.ZWave.CommandClasses.ZwaveLongRangeZwaveLrCmdSmartstartInclude>
-    {
-        public ZwaveLongRangeZwaveLrCmdSmartstartInclude() { }
-        public required bool BeamCapability { get; init; }
-        public required System.ReadOnlyMemory<byte> CommandClasses { get; init; }
-        public required bool Controller { get; init; }
-        public required byte GenericDeviceClass { get; init; }
-        public required bool Listening { get; init; }
-        public required bool Sensor1000ms { get; init; }
-        public required bool Sensor250ms { get; init; }
-        public required byte SpecificDeviceClass { get; init; }
-        public static Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
-        public static byte CommandId { get; }
-        public static byte MinimumVersion { get; }
-        public void EncodePayload(System.Buffers.IBufferWriter<byte> buffer, byte version) { }
-        public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.ZwaveLongRangeZwaveLrCmdSmartstartInclude? command) { }
-    }
-    public sealed class ZwaveLongRangeZwaveLrCmdSmartstartPrime : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.ZwaveLongRangeZwaveLrCmdSmartstartPrime>, System.IEquatable<Namotion.ZWave.CommandClasses.ZwaveLongRangeZwaveLrCmdSmartstartPrime>
-    {
-        public ZwaveLongRangeZwaveLrCmdSmartstartPrime() { }
-        public required bool BeamCapability { get; init; }
-        public required System.ReadOnlyMemory<byte> CommandClasses { get; init; }
-        public required bool Controller { get; init; }
-        public required byte GenericDeviceClass { get; init; }
-        public required bool Listening { get; init; }
-        public required bool Sensor1000ms { get; init; }
-        public required bool Sensor250ms { get; init; }
-        public required byte SpecificDeviceClass { get; init; }
-        public static Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
-        public static byte CommandId { get; }
-        public static byte MinimumVersion { get; }
-        public void EncodePayload(System.Buffers.IBufferWriter<byte> buffer, byte version) { }
-        public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.ZwaveLongRangeZwaveLrCmdSmartstartPrime? command) { }
-    }
-    public sealed class ZwaveplusInfoGet : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.ZwaveplusInfoGet>, System.IEquatable<Namotion.ZWave.CommandClasses.ZwaveplusInfoGet>
-    {
-        public ZwaveplusInfoGet() { }
-        public static Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
-        public static byte CommandId { get; }
-        public static byte MinimumVersion { get; }
-        public void EncodePayload(System.Buffers.IBufferWriter<byte> buffer, byte version) { }
-        public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.ZwaveplusInfoGet? command) { }
-    }
-    public enum ZwaveplusInfoNodeType : byte
-    {
-        NodeTypeZwaveplusNode = 0,
-        NodeTypeZwaveplusForIpGateway = 2,
-    }
-    public sealed class ZwaveplusInfoReport : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.ZwaveplusInfoReport>, System.IEquatable<Namotion.ZWave.CommandClasses.ZwaveplusInfoReport>
-    {
-        public ZwaveplusInfoReport() { }
-        public ushort? InstallerIconType { get; init; }
-        public required Namotion.ZWave.CommandClasses.ZwaveplusInfoNodeType NodeType { get; init; }
-        public required Namotion.ZWave.CommandClasses.ZwaveplusInfoRoleType RoleType { get; init; }
-        public ushort? UserIconType { get; init; }
-        public required byte ZWaveVersion { get; init; }
-        public static Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
-        public static byte CommandId { get; }
-        public static byte MinimumVersion { get; }
-        public void EncodePayload(System.Buffers.IBufferWriter<byte> buffer, byte version) { }
-        public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.ZwaveplusInfoReport? command) { }
-    }
-    public enum ZwaveplusInfoRoleType : byte
-    {
-        RoleTypeControllerCentralStatic = 0,
-        RoleTypeControllerSubStatic = 1,
-        RoleTypeControllerPortable = 2,
-        RoleTypeControllerPortableReporting = 3,
-        RoleTypeEndNodePortable = 4,
-        RoleTypeEndNodeAlwaysOn = 5,
-        RoleTypeEndNodeSleepingReporting = 6,
-        RoleTypeEndNodeSleepingListening = 7,
-        RoleTypeEndNodeNetworkAware = 8,
-        RoleTypeEndNodeWakeOnEvent = 9,
     }
 }
 namespace Namotion.ZWave.Transport
