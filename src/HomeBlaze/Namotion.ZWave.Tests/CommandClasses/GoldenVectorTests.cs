@@ -62,7 +62,7 @@ public class GoldenVectorTests
     public void WhenAnsweringASupervisedCommand_ThenTheReportHasTheSessionStatusAndNoDuration(byte version, byte[] frame, byte[] expected)
     {
         // Arrange
-        var answer = ZWaveEncapsulation.CreateSupervisionReports(ZWaveEncapsulation.Decode(frame)).Single();
+        var answer = ZWaveEncapsulation.CreateSupervisionAnswers(ZWaveEncapsulation.Decode(frame)).Single();
 
         // Act
         var bytes = answer.Report.Encode(version);

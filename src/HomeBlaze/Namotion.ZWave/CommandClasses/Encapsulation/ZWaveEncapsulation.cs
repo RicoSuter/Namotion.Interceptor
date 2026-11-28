@@ -10,7 +10,7 @@ public static class ZWaveEncapsulation
 {
     private const byte MaximumEndpoint = 127;
 
-    private readonly record struct Context(byte Endpoint, ZWaveEncapsulationLayers Flags, byte? SupervisionSessionId);
+    private readonly record struct Context(byte Endpoint, ZWaveEncapsulationLayers Flags, ZWaveSupervisionSession? Supervision);
 
     /// <summary>
     /// Decodes a received command and the commands it encapsulates, in order. Never throws and never returns an empty
@@ -53,48 +53,83 @@ public static class ZWaveEncapsulation
     }
 
     /// <summary>
-    /// Creates the answers to the supervised commands of one received frame, as <see cref="Decode(ReadOnlySpan{byte})"/> returned them: one
-    /// Supervision Report per session, in the order of the sessions' first commands. A session whose commands include an
-    /// <see cref="UnknownCommand"/> gets No Support, any other Success. The caller sends each report to the endpoint of
-    /// its answer. Commands received without Supervision get no answer.
+    /// Creates the answers to the supervised commands of one received frame, as <see cref="Decode(ReadOnlySpan{byte})"/>
+    /// returned them: one Supervision Report per session, keyed by the endpoint and session ID of its Supervision Get, in
+    /// the order of the sessions' first commands. The status is No Support when a command of the session is an
+    /// <see cref="UnknownCommand"/> with <see cref="UnknownCommandReason.Unknown"/> or <see cref="UnknownCommandReason.Unsupported"/>,
+    /// otherwise Fail when one is <see cref="UnknownCommandReason.Malformed"/>, otherwise Success. The caller sends each
+    /// report to the endpoint of its answer, in the encapsulations that were outside the Supervision Get. Commands
+    /// received without Supervision get no answer.
     /// </summary>
-    public static ImmutableArray<ZWaveSupervisionAnswer> CreateSupervisionReports(IReadOnlyList<ZWaveReceivedCommand> received)
+    /// <exception cref="ArgumentException"><paramref name="received"/> is a default array.</exception>
+    public static ImmutableArray<ZWaveSupervisionAnswer> CreateSupervisionAnswers(ImmutableArray<ZWaveReceivedCommand> received)
     {
-        ArgumentNullException.ThrowIfNull(received);
-        var sessions = new List<(byte Endpoint, byte SessionId, bool IsSupported)>();
+        if (received.IsDefault)
+        {
+            throw new ArgumentException("The received commands must not be a default array.", nameof(received));
+        }
+
+        var sessions = new List<(ZWaveSupervisionSession Session, SupervisionStatus Status)>();
         foreach (var command in received)
         {
-            if (command.SupervisionSessionId is not { } sessionId)
+            if (command.Supervision is not { } session)
             {
                 continue;
             }
 
-            var isSupported = command.Command is not UnknownCommand;
-            var index = sessions.FindIndex(session => session.Endpoint == command.Endpoint && session.SessionId == sessionId);
+            var status = GetStatus(command.Command);
+            var index = IndexOf(sessions, session);
             if (index < 0)
             {
-                sessions.Add((command.Endpoint, sessionId, isSupported));
+                sessions.Add((session, status));
             }
-            else if (!isSupported)
+            else if (Rank(status) > Rank(sessions[index].Status))
             {
-                sessions[index] = sessions[index] with { IsSupported = false };
+                sessions[index] = (sessions[index].Session, status);
             }
         }
 
         var answers = ImmutableArray.CreateBuilder<ZWaveSupervisionAnswer>(sessions.Count);
-        foreach (var (endpoint, sessionId, isSupported) in sessions)
+        foreach (var (session, status) in sessions)
         {
-            answers.Add(new ZWaveSupervisionAnswer(endpoint, new SupervisionReport
+            answers.Add(new ZWaveSupervisionAnswer(session.Endpoint, session.LayersOutsideSupervision, new SupervisionReport
             {
-                SessionId = sessionId,
+                SessionId = session.SessionId,
                 WakeUpRequest = false,
                 MoreStatusUpdates = false,
-                Status = isSupported ? SupervisionStatus.Success : SupervisionStatus.NoSupport,
+                Status = status,
                 Duration = 0
             }));
         }
 
         return answers.MoveToImmutable();
+    }
+
+    private static SupervisionStatus GetStatus(IZWaveCommand command) => command switch
+    {
+        UnknownCommand { Reason: UnknownCommandReason.Malformed } => SupervisionStatus.Fail,
+        UnknownCommand => SupervisionStatus.NoSupport,
+        _ => SupervisionStatus.Success
+    };
+
+    private static int Rank(SupervisionStatus status) => status switch
+    {
+        SupervisionStatus.NoSupport => 2,
+        SupervisionStatus.Fail => 1,
+        _ => 0
+    };
+
+    private static int IndexOf(List<(ZWaveSupervisionSession Session, SupervisionStatus Status)> sessions, ZWaveSupervisionSession session)
+    {
+        for (var index = 0; index < sessions.Count; index++)
+        {
+            if (sessions[index].Session.Endpoint == session.Endpoint && sessions[index].Session.SessionId == session.SessionId)
+            {
+                return index;
+            }
+        }
+
+        return -1;
     }
 
     private static void Decode(ReadOnlySpan<byte> command, Context context, ImmutableArray<ZWaveReceivedCommand>.Builder results)
@@ -140,8 +175,11 @@ public static class ZWaveEncapsulation
 
                 return;
             case SupervisionGet supervision when !context.Flags.HasFlag(ZWaveEncapsulationLayers.Supervision):
-                Decode(supervision.EncapsulatedCommandBytes.Span,
-                    context with { Flags = context.Flags | ZWaveEncapsulationLayers.Supervision, SupervisionSessionId = supervision.SessionId }, results);
+                Decode(supervision.EncapsulatedCommandBytes.Span, context with
+                {
+                    Flags = context.Flags | ZWaveEncapsulationLayers.Supervision,
+                    Supervision = new ZWaveSupervisionSession(supervision.SessionId, context.Endpoint, context.Flags)
+                }, results);
                 return;
             case Crc16Encap or MultiChannelCmdEncap:
             case MultiChannelMultiInstanceCmdEncap or MultiCmdEncap or SupervisionGet:
@@ -154,7 +192,7 @@ public static class ZWaveEncapsulation
     }
 
     private static void Add(ImmutableArray<ZWaveReceivedCommand>.Builder results, IZWaveCommand command, Context context)
-        => results.Add(new ZWaveReceivedCommand(command, context.Endpoint, context.Flags, context.SupervisionSessionId));
+        => results.Add(new ZWaveReceivedCommand(command, context.Endpoint, context.Flags, context.Supervision));
 
     private static byte[] Inner(ZWaveCommandClassId commandClass, byte command, ReadOnlySpan<byte> payload) => [(byte)commandClass, command, .. payload];
 
