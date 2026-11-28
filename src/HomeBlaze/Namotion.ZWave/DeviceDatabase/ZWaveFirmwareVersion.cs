@@ -19,16 +19,18 @@ public readonly record struct ZWaveFirmwareVersion(byte Major, byte Minor, byte 
             return false;
         }
 
-        var parts = text.Split('.');
-        if (parts.Length > 3)
+        // One range more than allowed, so a fourth part is counted instead of being merged into the third.
+        Span<Range> parts = stackalloc Range[4];
+        var count = text.AsSpan().Split(parts, '.');
+        if (count > 3)
         {
             return false;
         }
 
         Span<byte> values = stackalloc byte[3];
-        for (var index = 0; index < parts.Length; index++)
+        for (var index = 0; index < count; index++)
         {
-            if (!byte.TryParse(parts[index], NumberStyles.None, CultureInfo.InvariantCulture, out values[index]))
+            if (!byte.TryParse(text.AsSpan(parts[index]), NumberStyles.None, CultureInfo.InvariantCulture, out values[index]))
             {
                 return false;
             }

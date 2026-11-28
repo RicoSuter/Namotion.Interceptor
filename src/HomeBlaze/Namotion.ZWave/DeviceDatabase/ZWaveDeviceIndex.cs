@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace Namotion.ZWave.DeviceDatabase;
 
 /// <summary>
-/// The embedded device index (format version 1). Readers ignore properties they do not know, so later versions can add data.
+/// The embedded device index in format <see cref="CurrentFormatVersion"/>. Readers ignore properties they do not know, so later versions can add data.
 /// </summary>
 internal sealed record ZWaveDeviceIndex(int FormatVersion, string Source, IReadOnlyList<ZWaveDeviceIndexManufacturer> Manufacturers, IReadOnlyList<ZWaveDeviceIndexEntry> Devices)
 {

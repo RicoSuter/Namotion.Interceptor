@@ -34,7 +34,7 @@ internal sealed class ZWaveDeviceLookup
         }
 
         var manufacturerNames = OrEmpty(index.Manufacturers).ToFrozenDictionary(manufacturer => manufacturer.Id, manufacturer => manufacturer.Name);
-        var entries = OrEmpty(index.Devices).Select(ZWaveDeviceLookupEntry.Create).ToImmutableArray();
+        var entries = OrEmpty(index.Devices).Select(entry => new ZWaveDeviceLookupEntry(entry)).ToImmutableArray();
         return new ZWaveDeviceLookup(entries, manufacturerNames);
     }
 
@@ -95,7 +95,8 @@ internal sealed class ZWaveDeviceLookupEntry
     // The comments of an entry without conditional comments, built once instead of on every lookup.
     private readonly ImmutableArray<ZWaveDeviceComment> _fixedComments;
 
-    private ZWaveDeviceLookupEntry(ZWaveDeviceIndexEntry entry)
+    /// <exception cref="InvalidOperationException">The entry has no label, or an invalid firmware version or condition.</exception>
+    public ZWaveDeviceLookupEntry(ZWaveDeviceIndexEntry entry)
     {
         File = entry.File;
         ManufacturerId = entry.ManufacturerId;
@@ -136,9 +137,6 @@ internal sealed class ZWaveDeviceLookupEntry
     public ZWaveFirmwareVersion FirmwareMax { get; }
 
     public bool Preferred { get; }
-
-    /// <exception cref="InvalidOperationException">The entry has no label, or an invalid firmware version or condition.</exception>
-    public static ZWaveDeviceLookupEntry Create(ZWaveDeviceIndexEntry entry) => new(entry);
 
     public ZWaveDeviceDescription Describe(in ZWaveDeviceConditionContext context)
         => new(
