@@ -13,6 +13,7 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
 {
     private readonly ZWaveController _controller;
     private readonly ILogger _logger;
+    private readonly FrameHandler _frameHandler;
     private readonly Channel<DispatchItem> _dispatch = Channel.CreateUnbounded<DispatchItem>(new UnboundedChannelOptions { SingleReader = true });
     private readonly CancellationTokenSource _stopping = new();
     private readonly CancellationToken _stoppingToken;
@@ -27,6 +28,7 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
         Options = options;
         _logger = logger;
         OwnNodeId = ownNodeId;
+        _frameHandler = new FrameHandler(this, controller);
         _stoppingToken = _stopping.Token;
         _forwarder = Task.Run(ForwardFramesAsync, CancellationToken.None);
         _dispatchLoop = Task.Run(DispatchLoopAsync, CancellationToken.None);
@@ -96,6 +98,24 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
         if (node.State.ActivitySequence == sequence)
         {
             SetStatus(node, node.ProtocolInfo.CanSleep ? ZWaveNodeStatus.Asleep : ZWaveNodeStatus.Dead);
+        }
+    }
+
+    /// <summary>
+    /// On the dispatch loop: the node sent a frame. Counts it in <see cref="NodeState.ActivitySequence"/>; a node that
+    /// cannot sleep becomes <see cref="ZWaveNodeStatus.Alive"/>, and a node that can becomes
+    /// <see cref="ZWaveNodeStatus.Awake"/> when <paramref name="marksAwake"/> is set.
+    /// </summary>
+    public void OnFrameReceived(ZWaveNode node, bool marksAwake)
+    {
+        node.State = node.State with { ActivitySequence = node.State.ActivitySequence + 1 };
+        if (!node.ProtocolInfo.CanSleep)
+        {
+            SetStatus(node, ZWaveNodeStatus.Alive);
+        }
+        else if (marksAwake)
+        {
+            SetStatus(node, ZWaveNodeStatus.Awake);
         }
     }
 
@@ -170,7 +190,7 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
 
             try
             {
-                HandleFrame(item.Frame);
+                _frameHandler.Handle(item.Frame);
             }
             catch (Exception exception)
             {
@@ -189,14 +209,6 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
         catch (Exception exception)
         {
             completion.TrySetException(exception);
-        }
-    }
-
-    private void HandleFrame(DataFrame frame)
-    {
-        if (_logger.TryIsEnabled(LogLevel.Trace))
-        {
-            _logger.TryLog(LogLevel.Trace, null, "Received function 0x{Function:X2}: {Payload}.", frame.Function, Convert.ToHexString(frame.Payload));
         }
     }
 

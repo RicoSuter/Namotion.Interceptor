@@ -73,6 +73,13 @@ public sealed class ZWaveController : IAsyncDisposable
     public event EventHandler<ZWaveNodeStatusChangedEventArgs>? NodeStatusChanged;
 
     /// <summary>
+    /// A node sent a command, as <see cref="ZWaveNode.ReportReceived"/> describes; raised right after the node's event.
+    /// Raised on the dispatch loop, one event at a time; a handler that throws is logged and the next handlers still run. A
+    /// handler must not block, as it delays every other state change and event.
+    /// </summary>
+    public event EventHandler<ZWaveReportEventArgs>? ReportReceived;
+
+    /// <summary>
     /// Completes when the controller is disposed, and faults with <see cref="ZWaveConnectionException"/> when the connection fails.
     /// </summary>
     public Task Completion => _driver.Completion;
@@ -167,6 +174,9 @@ public sealed class ZWaveController : IAsyncDisposable
 
     /// <summary>Raises <see cref="NodeStatusChanged"/>; called on the dispatch loop.</summary>
     internal void OnNodeStatusChanged(ZWaveNodeStatusChangedEventArgs args) => EventInvoker.Raise(NodeStatusChanged, this, args, _logger);
+
+    /// <summary>Raises <see cref="ReportReceived"/>; called on the dispatch loop.</summary>
+    internal void OnReportReceived(ZWaveReportEventArgs args) => EventInvoker.Raise(ReportReceived, this, args, _logger);
 
     /// <summary>
     /// Closes the transport and stops the dispatch loop once it ran the frames and work items received before. Every call

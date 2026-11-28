@@ -1,3 +1,5 @@
+using Namotion.ZWave.CommandClasses;
+
 namespace Namotion.ZWave.Network;
 
 /// <summary>
@@ -5,7 +7,7 @@ namespace Namotion.ZWave.Network;
 /// </summary>
 internal sealed class PendingRequest
 {
-    private readonly TaskCompletionSource _result = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource<IZWaveCommand?> _result = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly CancellationTokenRegistration _cancellationRegistration;
 
     public PendingRequest(byte[] command, byte transmitOptions, int maximumAttempts, CancellationToken cancellationToken)
@@ -31,13 +33,20 @@ internal sealed class PendingRequest
 
     public CancellationToken CancellationToken { get; }
 
-    public Task Task => _result.Task;
+    /// <summary>The report a Get waits for after the node acknowledged it; null for a command without a report.</summary>
+    public ReportWaiter? Waiter { get; init; }
+
+    /// <summary>Whether a Get whose report does not arrive in time completes with null instead of failing.</summary>
+    public bool ReturnsNullOnTimeout { get; init; }
+
+    /// <summary>Completes with the report of <see cref="Waiter"/>, or with null for a command without a report.</summary>
+    public Task<IZWaveCommand?> Task => _result.Task;
 
     public bool IsCompleted => _result.Task.IsCompleted;
 
-    public void Complete()
+    public void Complete(IZWaveCommand? report)
     {
-        _result.TrySetResult();
+        _result.TrySetResult(report);
         _cancellationRegistration.Dispose();
     }
 

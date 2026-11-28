@@ -1,9 +1,11 @@
+using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Namotion.Interceptor.Testing;
+using Namotion.ZWave.CommandClasses;
 using Namotion.ZWave.SerialApi;
 using Namotion.ZWave.Tests.Testing;
+using Namotion.ZWave.Tests.Testing.Simulation;
 using Namotion.ZWave.Transport;
 
 namespace Namotion.ZWave.Tests;
@@ -180,20 +182,30 @@ public class ZWaveControllerTests
     }
 
     [Fact]
-    public async Task WhenLoggingAnUnsolicitedFrameThrows_ThenTheNextFramesAreStillDispatched()
+    public async Task WhenAReportHandlerThrows_ThenTheNextReportsAreStillRaised()
     {
         // Arrange
-        var logger = new ThrowingLogger(LogLevel.Trace);
-        var stick = FakeZWaveStick.CreateWithController();
-        var controller = await ZWaveController.ConnectAsync(stick, loggerFactory: new ControllerLoggerFactory(logger)).WaitAsync(TestTimeouts.Default);
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        var throwing = true;
+        var observed = new ConcurrentQueue<SwitchBinaryCurrentValue>();
+        controller.ReportReceived += (_, _) =>
+        {
+            if (throwing)
+            {
+                throwing = false;
+                throw new InvalidOperationException("The handler failed.");
+            }
+        };
+        controller.ReportReceived += (_, args) => observed.Enqueue(((SwitchBinaryReport)args.Report.Command).CurrentValue);
 
         // Act
-        stick.SendFrame(FrameType.Request, 0x04, 0x00, 0x05, 0x03, 0x20, 0x03, 0xFF);
-        stick.SendFrame(FrameType.Request, 0x04, 0x00, 0x02, 0x03, 0x20, 0x03, 0x00);
+        simulator.SendCommand(20, new SwitchBinaryReport { CurrentValue = SwitchBinaryCurrentValue.On });
+        simulator.SendCommand(20, new SwitchBinaryReport { CurrentValue = SwitchBinaryCurrentValue.Off });
 
         // Assert
-        await AsyncTestHelpers.WaitUntilAsync(() => logger.Entries.Count(entry => entry.Level == LogLevel.Trace) == 2);
-        Assert.Null(await Record.ExceptionAsync(() => controller.DisposeAsync().AsTask().WaitAsync(TestTimeouts.Default)));
+        await AsyncTestHelpers.WaitUntilAsync(() => observed.Count == 2);
+        Assert.Equal(new[] { SwitchBinaryCurrentValue.On, SwitchBinaryCurrentValue.Off }, observed);
     }
 
     [Fact]
@@ -208,21 +220,6 @@ public class ZWaveControllerTests
 
         // Assert
         await Assert.ThrowsAsync<ZWaveConnectionException>(() => controller.Completion.WaitAsync(TestTimeouts.Default));
-    }
-
-    // Hands the given logger to the controller and no logger to the driver.
-    private sealed class ControllerLoggerFactory(ILogger controllerLogger) : ILoggerFactory
-    {
-        public ILogger CreateLogger(string categoryName) =>
-            categoryName == typeof(ZWaveController).FullName ? controllerLogger : NullLogger.Instance;
-
-        public void AddProvider(ILoggerProvider provider)
-        {
-        }
-
-        public void Dispose()
-        {
-        }
     }
 
     private sealed class DisposedLoggerFactory : ILoggerFactory

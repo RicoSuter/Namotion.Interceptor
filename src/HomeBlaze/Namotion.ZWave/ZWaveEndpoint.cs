@@ -54,6 +54,34 @@ public sealed class ZWaveEndpoint
         return Node.SendQueue.SendAsync(CommandEncoding.Encode(this, command), cancellationToken);
     }
 
+    /// <summary>
+    /// Sends a Get like <see cref="SendAsync"/> and returns the endpoint's report: the next <typeparamref name="TReport"/>
+    /// from this node and endpoint that <paramref name="predicate"/> accepts, within
+    /// <see cref="ZWaveControllerOptions.ReportTimeout"/> after the node acknowledged the Get. The node's next command is
+    /// written only after the report or the timeout. The report is raised as <see cref="ZWaveNode.ReportReceived"/> too.
+    /// </summary>
+    /// <remarks>The predicate runs on the dispatch loop, so it must not block; when it throws, the Get fails with its exception.</remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="request"/> is <c>null</c>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The Get needs a later command class version than the endpoint supports, or a value does not fit its field; thrown before anything is queued.</exception>
+    /// <exception cref="InvalidOperationException">The Get's parameters are inconsistent, see <see cref="IZWaveCommand.EncodePayload"/>; thrown before anything is queued.</exception>
+    /// <exception cref="ZWaveTimeoutException">No matching report arrived in time, or the controller did not acknowledge, answer or report the transmission in time.</exception>
+    /// <exception cref="ZWaveTransmitException">The node acknowledged no attempt, or the controller reported another transmission failure for the last attempt.</exception>
+    /// <exception cref="ZWaveControllerException">The controller rejected the request.</exception>
+    /// <exception cref="ZWaveConnectionException">The connection failed.</exception>
+    /// <exception cref="ObjectDisposedException">The controller was disposed.</exception>
+    /// <exception cref="OperationCanceledException">The <paramref name="cancellationToken"/> was canceled.</exception>
+    public Task<TReport> GetAsync<TReport>(IZWaveCommand request, Func<TReport, bool>? predicate = null, CancellationToken cancellationToken = default)
+        where TReport : class, IZWaveCommand<TReport>
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return GetCoreAsync<TReport>(Node.SendQueue.GetAsync(this, request, predicate, returnsNullOnTimeout: false, cancellationToken));
+    }
+
+    // Without returnsNullOnTimeout the queue completes a Get with its report or fails it.
+    private static async Task<TReport> GetCoreAsync<TReport>(Task<IZWaveCommand?> get)
+        where TReport : class, IZWaveCommand<TReport> =>
+        (TReport)(await get.ConfigureAwait(false))!;
+
     /// <summary>The current snapshot; replaced only on the dispatch loop.</summary>
     internal EndpointState State
     {

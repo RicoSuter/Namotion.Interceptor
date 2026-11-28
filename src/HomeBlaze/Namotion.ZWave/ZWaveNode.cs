@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Microsoft.Extensions.Logging;
 using Namotion.ZWave.Network;
 
 namespace Namotion.ZWave;
@@ -16,6 +17,7 @@ public sealed class ZWaveNode
         Network = network;
         Id = id;
         _state = new NodeState(protocolInfo, status, [new ZWaveEndpoint(this, 0)], 0);
+        Warnings = new WarningLimiter(network.Options.TimeProvider, WarningLimiter.OneMinute);
         SendQueue = new NodeSendQueue(network, this);
     }
 
@@ -28,6 +30,14 @@ public sealed class ZWaveNode
 
     /// <summary>The root device at index 0, then the Multi Channel endpoints in ascending index order.</summary>
     public ImmutableArray<ZWaveEndpoint> Endpoints => _state.Endpoints;
+
+    /// <summary>
+    /// The node sent a command: a report, a notification, a Get or a command that was not decoded, once per command of a
+    /// frame, also the reports that answer <see cref="ZWaveEndpoint.GetAsync{TReport}"/>. Raised on the dispatch loop in the
+    /// order the commands arrived, before <see cref="ZWaveController.ReportReceived"/>; a handler that throws is logged and
+    /// the next handlers still run. A handler must not block, as it delays every other state change and event.
+    /// </summary>
+    public event EventHandler<ZWaveReportEventArgs>? ReportReceived;
 
     /// <summary>
     /// Sends No Operation once, in the node's queue but also while the node is asleep, and returns whether the node
@@ -46,10 +56,16 @@ public sealed class ZWaveNode
     /// <summary>The node's requests, written one at a time in their order.</summary>
     internal NodeSendQueue SendQueue { get; }
 
+    /// <summary>Limits the Warnings about this node, such as retries and unknown commands, to one per minute.</summary>
+    internal WarningLimiter Warnings { get; }
+
     /// <summary>The current snapshot; replaced only on the dispatch loop.</summary>
     internal NodeState State
     {
         get => _state;
         set => _state = value;
     }
+
+    /// <summary>Raises <see cref="ReportReceived"/>; called on the dispatch loop.</summary>
+    internal void OnReportReceived(ZWaveReportEventArgs args, ILogger logger) => EventInvoker.Raise(ReportReceived, this, args, logger);
 }

@@ -6,28 +6,29 @@ using Namotion.ZWave.SerialApi;
 namespace Namotion.ZWave.Network;
 
 /// <summary>
-/// The requests of one node, written one at a time in their order, with the retries and status changes of SendData.
+/// The requests of one node, written one at a time in their order, with the retries and status changes of SendData and the
+/// wait for the report of a Get.
 /// </summary>
 internal sealed class NodeSendQueue
 {
     private const int NotAcceptedAttempts = 3;
     private static readonly TimeSpan NotAcceptedDelay = TimeSpan.FromMilliseconds(500);
     private static readonly TimeSpan JammedDelay = TimeSpan.FromMilliseconds(1000);
-    private static readonly TimeSpan WarningInterval = TimeSpan.FromMinutes(1);
 
     private readonly ZWaveNetwork _network;
     private readonly ZWaveNode _node;
     private readonly ILogger _logger;
-    private readonly WarningLimiter _warnings;
     private readonly Channel<PendingRequest> _requests = Channel.CreateUnbounded<PendingRequest>(new UnboundedChannelOptions { SingleReader = true });
     private volatile Task _pump = Task.CompletedTask;
+
+    // The waiter of the request in process; one at a time, as the queue processes one request at a time.
+    private volatile ReportWaiter? _waiter;
 
     public NodeSendQueue(ZWaveNetwork network, ZWaveNode node)
     {
         _network = network;
         _node = node;
         _logger = network.Logger;
-        _warnings = new WarningLimiter(network.Options.TimeProvider, WarningInterval);
     }
 
     /// <summary>Completes when the pump ended and every request it held is completed.</summary>
@@ -57,8 +58,29 @@ internal sealed class NodeSendQueue
         }
     }
 
+    /// <summary>
+    /// Queues a Get like <see cref="SendAsync"/>; once the node acknowledged it, waits up to
+    /// <see cref="ZWaveControllerOptions.ReportTimeout"/> for a <typeparamref name="TReport"/> of the endpoint for which
+    /// <paramref name="predicate"/> holds, without writing the node's next request meanwhile. Completes with the report, or
+    /// with null when it did not arrive and <paramref name="returnsNullOnTimeout"/> is set; otherwise that fails with
+    /// <see cref="ZWaveTimeoutException"/>. Encoding errors are thrown before anything is queued.
+    /// </summary>
+    public Task<IZWaveCommand?> GetAsync<TReport>(ZWaveEndpoint endpoint, IZWaveCommand request, Func<TReport, bool>? predicate, bool returnsNullOnTimeout, CancellationToken cancellationToken)
+        where TReport : class, IZWaveCommand<TReport>
+    {
+        var command = CommandEncoding.Encode(endpoint, request);
+        return EnqueueAsync(new PendingRequest(command, CommandEncoding.DefaultTransmitOptions, _network.Options.SendDataAttempts, cancellationToken)
+        {
+            Waiter = ReportWaiter.Create(endpoint.Index, predicate, request),
+            ReturnsNullOnTimeout = returnsNullOnTimeout
+        });
+    }
+
+    /// <summary>On the dispatch loop: completes the waiting Get when the received command is its report.</summary>
+    public void CompleteWaiter(ZWaveReceivedCommand received) => _waiter?.TryComplete(received);
+
     // Once the queue was completed or the network stopped, the request fails with the network's stopped exception.
-    private Task EnqueueAsync(PendingRequest request)
+    private Task<IZWaveCommand?> EnqueueAsync(PendingRequest request)
     {
         if (!_requests.Writer.TryWrite(request))
         {
@@ -103,10 +125,15 @@ internal sealed class NodeSendQueue
     // Completes the request in every case; it never throws.
     private async Task ProcessAsync(PendingRequest request, CancellationToken stopping)
     {
+        // Before the first attempt, so that a report that arrives before the transmit report still counts.
+        _waiter = request.Waiter;
         try
         {
             await SendWithRetriesAsync(request, stopping).ConfigureAwait(false);
-            request.Complete();
+            var report = request.Waiter is { } waiter && !request.IsCompleted
+                ? await WaitForReportAsync(request, waiter, stopping).ConfigureAwait(false)
+                : null;
+            request.Complete(report);
         }
         catch (OperationCanceledException) when (request.CancellationToken.IsCancellationRequested)
         {
@@ -116,6 +143,30 @@ internal sealed class NodeSendQueue
         {
             // The driver throws ObjectDisposedException once disposed, and a retry delay ends when the network stops.
             request.Fail(exception is ObjectDisposedException or OperationCanceledException ? _network.CreateStoppedException() : exception);
+        }
+        finally
+        {
+            _waiter = null;
+        }
+    }
+
+    // Ends early when the caller cancels or the network stops, so that disposal never waits for a report.
+    private async Task<IZWaveCommand?> WaitForReportAsync(PendingRequest request, ReportWaiter waiter, CancellationToken stopping)
+    {
+        var options = _network.Options;
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(request.CancellationToken, stopping);
+        try
+        {
+            return await waiter.Report.WaitAsync(options.ReportTimeout, options.TimeProvider, linked.Token).ConfigureAwait(false);
+        }
+        catch (TimeoutException) when (!waiter.Report.IsCompleted)
+        {
+            if (request.ReturnsNullOnTimeout)
+            {
+                return null;
+            }
+
+            throw new ZWaveTimeoutException($"Node {_node.Id} endpoint {waiter.Endpoint} did not answer {waiter.Description} within {options.ReportTimeout.TotalSeconds} s.");
         }
     }
 
@@ -201,7 +252,7 @@ internal sealed class NodeSendQueue
 
     private void LogRetry(object reason, int attempt, int maximumAttempts)
     {
-        var level = _warnings.TryTake() ? LogLevel.Warning : LogLevel.Debug;
+        var level = _node.Warnings.TryTake() ? LogLevel.Warning : LogLevel.Debug;
         _logger.TryLog(level, null, "Retrying a command to node {NodeId} after {Reason} (attempt {Attempt} of {MaximumAttempts}).", _node.Id, reason, attempt, maximumAttempts);
     }
 }
