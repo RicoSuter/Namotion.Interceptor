@@ -1,0 +1,24 @@
+{
+  // Generation choices that zwave.xml cannot express. Every entry must match the XML, or the generator fails.
+
+  // Protocol frames that the controller handles itself; they never reach the application.
+  "excludedCommandClasses": [ "ZWAVE_CMD_CLASS" ],
+
+  "opaqueCommands": [
+    {
+      "commandClass": "COMMAND_CLASS_CENTRAL_SCENE",
+      "command": "CENTRAL_SCENE_SUPPORTED_REPORT",
+      "reason": "With the Identical flag the report holds one bit mask for all scenes instead of one per scene; parsed by the semantic layer."
+    }
+  ],
+
+  "conditionalParameters": [
+    {
+      "commandClass": "COMMAND_CLASS_NOTIFICATION",
+      "command": "NOTIFICATION_REPORT",
+      "parameter": "Sequence Number",
+      "whenParameter": "Properties1",
+      "mask": "0x80"
+    }
+  ]
+}

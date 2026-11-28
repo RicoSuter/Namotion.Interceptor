@@ -21,6 +21,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\Namotion.Interceptor.Testing\Namotion.Interceptor.Testing.csproj" />
     <ProjectReference Include="..\Namotion.ZWave\Namotion.ZWave.csproj" />
+    <!-- Aliased because the generator's top-level Program would clash with other entry points. -->
+    <ProjectReference Include="..\Namotion.ZWave.Generator\Namotion.ZWave.Generator.csproj" Aliases="ZWaveGenerator" />
   </ItemGroup>
 
 </Project>
