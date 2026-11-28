@@ -376,9 +376,8 @@ public sealed partial record FirmwareUpdateMdFirmwareMdReport : IZWaveCommand<Fi
             return;
         }
         ZWaveEncoding.WriteByte(buffer, FirmwareUpgradable.GetValueOrDefault());
-        if (Entries is null)
+        if (Entries is null && MaxFragmentSize is null && HardwareVersion is null && Cc is null && Activation is null && NonSecure is null && Resume is null)
         {
-            if (MaxFragmentSize is not null || HardwareVersion is not null || Cc is not null || Activation is not null || NonSecure is not null || Resume is not null) throw ZWaveEncoding.MissingParameter(nameof(FirmwareUpdateMdFirmwareMdReport), "Entries");
             return;
         }
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(ZWaveEncoding.SharedLength(nameof(FirmwareUpdateMdFirmwareMdReport), "Number of Firmware Targets", ZWaveEncoding.Count(Entries)), 0xFF, 0, "Number of Firmware Targets"));
@@ -388,6 +387,11 @@ public sealed partial record FirmwareUpdateMdFirmwareMdReport : IZWaveCommand<Fi
             return;
         }
         ZWaveEncoding.WriteUInt16(buffer, MaxFragmentSize.GetValueOrDefault());
+        if (Entries is null)
+        {
+            if (HardwareVersion is not null || Cc is not null || Activation is not null || NonSecure is not null || Resume is not null) throw ZWaveEncoding.MissingParameter(nameof(FirmwareUpdateMdFirmwareMdReport), "Entries");
+            return;
+        }
         foreach (var entry in ZWaveEncoding.OrEmpty(Entries))
         {
             entry.Encode(buffer);

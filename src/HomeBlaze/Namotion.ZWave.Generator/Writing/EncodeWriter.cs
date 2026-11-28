@@ -106,8 +106,8 @@ internal static class EncodeWriter
         var later = GetLaterMembers(scope, index);
         var own = GetOwnMembers(scope, parameter);
 
-        // A parameter without members of its own (reserved) is written when a later parameter is.
-        var present = own.Count > 0 ? own : later;
+        // A parameter without members of its own (reserved, or a size field) is written when a later parameter is; a size field without its sized parameters stores 0.
+        var present = scope.GetMembers(parameter.Key).Any() ? own : own.Concat(later).Distinct().ToList();
         if (present.Count == 0)
         {
             writer.Line("return;");

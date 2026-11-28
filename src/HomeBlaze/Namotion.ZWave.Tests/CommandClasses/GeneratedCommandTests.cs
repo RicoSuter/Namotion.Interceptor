@@ -187,6 +187,27 @@ public class GeneratedCommandTests
     }
 
     [Fact]
+    public void WhenTheGroupAfterASizeFieldIsTruncated_ThenTheDecodedCommandEncodesWithAnEmptyGroup()
+    {
+        // Arrange
+        byte[] payload = [0x00, 0x86, 0x00, 0x01, 0x12, 0x34, 0xFF, 0x01, 0x00, 0x28, 0x00];
+        var latestVersion = ZWaveCommandClasses.GetLatestVersion(ZWaveCommandClassId.FirmwareUpdateMd);
+
+        // Act
+        var decoded = FirmwareUpdateMdFirmwareMdReport.TryDecode(payload, out var report);
+        var encoded = report!.Encode(latestVersion);
+        var decodedAgain = FirmwareUpdateMdFirmwareMdReport.TryDecode(encoded.AsSpan(2), out var reportAgain);
+
+        // Assert
+        Assert.True(decoded && decodedAgain);
+        Assert.Null(report!.Entries);
+        Assert.Equal((ushort)0x28, report.MaxFragmentSize);
+        Assert.Equal(new byte[] { 0x7A, 0x02, 0x00, 0x86, 0x00, 0x01, 0x12, 0x34, 0xFF, 0x00, 0x00, 0x28 }, encoded);
+        Assert.Empty(reportAgain!.Entries!.Value);
+        Assert.Equal(encoded, reportAgain.Encode(latestVersion));
+    }
+
+    [Fact]
     public void WhenDecodingAVersionReportWithFirmwareTargets_ThenTheEntriesAreReadAndEncodedBack()
     {
         // Arrange
