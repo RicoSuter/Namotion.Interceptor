@@ -75,6 +75,7 @@ public static class Test
     {
         public required ulong NodeId { get; init; }
 
+        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
         public string? Label { get; init; }
 
         public byte? FabricIndex { get; init; }

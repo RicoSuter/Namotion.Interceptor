@@ -268,6 +268,7 @@ public static class NetworkCommissioning
     /// <summary>The payload of the ScanNetworks command.</summary>
     public sealed class ScanNetworksRequest : IMatterPayload
     {
+        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
         public byte[]? Ssid { get; init; }
 
         public ulong? Breadcrumb { get; init; }

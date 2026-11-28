@@ -121,6 +121,7 @@ public static class TlsCertificateManagement
     {
         public required ushort Ccdid { get; init; }
 
+        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
         public byte[]? ClientCertificate { get; init; }
 
         public IReadOnlyList<byte[]>? IntermediateCertificates { get; init; }

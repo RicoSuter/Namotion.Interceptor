@@ -60,12 +60,16 @@ public static class ElectricalEnergyMeasurement
 
     public sealed class CumulativeEnergyResetStruct : IMatterPayload
     {
+        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
         public DateTimeOffset? ImportedResetTimestamp { get; init; }
 
+        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
         public DateTimeOffset? ExportedResetTimestamp { get; init; }
 
+        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
         public ulong? ImportedResetSystime { get; init; }
 
+        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
         public ulong? ExportedResetSystime { get; init; }
 
         /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>

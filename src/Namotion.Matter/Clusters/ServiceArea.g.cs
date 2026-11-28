@@ -208,8 +208,10 @@ public static class ServiceArea
 
         public required OperationalStatusEnum Status { get; init; }
 
+        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
         public uint? TotalOperationalTime { get; init; }
 
+        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
         public uint? EstimatedTime { get; init; }
 
         /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>

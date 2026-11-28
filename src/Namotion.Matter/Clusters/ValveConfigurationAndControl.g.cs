@@ -102,6 +102,7 @@ public static class ValveConfigurationAndControl
     /// <summary>The payload of the Open command.</summary>
     public sealed class OpenRequest : IMatterPayload
     {
+        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
         public uint? OpenDuration { get; init; }
 
         public byte? TargetLevel { get; init; }

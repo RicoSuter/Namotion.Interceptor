@@ -139,8 +139,10 @@ public static class Channel
 
     public sealed class ChannelPagingStruct : IMatterPayload
     {
+        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
         public PageTokenStruct? PreviousToken { get; init; }
 
+        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
         public PageTokenStruct? NextToken { get; init; }
 
         /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
@@ -341,6 +343,7 @@ public static class Channel
 
         public RecordingFlagBitmap? RecordingFlag { get; init; }
 
+        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
         public SeriesInfoStruct? SeriesInfo { get; init; }
 
         public IReadOnlyList<ProgramCategoryStruct>? CategoryList { get; init; }
@@ -579,8 +582,10 @@ public static class Channel
 
         public IReadOnlyList<ChannelInfoStruct>? ChannelList { get; init; }
 
+        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
         public PageTokenStruct? PageToken { get; init; }
 
+        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
         public RecordingFlagBitmap? RecordingFlag { get; init; }
 
         public IReadOnlyList<ContentLauncher.AdditionalInfoStruct>? ExternalIdList { get; init; }

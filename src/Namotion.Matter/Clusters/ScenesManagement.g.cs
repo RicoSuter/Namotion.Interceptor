@@ -489,6 +489,7 @@ public static class ScenesManagement
 
         public required byte SceneId { get; init; }
 
+        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
         public uint? TransitionTime { get; init; }
 
         public void Write(IMatterValueWriter writer)

@@ -248,6 +248,7 @@ public static class DeviceEnergyManagement
 
         public required DateTimeOffset EndTime { get; init; }
 
+        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
         public DateTimeOffset? EarliestStartTime { get; init; }
 
         public DateTimeOffset? LatestEndTime { get; init; }

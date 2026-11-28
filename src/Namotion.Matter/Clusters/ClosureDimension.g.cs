@@ -89,8 +89,10 @@ public static class ClosureDimension
 
     public sealed class DimensionStateStruct : IMatterPayload
     {
+        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
         public ushort? Position { get; init; }
 
+        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
         public bool? Latch { get; init; }
 
         public Globals.ThreeLevelAutoEnum? Speed { get; init; }

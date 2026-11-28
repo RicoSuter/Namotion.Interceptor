@@ -127,8 +127,10 @@ public static class ClosureControl
 
     public sealed class OverallCurrentStateStruct : IMatterPayload
     {
+        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
         public CurrentPositionEnum? Position { get; init; }
 
+        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
         public bool? Latch { get; init; }
 
         public Globals.ThreeLevelAutoEnum? Speed { get; init; }
@@ -177,8 +179,10 @@ public static class ClosureControl
 
     public sealed class OverallTargetStateStruct : IMatterPayload
     {
+        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
         public TargetPositionEnum? Position { get; init; }
 
+        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
         public bool? Latch { get; init; }
 
         public Globals.ThreeLevelAutoEnum? Speed { get; init; }

@@ -303,6 +303,7 @@ public static class Globals
 
         public required byte Tag { get; init; }
 
+        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
         public string? Label { get; init; }
 
         /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>

@@ -371,6 +371,7 @@ public static class CommodityTariff
     {
         public required uint TariffComponentId { get; init; }
 
+        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
         public TariffPriceStruct? Price { get; init; }
 
         public bool? FriendlyCredit { get; init; }
@@ -383,6 +384,7 @@ public static class CommodityTariff
 
         public required long? Threshold { get; init; }
 
+        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
         public string? Label { get; init; }
 
         public bool? Predicted { get; init; }
@@ -460,6 +462,7 @@ public static class CommodityTariff
 
         public required string? ProviderName { get; init; }
 
+        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
         public Globals.CurrencyStruct? Currency { get; init; }
 
         public required BlockModeEnum? BlockMode { get; init; }

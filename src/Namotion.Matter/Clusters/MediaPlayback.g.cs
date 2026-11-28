@@ -194,8 +194,10 @@ public static class MediaPlayback
     {
         public required string LanguageCode { get; init; }
 
+        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
         public IReadOnlyList<CharacteristicEnum>? Characteristics { get; init; }
 
+        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
         public string? DisplayName { get; init; }
 
         /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
@@ -350,6 +352,7 @@ public static class MediaPlayback
     {
         public required string TrackId { get; init; }
 
+        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
         public byte? AudioOutputIndex { get; init; }
 
         public void Write(IMatterValueWriter writer)

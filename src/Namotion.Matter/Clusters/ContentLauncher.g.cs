@@ -250,10 +250,13 @@ public static class ContentLauncher
 
     public sealed class PlaybackPreferencesStruct : IMatterPayload
     {
+        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
         public ulong? PlaybackPosition { get; init; }
 
+        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
         public TrackPreferenceStruct? TextTrack { get; init; }
 
+        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
         public IReadOnlyList<TrackPreferenceStruct>? AudioTracks { get; init; }
 
         /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
@@ -344,8 +347,10 @@ public static class ContentLauncher
     {
         public required string LanguageCode { get; init; }
 
+        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
         public IReadOnlyList<MediaPlayback.CharacteristicEnum>? Characteristics { get; init; }
 
+        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
         public byte? AudioOutputIndex { get; init; }
 
         /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>

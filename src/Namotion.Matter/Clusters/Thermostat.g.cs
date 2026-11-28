@@ -339,6 +339,7 @@ public static class Thermostat
 
         public required PresetScenarioEnum PresetScenario { get; init; }
 
+        /// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>
         public string? Name { get; init; }
 
         public short? CoolingSetpoint { get; init; }

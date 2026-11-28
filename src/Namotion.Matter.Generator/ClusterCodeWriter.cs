@@ -291,8 +291,14 @@ public static class ClusterCodeWriter
     // A mandatory field is required, also when its value can be null; an optional field can be left unset.
     private static void WriteProperties(CodeWriter writer, string currentClass, StructDefinition structType)
     {
+        var isWritten = structType.Kind is StructKind.Struct or StructKind.Request;
         foreach (var field in structType.Fields)
         {
+            if (isWritten && field.IsOptional && field.IsNullable)
+            {
+                writer.Line("/// <remarks>Null leaves the field out; an explicit null cannot be sent.</remarks>");
+            }
+
             var typeName = MatterTypes.GetValueTypeName(field.Type, field.IsNullable || field.IsOptional, currentClass);
             writer.Line($"public {(field.IsOptional ? "" : "required ")}{typeName} {field.Name} {{ get; init; }}");
             writer.Line();
