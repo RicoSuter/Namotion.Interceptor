@@ -189,25 +189,13 @@ public sealed partial record NetworkManagementInclusionNodeAddStatus : IZWaveCom
         if (!reader.TryReadByte(out var p9)) return false;
         if (!reader.TryReadBytes(p4 - 6, out var p10)) return false;
         byte? p11 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadByte(out var p11Value)) { p11 = p11Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadByte(out var p11Value)) { p11 = p11Value; } else { truncated = true; }
         byte? p12 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadByte(out var p12Value)) { p12 = p12Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadByte(out var p12Value)) { p12 = p12Value; } else { truncated = true; }
         byte? p13 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadByte(out var p13Value)) { p13 = p13Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadByte(out var p13Value)) { p13 = p13Value; } else { truncated = true; }
         ReadOnlyMemory<byte>? p14 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadBytes((p13.GetValueOrDefault() & 0x1F), out var p14Value)) { p14 = p14Value.ToArray(); } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadBytes((p13.GetValueOrDefault() & 0x1F), out var p14Value)) { p14 = p14Value.ToArray(); } else { truncated = true; }
         command = new NetworkManagementInclusionNodeAddStatus
         {
             SeqNo = p0,
@@ -377,10 +365,7 @@ public sealed partial record NetworkManagementInclusionNodeRemoveStatus : IZWave
         if (!reader.TryReadByte(out var p1)) return false;
         if (!reader.TryReadByte(out var p2)) return false;
         ushort? p3 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadUInt16(out var p3Value)) { p3 = p3Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadUInt16(out var p3Value)) { p3 = p3Value; } else { truncated = true; }
         command = new NetworkManagementInclusionNodeRemoveStatus
         {
             SeqNo = p0,
@@ -452,10 +437,7 @@ public sealed partial record NetworkManagementInclusionFailedNodeRemove : IZWave
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
         ushort? p2 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadUInt16(out var p2Value)) { p2 = p2Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadUInt16(out var p2Value)) { p2 = p2Value; } else { truncated = true; }
         command = new NetworkManagementInclusionFailedNodeRemove
         {
             SeqNo = p0,
@@ -531,10 +513,7 @@ public sealed partial record NetworkManagementInclusionFailedNodeRemoveStatus : 
         if (!reader.TryReadByte(out var p1)) return false;
         if (!reader.TryReadByte(out var p2)) return false;
         ushort? p3 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadUInt16(out var p3Value)) { p3 = p3Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadUInt16(out var p3Value)) { p3 = p3Value; } else { truncated = true; }
         command = new NetworkManagementInclusionFailedNodeRemoveStatus
         {
             SeqNo = p0,
@@ -691,15 +670,9 @@ public sealed partial record NetworkManagementInclusionFailedNodeReplaceStatus :
         if (!reader.TryReadByte(out var p1)) return false;
         if (!reader.TryReadByte(out var p2)) return false;
         byte? p3 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadByte(out var p3Value)) { p3 = p3Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadByte(out var p3Value)) { p3 = p3Value; } else { truncated = true; }
         byte? p4 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadByte(out var p4Value)) { p4 = p4Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadByte(out var p4Value)) { p4 = p4Value; } else { truncated = true; }
         command = new NetworkManagementInclusionFailedNodeReplaceStatus
         {
             SeqNo = p0,

@@ -51,10 +51,7 @@ public sealed partial record ProtectionSet : IZWaveCommand<ProtectionSet>
         var truncated = false;
         if (!reader.TryReadByte(out var p0)) return false;
         byte? p1 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadByte(out var p1Value)) { p1 = p1Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadByte(out var p1Value)) { p1 = p1Value; } else { truncated = true; }
         command = new ProtectionSet
         {
             LocalProtectionState = (byte)(p0 & 0x0F),
@@ -154,10 +151,7 @@ public sealed partial record ProtectionReport : IZWaveCommand<ProtectionReport>
         var truncated = false;
         if (!reader.TryReadByte(out var p0)) return false;
         byte? p1 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadByte(out var p1Value)) { p1 = p1Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadByte(out var p1Value)) { p1 = p1Value; } else { truncated = true; }
         command = new ProtectionReport
         {
             LocalProtectionState = (byte)(p0 & 0x0F),

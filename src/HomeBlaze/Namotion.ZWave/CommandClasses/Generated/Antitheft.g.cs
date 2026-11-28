@@ -89,10 +89,7 @@ public sealed partial record AntitheftSet : IZWaveCommand<AntitheftSet>
         if (!reader.TryReadByte(out var p3)) return false;
         if (!reader.TryReadBytes(p3, out var p4)) return false;
         ushort? p5 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadUInt16(out var p5Value)) { p5 = p5Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadUInt16(out var p5Value)) { p5 = p5Value; } else { truncated = true; }
         command = new AntitheftSet
         {
             Enable = (p0 & 0x80) != 0,
@@ -212,10 +209,7 @@ public sealed partial record AntitheftReport : IZWaveCommand<AntitheftReport>
         if (!reader.TryReadByte(out var p2)) return false;
         if (!reader.TryReadBytes(p2, out var p3)) return false;
         ushort? p4 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadUInt16(out var p4Value)) { p4 = p4Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadUInt16(out var p4Value)) { p4 = p4Value; } else { truncated = true; }
         command = new AntitheftReport
         {
             AntiTheftProtectionStatus = (AntitheftAntiTheftProtectionStatus)p0,

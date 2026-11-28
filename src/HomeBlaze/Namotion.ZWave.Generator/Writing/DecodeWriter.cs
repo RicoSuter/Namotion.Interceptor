@@ -93,11 +93,19 @@ internal static class DecodeWriter
             return;
         }
 
-        var converted = parameter is BytesParameter ? $"{local}Value.ToArray()" : $"{local}Value";
+        var read = ReadCall(scope, parameter, $"out var {local}Value");
+        var assign = $"{{ {local} = {(parameter is BytesParameter ? $"{local}Value.ToArray()" : $"{local}Value")}; }} else {{ truncated = true; }}";
         writer.Line($"{GetLocalType(scope, parameter)}? {local} = null;");
+        if (parameter.Condition is null)
+        {
+            writer.Line($"if (!truncated && {read}) {assign}");
+            return;
+        }
+
+        // An unmet condition leaves the parameter absent without truncating the parameters after it.
         writer.Line($"if (!truncated{condition})");
         writer.Open();
-        writer.Line($"if ({ReadCall(scope, parameter, $"out var {local}Value")}) {{ {local} = {converted}; }} else {{ truncated = true; }}");
+        writer.Line($"if ({read}) {assign}");
         writer.Close();
     }
 

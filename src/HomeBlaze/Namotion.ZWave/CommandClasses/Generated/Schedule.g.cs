@@ -45,10 +45,7 @@ public sealed partial record ScheduleSupportedGet : IZWaveCommand<ScheduleSuppor
         var reader = new ZWaveReader(payload);
         var truncated = false;
         byte? p0 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadByte(out var p0Value)) { p0 = p0Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadByte(out var p0Value)) { p0 = p0Value; } else { truncated = true; }
         command = new ScheduleSupportedGet
         {
             ScheduleIdBlock = p0,
@@ -147,15 +144,9 @@ public sealed partial record ScheduleSupportedReport : IZWaveCommand<ScheduleSup
         if (!ScheduleSupportedReportEntry.TryDecodeList(ref reader, p2, out var p3)) return false;
         if (!reader.TryReadByte(out var p4)) return false;
         byte? p5 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadByte(out var p5Value)) { p5 = p5Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadByte(out var p5Value)) { p5 = p5Value; } else { truncated = true; }
         byte? p6 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadByte(out var p6Value)) { p6 = p6Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadByte(out var p6Value)) { p6 = p6Value; } else { truncated = true; }
         command = new ScheduleSupportedReport
         {
             NumberOfSupportedScheduleId = p0,
@@ -341,15 +332,9 @@ public sealed partial record ScheduleCommandScheduleGet : IZWaveCommand<Schedule
         var truncated = false;
         if (!reader.TryReadByte(out var p0)) return false;
         byte? p1 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadByte(out var p1Value)) { p1 = p1Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadByte(out var p1Value)) { p1 = p1Value; } else { truncated = true; }
         byte? p2 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadByte(out var p2Value)) { p2 = p2Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadByte(out var p2Value)) { p2 = p2Value; } else { truncated = true; }
         command = new ScheduleCommandScheduleGet
         {
             ScheduleId = p0,
@@ -464,10 +449,7 @@ public sealed partial record ScheduleRemove : IZWaveCommand<ScheduleRemove>
         var truncated = false;
         if (!reader.TryReadByte(out var p0)) return false;
         byte? p1 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadByte(out var p1Value)) { p1 = p1Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadByte(out var p1Value)) { p1 = p1Value; } else { truncated = true; }
         command = new ScheduleRemove
         {
             ScheduleId = p0,
@@ -535,10 +517,7 @@ public sealed partial record ScheduleStateSet : IZWaveCommand<ScheduleStateSet>
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
         byte? p2 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadByte(out var p2Value)) { p2 = p2Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadByte(out var p2Value)) { p2 = p2Value; } else { truncated = true; }
         command = new ScheduleStateSet
         {
             ScheduleId = p0,
@@ -596,10 +575,7 @@ public sealed partial record ScheduleStateGet : IZWaveCommand<ScheduleStateGet>
         var reader = new ZWaveReader(payload);
         var truncated = false;
         byte? p0 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadByte(out var p0Value)) { p0 = p0Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadByte(out var p0Value)) { p0 = p0Value; } else { truncated = true; }
         command = new ScheduleStateGet
         {
             ScheduleIdBlock = p0,

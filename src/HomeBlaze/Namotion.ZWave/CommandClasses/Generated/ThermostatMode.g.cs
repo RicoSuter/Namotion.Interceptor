@@ -142,10 +142,7 @@ public sealed partial record ThermostatModeSet : IZWaveCommand<ThermostatModeSet
         var truncated = false;
         if (!reader.TryReadByte(out var p0)) return false;
         ReadOnlyMemory<byte>? p1 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadBytes(((p0 & 0xE0) >> 5), out var p1Value)) { p1 = p1Value.ToArray(); } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadBytes(((p0 & 0xE0) >> 5), out var p1Value)) { p1 = p1Value.ToArray(); } else { truncated = true; }
         command = new ThermostatModeSet
         {
             Mode = (ThermostatModeMode)(p0 & 0x1F),
@@ -245,10 +242,7 @@ public sealed partial record ThermostatModeReport : IZWaveCommand<ThermostatMode
         var truncated = false;
         if (!reader.TryReadByte(out var p0)) return false;
         ReadOnlyMemory<byte>? p1 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadBytes(((p0 & 0xE0) >> 5), out var p1Value)) { p1 = p1Value.ToArray(); } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadBytes(((p0 & 0xE0) >> 5), out var p1Value)) { p1 = p1Value.ToArray(); } else { truncated = true; }
         command = new ThermostatModeReport
         {
             Mode = (ThermostatModeMode)(p0 & 0x1F),

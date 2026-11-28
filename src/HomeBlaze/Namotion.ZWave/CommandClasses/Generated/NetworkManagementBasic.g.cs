@@ -140,20 +140,11 @@ public sealed partial record NetworkManagementBasicLearnModeSetStatus : IZWaveCo
         if (!reader.TryReadByte(out _)) return false;
         if (!reader.TryReadByte(out var p3)) return false;
         byte? p4 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadByte(out var p4Value)) { p4 = p4Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadByte(out var p4Value)) { p4 = p4Value; } else { truncated = true; }
         byte? p5 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadByte(out var p5Value)) { p5 = p5Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadByte(out var p5Value)) { p5 = p5Value; } else { truncated = true; }
         ReadOnlyMemory<byte>? p6 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadBytes(16, out var p6Value)) { p6 = p6Value.ToArray(); } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadBytes(16, out var p6Value)) { p6 = p6Value.ToArray(); } else { truncated = true; }
         command = new NetworkManagementBasicLearnModeSetStatus
         {
             SeqNo = p0,

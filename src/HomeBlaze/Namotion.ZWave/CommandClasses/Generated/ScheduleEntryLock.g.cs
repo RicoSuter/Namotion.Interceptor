@@ -807,10 +807,7 @@ public sealed partial record ScheduleEntryLockScheduleEntryTypeSupportedReport :
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
         byte? p2 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadByte(out var p2Value)) { p2 = p2Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadByte(out var p2Value)) { p2 = p2Value; } else { truncated = true; }
         command = new ScheduleEntryLockScheduleEntryTypeSupportedReport
         {
             NumberOfSlotsWeekDay = p0,

@@ -89,10 +89,7 @@ public sealed partial record SwitchMultilevelSet : IZWaveCommand<SwitchMultileve
         var truncated = false;
         if (!reader.TryReadByte(out var p0)) return false;
         byte? p1 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadByte(out var p1Value)) { p1 = p1Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadByte(out var p1Value)) { p1 = p1Value; } else { truncated = true; }
         command = new SwitchMultilevelSet
         {
             Value = p0,
@@ -197,15 +194,9 @@ public sealed partial record SwitchMultilevelReport : IZWaveCommand<SwitchMultil
         var truncated = false;
         if (!reader.TryReadByte(out var p0)) return false;
         byte? p1 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadByte(out var p1Value)) { p1 = p1Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadByte(out var p1Value)) { p1 = p1Value; } else { truncated = true; }
         byte? p2 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadByte(out var p2Value)) { p2 = p2Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadByte(out var p2Value)) { p2 = p2Value; } else { truncated = true; }
         command = new SwitchMultilevelReport
         {
             CurrentValue = p0,
@@ -295,15 +286,9 @@ public sealed partial record SwitchMultilevelStartLevelChange : IZWaveCommand<Sw
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
         byte? p2 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadByte(out var p2Value)) { p2 = p2Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadByte(out var p2Value)) { p2 = p2Value; } else { truncated = true; }
         byte? p3 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadByte(out var p3Value)) { p3 = p3Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadByte(out var p3Value)) { p3 = p3Value; } else { truncated = true; }
         command = new SwitchMultilevelStartLevelChange
         {
             IncDec = (SwitchMultilevelIncDec)((p0 & 0x18) >> 3),

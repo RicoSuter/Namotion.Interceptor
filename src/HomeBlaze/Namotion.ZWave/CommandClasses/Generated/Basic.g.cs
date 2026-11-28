@@ -144,15 +144,9 @@ public sealed partial record BasicReport : IZWaveCommand<BasicReport>
         var truncated = false;
         if (!reader.TryReadByte(out var p0)) return false;
         byte? p1 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadByte(out var p1Value)) { p1 = p1Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadByte(out var p1Value)) { p1 = p1Value; } else { truncated = true; }
         byte? p2 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadByte(out var p2Value)) { p2 = p2Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadByte(out var p2Value)) { p2 = p2Value; } else { truncated = true; }
         command = new BasicReport
         {
             CurrentValue = p0,

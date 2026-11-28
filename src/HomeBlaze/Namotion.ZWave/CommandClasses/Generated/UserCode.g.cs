@@ -325,10 +325,7 @@ public sealed partial record UserCodeUsersNumberReport : IZWaveCommand<UserCodeU
         var truncated = false;
         if (!reader.TryReadByte(out var p0)) return false;
         ushort? p1 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadUInt16(out var p1Value)) { p1 = p1Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadUInt16(out var p1Value)) { p1 = p1Value; } else { truncated = true; }
         command = new UserCodeUsersNumberReport
         {
             SupportedUsers = p0,

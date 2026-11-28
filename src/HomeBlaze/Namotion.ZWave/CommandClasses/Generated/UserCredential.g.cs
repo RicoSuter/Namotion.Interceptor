@@ -1038,10 +1038,7 @@ public sealed partial record UserCredentialCredentialCapabilitiesReport : IZWave
         if (!UserCredentialCredentialCapabilitiesReportVg7ClNumberOfStepsPerCredentialType.TryDecodeList(ref reader, p1, out var p8)) return false;
         if (!UserCredentialCredentialCapabilitiesReportVg8MaximumCredentialHashLengthPerCredentialType.TryDecodeList(ref reader, p1, out var p9)) return false;
         ImmutableArray<UserCredentialCredentialCapabilitiesReportVg9NumberOfCredentialSlotsPerUser>? p10 = null;
-        if (!truncated)
-        {
-            if (UserCredentialCredentialCapabilitiesReportVg9NumberOfCredentialSlotsPerUser.TryDecodeList(ref reader, p1, out var p10Value)) { p10 = p10Value; } else { truncated = true; }
-        }
+        if (!truncated && UserCredentialCredentialCapabilitiesReportVg9NumberOfCredentialSlotsPerUser.TryDecodeList(ref reader, p1, out var p10Value)) { p10 = p10Value; } else { truncated = true; }
         command = new UserCredentialCredentialCapabilitiesReport
         {
             AdminCodeDeactivationSupport = (p0 & 0x20) != 0,

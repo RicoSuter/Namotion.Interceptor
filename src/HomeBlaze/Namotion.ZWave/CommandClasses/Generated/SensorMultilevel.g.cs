@@ -515,15 +515,9 @@ public sealed partial record SensorMultilevelGet : IZWaveCommand<SensorMultileve
         var reader = new ZWaveReader(payload);
         var truncated = false;
         byte? p0 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadByte(out var p0Value)) { p0 = p0Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadByte(out var p0Value)) { p0 = p0Value; } else { truncated = true; }
         byte? p1 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadByte(out var p1Value)) { p1 = p1Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadByte(out var p1Value)) { p1 = p1Value; } else { truncated = true; }
         command = new SensorMultilevelGet
         {
             SensorType = (SensorMultilevelSensorType?)p0,

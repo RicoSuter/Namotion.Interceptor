@@ -456,15 +456,9 @@ public sealed partial record IndicatorSet : IZWaveCommand<IndicatorSet>
         var truncated = false;
         if (!reader.TryReadByte(out var p0)) return false;
         byte? p1 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadByte(out var p1Value)) { p1 = p1Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadByte(out var p1Value)) { p1 = p1Value; } else { truncated = true; }
         ImmutableArray<IndicatorSetEntry>? p2 = null;
-        if (!truncated)
-        {
-            if (IndicatorSetEntry.TryDecodeList(ref reader, (p1.GetValueOrDefault() & 0x1F), out var p2Value)) { p2 = p2Value; } else { truncated = true; }
-        }
+        if (!truncated && IndicatorSetEntry.TryDecodeList(ref reader, (p1.GetValueOrDefault() & 0x1F), out var p2Value)) { p2 = p2Value; } else { truncated = true; }
         command = new IndicatorSet
         {
             Indicator0Value = p0,
@@ -586,10 +580,7 @@ public sealed partial record IndicatorGet : IZWaveCommand<IndicatorGet>
         var reader = new ZWaveReader(payload);
         var truncated = false;
         byte? p0 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadByte(out var p0Value)) { p0 = p0Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadByte(out var p0Value)) { p0 = p0Value; } else { truncated = true; }
         command = new IndicatorGet
         {
             IndicatorId = (IndicatorId?)p0,
@@ -649,15 +640,9 @@ public sealed partial record IndicatorReport : IZWaveCommand<IndicatorReport>
         var truncated = false;
         if (!reader.TryReadByte(out var p0)) return false;
         byte? p1 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadByte(out var p1Value)) { p1 = p1Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadByte(out var p1Value)) { p1 = p1Value; } else { truncated = true; }
         ImmutableArray<IndicatorReportEntry>? p2 = null;
-        if (!truncated)
-        {
-            if (IndicatorReportEntry.TryDecodeList(ref reader, (p1.GetValueOrDefault() & 0x1F), out var p2Value)) { p2 = p2Value; } else { truncated = true; }
-        }
+        if (!truncated && IndicatorReportEntry.TryDecodeList(ref reader, (p1.GetValueOrDefault() & 0x1F), out var p2Value)) { p2 = p2Value; } else { truncated = true; }
         command = new IndicatorReport
         {
             Indicator0Value = p0,

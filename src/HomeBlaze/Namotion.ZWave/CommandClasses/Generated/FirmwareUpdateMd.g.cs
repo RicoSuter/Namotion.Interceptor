@@ -316,35 +316,17 @@ public sealed partial record FirmwareUpdateMdFirmwareMdReport : IZWaveCommand<Fi
         if (!reader.TryReadUInt16(out var p1)) return false;
         if (!reader.TryReadUInt16(out var p2)) return false;
         byte? p3 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadByte(out var p3Value)) { p3 = p3Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadByte(out var p3Value)) { p3 = p3Value; } else { truncated = true; }
         byte? p4 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadByte(out var p4Value)) { p4 = p4Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadByte(out var p4Value)) { p4 = p4Value; } else { truncated = true; }
         ushort? p5 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadUInt16(out var p5Value)) { p5 = p5Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadUInt16(out var p5Value)) { p5 = p5Value; } else { truncated = true; }
         ImmutableArray<FirmwareUpdateMdFirmwareMdReportEntry>? p6 = null;
-        if (!truncated)
-        {
-            if (FirmwareUpdateMdFirmwareMdReportEntry.TryDecodeList(ref reader, p4.GetValueOrDefault(), out var p6Value)) { p6 = p6Value; } else { truncated = true; }
-        }
+        if (!truncated && FirmwareUpdateMdFirmwareMdReportEntry.TryDecodeList(ref reader, p4.GetValueOrDefault(), out var p6Value)) { p6 = p6Value; } else { truncated = true; }
         byte? p7 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadByte(out var p7Value)) { p7 = p7Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadByte(out var p7Value)) { p7 = p7Value; } else { truncated = true; }
         byte? p8 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadByte(out var p8Value)) { p8 = p8Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadByte(out var p8Value)) { p8 = p8Value; } else { truncated = true; }
         command = new FirmwareUpdateMdFirmwareMdReport
         {
             ManufacturerId = p0,
@@ -531,25 +513,13 @@ public sealed partial record FirmwareUpdateMdRequestGet : IZWaveCommand<Firmware
         if (!reader.TryReadUInt16(out var p1)) return false;
         if (!reader.TryReadUInt16(out var p2)) return false;
         byte? p3 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadByte(out var p3Value)) { p3 = p3Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadByte(out var p3Value)) { p3 = p3Value; } else { truncated = true; }
         ushort? p4 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadUInt16(out var p4Value)) { p4 = p4Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadUInt16(out var p4Value)) { p4 = p4Value; } else { truncated = true; }
         byte? p5 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadByte(out var p5Value)) { p5 = p5Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadByte(out var p5Value)) { p5 = p5Value; } else { truncated = true; }
         byte? p6 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadByte(out var p6Value)) { p6 = p6Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadByte(out var p6Value)) { p6 = p6Value; } else { truncated = true; }
         command = new FirmwareUpdateMdRequestGet
         {
             ManufacturerId = p0,
@@ -645,10 +615,7 @@ public sealed partial record FirmwareUpdateMdRequestReport : IZWaveCommand<Firmw
         var truncated = false;
         if (!reader.TryReadByte(out var p0)) return false;
         byte? p1 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadByte(out var p1Value)) { p1 = p1Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadByte(out var p1Value)) { p1 = p1Value; } else { truncated = true; }
         command = new FirmwareUpdateMdRequestReport
         {
             Status = (FirmwareUpdateMdRequestReportStatus)p0,
@@ -822,10 +789,7 @@ public sealed partial record FirmwareUpdateMdStatusReport : IZWaveCommand<Firmwa
         var truncated = false;
         if (!reader.TryReadByte(out var p0)) return false;
         ushort? p1 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadUInt16(out var p1Value)) { p1 = p1Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadUInt16(out var p1Value)) { p1 = p1Value; } else { truncated = true; }
         command = new FirmwareUpdateMdStatusReport
         {
             Status = (FirmwareUpdateMdStatusReportStatus)p0,
@@ -905,10 +869,7 @@ public sealed partial record FirmwareUpdateMdFirmwareUpdateActivationSet : IZWav
         if (!reader.TryReadUInt16(out var p2)) return false;
         if (!reader.TryReadByte(out var p3)) return false;
         byte? p4 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadByte(out var p4Value)) { p4 = p4Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadByte(out var p4Value)) { p4 = p4Value; } else { truncated = true; }
         command = new FirmwareUpdateMdFirmwareUpdateActivationSet
         {
             ManufacturerId = p0,
@@ -1000,10 +961,7 @@ public sealed partial record FirmwareUpdateMdFirmwareUpdateActivationStatusRepor
         if (!reader.TryReadByte(out var p3)) return false;
         if (!reader.TryReadByte(out var p4)) return false;
         byte? p5 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadByte(out var p5Value)) { p5 = p5Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadByte(out var p5Value)) { p5 = p5Value; } else { truncated = true; }
         command = new FirmwareUpdateMdFirmwareUpdateActivationStatusReport
         {
             ManufacturerId = p0,

@@ -98,10 +98,7 @@ public sealed partial record SensorBinaryGet : IZWaveCommand<SensorBinaryGet>
         var reader = new ZWaveReader(payload);
         var truncated = false;
         byte? p0 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadByte(out var p0Value)) { p0 = p0Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadByte(out var p0Value)) { p0 = p0Value; } else { truncated = true; }
         command = new SensorBinaryGet
         {
             SensorType = p0,
@@ -161,10 +158,7 @@ public sealed partial record SensorBinaryReport : IZWaveCommand<SensorBinaryRepo
         var truncated = false;
         if (!reader.TryReadByte(out var p0)) return false;
         byte? p1 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadByte(out var p1Value)) { p1 = p1Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadByte(out var p1Value)) { p1 = p1Value; } else { truncated = true; }
         command = new SensorBinaryReport
         {
             SensorValue = (SensorBinarySensorValue)p0,

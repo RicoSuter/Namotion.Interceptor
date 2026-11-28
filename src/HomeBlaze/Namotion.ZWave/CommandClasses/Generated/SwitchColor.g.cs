@@ -200,15 +200,9 @@ public sealed partial record SwitchColorReport : IZWaveCommand<SwitchColorReport
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
         byte? p2 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadByte(out var p2Value)) { p2 = p2Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadByte(out var p2Value)) { p2 = p2Value; } else { truncated = true; }
         byte? p3 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadByte(out var p3Value)) { p3 = p3Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadByte(out var p3Value)) { p3 = p3Value; } else { truncated = true; }
         command = new SwitchColorReport
         {
             ColorComponentId = p0,
@@ -280,10 +274,7 @@ public sealed partial record SwitchColorSet : IZWaveCommand<SwitchColorSet>
         if (!reader.TryReadByte(out var p0)) return false;
         if (!SwitchColorSetEntry.TryDecodeList(ref reader, (p0 & 0x1F), out var p1)) return false;
         byte? p2 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadByte(out var p2Value)) { p2 = p2Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadByte(out var p2Value)) { p2 = p2Value; } else { truncated = true; }
         command = new SwitchColorSet
         {
             Entries = p1,
@@ -420,10 +411,7 @@ public sealed partial record SwitchColorStartLevelChange : IZWaveCommand<SwitchC
         if (!reader.TryReadByte(out var p1)) return false;
         if (!reader.TryReadByte(out var p2)) return false;
         byte? p3 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadByte(out var p3Value)) { p3 = p3Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadByte(out var p3Value)) { p3 = p3Value; } else { truncated = true; }
         command = new SwitchColorStartLevelChange
         {
             IgnoreStartState = (p0 & 0x20) != 0,

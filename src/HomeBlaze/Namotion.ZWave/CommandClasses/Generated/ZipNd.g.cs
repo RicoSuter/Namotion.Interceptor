@@ -93,10 +93,7 @@ public sealed partial record ZipNdZipNodeAdvertisement : IZWaveCommand<ZipNdZipN
         if (!reader.TryReadBytes(16, out var p2)) return false;
         if (!reader.TryReadBytes(4, out var p3)) return false;
         ushort? p4 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadUInt16(out var p4Value)) { p4 = p4Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadUInt16(out var p4Value)) { p4 = p4Value; } else { truncated = true; }
         command = new ZipNdZipNodeAdvertisement
         {
             Validity = (ZipNdValidity)(p0 & 0x03),
@@ -231,10 +228,7 @@ public sealed partial record ZipNdZipInvNodeSolicitation : IZWaveCommand<ZipNdZi
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
         ushort? p2 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadUInt16(out var p2Value)) { p2 = p2Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadUInt16(out var p2Value)) { p2 = p2Value; } else { truncated = true; }
         command = new ZipNdZipInvNodeSolicitation
         {
             Local = (p0 & 0x04) != 0,

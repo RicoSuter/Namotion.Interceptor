@@ -160,20 +160,11 @@ public sealed partial record VersionReport : IZWaveCommand<VersionReport>
         if (!reader.TryReadByte(out var p3)) return false;
         if (!reader.TryReadByte(out var p4)) return false;
         byte? p5 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadByte(out var p5Value)) { p5 = p5Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadByte(out var p5Value)) { p5 = p5Value; } else { truncated = true; }
         byte? p6 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadByte(out var p6Value)) { p6 = p6Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadByte(out var p6Value)) { p6 = p6Value; } else { truncated = true; }
         ImmutableArray<VersionReportEntry>? p7 = null;
-        if (!truncated)
-        {
-            if (VersionReportEntry.TryDecodeList(ref reader, p6.GetValueOrDefault(), out var p7Value)) { p7 = p7Value; } else { truncated = true; }
-        }
+        if (!truncated && VersionReportEntry.TryDecodeList(ref reader, p6.GetValueOrDefault(), out var p7Value)) { p7 = p7Value; } else { truncated = true; }
         command = new VersionReport
         {
             ZWaveLibraryType = p0,

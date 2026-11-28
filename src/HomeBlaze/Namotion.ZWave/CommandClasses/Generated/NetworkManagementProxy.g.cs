@@ -177,10 +177,7 @@ public sealed partial record NetworkManagementProxyNodeInfoCachedGet : IZWaveCom
         if (!reader.TryReadByte(out var p1)) return false;
         if (!reader.TryReadByte(out var p2)) return false;
         ushort? p3 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadUInt16(out var p3Value)) { p3 = p3Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadUInt16(out var p3Value)) { p3 = p3Value; } else { truncated = true; }
         command = new NetworkManagementProxyNodeInfoCachedGet
         {
             SeqNo = p0,
@@ -384,10 +381,7 @@ public sealed partial record NetworkManagementProxyNmMultiChannelEndPointGet : I
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
         ushort? p2 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadUInt16(out var p2Value)) { p2 = p2Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadUInt16(out var p2Value)) { p2 = p2Value; } else { truncated = true; }
         command = new NetworkManagementProxyNmMultiChannelEndPointGet
         {
             SeqNo = p0,
@@ -470,10 +464,7 @@ public sealed partial record NetworkManagementProxyNmMultiChannelEndPointReport 
         if (!reader.TryReadByte(out var p3)) return false;
         if (!reader.TryReadByte(out var p4)) return false;
         ushort? p5 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadUInt16(out var p5Value)) { p5 = p5Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadUInt16(out var p5Value)) { p5 = p5Value; } else { truncated = true; }
         command = new NetworkManagementProxyNmMultiChannelEndPointReport
         {
             SeqNo = p0,
@@ -554,10 +545,7 @@ public sealed partial record NetworkManagementProxyNmMultiChannelCapabilityGet :
         if (!reader.TryReadByte(out var p1)) return false;
         if (!reader.TryReadByte(out var p2)) return false;
         ushort? p3 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadUInt16(out var p3Value)) { p3 = p3Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadUInt16(out var p3Value)) { p3 = p3Value; } else { truncated = true; }
         command = new NetworkManagementProxyNmMultiChannelCapabilityGet
         {
             SeqNo = p0,
@@ -654,10 +642,7 @@ public sealed partial record NetworkManagementProxyNmMultiChannelCapabilityRepor
         if (!reader.TryReadByte(out var p5)) return false;
         if (!reader.TryReadBytes(p2, out var p6)) return false;
         ushort? p7 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadUInt16(out var p7Value)) { p7 = p7Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadUInt16(out var p7Value)) { p7 = p7Value; } else { truncated = true; }
         command = new NetworkManagementProxyNmMultiChannelCapabilityReport
         {
             SeqNo = p0,
@@ -742,10 +727,7 @@ public sealed partial record NetworkManagementProxyNmMultiChannelAggregatedMembe
         if (!reader.TryReadByte(out var p1)) return false;
         if (!reader.TryReadByte(out var p2)) return false;
         ushort? p3 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadUInt16(out var p3Value)) { p3 = p3Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadUInt16(out var p3Value)) { p3 = p3Value; } else { truncated = true; }
         command = new NetworkManagementProxyNmMultiChannelAggregatedMembersGet
         {
             SeqNo = p0,
@@ -830,10 +812,7 @@ public sealed partial record NetworkManagementProxyNmMultiChannelAggregatedMembe
         if (!reader.TryReadByte(out var p3)) return false;
         if (!NetworkManagementProxyNmMultiChannelAggregatedMembersReportEntry.TryDecodeList(ref reader, p3, out var p4)) return false;
         ushort? p5 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadUInt16(out var p5Value)) { p5 = p5Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadUInt16(out var p5Value)) { p5 = p5Value; } else { truncated = true; }
         command = new NetworkManagementProxyNmMultiChannelAggregatedMembersReport
         {
             SeqNo = p0,

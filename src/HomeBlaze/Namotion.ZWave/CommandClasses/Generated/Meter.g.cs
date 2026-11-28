@@ -139,15 +139,9 @@ public sealed partial record MeterGet : IZWaveCommand<MeterGet>
         var reader = new ZWaveReader(payload);
         var truncated = false;
         byte? p0 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadByte(out var p0Value)) { p0 = p0Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadByte(out var p0Value)) { p0 = p0Value; } else { truncated = true; }
         byte? p1 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadByte(out var p1Value)) { p1 = p1Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadByte(out var p1Value)) { p1 = p1Value; } else { truncated = true; }
         command = new MeterGet
         {
             Scale = p0.HasValue ? (byte?)((byte)((p0.GetValueOrDefault() & 0x38) >> 3)) : null,
@@ -253,20 +247,14 @@ public sealed partial record MeterReport : IZWaveCommand<MeterReport>
         if (!reader.TryReadByte(out var p1)) return false;
         if (!reader.TryReadBytes((p1 & 0x07), out var p2)) return false;
         ushort? p3 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadUInt16(out var p3Value)) { p3 = p3Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadUInt16(out var p3Value)) { p3 = p3Value; } else { truncated = true; }
         ReadOnlyMemory<byte>? p4 = null;
         if (!truncated && p3.GetValueOrDefault() != 0)
         {
             if (reader.TryReadBytes((p1 & 0x07), out var p4Value)) { p4 = p4Value.ToArray(); } else { truncated = true; }
         }
         byte? p5 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadByte(out var p5Value)) { p5 = p5Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadByte(out var p5Value)) { p5 = p5Value; } else { truncated = true; }
         command = new MeterReport
         {
             MeterType = (MeterType)(p0 & 0x1F),
@@ -414,15 +402,9 @@ public sealed partial record MeterSupportedReport : IZWaveCommand<MeterSupported
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
         byte? p2 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadByte(out var p2Value)) { p2 = p2Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadByte(out var p2Value)) { p2 = p2Value; } else { truncated = true; }
         ReadOnlyMemory<byte>? p3 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadBytes(p2.GetValueOrDefault(), out var p3Value)) { p3 = p3Value.ToArray(); } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadBytes(p2.GetValueOrDefault(), out var p3Value)) { p3 = p3Value.ToArray(); } else { truncated = true; }
         command = new MeterSupportedReport
         {
             MeterType = (MeterType)(p0 & 0x1F),
@@ -514,25 +496,13 @@ public sealed partial record MeterReset : IZWaveCommand<MeterReset>
         var reader = new ZWaveReader(payload);
         var truncated = false;
         byte? p0 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadByte(out var p0Value)) { p0 = p0Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadByte(out var p0Value)) { p0 = p0Value; } else { truncated = true; }
         byte? p1 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadByte(out var p1Value)) { p1 = p1Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadByte(out var p1Value)) { p1 = p1Value; } else { truncated = true; }
         ReadOnlyMemory<byte>? p2 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadBytes((p1.GetValueOrDefault() & 0x07), out var p2Value)) { p2 = p2Value.ToArray(); } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadBytes((p1.GetValueOrDefault() & 0x07), out var p2Value)) { p2 = p2Value.ToArray(); } else { truncated = true; }
         byte? p3 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadByte(out var p3Value)) { p3 = p3Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadByte(out var p3Value)) { p3 = p3Value; } else { truncated = true; }
         command = new MeterReset
         {
             MeterType = p0.HasValue ? (MeterType?)((MeterType)(p0.GetValueOrDefault() & 0x1F)) : null,

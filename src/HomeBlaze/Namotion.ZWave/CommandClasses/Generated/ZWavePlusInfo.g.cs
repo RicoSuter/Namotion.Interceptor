@@ -168,15 +168,9 @@ public sealed partial record ZWavePlusInfoReport : IZWaveCommand<ZWavePlusInfoRe
         if (!reader.TryReadByte(out var p1)) return false;
         if (!reader.TryReadByte(out var p2)) return false;
         ushort? p3 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadUInt16(out var p3Value)) { p3 = p3Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadUInt16(out var p3Value)) { p3 = p3Value; } else { truncated = true; }
         ushort? p4 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadUInt16(out var p4Value)) { p4 = p4Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadUInt16(out var p4Value)) { p4 = p4Value; } else { truncated = true; }
         command = new ZWavePlusInfoReport
         {
             ZWaveVersion = p0,

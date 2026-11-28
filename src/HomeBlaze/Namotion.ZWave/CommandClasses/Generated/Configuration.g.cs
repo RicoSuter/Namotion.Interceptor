@@ -763,10 +763,7 @@ public sealed partial record ConfigurationPropertiesReport : IZWaveCommand<Confi
         if (!reader.TryReadBytes((p1 & 0x07), out var p4)) return false;
         if (!reader.TryReadUInt16(out var p5)) return false;
         byte? p6 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadByte(out var p6Value)) { p6 = p6Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadByte(out var p6Value)) { p6 = p6Value; } else { truncated = true; }
         command = new ConfigurationPropertiesReport
         {
             ParameterNumber = p0,

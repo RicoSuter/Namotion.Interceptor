@@ -112,10 +112,7 @@ public sealed partial record ScreenAttributesReport : IZWaveCommand<ScreenAttrib
         if (!reader.TryReadByte(out var p2)) return false;
         if (!reader.TryReadByte(out var p3)) return false;
         byte? p4 = null;
-        if (!truncated)
-        {
-            if (reader.TryReadByte(out var p4Value)) { p4 = p4Value; } else { truncated = true; }
-        }
+        if (!truncated && reader.TryReadByte(out var p4Value)) { p4 = p4Value; } else { truncated = true; }
         command = new ScreenAttributesReport
         {
             NumberOfLines = (byte)(p0 & 0x1F),
