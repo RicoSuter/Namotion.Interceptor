@@ -259,7 +259,7 @@ public sealed partial record NetworkManagementProxyNodeInfoCachedReport : IZWave
     /// <summary>
     /// Command Class.
     /// </summary>
-    public required ReadOnlyMemory<byte> CommandClass { get; init; }
+    public required ReadOnlyMemory<byte> CommandClassList { get; init; }
 
     /// <inheritdoc />
     public static bool TryDecode(ReadOnlySpan<byte> payload, [NotNullWhen(true)] out NetworkManagementProxyNodeInfoCachedReport? command)
@@ -288,7 +288,7 @@ public sealed partial record NetworkManagementProxyNodeInfoCachedReport : IZWave
             BasicDeviceClass = p5,
             GenericDeviceClass = p6,
             SpecificDeviceClass = p7,
-            CommandClass = p8.ToArray(),
+            CommandClassList = p8.ToArray(),
         };
         return true;
     }
@@ -305,7 +305,7 @@ public sealed partial record NetworkManagementProxyNodeInfoCachedReport : IZWave
         ZWaveEncoding.WriteByte(buffer, BasicDeviceClass);
         ZWaveEncoding.WriteByte(buffer, GenericDeviceClass);
         ZWaveEncoding.WriteByte(buffer, SpecificDeviceClass);
-        ZWaveEncoding.WriteBytes(buffer, CommandClass.Span);
+        ZWaveEncoding.WriteBytes(buffer, CommandClassList.Span);
     }
 }
 
@@ -573,7 +573,7 @@ public sealed partial record NetworkManagementProxyNmMultiChannelCapabilityRepor
     /// <summary>
     /// Command Class.
     /// </summary>
-    public required ReadOnlyMemory<byte> CommandClass { get; init; }
+    public required ReadOnlyMemory<byte> CommandClassList { get; init; }
 
     /// <summary>
     /// Extended NodeID. Available from version 4.
@@ -602,7 +602,7 @@ public sealed partial record NetworkManagementProxyNmMultiChannelCapabilityRepor
             EndPoint = (byte)(p3 & 0x7F),
             GenericDeviceClass = p4,
             SpecificDeviceClass = p5,
-            CommandClass = p6.ToArray(),
+            CommandClassList = p6.ToArray(),
             ExtendedNodeId = p7,
         };
         return true;
@@ -614,11 +614,11 @@ public sealed partial record NetworkManagementProxyNmMultiChannelCapabilityRepor
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(NetworkManagementProxyNmMultiChannelCapabilityReport));
         ZWaveEncoding.WriteByte(buffer, SeqNo);
         ZWaveEncoding.WriteByte(buffer, NodeId);
-        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(CommandClass.Length, 0xFF, 0, "Command Class Length"));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(CommandClassList.Length, 0xFF, 0, "Command Class Length"));
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(EndPoint, 0x7F, 0, nameof(EndPoint)));
         ZWaveEncoding.WriteByte(buffer, GenericDeviceClass);
         ZWaveEncoding.WriteByte(buffer, SpecificDeviceClass);
-        ZWaveEncoding.WriteBytes(buffer, CommandClass.Span);
+        ZWaveEncoding.WriteBytes(buffer, CommandClassList.Span);
         if (version < 4) return;
         if (ExtendedNodeId is null) return;
         ZWaveEncoding.WriteUInt16(buffer, ExtendedNodeId.GetValueOrDefault());

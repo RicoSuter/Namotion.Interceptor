@@ -731,7 +731,7 @@ public sealed partial record Security2CommandsSupportedReport : IZWaveCommand<Se
     /// <summary>
     /// Command Class.
     /// </summary>
-    public required ReadOnlyMemory<byte> CommandClass { get; init; }
+    public required ReadOnlyMemory<byte> CommandClassList { get; init; }
 
     /// <inheritdoc />
     public static bool TryDecode(ReadOnlySpan<byte> payload, [NotNullWhen(true)] out Security2CommandsSupportedReport? command)
@@ -741,7 +741,7 @@ public sealed partial record Security2CommandsSupportedReport : IZWaveCommand<Se
         if (!reader.TryReadBytes(reader.Remaining, out var p0)) return false;
         command = new Security2CommandsSupportedReport
         {
-            CommandClass = p0.ToArray(),
+            CommandClassList = p0.ToArray(),
         };
         return true;
     }
@@ -750,7 +750,7 @@ public sealed partial record Security2CommandsSupportedReport : IZWaveCommand<Se
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(Security2CommandsSupportedReport));
-        ZWaveEncoding.WriteBytes(buffer, CommandClass.Span);
+        ZWaveEncoding.WriteBytes(buffer, CommandClassList.Span);
     }
 }
 

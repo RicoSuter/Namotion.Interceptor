@@ -399,7 +399,7 @@ public sealed partial record VersionCapabilitiesReport : IZWaveCommand<VersionCa
     /// <summary>
     /// Command Class (Properties1).
     /// </summary>
-    public required bool CommandClass { get; init; }
+    public required bool CommandClassValue { get; init; }
 
     /// <summary>
     /// Z-Wave Software (Properties1).
@@ -420,7 +420,7 @@ public sealed partial record VersionCapabilitiesReport : IZWaveCommand<VersionCa
         command = new VersionCapabilitiesReport
         {
             Version = (p0 & 0x01) != 0,
-            CommandClass = (p0 & 0x02) != 0,
+            CommandClassValue = (p0 & 0x02) != 0,
             ZWaveSoftware = (p0 & 0x04) != 0,
             MigrationSupport = (p0 & 0x08) != 0,
         };
@@ -431,7 +431,7 @@ public sealed partial record VersionCapabilitiesReport : IZWaveCommand<VersionCa
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(VersionCapabilitiesReport));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(Version, 0x01) | ZWaveEncoding.Flag(CommandClass, 0x02) | ZWaveEncoding.Flag(ZWaveSoftware, 0x04) | ZWaveEncoding.Flag(MigrationSupport, 0x08)));
+        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(Version, 0x01) | ZWaveEncoding.Flag(CommandClassValue, 0x02) | ZWaveEncoding.Flag(ZWaveSoftware, 0x04) | ZWaveEncoding.Flag(MigrationSupport, 0x08)));
     }
 }
 

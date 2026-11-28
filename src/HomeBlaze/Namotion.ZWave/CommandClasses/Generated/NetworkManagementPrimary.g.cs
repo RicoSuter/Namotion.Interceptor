@@ -147,7 +147,7 @@ public sealed partial record NetworkManagementPrimaryControllerChangeStatus : IZ
     /// <summary>
     /// Command Class.
     /// </summary>
-    public required ReadOnlyMemory<byte> CommandClass { get; init; }
+    public required ReadOnlyMemory<byte> CommandClassList { get; init; }
 
     /// <inheritdoc />
     public static bool TryDecode(ReadOnlySpan<byte> payload, [NotNullWhen(true)] out NetworkManagementPrimaryControllerChangeStatus? command)
@@ -178,7 +178,7 @@ public sealed partial record NetworkManagementPrimaryControllerChangeStatus : IZ
             BasicDeviceClass = p7,
             GenericDeviceClass = p8,
             SpecificDeviceClass = p9,
-            CommandClass = p10.ToArray(),
+            CommandClassList = p10.ToArray(),
         };
         return true;
     }
@@ -197,6 +197,6 @@ public sealed partial record NetworkManagementPrimaryControllerChangeStatus : IZ
         ZWaveEncoding.WriteByte(buffer, BasicDeviceClass);
         ZWaveEncoding.WriteByte(buffer, GenericDeviceClass);
         ZWaveEncoding.WriteByte(buffer, SpecificDeviceClass);
-        ZWaveEncoding.WriteBytes(buffer, CommandClass.Span);
+        ZWaveEncoding.WriteBytes(buffer, CommandClassList.Span);
     }
 }

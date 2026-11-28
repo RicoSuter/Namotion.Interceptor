@@ -86,15 +86,50 @@ public class CommandPlannerTests
         // Assert
         Assert.Equal(
         [
-            "byte SourceEndPoint", "byte DestinationEndPoint", "bool BitAddress", "ZWaveCommandClassId CommandClass", "byte Command", "ReadOnlyMemory<byte> Parameter"
+            "byte SourceEndPoint", "byte DestinationEndPoint", "bool BitAddress", "ZWaveCommandClassId EncapsulatedCommandClass", "byte EncapsulatedCommand", "ReadOnlyMemory<byte> Parameter"
         ], scope.Members.Select(member => $"{member.DeclaredType} {member.Name}"));
+    }
+
+    [Theory]
+    [InlineData("Crc16Encap", "ZWaveCommandClassId EncapsulatedCommandClass", "byte EncapsulatedCommand")]
+    [InlineData("MultiChannelMultiInstanceCmdEncap", "ZWaveCommandClassId EncapsulatedCommandClass", "byte EncapsulatedCommand")]
+    [InlineData("MultiChannelCapabilityReport", "ReadOnlyMemory<byte> CommandClassList", null)]
+    [InlineData("MultiChannelMultiInstanceGet", "ZWaveCommandClassId CommandClassValue", null)]
+    [InlineData("VersionCapabilitiesReport", "bool CommandClassValue", null)]
+    [InlineData("AssociationGrpInfoAssociationGroupCommandListReport", null, "ReadOnlyMemory<byte> CommandValue")]
+    public void WhenAMemberWouldBeNamedLikeTheCommandIdentity_ThenItIsRenamedByWhatItReferences(string typeName, string? commandClass, string? command)
+    {
+        // Act
+        var members = GetScope(typeName).Members.Select(member => $"{member.DeclaredType} {member.Name}").ToList();
+
+        // Assert
+        Assert.DoesNotContain(members, member => member.EndsWith(" CommandClass", StringComparison.Ordinal) || member.EndsWith(" Command", StringComparison.Ordinal));
+        if (commandClass is not null)
+        {
+            Assert.Contains(commandClass, members);
+        }
+
+        if (command is not null)
+        {
+            Assert.Contains(command, members);
+        }
+    }
+
+    [Fact]
+    public void WhenPlanningTheMultiCommandEntry_ThenItsCommandReferencesAreNamedEncapsulated()
+    {
+        // Act
+        var entry = GetScope("MultiCmdEncap").Groups.Values.Single();
+
+        // Assert
+        Assert.Equal(["EncapsulatedCommandClass", "EncapsulatedCommand", "Data"], entry.Members.Select(member => member.Name));
     }
 
     [Fact]
     public void WhenAnEnumWouldBeNamedLikeARecord_ThenItGetsTheValueSuffix()
     {
         // Arrange
-        var status = new IntegerParameter(0, "Status", 1, [new NamedValue("Ok", 0), new NamedValue("Failed", 1)], IsCommandClassReference: false);
+        var status = new IntegerParameter(0, "Status", 1, [new NamedValue("Ok", 0), new NamedValue("Failed", 1)]);
         var commandClass = new CommandClassModel(0xF0, "COMMAND_CLASS_TEST", "Test", 1,
         [
             new CommandModel(0x01, "TEST_SET", "Test Set", 1, [status], null),

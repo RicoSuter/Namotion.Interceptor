@@ -30,7 +30,7 @@ public sealed partial record MultiChannelMultiInstanceGet : IZWaveCommand<MultiC
     /// <summary>
     /// Command Class.
     /// </summary>
-    public required ZWaveCommandClassId CommandClass { get; init; }
+    public required ZWaveCommandClassId CommandClassValue { get; init; }
 
     /// <inheritdoc />
     public static bool TryDecode(ReadOnlySpan<byte> payload, [NotNullWhen(true)] out MultiChannelMultiInstanceGet? command)
@@ -40,7 +40,7 @@ public sealed partial record MultiChannelMultiInstanceGet : IZWaveCommand<MultiC
         if (!reader.TryReadByte(out var p0)) return false;
         command = new MultiChannelMultiInstanceGet
         {
-            CommandClass = (ZWaveCommandClassId)p0,
+            CommandClassValue = (ZWaveCommandClassId)p0,
         };
         return true;
     }
@@ -49,7 +49,7 @@ public sealed partial record MultiChannelMultiInstanceGet : IZWaveCommand<MultiC
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(MultiChannelMultiInstanceGet));
-        ZWaveEncoding.WriteByte(buffer, (byte)CommandClass);
+        ZWaveEncoding.WriteByte(buffer, (byte)CommandClassValue);
     }
 }
 
@@ -74,7 +74,7 @@ public sealed partial record MultiChannelMultiInstanceReport : IZWaveCommand<Mul
     /// <summary>
     /// Command Class.
     /// </summary>
-    public required ZWaveCommandClassId CommandClass { get; init; }
+    public required ZWaveCommandClassId CommandClassValue { get; init; }
 
     /// <summary>
     /// Instances (Properties1).
@@ -90,7 +90,7 @@ public sealed partial record MultiChannelMultiInstanceReport : IZWaveCommand<Mul
         if (!reader.TryReadByte(out var p1)) return false;
         command = new MultiChannelMultiInstanceReport
         {
-            CommandClass = (ZWaveCommandClassId)p0,
+            CommandClassValue = (ZWaveCommandClassId)p0,
             Instances = (byte)(p1 & 0x7F),
         };
         return true;
@@ -100,7 +100,7 @@ public sealed partial record MultiChannelMultiInstanceReport : IZWaveCommand<Mul
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(MultiChannelMultiInstanceReport));
-        ZWaveEncoding.WriteByte(buffer, (byte)CommandClass);
+        ZWaveEncoding.WriteByte(buffer, (byte)CommandClassValue);
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(Instances, 0x7F, 0, nameof(Instances)));
     }
 }
@@ -131,12 +131,12 @@ public sealed partial record MultiChannelMultiInstanceCmdEncap : IZWaveCommand<M
     /// <summary>
     /// Command Class.
     /// </summary>
-    public required ZWaveCommandClassId CommandClass { get; init; }
+    public required ZWaveCommandClassId EncapsulatedCommandClass { get; init; }
 
     /// <summary>
     /// Command.
     /// </summary>
-    public required byte Command { get; init; }
+    public required byte EncapsulatedCommand { get; init; }
 
     /// <summary>
     /// Parameter.
@@ -155,8 +155,8 @@ public sealed partial record MultiChannelMultiInstanceCmdEncap : IZWaveCommand<M
         command = new MultiChannelMultiInstanceCmdEncap
         {
             Instance = (byte)(p0 & 0x7F),
-            CommandClass = (ZWaveCommandClassId)p1,
-            Command = p2,
+            EncapsulatedCommandClass = (ZWaveCommandClassId)p1,
+            EncapsulatedCommand = p2,
             Parameter = p3.ToArray(),
         };
         return true;
@@ -167,8 +167,8 @@ public sealed partial record MultiChannelMultiInstanceCmdEncap : IZWaveCommand<M
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(MultiChannelMultiInstanceCmdEncap));
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(Instance, 0x7F, 0, nameof(Instance)));
-        ZWaveEncoding.WriteByte(buffer, (byte)CommandClass);
-        ZWaveEncoding.WriteByte(buffer, Command);
+        ZWaveEncoding.WriteByte(buffer, (byte)EncapsulatedCommandClass);
+        ZWaveEncoding.WriteByte(buffer, EncapsulatedCommand);
         ZWaveEncoding.WriteBytes(buffer, Parameter.Span);
     }
 }
@@ -360,7 +360,7 @@ public sealed partial record MultiChannelCapabilityReport : IZWaveCommand<MultiC
     /// <summary>
     /// Command Class.
     /// </summary>
-    public required ReadOnlyMemory<byte> CommandClass { get; init; }
+    public required ReadOnlyMemory<byte> CommandClassList { get; init; }
 
     /// <inheritdoc />
     public static bool TryDecode(ReadOnlySpan<byte> payload, [NotNullWhen(true)] out MultiChannelCapabilityReport? command)
@@ -377,7 +377,7 @@ public sealed partial record MultiChannelCapabilityReport : IZWaveCommand<MultiC
             Dynamic = (p0 & 0x80) != 0,
             GenericDeviceClass = p1,
             SpecificDeviceClass = p2,
-            CommandClass = p3.ToArray(),
+            CommandClassList = p3.ToArray(),
         };
         return true;
     }
@@ -389,7 +389,7 @@ public sealed partial record MultiChannelCapabilityReport : IZWaveCommand<MultiC
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(EndPoint, 0x7F, 0, nameof(EndPoint)) | ZWaveEncoding.Flag(Dynamic, 0x80)));
         ZWaveEncoding.WriteByte(buffer, GenericDeviceClass);
         ZWaveEncoding.WriteByte(buffer, SpecificDeviceClass);
-        ZWaveEncoding.WriteBytes(buffer, CommandClass.Span);
+        ZWaveEncoding.WriteBytes(buffer, CommandClassList.Span);
     }
 }
 
@@ -598,12 +598,12 @@ public sealed partial record MultiChannelCmdEncap : IZWaveCommand<MultiChannelCm
     /// <summary>
     /// Command Class.
     /// </summary>
-    public required ZWaveCommandClassId CommandClass { get; init; }
+    public required ZWaveCommandClassId EncapsulatedCommandClass { get; init; }
 
     /// <summary>
     /// Command.
     /// </summary>
-    public required byte Command { get; init; }
+    public required byte EncapsulatedCommand { get; init; }
 
     /// <summary>
     /// Parameter.
@@ -625,8 +625,8 @@ public sealed partial record MultiChannelCmdEncap : IZWaveCommand<MultiChannelCm
             SourceEndPoint = (byte)(p0 & 0x7F),
             DestinationEndPoint = (byte)(p1 & 0x7F),
             BitAddress = (p1 & 0x80) != 0,
-            CommandClass = (ZWaveCommandClassId)p2,
-            Command = p3,
+            EncapsulatedCommandClass = (ZWaveCommandClassId)p2,
+            EncapsulatedCommand = p3,
             Parameter = p4.ToArray(),
         };
         return true;
@@ -638,8 +638,8 @@ public sealed partial record MultiChannelCmdEncap : IZWaveCommand<MultiChannelCm
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(MultiChannelCmdEncap));
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(SourceEndPoint, 0x7F, 0, nameof(SourceEndPoint)));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(DestinationEndPoint, 0x7F, 0, nameof(DestinationEndPoint)) | ZWaveEncoding.Flag(BitAddress, 0x80)));
-        ZWaveEncoding.WriteByte(buffer, (byte)CommandClass);
-        ZWaveEncoding.WriteByte(buffer, Command);
+        ZWaveEncoding.WriteByte(buffer, (byte)EncapsulatedCommandClass);
+        ZWaveEncoding.WriteByte(buffer, EncapsulatedCommand);
         ZWaveEncoding.WriteBytes(buffer, Parameter.Span);
     }
 }

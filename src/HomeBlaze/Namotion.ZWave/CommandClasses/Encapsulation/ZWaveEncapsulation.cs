@@ -43,8 +43,8 @@ public static class ZWaveEncapsulation
             SourceEndPoint = 0,
             DestinationEndPoint = endpoint,
             BitAddress = false,
-            CommandClass = (ZWaveCommandClassId)inner[0],
-            Command = inner[1],
+            EncapsulatedCommandClass = (ZWaveCommandClassId)inner[0],
+            EncapsulatedCommand = inner[1],
             Parameter = inner.AsMemory(2)
         }.Encode(MultiChannelCmdEncap.MinimumVersion);
     }
@@ -88,16 +88,16 @@ public static class ZWaveEncapsulation
                     return;
                 }
 
-                Decode(Inner(crc16.CommandClass, crc16.Command, crc16.Data.Span), context with { Flags = context.Flags | ZWaveEncapsulationLayers.Crc16 }, results);
+                Decode(Inner(crc16.EncapsulatedCommandClass, crc16.EncapsulatedCommand, crc16.Data.Span), context with { Flags = context.Flags | ZWaveEncapsulationLayers.Crc16 }, results);
                 return;
             case MultiChannelCmdEncap multiChannel when !context.Flags.HasFlag(ZWaveEncapsulationLayers.MultiChannel):
-                Decode(Inner(multiChannel.CommandClass, multiChannel.Command, multiChannel.Parameter.Span),
+                Decode(Inner(multiChannel.EncapsulatedCommandClass, multiChannel.EncapsulatedCommand, multiChannel.Parameter.Span),
                     context with { Endpoint = multiChannel.SourceEndPoint, Flags = context.Flags | ZWaveEncapsulationLayers.MultiChannel }, results);
                 return;
             case MultiCmdEncap multiCommand when !context.Flags.HasFlag(ZWaveEncapsulationLayers.MultiCommand):
                 foreach (var entry in multiCommand.EncapsulatedCommands)
                 {
-                    Decode(Inner(entry.CommandClass, entry.Command, entry.Data.Span), context with { Flags = context.Flags | ZWaveEncapsulationLayers.MultiCommand }, results);
+                    Decode(Inner(entry.EncapsulatedCommandClass, entry.EncapsulatedCommand, entry.Data.Span), context with { Flags = context.Flags | ZWaveEncapsulationLayers.MultiCommand }, results);
                 }
 
                 return;

@@ -252,8 +252,8 @@ public class GeneratedCommandTests
         // Assert
         Assert.True(decoded);
         Assert.Collection(encapsulation!.EncapsulatedCommands,
-            entry => Assert.Equal((ZWaveCommandClassId.SwitchBinary, (byte)0x03, "FF"), (entry.CommandClass, entry.Command, Convert.ToHexString(entry.Data.Span))),
-            entry => Assert.Equal((ZWaveCommandClassId.Battery, (byte)0x03, "64"), (entry.CommandClass, entry.Command, Convert.ToHexString(entry.Data.Span))));
+            entry => Assert.Equal((ZWaveCommandClassId.SwitchBinary, (byte)0x03, "FF"), (entry.EncapsulatedCommandClass, entry.EncapsulatedCommand, Convert.ToHexString(entry.Data.Span))),
+            entry => Assert.Equal((ZWaveCommandClassId.Battery, (byte)0x03, "64"), (entry.EncapsulatedCommandClass, entry.EncapsulatedCommand, Convert.ToHexString(entry.Data.Span))));
         Assert.Equal([0x8F, 0x01, .. payload], encoded);
     }
 

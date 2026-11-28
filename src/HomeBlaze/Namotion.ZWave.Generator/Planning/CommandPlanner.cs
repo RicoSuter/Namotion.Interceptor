@@ -9,8 +9,13 @@ internal static class CommandPlanner
 {
     private static readonly HashSet<string> RecordMemberNames = new(StringComparer.Ordinal)
     {
-        "CommandClassId", "CommandId", "MinimumVersion", "TryDecode", "EncodePayload", "Encode", "TryDecodeList", "EqualityContract"
+        "CommandClassId", "CommandId", "MinimumVersion", "TryDecode", "EncodePayload", "Encode", "TryDecodeList", "EqualityContract",
+        IdentityCommandClass, IdentityCommand
     };
+
+    // The names of the IZWaveCommand members that identify the record's own command.
+    private const string IdentityCommandClass = "CommandClass";
+    private const string IdentityCommand = "Command";
 
     private sealed record Candidate(MemberKey Key, ParameterModel Parameter, FieldModel? Field, string Name)
     {
@@ -100,6 +105,7 @@ internal static class CommandPlanner
             candidate.Name = ZWaveNames.ToPascalCase(candidate.Parameter.XmlName.Replace('(', ' ').Replace(')', ' '));
         }
 
+        RenameCommandReferences(candidates);
         var collision = candidates.GroupBy(candidate => candidate.Name).FirstOrDefault(group => group.Count() > 1);
         if (collision is not null)
         {
@@ -109,6 +115,23 @@ internal static class CommandPlanner
         foreach (var candidate in candidates.Where(candidate => candidate.Name == typeName || RecordMemberNames.Contains(candidate.Name)))
         {
             candidate.Name += "Value";
+        }
+    }
+
+    // A member named like the IZWaveCommand identity would shadow it with another meaning: the command class and command
+    // of an encapsulated command, or a list of command classes. Any other such member gets the Value suffix.
+    private static void RenameCommandReferences(List<Candidate> candidates)
+    {
+        var carriesCommand = candidates.Any(candidate => candidate is { Field: null, Parameter.Reference: ParameterReference.CommandData });
+        foreach (var candidate in candidates.Where(candidate => candidate is { Field: null, Name: IdentityCommandClass or IdentityCommand }))
+        {
+            candidate.Name = candidate.Parameter switch
+            {
+                IntegerParameter { IsCommandClassReference: true } when carriesCommand && candidate.Name == IdentityCommandClass => "Encapsulated" + IdentityCommandClass,
+                IntegerParameter { Width: 1, Reference: ParameterReference.Command } when carriesCommand && candidate.Name == IdentityCommand => "Encapsulated" + IdentityCommand,
+                BytesParameter { Reference: ParameterReference.CommandClass } when candidate.Name == IdentityCommandClass => "CommandClassList",
+                _ => candidate.Name
+            };
         }
     }
 

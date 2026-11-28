@@ -694,7 +694,7 @@ public sealed partial record ScheduleSupportedCommandsReportEntry
     /// <summary>
     /// Command Class.
     /// </summary>
-    public required ZWaveCommandClassId CommandClass { get; init; }
+    public required ZWaveCommandClassId CommandClassValue { get; init; }
 
     /// <summary>
     /// Supported Command.
@@ -727,7 +727,7 @@ public sealed partial record ScheduleSupportedCommandsReportEntry
         if (!reader.TryReadBytes(p1, out var p2)) return false;
         entry = new ScheduleSupportedCommandsReportEntry
         {
-            CommandClass = (ZWaveCommandClassId)p0,
+            CommandClassValue = (ZWaveCommandClassId)p0,
             SupportedCommand = p2.ToArray(),
         };
         return true;
@@ -735,7 +735,7 @@ public sealed partial record ScheduleSupportedCommandsReportEntry
 
     internal void Encode(IBufferWriter<byte> buffer)
     {
-        ZWaveEncoding.WriteByte(buffer, (byte)CommandClass);
+        ZWaveEncoding.WriteByte(buffer, (byte)CommandClassValue);
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(SupportedCommand.Length, 0xFF, 0, "Supported Command List Length"));
         ZWaveEncoding.WriteBytes(buffer, SupportedCommand.Span);
     }

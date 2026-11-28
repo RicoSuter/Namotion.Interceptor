@@ -282,7 +282,7 @@ public sealed partial record AssociationGrpInfoAssociationGroupCommandListReport
     /// <summary>
     /// Command.
     /// </summary>
-    public required ReadOnlyMemory<byte> Command { get; init; }
+    public required ReadOnlyMemory<byte> CommandValue { get; init; }
 
     /// <inheritdoc />
     public static bool TryDecode(ReadOnlySpan<byte> payload, [NotNullWhen(true)] out AssociationGrpInfoAssociationGroupCommandListReport? command)
@@ -295,7 +295,7 @@ public sealed partial record AssociationGrpInfoAssociationGroupCommandListReport
         command = new AssociationGrpInfoAssociationGroupCommandListReport
         {
             GroupingIdentifier = p0,
-            Command = p2.ToArray(),
+            CommandValue = p2.ToArray(),
         };
         return true;
     }
@@ -305,7 +305,7 @@ public sealed partial record AssociationGrpInfoAssociationGroupCommandListReport
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(AssociationGrpInfoAssociationGroupCommandListReport));
         ZWaveEncoding.WriteByte(buffer, GroupingIdentifier);
-        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(Command.Length, 0xFF, 0, "List Length"));
-        ZWaveEncoding.WriteBytes(buffer, Command.Span);
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(CommandValue.Length, 0xFF, 0, "List Length"));
+        ZWaveEncoding.WriteBytes(buffer, CommandValue.Span);
     }
 }

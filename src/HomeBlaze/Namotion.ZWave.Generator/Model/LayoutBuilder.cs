@@ -127,6 +127,8 @@ internal static class LayoutBuilder
             return false;
         }
 
+        parameter = parameter with { Reference = GetReference(element) };
+
         if (XmlValues.OptionalNumber(element, "optionaloffs") is { } conditionKey)
         {
             parameter = parameter with { Condition = new PresenceCondition(conditionKey, XmlValues.Byte(element, "optionalmask")) };
@@ -142,8 +144,7 @@ internal static class LayoutBuilder
         var type = XmlValues.Text(element, "type");
         if (IntegerWidths.TryGetValue(type, out var width))
         {
-            var isCommandClassReference = width == 1 && XmlValues.OptionalText(element, "encaptype") == "CMD_CLASS_REF";
-            parameter = new IntegerParameter(key, name, width, [], isCommandClassReference);
+            parameter = new IntegerParameter(key, name, width, []);
             return true;
         }
 
@@ -151,7 +152,7 @@ internal static class LayoutBuilder
         {
             case "CONST":
                 var values = element.Elements("const").Select(value => new NamedValue(XmlValues.Text(value, "flagname"), XmlValues.Byte(value, "flagmask"))).ToList();
-                parameter = new IntegerParameter(key, name, 1, values, IsCommandClassReference: false);
+                parameter = new IntegerParameter(key, name, 1, values);
                 return true;
             case "STRUCT_BYTE":
                 parameter = new StructByteParameter(key, name, BuildFields(element));
@@ -169,6 +170,14 @@ internal static class LayoutBuilder
                 throw new InvalidDataException($"Parameter '{name}' has the unknown type {type}.");
         }
     }
+
+    private static ParameterReference GetReference(XElement element) => XmlValues.OptionalText(element, "encaptype") switch
+    {
+        "CMD_CLASS_REF" => ParameterReference.CommandClass,
+        "CMD_REF" => ParameterReference.Command,
+        "CMD_DATA" => ParameterReference.CommandData,
+        _ => ParameterReference.None
+    };
 
     private static bool TryBuildBytes(int key, string name, (SizeSource? Size, string? Reason) size, [NotNullWhen(true)] out ParameterModel? parameter, [NotNullWhen(false)] out string? reason)
     {

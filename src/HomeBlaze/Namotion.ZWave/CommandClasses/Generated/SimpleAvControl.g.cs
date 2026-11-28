@@ -83,7 +83,7 @@ public sealed partial record SimpleAvControlSetEntry
     /// <summary>
     /// Command.
     /// </summary>
-    public required ushort Command { get; init; }
+    public required ushort CommandValue { get; init; }
 
     internal static bool TryDecodeList(ref ZWaveReader reader, int count, out ImmutableArray<SimpleAvControlSetEntry> entries)
     {
@@ -109,14 +109,14 @@ public sealed partial record SimpleAvControlSetEntry
         if (!reader.TryReadUInt16(out var p0)) return false;
         entry = new SimpleAvControlSetEntry
         {
-            Command = p0,
+            CommandValue = p0,
         };
         return true;
     }
 
     internal void Encode(IBufferWriter<byte> buffer)
     {
-        ZWaveEncoding.WriteUInt16(buffer, Command);
+        ZWaveEncoding.WriteUInt16(buffer, CommandValue);
     }
 }
 

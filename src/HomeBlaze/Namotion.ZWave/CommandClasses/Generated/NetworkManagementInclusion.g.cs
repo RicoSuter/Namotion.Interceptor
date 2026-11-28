@@ -142,7 +142,7 @@ public sealed partial record NetworkManagementInclusionNodeAddStatus : IZWaveCom
     /// <summary>
     /// Command Class.
     /// </summary>
-    public required ReadOnlyMemory<byte> CommandClass { get; init; }
+    public required ReadOnlyMemory<byte> CommandClassList { get; init; }
 
     /// <summary>
     /// Granted Keys. Available from version 2.
@@ -196,7 +196,7 @@ public sealed partial record NetworkManagementInclusionNodeAddStatus : IZWaveCom
             BasicDeviceClass = p7,
             GenericDeviceClass = p8,
             SpecificDeviceClass = p9,
-            CommandClass = p10.ToArray(),
+            CommandClassList = p10.ToArray(),
             GrantedKeys = p11,
             KexFailType = p12,
             Dsk = p14,
@@ -212,13 +212,13 @@ public sealed partial record NetworkManagementInclusionNodeAddStatus : IZWaveCom
         ZWaveEncoding.WriteByte(buffer, Status);
         ZWaveEncoding.WriteByte(buffer, (byte)0);
         ZWaveEncoding.WriteByte(buffer, NewNodeId);
-        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(CommandClass.Length + 6, 0xFF, 0, "Node Info Length"));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(CommandClassList.Length + 6, 0xFF, 0, "Node Info Length"));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(ZWaveProtocolSpecificPart1, 0x7F, 0, nameof(ZWaveProtocolSpecificPart1)) | ZWaveEncoding.Flag(Listening, 0x80)));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(ZWaveProtocolSpecificPart2, 0x7F, 0, nameof(ZWaveProtocolSpecificPart2)) | ZWaveEncoding.Flag(Opt, 0x80)));
         ZWaveEncoding.WriteByte(buffer, BasicDeviceClass);
         ZWaveEncoding.WriteByte(buffer, GenericDeviceClass);
         ZWaveEncoding.WriteByte(buffer, SpecificDeviceClass);
-        ZWaveEncoding.WriteBytes(buffer, CommandClass.Span);
+        ZWaveEncoding.WriteBytes(buffer, CommandClassList.Span);
         if (version < 2) return;
         if (GrantedKeys is null)
         {
@@ -1351,7 +1351,7 @@ public sealed partial record NetworkManagementInclusionExtendedNodeAddStatus : I
     /// <summary>
     /// Command Class.
     /// </summary>
-    public required ReadOnlyMemory<byte> CommandClass { get; init; }
+    public required ReadOnlyMemory<byte> CommandClassList { get; init; }
 
     /// <summary>
     /// Granted Keys.
@@ -1393,7 +1393,7 @@ public sealed partial record NetworkManagementInclusionExtendedNodeAddStatus : I
             BasicDeviceClass = p6,
             GenericDeviceClass = p7,
             SpecificDeviceClass = p8,
-            CommandClass = p9.ToArray(),
+            CommandClassList = p9.ToArray(),
             GrantedKeys = p10,
             KexFailType = p11,
         };
@@ -1413,7 +1413,7 @@ public sealed partial record NetworkManagementInclusionExtendedNodeAddStatus : I
         ZWaveEncoding.WriteByte(buffer, BasicDeviceClass);
         ZWaveEncoding.WriteByte(buffer, GenericDeviceClass);
         ZWaveEncoding.WriteByte(buffer, SpecificDeviceClass);
-        ZWaveEncoding.WriteBytes(buffer, CommandClass.Span);
+        ZWaveEncoding.WriteBytes(buffer, CommandClassList.Span);
         ZWaveEncoding.WriteByte(buffer, GrantedKeys);
         ZWaveEncoding.WriteByte(buffer, KexFailType);
     }

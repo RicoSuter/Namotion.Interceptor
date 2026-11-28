@@ -23,10 +23,32 @@ internal abstract record ParameterModel(int Key, string XmlName)
 
     /// <summary>Gets the condition under which the parameter is present, or null when its version alone decides.</summary>
     public PresenceCondition? Condition { get; init; }
+
+    /// <summary>Gets what the parameter references (encaptype in zwave.xml).</summary>
+    public ParameterReference Reference { get; init; }
+}
+
+/// <summary>What a parameter references, from its encaptype.</summary>
+internal enum ParameterReference
+{
+    None,
+
+    /// <summary>A command class ID, or a list of them (CMD_CLASS_REF).</summary>
+    CommandClass,
+
+    /// <summary>A command ID (CMD_REF).</summary>
+    Command,
+
+    /// <summary>The payload of an encapsulated command (CMD_DATA).</summary>
+    CommandData
 }
 
 /// <summary>An unsigned big-endian integer of <see cref="Width"/> bytes, with named values for a CONST parameter.</summary>
-internal sealed record IntegerParameter(int Key, string XmlName, int Width, IReadOnlyList<NamedValue> Values, bool IsCommandClassReference) : ParameterModel(Key, XmlName);
+internal sealed record IntegerParameter(int Key, string XmlName, int Width, IReadOnlyList<NamedValue> Values) : ParameterModel(Key, XmlName)
+{
+    /// <summary>Gets whether the parameter is a command class ID, generated as ZWaveCommandClassId.</summary>
+    public bool IsCommandClassReference => Width == 1 && Values.Count == 0 && Reference == ParameterReference.CommandClass;
+}
 
 /// <summary>One byte split into fields.</summary>
 internal sealed record StructByteParameter(int Key, string XmlName, IReadOnlyList<FieldModel> Fields) : ParameterModel(Key, XmlName);

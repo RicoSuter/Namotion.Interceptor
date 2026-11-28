@@ -30,12 +30,12 @@ public sealed partial record Crc16Encap : IZWaveCommand<Crc16Encap>
     /// <summary>
     /// Command Class.
     /// </summary>
-    public required ZWaveCommandClassId CommandClass { get; init; }
+    public required ZWaveCommandClassId EncapsulatedCommandClass { get; init; }
 
     /// <summary>
     /// Command.
     /// </summary>
-    public required byte Command { get; init; }
+    public required byte EncapsulatedCommand { get; init; }
 
     /// <summary>
     /// Data.
@@ -58,8 +58,8 @@ public sealed partial record Crc16Encap : IZWaveCommand<Crc16Encap>
         if (!reader.TryReadUInt16(out var p3)) return false;
         command = new Crc16Encap
         {
-            CommandClass = (ZWaveCommandClassId)p0,
-            Command = p1,
+            EncapsulatedCommandClass = (ZWaveCommandClassId)p0,
+            EncapsulatedCommand = p1,
             Data = p2.ToArray(),
             Checksum = p3,
         };
@@ -70,8 +70,8 @@ public sealed partial record Crc16Encap : IZWaveCommand<Crc16Encap>
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(Crc16Encap));
-        ZWaveEncoding.WriteByte(buffer, (byte)CommandClass);
-        ZWaveEncoding.WriteByte(buffer, Command);
+        ZWaveEncoding.WriteByte(buffer, (byte)EncapsulatedCommandClass);
+        ZWaveEncoding.WriteByte(buffer, EncapsulatedCommand);
         ZWaveEncoding.WriteBytes(buffer, Data.Span);
         ZWaveEncoding.WriteUInt16(buffer, Checksum);
     }

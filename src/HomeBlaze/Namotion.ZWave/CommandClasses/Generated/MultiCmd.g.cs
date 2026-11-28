@@ -67,12 +67,12 @@ public sealed partial record MultiCmdEncapEncapsulatedCommand
     /// <summary>
     /// Command Class.
     /// </summary>
-    public required ZWaveCommandClassId CommandClass { get; init; }
+    public required ZWaveCommandClassId EncapsulatedCommandClass { get; init; }
 
     /// <summary>
     /// Command.
     /// </summary>
-    public required byte Command { get; init; }
+    public required byte EncapsulatedCommand { get; init; }
 
     /// <summary>
     /// Data.
@@ -106,8 +106,8 @@ public sealed partial record MultiCmdEncapEncapsulatedCommand
         if (!reader.TryReadBytes(p0 - 2, out var p3)) return false;
         entry = new MultiCmdEncapEncapsulatedCommand
         {
-            CommandClass = (ZWaveCommandClassId)p1,
-            Command = p2,
+            EncapsulatedCommandClass = (ZWaveCommandClassId)p1,
+            EncapsulatedCommand = p2,
             Data = p3.ToArray(),
         };
         return true;
@@ -116,8 +116,8 @@ public sealed partial record MultiCmdEncapEncapsulatedCommand
     internal void Encode(IBufferWriter<byte> buffer)
     {
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(Data.Length + 2, 0xFF, 0, "Command Length"));
-        ZWaveEncoding.WriteByte(buffer, (byte)CommandClass);
-        ZWaveEncoding.WriteByte(buffer, Command);
+        ZWaveEncoding.WriteByte(buffer, (byte)EncapsulatedCommandClass);
+        ZWaveEncoding.WriteByte(buffer, EncapsulatedCommand);
         ZWaveEncoding.WriteBytes(buffer, Data.Span);
     }
 }

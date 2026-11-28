@@ -422,7 +422,7 @@ namespace Namotion.ZWave.CommandClasses
     public sealed class AssociationGrpInfoAssociationGroupCommandListReport : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.AssociationGrpInfoAssociationGroupCommandListReport>, System.IEquatable<Namotion.ZWave.CommandClasses.AssociationGrpInfoAssociationGroupCommandListReport>
     {
         public AssociationGrpInfoAssociationGroupCommandListReport() { }
-        public required System.ReadOnlyMemory<byte> Command { get; init; }
+        public required System.ReadOnlyMemory<byte> CommandValue { get; init; }
         public required byte GroupingIdentifier { get; init; }
         public static Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
         public static byte CommandId { get; }
@@ -2031,9 +2031,9 @@ namespace Namotion.ZWave.CommandClasses
     {
         public Crc16Encap() { }
         public required ushort Checksum { get; init; }
-        public required byte Command { get; init; }
-        public required Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClass { get; init; }
         public required System.ReadOnlyMemory<byte> Data { get; init; }
+        public required byte EncapsulatedCommand { get; init; }
+        public required Namotion.ZWave.CommandClasses.ZWaveCommandClassId EncapsulatedCommandClass { get; init; }
         public static Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
         public static byte CommandId { get; }
         public static byte MinimumVersion { get; }
@@ -5091,7 +5091,7 @@ namespace Namotion.ZWave.CommandClasses
     public sealed class MultiChannelCapabilityReport : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.MultiChannelCapabilityReport>, System.IEquatable<Namotion.ZWave.CommandClasses.MultiChannelCapabilityReport>
     {
         public MultiChannelCapabilityReport() { }
-        public required System.ReadOnlyMemory<byte> CommandClass { get; init; }
+        public required System.ReadOnlyMemory<byte> CommandClassList { get; init; }
         public Namotion.ZWave.CommandClasses.ZWaveCommandClassList CommandClasses { get; }
         public required bool Dynamic { get; init; }
         public required byte EndPoint { get; init; }
@@ -5107,9 +5107,9 @@ namespace Namotion.ZWave.CommandClasses
     {
         public MultiChannelCmdEncap() { }
         public required bool BitAddress { get; init; }
-        public required byte Command { get; init; }
-        public required Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClass { get; init; }
         public required byte DestinationEndPoint { get; init; }
+        public required byte EncapsulatedCommand { get; init; }
+        public required Namotion.ZWave.CommandClasses.ZWaveCommandClassId EncapsulatedCommandClass { get; init; }
         public required System.ReadOnlyMemory<byte> Parameter { get; init; }
         public required byte SourceEndPoint { get; init; }
         public static Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
@@ -5172,8 +5172,8 @@ namespace Namotion.ZWave.CommandClasses
     public sealed class MultiChannelMultiInstanceCmdEncap : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.MultiChannelMultiInstanceCmdEncap>, System.IEquatable<Namotion.ZWave.CommandClasses.MultiChannelMultiInstanceCmdEncap>
     {
         public MultiChannelMultiInstanceCmdEncap() { }
-        public required byte Command { get; init; }
-        public required Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClass { get; init; }
+        public required byte EncapsulatedCommand { get; init; }
+        public required Namotion.ZWave.CommandClasses.ZWaveCommandClassId EncapsulatedCommandClass { get; init; }
         public required byte Instance { get; init; }
         public required System.ReadOnlyMemory<byte> Parameter { get; init; }
         public static Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
@@ -5185,7 +5185,7 @@ namespace Namotion.ZWave.CommandClasses
     public sealed class MultiChannelMultiInstanceGet : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.MultiChannelMultiInstanceGet>, System.IEquatable<Namotion.ZWave.CommandClasses.MultiChannelMultiInstanceGet>
     {
         public MultiChannelMultiInstanceGet() { }
-        public required Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClass { get; init; }
+        public required Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassValue { get; init; }
         public static Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
         public static byte CommandId { get; }
         public static byte MinimumVersion { get; }
@@ -5195,7 +5195,7 @@ namespace Namotion.ZWave.CommandClasses
     public sealed class MultiChannelMultiInstanceReport : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.MultiChannelMultiInstanceReport>, System.IEquatable<Namotion.ZWave.CommandClasses.MultiChannelMultiInstanceReport>
     {
         public MultiChannelMultiInstanceReport() { }
-        public required Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClass { get; init; }
+        public required Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassValue { get; init; }
         public required byte Instances { get; init; }
         public static Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
         public static byte CommandId { get; }
@@ -5216,9 +5216,9 @@ namespace Namotion.ZWave.CommandClasses
     public sealed class MultiCmdEncapEncapsulatedCommand : System.IEquatable<Namotion.ZWave.CommandClasses.MultiCmdEncapEncapsulatedCommand>
     {
         public MultiCmdEncapEncapsulatedCommand() { }
-        public required byte Command { get; init; }
-        public required Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClass { get; init; }
         public required System.ReadOnlyMemory<byte> Data { get; init; }
+        public required byte EncapsulatedCommand { get; init; }
+        public required Namotion.ZWave.CommandClasses.ZWaveCommandClassId EncapsulatedCommandClass { get; init; }
     }
     public sealed class NetworkManagementBasicDefaultSet : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.NetworkManagementBasicDefaultSet>, System.IEquatable<Namotion.ZWave.CommandClasses.NetworkManagementBasicDefaultSet>
     {
@@ -5329,7 +5329,7 @@ namespace Namotion.ZWave.CommandClasses
         public NetworkManagementInclusionExtendedNodeAddStatus() { }
         public required ushort AssignedNodeId { get; init; }
         public required byte BasicDeviceClass { get; init; }
-        public required System.ReadOnlyMemory<byte> CommandClass { get; init; }
+        public required System.ReadOnlyMemory<byte> CommandClassList { get; init; }
         public required byte GenericDeviceClass { get; init; }
         public required byte GrantedKeys { get; init; }
         public required byte KexFailType { get; init; }
@@ -5475,7 +5475,7 @@ namespace Namotion.ZWave.CommandClasses
     {
         public NetworkManagementInclusionNodeAddStatus() { }
         public required byte BasicDeviceClass { get; init; }
-        public required System.ReadOnlyMemory<byte> CommandClass { get; init; }
+        public required System.ReadOnlyMemory<byte> CommandClassList { get; init; }
         public System.ReadOnlyMemory<byte>? Dsk { get; init; }
         public required byte GenericDeviceClass { get; init; }
         public byte? GrantedKeys { get; init; }
@@ -5804,7 +5804,7 @@ namespace Namotion.ZWave.CommandClasses
     {
         public NetworkManagementPrimaryControllerChangeStatus() { }
         public required byte BasicDeviceClass { get; init; }
-        public required System.ReadOnlyMemory<byte> CommandClass { get; init; }
+        public required System.ReadOnlyMemory<byte> CommandClassList { get; init; }
         public required byte GenericDeviceClass { get; init; }
         public required bool Listening { get; init; }
         public required byte NewNodeId { get; init; }
@@ -5889,7 +5889,7 @@ namespace Namotion.ZWave.CommandClasses
     public sealed class NetworkManagementProxyNmMultiChannelCapabilityReport : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.NetworkManagementProxyNmMultiChannelCapabilityReport>, System.IEquatable<Namotion.ZWave.CommandClasses.NetworkManagementProxyNmMultiChannelCapabilityReport>
     {
         public NetworkManagementProxyNmMultiChannelCapabilityReport() { }
-        public required System.ReadOnlyMemory<byte> CommandClass { get; init; }
+        public required System.ReadOnlyMemory<byte> CommandClassList { get; init; }
         public required byte EndPoint { get; init; }
         public ushort? ExtendedNodeId { get; init; }
         public required byte GenericDeviceClass { get; init; }
@@ -5946,7 +5946,7 @@ namespace Namotion.ZWave.CommandClasses
         public NetworkManagementProxyNodeInfoCachedReport() { }
         public required byte Age { get; init; }
         public required byte BasicDeviceClass { get; init; }
-        public required System.ReadOnlyMemory<byte> CommandClass { get; init; }
+        public required System.ReadOnlyMemory<byte> CommandClassList { get; init; }
         public required byte GenericDeviceClass { get; init; }
         public required byte GrantedKeys { get; init; }
         public required bool Listening { get; init; }
@@ -7350,7 +7350,7 @@ namespace Namotion.ZWave.CommandClasses
     public sealed class ScheduleSupportedCommandsReportEntry : System.IEquatable<Namotion.ZWave.CommandClasses.ScheduleSupportedCommandsReportEntry>
     {
         public ScheduleSupportedCommandsReportEntry() { }
-        public required Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClass { get; init; }
+        public required Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassValue { get; init; }
         public required System.ReadOnlyMemory<byte> SupportedCommand { get; init; }
     }
     public sealed class ScheduleSupportedGet : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.ScheduleSupportedGet>, System.IEquatable<Namotion.ZWave.CommandClasses.ScheduleSupportedGet>
@@ -7469,7 +7469,7 @@ namespace Namotion.ZWave.CommandClasses
     public sealed class Security2CommandsSupportedReport : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.Security2CommandsSupportedReport>, System.IEquatable<Namotion.ZWave.CommandClasses.Security2CommandsSupportedReport>
     {
         public Security2CommandsSupportedReport() { }
-        public required System.ReadOnlyMemory<byte> CommandClass { get; init; }
+        public required System.ReadOnlyMemory<byte> CommandClassList { get; init; }
         public static Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
         public static byte CommandId { get; }
         public static byte MinimumVersion { get; }
@@ -8304,7 +8304,7 @@ namespace Namotion.ZWave.CommandClasses
     public sealed class SimpleAvControlSetEntry : System.IEquatable<Namotion.ZWave.CommandClasses.SimpleAvControlSetEntry>
     {
         public SimpleAvControlSetEntry() { }
-        public required ushort Command { get; init; }
+        public required ushort CommandValue { get; init; }
     }
     public sealed class SimpleAvControlSupportedGet : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.SimpleAvControlSupportedGet>, System.IEquatable<Namotion.ZWave.CommandClasses.SimpleAvControlSupportedGet>
     {
@@ -10644,7 +10644,7 @@ namespace Namotion.ZWave.CommandClasses
     public sealed class VersionCapabilitiesReport : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.VersionCapabilitiesReport>, System.IEquatable<Namotion.ZWave.CommandClasses.VersionCapabilitiesReport>
     {
         public VersionCapabilitiesReport() { }
-        public required bool CommandClass { get; init; }
+        public required bool CommandClassValue { get; init; }
         public required bool MigrationSupport { get; init; }
         public required bool Version { get; init; }
         public required bool ZWaveSoftware { get; init; }
