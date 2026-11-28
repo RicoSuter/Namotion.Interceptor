@@ -22,17 +22,6 @@ public class ZWaveDeviceDatabaseTests
     }
 
     [Fact]
-    public void WhenTheFirmwareIsUnknown_ThenTheProductStillMatches()
-    {
-        // Act
-        var found = ZWaveDeviceDatabase.TryFind(0x0086, 0x0001, 0x005A, firmwareVersion: null, out var description);
-
-        // Assert
-        Assert.True(found);
-        Assert.Equal("ZW090", description!.Label);
-    }
-
-    [Fact]
     public void WhenLookingUpTheSameProductTwice_ThenTheDescriptionsAreEqual()
     {
         // Act

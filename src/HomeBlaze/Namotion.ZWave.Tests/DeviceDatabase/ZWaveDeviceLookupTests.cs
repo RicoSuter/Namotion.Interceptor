@@ -117,18 +117,9 @@ public class ZWaveDeviceLookupTests
         Assert.False(description.Comments.IsDefault);
     }
 
-    [Fact]
-    public void WhenTheIndexHasAnotherFormatVersion_ThenLoadingFails()
-    {
-        // Arrange
-        var stream = Compress("""{ "formatVersion": 2, "source": "test", "manufacturers": [], "devices": [] }""");
-
-        // Act & Assert
-        Assert.Throws<InvalidOperationException>(() => ZWaveDeviceDatabase.Load(stream));
-    }
-
     [Theory]
     [InlineData("not json")]
+    [InlineData("""{ "formatVersion": 2, "source": "test", "manufacturers": [], "devices": [] }""")]
     [InlineData("""{ "formatVersion": 1, "devices": [{ "file": "x.json", "firmwareMin": "0.0", "firmwareMax": "255.255", "label": [] }] }""")]
     [InlineData("""{ "formatVersion": 1, "devices": [{ "file": "x.json", "firmwareMin": "0.0", "firmwareMax": "1.256", "label": [{ "value": "L" }] }] }""")]
     [InlineData("""{ "formatVersion": 1, "devices": [{ "file": "x.json", "firmwareMin": "0.0", "firmwareMax": "255.255", "label": [{ "if": "color === 1", "value": "L" }] }] }""")]

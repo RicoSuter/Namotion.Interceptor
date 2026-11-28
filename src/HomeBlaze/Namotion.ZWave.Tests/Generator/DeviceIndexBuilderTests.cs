@@ -67,21 +67,7 @@ public sealed class DeviceIndexBuilderTests : IDisposable
     }
 
     [Fact]
-    public void WhenAValueIsConditional_ThenItsVariantsAreKeptInOrder()
-    {
-        // Act
-        var sensor = DeviceIndexBuilder.Build(_root, "test").Devices.Single(device => device.File == "0x027a/sensor.json");
-
-        // Assert
-        Assert.Collection(sensor.Label,
-            variant => Assert.Equal(("firmwareVersion >= 32.32", "ZSE40 700"), (variant.If, variant.Value)),
-            variant => Assert.Equal((null, "ZSE40"), (variant.If, variant.Value)));
-        Assert.Equal(("firmwareVersion < 1.5", "warning", "Old firmware."), (sensor.Comments.Single().If, sensor.Comments.Single().Level, sensor.Comments.Single().Text));
-        Assert.True(sensor.Preferred);
-    }
-
-    [Fact]
-    public void WhenBuildingTheIndexTwice_ThenTheCompressedBytesAreIdentical()
+    public void WhenBuildingTheIndexTwice_ThenTheCompressedBytesAreIdenticalOnEveryPlatform()
     {
         // Act
         var first = DeviceIndexBuilder.Serialize(DeviceIndexBuilder.Build(_root, "test"));
@@ -89,21 +75,12 @@ public sealed class DeviceIndexBuilderTests : IDisposable
 
         // Assert
         Assert.Equal(first, second);
+        Assert.Equal((0x1F, 0x8B), (first[0], first[1]));
+        Assert.Equal(0xFF, first[9]);
     }
 
     [Fact]
-    public void WhenSerializingTheIndex_ThenTheGzipHeaderNamesNoOperatingSystem()
-    {
-        // Act
-        var bytes = DeviceIndexBuilder.Serialize(DeviceIndexBuilder.Build(_root, "test"));
-
-        // Assert
-        Assert.Equal((0x1F, 0x8B), (bytes[0], bytes[1]));
-        Assert.Equal(0xFF, bytes[9]);
-    }
-
-    [Fact]
-    public void WhenTheLibraryReadsTheSerializedIndex_ThenItGetsTheBuiltEntries()
+    public void WhenTheLibraryReadsTheSerializedIndex_ThenItGetsTheBuiltEntriesWithTheirVariantsInOrder()
     {
         // Arrange
         var bytes = DeviceIndexBuilder.Serialize(DeviceIndexBuilder.Build(_root, "test"));
