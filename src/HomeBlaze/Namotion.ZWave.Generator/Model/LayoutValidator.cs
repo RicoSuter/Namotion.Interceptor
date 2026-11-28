@@ -75,6 +75,12 @@ internal static class LayoutValidator
 
     private static string? ValidateGroup(GroupParameter group, IReadOnlyList<ParameterModel> parameters, int index, byte baseVersion)
     {
+        // An entry without bytes would repeat forever, or a count would describe nothing.
+        if (group.Parameters.Count == 0)
+        {
+            return $"Group '{group.XmlName}' has no parameters.";
+        }
+
         if (group.Count is RestSize && index != parameters.Count - 1)
         {
             return $"Group '{group.XmlName}' repeats until the end of the payload but is not the last parameter.";

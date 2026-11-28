@@ -226,6 +226,8 @@ public class ZWaveXmlReaderTests
     [InlineData("""<param key="0x00" name="Value" type="VARIANT"><variant paramoffs="1" sizemask="0x07" /></param><param key="0x01" name="Size" type="BYTE" />""", "The size of 'Value' references parameter 1, which does not precede it.")]
     [InlineData("""<param key="0x00" name="Length" type="WORD" /><param key="0x01" name="List" type="BITMASK"><bitmask key="0x00" paramoffs="0" lenmask="0xFFFF" /></param>""", "The size of 'List' has a size mask wider than a byte.")]
     [InlineData("""<param key="0x00" name="Length" type="BYTE" /><param key="0x01" name="List" type="BITMASK"><bitmask key="0x00" paramoffs="0" lenmask="0x00" /></param>""", "The size of 'List' has no mask.")]
+    [InlineData("""<param key="0x00" name="Count" type="BYTE" /><variant_group key="0x01" name="vg" paramOffs="0x00" sizemask="0xFF" />""", "Group 'vg' has no parameters.")]
+    [InlineData("""<variant_group key="0x00" name="vg" paramOffs="255" sizemask="0x00" />""", "Group 'vg' has no parameters.")]
     public void WhenALayoutCannotBeModeled_ThenTheCommandIsOpaqueWithTheReason(string parameters, string reason)
     {
         // Arrange
