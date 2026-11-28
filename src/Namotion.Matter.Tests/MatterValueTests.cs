@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 
 namespace Namotion.Matter.Tests;
@@ -196,19 +197,29 @@ public class MatterValueTests
         Assert.Throws<FormatException>(() => Parse("200").GetSByte());
     }
 
-    [Fact]
-    public void WhenReadingEpochTimes_ThenUnixTimesAreConverted()
+    [Theory]
+    [InlineData("0", "2000-01-01T00:00:00Z")]
+    [InlineData("849182400", "2026-11-28T12:00:00Z")]
+    [InlineData("-946684800", "1970-01-01T00:00:00Z")]
+    public void WhenReadingEpochSeconds_ThenTheyCountFromTheMatterEpoch(string json, string expected)
     {
-        // Arrange: matterjs-server converts the epoch types to the Unix epoch
-        var time = new DateTimeOffset(2026, 11, 28, 12, 0, 0, TimeSpan.Zero).AddTicks(10);
-
         // Act
-        var seconds = Parse(time.ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture)).GetEpochSeconds();
-        var microseconds = Parse(((time.UtcTicks - DateTimeOffset.UnixEpoch.UtcTicks) / 10).ToString(System.Globalization.CultureInfo.InvariantCulture)).GetEpochMicroseconds();
+        var time = Parse(json).GetEpochSeconds();
 
         // Assert
-        Assert.Equal(time.AddTicks(-10), seconds);
-        Assert.Equal(time, microseconds);
+        Assert.Equal(DateTimeOffset.Parse(expected, CultureInfo.InvariantCulture), time);
+    }
+
+    [Theory]
+    [InlineData("0", "2000-01-01T00:00:00Z")]
+    [InlineData("849182400000001", "2026-11-28T12:00:00.000001Z")]
+    public void WhenReadingEpochMicroseconds_ThenTheyCountFromTheMatterEpoch(string json, string expected)
+    {
+        // Act
+        var time = Parse(json).GetEpochMicroseconds();
+
+        // Assert
+        Assert.Equal(DateTimeOffset.Parse(expected, CultureInfo.InvariantCulture), time);
     }
 
     [Fact]

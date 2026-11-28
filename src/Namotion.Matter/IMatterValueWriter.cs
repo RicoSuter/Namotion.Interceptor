@@ -21,10 +21,10 @@ public interface IMatterValueWriter
     /// <summary>Writes a floating point number.</summary>
     void WriteDouble(double value);
 
-    /// <summary>Writes a point in time of the <c>epoch-s</c> type, which counts seconds.</summary>
+    /// <summary>Writes a point in time of the <c>epoch-s</c> type, which counts seconds since 2000-01-01T00:00:00Z.</summary>
     void WriteEpochSeconds(DateTimeOffset value);
 
-    /// <summary>Writes a point in time of the <c>epoch-us</c> type, which counts microseconds.</summary>
+    /// <summary>Writes a point in time of the <c>epoch-us</c> type, which counts microseconds since 2000-01-01T00:00:00Z.</summary>
     void WriteEpochMicroseconds(DateTimeOffset value);
 
     /// <summary>Writes a character string.</summary>

@@ -72,15 +72,15 @@ public class JsonMatterValueWriterTests
     }
 
     [Fact]
-    public void WhenWritingEpochTimes_ThenUnixTimesAreWritten()
+    public void WhenWritingEpochTimes_ThenTheyCountFromTheMatterEpoch()
     {
-        // Arrange: matterjs-server converts the epoch types from the Unix epoch
-        var time = new DateTimeOffset(2026, 11, 28, 12, 0, 0, TimeSpan.Zero).AddTicks(10);
+        // Arrange
         var payload = MatterPayload.Create(writer =>
         {
             writer.WriteStartList();
-            writer.WriteEpochSeconds(time);
-            writer.WriteEpochMicroseconds(time);
+            writer.WriteEpochSeconds(new DateTimeOffset(2000, 1, 1, 0, 0, 0, TimeSpan.Zero));
+            writer.WriteEpochSeconds(new DateTimeOffset(2026, 11, 28, 12, 0, 0, TimeSpan.Zero));
+            writer.WriteEpochMicroseconds(new DateTimeOffset(2026, 11, 28, 12, 0, 0, TimeSpan.Zero).AddTicks(10));
             writer.WriteEndList();
         });
 
@@ -88,6 +88,6 @@ public class JsonMatterValueWriterTests
         var json = Write(payload);
 
         // Assert
-        Assert.Equal($"[{time.ToUnixTimeSeconds()},{(time.UtcTicks - DateTimeOffset.UnixEpoch.UtcTicks) / 10}]", json);
+        Assert.Equal("[0,849182400,849182400000001]", json);
     }
 }

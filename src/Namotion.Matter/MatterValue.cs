@@ -66,24 +66,11 @@ public readonly struct MatterValue : IEquatable<MatterValue>
     /// <summary>Gets the value as a single precision floating point number.</summary>
     public float GetSingle() => _element.GetSingle();
 
-    /// <summary>Gets a point in time of the <c>epoch-s</c> type, which counts seconds.</summary>
-    public DateTimeOffset GetEpochSeconds()
-    {
-        // matterjs-server converts the epoch types to and from the Unix epoch.
-        var seconds = _element.GetInt64();
-        return seconds is >= MinUnixSeconds and <= MaxUnixSeconds
-            ? DateTimeOffset.FromUnixTimeSeconds(seconds)
-            : throw new FormatException($"{seconds} seconds is outside the supported time range.");
-    }
+    /// <summary>Gets a point in time of the <c>epoch-s</c> type, which counts seconds since 2000-01-01T00:00:00Z.</summary>
+    public DateTimeOffset GetEpochSeconds() => MatterTime.FromEpochSeconds(_element.GetInt64());
 
-    /// <summary>Gets a point in time of the <c>epoch-us</c> type, which counts microseconds.</summary>
-    public DateTimeOffset GetEpochMicroseconds()
-    {
-        var microseconds = _element.GetInt64();
-        return microseconds is >= MinUnixMicroseconds and <= MaxUnixMicroseconds
-            ? DateTimeOffset.UnixEpoch.AddTicks(microseconds * 10)
-            : throw new FormatException($"{microseconds} microseconds is outside the supported time range.");
-    }
+    /// <summary>Gets a point in time of the <c>epoch-us</c> type, which counts microseconds since 2000-01-01T00:00:00Z.</summary>
+    public DateTimeOffset GetEpochMicroseconds() => MatterTime.FromEpochMicroseconds(_element.GetInt64());
 
     /// <summary>Gets the value as a character string.</summary>
     public string GetString() => _element.GetString() ?? throw new InvalidOperationException("The value is null.");
@@ -163,12 +150,6 @@ public readonly struct MatterValue : IEquatable<MatterValue>
 
     /// <summary>Returns the value's text form for logging.</summary>
     public override string ToString() => _element.ValueKind == JsonValueKind.Undefined ? "null" : _element.GetRawText();
-
-    // The Unix times DateTimeOffset can represent, from 0001-01-01 to 9999-12-31.
-    private const long MinUnixSeconds = -62_135_596_800;
-    private const long MaxUnixSeconds = 253_402_300_799;
-    private const long MinUnixMicroseconds = MinUnixSeconds * 1_000_000;
-    private const long MaxUnixMicroseconds = MaxUnixSeconds * 1_000_000 + 999_999;
 
     /// <summary>Enumerates the items of a list value without allocating.</summary>
     public struct ListEnumerator

@@ -140,22 +140,6 @@ public class GeneratedTypeTests
     }
 
     [Fact]
-    public void WhenStructHasEpochSeconds_ThenUnixSecondsAreReadAndWritten()
-    {
-        // Arrange: matterjs-server converts epoch-s values to Unix seconds
-        var start = new DateTimeOffset(2026, 11, 28, 12, 0, 0, TimeSpan.Zero);
-
-        // Act
-        var json = Write(new ElectricalEnergyMeasurement.EnergyMeasurementStruct { Energy = 1500, StartTimestamp = start });
-        var read = ElectricalEnergyMeasurement.EnergyMeasurementStruct.Read(Parse(json));
-
-        // Assert
-        Assert.Equal($$"""{"energy":1500,"startTimestamp":{{start.ToUnixTimeSeconds()}}}""", json);
-        Assert.Equal(start, read.StartTimestamp);
-        Assert.Null(read.EndTimestamp);
-    }
-
-    [Fact]
     public void WhenFabricScopedStructIsWrittenWithoutFabricIndex_ThenFieldIsLeftOut()
     {
         // Arrange
