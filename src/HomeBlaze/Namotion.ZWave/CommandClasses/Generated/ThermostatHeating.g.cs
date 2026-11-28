@@ -222,12 +222,12 @@ public sealed partial record ThermostatHeatingSetpointSet : IZWaveCommand<Thermo
     public required byte SetpointNr { get; init; }
 
     /// <summary>
-    /// Scale (Properties1).
+    /// Scale.
     /// </summary>
     public required byte Scale { get; init; }
 
     /// <summary>
-    /// Precision (Properties1).
+    /// Precision.
     /// </summary>
     public required byte Precision { get; init; }
 
@@ -353,12 +353,12 @@ public sealed partial record ThermostatHeatingSetpointReport : IZWaveCommand<The
     public required byte SetpointNr { get; init; }
 
     /// <summary>
-    /// Scale (Properties1).
+    /// Scale.
     /// </summary>
     public required byte Scale { get; init; }
 
     /// <summary>
-    /// Precision (Properties1).
+    /// Precision.
     /// </summary>
     public required byte Precision { get; init; }
 

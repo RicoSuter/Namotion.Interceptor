@@ -51,7 +51,7 @@ public sealed partial record HumidityControlModeSet : IZWaveCommand<HumidityCont
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Mode (Properties1).
+    /// Mode.
     /// </summary>
     public required HumidityControlModeMode Mode { get; init; }
 
@@ -127,7 +127,7 @@ public sealed partial record HumidityControlModeReport : IZWaveCommand<HumidityC
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Mode (Properties1).
+    /// Mode.
     /// </summary>
     public required HumidityControlModeMode Mode { get; init; }
 

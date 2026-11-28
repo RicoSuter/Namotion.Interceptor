@@ -43,12 +43,12 @@ public sealed partial record ZensorNetBindRequest : IZWaveCommand<ZensorNetBindR
     public required byte DestinationZensorId { get; init; }
 
     /// <summary>
-    /// Bind (Properties1).
+    /// Bind.
     /// </summary>
     public required bool Bind { get; init; }
 
     /// <summary>
-    /// Unbind (Properties1).
+    /// Unbind.
     /// </summary>
     public required bool Unbind { get; init; }
 
@@ -130,12 +130,12 @@ public sealed partial record ZensorNetBindAccept : IZWaveCommand<ZensorNetBindAc
     public required ushort DestinationZensorNetId { get; init; }
 
     /// <summary>
-    /// Accept (Properties1).
+    /// Accept.
     /// </summary>
     public required bool Accept { get; init; }
 
     /// <summary>
-    /// Broadcast ID (Properties1).
+    /// Broadcast ID.
     /// </summary>
     public required byte BroadcastId { get; init; }
 

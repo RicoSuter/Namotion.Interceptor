@@ -224,17 +224,17 @@ public sealed partial record SwitchMultilevelStartLevelChange : IZWaveCommand<Sw
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Inc Dec (Properties1). Available from version 3.
+    /// Inc Dec. Available from version 3.
     /// </summary>
     public required SwitchMultilevelIncDec IncDec { get; init; }
 
     /// <summary>
-    /// Ignore Start Level (Properties1).
+    /// Ignore Start Level.
     /// </summary>
     public required bool IgnoreStartLevel { get; init; }
 
     /// <summary>
-    /// Up Down (Properties1). At most 1 before version 3.
+    /// Up Down. At most 1 before version 3.
     /// </summary>
     public required SwitchMultilevelUpDown UpDown { get; init; }
 
@@ -379,12 +379,12 @@ public sealed partial record SwitchMultilevelSupportedReport : IZWaveCommand<Swi
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Primary Switch Type (Properties1).
+    /// Primary Switch Type.
     /// </summary>
     public required byte PrimarySwitchType { get; init; }
 
     /// <summary>
-    /// Secondary Switch Type (Properties2).
+    /// Secondary Switch Type.
     /// </summary>
     public required byte SecondarySwitchType { get; init; }
 

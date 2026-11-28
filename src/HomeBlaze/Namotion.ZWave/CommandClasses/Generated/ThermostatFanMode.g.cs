@@ -99,12 +99,12 @@ public sealed partial record ThermostatFanModeSet : IZWaveCommand<ThermostatFanM
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Fan Mode (Properties1).
+    /// Fan Mode.
     /// </summary>
     public required ThermostatFanModeFanMode FanMode { get; init; }
 
     /// <summary>
-    /// Off (Properties1). Available from version 2.
+    /// Off. Available from version 2.
     /// </summary>
     public required bool Off { get; init; }
 
@@ -181,12 +181,12 @@ public sealed partial record ThermostatFanModeReport : IZWaveCommand<ThermostatF
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Fan Mode (Properties1).
+    /// Fan Mode.
     /// </summary>
     public required ThermostatFanModeFanMode FanMode { get; init; }
 
     /// <summary>
-    /// Off (Properties1). Available from version 3.
+    /// Off. Available from version 3.
     /// </summary>
     public required bool Off { get; init; }
 

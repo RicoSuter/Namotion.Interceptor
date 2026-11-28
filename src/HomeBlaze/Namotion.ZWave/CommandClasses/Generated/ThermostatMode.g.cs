@@ -119,7 +119,7 @@ public sealed partial record ThermostatModeSet : IZWaveCommand<ThermostatModeSet
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Mode (Level).
+    /// Mode.
     /// </summary>
     public required ThermostatModeMode Mode { get; init; }
 
@@ -224,7 +224,7 @@ public sealed partial record ThermostatModeReport : IZWaveCommand<ThermostatMode
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Mode (Level).
+    /// Mode.
     /// </summary>
     public required ThermostatModeMode Mode { get; init; }
 

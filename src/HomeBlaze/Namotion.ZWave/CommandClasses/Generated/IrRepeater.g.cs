@@ -122,32 +122,32 @@ public sealed partial record IrRepeaterCapabilitiesReport : IZWaveCommand<IrRepe
     public required byte NumberOfIrCodeIdentifiersForLearning { get; init; }
 
     /// <summary>
-    /// Duty Cycle bitmask (Properties1).
+    /// Duty Cycle bitmask.
     /// </summary>
     public required byte DutyCycleBitmask { get; init; }
 
     /// <summary>
-    /// BES (Properties1).
+    /// BES.
     /// </summary>
     public required bool Bes { get; init; }
 
     /// <summary>
-    /// PES (Properties1).
+    /// PES.
     /// </summary>
     public required bool Pes { get; init; }
 
     /// <summary>
-    /// RLC (Properties1).
+    /// RLC.
     /// </summary>
     public required bool Rlc { get; init; }
 
     /// <summary>
-    /// LCR (Properties1).
+    /// LCR.
     /// </summary>
     public required bool Lcr { get; init; }
 
     /// <summary>
-    /// IRR (Properties1).
+    /// IRR.
     /// </summary>
     public required bool Irr { get; init; }
 
@@ -172,12 +172,12 @@ public sealed partial record IrRepeaterCapabilitiesReport : IZWaveCommand<IrRepe
     public required byte MinimumPulseTimeUnit { get; init; }
 
     /// <summary>
-    /// Maximum Pulse time unit (MSB) (Properties2).
+    /// Maximum Pulse time unit (MSB).
     /// </summary>
     public required byte Properties2MaximumPulseTimeUnit { get; init; }
 
     /// <summary>
-    /// Minimum Pulse time unit (LSB) (Properties2).
+    /// Minimum Pulse time unit (LSB).
     /// </summary>
     public required byte Properties2MinimumPulseTimeUnit { get; init; }
 
@@ -263,7 +263,7 @@ public sealed partial record IrRepeaterIrCodeLearningStart : IZWaveCommand<IrRep
     public required byte Timeout { get; init; }
 
     /// <summary>
-    /// Pulse time unit (MSB) (Properties1).
+    /// Pulse time unit (MSB).
     /// </summary>
     public required byte Properties1PulseTimeUnit { get; init; }
 
@@ -547,7 +547,7 @@ public sealed partial record IrRepeaterLearntIrCodeReadbackGet : IZWaveCommand<I
     public required byte IrCodeIdentifier { get; init; }
 
     /// <summary>
-    /// Report Number (MSB) (Properties1).
+    /// Report Number (MSB).
     /// </summary>
     public required byte Properties1ReportNumber { get; init; }
 
@@ -612,12 +612,12 @@ public sealed partial record IrRepeaterLearntIrCodeReadbackReport : IZWaveComman
     public required byte SubCarrier { get; init; }
 
     /// <summary>
-    /// Pulse time unit (MSB) (Properties1).
+    /// Pulse time unit (MSB).
     /// </summary>
     public required byte Properties1PulseTimeUnit { get; init; }
 
     /// <summary>
-    /// Duty Cycle (Properties1).
+    /// Duty Cycle.
     /// </summary>
     public required IrRepeaterDutyCycle DutyCycle { get; init; }
 
@@ -627,12 +627,12 @@ public sealed partial record IrRepeaterLearntIrCodeReadbackReport : IZWaveComman
     public required byte PulseTimeUnit { get; init; }
 
     /// <summary>
-    /// Report Number (MSB) (Properties2).
+    /// Report Number (MSB).
     /// </summary>
     public required byte Properties2ReportNumber { get; init; }
 
     /// <summary>
-    /// Last (Properties2).
+    /// Last.
     /// </summary>
     public required bool Last { get; init; }
 
@@ -728,7 +728,7 @@ public sealed partial record IrRepeaterLearntIrCodeReadbackReportEntry
 {
 
     /// <summary>
-    /// Data block type (Properties3).
+    /// Data block type.
     /// </summary>
     public required IrRepeaterDataBlockType DataBlockType { get; init; }
 
@@ -1005,12 +1005,12 @@ public sealed partial record IrRepeaterRepeat : IZWaveCommand<IrRepeaterRepeat>
     public required byte SubCarrier { get; init; }
 
     /// <summary>
-    /// Pulse time unit (MSB) (Properties1).
+    /// Pulse time unit (MSB).
     /// </summary>
     public required byte Properties1PulseTimeUnit { get; init; }
 
     /// <summary>
-    /// Duty Cycle (Properties1).
+    /// Duty Cycle.
     /// </summary>
     public required IrRepeaterDutyCycle DutyCycle { get; init; }
 
@@ -1020,12 +1020,12 @@ public sealed partial record IrRepeaterRepeat : IZWaveCommand<IrRepeaterRepeat>
     public required byte PulseTimeUnit { get; init; }
 
     /// <summary>
-    /// Report number (MSB) (Properties2).
+    /// Report number (MSB).
     /// </summary>
     public required byte Properties2ReportNumber { get; init; }
 
     /// <summary>
-    /// Last (Properties2).
+    /// Last.
     /// </summary>
     public required bool Last { get; init; }
 
@@ -1121,7 +1121,7 @@ public sealed partial record IrRepeaterRepeatEntry
 {
 
     /// <summary>
-    /// Data block type (Properties3).
+    /// Data block type.
     /// </summary>
     public required IrRepeaterDataBlockType DataBlockType { get; init; }
 

@@ -28,12 +28,12 @@ public sealed partial record SensorConfigurationSensorTriggerLevelSet : IZWaveCo
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Current (Properties1).
+    /// Current.
     /// </summary>
     public required bool Current { get; init; }
 
     /// <summary>
-    /// Default (Properties1).
+    /// Default.
     /// </summary>
     public required bool Default { get; init; }
 
@@ -43,12 +43,12 @@ public sealed partial record SensorConfigurationSensorTriggerLevelSet : IZWaveCo
     public required byte SensorType { get; init; }
 
     /// <summary>
-    /// Scale (Properties2).
+    /// Scale.
     /// </summary>
     public required byte Scale { get; init; }
 
     /// <summary>
-    /// Precision (Properties2).
+    /// Precision.
     /// </summary>
     public required byte Precision { get; init; }
 
@@ -170,12 +170,12 @@ public sealed partial record SensorConfigurationSensorTriggerLevelReport : IZWav
     public required byte SensorType { get; init; }
 
     /// <summary>
-    /// Scale (Properties1).
+    /// Scale.
     /// </summary>
     public required byte Scale { get; init; }
 
     /// <summary>
-    /// Precision (Properties1).
+    /// Precision.
     /// </summary>
     public required byte Precision { get; init; }
 

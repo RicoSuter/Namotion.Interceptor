@@ -95,7 +95,7 @@ public sealed partial record DcpMonitorDcpListReport : IZWaveCommand<DcpMonitorD
     public required byte DcpId { get; init; }
 
     /// <summary>
-    /// Number of DC (Properties1).
+    /// Number of DC.
     /// </summary>
     public required byte NumberOfDc { get; init; }
 

@@ -129,22 +129,22 @@ public sealed partial record NetworkManagementPrimaryControllerChangeStatus : IZ
     public required byte NodeInfoLength { get; init; }
 
     /// <summary>
-    /// Z-Wave Protocol Specific Part 1 (Properties1).
+    /// Z-Wave Protocol Specific Part 1.
     /// </summary>
     public required byte ZWaveProtocolSpecificPart1 { get; init; }
 
     /// <summary>
-    /// Listening (Properties1).
+    /// Listening.
     /// </summary>
     public required bool Listening { get; init; }
 
     /// <summary>
-    /// Z-Wave Protocol Specific Part 2 (Properties2).
+    /// Z-Wave Protocol Specific Part 2.
     /// </summary>
     public required byte ZWaveProtocolSpecificPart2 { get; init; }
 
     /// <summary>
-    /// Opt (Properties2).
+    /// Opt.
     /// </summary>
     public required bool Opt { get; init; }
 

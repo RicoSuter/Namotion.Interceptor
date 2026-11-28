@@ -78,7 +78,7 @@ public sealed partial record HrvControlModeSet : IZWaveCommand<HrvControlModeSet
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Mode (Properties1).
+    /// Mode.
     /// </summary>
     public required HrvControlMode Mode { get; init; }
 
@@ -154,7 +154,7 @@ public sealed partial record HrvControlModeReport : IZWaveCommand<HrvControlMode
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Mode (Properties1).
+    /// Mode.
     /// </summary>
     public required HrvControlMode Mode { get; init; }
 
@@ -470,7 +470,7 @@ public sealed partial record HrvControlModeSupportedReport : IZWaveCommand<HrvCo
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Manual Control Supported (Properties1).
+    /// Manual Control Supported.
     /// </summary>
     public required HrvControlManualControlSupported ManualControlSupported { get; init; }
 

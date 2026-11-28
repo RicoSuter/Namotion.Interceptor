@@ -88,7 +88,7 @@ public sealed partial record ConfigurationSet : IZWaveCommand<ConfigurationSet>
     public required byte ParameterNumber { get; init; }
 
     /// <summary>
-    /// Default (Level).
+    /// Default.
     /// </summary>
     public required bool Default { get; init; }
 
@@ -732,17 +732,17 @@ public sealed partial record ConfigurationPropertiesReport : IZWaveCommand<Confi
     public required ushort ParameterNumber { get; init; }
 
     /// <summary>
-    /// Format (Properties1).
+    /// Format.
     /// </summary>
     public required ConfigurationFormat Format { get; init; }
 
     /// <summary>
-    /// Readonly (Properties1). Available from version 4.
+    /// Readonly. Available from version 4.
     /// </summary>
     public required bool Readonly { get; init; }
 
     /// <summary>
-    /// Altering capabilities (Properties1). Available from version 4.
+    /// Altering capabilities. Available from version 4.
     /// </summary>
     public required bool AlteringCapabilities { get; init; }
 
@@ -767,12 +767,12 @@ public sealed partial record ConfigurationPropertiesReport : IZWaveCommand<Confi
     public required ushort NextParameterNumber { get; init; }
 
     /// <summary>
-    /// Advanced (Properties2). Available from version 4.
+    /// Advanced. Available from version 4.
     /// </summary>
     public bool? Advanced { get; init; }
 
     /// <summary>
-    /// No Bulk support (Properties2). Available from version 4.
+    /// No Bulk support. Available from version 4.
     /// </summary>
     public bool? NoBulkSupport { get; init; }
 

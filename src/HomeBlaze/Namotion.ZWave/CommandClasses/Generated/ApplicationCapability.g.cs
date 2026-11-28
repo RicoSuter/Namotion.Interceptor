@@ -28,7 +28,7 @@ public sealed partial record ApplicationCapabilityCommandCommandClassNotSupporte
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Dynamic (Properties1).
+    /// Dynamic.
     /// </summary>
     public required bool Dynamic { get; init; }
 

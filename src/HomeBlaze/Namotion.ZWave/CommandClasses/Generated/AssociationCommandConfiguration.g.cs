@@ -60,17 +60,17 @@ public sealed partial record AssociationCommandConfigurationCommandRecordsSuppor
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Conf. Cmd (Properties1).
+    /// Conf. Cmd.
     /// </summary>
     public required bool ConfCmd { get; init; }
 
     /// <summary>
-    /// V/C (Properties1).
+    /// V/C.
     /// </summary>
     public required bool VC { get; init; }
 
     /// <summary>
-    /// Max command length (Properties1).
+    /// Max command length.
     /// </summary>
     public required byte MaxCommandLength { get; init; }
 
@@ -303,12 +303,12 @@ public sealed partial record AssociationCommandConfigurationCommandConfiguration
     public required byte NodeId { get; init; }
 
     /// <summary>
-    /// Reports to follow (Properties1).
+    /// Reports to follow.
     /// </summary>
     public required byte ReportsToFollow { get; init; }
 
     /// <summary>
-    /// First (Properties1).
+    /// First.
     /// </summary>
     public required bool First { get; init; }
 

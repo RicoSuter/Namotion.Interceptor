@@ -252,12 +252,12 @@ public sealed partial record DoorLockOperationReport : IZWaveCommand<DoorLockOpe
     public required DoorLockCurrentDoorLockMode CurrentDoorLockMode { get; init; }
 
     /// <summary>
-    /// Inside Door Handles Mode (Properties1).
+    /// Inside Door Handles Mode.
     /// </summary>
     public required byte InsideDoorHandlesMode { get; init; }
 
     /// <summary>
-    /// Outside Door Handles Mode (Properties1).
+    /// Outside Door Handles Mode.
     /// </summary>
     public required byte OutsideDoorHandlesMode { get; init; }
 
@@ -360,12 +360,12 @@ public sealed partial record DoorLockConfigurationSet : IZWaveCommand<DoorLockCo
     public required DoorLockOperationType OperationType { get; init; }
 
     /// <summary>
-    /// Inside Door Handles Enabled (Properties1).
+    /// Inside Door Handles Enabled.
     /// </summary>
     public required byte InsideDoorHandlesEnabled { get; init; }
 
     /// <summary>
-    /// Outside Door Handles Enabled (Properties1).
+    /// Outside Door Handles Enabled.
     /// </summary>
     public required byte OutsideDoorHandlesEnabled { get; init; }
 
@@ -390,12 +390,12 @@ public sealed partial record DoorLockConfigurationSet : IZWaveCommand<DoorLockCo
     public ushort? HoldAndReleaseTime { get; init; }
 
     /// <summary>
-    /// TA (Properties2). Available from version 4.
+    /// TA. Available from version 4.
     /// </summary>
     public bool? Ta { get; init; }
 
     /// <summary>
-    /// BTB (Properties2). Available from version 4.
+    /// BTB. Available from version 4.
     /// </summary>
     public bool? Btb { get; init; }
 
@@ -514,12 +514,12 @@ public sealed partial record DoorLockConfigurationReport : IZWaveCommand<DoorLoc
     public required DoorLockOperationType OperationType { get; init; }
 
     /// <summary>
-    /// Inside Door Handles Enabled (Properties1).
+    /// Inside Door Handles Enabled.
     /// </summary>
     public required byte InsideDoorHandlesEnabled { get; init; }
 
     /// <summary>
-    /// Outside Door Handles Enabled (Properties1).
+    /// Outside Door Handles Enabled.
     /// </summary>
     public required byte OutsideDoorHandlesEnabled { get; init; }
 
@@ -544,12 +544,12 @@ public sealed partial record DoorLockConfigurationReport : IZWaveCommand<DoorLoc
     public ushort? HoldAndReleaseTime { get; init; }
 
     /// <summary>
-    /// TA (Properties2). Available from version 4.
+    /// TA. Available from version 4.
     /// </summary>
     public bool? Ta { get; init; }
 
     /// <summary>
-    /// BTB (Properties2). Available from version 4.
+    /// BTB. Available from version 4.
     /// </summary>
     public bool? Btb { get; init; }
 
@@ -673,12 +673,12 @@ public sealed partial record DoorLockCapabilitiesReport : IZWaveCommand<DoorLock
     public required ReadOnlyMemory<byte> SupportedDoorLockMode { get; init; }
 
     /// <summary>
-    /// Supported Inside Handle Modes Bitmask (Properties2).
+    /// Supported Inside Handle Modes Bitmask.
     /// </summary>
     public required byte SupportedInsideHandleModesBitmask { get; init; }
 
     /// <summary>
-    /// Supported Outside Handle Modes Bitmask (Properties2).
+    /// Supported Outside Handle Modes Bitmask.
     /// </summary>
     public required byte SupportedOutsideHandleModesBitmask { get; init; }
 
@@ -688,22 +688,22 @@ public sealed partial record DoorLockCapabilitiesReport : IZWaveCommand<DoorLock
     public required byte SupportedDoorComponents { get; init; }
 
     /// <summary>
-    /// BTBS (Properties3).
+    /// BTBS.
     /// </summary>
     public required bool Btbs { get; init; }
 
     /// <summary>
-    /// TAS (Properties3).
+    /// TAS.
     /// </summary>
     public required bool Tas { get; init; }
 
     /// <summary>
-    /// HRS (Properties3).
+    /// HRS.
     /// </summary>
     public required bool Hrs { get; init; }
 
     /// <summary>
-    /// ARS (Properties3).
+    /// ARS.
     /// </summary>
     public required bool Ars { get; init; }
 

@@ -129,7 +129,7 @@ public sealed partial record MailboxConfigurationSet : IZWaveCommand<MailboxConf
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Mode (Properties1).
+    /// Mode.
     /// </summary>
     public required MailboxMode Mode { get; init; }
 
@@ -208,12 +208,12 @@ public sealed partial record MailboxConfigurationReport : IZWaveCommand<MailboxC
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Mode (Properties1).
+    /// Mode.
     /// </summary>
     public required MailboxMode Mode { get; init; }
 
     /// <summary>
-    /// Supported Modes (Properties1).
+    /// Supported Modes.
     /// </summary>
     public required MailboxSupportedModes SupportedModes { get; init; }
 
@@ -310,12 +310,12 @@ public sealed partial record MailboxQueue : IZWaveCommand<MailboxQueue>
     public required byte SequenceNumber { get; init; }
 
     /// <summary>
-    /// Operation (Properties1).
+    /// Operation.
     /// </summary>
     public required MailboxOperation Operation { get; init; }
 
     /// <summary>
-    /// Last (Properties1).
+    /// Last.
     /// </summary>
     public required bool Last { get; init; }
 

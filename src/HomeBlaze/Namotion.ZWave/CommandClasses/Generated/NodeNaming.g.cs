@@ -28,7 +28,7 @@ public sealed partial record NodeNamingNodeNameSet : IZWaveCommand<NodeNamingNod
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Char. Presentation (Level).
+    /// Char. Presentation.
     /// </summary>
     public required byte CharPresentation { get; init; }
 
@@ -129,7 +129,7 @@ public sealed partial record NodeNamingNodeNameReport : IZWaveCommand<NodeNaming
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Char. Presentation (Level).
+    /// Char. Presentation.
     /// </summary>
     public required byte CharPresentation { get; init; }
 
@@ -198,7 +198,7 @@ public sealed partial record NodeNamingNodeLocationSet : IZWaveCommand<NodeNamin
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Char. Presentation (Level).
+    /// Char. Presentation.
     /// </summary>
     public required byte CharPresentation { get; init; }
 
@@ -299,7 +299,7 @@ public sealed partial record NodeNamingNodeLocationReport : IZWaveCommand<NodeNa
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Char. Presentation (Level).
+    /// Char. Presentation.
     /// </summary>
     public required byte CharPresentation { get; init; }
 

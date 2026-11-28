@@ -55,12 +55,12 @@ public sealed partial record SupervisionGet : IZWaveCommand<SupervisionGet>
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Session ID (Properties1).
+    /// Session ID.
     /// </summary>
     public required byte SessionId { get; init; }
 
     /// <summary>
-    /// Status Updates (Properties1).
+    /// Status Updates.
     /// </summary>
     public required bool StatusUpdates { get; init; }
 
@@ -134,17 +134,17 @@ public sealed partial record SupervisionReport : IZWaveCommand<SupervisionReport
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Session ID (Properties1).
+    /// Session ID.
     /// </summary>
     public required byte SessionId { get; init; }
 
     /// <summary>
-    /// Wake Up Request (Properties1). Available from version 2.
+    /// Wake Up Request. Available from version 2.
     /// </summary>
     public required bool WakeUpRequest { get; init; }
 
     /// <summary>
-    /// More Status Updates (Properties1).
+    /// More Status Updates.
     /// </summary>
     public required bool MoreStatusUpdates { get; init; }
 

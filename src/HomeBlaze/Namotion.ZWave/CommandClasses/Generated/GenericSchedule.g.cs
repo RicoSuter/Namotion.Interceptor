@@ -65,7 +65,7 @@ public sealed partial record GenericScheduleCapabilitiesReport : IZWaveCommand<G
     public required ushort NumberOfSupportedScheduleIDs { get; init; }
 
     /// <summary>
-    /// Number of supported Time Range IDs 1 (Properties1).
+    /// Number of supported Time Range IDs 1.
     /// </summary>
     public required byte NumberOfSupportedTimeRangeIDs1 { get; init; }
 
@@ -80,17 +80,17 @@ public sealed partial record GenericScheduleCapabilitiesReport : IZWaveCommand<G
     public required byte NumberOfSupportedTimeRangesPerSchedule { get; init; }
 
     /// <summary>
-    /// Hour &amp; Minute (Properties2).
+    /// Hour &amp; Minute.
     /// </summary>
     public required bool HourMinute { get; init; }
 
     /// <summary>
-    /// Date (Properties2).
+    /// Date.
     /// </summary>
     public required bool Date { get; init; }
 
     /// <summary>
-    /// Weekdays (Properties2).
+    /// Weekdays.
     /// </summary>
     public required bool Weekdays { get; init; }
 
@@ -148,7 +148,7 @@ public sealed partial record GenericScheduleTimeRangeSet : IZWaveCommand<Generic
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Time Range ID 1 (Properties1).
+    /// Time Range ID 1.
     /// </summary>
     public required byte TimeRangeId1 { get; init; }
 
@@ -158,22 +158,22 @@ public sealed partial record GenericScheduleTimeRangeSet : IZWaveCommand<Generic
     public required byte TimeRangeId2 { get; init; }
 
     /// <summary>
-    /// Weekday bitmask (Properties2).
+    /// Weekday bitmask.
     /// </summary>
     public required byte WeekdayBitmask { get; init; }
 
     /// <summary>
-    /// In use 1 (Properties2).
+    /// In use 1.
     /// </summary>
     public required bool InUse1 { get; init; }
 
     /// <summary>
-    /// Start Year 1 (Properties3).
+    /// Start Year 1.
     /// </summary>
     public required byte StartYear1 { get; init; }
 
     /// <summary>
-    /// In use 2 (Properties3).
+    /// In use 2.
     /// </summary>
     public required bool InUse2 { get; init; }
 
@@ -183,12 +183,12 @@ public sealed partial record GenericScheduleTimeRangeSet : IZWaveCommand<Generic
     public required byte StartYear2 { get; init; }
 
     /// <summary>
-    /// Stop Year 1 (Properties4).
+    /// Stop Year 1.
     /// </summary>
     public required byte StopYear1 { get; init; }
 
     /// <summary>
-    /// In use 3 (Properties4).
+    /// In use 3.
     /// </summary>
     public required bool InUse3 { get; init; }
 
@@ -198,122 +198,122 @@ public sealed partial record GenericScheduleTimeRangeSet : IZWaveCommand<Generic
     public required byte StopYear2 { get; init; }
 
     /// <summary>
-    /// Start Month (Properties5).
+    /// Start Month.
     /// </summary>
     public required byte StartMonth { get; init; }
 
     /// <summary>
-    /// In Use 4 (Properties5).
+    /// In Use 4.
     /// </summary>
     public required bool InUse4 { get; init; }
 
     /// <summary>
-    /// Stop Month (Properties6).
+    /// Stop Month.
     /// </summary>
     public required byte StopMonth { get; init; }
 
     /// <summary>
-    /// In Use 5 (Properties6).
+    /// In Use 5.
     /// </summary>
     public required bool InUse5 { get; init; }
 
     /// <summary>
-    /// Start Day (Properties7).
+    /// Start Day.
     /// </summary>
     public required byte StartDay { get; init; }
 
     /// <summary>
-    /// In Use 6 (Properties7).
+    /// In Use 6.
     /// </summary>
     public required bool InUse6 { get; init; }
 
     /// <summary>
-    /// Stop Day (Properties8).
+    /// Stop Day.
     /// </summary>
     public required byte StopDay { get; init; }
 
     /// <summary>
-    /// In Use 7 (Properties8).
+    /// In Use 7.
     /// </summary>
     public required bool InUse7 { get; init; }
 
     /// <summary>
-    /// Start Hour (Properties9).
+    /// Start Hour.
     /// </summary>
     public required byte StartHour { get; init; }
 
     /// <summary>
-    /// In Use 8 (Properties9).
+    /// In Use 8.
     /// </summary>
     public required bool InUse8 { get; init; }
 
     /// <summary>
-    /// Stop Hour (Properties10).
+    /// Stop Hour.
     /// </summary>
     public required byte StopHour { get; init; }
 
     /// <summary>
-    /// In Use 9 (Properties10).
+    /// In Use 9.
     /// </summary>
     public required bool InUse9 { get; init; }
 
     /// <summary>
-    /// Start Minute (Properties11).
+    /// Start Minute.
     /// </summary>
     public required byte StartMinute { get; init; }
 
     /// <summary>
-    /// In use 10 (Properties11).
+    /// In use 10.
     /// </summary>
     public required bool InUse10 { get; init; }
 
     /// <summary>
-    /// Stop Minute (Properties12).
+    /// Stop Minute.
     /// </summary>
     public required byte StopMinute { get; init; }
 
     /// <summary>
-    /// In use 11 (Properties12).
+    /// In use 11.
     /// </summary>
     public required bool InUse11 { get; init; }
 
     /// <summary>
-    /// Daily Start Hour (Properties13).
+    /// Daily Start Hour.
     /// </summary>
     public required byte DailyStartHour { get; init; }
 
     /// <summary>
-    /// In use 12 (Properties13).
+    /// In use 12.
     /// </summary>
     public required bool InUse12 { get; init; }
 
     /// <summary>
-    /// Daily Stop Hour (Properties14).
+    /// Daily Stop Hour.
     /// </summary>
     public required byte DailyStopHour { get; init; }
 
     /// <summary>
-    /// In use 13 (Properties14).
+    /// In use 13.
     /// </summary>
     public required bool InUse13 { get; init; }
 
     /// <summary>
-    /// Daily Start Minute (Properties15).
+    /// Daily Start Minute.
     /// </summary>
     public required byte DailyStartMinute { get; init; }
 
     /// <summary>
-    /// In use 14 (Properties15).
+    /// In use 14.
     /// </summary>
     public required bool InUse14 { get; init; }
 
     /// <summary>
-    /// Daily Stop Minute (Properties16).
+    /// Daily Stop Minute.
     /// </summary>
     public required byte DailyStopMinute { get; init; }
 
     /// <summary>
-    /// In use 15 (Properties16).
+    /// In use 15.
     /// </summary>
     public required bool InUse15 { get; init; }
 
@@ -426,7 +426,7 @@ public sealed partial record GenericScheduleTimeRangeGet : IZWaveCommand<Generic
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Time Range ID 1 (Properties1).
+    /// Time Range ID 1.
     /// </summary>
     public required byte TimeRangeId1 { get; init; }
 
@@ -478,7 +478,7 @@ public sealed partial record GenericScheduleTimeRangeReport : IZWaveCommand<Gene
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Time Range ID 1 (Properties1).
+    /// Time Range ID 1.
     /// </summary>
     public required byte TimeRangeId1 { get; init; }
 
@@ -488,22 +488,22 @@ public sealed partial record GenericScheduleTimeRangeReport : IZWaveCommand<Gene
     public required byte TimeRangeId2 { get; init; }
 
     /// <summary>
-    /// Weekday bitmask (Properties2).
+    /// Weekday bitmask.
     /// </summary>
     public required byte WeekdayBitmask { get; init; }
 
     /// <summary>
-    /// In use 1 (Properties2).
+    /// In use 1.
     /// </summary>
     public required bool InUse1 { get; init; }
 
     /// <summary>
-    /// Start Year 1 (Properties3).
+    /// Start Year 1.
     /// </summary>
     public required byte StartYear1 { get; init; }
 
     /// <summary>
-    /// In use 2 (Properties3).
+    /// In use 2.
     /// </summary>
     public required bool InUse2 { get; init; }
 
@@ -513,12 +513,12 @@ public sealed partial record GenericScheduleTimeRangeReport : IZWaveCommand<Gene
     public required byte StartYear2 { get; init; }
 
     /// <summary>
-    /// Stop Year 1 (Properties4).
+    /// Stop Year 1.
     /// </summary>
     public required byte StopYear1 { get; init; }
 
     /// <summary>
-    /// In use 3 (Properties4).
+    /// In use 3.
     /// </summary>
     public required bool InUse3 { get; init; }
 
@@ -528,127 +528,127 @@ public sealed partial record GenericScheduleTimeRangeReport : IZWaveCommand<Gene
     public required byte StopYear2 { get; init; }
 
     /// <summary>
-    /// Start Month (Properties5).
+    /// Start Month.
     /// </summary>
     public required byte StartMonth { get; init; }
 
     /// <summary>
-    /// In Use 4 (Properties5).
+    /// In Use 4.
     /// </summary>
     public required bool InUse4 { get; init; }
 
     /// <summary>
-    /// Stop Month (Properties6).
+    /// Stop Month.
     /// </summary>
     public required byte StopMonth { get; init; }
 
     /// <summary>
-    /// In Use 5 (Properties6).
+    /// In Use 5.
     /// </summary>
     public required bool InUse5 { get; init; }
 
     /// <summary>
-    /// Start Day (Properties7).
+    /// Start Day.
     /// </summary>
     public required byte StartDay { get; init; }
 
     /// <summary>
-    /// In Use 6 (Properties7).
+    /// In Use 6.
     /// </summary>
     public required bool InUse6 { get; init; }
 
     /// <summary>
-    /// Stop Day (Properties8).
+    /// Stop Day.
     /// </summary>
     public required byte StopDay { get; init; }
 
     /// <summary>
-    /// In Use 7 (Properties8).
+    /// In Use 7.
     /// </summary>
     public required bool InUse7 { get; init; }
 
     /// <summary>
-    /// Start Hour (Properties9).
+    /// Start Hour.
     /// </summary>
     public required byte StartHour { get; init; }
 
     /// <summary>
-    /// In Use 8 (Properties9).
+    /// In Use 8.
     /// </summary>
     public required bool InUse8 { get; init; }
 
     /// <summary>
-    /// Stop Hour (Properties10).
+    /// Stop Hour.
     /// </summary>
     public required byte StopHour { get; init; }
 
     /// <summary>
-    /// In Use 9 (Properties10).
+    /// In Use 9.
     /// </summary>
     public required bool InUse9 { get; init; }
 
     /// <summary>
-    /// Start Minute (Properties11).
+    /// Start Minute.
     /// </summary>
     public required byte StartMinute { get; init; }
 
     /// <summary>
-    /// In use 10 (Properties11).
+    /// In use 10.
     /// </summary>
     public required bool InUse10 { get; init; }
 
     /// <summary>
-    /// Stop Minute (Properties12).
+    /// Stop Minute.
     /// </summary>
     public required byte StopMinute { get; init; }
 
     /// <summary>
-    /// In use 11 (Properties12).
+    /// In use 11.
     /// </summary>
     public required bool InUse11 { get; init; }
 
     /// <summary>
-    /// Daily Start Hour (Properties13).
+    /// Daily Start Hour.
     /// </summary>
     public required byte DailyStartHour { get; init; }
 
     /// <summary>
-    /// In use 12 (Properties13).
+    /// In use 12.
     /// </summary>
     public required bool InUse12 { get; init; }
 
     /// <summary>
-    /// Daily Stop Hour (Properties14).
+    /// Daily Stop Hour.
     /// </summary>
     public required byte DailyStopHour { get; init; }
 
     /// <summary>
-    /// In use 13 (Properties14).
+    /// In use 13.
     /// </summary>
     public required bool InUse13 { get; init; }
 
     /// <summary>
-    /// Daily Start Minute (Properties15).
+    /// Daily Start Minute.
     /// </summary>
     public required byte DailyStartMinute { get; init; }
 
     /// <summary>
-    /// In use 14 (Properties15).
+    /// In use 14.
     /// </summary>
     public required bool InUse14 { get; init; }
 
     /// <summary>
-    /// Daily Stop Minute (Properties16).
+    /// Daily Stop Minute.
     /// </summary>
     public required byte DailyStopMinute { get; init; }
 
     /// <summary>
-    /// In use 15 (Properties16).
+    /// In use 15.
     /// </summary>
     public required bool InUse15 { get; init; }
 
     /// <summary>
-    /// Next Time Range ID 1 (Properties17).
+    /// Next Time Range ID 1.
     /// </summary>
     public required byte NextTimeRangeId1 { get; init; }
 
@@ -834,12 +834,12 @@ public sealed partial record GenericScheduleSetEntry
 {
 
     /// <summary>
-    /// Time Range ID 1 (Properties1).
+    /// Time Range ID 1.
     /// </summary>
     public required byte TimeRangeId1 { get; init; }
 
     /// <summary>
-    /// Include (Properties1).
+    /// Include.
     /// </summary>
     public required bool Include { get; init; }
 
@@ -1022,12 +1022,12 @@ public sealed partial record GenericScheduleReportEntry
 {
 
     /// <summary>
-    /// Time Range ID 1 (Properties1).
+    /// Time Range ID 1.
     /// </summary>
     public required byte TimeRangeId1 { get; init; }
 
     /// <summary>
-    /// Include (Properties1).
+    /// Include.
     /// </summary>
     public required bool Include { get; init; }
 

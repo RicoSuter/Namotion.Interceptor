@@ -79,17 +79,17 @@ public sealed partial record TimeReport : IZWaveCommand<TimeReport>
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Hour Local Time (Properties1).
+    /// Hour Local Time.
     /// </summary>
     public required byte HourLocalTime { get; init; }
 
     /// <summary>
-    /// Time Source (Properties1). Available from version 3.
+    /// Time Source. Available from version 3.
     /// </summary>
     public required TimeSource TimeSource { get; init; }
 
     /// <summary>
-    /// RTC failure (Properties1).
+    /// RTC failure.
     /// </summary>
     public required bool RtcFailure { get; init; }
 
@@ -243,12 +243,12 @@ public sealed partial record TimeOffsetSet : IZWaveCommand<TimeOffsetSet>
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Hour TZO (Level).
+    /// Hour TZO.
     /// </summary>
     public required byte HourTzo { get; init; }
 
     /// <summary>
-    /// Sign TZO (Level).
+    /// Sign TZO.
     /// </summary>
     public required bool SignTzo { get; init; }
 
@@ -258,12 +258,12 @@ public sealed partial record TimeOffsetSet : IZWaveCommand<TimeOffsetSet>
     public required byte MinuteTzo { get; init; }
 
     /// <summary>
-    /// Minute Offset DST (Level2).
+    /// Minute Offset DST.
     /// </summary>
     public required byte MinuteOffsetDst { get; init; }
 
     /// <summary>
-    /// Sign Offset DST (Level2).
+    /// Sign Offset DST.
     /// </summary>
     public required bool SignOffsetDst { get; init; }
 
@@ -395,12 +395,12 @@ public sealed partial record TimeOffsetReport : IZWaveCommand<TimeOffsetReport>
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Hour TZO (Level).
+    /// Hour TZO.
     /// </summary>
     public required byte HourTzo { get; init; }
 
     /// <summary>
-    /// Sign TZO (Level).
+    /// Sign TZO.
     /// </summary>
     public required bool SignTzo { get; init; }
 
@@ -410,12 +410,12 @@ public sealed partial record TimeOffsetReport : IZWaveCommand<TimeOffsetReport>
     public required byte MinuteTzo { get; init; }
 
     /// <summary>
-    /// Minute Offset DST (Level2).
+    /// Minute Offset DST.
     /// </summary>
     public required byte MinuteOffsetDst { get; init; }
 
     /// <summary>
-    /// Sign Offset DST (Level2).
+    /// Sign Offset DST.
     /// </summary>
     public required bool SignOffsetDst { get; init; }
 
@@ -575,7 +575,7 @@ public sealed partial record TimeSet : IZWaveCommand<TimeSet>
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Hour (Properties1).
+    /// Hour.
     /// </summary>
     public required byte Hour { get; init; }
 

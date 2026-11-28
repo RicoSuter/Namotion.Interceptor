@@ -275,22 +275,22 @@ public sealed partial record FirmwareUpdateMdFirmwareMdReport : IZWaveCommand<Fi
     public byte? HardwareVersion { get; init; }
 
     /// <summary>
-    /// CC (Properties1). Available from version 6.
+    /// CC. Available from version 6.
     /// </summary>
     public bool? Cc { get; init; }
 
     /// <summary>
-    /// Activation (Properties1). Available from version 7.
+    /// Activation. Available from version 7.
     /// </summary>
     public bool? Activation { get; init; }
 
     /// <summary>
-    /// Non-secure (Properties1). Available from version 8.
+    /// Non-secure. Available from version 8.
     /// </summary>
     public bool? NonSecure { get; init; }
 
     /// <summary>
-    /// Resume (Properties1). Available from version 8.
+    /// Resume. Available from version 8.
     /// </summary>
     public bool? Resume { get; init; }
 
@@ -505,17 +505,17 @@ public sealed partial record FirmwareUpdateMdRequestGet : IZWaveCommand<Firmware
     public ushort? FragmentSize { get; init; }
 
     /// <summary>
-    /// Activation (Properties1). Available from version 4.
+    /// Activation. Available from version 4.
     /// </summary>
     public bool? Activation { get; init; }
 
     /// <summary>
-    /// Non-secure (Properties1). Available from version 8.
+    /// Non-secure. Available from version 8.
     /// </summary>
     public bool? NonSecure { get; init; }
 
     /// <summary>
-    /// Resume (Properties1). Available from version 8.
+    /// Resume. Available from version 8.
     /// </summary>
     public bool? Resume { get; init; }
 
@@ -616,12 +616,12 @@ public sealed partial record FirmwareUpdateMdRequestReport : IZWaveCommand<Firmw
     public required FirmwareUpdateMdRequestReportStatus Status { get; init; }
 
     /// <summary>
-    /// Non-secure (Properties1). Available from version 8.
+    /// Non-secure. Available from version 8.
     /// </summary>
     public bool? NonSecure { get; init; }
 
     /// <summary>
-    /// Resume (Properties1). Available from version 8.
+    /// Resume. Available from version 8.
     /// </summary>
     public bool? Resume { get; init; }
 
@@ -680,7 +680,7 @@ public sealed partial record FirmwareUpdateMdGet : IZWaveCommand<FirmwareUpdateM
     public required byte NumberOfReports { get; init; }
 
     /// <summary>
-    /// Report number 1 (Properties1).
+    /// Report number 1.
     /// </summary>
     public required byte ReportNumber1 { get; init; }
 

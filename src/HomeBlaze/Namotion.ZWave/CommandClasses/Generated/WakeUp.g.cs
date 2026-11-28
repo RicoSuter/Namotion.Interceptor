@@ -280,7 +280,7 @@ public sealed partial record WakeUpIntervalCapabilitiesReport : IZWaveCommand<Wa
     public required uint WakeUpIntervalStepSeconds { get; init; }
 
     /// <summary>
-    /// Wake Up On Demand (Properties1). Available from version 3.
+    /// Wake Up On Demand. Available from version 3.
     /// </summary>
     public bool? WakeUpOnDemand { get; init; }
 

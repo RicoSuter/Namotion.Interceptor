@@ -142,7 +142,7 @@ public sealed partial record ManufacturerSpecificDeviceSpecificGet : IZWaveComma
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Device ID Type (Properties1).
+    /// Device ID Type.
     /// </summary>
     public required ManufacturerSpecificDeviceIdType DeviceIdType { get; init; }
 
@@ -186,12 +186,12 @@ public sealed partial record ManufacturerSpecificDeviceSpecificReport : IZWaveCo
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Device ID Type (Properties1).
+    /// Device ID Type.
     /// </summary>
     public required ManufacturerSpecificDeviceIdType DeviceIdType { get; init; }
 
     /// <summary>
-    /// Device ID Data Format (Properties2).
+    /// Device ID Data Format.
     /// </summary>
     public required ManufacturerSpecificDeviceIdDataFormat DeviceIdDataFormat { get; init; }
 

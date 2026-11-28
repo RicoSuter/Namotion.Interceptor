@@ -103,7 +103,7 @@ public sealed partial record AuthenticationMediaWriteAuthenticationMediaCapabili
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// DGS (Properties1).
+    /// DGS.
     /// </summary>
     public required bool Dgs { get; init; }
 
@@ -157,7 +157,7 @@ public sealed partial record AuthenticationMediaWriteStart : IZWaveCommand<Authe
     public required byte Timeout { get; init; }
 
     /// <summary>
-    /// Generate data (Properties1).
+    /// Generate data.
     /// </summary>
     public required bool GenerateData { get; init; }
 

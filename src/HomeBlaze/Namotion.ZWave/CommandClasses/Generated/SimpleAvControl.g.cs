@@ -33,7 +33,7 @@ public sealed partial record SimpleAvControlSet : IZWaveCommand<SimpleAvControlS
     public required byte SequenceNumber { get; init; }
 
     /// <summary>
-    /// Key Attributes (Properties1).
+    /// Key Attributes.
     /// </summary>
     public required byte KeyAttributes { get; init; }
 

@@ -60,17 +60,17 @@ public sealed partial record BasicTariffInfoReport : IZWaveCommand<BasicTariffIn
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Total No. Import Rates (Properties1).
+    /// Total No. Import Rates.
     /// </summary>
     public required byte TotalNoImportRates { get; init; }
 
     /// <summary>
-    /// Dual (Properties1).
+    /// Dual.
     /// </summary>
     public required bool Dual { get; init; }
 
     /// <summary>
-    /// E1 Current Rate in Use (Properties2).
+    /// E1 Current Rate in Use.
     /// </summary>
     public required byte E1CurrentRateInUse { get; init; }
 
@@ -95,7 +95,7 @@ public sealed partial record BasicTariffInfoReport : IZWaveCommand<BasicTariffIn
     public required byte E1TimeForNextRateSeconds { get; init; }
 
     /// <summary>
-    /// E2 Current Rate in Use (Properties3).
+    /// E2 Current Rate in Use.
     /// </summary>
     public required byte E2CurrentRateInUse { get; init; }
 

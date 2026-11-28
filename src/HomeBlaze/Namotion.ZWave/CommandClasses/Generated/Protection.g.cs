@@ -28,12 +28,12 @@ public sealed partial record ProtectionSet : IZWaveCommand<ProtectionSet>
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Local Protection State (Level).
+    /// Local Protection State.
     /// </summary>
     public required byte LocalProtectionState { get; init; }
 
     /// <summary>
-    /// RF Protection State (Level2). Available from version 2.
+    /// RF Protection State. Available from version 2.
     /// </summary>
     public byte? RfProtectionState { get; init; }
 
@@ -116,12 +116,12 @@ public sealed partial record ProtectionReport : IZWaveCommand<ProtectionReport>
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Local Protection State (Level).
+    /// Local Protection State.
     /// </summary>
     public required byte LocalProtectionState { get; init; }
 
     /// <summary>
-    /// RF Protection State (Level2). Available from version 2.
+    /// RF Protection State. Available from version 2.
     /// </summary>
     public byte? RfProtectionState { get; init; }
 
@@ -204,12 +204,12 @@ public sealed partial record ProtectionSupportedReport : IZWaveCommand<Protectio
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Timeout (Level).
+    /// Timeout.
     /// </summary>
     public required bool Timeout { get; init; }
 
     /// <summary>
-    /// Exclusive Control (Level).
+    /// Exclusive Control.
     /// </summary>
     public required bool ExclusiveControl { get; init; }
 

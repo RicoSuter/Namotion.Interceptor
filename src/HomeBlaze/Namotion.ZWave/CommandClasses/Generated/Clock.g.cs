@@ -63,12 +63,12 @@ public sealed partial record ClockSet : IZWaveCommand<ClockSet>
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Hour (Level).
+    /// Hour.
     /// </summary>
     public required byte Hour { get; init; }
 
     /// <summary>
-    /// Weekday (Level).
+    /// Weekday.
     /// </summary>
     public required ClockWeekday Weekday { get; init; }
 
@@ -153,12 +153,12 @@ public sealed partial record ClockReport : IZWaveCommand<ClockReport>
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Hour (Level).
+    /// Hour.
     /// </summary>
     public required byte Hour { get; init; }
 
     /// <summary>
-    /// Weekday (Level).
+    /// Weekday.
     /// </summary>
     public required ClockWeekday Weekday { get; init; }
 

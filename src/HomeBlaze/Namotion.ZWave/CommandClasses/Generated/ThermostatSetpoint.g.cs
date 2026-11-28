@@ -99,17 +99,17 @@ public sealed partial record ThermostatSetpointSet : IZWaveCommand<ThermostatSet
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Setpoint Type (Level).
+    /// Setpoint Type.
     /// </summary>
     public required ThermostatSetpointSetpointType SetpointType { get; init; }
 
     /// <summary>
-    /// Scale (Level2).
+    /// Scale.
     /// </summary>
     public required byte Scale { get; init; }
 
     /// <summary>
-    /// Precision (Level2).
+    /// Precision.
     /// </summary>
     public required byte Precision { get; init; }
 
@@ -186,7 +186,7 @@ public sealed partial record ThermostatSetpointGet : IZWaveCommand<ThermostatSet
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Setpoint Type (Level).
+    /// Setpoint Type.
     /// </summary>
     public required ThermostatSetpointSetpointType SetpointType { get; init; }
 
@@ -230,17 +230,17 @@ public sealed partial record ThermostatSetpointReport : IZWaveCommand<Thermostat
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Setpoint Type (Level).
+    /// Setpoint Type.
     /// </summary>
     public required ThermostatSetpointSetpointType SetpointType { get; init; }
 
     /// <summary>
-    /// Scale (Level2).
+    /// Scale.
     /// </summary>
     public required byte Scale { get; init; }
 
     /// <summary>
-    /// Precision (Level2).
+    /// Precision.
     /// </summary>
     public required byte Precision { get; init; }
 
@@ -408,7 +408,7 @@ public sealed partial record ThermostatSetpointCapabilitiesGet : IZWaveCommand<T
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Setpoint Type (Properties1).
+    /// Setpoint Type.
     /// </summary>
     public required ThermostatSetpointSetpointType SetpointType { get; init; }
 
@@ -452,17 +452,17 @@ public sealed partial record ThermostatSetpointCapabilitiesReport : IZWaveComman
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Setpoint Type (Properties1).
+    /// Setpoint Type.
     /// </summary>
     public required ThermostatSetpointSetpointType SetpointType { get; init; }
 
     /// <summary>
-    /// Scale1 (Properties2).
+    /// Scale1.
     /// </summary>
     public required byte Scale1 { get; init; }
 
     /// <summary>
-    /// Precision1 (Properties2).
+    /// Precision1.
     /// </summary>
     public required byte Precision1 { get; init; }
 
@@ -472,12 +472,12 @@ public sealed partial record ThermostatSetpointCapabilitiesReport : IZWaveComman
     public required ReadOnlyMemory<byte> MinValue { get; init; }
 
     /// <summary>
-    /// Scale2 (Properties3).
+    /// Scale2.
     /// </summary>
     public required byte Scale2 { get; init; }
 
     /// <summary>
-    /// Precision2 (Properties3).
+    /// Precision2.
     /// </summary>
     public required byte Precision2 { get; init; }
 

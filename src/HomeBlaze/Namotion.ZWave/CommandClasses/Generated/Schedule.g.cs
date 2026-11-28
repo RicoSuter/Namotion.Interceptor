@@ -81,17 +81,17 @@ public sealed partial record ScheduleSupportedReport : IZWaveCommand<ScheduleSup
     public required byte NumberOfSupportedScheduleId { get; init; }
 
     /// <summary>
-    /// Start Time Support (Properties1).
+    /// Start Time Support.
     /// </summary>
     public required byte StartTimeSupport { get; init; }
 
     /// <summary>
-    /// Fallback Support (Properties1).
+    /// Fallback Support.
     /// </summary>
     public required bool FallbackSupport { get; init; }
 
     /// <summary>
-    /// Support Enable/Disable (Properties1).
+    /// Support Enable/Disable.
     /// </summary>
     public required bool SupportEnableDisable { get; init; }
 
@@ -101,12 +101,12 @@ public sealed partial record ScheduleSupportedReport : IZWaveCommand<ScheduleSup
     public required ImmutableArray<ScheduleSupportedReportEntry> Entries { get; init; }
 
     /// <summary>
-    /// Supported Override Types (Properties3).
+    /// Supported Override Types.
     /// </summary>
     public required byte SupportedOverrideTypes { get; init; }
 
     /// <summary>
-    /// Override Support (Properties3).
+    /// Override Support.
     /// </summary>
     public required bool OverrideSupport { get; init; }
 
@@ -217,7 +217,7 @@ public sealed partial record ScheduleSupportedReportEntry
     public required byte SupportedCc { get; init; }
 
     /// <summary>
-    /// Supported Command (Properties2).
+    /// Supported Command.
     /// </summary>
     public required byte SupportedCommand { get; init; }
 
@@ -342,7 +342,7 @@ public sealed partial record ScheduleCommandScheduleGet : IZWaveCommand<Schedule
     public byte? ScheduleIdBlock { get; init; }
 
     /// <summary>
-    /// AID_RO_CTL (Properties1). Available from version 3.
+    /// AID_RO_CTL. Available from version 3.
     /// </summary>
     public bool? AidRoCtl { get; init; }
 

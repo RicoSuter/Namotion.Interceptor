@@ -136,12 +136,12 @@ public sealed partial record SwitchToggleMultilevelStartLevelChange : IZWaveComm
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Ignore Start Level (Level).
+    /// Ignore Start Level.
     /// </summary>
     public required bool IgnoreStartLevel { get; init; }
 
     /// <summary>
-    /// Roll Over (Level).
+    /// Roll Over.
     /// </summary>
     public required bool RollOver { get; init; }
 

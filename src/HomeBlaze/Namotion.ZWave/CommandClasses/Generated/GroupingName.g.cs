@@ -33,7 +33,7 @@ public sealed partial record GroupingNameSet : IZWaveCommand<GroupingNameSet>
     public required byte GroupingIdentifier { get; init; }
 
     /// <summary>
-    /// Char. Presentation (Properties1).
+    /// Char. Presentation.
     /// </summary>
     public required byte CharPresentation { get; init; }
 
@@ -156,7 +156,7 @@ public sealed partial record GroupingNameReport : IZWaveCommand<GroupingNameRepo
     public required byte GroupingIdentifier { get; init; }
 
     /// <summary>
-    /// Char. Presentation (Properties1).
+    /// Char. Presentation.
     /// </summary>
     public required byte CharPresentation { get; init; }
 

@@ -813,32 +813,32 @@ public sealed partial record UserCredentialUserCapabilitiesReport : IZWaveComman
     public required byte MaxLengthOfUserName { get; init; }
 
     /// <summary>
-    /// ASCII Encoding Support (Properties1).
+    /// ASCII Encoding Support.
     /// </summary>
     public required bool AsciiEncodingSupport { get; init; }
 
     /// <summary>
-    /// Extended ASCII Encoding Support (Properties1).
+    /// Extended ASCII Encoding Support.
     /// </summary>
     public required bool ExtendedAsciiEncodingSupport { get; init; }
 
     /// <summary>
-    /// UTF-16 Encoding Support (Properties1).
+    /// UTF-16 Encoding Support.
     /// </summary>
     public required bool Utf16EncodingSupport { get; init; }
 
     /// <summary>
-    /// User Checksum Support (Properties1).
+    /// User Checksum Support.
     /// </summary>
     public required bool UserChecksumSupport { get; init; }
 
     /// <summary>
-    /// All Users Checksum Support (Properties1).
+    /// All Users Checksum Support.
     /// </summary>
     public required bool AllUsersChecksumSupport { get; init; }
 
     /// <summary>
-    /// User Schedule Support (Properties1).
+    /// User Schedule Support.
     /// </summary>
     public required bool UserScheduleSupport { get; init; }
 
@@ -971,17 +971,17 @@ public sealed partial record UserCredentialCredentialCapabilitiesReport : IZWave
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Admin Code Deactivation Support (Properties1).
+    /// Admin Code Deactivation Support.
     /// </summary>
     public required bool AdminCodeDeactivationSupport { get; init; }
 
     /// <summary>
-    /// Admin Code Support (Properties1).
+    /// Admin Code Support.
     /// </summary>
     public required bool AdminCodeSupport { get; init; }
 
     /// <summary>
-    /// Credential Checksum Support (Properties1).
+    /// Credential Checksum Support.
     /// </summary>
     public required bool CredentialChecksumSupport { get; init; }
 
@@ -1203,7 +1203,7 @@ public sealed partial record UserCredentialCredentialCapabilitiesReportVg2Proper
 {
 
     /// <summary>
-    /// CL Support (Properties2).
+    /// CL Support.
     /// </summary>
     public required bool ClSupport { get; init; }
 
@@ -1583,7 +1583,7 @@ public sealed partial record UserCredentialUserSet : IZWaveCommand<UserCredentia
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Operation Type (Properties1).
+    /// Operation Type.
     /// </summary>
     public required UserCredentialUserSetOperationType OperationType { get; init; }
 
@@ -1598,7 +1598,7 @@ public sealed partial record UserCredentialUserSet : IZWaveCommand<UserCredentia
     public required UserCredentialUserType UserType { get; init; }
 
     /// <summary>
-    /// User Active State (Properties2).
+    /// User Active State.
     /// </summary>
     public required bool UserActiveState { get; init; }
 
@@ -1613,7 +1613,7 @@ public sealed partial record UserCredentialUserSet : IZWaveCommand<UserCredentia
     public required ushort ExpiringTimeoutMinutes { get; init; }
 
     /// <summary>
-    /// User Name Encoding (Properties3).
+    /// User Name Encoding.
     /// </summary>
     public required UserCredentialUserNameEncoding UserNameEncoding { get; init; }
 
@@ -1788,7 +1788,7 @@ public sealed partial record UserCredentialUserReport : IZWaveCommand<UserCreden
     public required UserCredentialUserType UserType { get; init; }
 
     /// <summary>
-    /// User Active State (Properties1).
+    /// User Active State.
     /// </summary>
     public required bool UserActiveState { get; init; }
 
@@ -1803,7 +1803,7 @@ public sealed partial record UserCredentialUserReport : IZWaveCommand<UserCreden
     public required ushort ExpiringTimeoutMinutes { get; init; }
 
     /// <summary>
-    /// User Name Encoding (Properties2).
+    /// User Name Encoding.
     /// </summary>
     public required UserCredentialUserNameEncoding UserNameEncoding { get; init; }
 
@@ -1934,7 +1934,7 @@ public sealed partial record UserCredentialCredentialSet : IZWaveCommand<UserCre
     public required ushort CredentialSlot { get; init; }
 
     /// <summary>
-    /// Operation Type (Properties1).
+    /// Operation Type.
     /// </summary>
     public required UserCredentialCredentialSetOperationType OperationType { get; init; }
 
@@ -2100,7 +2100,7 @@ public sealed partial record UserCredentialCredentialReport : IZWaveCommand<User
     public required ushort CredentialSlot { get; init; }
 
     /// <summary>
-    /// CRB (Properties1).
+    /// CRB.
     /// </summary>
     public required bool Crb { get; init; }
 
@@ -2246,7 +2246,7 @@ public sealed partial record UserCredentialCredentialLearnStart : IZWaveCommand<
     public required ushort CredentialSlot { get; init; }
 
     /// <summary>
-    /// Operation Type (Properties1).
+    /// Operation Type.
     /// </summary>
     public required UserCredentialCredentialLearnStartOperationType OperationType { get; init; }
 
@@ -2904,7 +2904,7 @@ public sealed partial record UserCredentialAdminPinCodeReport : IZWaveCommand<Us
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Admin PIN Code Operation Result (Properties1).
+    /// Admin PIN Code Operation Result.
     /// </summary>
     public required byte AdminPinCodeOperationResult { get; init; }
 

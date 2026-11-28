@@ -43,7 +43,7 @@ public sealed partial record PrepaymentBalanceGet : IZWaveCommand<PrepaymentBala
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Balance Type (Properties1).
+    /// Balance Type.
     /// </summary>
     public required PrepaymentBalanceType BalanceType { get; init; }
 
@@ -87,22 +87,22 @@ public sealed partial record PrepaymentBalanceReport : IZWaveCommand<PrepaymentB
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Meter type (Properties1).
+    /// Meter type.
     /// </summary>
     public required byte MeterType { get; init; }
 
     /// <summary>
-    /// Balance Type (Properties1).
+    /// Balance Type.
     /// </summary>
     public required byte BalanceType { get; init; }
 
     /// <summary>
-    /// Scale (Properties2).
+    /// Scale.
     /// </summary>
     public required byte Scale { get; init; }
 
     /// <summary>
-    /// Balance Precision (Properties2).
+    /// Balance Precision.
     /// </summary>
     public required byte BalancePrecision { get; init; }
 
@@ -112,7 +112,7 @@ public sealed partial record PrepaymentBalanceReport : IZWaveCommand<PrepaymentB
     public required uint BalanceValue { get; init; }
 
     /// <summary>
-    /// Debt Precision (Properties3).
+    /// Debt Precision.
     /// </summary>
     public required byte DebtPrecision { get; init; }
 
@@ -122,7 +122,7 @@ public sealed partial record PrepaymentBalanceReport : IZWaveCommand<PrepaymentB
     public required uint Debt { get; init; }
 
     /// <summary>
-    /// Emer Credit Precision (Properties4).
+    /// Emer Credit Precision.
     /// </summary>
     public required byte EmerCreditPrecision { get; init; }
 
@@ -239,7 +239,7 @@ public sealed partial record PrepaymentSupportedReport : IZWaveCommand<Prepaymen
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Types Supported (Properties1).
+    /// Types Supported.
     /// </summary>
     public required byte TypesSupported { get; init; }
 

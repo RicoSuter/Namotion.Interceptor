@@ -47,7 +47,7 @@ public sealed partial record AntitheftSet : IZWaveCommand<AntitheftSet>
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Enable (Properties1).
+    /// Enable.
     /// </summary>
     public required bool Enable { get; init; }
 

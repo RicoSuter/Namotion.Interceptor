@@ -77,7 +77,7 @@ public sealed partial record MultiChannelMultiInstanceReport : IZWaveCommand<Mul
     public required ZWaveCommandClassId CommandClassValue { get; init; }
 
     /// <summary>
-    /// Instances (Properties1).
+    /// Instances.
     /// </summary>
     public required byte Instances { get; init; }
 
@@ -124,7 +124,7 @@ public sealed partial record MultiChannelMultiInstanceCmdEncap : IZWaveCommand<M
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Instance (Properties1).
+    /// Instance.
     /// </summary>
     public required byte Instance { get; init; }
 
@@ -245,22 +245,22 @@ public sealed partial record MultiChannelEndPointReport : IZWaveCommand<MultiCha
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Identical (Properties1).
+    /// Identical.
     /// </summary>
     public required bool Identical { get; init; }
 
     /// <summary>
-    /// Dynamic (Properties1).
+    /// Dynamic.
     /// </summary>
     public required bool Dynamic { get; init; }
 
     /// <summary>
-    /// Individual End Points (Properties2).
+    /// Individual End Points.
     /// </summary>
     public required byte IndividualEndPoints { get; init; }
 
     /// <summary>
-    /// Aggregated End Points (Properties3). Available from version 4.
+    /// Aggregated End Points. Available from version 4.
     /// </summary>
     public byte? AggregatedEndPoints { get; init; }
 
@@ -315,7 +315,7 @@ public sealed partial record MultiChannelCapabilityGet : IZWaveCommand<MultiChan
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// End Point (Properties1).
+    /// End Point.
     /// </summary>
     public required byte EndPoint { get; init; }
 
@@ -359,12 +359,12 @@ public sealed partial record MultiChannelCapabilityReport : IZWaveCommand<MultiC
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// End Point (Properties1).
+    /// End Point.
     /// </summary>
     public required byte EndPoint { get; init; }
 
     /// <summary>
-    /// Dynamic (Properties1).
+    /// Dynamic.
     /// </summary>
     public required bool Dynamic { get; init; }
 
@@ -588,7 +588,7 @@ public sealed partial record MultiChannelEndPointFindReportEntry
 {
 
     /// <summary>
-    /// End Point (Properties1).
+    /// End Point.
     /// </summary>
     public required byte EndPoint { get; init; }
 
@@ -646,17 +646,17 @@ public sealed partial record MultiChannelCmdEncap : IZWaveCommand<MultiChannelCm
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Source End Point (Properties1).
+    /// Source End Point.
     /// </summary>
     public required byte SourceEndPoint { get; init; }
 
     /// <summary>
-    /// Destination End Point (Properties2).
+    /// Destination End Point.
     /// </summary>
     public required byte DestinationEndPoint { get; init; }
 
     /// <summary>
-    /// Bit address (Properties2).
+    /// Bit address.
     /// </summary>
     public required bool BitAddress { get; init; }
 
@@ -753,7 +753,7 @@ public sealed partial record MultiChannelAggregatedMembersGet : IZWaveCommand<Mu
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Aggregated End Point (Properties1).
+    /// Aggregated End Point.
     /// </summary>
     public required byte AggregatedEndPoint { get; init; }
 
@@ -797,7 +797,7 @@ public sealed partial record MultiChannelAggregatedMembersReport : IZWaveCommand
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Aggregated End Point (Properties1).
+    /// Aggregated End Point.
     /// </summary>
     public required byte AggregatedEndPoint { get; init; }
 

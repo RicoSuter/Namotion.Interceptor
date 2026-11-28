@@ -150,7 +150,7 @@ public sealed partial record NetworkManagementProxyNodeInfoCachedGet : IZWaveCom
     public required byte SeqNo { get; init; }
 
     /// <summary>
-    /// Max Age (Properties1).
+    /// Max Age.
     /// </summary>
     public required byte MaxAge { get; init; }
 
@@ -222,32 +222,32 @@ public sealed partial record NetworkManagementProxyNodeInfoCachedReport : IZWave
     public required byte SeqNo { get; init; }
 
     /// <summary>
-    /// Age (Properties1).
+    /// Age.
     /// </summary>
     public required byte Age { get; init; }
 
     /// <summary>
-    /// Status (Properties1).
+    /// Status.
     /// </summary>
     public required NetworkManagementProxyStatus Status { get; init; }
 
     /// <summary>
-    /// Z-Wave Protocol Specific Part 1 (Properties2).
+    /// Z-Wave Protocol Specific Part 1.
     /// </summary>
     public required byte ZWaveProtocolSpecificPart1 { get; init; }
 
     /// <summary>
-    /// Listening (Properties2).
+    /// Listening.
     /// </summary>
     public required bool Listening { get; init; }
 
     /// <summary>
-    /// Z-Wave Protocol Specific Part 2 (Properties3).
+    /// Z-Wave Protocol Specific Part 2.
     /// </summary>
     public required byte ZWaveProtocolSpecificPart2 { get; init; }
 
     /// <summary>
-    /// Opt (Properties3).
+    /// Opt.
     /// </summary>
     public required bool Opt { get; init; }
 
@@ -454,12 +454,12 @@ public sealed partial record NetworkManagementProxyNmMultiChannelEndPointReport 
     public required byte NodeId { get; init; }
 
     /// <summary>
-    /// Individual End Points (Properties1).
+    /// Individual End Points.
     /// </summary>
     public required byte IndividualEndPoints { get; init; }
 
     /// <summary>
-    /// Aggregated End Points (Properties2).
+    /// Aggregated End Points.
     /// </summary>
     public required byte AggregatedEndPoints { get; init; }
 
@@ -536,7 +536,7 @@ public sealed partial record NetworkManagementProxyNmMultiChannelCapabilityGet :
     public required byte NodeId { get; init; }
 
     /// <summary>
-    /// End Point (Properties1).
+    /// End Point.
     /// </summary>
     public required byte EndPoint { get; init; }
 
@@ -608,7 +608,7 @@ public sealed partial record NetworkManagementProxyNmMultiChannelCapabilityRepor
     public required byte NodeId { get; init; }
 
     /// <summary>
-    /// End Point (Properties1).
+    /// End Point.
     /// </summary>
     public required byte EndPoint { get; init; }
 
@@ -733,7 +733,7 @@ public sealed partial record NetworkManagementProxyNmMultiChannelAggregatedMembe
     public required byte NodeId { get; init; }
 
     /// <summary>
-    /// Aggregated End Point (Properties1).
+    /// Aggregated End Point.
     /// </summary>
     public required byte AggregatedEndPoint { get; init; }
 
@@ -805,7 +805,7 @@ public sealed partial record NetworkManagementProxyNmMultiChannelAggregatedMembe
     public required byte NodeId { get; init; }
 
     /// <summary>
-    /// Aggregated End Point (Properties1).
+    /// Aggregated End Point.
     /// </summary>
     public required byte AggregatedEndPoint { get; init; }
 
@@ -891,7 +891,7 @@ public sealed partial record NetworkManagementProxyNmMultiChannelAggregatedMembe
 {
 
     /// <summary>
-    /// Member Endpoint (Properties1).
+    /// Member Endpoint.
     /// </summary>
     public required byte MemberEndpoint { get; init; }
 

@@ -63,12 +63,12 @@ public sealed partial record TariffConfigTariffTblSupplierSet : IZWaveCommand<Ta
     public required uint Currency { get; init; }
 
     /// <summary>
-    /// Standing Charge Period (Properties1).
+    /// Standing Charge Period.
     /// </summary>
     public required byte StandingChargePeriod { get; init; }
 
     /// <summary>
-    /// Standing Charge Precision (Properties1).
+    /// Standing Charge Precision.
     /// </summary>
     public required byte StandingChargePrecision { get; init; }
 
@@ -192,7 +192,7 @@ public sealed partial record TariffConfigTariffTblSet : IZWaveCommand<TariffConf
     public required byte RateParameterSetId { get; init; }
 
     /// <summary>
-    /// Tariff Precision (Properties1).
+    /// Tariff Precision.
     /// </summary>
     public required byte TariffPrecision { get; init; }
 

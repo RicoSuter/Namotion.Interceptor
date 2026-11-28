@@ -60,12 +60,12 @@ public sealed partial record AntitheftUnlockStateReport : IZWaveCommand<Antithef
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// State (Properties1).
+    /// State.
     /// </summary>
     public required bool State { get; init; }
 
     /// <summary>
-    /// Restricted (Properties1).
+    /// Restricted.
     /// </summary>
     public required bool Restricted { get; init; }
 

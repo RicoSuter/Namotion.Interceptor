@@ -60,32 +60,32 @@ public sealed partial record ZWaveLongRangeZWaveLrCmdNodeInfoFrame : IZWaveComma
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Listening (Properties1).
+    /// Listening.
     /// </summary>
     public required bool Listening { get; init; }
 
     /// <summary>
-    /// Controller (Properties2).
+    /// Controller.
     /// </summary>
     public required bool Controller { get; init; }
 
     /// <summary>
-    /// Sensor 1000ms (Properties2).
+    /// Sensor 1000ms.
     /// </summary>
     public required bool Sensor1000ms { get; init; }
 
     /// <summary>
-    /// Supported Speed - Reserved (Properties3).
+    /// Supported Speed - Reserved.
     /// </summary>
     public required bool SupportedSpeedReserved { get; init; }
 
     /// <summary>
-    /// Supported Speed - 100 kbps (Properties3).
+    /// Supported Speed - 100 kbps.
     /// </summary>
     public required bool SupportedSpeed100Kbps { get; init; }
 
     /// <summary>
-    /// Supported Speed - Reserved2 (Properties3).
+    /// Supported Speed - Reserved2.
     /// </summary>
     public required bool SupportedSpeedReserved2 { get; init; }
 
@@ -355,27 +355,27 @@ public sealed partial record ZWaveLongRangeZWaveLrCmdSmartstartPrime : IZWaveCom
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Listening (Properties1).
+    /// Listening.
     /// </summary>
     public required bool Listening { get; init; }
 
     /// <summary>
-    /// Controller (Properties2).
+    /// Controller.
     /// </summary>
     public required bool Controller { get; init; }
 
     /// <summary>
-    /// Beam capability (Properties2).
+    /// Beam capability.
     /// </summary>
     public required bool BeamCapability { get; init; }
 
     /// <summary>
-    /// Sensor 250ms (Properties2).
+    /// Sensor 250ms.
     /// </summary>
     public required bool Sensor250ms { get; init; }
 
     /// <summary>
-    /// Sensor 1000ms (Properties2).
+    /// Sensor 1000ms.
     /// </summary>
     public required bool Sensor1000ms { get; init; }
 
@@ -482,27 +482,27 @@ public sealed partial record ZWaveLongRangeZWaveLrCmdSmartstartInclude : IZWaveC
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Listening (Properties1).
+    /// Listening.
     /// </summary>
     public required bool Listening { get; init; }
 
     /// <summary>
-    /// Controller (Properties2).
+    /// Controller.
     /// </summary>
     public required bool Controller { get; init; }
 
     /// <summary>
-    /// Beam capability (Properties2).
+    /// Beam capability.
     /// </summary>
     public required bool BeamCapability { get; init; }
 
     /// <summary>
-    /// Sensor 250ms (Properties2).
+    /// Sensor 250ms.
     /// </summary>
     public required bool Sensor250ms { get; init; }
 
     /// <summary>
-    /// Sensor 1000ms (Properties2).
+    /// Sensor 1000ms.
     /// </summary>
     public required bool Sensor1000ms { get; init; }
 
@@ -609,7 +609,7 @@ public sealed partial record ZWaveLongRangeZWaveLrCmdExcludeRequestConfirmation 
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Requesting NodeID MSB (Properties1).
+    /// Requesting NodeID MSB.
     /// </summary>
     public required byte RequestingNodeIdMsb { get; init; }
 

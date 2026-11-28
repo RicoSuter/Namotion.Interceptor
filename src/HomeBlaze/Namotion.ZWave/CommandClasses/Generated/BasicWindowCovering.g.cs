@@ -28,7 +28,7 @@ public sealed partial record BasicWindowCoveringStartLevelChange : IZWaveCommand
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Open/ Close (Level).
+    /// Open/ Close.
     /// </summary>
     public required bool OpenClose { get; init; }
 

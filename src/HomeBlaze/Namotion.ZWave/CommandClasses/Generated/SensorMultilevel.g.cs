@@ -495,7 +495,7 @@ public sealed partial record SensorMultilevelGet : IZWaveCommand<SensorMultileve
     public SensorMultilevelSensorType? SensorType { get; init; }
 
     /// <summary>
-    /// Scale (Properties1). Available from version 5.
+    /// Scale. Available from version 5.
     /// </summary>
     public byte? Scale { get; init; }
 
@@ -557,12 +557,12 @@ public sealed partial record SensorMultilevelReport : IZWaveCommand<SensorMultil
     public required SensorMultilevelSensorType SensorType { get; init; }
 
     /// <summary>
-    /// Scale (Level).
+    /// Scale.
     /// </summary>
     public required byte Scale { get; init; }
 
     /// <summary>
-    /// Precision (Level).
+    /// Precision.
     /// </summary>
     public required byte Precision { get; init; }
 
@@ -644,7 +644,7 @@ public sealed partial record SensorMultilevelSupportedScaleReport : IZWaveComman
     public required SensorMultilevelSensorType SensorType { get; init; }
 
     /// <summary>
-    /// Scale Bit Mask (Properties1).
+    /// Scale Bit Mask.
     /// </summary>
     public required byte ScaleBitMask { get; init; }
 

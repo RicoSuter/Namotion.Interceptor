@@ -358,12 +358,12 @@ public sealed partial record SwitchColorStartLevelChange : IZWaveCommand<SwitchC
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Ignore Start State (Properties1).
+    /// Ignore Start State.
     /// </summary>
     public required bool IgnoreStartState { get; init; }
 
     /// <summary>
-    /// Up/Down (Properties1).
+    /// Up/Down.
     /// </summary>
     public required bool UpDown { get; init; }
 

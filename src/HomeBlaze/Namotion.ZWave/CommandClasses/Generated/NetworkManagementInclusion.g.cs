@@ -124,22 +124,22 @@ public sealed partial record NetworkManagementInclusionNodeAddStatus : IZWaveCom
     public required byte NewNodeId { get; init; }
 
     /// <summary>
-    /// Z-Wave Protocol Specific Part 1 (Properties1).
+    /// Z-Wave Protocol Specific Part 1.
     /// </summary>
     public required byte ZWaveProtocolSpecificPart1 { get; init; }
 
     /// <summary>
-    /// Listening (Properties1).
+    /// Listening.
     /// </summary>
     public required bool Listening { get; init; }
 
     /// <summary>
-    /// Z-Wave Protocol Specific Part 2 (Properties2).
+    /// Z-Wave Protocol Specific Part 2.
     /// </summary>
     public required byte ZWaveProtocolSpecificPart2 { get; init; }
 
     /// <summary>
-    /// Opt (Properties2).
+    /// Opt.
     /// </summary>
     public required bool Opt { get; init; }
 
@@ -1080,7 +1080,7 @@ public sealed partial record NetworkManagementInclusionNodeAddKeysReport : IZWav
     public required byte SeqNo { get; init; }
 
     /// <summary>
-    /// Request CSA (Properties1).
+    /// Request CSA.
     /// </summary>
     public required bool RequestCsa { get; init; }
 
@@ -1140,12 +1140,12 @@ public sealed partial record NetworkManagementInclusionNodeAddKeysSet : IZWaveCo
     public required byte SeqNo { get; init; }
 
     /// <summary>
-    /// Accept (Properties1).
+    /// Accept.
     /// </summary>
     public required bool Accept { get; init; }
 
     /// <summary>
-    /// Grant CSA (Properties1).
+    /// Grant CSA.
     /// </summary>
     public required bool GrantCsa { get; init; }
 
@@ -1206,7 +1206,7 @@ public sealed partial record NetworkManagementInclusionNodeAddDskReport : IZWave
     public required byte SeqNo { get; init; }
 
     /// <summary>
-    /// Input DSK Length (Properties1).
+    /// Input DSK Length.
     /// </summary>
     public required byte InputDskLength { get; init; }
 
@@ -1285,7 +1285,7 @@ public sealed partial record NetworkManagementInclusionNodeAddDskSet : IZWaveCom
     public required byte SeqNo { get; init; }
 
     /// <summary>
-    /// Accept (Properties1).
+    /// Accept.
     /// </summary>
     public required bool Accept { get; init; }
 
@@ -1450,22 +1450,22 @@ public sealed partial record NetworkManagementInclusionExtendedNodeAddStatus : I
     public required byte NodeInfoLength { get; init; }
 
     /// <summary>
-    /// Z-Wave Protocol Specific Part 1 (Properties1).
+    /// Z-Wave Protocol Specific Part 1.
     /// </summary>
     public required byte ZWaveProtocolSpecificPart1 { get; init; }
 
     /// <summary>
-    /// Listening (Properties1).
+    /// Listening.
     /// </summary>
     public required bool Listening { get; init; }
 
     /// <summary>
-    /// Z-Wave Protocol Specific Part 2 (Properties2).
+    /// Z-Wave Protocol Specific Part 2.
     /// </summary>
     public required byte ZWaveProtocolSpecificPart2 { get; init; }
 
     /// <summary>
-    /// Opt. Func. (Properties2).
+    /// Opt. Func..
     /// </summary>
     public required bool OptFunc { get; init; }
 

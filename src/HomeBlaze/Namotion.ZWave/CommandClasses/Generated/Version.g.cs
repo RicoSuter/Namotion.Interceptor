@@ -419,22 +419,22 @@ public sealed partial record VersionCapabilitiesReport : IZWaveCommand<VersionCa
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Version (Properties1).
+    /// Version.
     /// </summary>
     public required bool Version { get; init; }
 
     /// <summary>
-    /// Command Class (Properties1).
+    /// Command Class.
     /// </summary>
     public required bool CommandClassValue { get; init; }
 
     /// <summary>
-    /// Z-Wave Software (Properties1).
+    /// Z-Wave Software.
     /// </summary>
     public required bool ZWaveSoftware { get; init; }
 
     /// <summary>
-    /// Migration Support (Properties1). Available from version 4.
+    /// Migration Support. Available from version 4.
     /// </summary>
     public required bool MigrationSupport { get; init; }
 

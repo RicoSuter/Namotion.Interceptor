@@ -100,12 +100,12 @@ public sealed partial record EnergyProductionReport : IZWaveCommand<EnergyProduc
     public required EnergyProductionParameterNumber ParameterNumber { get; init; }
 
     /// <summary>
-    /// Scale (Level).
+    /// Scale.
     /// </summary>
     public required byte Scale { get; init; }
 
     /// <summary>
-    /// Precision (Level).
+    /// Precision.
     /// </summary>
     public required byte Precision { get; init; }
 

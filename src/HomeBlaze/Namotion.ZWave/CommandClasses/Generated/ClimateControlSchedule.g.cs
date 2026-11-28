@@ -66,7 +66,7 @@ public sealed partial record ClimateControlScheduleScheduleSet : IZWaveCommand<C
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Weekday (Properties1).
+    /// Weekday.
     /// </summary>
     public required byte Weekday { get; init; }
 
@@ -182,7 +182,7 @@ public sealed partial record ClimateControlScheduleScheduleGet : IZWaveCommand<C
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Weekday (Properties1).
+    /// Weekday.
     /// </summary>
     public required byte Weekday { get; init; }
 
@@ -226,7 +226,7 @@ public sealed partial record ClimateControlScheduleScheduleReport : IZWaveComman
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Weekday (Properties1).
+    /// Weekday.
     /// </summary>
     public required byte Weekday { get; init; }
 
@@ -418,7 +418,7 @@ public sealed partial record ClimateControlScheduleScheduleOverrideSet : IZWaveC
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Override Type (Properties1).
+    /// Override Type.
     /// </summary>
     public required ClimateControlScheduleOverrideType OverrideType { get; init; }
 
@@ -502,7 +502,7 @@ public sealed partial record ClimateControlScheduleScheduleOverrideReport : IZWa
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Override Type (Properties1).
+    /// Override Type.
     /// </summary>
     public required ClimateControlScheduleOverrideType OverrideType { get; init; }
 

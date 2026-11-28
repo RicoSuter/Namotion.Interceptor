@@ -103,7 +103,7 @@ public sealed partial record ThermostatFanStateReport : IZWaveCommand<Thermostat
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Fan Operating State (Level).
+    /// Fan Operating State.
     /// </summary>
     public required ThermostatFanStateFanOperatingState FanOperatingState { get; init; }
 

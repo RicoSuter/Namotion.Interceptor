@@ -399,12 +399,12 @@ public sealed partial record ZipGatewayGatewayLockSet : IZWaveCommand<ZipGateway
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Lock (Properties1).
+    /// Lock.
     /// </summary>
     public required bool Lock { get; init; }
 
     /// <summary>
-    /// Show (Properties1).
+    /// Show.
     /// </summary>
     public required bool Show { get; init; }
 

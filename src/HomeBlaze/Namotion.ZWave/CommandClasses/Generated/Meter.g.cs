@@ -112,12 +112,12 @@ public sealed partial record MeterGet : IZWaveCommand<MeterGet>
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Scale (Properties1). Available from version 2. At most 3 before version 3.
+    /// Scale. Available from version 2. At most 3 before version 3.
     /// </summary>
     public byte? Scale { get; init; }
 
     /// <summary>
-    /// Rate Type (Properties1). Available from version 4.
+    /// Rate Type. Available from version 4.
     /// </summary>
     public MeterGetRateType? RateType { get; init; }
 
@@ -183,27 +183,27 @@ public sealed partial record MeterReport : IZWaveCommand<MeterReport>
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Meter Type (Properties1).
+    /// Meter Type.
     /// </summary>
     public required MeterType MeterType { get; init; }
 
     /// <summary>
-    /// Rate Type (Properties1).
+    /// Rate Type.
     /// </summary>
     public required MeterReportRateType RateType { get; init; }
 
     /// <summary>
-    /// Scale bit 2 (Properties1). Available from version 3.
+    /// Scale bit 2. Available from version 3.
     /// </summary>
     public required bool ScaleBit2 { get; init; }
 
     /// <summary>
-    /// Scale bits 10 (Properties2).
+    /// Scale bits 10.
     /// </summary>
     public required byte ScaleBits10 { get; init; }
 
     /// <summary>
-    /// Precision (Properties2).
+    /// Precision.
     /// </summary>
     public required byte Precision { get; init; }
 
@@ -373,27 +373,27 @@ public sealed partial record MeterSupportedReport : IZWaveCommand<MeterSupported
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Meter Type (Properties1).
+    /// Meter Type.
     /// </summary>
     public required MeterType MeterType { get; init; }
 
     /// <summary>
-    /// Rate Type (Properties1). Available from version 4.
+    /// Rate Type. Available from version 4.
     /// </summary>
     public required MeterSupportedReportRateType RateType { get; init; }
 
     /// <summary>
-    /// Meter Reset (Properties1).
+    /// Meter Reset.
     /// </summary>
     public required bool MeterReset { get; init; }
 
     /// <summary>
-    /// Scale Supported 0 (Properties2). At most 15 before version 3.
+    /// Scale Supported 0. At most 15 before version 3.
     /// </summary>
     public required byte ScaleSupported0 { get; init; }
 
     /// <summary>
-    /// M.S.T (Properties2). Available from version 3.
+    /// M.S.T. Available from version 3.
     /// </summary>
     public required bool MST { get; init; }
 
@@ -483,27 +483,27 @@ public sealed partial record MeterReset : IZWaveCommand<MeterReset>
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Meter Type (Properties1). Available from version 6.
+    /// Meter Type. Available from version 6.
     /// </summary>
     public MeterType? MeterType { get; init; }
 
     /// <summary>
-    /// Rate Type (Properties1). Available from version 6.
+    /// Rate Type. Available from version 6.
     /// </summary>
     public byte? RateType { get; init; }
 
     /// <summary>
-    /// Scale bit 2 (Properties1). Available from version 6.
+    /// Scale bit 2. Available from version 6.
     /// </summary>
     public bool? ScaleBit2 { get; init; }
 
     /// <summary>
-    /// Scale bits 10 (Properties2). Available from version 6.
+    /// Scale bits 10. Available from version 6.
     /// </summary>
     public byte? ScaleBits10 { get; init; }
 
     /// <summary>
-    /// Precision (Properties2). Available from version 6.
+    /// Precision. Available from version 6.
     /// </summary>
     public byte? Precision { get; init; }
 

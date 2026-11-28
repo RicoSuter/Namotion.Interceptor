@@ -404,12 +404,12 @@ public sealed partial record UserCodeCapabilitiesReport : IZWaveCommand<UserCode
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// ACD Support (Properties1).
+    /// ACD Support.
     /// </summary>
     public required bool AcdSupport { get; init; }
 
     /// <summary>
-    /// AC Support (Properties1).
+    /// AC Support.
     /// </summary>
     public required bool AcSupport { get; init; }
 
@@ -419,17 +419,17 @@ public sealed partial record UserCodeCapabilitiesReport : IZWaveCommand<UserCode
     public required ReadOnlyMemory<byte> SupportedUserIdStatusBitMask { get; init; }
 
     /// <summary>
-    /// MUCS Support (Properties2).
+    /// MUCS Support.
     /// </summary>
     public required bool MucsSupport { get; init; }
 
     /// <summary>
-    /// MUCR Support (Properties2).
+    /// MUCR Support.
     /// </summary>
     public required bool MucrSupport { get; init; }
 
     /// <summary>
-    /// UCC Support (Properties2).
+    /// UCC Support.
     /// </summary>
     public required bool UccSupport { get; init; }
 
@@ -801,7 +801,7 @@ public sealed partial record UserCodeExtendedUserCodeGet : IZWaveCommand<UserCod
     public required ushort UserIdentifier { get; init; }
 
     /// <summary>
-    /// Report more (Properties1).
+    /// Report more.
     /// </summary>
     public required bool ReportMore { get; init; }
 

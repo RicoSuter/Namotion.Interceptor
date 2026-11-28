@@ -107,17 +107,17 @@ public sealed partial record HumidityControlSetpointSet : IZWaveCommand<Humidity
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Setpoint Type (Properties1).
+    /// Setpoint Type.
     /// </summary>
     public required HumidityControlSetpointSetpointType SetpointType { get; init; }
 
     /// <summary>
-    /// Scale (Properties2).
+    /// Scale.
     /// </summary>
     public required HumidityControlSetpointScale Scale { get; init; }
 
     /// <summary>
-    /// Precision (Properties2).
+    /// Precision.
     /// </summary>
     public required byte Precision { get; init; }
 
@@ -194,7 +194,7 @@ public sealed partial record HumidityControlSetpointGet : IZWaveCommand<Humidity
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Setpoint Type (Properties1).
+    /// Setpoint Type.
     /// </summary>
     public required HumidityControlSetpointSetpointType SetpointType { get; init; }
 
@@ -238,17 +238,17 @@ public sealed partial record HumidityControlSetpointReport : IZWaveCommand<Humid
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Setpoint Type (Properties1).
+    /// Setpoint Type.
     /// </summary>
     public required HumidityControlSetpointSetpointType SetpointType { get; init; }
 
     /// <summary>
-    /// Scale (Properties2).
+    /// Scale.
     /// </summary>
     public required HumidityControlSetpointScale Scale { get; init; }
 
     /// <summary>
-    /// Precision (Properties2).
+    /// Precision.
     /// </summary>
     public required byte Precision { get; init; }
 
@@ -416,7 +416,7 @@ public sealed partial record HumidityControlSetpointScaleSupportedGet : IZWaveCo
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Setpoint Type (Properties1).
+    /// Setpoint Type.
     /// </summary>
     public required HumidityControlSetpointSetpointType SetpointType { get; init; }
 
@@ -460,7 +460,7 @@ public sealed partial record HumidityControlSetpointScaleSupportedReport : IZWav
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Scale Bit Mask (Properties1).
+    /// Scale Bit Mask.
     /// </summary>
     public required HumidityControlSetpointScaleBitMask ScaleBitMask { get; init; }
 
@@ -504,7 +504,7 @@ public sealed partial record HumidityControlSetpointCapabilitiesGet : IZWaveComm
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Setpoint Type (Properties1).
+    /// Setpoint Type.
     /// </summary>
     public required HumidityControlSetpointSetpointType SetpointType { get; init; }
 
@@ -548,17 +548,17 @@ public sealed partial record HumidityControlSetpointCapabilitiesReport : IZWaveC
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Setpoint Type (Properties1).
+    /// Setpoint Type.
     /// </summary>
     public required HumidityControlSetpointSetpointType SetpointType { get; init; }
 
     /// <summary>
-    /// Scale1 (Properties2).
+    /// Scale1.
     /// </summary>
     public required HumidityControlSetpointScale1 Scale1 { get; init; }
 
     /// <summary>
-    /// Precision1 (Properties2).
+    /// Precision1.
     /// </summary>
     public required byte Precision1 { get; init; }
 
@@ -568,12 +568,12 @@ public sealed partial record HumidityControlSetpointCapabilitiesReport : IZWaveC
     public required ReadOnlyMemory<byte> MinimumValue { get; init; }
 
     /// <summary>
-    /// Scale2 (Properties3).
+    /// Scale2.
     /// </summary>
     public required HumidityControlSetpointScale2 Scale2 { get; init; }
 
     /// <summary>
-    /// Precision2 (Properties3).
+    /// Precision2.
     /// </summary>
     public required byte Precision2 { get; init; }
 

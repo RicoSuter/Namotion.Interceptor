@@ -60,12 +60,12 @@ public sealed partial record ScreenAttributesReport : IZWaveCommand<ScreenAttrib
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Number of Lines (Properties1).
+    /// Number of Lines.
     /// </summary>
     public required byte NumberOfLines { get; init; }
 
     /// <summary>
-    /// Escape Sequence (Properties1). Available from version 2.
+    /// Escape Sequence. Available from version 2.
     /// </summary>
     public required bool EscapeSequence { get; init; }
 
@@ -146,12 +146,12 @@ public sealed partial record ScreenAttributesReportLegacy : IZWaveCommand<Screen
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Number of Lines (Properties1).
+    /// Number of Lines.
     /// </summary>
     public required byte NumberOfLines { get; init; }
 
     /// <summary>
-    /// Escape Sequence (Properties1).
+    /// Escape Sequence.
     /// </summary>
     public required bool EscapeSequence { get; init; }
 

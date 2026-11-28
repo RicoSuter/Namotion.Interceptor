@@ -28,12 +28,12 @@ public sealed partial record IpConfigurationSet : IZWaveCommand<IpConfigurationS
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Auto DNS (Properties1).
+    /// Auto DNS.
     /// </summary>
     public required bool AutoDns { get; init; }
 
     /// <summary>
-    /// Auto IP (Properties1).
+    /// Auto IP.
     /// </summary>
     public required bool AutoIp { get; init; }
 
@@ -150,12 +150,12 @@ public sealed partial record IpConfigurationReport : IZWaveCommand<IpConfigurati
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Auto DNS (Properties1).
+    /// Auto DNS.
     /// </summary>
     public required bool AutoDns { get; init; }
 
     /// <summary>
-    /// Auto IP (Properties1).
+    /// Auto IP.
     /// </summary>
     public required bool AutoIp { get; init; }
 

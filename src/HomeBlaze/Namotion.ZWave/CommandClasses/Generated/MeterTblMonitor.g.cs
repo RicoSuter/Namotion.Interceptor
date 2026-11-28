@@ -265,17 +265,17 @@ public sealed partial record MeterTblMonitorMeterTblTableCapabilityReport : IZWa
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Meter Type (Properties1).
+    /// Meter Type.
     /// </summary>
     public required byte MeterType { get; init; }
 
     /// <summary>
-    /// Rate Type (Properties1).
+    /// Rate Type.
     /// </summary>
     public required byte RateType { get; init; }
 
     /// <summary>
-    /// Pay Meter (Properties2).
+    /// Pay Meter.
     /// </summary>
     public required MeterTblMonitorPayMeter PayMeter { get; init; }
 
@@ -677,12 +677,12 @@ public sealed partial record MeterTblMonitorMeterTblStatusReportEntry
 {
 
     /// <summary>
-    /// Operating Status Event ID (Properties1).
+    /// Operating Status Event ID.
     /// </summary>
     public required byte OperatingStatusEventId { get; init; }
 
     /// <summary>
-    /// Type (Properties1).
+    /// Type.
     /// </summary>
     public required bool Type { get; init; }
 
@@ -833,12 +833,12 @@ public sealed partial record MeterTblMonitorMeterTblCurrentDataReport : IZWaveCo
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Rate Type (Properties1).
+    /// Rate Type.
     /// </summary>
     public required byte RateType { get; init; }
 
     /// <summary>
-    /// Operating Status Indication (Properties1). Available from version 2.
+    /// Operating Status Indication. Available from version 2.
     /// </summary>
     public required bool OperatingStatusIndication { get; init; }
 
@@ -973,12 +973,12 @@ public sealed partial record MeterTblMonitorMeterTblCurrentDataReportEntry
 {
 
     /// <summary>
-    /// Current Scale (Properties1).
+    /// Current Scale.
     /// </summary>
     public required byte CurrentScale { get; init; }
 
     /// <summary>
-    /// Current Precision (Properties1).
+    /// Current Precision.
     /// </summary>
     public required byte CurrentPrecision { get; init; }
 
@@ -1193,12 +1193,12 @@ public sealed partial record MeterTblMonitorMeterTblHistoricalDataReport : IZWav
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Rate Type (Properties1).
+    /// Rate Type.
     /// </summary>
     public required byte RateType { get; init; }
 
     /// <summary>
-    /// Operating Status Indication (Properties1). Available from version 2.
+    /// Operating Status Indication. Available from version 2.
     /// </summary>
     public required bool OperatingStatusIndication { get; init; }
 
@@ -1333,12 +1333,12 @@ public sealed partial record MeterTblMonitorMeterTblHistoricalDataReportEntry
 {
 
     /// <summary>
-    /// Historical Scale (Properties1).
+    /// Historical Scale.
     /// </summary>
     public required byte HistoricalScale { get; init; }
 
     /// <summary>
-    /// Historical Precision (Properties1).
+    /// Historical Precision.
     /// </summary>
     public required byte HistoricalPrecision { get; init; }
 

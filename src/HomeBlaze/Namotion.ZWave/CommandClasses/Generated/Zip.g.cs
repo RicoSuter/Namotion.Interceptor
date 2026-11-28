@@ -82,12 +82,12 @@ public sealed partial record ZipCommandZipKeepAlive : IZWaveCommand<ZipCommandZi
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Ack Responce (Properties1).
+    /// Ack Responce.
     /// </summary>
     public required bool AckResponce { get; init; }
 
     /// <summary>
-    /// Ack Request (Properties1).
+    /// Ack Request.
     /// </summary>
     public required bool AckRequest { get; init; }
 

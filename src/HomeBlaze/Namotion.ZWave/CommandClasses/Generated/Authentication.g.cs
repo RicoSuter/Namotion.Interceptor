@@ -127,17 +127,17 @@ public sealed partial record AuthenticationCapabilityReport : IZWaveCommand<Auth
     public required ushort SupportedAuthenticationIdEntries { get; init; }
 
     /// <summary>
-    /// OR (Properties1).
+    /// OR.
     /// </summary>
     public required bool Or { get; init; }
 
     /// <summary>
-    /// MADR (Properties1).
+    /// MADR.
     /// </summary>
     public required bool Madr { get; init; }
 
     /// <summary>
-    /// MAR (Properties1).
+    /// MAR.
     /// </summary>
     public required bool Mar { get; init; }
 
@@ -249,7 +249,7 @@ public sealed partial record AuthenticationDataSet : IZWaveCommand<Authenticatio
     public required ushort AuthenticationDataId { get; init; }
 
     /// <summary>
-    /// Authentication Technology Type (Properties1).
+    /// Authentication Technology Type.
     /// </summary>
     public required AuthenticationTechnologyType AuthenticationTechnologyType { get; init; }
 
@@ -330,7 +330,7 @@ public sealed partial record AuthenticationDataGet : IZWaveCommand<Authenticatio
     public required ushort AuthenticationDataId { get; init; }
 
     /// <summary>
-    /// Report More (Properties1).
+    /// Report More.
     /// </summary>
     public required bool ReportMore { get; init; }
 
@@ -444,7 +444,7 @@ public sealed partial record AuthenticationDataReportEntry
     public required ushort AuthenticationDataId { get; init; }
 
     /// <summary>
-    /// Authentication Technology Type (Properties1).
+    /// Authentication Technology Type.
     /// </summary>
     public required byte AuthenticationTechnologyType { get; init; }
 
@@ -554,7 +554,7 @@ public sealed partial record AuthenticationTechnologiesCombinationSet : IZWaveCo
     public required ushort ScheduleId { get; init; }
 
     /// <summary>
-    /// OR logic (Properties1).
+    /// OR logic.
     /// </summary>
     public required bool OrLogic { get; init; }
 
@@ -697,7 +697,7 @@ public sealed partial record AuthenticationTechnologiesCombinationGet : IZWaveCo
     public required ushort AuthenticationId { get; init; }
 
     /// <summary>
-    /// Report More (Properties1).
+    /// Report More.
     /// </summary>
     public required bool ReportMore { get; init; }
 
@@ -798,12 +798,12 @@ public sealed partial record AuthenticationChecksumGet : IZWaveCommand<Authentic
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Authentication Technology Type (Properties1).
+    /// Authentication Technology Type.
     /// </summary>
     public required AuthenticationTechnologyType AuthenticationTechnologyType { get; init; }
 
     /// <summary>
-    /// Checksum type (Properties1).
+    /// Checksum type.
     /// </summary>
     public required AuthenticationChecksumType ChecksumType { get; init; }
 
@@ -848,12 +848,12 @@ public sealed partial record AuthenticationChecksumReport : IZWaveCommand<Authen
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Authentication Technology Type (Properties1).
+    /// Authentication Technology Type.
     /// </summary>
     public required AuthenticationTechnologyType AuthenticationTechnologyType { get; init; }
 
     /// <summary>
-    /// Checksum type (Properties1).
+    /// Checksum type.
     /// </summary>
     public required AuthenticationChecksumType ChecksumType { get; init; }
 

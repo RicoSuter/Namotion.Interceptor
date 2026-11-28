@@ -28,7 +28,7 @@ public sealed partial record DmxAddressSet : IZWaveCommand<DmxAddressSet>
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Page ID (Properties1).
+    /// Page ID.
     /// </summary>
     public required byte PageId { get; init; }
 
@@ -112,7 +112,7 @@ public sealed partial record DmxAddressReport : IZWaveCommand<DmxAddressReport>
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Page ID (Properties1).
+    /// Page ID.
     /// </summary>
     public required byte PageId { get; init; }
 
@@ -281,12 +281,12 @@ public sealed partial record DmxData : IZWaveCommand<DmxData>
     public required byte Source { get; init; }
 
     /// <summary>
-    /// Page (Properties1).
+    /// Page.
     /// </summary>
     public required byte Page { get; init; }
 
     /// <summary>
-    /// Sequence No (Properties1).
+    /// Sequence No.
     /// </summary>
     public required byte SequenceNo { get; init; }
 

@@ -100,12 +100,12 @@ public sealed partial record NodeProvisioningSetEntry
 {
 
     /// <summary>
-    /// Critical (Properties2).
+    /// Critical.
     /// </summary>
     public required bool Critical { get; init; }
 
     /// <summary>
-    /// Meta Data Type (Properties2).
+    /// Meta Data Type.
     /// </summary>
     public required byte MetaDataType { get; init; }
 
@@ -398,12 +398,12 @@ public sealed partial record NodeProvisioningListIterationReportEntry
 {
 
     /// <summary>
-    /// Critical (Properties2).
+    /// Critical.
     /// </summary>
     public required bool Critical { get; init; }
 
     /// <summary>
-    /// Meta Data Type (Properties2).
+    /// Meta Data Type.
     /// </summary>
     public required byte MetaDataType { get; init; }
 
@@ -634,12 +634,12 @@ public sealed partial record NodeProvisioningReportEntry
 {
 
     /// <summary>
-    /// Critical (Properties1).
+    /// Critical.
     /// </summary>
     public required bool Critical { get; init; }
 
     /// <summary>
-    /// Meta Data Type (Properties1).
+    /// Meta Data Type.
     /// </summary>
     public required byte MetaDataType { get; init; }
 

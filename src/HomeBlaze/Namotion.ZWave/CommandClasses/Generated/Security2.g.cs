@@ -120,12 +120,12 @@ public sealed partial record Security2NonceReport : IZWaveCommand<Security2Nonce
     public required byte SequenceNumber { get; init; }
 
     /// <summary>
-    /// SOS (Properties1).
+    /// SOS.
     /// </summary>
     public required bool Sos { get; init; }
 
     /// <summary>
-    /// MOS (Properties1).
+    /// MOS.
     /// </summary>
     public required bool Mos { get; init; }
 
@@ -299,22 +299,22 @@ public sealed partial record Security2KexReport : IZWaveCommand<Security2KexRepo
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Echo (Properties1).
+    /// Echo.
     /// </summary>
     public required bool Echo { get; init; }
 
     /// <summary>
-    /// Request CSA (Properties1).
+    /// Request CSA.
     /// </summary>
     public required bool RequestCsa { get; init; }
 
     /// <summary>
-    /// NLS Alpha (Properties1). Available from version 2.
+    /// NLS Alpha. Available from version 2.
     /// </summary>
     public required bool NlsAlpha { get; init; }
 
     /// <summary>
-    /// NLS Support (Properties1). Available from version 2.
+    /// NLS Support. Available from version 2.
     /// </summary>
     public required bool NlsSupport { get; init; }
 
@@ -412,12 +412,12 @@ public sealed partial record Security2KexSet : IZWaveCommand<Security2KexSet>
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Echo (Properties1).
+    /// Echo.
     /// </summary>
     public required bool Echo { get; init; }
 
     /// <summary>
-    /// Request CSA (Properties1).
+    /// Request CSA.
     /// </summary>
     public required bool RequestCsa { get; init; }
 
@@ -553,7 +553,7 @@ public sealed partial record Security2PublicKeyReport : IZWaveCommand<Security2P
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Including Node (Properties1).
+    /// Including Node.
     /// </summary>
     public required bool IncludingNode { get; init; }
 
@@ -767,12 +767,12 @@ public sealed partial record Security2TransferEnd : IZWaveCommand<Security2Trans
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Key Request Complete (Properties1).
+    /// Key Request Complete.
     /// </summary>
     public required bool KeyRequestComplete { get; init; }
 
     /// <summary>
-    /// Key Verified (Properties1).
+    /// Key Verified.
     /// </summary>
     public required bool KeyVerified { get; init; }
 
@@ -908,7 +908,7 @@ public sealed partial record Security2NlsNodeListGet : IZWaveCommand<Security2Nl
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Start Node ID (MSB) (Properties1).
+    /// Start Node ID (MSB).
     /// </summary>
     public required byte Properties1StartNodeId { get; init; }
 
@@ -965,7 +965,7 @@ public sealed partial record Security2NlsNodeListReport : IZWaveCommand<Security
     public required ImmutableArray<Security2NlsNodeListReportEntry> Entries { get; init; }
 
     /// <summary>
-    /// Next NLS Node ID (MSB) (Properties2).
+    /// Next NLS Node ID (MSB).
     /// </summary>
     public required byte Properties2NextNlsNodeId { get; init; }
 
@@ -1032,12 +1032,12 @@ public sealed partial record Security2NlsNodeListReportEntry
 {
 
     /// <summary>
-    /// Node ID (MSB) (Properties1).
+    /// Node ID (MSB).
     /// </summary>
     public required byte Properties1NodeId { get; init; }
 
     /// <summary>
-    /// NLS State (Properties1).
+    /// NLS State.
     /// </summary>
     public required bool NlsState { get; init; }
 
@@ -1165,12 +1165,12 @@ public sealed partial record Security2NlsStateReport : IZWaveCommand<Security2Nl
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Capability (Properties1).
+    /// Capability.
     /// </summary>
     public required bool Capability { get; init; }
 
     /// <summary>
-    /// NLS State (Properties1).
+    /// NLS State.
     /// </summary>
     public required bool NlsState { get; init; }
 

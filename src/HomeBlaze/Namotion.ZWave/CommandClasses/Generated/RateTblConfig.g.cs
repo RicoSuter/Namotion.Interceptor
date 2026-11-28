@@ -33,7 +33,7 @@ public sealed partial record RateTblConfigRateTblSet : IZWaveCommand<RateTblConf
     public required byte RateParameterSetId { get; init; }
 
     /// <summary>
-    /// Rate Type (Properties1).
+    /// Rate Type.
     /// </summary>
     public required byte RateType { get; init; }
 
@@ -58,12 +58,12 @@ public sealed partial record RateTblConfigRateTblSet : IZWaveCommand<RateTblConf
     public required ushort DurationMinute { get; init; }
 
     /// <summary>
-    /// Consumption Scale (Properties2).
+    /// Consumption Scale.
     /// </summary>
     public required byte ConsumptionScale { get; init; }
 
     /// <summary>
-    /// Consumption Precision (Properties2).
+    /// Consumption Precision.
     /// </summary>
     public required byte ConsumptionPrecision { get; init; }
 
@@ -78,12 +78,12 @@ public sealed partial record RateTblConfigRateTblSet : IZWaveCommand<RateTblConf
     public required uint MaxConsumptionValue { get; init; }
 
     /// <summary>
-    /// Max Demand Scale (Properties3).
+    /// Max Demand Scale.
     /// </summary>
     public required byte MaxDemandScale { get; init; }
 
     /// <summary>
-    /// Max Demand Precision (Properties3).
+    /// Max Demand Precision.
     /// </summary>
     public required byte MaxDemandPrecision { get; init; }
 

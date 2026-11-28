@@ -154,12 +154,12 @@ public sealed partial record CentralSceneNotification : IZWaveCommand<CentralSce
     public required byte SequenceNumber { get; init; }
 
     /// <summary>
-    /// Key Attributes (Properties1).
+    /// Key Attributes.
     /// </summary>
     public required CentralSceneKeyAttributes KeyAttributes { get; init; }
 
     /// <summary>
-    /// Slow Refresh (Properties1). Available from version 3.
+    /// Slow Refresh. Available from version 3.
     /// </summary>
     public required bool SlowRefresh { get; init; }
 
@@ -215,7 +215,7 @@ public sealed partial record CentralSceneConfigurationSet : IZWaveCommand<Centra
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Slow Refresh (Properties1).
+    /// Slow Refresh.
     /// </summary>
     public required bool SlowRefresh { get; init; }
 
@@ -291,7 +291,7 @@ public sealed partial record CentralSceneConfigurationReport : IZWaveCommand<Cen
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Slow Refresh (Properties1).
+    /// Slow Refresh.
     /// </summary>
     public required bool SlowRefresh { get; init; }
 

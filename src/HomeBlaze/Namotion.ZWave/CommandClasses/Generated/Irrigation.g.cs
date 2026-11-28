@@ -83,7 +83,7 @@ public sealed partial record IrrigationSystemInfoReport : IZWaveCommand<Irrigati
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Main Valve (Properties1).
+    /// Main Valve.
     /// </summary>
     public required bool MainValve { get; init; }
 
@@ -98,7 +98,7 @@ public sealed partial record IrrigationSystemInfoReport : IZWaveCommand<Irrigati
     public required byte TotalNumberOfValveTables { get; init; }
 
     /// <summary>
-    /// Valve Table Max Size (Properties2).
+    /// Valve Table Max Size.
     /// </summary>
     public required byte ValveTableMaxSize { get; init; }
 
@@ -193,12 +193,12 @@ public sealed partial record IrrigationSystemStatusReport : IZWaveCommand<Irriga
     public required IrrigationSensorStatus SensorStatus { get; init; }
 
     /// <summary>
-    /// Flow Scale (Properties1).
+    /// Flow Scale.
     /// </summary>
     public required byte FlowScale { get; init; }
 
     /// <summary>
-    /// Flow Precision (Properties1).
+    /// Flow Precision.
     /// </summary>
     public required byte FlowPrecision { get; init; }
 
@@ -208,12 +208,12 @@ public sealed partial record IrrigationSystemStatusReport : IZWaveCommand<Irriga
     public required ReadOnlyMemory<byte> FlowValue { get; init; }
 
     /// <summary>
-    /// Pressure Scale (Properties2).
+    /// Pressure Scale.
     /// </summary>
     public required byte PressureScale { get; init; }
 
     /// <summary>
-    /// Pressure Precision (Properties2).
+    /// Pressure Precision.
     /// </summary>
     public required byte PressurePrecision { get; init; }
 
@@ -233,7 +233,7 @@ public sealed partial record IrrigationSystemStatusReport : IZWaveCommand<Irriga
     public required ReadOnlyMemory<byte> SystemErrorStatus { get; init; }
 
     /// <summary>
-    /// Main Valve (Properties3).
+    /// Main Valve.
     /// </summary>
     public required bool MainValve { get; init; }
 
@@ -353,12 +353,12 @@ public sealed partial record IrrigationSystemConfigSet : IZWaveCommand<Irrigatio
     public required byte MainValveDelay { get; init; }
 
     /// <summary>
-    /// High Pressure Threshold Scale (Properties1).
+    /// High Pressure Threshold Scale.
     /// </summary>
     public required byte HighPressureThresholdScale { get; init; }
 
     /// <summary>
-    /// High Pressure Threshold Precision (Properties1).
+    /// High Pressure Threshold Precision.
     /// </summary>
     public required byte HighPressureThresholdPrecision { get; init; }
 
@@ -368,12 +368,12 @@ public sealed partial record IrrigationSystemConfigSet : IZWaveCommand<Irrigatio
     public required ReadOnlyMemory<byte> HighPressureThresholdValue { get; init; }
 
     /// <summary>
-    /// Low Pressure Threshold Scale (Properties2).
+    /// Low Pressure Threshold Scale.
     /// </summary>
     public required byte LowPressureThresholdScale { get; init; }
 
     /// <summary>
-    /// Low Pressure Threshold Precision (Properties2).
+    /// Low Pressure Threshold Precision.
     /// </summary>
     public required byte LowPressureThresholdPrecision { get; init; }
 
@@ -510,12 +510,12 @@ public sealed partial record IrrigationSystemConfigReport : IZWaveCommand<Irriga
     public required byte MainValveDelay { get; init; }
 
     /// <summary>
-    /// High Pressure Threshold Scale (Properties1).
+    /// High Pressure Threshold Scale.
     /// </summary>
     public required byte HighPressureThresholdScale { get; init; }
 
     /// <summary>
-    /// High Pressure Threshold Precision (Properties1).
+    /// High Pressure Threshold Precision.
     /// </summary>
     public required byte HighPressureThresholdPrecision { get; init; }
 
@@ -525,12 +525,12 @@ public sealed partial record IrrigationSystemConfigReport : IZWaveCommand<Irriga
     public required ReadOnlyMemory<byte> HighPressureThresholdValue { get; init; }
 
     /// <summary>
-    /// Low Pressure Threshold Scale (Properties2).
+    /// Low Pressure Threshold Scale.
     /// </summary>
     public required byte LowPressureThresholdScale { get; init; }
 
     /// <summary>
-    /// Low Pressure Threshold Precision (Properties2).
+    /// Low Pressure Threshold Precision.
     /// </summary>
     public required byte LowPressureThresholdPrecision { get; init; }
 
@@ -630,7 +630,7 @@ public sealed partial record IrrigationValveInfoGet : IZWaveCommand<IrrigationVa
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Main Valve (Properties1).
+    /// Main Valve.
     /// </summary>
     public required bool MainValve { get; init; }
 
@@ -682,12 +682,12 @@ public sealed partial record IrrigationValveInfoReport : IZWaveCommand<Irrigatio
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Main (Properties1).
+    /// Main.
     /// </summary>
     public required bool Main { get; init; }
 
     /// <summary>
-    /// Connected (Properties1).
+    /// Connected.
     /// </summary>
     public required bool Connected { get; init; }
 
@@ -779,7 +779,7 @@ public sealed partial record IrrigationValveConfigSet : IZWaveCommand<Irrigation
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Main Valve (Properties1).
+    /// Main Valve.
     /// </summary>
     public required bool MainValve { get; init; }
 
@@ -799,12 +799,12 @@ public sealed partial record IrrigationValveConfigSet : IZWaveCommand<Irrigation
     public required byte NominalCurrentLowThreshold { get; init; }
 
     /// <summary>
-    /// Maximum Flow Scale (Properties2).
+    /// Maximum Flow Scale.
     /// </summary>
     public required byte MaximumFlowScale { get; init; }
 
     /// <summary>
-    /// Maximum Flow Precision (Properties2).
+    /// Maximum Flow Precision.
     /// </summary>
     public required byte MaximumFlowPrecision { get; init; }
 
@@ -814,12 +814,12 @@ public sealed partial record IrrigationValveConfigSet : IZWaveCommand<Irrigation
     public required ReadOnlyMemory<byte> MaximumFlowValue { get; init; }
 
     /// <summary>
-    /// Flow High Threshold Scale (Properties3).
+    /// Flow High Threshold Scale.
     /// </summary>
     public required byte FlowHighThresholdScale { get; init; }
 
     /// <summary>
-    /// Flow High Threshold Precision (Properties3).
+    /// Flow High Threshold Precision.
     /// </summary>
     public required byte FlowHighThresholdPrecision { get; init; }
 
@@ -829,12 +829,12 @@ public sealed partial record IrrigationValveConfigSet : IZWaveCommand<Irrigation
     public required ReadOnlyMemory<byte> FlowHighThresholdValue { get; init; }
 
     /// <summary>
-    /// Flow Low Threshold Scale (Properties4).
+    /// Flow Low Threshold Scale.
     /// </summary>
     public required byte FlowLowThresholdScale { get; init; }
 
     /// <summary>
-    /// Flow Low Threshold Precision (Properties4).
+    /// Flow Low Threshold Precision.
     /// </summary>
     public required byte FlowLowThresholdPrecision { get; init; }
 
@@ -962,7 +962,7 @@ public sealed partial record IrrigationValveConfigGet : IZWaveCommand<Irrigation
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Main Valve (Properties1).
+    /// Main Valve.
     /// </summary>
     public required bool MainValve { get; init; }
 
@@ -1014,7 +1014,7 @@ public sealed partial record IrrigationValveConfigReport : IZWaveCommand<Irrigat
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Main Valve (Properties1).
+    /// Main Valve.
     /// </summary>
     public required bool MainValve { get; init; }
 
@@ -1034,12 +1034,12 @@ public sealed partial record IrrigationValveConfigReport : IZWaveCommand<Irrigat
     public required byte NominalCurrentLowThreshold { get; init; }
 
     /// <summary>
-    /// Maximum Flow Scale (Properties2).
+    /// Maximum Flow Scale.
     /// </summary>
     public required byte MaximumFlowScale { get; init; }
 
     /// <summary>
-    /// Maximum Flow Precision (Properties2).
+    /// Maximum Flow Precision.
     /// </summary>
     public required byte MaximumFlowPrecision { get; init; }
 
@@ -1049,12 +1049,12 @@ public sealed partial record IrrigationValveConfigReport : IZWaveCommand<Irrigat
     public required ReadOnlyMemory<byte> MaximumFlowValue { get; init; }
 
     /// <summary>
-    /// Flow High Threshold Scale (Properties3).
+    /// Flow High Threshold Scale.
     /// </summary>
     public required byte FlowHighThresholdScale { get; init; }
 
     /// <summary>
-    /// Flow High Threshold Precision (Properties3).
+    /// Flow High Threshold Precision.
     /// </summary>
     public required byte FlowHighThresholdPrecision { get; init; }
 
@@ -1064,12 +1064,12 @@ public sealed partial record IrrigationValveConfigReport : IZWaveCommand<Irrigat
     public required ReadOnlyMemory<byte> FlowHighThresholdValue { get; init; }
 
     /// <summary>
-    /// Flow Low Threshold Scale (Properties4).
+    /// Flow Low Threshold Scale.
     /// </summary>
     public required byte FlowLowThresholdScale { get; init; }
 
     /// <summary>
-    /// Flow Low Threshold Precision (Properties4).
+    /// Flow Low Threshold Precision.
     /// </summary>
     public required byte FlowLowThresholdPrecision { get; init; }
 
@@ -1197,7 +1197,7 @@ public sealed partial record IrrigationValveRun : IZWaveCommand<IrrigationValveR
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Main Valve (Properties1).
+    /// Main Valve.
     /// </summary>
     public required bool MainValve { get; init; }
 

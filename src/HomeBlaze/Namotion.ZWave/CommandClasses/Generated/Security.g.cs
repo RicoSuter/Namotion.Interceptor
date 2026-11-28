@@ -433,17 +433,17 @@ public sealed partial record SecurityMessageEncapsulation : IZWaveCommand<Securi
     public required ReadOnlyMemory<byte> InitializationVectorByte { get; init; }
 
     /// <summary>
-    /// Sequence Counter (Properties1).
+    /// Sequence Counter.
     /// </summary>
     public required byte SequenceCounter { get; init; }
 
     /// <summary>
-    /// Sequenced (Properties1).
+    /// Sequenced.
     /// </summary>
     public required bool Sequenced { get; init; }
 
     /// <summary>
-    /// Second Frame (Properties1).
+    /// Second Frame.
     /// </summary>
     public required bool SecondFrame { get; init; }
 
@@ -548,17 +548,17 @@ public sealed partial record SecurityMessageEncapsulationNonceGet : IZWaveComman
     public required ReadOnlyMemory<byte> InitializationVectorByte { get; init; }
 
     /// <summary>
-    /// Sequence Counter (Properties1).
+    /// Sequence Counter.
     /// </summary>
     public required byte SequenceCounter { get; init; }
 
     /// <summary>
-    /// Sequenced (Properties1).
+    /// Sequenced.
     /// </summary>
     public required bool Sequenced { get; init; }
 
     /// <summary>
-    /// Second Frame (Properties1).
+    /// Second Frame.
     /// </summary>
     public required bool SecondFrame { get; init; }
 

@@ -28,12 +28,12 @@ public sealed partial record MeterTblPushConfigurationSet : IZWaveCommand<MeterT
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Operating Status Push Mode (Properties1).
+    /// Operating Status Push Mode.
     /// </summary>
     public required byte OperatingStatusPushMode { get; init; }
 
     /// <summary>
-    /// PS (Properties1).
+    /// PS.
     /// </summary>
     public required bool Ps { get; init; }
 
@@ -158,12 +158,12 @@ public sealed partial record MeterTblPushConfigurationReport : IZWaveCommand<Met
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Operating Status Push Mode (Properties1).
+    /// Operating Status Push Mode.
     /// </summary>
     public required byte OperatingStatusPushMode { get; init; }
 
     /// <summary>
-    /// PS (Properties1).
+    /// PS.
     /// </summary>
     public required bool Ps { get; init; }
 

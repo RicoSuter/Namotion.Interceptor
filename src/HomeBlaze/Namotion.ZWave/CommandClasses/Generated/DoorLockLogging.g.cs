@@ -168,12 +168,12 @@ public sealed partial record DoorLockLoggingRecordReport : IZWaveCommand<DoorLoc
     public required byte Day { get; init; }
 
     /// <summary>
-    /// Hour Local Time (Properties1).
+    /// Hour Local Time.
     /// </summary>
     public required byte HourLocalTime { get; init; }
 
     /// <summary>
-    /// Record status (Properties1).
+    /// Record status.
     /// </summary>
     public required byte RecordStatus { get; init; }
 

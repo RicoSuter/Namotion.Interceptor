@@ -112,17 +112,17 @@ public sealed partial record HrvStatusReport : IZWaveCommand<HrvStatusReport>
     public required HrvStatusStatusParameter StatusParameter { get; init; }
 
     /// <summary>
-    /// Size (Properties1).
+    /// Size.
     /// </summary>
     public required byte Size { get; init; }
 
     /// <summary>
-    /// Scale (Properties1).
+    /// Scale.
     /// </summary>
     public required byte Scale { get; init; }
 
     /// <summary>
-    /// Precision (Properties1).
+    /// Precision.
     /// </summary>
     public required byte Precision { get; init; }
 

@@ -33,7 +33,7 @@ public sealed partial record NetworkManagementBasicLearnModeSet : IZWaveCommand<
     public required byte SeqNo { get; init; }
 
     /// <summary>
-    /// Return interview status (Properties1).
+    /// Return interview status.
     /// </summary>
     public required bool ReturnInterviewStatus { get; init; }
 
@@ -493,7 +493,7 @@ public sealed partial record NetworkManagementBasicDskGet : IZWaveCommand<Networ
     public required byte SeqNo { get; init; }
 
     /// <summary>
-    /// Add mode (Properties1).
+    /// Add mode.
     /// </summary>
     public required bool AddMode { get; init; }
 
@@ -545,7 +545,7 @@ public sealed partial record NetworkManagementBasicDskReport : IZWaveCommand<Net
     public required byte SeqNo { get; init; }
 
     /// <summary>
-    /// Add mode (Properties1).
+    /// Add mode.
     /// </summary>
     public required bool AddMode { get; init; }
 

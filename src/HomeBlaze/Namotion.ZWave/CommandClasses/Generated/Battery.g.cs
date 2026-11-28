@@ -84,42 +84,42 @@ public sealed partial record BatteryReport : IZWaveCommand<BatteryReport>
     public required byte BatteryLevel { get; init; }
 
     /// <summary>
-    /// Replace/recharge (Properties1). Available from version 2.
+    /// Replace/recharge. Available from version 2.
     /// </summary>
     public byte? ReplaceRecharge { get; init; }
 
     /// <summary>
-    /// Low fluid (Properties1). Available from version 2.
+    /// Low fluid. Available from version 2.
     /// </summary>
     public bool? LowFluid { get; init; }
 
     /// <summary>
-    /// Overheating (Properties1). Available from version 2.
+    /// Overheating. Available from version 2.
     /// </summary>
     public bool? Overheating { get; init; }
 
     /// <summary>
-    /// Backup battery (Properties1). Available from version 2.
+    /// Backup battery. Available from version 2.
     /// </summary>
     public bool? BackupBattery { get; init; }
 
     /// <summary>
-    /// Rechargeable (Properties1). Available from version 2.
+    /// Rechargeable. Available from version 2.
     /// </summary>
     public bool? Rechargeable { get; init; }
 
     /// <summary>
-    /// Charging Status (Properties1). Available from version 2.
+    /// Charging Status. Available from version 2.
     /// </summary>
     public BatteryChargingStatus? ChargingStatus { get; init; }
 
     /// <summary>
-    /// Disconnected (Properties2). Available from version 2.
+    /// Disconnected. Available from version 2.
     /// </summary>
     public bool? Disconnected { get; init; }
 
     /// <summary>
-    /// Low Temperature Status (Properties2). Available from version 3.
+    /// Low Temperature Status. Available from version 3.
     /// </summary>
     public bool? LowTemperatureStatus { get; init; }
 
@@ -230,12 +230,12 @@ public sealed partial record BatteryHealthReport : IZWaveCommand<BatteryHealthRe
     public required byte MaximumCapacity { get; init; }
 
     /// <summary>
-    /// Scale (Properties1).
+    /// Scale.
     /// </summary>
     public required byte Scale { get; init; }
 
     /// <summary>
-    /// Precision (Properties1).
+    /// Precision.
     /// </summary>
     public required byte Precision { get; init; }
 

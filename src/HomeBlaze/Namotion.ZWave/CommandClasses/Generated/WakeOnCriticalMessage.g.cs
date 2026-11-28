@@ -28,7 +28,7 @@ public sealed partial record WakeOnCriticalMessageConfigurationSet : IZWaveComma
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Severity (Properties1).
+    /// Severity.
     /// </summary>
     public required byte Severity { get; init; }
 
@@ -104,7 +104,7 @@ public sealed partial record WakeOnCriticalMessageConfigurationReport : IZWaveCo
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Severity (Properties1).
+    /// Severity.
     /// </summary>
     public required byte Severity { get; init; }
 
@@ -148,7 +148,7 @@ public sealed partial record WakeOnCriticalMessageNotify : IZWaveCommand<WakeOnC
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Severity (Properties1).
+    /// Severity.
     /// </summary>
     public required byte Severity { get; init; }
 

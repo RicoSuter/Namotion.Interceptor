@@ -464,7 +464,7 @@ public sealed partial record WindowCoveringStartLevelChange : IZWaveCommand<Wind
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Up Down (Properties1).
+    /// Up Down.
     /// </summary>
     public required bool UpDown { get; init; }
 

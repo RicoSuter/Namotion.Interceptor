@@ -79,7 +79,7 @@ public sealed partial record HumidityControlOperatingStateReport : IZWaveCommand
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Operating State (Properties1).
+    /// Operating State.
     /// </summary>
     public required HumidityControlOperatingStateOperatingState OperatingState { get; init; }
 

@@ -47,7 +47,7 @@ public sealed partial record ThermostatSetbackSet : IZWaveCommand<ThermostatSetb
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Setback Type (Properties1).
+    /// Setback Type.
     /// </summary>
     public required ThermostatSetbackSetbackType SetbackType { get; init; }
 
@@ -131,7 +131,7 @@ public sealed partial record ThermostatSetbackReport : IZWaveCommand<ThermostatS
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Setback Type (Properties1).
+    /// Setback Type.
     /// </summary>
     public required ThermostatSetbackSetbackType SetbackType { get; init; }
 

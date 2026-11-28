@@ -143,12 +143,12 @@ public sealed partial record AssociationGrpInfoAssociationGroupInfoGet : IZWaveC
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// List Mode (Properties1).
+    /// List Mode.
     /// </summary>
     public required bool ListMode { get; init; }
 
     /// <summary>
-    /// Refresh cache (Properties1).
+    /// Refresh cache.
     /// </summary>
     public required bool RefreshCache { get; init; }
 
@@ -255,7 +255,7 @@ public sealed partial record AssociationGrpInfoAssociationGroupCommandListGet : 
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Allow cache (Properties1).
+    /// Allow cache.
     /// </summary>
     public required bool AllowCache { get; init; }
 

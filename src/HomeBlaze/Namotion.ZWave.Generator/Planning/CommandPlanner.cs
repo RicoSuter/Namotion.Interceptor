@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Namotion.ZWave.Generator.Model;
 
 namespace Namotion.ZWave.Generator.Planning;
@@ -5,7 +6,7 @@ namespace Namotion.ZWave.Generator.Planning;
 /// <summary>
 /// Plans the generated types of every command class.
 /// </summary>
-internal static class CommandPlanner
+internal static partial class CommandPlanner
 {
     private static readonly HashSet<string> RecordMemberNames = new(StringComparer.Ordinal)
     {
@@ -162,8 +163,29 @@ internal static class CommandPlanner
     private static string GetSummary(Candidate candidate, byte baseVersion, IReadOnlyList<ParameterModel> parameters)
     {
         var parameter = candidate.Parameter;
-        var text = candidate.Field is null ? parameter.XmlName : $"{candidate.Field.XmlName} ({parameter.XmlName})";
-        var minimumVersion = Math.Max(parameter.MinimumVersion, candidate.Field?.MinimumVersion ?? 0);
+        var text = GetSummaryName(candidate) + GetVersionText(candidate, baseVersion);
+        if (parameter.Condition is { } condition)
+        {
+            var target = parameters.Single(candidateParameter => candidateParameter.Key == condition.ParameterKey);
+            text += target is IntegerParameter { Width: > 1 }
+                ? $". Present only when {target.XmlName} is not 0"
+                : $". Present only when the bits 0x{condition.Mask:X2} of {target.XmlName} are set";
+        }
+
+        return text + ".";
+    }
+
+    private static string GetSummaryName(Candidate candidate) => candidate.Field switch
+    {
+        null => candidate.Parameter.XmlName,
+        { } field when IsContainerName(candidate.Parameter.XmlName) => field.XmlName,
+        { } field => $"{field.XmlName} ({candidate.Parameter.XmlName})"
+    };
+
+    private static string GetVersionText(Candidate candidate, byte baseVersion)
+    {
+        var text = "";
+        var minimumVersion = Math.Max(candidate.Parameter.MinimumVersion, candidate.Field?.MinimumVersion ?? 0);
         if (minimumVersion > baseVersion && baseVersion != LayoutValidator.GroupBaseVersion)
         {
             text += $". Available from version {minimumVersion}";
@@ -175,16 +197,14 @@ internal static class CommandPlanner
             text += string.Concat(runs.Zip(runs.Skip(1), (run, next) => $". At most {run.Mask >> field.Shift} before version {next.Version}"));
         }
 
-        if (parameter.Condition is { } condition)
-        {
-            var target = parameters.Single(candidateParameter => candidateParameter.Key == condition.ParameterKey);
-            text += target is IntegerParameter { Width: > 1 }
-                ? $". Present only when {target.XmlName} is not 0"
-                : $". Present only when the bits 0x{condition.Mask:X2} of {target.XmlName} are set";
-        }
-
-        return text + ".";
+        return text;
     }
+
+    // A STRUCT_BYTE named only by its position ("Properties1", "Level2") tells the reader nothing about its field.
+    private static bool IsContainerName(string xmlName) => ContainerName().IsMatch(xmlName);
+
+    [GeneratedRegex("^(Properties|Level)[0-9]*$")]
+    private static partial Regex ContainerName();
 
     private static bool IsSizeField(IReadOnlyList<ParameterModel> parameters, int parameterKey, byte mask)
         => LayoutValidator.GetSizedBy(parameters, parameterKey, mask).Any();

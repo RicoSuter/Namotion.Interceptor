@@ -357,7 +357,7 @@ public sealed partial record NotificationReport : IZWaveCommand<NotificationRepo
     public byte? Event { get; init; }
 
     /// <summary>
-    /// Sequence (Properties1). Available from version 2.
+    /// Sequence. Available from version 2.
     /// </summary>
     public bool? Sequence { get; init; }
 
@@ -591,7 +591,7 @@ public sealed partial record NotificationSupportedReport : IZWaveCommand<Notific
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// V1 Alarm (Properties1).
+    /// V1 Alarm.
     /// </summary>
     public required bool V1Alarm { get; init; }
 

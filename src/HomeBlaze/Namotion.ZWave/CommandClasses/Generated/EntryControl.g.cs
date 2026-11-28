@@ -167,7 +167,7 @@ public sealed partial record EntryControlNotification : IZWaveCommand<EntryContr
     public required byte SequenceNumber { get; init; }
 
     /// <summary>
-    /// Data Type (Properties1).
+    /// Data Type.
     /// </summary>
     public required EntryControlDataType DataType { get; init; }
 

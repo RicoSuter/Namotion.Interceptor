@@ -820,12 +820,12 @@ public sealed partial record ScheduleEntryLockTimeOffsetReport : IZWaveCommand<S
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Hour TZO (Level).
+    /// Hour TZO.
     /// </summary>
     public required byte HourTzo { get; init; }
 
     /// <summary>
-    /// Sign TZO (Level).
+    /// Sign TZO.
     /// </summary>
     public required bool SignTzo { get; init; }
 
@@ -835,12 +835,12 @@ public sealed partial record ScheduleEntryLockTimeOffsetReport : IZWaveCommand<S
     public required byte MinuteTzo { get; init; }
 
     /// <summary>
-    /// Minute Offset DST (Level2).
+    /// Minute Offset DST.
     /// </summary>
     public required byte MinuteOffsetDst { get; init; }
 
     /// <summary>
-    /// Sign Offset DST (Level2).
+    /// Sign Offset DST.
     /// </summary>
     public required bool SignOffsetDst { get; init; }
 
@@ -892,12 +892,12 @@ public sealed partial record ScheduleEntryLockTimeOffsetSet : IZWaveCommand<Sche
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Hour TZO (Level).
+    /// Hour TZO.
     /// </summary>
     public required byte HourTzo { get; init; }
 
     /// <summary>
-    /// Sign TZO (Level).
+    /// Sign TZO.
     /// </summary>
     public required bool SignTzo { get; init; }
 
@@ -907,12 +907,12 @@ public sealed partial record ScheduleEntryLockTimeOffsetSet : IZWaveCommand<Sche
     public required byte MinuteTzo { get; init; }
 
     /// <summary>
-    /// Minute Offset DST (Level2).
+    /// Minute Offset DST.
     /// </summary>
     public required byte MinuteOffsetDst { get; init; }
 
     /// <summary>
-    /// Sign Offset DST (Level2).
+    /// Sign Offset DST.
     /// </summary>
     public required bool SignOffsetDst { get; init; }
 
@@ -1218,7 +1218,7 @@ public sealed partial record ScheduleEntryLockExtendedScheduleEntryLockEnableSet
     public required byte UserIdentifierLsb { get; init; }
 
     /// <summary>
-    /// Enabled (Properties1).
+    /// Enabled.
     /// </summary>
     public required bool Enabled { get; init; }
 

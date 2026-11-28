@@ -147,7 +147,7 @@ public sealed partial record ThermostatOperatingStateReport : IZWaveCommand<Ther
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Operating State (Properties1).
+    /// Operating State.
     /// </summary>
     public required ThermostatOperatingStateOperatingState OperatingState { get; init; }
 
@@ -369,7 +369,7 @@ public sealed partial record ThermostatOperatingStateLoggingReportEntry
 {
 
     /// <summary>
-    /// Operating State Log Type (Properties1).
+    /// Operating State Log Type.
     /// </summary>
     public required byte OperatingStateLogType { get; init; }
 

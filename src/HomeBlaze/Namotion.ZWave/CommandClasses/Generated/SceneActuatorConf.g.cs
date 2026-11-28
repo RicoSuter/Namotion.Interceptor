@@ -38,7 +38,7 @@ public sealed partial record SceneActuatorConfSet : IZWaveCommand<SceneActuatorC
     public required byte DimmingDuration { get; init; }
 
     /// <summary>
-    /// Override (Level2).
+    /// Override.
     /// </summary>
     public required bool Override { get; init; }
 

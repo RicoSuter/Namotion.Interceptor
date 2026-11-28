@@ -47,12 +47,12 @@ public sealed partial record ZipNdZipNodeAdvertisement : IZWaveCommand<ZipNdZipN
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Validity (Properties1).
+    /// Validity.
     /// </summary>
     public required ZipNdValidity Validity { get; init; }
 
     /// <summary>
-    /// Local (Properties1).
+    /// Local.
     /// </summary>
     public required bool Local { get; init; }
 
@@ -229,7 +229,7 @@ public sealed partial record ZipNdZipInvNodeSolicitation : IZWaveCommand<ZipNdZi
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Local (Properties1).
+    /// Local.
     /// </summary>
     public required bool Local { get; init; }
 

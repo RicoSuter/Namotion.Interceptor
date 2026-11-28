@@ -39,6 +39,19 @@ public class CommandPlannerTests
         Assert.Contains("Present only when", sequenceNumber.Summary);
     }
 
+    [Theory]
+    [InlineData("MeterGet", "Scale", "Scale. Available from version 2. At most 3 before version 3.")]
+    [InlineData("SwitchMultilevelStartLevelChange", "IncDec", "Inc Dec. Available from version 3.")]
+    [InlineData("ChimneyFanStatusReport", "Service", "Service (Alarm Status).")]
+    public void WhenPlanningAFieldSummary_ThenAGenericParameterNameIsLeftOut(string typeName, string memberName, string summary)
+    {
+        // Act
+        var member = GetScope(typeName).Members.Single(candidate => candidate.Name == memberName);
+
+        // Assert
+        Assert.Equal(summary, member.Summary);
+    }
+
     [Fact]
     public void WhenAFieldHasDifferentValuesInTwoCommands_ThenEachEnumIsNamedAfterItsCommand()
     {

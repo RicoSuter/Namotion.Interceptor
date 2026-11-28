@@ -342,7 +342,7 @@ public sealed partial record ActiveScheduleEnableSet : IZWaveCommand<ActiveSched
     public required ushort TargetId { get; init; }
 
     /// <summary>
-    /// Enabled (Properties1).
+    /// Enabled.
     /// </summary>
     public required bool Enabled { get; init; }
 
@@ -454,12 +454,12 @@ public sealed partial record ActiveScheduleEnableReport : IZWaveCommand<ActiveSc
     public required ushort TargetId { get; init; }
 
     /// <summary>
-    /// Enabled (Properties1).
+    /// Enabled.
     /// </summary>
     public required bool Enabled { get; init; }
 
     /// <summary>
-    /// Report Code (Properties1).
+    /// Report Code.
     /// </summary>
     public required ActiveScheduleReportCode ReportCode { get; init; }
 
@@ -510,7 +510,7 @@ public sealed partial record ActiveScheduleYearDayScheduleSet : IZWaveCommand<Ac
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Set Action (Properties1).
+    /// Set Action.
     /// </summary>
     public required ActiveScheduleSetAction SetAction { get; init; }
 
@@ -771,7 +771,7 @@ public sealed partial record ActiveScheduleYearDayScheduleReport : IZWaveCommand
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Report Code (Properties1).
+    /// Report Code.
     /// </summary>
     public required ActiveScheduleReportCode ReportCode { get; init; }
 
@@ -982,7 +982,7 @@ public sealed partial record ActiveScheduleDailyRepeatingScheduleSet : IZWaveCom
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Set Action (Properties1).
+    /// Set Action.
     /// </summary>
     public required ActiveScheduleSetAction SetAction { get; init; }
 
@@ -1193,7 +1193,7 @@ public sealed partial record ActiveScheduleDailyRepeatingScheduleReport : IZWave
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Report Code (Properties1).
+    /// Report Code.
     /// </summary>
     public required ActiveScheduleReportCode ReportCode { get; init; }
 

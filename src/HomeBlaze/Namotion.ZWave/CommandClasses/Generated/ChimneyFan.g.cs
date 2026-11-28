@@ -407,12 +407,12 @@ public sealed partial record ChimneyFanStartTempSet : IZWaveCommand<ChimneyFanSt
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Scale (Properties1).
+    /// Scale.
     /// </summary>
     public required byte Scale { get; init; }
 
     /// <summary>
-    /// Precision (Properties1).
+    /// Precision.
     /// </summary>
     public required byte Precision { get; init; }
 
@@ -516,12 +516,12 @@ public sealed partial record ChimneyFanStartTempReport : IZWaveCommand<ChimneyFa
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Scale (Properties1).
+    /// Scale.
     /// </summary>
     public required byte Scale { get; init; }
 
     /// <summary>
-    /// Precision (Properties1).
+    /// Precision.
     /// </summary>
     public required byte Precision { get; init; }
 
@@ -593,12 +593,12 @@ public sealed partial record ChimneyFanStopTempSet : IZWaveCommand<ChimneyFanSto
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Scale (Properties1).
+    /// Scale.
     /// </summary>
     public required byte Scale { get; init; }
 
     /// <summary>
-    /// Precision (Properties1).
+    /// Precision.
     /// </summary>
     public required byte Precision { get; init; }
 
@@ -702,12 +702,12 @@ public sealed partial record ChimneyFanStopTempReport : IZWaveCommand<ChimneyFan
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Scale (Properties1).
+    /// Scale.
     /// </summary>
     public required byte Scale { get; init; }
 
     /// <summary>
-    /// Precision (Properties1).
+    /// Precision.
     /// </summary>
     public required byte Precision { get; init; }
 
@@ -779,12 +779,12 @@ public sealed partial record ChimneyFanAlarmTempSet : IZWaveCommand<ChimneyFanAl
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Scale (Properties1).
+    /// Scale.
     /// </summary>
     public required byte Scale { get; init; }
 
     /// <summary>
-    /// Precision (Properties1).
+    /// Precision.
     /// </summary>
     public required byte Precision { get; init; }
 
@@ -888,12 +888,12 @@ public sealed partial record ChimneyFanAlarmTempReport : IZWaveCommand<ChimneyFa
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Scale (Properties1).
+    /// Scale.
     /// </summary>
     public required byte Scale { get; init; }
 
     /// <summary>
-    /// Precision (Properties1).
+    /// Precision.
     /// </summary>
     public required byte Precision { get; init; }
 
@@ -1345,12 +1345,12 @@ public sealed partial record ChimneyFanSetupSet : IZWaveCommand<ChimneyFanSetupS
     public required byte MinSpeed { get; init; }
 
     /// <summary>
-    /// Scale 1 (Properties1).
+    /// Scale 1.
     /// </summary>
     public required byte Scale1 { get; init; }
 
     /// <summary>
-    /// Precision 1 (Properties1).
+    /// Precision 1.
     /// </summary>
     public required byte Precision1 { get; init; }
 
@@ -1360,12 +1360,12 @@ public sealed partial record ChimneyFanSetupSet : IZWaveCommand<ChimneyFanSetupS
     public required ReadOnlyMemory<byte> StartTemperature { get; init; }
 
     /// <summary>
-    /// Scale 2 (Properties2).
+    /// Scale 2.
     /// </summary>
     public required byte Scale2 { get; init; }
 
     /// <summary>
-    /// Precision 2 (Properties2).
+    /// Precision 2.
     /// </summary>
     public required byte Precision2 { get; init; }
 
@@ -1375,12 +1375,12 @@ public sealed partial record ChimneyFanSetupSet : IZWaveCommand<ChimneyFanSetupS
     public required ReadOnlyMemory<byte> StopTemperature { get; init; }
 
     /// <summary>
-    /// Scale 3 (Properties3).
+    /// Scale 3.
     /// </summary>
     public required byte Scale3 { get; init; }
 
     /// <summary>
-    /// Precision 3 (Properties3).
+    /// Precision 3.
     /// </summary>
     public required byte Precision3 { get; init; }
 
@@ -1550,12 +1550,12 @@ public sealed partial record ChimneyFanSetupReport : IZWaveCommand<ChimneyFanSet
     public required byte MinSpeed { get; init; }
 
     /// <summary>
-    /// Scale 1 (Properties1).
+    /// Scale 1.
     /// </summary>
     public required byte Scale1 { get; init; }
 
     /// <summary>
-    /// Precision 1 (Properties1).
+    /// Precision 1.
     /// </summary>
     public required byte Precision1 { get; init; }
 
@@ -1565,12 +1565,12 @@ public sealed partial record ChimneyFanSetupReport : IZWaveCommand<ChimneyFanSet
     public required ReadOnlyMemory<byte> StartTemperature { get; init; }
 
     /// <summary>
-    /// Scale 2 (Properties2).
+    /// Scale 2.
     /// </summary>
     public required byte Scale2 { get; init; }
 
     /// <summary>
-    /// Precision 2 (Properties2).
+    /// Precision 2.
     /// </summary>
     public required byte Precision2 { get; init; }
 
@@ -1580,12 +1580,12 @@ public sealed partial record ChimneyFanSetupReport : IZWaveCommand<ChimneyFanSet
     public required ReadOnlyMemory<byte> StopTemperature { get; init; }
 
     /// <summary>
-    /// Scale 3 (Properties3).
+    /// Scale 3.
     /// </summary>
     public required byte Scale3 { get; init; }
 
     /// <summary>
-    /// Precision 3 (Properties3).
+    /// Precision 3.
     /// </summary>
     public required byte Precision3 { get; init; }
 
@@ -1780,12 +1780,12 @@ public sealed partial record ChimneyFanStatusReport : IZWaveCommand<ChimneyFanSt
     public required bool StartTemperatureExceeded { get; init; }
 
     /// <summary>
-    /// Scale (Properties1).
+    /// Scale.
     /// </summary>
     public required byte Scale { get; init; }
 
     /// <summary>
-    /// Precision (Properties1).
+    /// Precision.
     /// </summary>
     public required byte Precision { get; init; }
 
