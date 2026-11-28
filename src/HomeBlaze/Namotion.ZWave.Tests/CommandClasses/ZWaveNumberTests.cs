@@ -25,8 +25,11 @@ public class ZWaveNumberTests
     [InlineData(new byte[] { 0x01 }, 8)]
     public void WhenTheSizeOrPrecisionIsInvalid_ThenNullIsReturned(byte[] value, int precision)
     {
-        // Act & Assert
-        Assert.Null(ZWaveNumber.Decode(value, precision));
+        // Act
+        var number = ZWaveNumber.Decode(value, precision);
+
+        // Assert
+        Assert.Null(number);
     }
 
     [Theory]

@@ -52,15 +52,22 @@ public class ZWaveNamesTests
     [InlineData("Resolution", false)]
     public void WhenCheckingForAReservedName_ThenOnlyReservedNamesMatch(string name, bool expected)
     {
-        // Act & Assert
-        Assert.Equal(expected, ZWaveNames.IsReserved(name));
+        // Act
+        var isReserved = ZWaveNames.IsReserved(name);
+
+        // Assert
+        Assert.Equal(expected, isReserved);
     }
 
     [Fact]
     public void WhenNamingACommandClass_ThenThePrefixIsRemoved()
     {
-        // Act & Assert
-        Assert.Equal("SensorMultilevel", ZWaveNames.CommandClassName("COMMAND_CLASS_SENSOR_MULTILEVEL"));
-        Assert.Equal("ZWavePlusInfo", ZWaveNames.CommandClassName("COMMAND_CLASS_ZWAVEPLUS_INFO"));
+        // Act
+        var sensor = ZWaveNames.CommandClassName("COMMAND_CLASS_SENSOR_MULTILEVEL");
+        var plusInfo = ZWaveNames.CommandClassName("COMMAND_CLASS_ZWAVEPLUS_INFO");
+
+        // Assert
+        Assert.Equal("SensorMultilevel", sensor);
+        Assert.Equal("ZWavePlusInfo", plusInfo);
     }
 }

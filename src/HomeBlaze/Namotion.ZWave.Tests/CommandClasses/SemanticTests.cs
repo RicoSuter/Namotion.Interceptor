@@ -77,8 +77,11 @@ public class SemanticTests
     [InlineData(0xFE, null)]
     public void WhenABinarySwitchReports_ThenItsStateIsRead(byte value, bool? expected)
     {
-        // Act & Assert
-        Assert.Equal(expected, Decode<SwitchBinaryReport>(0x25, 0x03, value).IsOn);
+        // Act
+        var report = Decode<SwitchBinaryReport>(0x25, 0x03, value);
+
+        // Assert
+        Assert.Equal(expected, report.IsOn);
     }
 
     [Theory]
@@ -88,9 +91,13 @@ public class SemanticTests
     [InlineData(0xFE, null)]
     public void WhenAMultilevelSwitchReports_ThenItsLevelIsRead(byte value, byte? expected)
     {
-        // Act & Assert
-        Assert.Equal(expected, Decode<SwitchMultilevelReport>(0x26, 0x03, value).CurrentLevel);
-        Assert.Equal(expected, Decode<BasicReport>(0x20, 0x03, value).CurrentLevel);
+        // Act
+        var multilevel = Decode<SwitchMultilevelReport>(0x26, 0x03, value);
+        var basic = Decode<BasicReport>(0x20, 0x03, value);
+
+        // Assert
+        Assert.Equal(expected, multilevel.CurrentLevel);
+        Assert.Equal(expected, basic.CurrentLevel);
     }
 
     [Theory]
@@ -98,8 +105,11 @@ public class SemanticTests
     [InlineData(0xFF, true)]
     public void WhenABinarySensorReports_ThenDetectionIsRead(byte value, bool expected)
     {
-        // Act & Assert
-        Assert.Equal(expected, Decode<SensorBinaryReport>(0x30, 0x03, value).IsDetected);
+        // Act
+        var report = Decode<SensorBinaryReport>(0x30, 0x03, value);
+
+        // Assert
+        Assert.Equal(expected, report.IsDetected);
     }
 
     [Fact]

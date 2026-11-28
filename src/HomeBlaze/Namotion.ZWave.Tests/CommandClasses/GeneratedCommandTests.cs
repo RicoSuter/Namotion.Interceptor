@@ -56,9 +56,13 @@ public class GeneratedCommandTests
     [Fact]
     public void WhenARequiredParameterIsMissing_ThenDecodingFails()
     {
-        // Act & Assert
-        Assert.False(MeterReport.TryDecode([0x21], out _));
-        Assert.False(MeterReport.TryDecode([0x21, 0x34, 0x00], out _));
+        // Act
+        var withoutProperties = MeterReport.TryDecode([0x21], out _);
+        var withoutValue = MeterReport.TryDecode([0x21, 0x34, 0x00], out _);
+
+        // Assert
+        Assert.False(withoutProperties);
+        Assert.False(withoutValue);
     }
 
     [Fact]

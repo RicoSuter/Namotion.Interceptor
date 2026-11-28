@@ -53,18 +53,24 @@ public class RegistryTests
     [Fact]
     public void WhenLookingUpAnUnknownType_ThenNullIsReturned()
     {
-        // Act & Assert
-        Assert.Null(ZWaveSensorTypes.Get(0xFE));
-        Assert.Null(ZWaveMeterTypes.Get(0xFE));
-        Assert.Null(ZWaveNotificationTypes.Get(0xFE));
+        // Act
+        var sensorType = ZWaveSensorTypes.Get(0xFE);
+        var meterType = ZWaveMeterTypes.Get(0xFE);
+        var notificationType = ZWaveNotificationTypes.Get(0xFE);
+
+        // Assert
+        Assert.Null(sensorType);
+        Assert.Null(meterType);
+        Assert.Null(notificationType);
     }
 
     [Fact]
     public void WhenListingTheTables_ThenEveryPortedEntryIsPresent()
     {
-        // Act & Assert
-        Assert.Equal(88, ZWaveSensorTypes.All.Length);
-        Assert.Equal(5, ZWaveMeterTypes.All.Length);
-        Assert.Equal(22, ZWaveNotificationTypes.All.Length);
+        // Act
+        var counts = (ZWaveSensorTypes.All.Length, ZWaveMeterTypes.All.Length, ZWaveNotificationTypes.All.Length);
+
+        // Assert
+        Assert.Equal((88, 5, 22), counts);
     }
 }
