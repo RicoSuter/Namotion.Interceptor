@@ -14,19 +14,13 @@ namespace Namotion.ZWave.CommandClasses;
 /// </summary>
 public sealed partial record SecurityPanelZoneNumberSupportedGet : IZWaveCommand<SecurityPanelZoneNumberSupportedGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.SecurityPanelZone;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x01;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -52,19 +46,13 @@ public sealed partial record SecurityPanelZoneNumberSupportedGet : IZWaveCommand
 /// </summary>
 public sealed partial record SecurityPanelZoneSupportedReport : IZWaveCommand<SecurityPanelZoneSupportedReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.SecurityPanelZone;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x02;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -108,19 +96,13 @@ public sealed partial record SecurityPanelZoneSupportedReport : IZWaveCommand<Se
 /// </summary>
 public sealed partial record SecurityPanelZoneTypeGet : IZWaveCommand<SecurityPanelZoneTypeGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.SecurityPanelZone;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x03;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -158,19 +140,13 @@ public sealed partial record SecurityPanelZoneTypeGet : IZWaveCommand<SecurityPa
 /// </summary>
 public sealed partial record SecurityPanelZoneTypeReport : IZWaveCommand<SecurityPanelZoneTypeReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.SecurityPanelZone;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x04;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -216,19 +192,13 @@ public sealed partial record SecurityPanelZoneTypeReport : IZWaveCommand<Securit
 /// </summary>
 public sealed partial record SecurityPanelZoneStateGet : IZWaveCommand<SecurityPanelZoneStateGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.SecurityPanelZone;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x05;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -266,19 +236,13 @@ public sealed partial record SecurityPanelZoneStateGet : IZWaveCommand<SecurityP
 /// </summary>
 public sealed partial record SecurityPanelZoneStateReport : IZWaveCommand<SecurityPanelZoneStateReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.SecurityPanelZone;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x06;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;

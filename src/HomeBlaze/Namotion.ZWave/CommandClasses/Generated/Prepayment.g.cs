@@ -29,19 +29,13 @@ public enum PrepaymentBalanceType : byte
 /// </summary>
 public sealed partial record PrepaymentBalanceGet : IZWaveCommand<PrepaymentBalanceGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.Prepayment;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x01;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -79,19 +73,13 @@ public sealed partial record PrepaymentBalanceGet : IZWaveCommand<PrepaymentBala
 /// </summary>
 public sealed partial record PrepaymentBalanceReport : IZWaveCommand<PrepaymentBalanceReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.Prepayment;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x02;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -205,19 +193,13 @@ public sealed partial record PrepaymentBalanceReport : IZWaveCommand<PrepaymentB
 /// </summary>
 public sealed partial record PrepaymentSupportedGet : IZWaveCommand<PrepaymentSupportedGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.Prepayment;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x03;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -243,19 +225,13 @@ public sealed partial record PrepaymentSupportedGet : IZWaveCommand<PrepaymentSu
 /// </summary>
 public sealed partial record PrepaymentSupportedReport : IZWaveCommand<PrepaymentSupportedReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.Prepayment;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x04;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;

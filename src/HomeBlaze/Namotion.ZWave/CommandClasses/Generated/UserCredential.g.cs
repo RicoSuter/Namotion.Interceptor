@@ -752,19 +752,13 @@ public enum UserCredentialUserType : byte
 /// </summary>
 public sealed partial record UserCredentialUserCapabilitiesGet : IZWaveCommand<UserCredentialUserCapabilitiesGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.UserCredential;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x01;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -790,19 +784,13 @@ public sealed partial record UserCredentialUserCapabilitiesGet : IZWaveCommand<U
 /// </summary>
 public sealed partial record UserCredentialUserCapabilitiesReport : IZWaveCommand<UserCredentialUserCapabilitiesReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.UserCredential;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x02;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -904,19 +892,13 @@ public sealed partial record UserCredentialUserCapabilitiesReport : IZWaveComman
 /// </summary>
 public sealed partial record UserCredentialCredentialCapabilitiesGet : IZWaveCommand<UserCredentialCredentialCapabilitiesGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.UserCredential;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x03;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -942,19 +924,13 @@ public sealed partial record UserCredentialCredentialCapabilitiesGet : IZWaveCom
 /// </summary>
 public sealed partial record UserCredentialCredentialCapabilitiesReport : IZWaveCommand<UserCredentialCredentialCapabilitiesReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.UserCredential;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x04;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -1523,19 +1499,13 @@ public sealed partial record UserCredentialCredentialCapabilitiesReportVg9Number
 /// </summary>
 public sealed partial record UserCredentialUserSet : IZWaveCommand<UserCredentialUserSet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.UserCredential;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x05;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -1631,19 +1601,13 @@ public sealed partial record UserCredentialUserSet : IZWaveCommand<UserCredentia
 /// </summary>
 public sealed partial record UserCredentialUserGet : IZWaveCommand<UserCredentialUserGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.UserCredential;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x06;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -1681,19 +1645,13 @@ public sealed partial record UserCredentialUserGet : IZWaveCommand<UserCredentia
 /// </summary>
 public sealed partial record UserCredentialUserReport : IZWaveCommand<UserCredentialUserReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.UserCredential;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x07;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -1813,19 +1771,13 @@ public sealed partial record UserCredentialUserReport : IZWaveCommand<UserCreden
 /// </summary>
 public sealed partial record UserCredentialCredentialSet : IZWaveCommand<UserCredentialCredentialSet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.UserCredential;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x0A;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -1897,19 +1849,13 @@ public sealed partial record UserCredentialCredentialSet : IZWaveCommand<UserCre
 /// </summary>
 public sealed partial record UserCredentialCredentialGet : IZWaveCommand<UserCredentialCredentialGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.UserCredential;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x0B;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -1963,19 +1909,13 @@ public sealed partial record UserCredentialCredentialGet : IZWaveCommand<UserCre
 /// </summary>
 public sealed partial record UserCredentialCredentialReport : IZWaveCommand<UserCredentialCredentialReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.UserCredential;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x0C;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -2087,19 +2027,13 @@ public sealed partial record UserCredentialCredentialReport : IZWaveCommand<User
 /// </summary>
 public sealed partial record UserCredentialCredentialLearnStart : IZWaveCommand<UserCredentialCredentialLearnStart>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.UserCredential;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x0F;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -2169,19 +2103,13 @@ public sealed partial record UserCredentialCredentialLearnStart : IZWaveCommand<
 /// </summary>
 public sealed partial record UserCredentialCredentialLearnCancel : IZWaveCommand<UserCredentialCredentialLearnCancel>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.UserCredential;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x10;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -2207,19 +2135,13 @@ public sealed partial record UserCredentialCredentialLearnCancel : IZWaveCommand
 /// </summary>
 public sealed partial record UserCredentialCredentialLearnReport : IZWaveCommand<UserCredentialCredentialLearnReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.UserCredential;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x11;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -2289,19 +2211,13 @@ public sealed partial record UserCredentialCredentialLearnReport : IZWaveCommand
 /// </summary>
 public sealed partial record UserCredentialAssociationSet : IZWaveCommand<UserCredentialAssociationSet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.UserCredential;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x12;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -2355,19 +2271,13 @@ public sealed partial record UserCredentialAssociationSet : IZWaveCommand<UserCr
 /// </summary>
 public sealed partial record UserCredentialAssociationReport : IZWaveCommand<UserCredentialAssociationReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.UserCredential;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x13;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -2429,19 +2339,13 @@ public sealed partial record UserCredentialAssociationReport : IZWaveCommand<Use
 /// </summary>
 public sealed partial record UserCredentialAllUsersChecksumGet : IZWaveCommand<UserCredentialAllUsersChecksumGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.UserCredential;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x14;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -2467,19 +2371,13 @@ public sealed partial record UserCredentialAllUsersChecksumGet : IZWaveCommand<U
 /// </summary>
 public sealed partial record UserCredentialAllUsersChecksumReport : IZWaveCommand<UserCredentialAllUsersChecksumReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.UserCredential;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x15;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -2517,19 +2415,13 @@ public sealed partial record UserCredentialAllUsersChecksumReport : IZWaveComman
 /// </summary>
 public sealed partial record UserCredentialUserChecksumGet : IZWaveCommand<UserCredentialUserChecksumGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.UserCredential;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x16;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -2567,19 +2459,13 @@ public sealed partial record UserCredentialUserChecksumGet : IZWaveCommand<UserC
 /// </summary>
 public sealed partial record UserCredentialUserChecksumReport : IZWaveCommand<UserCredentialUserChecksumReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.UserCredential;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x17;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -2625,19 +2511,13 @@ public sealed partial record UserCredentialUserChecksumReport : IZWaveCommand<Us
 /// </summary>
 public sealed partial record UserCredentialCredentialChecksumGet : IZWaveCommand<UserCredentialCredentialChecksumGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.UserCredential;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x18;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -2675,19 +2555,13 @@ public sealed partial record UserCredentialCredentialChecksumGet : IZWaveCommand
 /// </summary>
 public sealed partial record UserCredentialCredentialChecksumReport : IZWaveCommand<UserCredentialCredentialChecksumReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.UserCredential;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x19;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -2733,19 +2607,13 @@ public sealed partial record UserCredentialCredentialChecksumReport : IZWaveComm
 /// </summary>
 public sealed partial record UserCredentialAdminPinCodeSet : IZWaveCommand<UserCredentialAdminPinCodeSet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.UserCredential;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x1A;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -2785,19 +2653,13 @@ public sealed partial record UserCredentialAdminPinCodeSet : IZWaveCommand<UserC
 /// </summary>
 public sealed partial record UserCredentialAdminPinCodeGet : IZWaveCommand<UserCredentialAdminPinCodeGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.UserCredential;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x1B;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -2823,19 +2685,13 @@ public sealed partial record UserCredentialAdminPinCodeGet : IZWaveCommand<UserC
 /// </summary>
 public sealed partial record UserCredentialAdminPinCodeReport : IZWaveCommand<UserCredentialAdminPinCodeReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.UserCredential;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x1C;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -2881,19 +2737,13 @@ public sealed partial record UserCredentialAdminPinCodeReport : IZWaveCommand<Us
 /// </summary>
 public sealed partial record UserCredentialKeyLockerCapabilitiesGet : IZWaveCommand<UserCredentialKeyLockerCapabilitiesGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.UserCredential;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x1D;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 2;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -2919,19 +2769,13 @@ public sealed partial record UserCredentialKeyLockerCapabilitiesGet : IZWaveComm
 /// </summary>
 public sealed partial record UserCredentialKeyLockerCapabilitiesReport : IZWaveCommand<UserCredentialKeyLockerCapabilitiesReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.UserCredential;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x1E;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 2;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -3192,19 +3036,13 @@ public sealed partial record UserCredentialKeyLockerCapabilitiesReportVg4MaxLeng
 /// <remarks>The payload is not decoded: The size of 'Entry Data' references 'Entry Data Length' with mask 0xFF, which is no size field.</remarks>
 public sealed partial record UserCredentialKeyLockerEntrySet : IZWaveCommand<UserCredentialKeyLockerEntrySet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.UserCredential;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x1F;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 2;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -3236,19 +3074,13 @@ public sealed partial record UserCredentialKeyLockerEntrySet : IZWaveCommand<Use
 /// </summary>
 public sealed partial record UserCredentialKeyLockerEntryGet : IZWaveCommand<UserCredentialKeyLockerEntryGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.UserCredential;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x20;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 2;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -3295,19 +3127,13 @@ public sealed partial record UserCredentialKeyLockerEntryGet : IZWaveCommand<Use
 /// <remarks>The payload is not decoded: The size of 'Entry Data' references 'Entry Data Length' with mask 0xFF, which is no size field.</remarks>
 public sealed partial record UserCredentialKeyLockerEntryReport : IZWaveCommand<UserCredentialKeyLockerEntryReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.UserCredential;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x21;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 2;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -3339,19 +3165,13 @@ public sealed partial record UserCredentialKeyLockerEntryReport : IZWaveCommand<
 /// </summary>
 public sealed partial record UserCredentialConfigurationCapabilitiesGet : IZWaveCommand<UserCredentialConfigurationCapabilitiesGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.UserCredential;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x22;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 3;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -3377,19 +3197,13 @@ public sealed partial record UserCredentialConfigurationCapabilitiesGet : IZWave
 /// </summary>
 public sealed partial record UserCredentialConfigurationCapabilitiesReport : IZWaveCommand<UserCredentialConfigurationCapabilitiesReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.UserCredential;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x23;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 3;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -3478,19 +3292,13 @@ public sealed partial record UserCredentialConfigurationCapabilitiesReportVg1Sup
 /// </summary>
 public sealed partial record UserCredentialConfigurationSet : IZWaveCommand<UserCredentialConfigurationSet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.UserCredential;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x24;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 3;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -3538,19 +3346,13 @@ public sealed partial record UserCredentialConfigurationSet : IZWaveCommand<User
 /// </summary>
 public sealed partial record UserCredentialConfigurationGet : IZWaveCommand<UserCredentialConfigurationGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.UserCredential;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x25;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 3;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -3639,19 +3441,13 @@ public sealed partial record UserCredentialConfigurationGetVg1ConfigurationParam
 /// </summary>
 public sealed partial record UserCredentialConfigurationReport : IZWaveCommand<UserCredentialConfigurationReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.UserCredential;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x26;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 3;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;

@@ -14,19 +14,13 @@ namespace Namotion.ZWave.CommandClasses;
 /// </summary>
 public sealed partial record SimpleAvControlSet : IZWaveCommand<SimpleAvControlSet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.SimpleAvControl;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x01;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -131,19 +125,13 @@ public sealed partial record SimpleAvControlSetEntry
 /// </summary>
 public sealed partial record SimpleAvControlGet : IZWaveCommand<SimpleAvControlGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.SimpleAvControl;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x02;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -169,19 +157,13 @@ public sealed partial record SimpleAvControlGet : IZWaveCommand<SimpleAvControlG
 /// </summary>
 public sealed partial record SimpleAvControlReport : IZWaveCommand<SimpleAvControlReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.SimpleAvControl;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x03;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -219,19 +201,13 @@ public sealed partial record SimpleAvControlReport : IZWaveCommand<SimpleAvContr
 /// </summary>
 public sealed partial record SimpleAvControlSupportedGet : IZWaveCommand<SimpleAvControlSupportedGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.SimpleAvControl;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x04;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -269,19 +245,13 @@ public sealed partial record SimpleAvControlSupportedGet : IZWaveCommand<SimpleA
 /// </summary>
 public sealed partial record SimpleAvControlSupportedReport : IZWaveCommand<SimpleAvControlSupportedReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.SimpleAvControl;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x05;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;

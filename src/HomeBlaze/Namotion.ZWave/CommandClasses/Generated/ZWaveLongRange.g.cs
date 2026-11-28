@@ -14,19 +14,13 @@ namespace Namotion.ZWave.CommandClasses;
 /// </summary>
 public sealed partial record ZWaveLongRangeZWaveLrCmdNoOperation : IZWaveCommand<ZWaveLongRangeZWaveLrCmdNoOperation>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ZWaveLongRange;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x00;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -52,19 +46,13 @@ public sealed partial record ZWaveLongRangeZWaveLrCmdNoOperation : IZWaveCommand
 /// </summary>
 public sealed partial record ZWaveLongRangeZWaveLrCmdNodeInfoFrame : IZWaveCommand<ZWaveLongRangeZWaveLrCmdNodeInfoFrame>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ZWaveLongRange;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x01;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -162,19 +150,13 @@ public sealed partial record ZWaveLongRangeZWaveLrCmdNodeInfoFrame : IZWaveComma
 /// </summary>
 public sealed partial record ZWaveLongRangeZWaveLrCmdRequestNodeInfo : IZWaveCommand<ZWaveLongRangeZWaveLrCmdRequestNodeInfo>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ZWaveLongRange;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x02;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -200,19 +182,13 @@ public sealed partial record ZWaveLongRangeZWaveLrCmdRequestNodeInfo : IZWaveCom
 /// </summary>
 public sealed partial record ZWaveLongRangeZWaveLrCmdAssignIds : IZWaveCommand<ZWaveLongRangeZWaveLrCmdAssignIds>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ZWaveLongRange;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x03;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -258,19 +234,13 @@ public sealed partial record ZWaveLongRangeZWaveLrCmdAssignIds : IZWaveCommand<Z
 /// </summary>
 public sealed partial record ZWaveLongRangeZWaveLrCmdExcludeRequest : IZWaveCommand<ZWaveLongRangeZWaveLrCmdExcludeRequest>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ZWaveLongRange;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x23;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -296,19 +266,13 @@ public sealed partial record ZWaveLongRangeZWaveLrCmdExcludeRequest : IZWaveComm
 /// </summary>
 public sealed partial record ZWaveLongRangeZWaveLrCmdIncludedNodeInfo : IZWaveCommand<ZWaveLongRangeZWaveLrCmdIncludedNodeInfo>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ZWaveLongRange;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x26;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -346,19 +310,13 @@ public sealed partial record ZWaveLongRangeZWaveLrCmdIncludedNodeInfo : IZWaveCo
 /// </summary>
 public sealed partial record ZWaveLongRangeZWaveLrCmdSmartstartPrime : IZWaveCommand<ZWaveLongRangeZWaveLrCmdSmartstartPrime>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ZWaveLongRange;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x27;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -450,19 +408,13 @@ public sealed partial record ZWaveLongRangeZWaveLrCmdSmartstartPrime : IZWaveCom
 /// </summary>
 public sealed partial record ZWaveLongRangeZWaveLrCmdSmartstartInclude : IZWaveCommand<ZWaveLongRangeZWaveLrCmdSmartstartInclude>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ZWaveLongRange;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x28;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -554,19 +506,13 @@ public sealed partial record ZWaveLongRangeZWaveLrCmdSmartstartInclude : IZWaveC
 /// </summary>
 public sealed partial record ZWaveLongRangeZWaveLrCmdExcludeRequestConfirmation : IZWaveCommand<ZWaveLongRangeZWaveLrCmdExcludeRequestConfirmation>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ZWaveLongRange;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x29;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -620,19 +566,13 @@ public sealed partial record ZWaveLongRangeZWaveLrCmdExcludeRequestConfirmation 
 /// </summary>
 public sealed partial record ZWaveLongRangeZWaveLrCmdNonSecureInclusionStepComplete : IZWaveCommand<ZWaveLongRangeZWaveLrCmdNonSecureInclusionStepComplete>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ZWaveLongRange;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x2A;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;

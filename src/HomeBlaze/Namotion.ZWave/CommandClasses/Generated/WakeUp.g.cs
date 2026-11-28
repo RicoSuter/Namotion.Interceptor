@@ -14,19 +14,13 @@ namespace Namotion.ZWave.CommandClasses;
 /// </summary>
 public sealed partial record WakeUpIntervalSet : IZWaveCommand<WakeUpIntervalSet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.WakeUp;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x04;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -72,19 +66,13 @@ public sealed partial record WakeUpIntervalSet : IZWaveCommand<WakeUpIntervalSet
 /// </summary>
 public sealed partial record WakeUpIntervalGet : IZWaveCommand<WakeUpIntervalGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.WakeUp;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x05;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -110,19 +98,13 @@ public sealed partial record WakeUpIntervalGet : IZWaveCommand<WakeUpIntervalGet
 /// </summary>
 public sealed partial record WakeUpIntervalReport : IZWaveCommand<WakeUpIntervalReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.WakeUp;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x06;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -168,19 +150,13 @@ public sealed partial record WakeUpIntervalReport : IZWaveCommand<WakeUpInterval
 /// </summary>
 public sealed partial record WakeUpNotification : IZWaveCommand<WakeUpNotification>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.WakeUp;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x07;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -206,19 +182,13 @@ public sealed partial record WakeUpNotification : IZWaveCommand<WakeUpNotificati
 /// </summary>
 public sealed partial record WakeUpNoMoreInformation : IZWaveCommand<WakeUpNoMoreInformation>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.WakeUp;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x08;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -244,19 +214,13 @@ public sealed partial record WakeUpNoMoreInformation : IZWaveCommand<WakeUpNoMor
 /// </summary>
 public sealed partial record WakeUpIntervalCapabilitiesGet : IZWaveCommand<WakeUpIntervalCapabilitiesGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.WakeUp;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x09;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 2;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -282,19 +246,13 @@ public sealed partial record WakeUpIntervalCapabilitiesGet : IZWaveCommand<WakeU
 /// </summary>
 public sealed partial record WakeUpIntervalCapabilitiesReport : IZWaveCommand<WakeUpIntervalCapabilitiesReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.WakeUp;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x0A;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 2;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;

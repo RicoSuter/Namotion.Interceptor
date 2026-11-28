@@ -48,19 +48,13 @@ public enum ActiveScheduleSetAction : byte
 /// </summary>
 public sealed partial record ActiveScheduleCapabilitiesGet : IZWaveCommand<ActiveScheduleCapabilitiesGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ActiveSchedule;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x01;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -86,19 +80,13 @@ public sealed partial record ActiveScheduleCapabilitiesGet : IZWaveCommand<Activ
 /// </summary>
 public sealed partial record ActiveScheduleCapabilitiesReport : IZWaveCommand<ActiveScheduleCapabilitiesReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ActiveSchedule;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x02;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -309,19 +297,13 @@ public sealed partial record ActiveScheduleCapabilitiesReportVg3NumberOfSupporte
 /// </summary>
 public sealed partial record ActiveScheduleEnableSet : IZWaveCommand<ActiveScheduleEnableSet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ActiveSchedule;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x03;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -375,19 +357,13 @@ public sealed partial record ActiveScheduleEnableSet : IZWaveCommand<ActiveSched
 /// </summary>
 public sealed partial record ActiveScheduleEnableGet : IZWaveCommand<ActiveScheduleEnableGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ActiveSchedule;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x04;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -433,19 +409,13 @@ public sealed partial record ActiveScheduleEnableGet : IZWaveCommand<ActiveSched
 /// </summary>
 public sealed partial record ActiveScheduleEnableReport : IZWaveCommand<ActiveScheduleEnableReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ActiveSchedule;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x05;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -505,19 +475,13 @@ public sealed partial record ActiveScheduleEnableReport : IZWaveCommand<ActiveSc
 /// </summary>
 public sealed partial record ActiveScheduleYearDayScheduleSet : IZWaveCommand<ActiveScheduleYearDayScheduleSet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ActiveSchedule;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x06;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -669,19 +633,13 @@ public sealed partial record ActiveScheduleYearDayScheduleSet : IZWaveCommand<Ac
 /// </summary>
 public sealed partial record ActiveScheduleYearDayScheduleGet : IZWaveCommand<ActiveScheduleYearDayScheduleGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ActiveSchedule;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x07;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -735,19 +693,13 @@ public sealed partial record ActiveScheduleYearDayScheduleGet : IZWaveCommand<Ac
 /// </summary>
 public sealed partial record ActiveScheduleYearDayScheduleReport : IZWaveCommand<ActiveScheduleYearDayScheduleReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ActiveSchedule;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x08;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -907,19 +859,13 @@ public sealed partial record ActiveScheduleYearDayScheduleReport : IZWaveCommand
 /// </summary>
 public sealed partial record ActiveScheduleDailyRepeatingScheduleSet : IZWaveCommand<ActiveScheduleDailyRepeatingScheduleSet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ActiveSchedule;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x09;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -1031,19 +977,13 @@ public sealed partial record ActiveScheduleDailyRepeatingScheduleSet : IZWaveCom
 /// </summary>
 public sealed partial record ActiveScheduleDailyRepeatingScheduleGet : IZWaveCommand<ActiveScheduleDailyRepeatingScheduleGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ActiveSchedule;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x0A;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -1097,19 +1037,13 @@ public sealed partial record ActiveScheduleDailyRepeatingScheduleGet : IZWaveCom
 /// </summary>
 public sealed partial record ActiveScheduleDailyRepeatingScheduleReport : IZWaveCommand<ActiveScheduleDailyRepeatingScheduleReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ActiveSchedule;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x0B;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;

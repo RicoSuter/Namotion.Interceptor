@@ -132,19 +132,13 @@ public enum NotificationType : byte
 /// </summary>
 public sealed partial record NotificationEventSupportedGet : IZWaveCommand<NotificationEventSupportedGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.Notification;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x01;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 3;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -182,19 +176,13 @@ public sealed partial record NotificationEventSupportedGet : IZWaveCommand<Notif
 /// </summary>
 public sealed partial record NotificationEventSupportedReport : IZWaveCommand<NotificationEventSupportedReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.Notification;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x02;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 3;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -242,19 +230,13 @@ public sealed partial record NotificationEventSupportedReport : IZWaveCommand<No
 /// </summary>
 public sealed partial record NotificationGet : IZWaveCommand<NotificationGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.Notification;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x04;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -319,19 +301,13 @@ public sealed partial record NotificationGet : IZWaveCommand<NotificationGet>
 /// </summary>
 public sealed partial record NotificationReport : IZWaveCommand<NotificationReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.Notification;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x05;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -471,19 +447,13 @@ public sealed partial record NotificationReport : IZWaveCommand<NotificationRepo
 /// </summary>
 public sealed partial record NotificationSet : IZWaveCommand<NotificationSet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.Notification;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x06;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 2;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -529,19 +499,13 @@ public sealed partial record NotificationSet : IZWaveCommand<NotificationSet>
 /// </summary>
 public sealed partial record NotificationSupportedGet : IZWaveCommand<NotificationSupportedGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.Notification;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x07;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 2;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -567,19 +531,13 @@ public sealed partial record NotificationSupportedGet : IZWaveCommand<Notificati
 /// </summary>
 public sealed partial record NotificationSupportedReport : IZWaveCommand<NotificationSupportedReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.Notification;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x08;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 2;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;

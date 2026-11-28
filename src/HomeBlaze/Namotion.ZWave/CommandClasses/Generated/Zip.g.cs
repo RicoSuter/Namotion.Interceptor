@@ -15,19 +15,13 @@ namespace Namotion.ZWave.CommandClasses;
 /// <remarks>The payload is not decoded: The layout of version 1 is not a prefix of the layout of version 4.</remarks>
 public sealed partial record ZipCommandZipPacket : IZWaveCommand<ZipCommandZipPacket>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.Zip;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x02;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -59,19 +53,13 @@ public sealed partial record ZipCommandZipPacket : IZWaveCommand<ZipCommandZipPa
 /// </summary>
 public sealed partial record ZipCommandZipKeepAlive : IZWaveCommand<ZipCommandZipKeepAlive>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.Zip;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x03;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 4;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;

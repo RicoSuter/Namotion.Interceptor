@@ -15,19 +15,13 @@ namespace Namotion.ZWave.CommandClasses;
 /// <remarks>The payload is not decoded: Parameter 'Marker' has the unsupported type MARKER.</remarks>
 public sealed partial record MultiChannelAssociationSet : IZWaveCommand<MultiChannelAssociationSet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.MultiChannelAssociation;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x01;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -59,19 +53,13 @@ public sealed partial record MultiChannelAssociationSet : IZWaveCommand<MultiCha
 /// </summary>
 public sealed partial record MultiChannelAssociationGet : IZWaveCommand<MultiChannelAssociationGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.MultiChannelAssociation;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x02;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -110,19 +98,13 @@ public sealed partial record MultiChannelAssociationGet : IZWaveCommand<MultiCha
 /// <remarks>The payload is not decoded: Parameter 'Marker' has the unsupported type MARKER.</remarks>
 public sealed partial record MultiChannelAssociationReport : IZWaveCommand<MultiChannelAssociationReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.MultiChannelAssociation;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x03;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -155,19 +137,13 @@ public sealed partial record MultiChannelAssociationReport : IZWaveCommand<Multi
 /// <remarks>The payload is not decoded: Parameter 'Marker' has the unsupported type MARKER.</remarks>
 public sealed partial record MultiChannelAssociationRemove : IZWaveCommand<MultiChannelAssociationRemove>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.MultiChannelAssociation;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x04;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -199,19 +175,13 @@ public sealed partial record MultiChannelAssociationRemove : IZWaveCommand<Multi
 /// </summary>
 public sealed partial record MultiChannelAssociationGroupingsGet : IZWaveCommand<MultiChannelAssociationGroupingsGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.MultiChannelAssociation;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x05;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -237,19 +207,13 @@ public sealed partial record MultiChannelAssociationGroupingsGet : IZWaveCommand
 /// </summary>
 public sealed partial record MultiChannelAssociationGroupingsReport : IZWaveCommand<MultiChannelAssociationGroupingsReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.MultiChannelAssociation;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x06;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;

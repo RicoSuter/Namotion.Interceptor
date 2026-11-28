@@ -69,19 +69,13 @@ public enum ThermostatOperatingStateOperatingState : byte
 /// </summary>
 public sealed partial record ThermostatOperatingStateLoggingSupportedGet : IZWaveCommand<ThermostatOperatingStateLoggingSupportedGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ThermostatOperatingState;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x01;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 2;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -107,19 +101,13 @@ public sealed partial record ThermostatOperatingStateLoggingSupportedGet : IZWav
 /// </summary>
 public sealed partial record ThermostatOperatingStateGet : IZWaveCommand<ThermostatOperatingStateGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ThermostatOperatingState;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x02;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -145,19 +133,13 @@ public sealed partial record ThermostatOperatingStateGet : IZWaveCommand<Thermos
 /// </summary>
 public sealed partial record ThermostatOperatingStateReport : IZWaveCommand<ThermostatOperatingStateReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ThermostatOperatingState;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x03;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -195,19 +177,13 @@ public sealed partial record ThermostatOperatingStateReport : IZWaveCommand<Ther
 /// </summary>
 public sealed partial record ThermostatOperatingStateThermostatOperatingLoggingSupportedReport : IZWaveCommand<ThermostatOperatingStateThermostatOperatingLoggingSupportedReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ThermostatOperatingState;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x04;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 2;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -245,19 +221,13 @@ public sealed partial record ThermostatOperatingStateThermostatOperatingLoggingS
 /// </summary>
 public sealed partial record ThermostatOperatingStateLoggingGet : IZWaveCommand<ThermostatOperatingStateLoggingGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ThermostatOperatingState;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x05;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 2;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -295,19 +265,13 @@ public sealed partial record ThermostatOperatingStateLoggingGet : IZWaveCommand<
 /// </summary>
 public sealed partial record ThermostatOperatingStateLoggingReport : IZWaveCommand<ThermostatOperatingStateLoggingReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ThermostatOperatingState;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x06;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 2;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;

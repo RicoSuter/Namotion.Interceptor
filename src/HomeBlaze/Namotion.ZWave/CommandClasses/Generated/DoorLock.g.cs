@@ -157,19 +157,13 @@ public enum DoorLockTargetDoorLockMode : byte
 /// </summary>
 public sealed partial record DoorLockOperationSet : IZWaveCommand<DoorLockOperationSet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.DoorLock;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x01;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -207,19 +201,13 @@ public sealed partial record DoorLockOperationSet : IZWaveCommand<DoorLockOperat
 /// </summary>
 public sealed partial record DoorLockOperationGet : IZWaveCommand<DoorLockOperationGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.DoorLock;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x02;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -245,19 +233,13 @@ public sealed partial record DoorLockOperationGet : IZWaveCommand<DoorLockOperat
 /// </summary>
 public sealed partial record DoorLockOperationReport : IZWaveCommand<DoorLockOperationReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.DoorLock;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x03;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -359,19 +341,13 @@ public sealed partial record DoorLockOperationReport : IZWaveCommand<DoorLockOpe
 /// </summary>
 public sealed partial record DoorLockConfigurationSet : IZWaveCommand<DoorLockConfigurationSet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.DoorLock;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x04;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -485,19 +461,13 @@ public sealed partial record DoorLockConfigurationSet : IZWaveCommand<DoorLockCo
 /// </summary>
 public sealed partial record DoorLockConfigurationGet : IZWaveCommand<DoorLockConfigurationGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.DoorLock;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x05;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -523,19 +493,13 @@ public sealed partial record DoorLockConfigurationGet : IZWaveCommand<DoorLockCo
 /// </summary>
 public sealed partial record DoorLockConfigurationReport : IZWaveCommand<DoorLockConfigurationReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.DoorLock;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x06;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -649,19 +613,13 @@ public sealed partial record DoorLockConfigurationReport : IZWaveCommand<DoorLoc
 /// </summary>
 public sealed partial record DoorLockCapabilitiesGet : IZWaveCommand<DoorLockCapabilitiesGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.DoorLock;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x07;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 4;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -687,19 +645,13 @@ public sealed partial record DoorLockCapabilitiesGet : IZWaveCommand<DoorLockCap
 /// </summary>
 public sealed partial record DoorLockCapabilitiesReport : IZWaveCommand<DoorLockCapabilitiesReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.DoorLock;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x08;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 4;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;

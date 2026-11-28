@@ -15,13 +15,13 @@ internal static class RecordWriter
 
         writer.Line($"public sealed partial record {command.TypeName} : IZWaveCommand<{command.TypeName}>");
         writer.Open();
-        writer.Summary("Gets the command class of the command.");
+        writer.Line("/// <inheritdoc />");
         writer.Line($"public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.{commandClass.Name};");
         writer.Line();
-        writer.Summary("Gets the ID of the command within its command class.");
+        writer.Line("/// <inheritdoc />");
         writer.Line($"public static byte CommandId => {CSharpText.Hex(model.Id)};");
         writer.Line();
-        writer.Summary("Gets the command class version that introduced the command.");
+        writer.Line("/// <inheritdoc />");
         writer.Line($"public static byte MinimumVersion => {model.MinimumVersion};");
         writer.Line();
         writer.Line("ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;");

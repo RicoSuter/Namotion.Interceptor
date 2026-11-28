@@ -14,19 +14,13 @@ namespace Namotion.ZWave.CommandClasses;
 /// </summary>
 public sealed partial record AvContentDirectoryMdAvContentBrowseMdGet : IZWaveCommand<AvContentDirectoryMdAvContentBrowseMdGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.AvContentDirectoryMd;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x01;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -52,19 +46,13 @@ public sealed partial record AvContentDirectoryMdAvContentBrowseMdGet : IZWaveCo
 /// </summary>
 public sealed partial record AvContentDirectoryMdAvContentBrowseMdReport : IZWaveCommand<AvContentDirectoryMdAvContentBrowseMdReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.AvContentDirectoryMd;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x02;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -90,19 +78,13 @@ public sealed partial record AvContentDirectoryMdAvContentBrowseMdReport : IZWav
 /// </summary>
 public sealed partial record AvContentDirectoryMdAvContentBrowseMdByLetterGet : IZWaveCommand<AvContentDirectoryMdAvContentBrowseMdByLetterGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.AvContentDirectoryMd;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x03;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -128,19 +110,13 @@ public sealed partial record AvContentDirectoryMdAvContentBrowseMdByLetterGet : 
 /// </summary>
 public sealed partial record AvContentDirectoryMdAvContentBrowseMdByLetterReport : IZWaveCommand<AvContentDirectoryMdAvContentBrowseMdByLetterReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.AvContentDirectoryMd;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x04;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -166,19 +142,13 @@ public sealed partial record AvContentDirectoryMdAvContentBrowseMdByLetterReport
 /// </summary>
 public sealed partial record AvContentDirectoryMdAvContentBrowseMdChildCountGet : IZWaveCommand<AvContentDirectoryMdAvContentBrowseMdChildCountGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.AvContentDirectoryMd;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x05;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -204,19 +174,13 @@ public sealed partial record AvContentDirectoryMdAvContentBrowseMdChildCountGet 
 /// </summary>
 public sealed partial record AvContentDirectoryMdAvContentBrowseMdChildCountReport : IZWaveCommand<AvContentDirectoryMdAvContentBrowseMdChildCountReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.AvContentDirectoryMd;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x06;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -242,19 +206,13 @@ public sealed partial record AvContentDirectoryMdAvContentBrowseMdChildCountRepo
 /// </summary>
 public sealed partial record AvContentDirectoryMdAvMatchItemToRendererMdGet : IZWaveCommand<AvContentDirectoryMdAvMatchItemToRendererMdGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.AvContentDirectoryMd;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x07;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -280,19 +238,13 @@ public sealed partial record AvContentDirectoryMdAvMatchItemToRendererMdGet : IZ
 /// </summary>
 public sealed partial record AvContentDirectoryMdAvMatchItemToRendererMdReport : IZWaveCommand<AvContentDirectoryMdAvMatchItemToRendererMdReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.AvContentDirectoryMd;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x08;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;

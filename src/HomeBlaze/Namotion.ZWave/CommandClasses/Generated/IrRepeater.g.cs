@@ -71,19 +71,13 @@ public enum IrRepeaterStatus : byte
 /// </summary>
 public sealed partial record IrRepeaterCapabilitiesGet : IZWaveCommand<IrRepeaterCapabilitiesGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.IrRepeater;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x01;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -109,19 +103,13 @@ public sealed partial record IrRepeaterCapabilitiesGet : IZWaveCommand<IrRepeate
 /// </summary>
 public sealed partial record IrRepeaterCapabilitiesReport : IZWaveCommand<IrRepeaterCapabilitiesReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.IrRepeater;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x02;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -251,19 +239,13 @@ public sealed partial record IrRepeaterCapabilitiesReport : IZWaveCommand<IrRepe
 /// </summary>
 public sealed partial record IrRepeaterIrCodeLearningStart : IZWaveCommand<IrRepeaterIrCodeLearningStart>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.IrRepeater;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x03;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -325,19 +307,13 @@ public sealed partial record IrRepeaterIrCodeLearningStart : IZWaveCommand<IrRep
 /// </summary>
 public sealed partial record IrRepeaterIrCodeLearningStop : IZWaveCommand<IrRepeaterIrCodeLearningStop>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.IrRepeater;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x04;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -363,19 +339,13 @@ public sealed partial record IrRepeaterIrCodeLearningStop : IZWaveCommand<IrRepe
 /// </summary>
 public sealed partial record IrRepeaterIrCodeLearningStatus : IZWaveCommand<IrRepeaterIrCodeLearningStatus>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.IrRepeater;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x05;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -421,19 +391,13 @@ public sealed partial record IrRepeaterIrCodeLearningStatus : IZWaveCommand<IrRe
 /// </summary>
 public sealed partial record IrRepeaterLearntIrCodeRemove : IZWaveCommand<IrRepeaterLearntIrCodeRemove>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.IrRepeater;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x06;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -471,19 +435,13 @@ public sealed partial record IrRepeaterLearntIrCodeRemove : IZWaveCommand<IrRepe
 /// </summary>
 public sealed partial record IrRepeaterLearntIrCodeGet : IZWaveCommand<IrRepeaterLearntIrCodeGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.IrRepeater;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x07;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -509,19 +467,13 @@ public sealed partial record IrRepeaterLearntIrCodeGet : IZWaveCommand<IrRepeate
 /// </summary>
 public sealed partial record IrRepeaterLearntIrCodeReport : IZWaveCommand<IrRepeaterLearntIrCodeReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.IrRepeater;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x08;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -561,19 +513,13 @@ public sealed partial record IrRepeaterLearntIrCodeReport : IZWaveCommand<IrRepe
 /// </summary>
 public sealed partial record IrRepeaterLearntIrCodeReadbackGet : IZWaveCommand<IrRepeaterLearntIrCodeReadbackGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.IrRepeater;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x09;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -627,19 +573,13 @@ public sealed partial record IrRepeaterLearntIrCodeReadbackGet : IZWaveCommand<I
 /// </summary>
 public sealed partial record IrRepeaterLearntIrCodeReadbackReport : IZWaveCommand<IrRepeaterLearntIrCodeReadbackReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.IrRepeater;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x0A;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -795,19 +735,13 @@ public sealed partial record IrRepeaterLearntIrCodeReadbackReportEntry
 /// <remarks>The payload is not decoded: The size of 'Data bit encoding' references 'Data bit encoding length' with mask 0xFF, which is no size field.</remarks>
 public sealed partial record IrRepeaterConfigurationSet : IZWaveCommand<IrRepeaterConfigurationSet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.IrRepeater;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x0B;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -839,19 +773,13 @@ public sealed partial record IrRepeaterConfigurationSet : IZWaveCommand<IrRepeat
 /// </summary>
 public sealed partial record IrRepeaterConfigurationGet : IZWaveCommand<IrRepeaterConfigurationGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.IrRepeater;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x0C;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -878,19 +806,13 @@ public sealed partial record IrRepeaterConfigurationGet : IZWaveCommand<IrRepeat
 /// <remarks>The payload is not decoded: The size of 'Data bit encoding' references 'Data bit encoding length' with mask 0xFF, which is no size field.</remarks>
 public sealed partial record IrRepeaterConfigurationReport : IZWaveCommand<IrRepeaterConfigurationReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.IrRepeater;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x0D;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -922,19 +844,13 @@ public sealed partial record IrRepeaterConfigurationReport : IZWaveCommand<IrRep
 /// </summary>
 public sealed partial record IrRepeaterRepeatLearntCode : IZWaveCommand<IrRepeaterRepeatLearntCode>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.IrRepeater;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x0E;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -972,19 +888,13 @@ public sealed partial record IrRepeaterRepeatLearntCode : IZWaveCommand<IrRepeat
 /// </summary>
 public sealed partial record IrRepeaterRepeat : IZWaveCommand<IrRepeaterRepeat>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.IrRepeater;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x0F;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;

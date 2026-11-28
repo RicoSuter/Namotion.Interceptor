@@ -37,19 +37,13 @@ public enum ConfigurationFormat : byte
 /// </summary>
 public sealed partial record ConfigurationDefaultReset : IZWaveCommand<ConfigurationDefaultReset>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.Configuration;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x01;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 4;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -75,19 +69,13 @@ public sealed partial record ConfigurationDefaultReset : IZWaveCommand<Configura
 /// </summary>
 public sealed partial record ConfigurationSet : IZWaveCommand<ConfigurationSet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.Configuration;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x04;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -141,19 +129,13 @@ public sealed partial record ConfigurationSet : IZWaveCommand<ConfigurationSet>
 /// </summary>
 public sealed partial record ConfigurationGet : IZWaveCommand<ConfigurationGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.Configuration;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x05;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -191,19 +173,13 @@ public sealed partial record ConfigurationGet : IZWaveCommand<ConfigurationGet>
 /// </summary>
 public sealed partial record ConfigurationReport : IZWaveCommand<ConfigurationReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.Configuration;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x06;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -252,19 +228,13 @@ public sealed partial record ConfigurationReport : IZWaveCommand<ConfigurationRe
 /// <remarks>The payload is not decoded: The size of 'Parameter' references a parameter outside its group.</remarks>
 public sealed partial record ConfigurationBulkSet : IZWaveCommand<ConfigurationBulkSet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.Configuration;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x07;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 2;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -296,19 +266,13 @@ public sealed partial record ConfigurationBulkSet : IZWaveCommand<ConfigurationB
 /// </summary>
 public sealed partial record ConfigurationBulkGet : IZWaveCommand<ConfigurationBulkGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.Configuration;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x08;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 2;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -355,19 +319,13 @@ public sealed partial record ConfigurationBulkGet : IZWaveCommand<ConfigurationB
 /// <remarks>The payload is not decoded: The size of 'Parameter' references a parameter outside its group.</remarks>
 public sealed partial record ConfigurationBulkReport : IZWaveCommand<ConfigurationBulkReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.Configuration;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x09;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 2;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -399,19 +357,13 @@ public sealed partial record ConfigurationBulkReport : IZWaveCommand<Configurati
 /// </summary>
 public sealed partial record ConfigurationNameGet : IZWaveCommand<ConfigurationNameGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.Configuration;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x0A;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 3;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -449,19 +401,13 @@ public sealed partial record ConfigurationNameGet : IZWaveCommand<ConfigurationN
 /// </summary>
 public sealed partial record ConfigurationNameReport : IZWaveCommand<ConfigurationNameReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.Configuration;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x0B;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 3;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -515,19 +461,13 @@ public sealed partial record ConfigurationNameReport : IZWaveCommand<Configurati
 /// </summary>
 public sealed partial record ConfigurationInfoGet : IZWaveCommand<ConfigurationInfoGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.Configuration;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x0C;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 3;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -565,19 +505,13 @@ public sealed partial record ConfigurationInfoGet : IZWaveCommand<ConfigurationI
 /// </summary>
 public sealed partial record ConfigurationInfoReport : IZWaveCommand<ConfigurationInfoReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.Configuration;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x0D;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 3;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -631,19 +565,13 @@ public sealed partial record ConfigurationInfoReport : IZWaveCommand<Configurati
 /// </summary>
 public sealed partial record ConfigurationPropertiesGet : IZWaveCommand<ConfigurationPropertiesGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.Configuration;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x0E;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 3;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -681,19 +609,13 @@ public sealed partial record ConfigurationPropertiesGet : IZWaveCommand<Configur
 /// </summary>
 public sealed partial record ConfigurationPropertiesReport : IZWaveCommand<ConfigurationPropertiesReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.Configuration;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x0F;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 3;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;

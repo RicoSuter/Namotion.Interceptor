@@ -15,19 +15,13 @@ namespace Namotion.ZWave.CommandClasses;
 /// <remarks>The payload is not decoded: The command byte carries data (cmd_mask).</remarks>
 public sealed partial record TransportServiceCommandFirstSegment : IZWaveCommand<TransportServiceCommandFirstSegment>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.TransportService;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0xC0;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -60,19 +54,13 @@ public sealed partial record TransportServiceCommandFirstSegment : IZWaveCommand
 /// <remarks>The payload is not decoded: The command byte carries data (cmd_mask).</remarks>
 public sealed partial record TransportServiceCommandSegmentRequest : IZWaveCommand<TransportServiceCommandSegmentRequest>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.TransportService;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0xC8;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 2;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -105,19 +93,13 @@ public sealed partial record TransportServiceCommandSegmentRequest : IZWaveComma
 /// <remarks>The payload is not decoded: The command byte carries data (cmd_mask).</remarks>
 public sealed partial record TransportServiceCommandSubsequentSegment : IZWaveCommand<TransportServiceCommandSubsequentSegment>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.TransportService;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0xE0;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -150,19 +132,13 @@ public sealed partial record TransportServiceCommandSubsequentSegment : IZWaveCo
 /// <remarks>The payload is not decoded: The command byte carries data (cmd_mask).</remarks>
 public sealed partial record TransportServiceCommandSegmentComplete : IZWaveCommand<TransportServiceCommandSegmentComplete>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.TransportService;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0xE8;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 2;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -195,19 +171,13 @@ public sealed partial record TransportServiceCommandSegmentComplete : IZWaveComm
 /// <remarks>The payload is not decoded: The command byte carries data (cmd_mask).</remarks>
 public sealed partial record TransportServiceCommandSegmentWait : IZWaveCommand<TransportServiceCommandSegmentWait>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.TransportService;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0xF0;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 2;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;

@@ -14,19 +14,13 @@ namespace Namotion.ZWave.CommandClasses;
 /// </summary>
 public sealed partial record AssociationGrpInfoAssociationGroupNameGet : IZWaveCommand<AssociationGrpInfoAssociationGroupNameGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.AssociationGrpInfo;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x01;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -64,19 +58,13 @@ public sealed partial record AssociationGrpInfoAssociationGroupNameGet : IZWaveC
 /// </summary>
 public sealed partial record AssociationGrpInfoAssociationGroupNameReport : IZWaveCommand<AssociationGrpInfoAssociationGroupNameReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.AssociationGrpInfo;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x02;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -124,19 +112,13 @@ public sealed partial record AssociationGrpInfoAssociationGroupNameReport : IZWa
 /// </summary>
 public sealed partial record AssociationGrpInfoAssociationGroupInfoGet : IZWaveCommand<AssociationGrpInfoAssociationGroupInfoGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.AssociationGrpInfo;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x03;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -189,19 +171,13 @@ public sealed partial record AssociationGrpInfoAssociationGroupInfoGet : IZWaveC
 /// <remarks>The payload is not decoded: Parameter descriptions are located in other parameters (paramdescloc).</remarks>
 public sealed partial record AssociationGrpInfoAssociationGroupInfoReport : IZWaveCommand<AssociationGrpInfoAssociationGroupInfoReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.AssociationGrpInfo;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x04;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -233,19 +209,13 @@ public sealed partial record AssociationGrpInfoAssociationGroupInfoReport : IZWa
 /// </summary>
 public sealed partial record AssociationGrpInfoAssociationGroupCommandListGet : IZWaveCommand<AssociationGrpInfoAssociationGroupCommandListGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.AssociationGrpInfo;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x05;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -291,19 +261,13 @@ public sealed partial record AssociationGrpInfoAssociationGroupCommandListGet : 
 /// </summary>
 public sealed partial record AssociationGrpInfoAssociationGroupCommandListReport : IZWaveCommand<AssociationGrpInfoAssociationGroupCommandListReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.AssociationGrpInfo;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x06;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;

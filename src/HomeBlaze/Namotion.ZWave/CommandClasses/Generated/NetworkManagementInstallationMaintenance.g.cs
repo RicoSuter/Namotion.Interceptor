@@ -98,19 +98,13 @@ public enum NetworkManagementInstallationMaintenanceStatisticsReportType : byte
 /// </summary>
 public sealed partial record NetworkManagementInstallationMaintenancePriorityRouteSet : IZWaveCommand<NetworkManagementInstallationMaintenancePriorityRouteSet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.NetworkManagementInstallationMaintenance;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x01;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -188,19 +182,13 @@ public sealed partial record NetworkManagementInstallationMaintenancePriorityRou
 /// </summary>
 public sealed partial record NetworkManagementInstallationMaintenancePriorityRouteGet : IZWaveCommand<NetworkManagementInstallationMaintenancePriorityRouteGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.NetworkManagementInstallationMaintenance;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x02;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -238,19 +226,13 @@ public sealed partial record NetworkManagementInstallationMaintenancePriorityRou
 /// </summary>
 public sealed partial record NetworkManagementInstallationMaintenancePriorityRouteReport : IZWaveCommand<NetworkManagementInstallationMaintenancePriorityRouteReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.NetworkManagementInstallationMaintenance;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x03;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -336,19 +318,13 @@ public sealed partial record NetworkManagementInstallationMaintenancePriorityRou
 /// </summary>
 public sealed partial record NetworkManagementInstallationMaintenanceStatisticsGet : IZWaveCommand<NetworkManagementInstallationMaintenanceStatisticsGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.NetworkManagementInstallationMaintenance;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x04;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -386,19 +362,13 @@ public sealed partial record NetworkManagementInstallationMaintenanceStatisticsG
 /// </summary>
 public sealed partial record NetworkManagementInstallationMaintenanceStatisticsReport : IZWaveCommand<NetworkManagementInstallationMaintenanceStatisticsReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.NetworkManagementInstallationMaintenance;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x05;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -503,19 +473,13 @@ public sealed partial record NetworkManagementInstallationMaintenanceStatisticsR
 /// </summary>
 public sealed partial record NetworkManagementInstallationMaintenanceStatisticsClear : IZWaveCommand<NetworkManagementInstallationMaintenanceStatisticsClear>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.NetworkManagementInstallationMaintenance;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x06;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -541,19 +505,13 @@ public sealed partial record NetworkManagementInstallationMaintenanceStatisticsC
 /// </summary>
 public sealed partial record NetworkManagementInstallationMaintenanceRssiGet : IZWaveCommand<NetworkManagementInstallationMaintenanceRssiGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.NetworkManagementInstallationMaintenance;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x07;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 2;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -579,19 +537,13 @@ public sealed partial record NetworkManagementInstallationMaintenanceRssiGet : I
 /// </summary>
 public sealed partial record NetworkManagementInstallationMaintenanceRssiReport : IZWaveCommand<NetworkManagementInstallationMaintenanceRssiReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.NetworkManagementInstallationMaintenance;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x08;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 2;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -645,19 +597,13 @@ public sealed partial record NetworkManagementInstallationMaintenanceRssiReport 
 /// </summary>
 public sealed partial record NetworkManagementInstallationMaintenanceS2ResynchronizationEvent : IZWaveCommand<NetworkManagementInstallationMaintenanceS2ResynchronizationEvent>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.NetworkManagementInstallationMaintenance;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x09;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 3;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -711,19 +657,13 @@ public sealed partial record NetworkManagementInstallationMaintenanceS2Resynchro
 /// </summary>
 public sealed partial record NetworkManagementInstallationMaintenanceZWaveLrChannelConfigurationSet : IZWaveCommand<NetworkManagementInstallationMaintenanceZWaveLrChannelConfigurationSet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.NetworkManagementInstallationMaintenance;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x0A;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 4;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -761,19 +701,13 @@ public sealed partial record NetworkManagementInstallationMaintenanceZWaveLrChan
 /// </summary>
 public sealed partial record NetworkManagementInstallationMaintenanceExtendedStatisticsGet : IZWaveCommand<NetworkManagementInstallationMaintenanceExtendedStatisticsGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.NetworkManagementInstallationMaintenance;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x0B;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 3;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -811,19 +745,13 @@ public sealed partial record NetworkManagementInstallationMaintenanceExtendedSta
 /// </summary>
 public sealed partial record NetworkManagementInstallationMaintenanceExtendedStatisticsReport : IZWaveCommand<NetworkManagementInstallationMaintenanceExtendedStatisticsReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.NetworkManagementInstallationMaintenance;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x0C;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 3;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -928,19 +856,13 @@ public sealed partial record NetworkManagementInstallationMaintenanceExtendedSta
 /// </summary>
 public sealed partial record NetworkManagementInstallationMaintenanceZWaveLrChannelConfigurationGet : IZWaveCommand<NetworkManagementInstallationMaintenanceZWaveLrChannelConfigurationGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.NetworkManagementInstallationMaintenance;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x0D;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 4;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -966,19 +888,13 @@ public sealed partial record NetworkManagementInstallationMaintenanceZWaveLrChan
 /// </summary>
 public sealed partial record NetworkManagementInstallationMaintenanceZWaveLrChannelConfigurationReport : IZWaveCommand<NetworkManagementInstallationMaintenanceZWaveLrChannelConfigurationReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.NetworkManagementInstallationMaintenance;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x0E;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 4;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;

@@ -341,19 +341,13 @@ public enum SensorMultilevelSensorType : byte
 /// </summary>
 public sealed partial record SensorMultilevelSupportedGetSensor : IZWaveCommand<SensorMultilevelSupportedGetSensor>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.SensorMultilevel;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x01;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 5;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -379,19 +373,13 @@ public sealed partial record SensorMultilevelSupportedGetSensor : IZWaveCommand<
 /// </summary>
 public sealed partial record SensorMultilevelSupportedSensorReport : IZWaveCommand<SensorMultilevelSupportedSensorReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.SensorMultilevel;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x02;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 5;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -429,19 +417,13 @@ public sealed partial record SensorMultilevelSupportedSensorReport : IZWaveComma
 /// </summary>
 public sealed partial record SensorMultilevelSupportedGetScale : IZWaveCommand<SensorMultilevelSupportedGetScale>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.SensorMultilevel;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x03;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 5;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -479,19 +461,13 @@ public sealed partial record SensorMultilevelSupportedGetScale : IZWaveCommand<S
 /// </summary>
 public sealed partial record SensorMultilevelGet : IZWaveCommand<SensorMultilevelGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.SensorMultilevel;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x04;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -547,19 +523,13 @@ public sealed partial record SensorMultilevelGet : IZWaveCommand<SensorMultileve
 /// </summary>
 public sealed partial record SensorMultilevelReport : IZWaveCommand<SensorMultilevelReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.SensorMultilevel;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x05;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -619,19 +589,13 @@ public sealed partial record SensorMultilevelReport : IZWaveCommand<SensorMultil
 /// </summary>
 public sealed partial record SensorMultilevelSupportedScaleReport : IZWaveCommand<SensorMultilevelSupportedScaleReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.SensorMultilevel;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x06;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 5;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;

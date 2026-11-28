@@ -52,19 +52,13 @@ public enum ClimateControlScheduleOverrideType : byte
 /// </summary>
 public sealed partial record ClimateControlScheduleScheduleSet : IZWaveCommand<ClimateControlScheduleScheduleSet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ClimateControlSchedule;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x01;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -174,19 +168,13 @@ public sealed partial record ClimateControlScheduleScheduleSet : IZWaveCommand<C
 /// </summary>
 public sealed partial record ClimateControlScheduleScheduleGet : IZWaveCommand<ClimateControlScheduleScheduleGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ClimateControlSchedule;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x02;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -224,19 +212,13 @@ public sealed partial record ClimateControlScheduleScheduleGet : IZWaveCommand<C
 /// </summary>
 public sealed partial record ClimateControlScheduleScheduleReport : IZWaveCommand<ClimateControlScheduleScheduleReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ClimateControlSchedule;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x03;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -346,19 +328,13 @@ public sealed partial record ClimateControlScheduleScheduleReport : IZWaveComman
 /// </summary>
 public sealed partial record ClimateControlScheduleScheduleChangedGet : IZWaveCommand<ClimateControlScheduleScheduleChangedGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ClimateControlSchedule;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x04;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -384,19 +360,13 @@ public sealed partial record ClimateControlScheduleScheduleChangedGet : IZWaveCo
 /// </summary>
 public sealed partial record ClimateControlScheduleScheduleChangedReport : IZWaveCommand<ClimateControlScheduleScheduleChangedReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ClimateControlSchedule;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x05;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -434,19 +404,13 @@ public sealed partial record ClimateControlScheduleScheduleChangedReport : IZWav
 /// </summary>
 public sealed partial record ClimateControlScheduleScheduleOverrideSet : IZWaveCommand<ClimateControlScheduleScheduleOverrideSet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ClimateControlSchedule;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x06;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -492,19 +456,13 @@ public sealed partial record ClimateControlScheduleScheduleOverrideSet : IZWaveC
 /// </summary>
 public sealed partial record ClimateControlScheduleScheduleOverrideGet : IZWaveCommand<ClimateControlScheduleScheduleOverrideGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ClimateControlSchedule;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x07;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -530,19 +488,13 @@ public sealed partial record ClimateControlScheduleScheduleOverrideGet : IZWaveC
 /// </summary>
 public sealed partial record ClimateControlScheduleScheduleOverrideReport : IZWaveCommand<ClimateControlScheduleScheduleOverrideReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ClimateControlSchedule;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x08;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;

@@ -14,19 +14,13 @@ namespace Namotion.ZWave.CommandClasses;
 /// </summary>
 public sealed partial record NetworkManagementInclusionNodeAdd : IZWaveCommand<NetworkManagementInclusionNodeAdd>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.NetworkManagementInclusion;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x01;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -82,19 +76,13 @@ public sealed partial record NetworkManagementInclusionNodeAdd : IZWaveCommand<N
 /// </summary>
 public sealed partial record NetworkManagementInclusionNodeAddStatus : IZWaveCommand<NetworkManagementInclusionNodeAddStatus>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.NetworkManagementInclusion;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x02;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -256,19 +244,13 @@ public sealed partial record NetworkManagementInclusionNodeAddStatus : IZWaveCom
 /// </summary>
 public sealed partial record NetworkManagementInclusionNodeRemove : IZWaveCommand<NetworkManagementInclusionNodeRemove>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.NetworkManagementInclusion;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x03;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -316,19 +298,13 @@ public sealed partial record NetworkManagementInclusionNodeRemove : IZWaveComman
 /// </summary>
 public sealed partial record NetworkManagementInclusionNodeRemoveStatus : IZWaveCommand<NetworkManagementInclusionNodeRemoveStatus>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.NetworkManagementInclusion;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x04;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -394,19 +370,13 @@ public sealed partial record NetworkManagementInclusionNodeRemoveStatus : IZWave
 /// </summary>
 public sealed partial record NetworkManagementInclusionFailedNodeRemove : IZWaveCommand<NetworkManagementInclusionFailedNodeRemove>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.NetworkManagementInclusion;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x07;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -464,19 +434,13 @@ public sealed partial record NetworkManagementInclusionFailedNodeRemove : IZWave
 /// </summary>
 public sealed partial record NetworkManagementInclusionFailedNodeRemoveStatus : IZWaveCommand<NetworkManagementInclusionFailedNodeRemoveStatus>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.NetworkManagementInclusion;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x08;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -542,19 +506,13 @@ public sealed partial record NetworkManagementInclusionFailedNodeRemoveStatus : 
 /// </summary>
 public sealed partial record NetworkManagementInclusionFailedNodeReplace : IZWaveCommand<NetworkManagementInclusionFailedNodeReplace>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.NetworkManagementInclusion;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x09;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -616,19 +574,13 @@ public sealed partial record NetworkManagementInclusionFailedNodeReplace : IZWav
 /// </summary>
 public sealed partial record NetworkManagementInclusionFailedNodeReplaceStatus : IZWaveCommand<NetworkManagementInclusionFailedNodeReplaceStatus>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.NetworkManagementInclusion;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x0A;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -708,19 +660,13 @@ public sealed partial record NetworkManagementInclusionFailedNodeReplaceStatus :
 /// </summary>
 public sealed partial record NetworkManagementInclusionNodeNeighborUpdateRequest : IZWaveCommand<NetworkManagementInclusionNodeNeighborUpdateRequest>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.NetworkManagementInclusion;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x0B;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -766,19 +712,13 @@ public sealed partial record NetworkManagementInclusionNodeNeighborUpdateRequest
 /// </summary>
 public sealed partial record NetworkManagementInclusionNodeNeighborUpdateStatus : IZWaveCommand<NetworkManagementInclusionNodeNeighborUpdateStatus>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.NetworkManagementInclusion;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x0C;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -824,19 +764,13 @@ public sealed partial record NetworkManagementInclusionNodeNeighborUpdateStatus 
 /// </summary>
 public sealed partial record NetworkManagementInclusionReturnRouteAssign : IZWaveCommand<NetworkManagementInclusionReturnRouteAssign>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.NetworkManagementInclusion;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x0D;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -890,19 +824,13 @@ public sealed partial record NetworkManagementInclusionReturnRouteAssign : IZWav
 /// </summary>
 public sealed partial record NetworkManagementInclusionReturnRouteAssignComplete : IZWaveCommand<NetworkManagementInclusionReturnRouteAssignComplete>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.NetworkManagementInclusion;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x0E;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -948,19 +876,13 @@ public sealed partial record NetworkManagementInclusionReturnRouteAssignComplete
 /// </summary>
 public sealed partial record NetworkManagementInclusionReturnRouteDelete : IZWaveCommand<NetworkManagementInclusionReturnRouteDelete>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.NetworkManagementInclusion;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x0F;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -1006,19 +928,13 @@ public sealed partial record NetworkManagementInclusionReturnRouteDelete : IZWav
 /// </summary>
 public sealed partial record NetworkManagementInclusionReturnRouteDeleteComplete : IZWaveCommand<NetworkManagementInclusionReturnRouteDeleteComplete>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.NetworkManagementInclusion;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x10;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -1064,19 +980,13 @@ public sealed partial record NetworkManagementInclusionReturnRouteDeleteComplete
 /// </summary>
 public sealed partial record NetworkManagementInclusionNodeAddKeysReport : IZWaveCommand<NetworkManagementInclusionNodeAddKeysReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.NetworkManagementInclusion;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x11;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 2;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -1130,19 +1040,13 @@ public sealed partial record NetworkManagementInclusionNodeAddKeysReport : IZWav
 /// </summary>
 public sealed partial record NetworkManagementInclusionNodeAddKeysSet : IZWaveCommand<NetworkManagementInclusionNodeAddKeysSet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.NetworkManagementInclusion;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x12;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 2;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -1202,19 +1106,13 @@ public sealed partial record NetworkManagementInclusionNodeAddKeysSet : IZWaveCo
 /// </summary>
 public sealed partial record NetworkManagementInclusionNodeAddDskReport : IZWaveCommand<NetworkManagementInclusionNodeAddDskReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.NetworkManagementInclusion;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x13;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 2;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -1268,19 +1166,13 @@ public sealed partial record NetworkManagementInclusionNodeAddDskReport : IZWave
 /// </summary>
 public sealed partial record NetworkManagementInclusionNodeAddDskSet : IZWaveCommand<NetworkManagementInclusionNodeAddDskSet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.NetworkManagementInclusion;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x14;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 2;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -1334,19 +1226,13 @@ public sealed partial record NetworkManagementInclusionNodeAddDskSet : IZWaveCom
 /// </summary>
 public sealed partial record NetworkManagementInclusionSmartStartJoinStartedReport : IZWaveCommand<NetworkManagementInclusionSmartStartJoinStartedReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.NetworkManagementInclusion;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x15;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 3;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -1394,19 +1280,13 @@ public sealed partial record NetworkManagementInclusionSmartStartJoinStartedRepo
 /// </summary>
 public sealed partial record NetworkManagementInclusionExtendedNodeAddStatus : IZWaveCommand<NetworkManagementInclusionExtendedNodeAddStatus>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.NetworkManagementInclusion;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x16;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 4;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -1544,19 +1424,13 @@ public sealed partial record NetworkManagementInclusionExtendedNodeAddStatus : I
 /// </summary>
 public sealed partial record NetworkManagementInclusionIncludedNifReport : IZWaveCommand<NetworkManagementInclusionIncludedNifReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.NetworkManagementInclusion;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x19;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 3;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;

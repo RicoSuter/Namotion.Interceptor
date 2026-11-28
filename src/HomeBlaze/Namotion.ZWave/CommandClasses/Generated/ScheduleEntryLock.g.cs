@@ -14,19 +14,13 @@ namespace Namotion.ZWave.CommandClasses;
 /// </summary>
 public sealed partial record ScheduleEntryLockEnableSet : IZWaveCommand<ScheduleEntryLockEnableSet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ScheduleEntryLock;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x01;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -72,19 +66,13 @@ public sealed partial record ScheduleEntryLockEnableSet : IZWaveCommand<Schedule
 /// </summary>
 public sealed partial record ScheduleEntryLockEnableAllSet : IZWaveCommand<ScheduleEntryLockEnableAllSet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ScheduleEntryLock;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x02;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -122,19 +110,13 @@ public sealed partial record ScheduleEntryLockEnableAllSet : IZWaveCommand<Sched
 /// </summary>
 public sealed partial record ScheduleEntryLockWeekDaySet : IZWaveCommand<ScheduleEntryLockWeekDaySet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ScheduleEntryLock;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x03;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -228,19 +210,13 @@ public sealed partial record ScheduleEntryLockWeekDaySet : IZWaveCommand<Schedul
 /// </summary>
 public sealed partial record ScheduleEntryLockWeekDayGet : IZWaveCommand<ScheduleEntryLockWeekDayGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ScheduleEntryLock;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x04;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -286,19 +262,13 @@ public sealed partial record ScheduleEntryLockWeekDayGet : IZWaveCommand<Schedul
 /// </summary>
 public sealed partial record ScheduleEntryLockWeekDayReport : IZWaveCommand<ScheduleEntryLockWeekDayReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ScheduleEntryLock;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x05;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -384,19 +354,13 @@ public sealed partial record ScheduleEntryLockWeekDayReport : IZWaveCommand<Sche
 /// </summary>
 public sealed partial record ScheduleEntryLockYearDaySet : IZWaveCommand<ScheduleEntryLockYearDaySet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ScheduleEntryLock;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x06;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -530,19 +494,13 @@ public sealed partial record ScheduleEntryLockYearDaySet : IZWaveCommand<Schedul
 /// </summary>
 public sealed partial record ScheduleEntryLockYearDayGet : IZWaveCommand<ScheduleEntryLockYearDayGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ScheduleEntryLock;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x07;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -588,19 +546,13 @@ public sealed partial record ScheduleEntryLockYearDayGet : IZWaveCommand<Schedul
 /// </summary>
 public sealed partial record ScheduleEntryLockYearDayReport : IZWaveCommand<ScheduleEntryLockYearDayReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ScheduleEntryLock;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x08;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -726,19 +678,13 @@ public sealed partial record ScheduleEntryLockYearDayReport : IZWaveCommand<Sche
 /// </summary>
 public sealed partial record ScheduleEntryLockScheduleEntryTypeSupportedGet : IZWaveCommand<ScheduleEntryLockScheduleEntryTypeSupportedGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ScheduleEntryLock;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x09;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -764,19 +710,13 @@ public sealed partial record ScheduleEntryLockScheduleEntryTypeSupportedGet : IZ
 /// </summary>
 public sealed partial record ScheduleEntryLockScheduleEntryTypeSupportedReport : IZWaveCommand<ScheduleEntryLockScheduleEntryTypeSupportedReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ScheduleEntryLock;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x0A;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -834,19 +774,13 @@ public sealed partial record ScheduleEntryLockScheduleEntryTypeSupportedReport :
 /// </summary>
 public sealed partial record ScheduleEntryLockTimeOffsetGet : IZWaveCommand<ScheduleEntryLockTimeOffsetGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ScheduleEntryLock;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x0B;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 2;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -872,19 +806,13 @@ public sealed partial record ScheduleEntryLockTimeOffsetGet : IZWaveCommand<Sche
 /// </summary>
 public sealed partial record ScheduleEntryLockTimeOffsetReport : IZWaveCommand<ScheduleEntryLockTimeOffsetReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ScheduleEntryLock;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x0C;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 2;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -950,19 +878,13 @@ public sealed partial record ScheduleEntryLockTimeOffsetReport : IZWaveCommand<S
 /// </summary>
 public sealed partial record ScheduleEntryLockTimeOffsetSet : IZWaveCommand<ScheduleEntryLockTimeOffsetSet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ScheduleEntryLock;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x0D;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 2;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -1028,19 +950,13 @@ public sealed partial record ScheduleEntryLockTimeOffsetSet : IZWaveCommand<Sche
 /// </summary>
 public sealed partial record ScheduleEntryLockDailyRepeatingGet : IZWaveCommand<ScheduleEntryLockDailyRepeatingGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ScheduleEntryLock;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x0E;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 3;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -1086,19 +1002,13 @@ public sealed partial record ScheduleEntryLockDailyRepeatingGet : IZWaveCommand<
 /// </summary>
 public sealed partial record ScheduleEntryLockDailyRepeatingReport : IZWaveCommand<ScheduleEntryLockDailyRepeatingReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ScheduleEntryLock;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x0F;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 3;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -1184,19 +1094,13 @@ public sealed partial record ScheduleEntryLockDailyRepeatingReport : IZWaveComma
 /// </summary>
 public sealed partial record ScheduleEntryLockDailyRepeatingSet : IZWaveCommand<ScheduleEntryLockDailyRepeatingSet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ScheduleEntryLock;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x10;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 3;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -1290,19 +1194,13 @@ public sealed partial record ScheduleEntryLockDailyRepeatingSet : IZWaveCommand<
 /// </summary>
 public sealed partial record ScheduleEntryLockExtendedScheduleEntryLockEnableSet : IZWaveCommand<ScheduleEntryLockExtendedScheduleEntryLockEnableSet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ScheduleEntryLock;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x11;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 4;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -1356,19 +1254,13 @@ public sealed partial record ScheduleEntryLockExtendedScheduleEntryLockEnableSet
 /// </summary>
 public sealed partial record ScheduleEntryLockExtendedScheduleEntryLockWeekDayScheduleSet : IZWaveCommand<ScheduleEntryLockExtendedScheduleEntryLockWeekDayScheduleSet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ScheduleEntryLock;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x12;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 4;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -1470,19 +1362,13 @@ public sealed partial record ScheduleEntryLockExtendedScheduleEntryLockWeekDaySc
 /// </summary>
 public sealed partial record ScheduleEntryLockExtendedScheduleEntryLockWeekDayScheduleGet : IZWaveCommand<ScheduleEntryLockExtendedScheduleEntryLockWeekDayScheduleGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ScheduleEntryLock;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x13;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 4;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -1536,19 +1422,13 @@ public sealed partial record ScheduleEntryLockExtendedScheduleEntryLockWeekDaySc
 /// </summary>
 public sealed partial record ScheduleEntryLockExtendedScheduleEntryLockWeekDayScheduleReport : IZWaveCommand<ScheduleEntryLockExtendedScheduleEntryLockWeekDayScheduleReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ScheduleEntryLock;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x14;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 4;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -1642,19 +1522,13 @@ public sealed partial record ScheduleEntryLockExtendedScheduleEntryLockWeekDaySc
 /// </summary>
 public sealed partial record ScheduleEntryLockExtendedScheduleEntryLockYearDayScheduleSet : IZWaveCommand<ScheduleEntryLockExtendedScheduleEntryLockYearDayScheduleSet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ScheduleEntryLock;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x15;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 4;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -1796,19 +1670,13 @@ public sealed partial record ScheduleEntryLockExtendedScheduleEntryLockYearDaySc
 /// </summary>
 public sealed partial record ScheduleEntryLockExtendedScheduleEntryLockYearDayScheduleGet : IZWaveCommand<ScheduleEntryLockExtendedScheduleEntryLockYearDayScheduleGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ScheduleEntryLock;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x16;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 4;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -1862,19 +1730,13 @@ public sealed partial record ScheduleEntryLockExtendedScheduleEntryLockYearDaySc
 /// </summary>
 public sealed partial record ScheduleEntryLockExtendedScheduleEntryLockYearDayScheduleReport : IZWaveCommand<ScheduleEntryLockExtendedScheduleEntryLockYearDayScheduleReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ScheduleEntryLock;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x17;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 4;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -2008,19 +1870,13 @@ public sealed partial record ScheduleEntryLockExtendedScheduleEntryLockYearDaySc
 /// </summary>
 public sealed partial record ScheduleEntryLockExtendedScheduleEntryLockDailyRepeatingSet : IZWaveCommand<ScheduleEntryLockExtendedScheduleEntryLockDailyRepeatingSet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ScheduleEntryLock;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x18;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 4;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -2122,19 +1978,13 @@ public sealed partial record ScheduleEntryLockExtendedScheduleEntryLockDailyRepe
 /// </summary>
 public sealed partial record ScheduleEntryLockExtendedScheduleEntryLockDailyRepeatingGet : IZWaveCommand<ScheduleEntryLockExtendedScheduleEntryLockDailyRepeatingGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ScheduleEntryLock;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x19;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 4;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -2188,19 +2038,13 @@ public sealed partial record ScheduleEntryLockExtendedScheduleEntryLockDailyRepe
 /// </summary>
 public sealed partial record ScheduleEntryLockExtendedScheduleEntryLockDailyRepeatingReport : IZWaveCommand<ScheduleEntryLockExtendedScheduleEntryLockDailyRepeatingReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ScheduleEntryLock;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x1A;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 4;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;

@@ -33,19 +33,13 @@ public enum NetworkManagementProxyStatus : byte
 /// </summary>
 public sealed partial record NetworkManagementProxyNodeListGet : IZWaveCommand<NetworkManagementProxyNodeListGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.NetworkManagementProxy;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x01;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -84,19 +78,13 @@ public sealed partial record NetworkManagementProxyNodeListGet : IZWaveCommand<N
 /// <remarks>The payload is not decoded: The size of 'Extended Node List' has a size mask wider than a byte.</remarks>
 public sealed partial record NetworkManagementProxyNodeListReport : IZWaveCommand<NetworkManagementProxyNodeListReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.NetworkManagementProxy;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x02;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -128,19 +116,13 @@ public sealed partial record NetworkManagementProxyNodeListReport : IZWaveComman
 /// </summary>
 public sealed partial record NetworkManagementProxyNodeInfoCachedGet : IZWaveCommand<NetworkManagementProxyNodeInfoCachedGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.NetworkManagementProxy;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x03;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -206,19 +188,13 @@ public sealed partial record NetworkManagementProxyNodeInfoCachedGet : IZWaveCom
 /// </summary>
 public sealed partial record NetworkManagementProxyNodeInfoCachedReport : IZWaveCommand<NetworkManagementProxyNodeInfoCachedReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.NetworkManagementProxy;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x04;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -338,19 +314,13 @@ public sealed partial record NetworkManagementProxyNodeInfoCachedReport : IZWave
 /// </summary>
 public sealed partial record NetworkManagementProxyNmMultiChannelEndPointGet : IZWaveCommand<NetworkManagementProxyNmMultiChannelEndPointGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.NetworkManagementProxy;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x05;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 2;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -408,19 +378,13 @@ public sealed partial record NetworkManagementProxyNmMultiChannelEndPointGet : I
 /// </summary>
 public sealed partial record NetworkManagementProxyNmMultiChannelEndPointReport : IZWaveCommand<NetworkManagementProxyNmMultiChannelEndPointReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.NetworkManagementProxy;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x06;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 2;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -496,19 +460,13 @@ public sealed partial record NetworkManagementProxyNmMultiChannelEndPointReport 
 /// </summary>
 public sealed partial record NetworkManagementProxyNmMultiChannelCapabilityGet : IZWaveCommand<NetworkManagementProxyNmMultiChannelCapabilityGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.NetworkManagementProxy;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x07;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 2;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -574,19 +532,13 @@ public sealed partial record NetworkManagementProxyNmMultiChannelCapabilityGet :
 /// </summary>
 public sealed partial record NetworkManagementProxyNmMultiChannelCapabilityReport : IZWaveCommand<NetworkManagementProxyNmMultiChannelCapabilityReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.NetworkManagementProxy;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x08;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 2;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -678,19 +630,13 @@ public sealed partial record NetworkManagementProxyNmMultiChannelCapabilityRepor
 /// </summary>
 public sealed partial record NetworkManagementProxyNmMultiChannelAggregatedMembersGet : IZWaveCommand<NetworkManagementProxyNmMultiChannelAggregatedMembersGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.NetworkManagementProxy;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x09;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 2;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -756,19 +702,13 @@ public sealed partial record NetworkManagementProxyNmMultiChannelAggregatedMembe
 /// </summary>
 public sealed partial record NetworkManagementProxyNmMultiChannelAggregatedMembersReport : IZWaveCommand<NetworkManagementProxyNmMultiChannelAggregatedMembersReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.NetworkManagementProxy;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x0A;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 2;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -893,19 +833,13 @@ public sealed partial record NetworkManagementProxyNmMultiChannelAggregatedMembe
 /// </summary>
 public sealed partial record NetworkManagementProxyFailedNodeListGet : IZWaveCommand<NetworkManagementProxyFailedNodeListGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.NetworkManagementProxy;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x0B;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 3;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -944,19 +878,13 @@ public sealed partial record NetworkManagementProxyFailedNodeListGet : IZWaveCom
 /// <remarks>The payload is not decoded: The size of 'Extended Failed Node List' has a size mask wider than a byte.</remarks>
 public sealed partial record NetworkManagementProxyFailedNodeListReport : IZWaveCommand<NetworkManagementProxyFailedNodeListReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.NetworkManagementProxy;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x0C;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 3;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;

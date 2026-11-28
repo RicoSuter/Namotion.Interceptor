@@ -194,19 +194,13 @@ public enum FirmwareUpdateMdStatusReportStatus : byte
 /// </summary>
 public sealed partial record FirmwareUpdateMdFirmwareMdGet : IZWaveCommand<FirmwareUpdateMdFirmwareMdGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.FirmwareUpdateMd;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x01;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -232,19 +226,13 @@ public sealed partial record FirmwareUpdateMdFirmwareMdGet : IZWaveCommand<Firmw
 /// </summary>
 public sealed partial record FirmwareUpdateMdFirmwareMdReport : IZWaveCommand<FirmwareUpdateMdFirmwareMdReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.FirmwareUpdateMd;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x02;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -439,19 +427,13 @@ public sealed partial record FirmwareUpdateMdFirmwareMdReportEntry
 /// </summary>
 public sealed partial record FirmwareUpdateMdRequestGet : IZWaveCommand<FirmwareUpdateMdRequestGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.FirmwareUpdateMd;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x03;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -573,19 +555,13 @@ public sealed partial record FirmwareUpdateMdRequestGet : IZWaveCommand<Firmware
 /// </summary>
 public sealed partial record FirmwareUpdateMdRequestReport : IZWaveCommand<FirmwareUpdateMdRequestReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.FirmwareUpdateMd;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x04;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -641,19 +617,13 @@ public sealed partial record FirmwareUpdateMdRequestReport : IZWaveCommand<Firmw
 /// </summary>
 public sealed partial record FirmwareUpdateMdGet : IZWaveCommand<FirmwareUpdateMdGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.FirmwareUpdateMd;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x05;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -708,19 +678,13 @@ public sealed partial record FirmwareUpdateMdGet : IZWaveCommand<FirmwareUpdateM
 /// <remarks>The payload is not decoded: 'Data' takes the rest of the payload, but a parameter after it is optional or has no fixed width.</remarks>
 public sealed partial record FirmwareUpdateMdReport : IZWaveCommand<FirmwareUpdateMdReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.FirmwareUpdateMd;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x06;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -752,19 +716,13 @@ public sealed partial record FirmwareUpdateMdReport : IZWaveCommand<FirmwareUpda
 /// </summary>
 public sealed partial record FirmwareUpdateMdStatusReport : IZWaveCommand<FirmwareUpdateMdStatusReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.FirmwareUpdateMd;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x07;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -814,19 +772,13 @@ public sealed partial record FirmwareUpdateMdStatusReport : IZWaveCommand<Firmwa
 /// </summary>
 public sealed partial record FirmwareUpdateMdFirmwareUpdateActivationSet : IZWaveCommand<FirmwareUpdateMdFirmwareUpdateActivationSet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.FirmwareUpdateMd;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x08;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 4;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -900,19 +852,13 @@ public sealed partial record FirmwareUpdateMdFirmwareUpdateActivationSet : IZWav
 /// </summary>
 public sealed partial record FirmwareUpdateMdFirmwareUpdateActivationStatusReport : IZWaveCommand<FirmwareUpdateMdFirmwareUpdateActivationStatusReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.FirmwareUpdateMd;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x09;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 4;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -994,19 +940,13 @@ public sealed partial record FirmwareUpdateMdFirmwareUpdateActivationStatusRepor
 /// </summary>
 public sealed partial record FirmwareUpdateMdPrepareGet : IZWaveCommand<FirmwareUpdateMdPrepareGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.FirmwareUpdateMd;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x0A;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 5;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -1076,19 +1016,13 @@ public sealed partial record FirmwareUpdateMdPrepareGet : IZWaveCommand<Firmware
 /// </summary>
 public sealed partial record FirmwareUpdateMdPrepareReport : IZWaveCommand<FirmwareUpdateMdPrepareReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.FirmwareUpdateMd;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x0B;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 5;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;

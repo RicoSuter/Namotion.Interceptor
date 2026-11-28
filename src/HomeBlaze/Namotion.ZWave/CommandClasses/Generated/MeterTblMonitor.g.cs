@@ -33,19 +33,13 @@ public enum MeterTblMonitorPayMeter : byte
 /// </summary>
 public sealed partial record MeterTblMonitorMeterTblTablePointAdmNoGet : IZWaveCommand<MeterTblMonitorMeterTblTablePointAdmNoGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.MeterTblMonitor;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x01;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -71,19 +65,13 @@ public sealed partial record MeterTblMonitorMeterTblTablePointAdmNoGet : IZWaveC
 /// </summary>
 public sealed partial record MeterTblMonitorMeterTblTablePointAdmNoReport : IZWaveCommand<MeterTblMonitorMeterTblTablePointAdmNoReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.MeterTblMonitor;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x02;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -123,19 +111,13 @@ public sealed partial record MeterTblMonitorMeterTblTablePointAdmNoReport : IZWa
 /// </summary>
 public sealed partial record MeterTblMonitorMeterTblTableIdGet : IZWaveCommand<MeterTblMonitorMeterTblTableIdGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.MeterTblMonitor;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x03;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -161,19 +143,13 @@ public sealed partial record MeterTblMonitorMeterTblTableIdGet : IZWaveCommand<M
 /// </summary>
 public sealed partial record MeterTblMonitorMeterTblTableIdReport : IZWaveCommand<MeterTblMonitorMeterTblTableIdReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.MeterTblMonitor;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x04;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -213,19 +189,13 @@ public sealed partial record MeterTblMonitorMeterTblTableIdReport : IZWaveComman
 /// </summary>
 public sealed partial record MeterTblMonitorMeterTblTableCapabilityGet : IZWaveCommand<MeterTblMonitorMeterTblTableCapabilityGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.MeterTblMonitor;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x05;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -251,19 +221,13 @@ public sealed partial record MeterTblMonitorMeterTblTableCapabilityGet : IZWaveC
 /// </summary>
 public sealed partial record MeterTblMonitorMeterTblTableCapabilityReport : IZWaveCommand<MeterTblMonitorMeterTblTableCapabilityReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.MeterTblMonitor;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x06;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -339,19 +303,13 @@ public sealed partial record MeterTblMonitorMeterTblTableCapabilityReport : IZWa
 /// </summary>
 public sealed partial record MeterTblMonitorMeterTblStatusSupportedGet : IZWaveCommand<MeterTblMonitorMeterTblStatusSupportedGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.MeterTblMonitor;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x07;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -377,19 +335,13 @@ public sealed partial record MeterTblMonitorMeterTblStatusSupportedGet : IZWaveC
 /// </summary>
 public sealed partial record MeterTblMonitorMeterTblStatusSupportedReport : IZWaveCommand<MeterTblMonitorMeterTblStatusSupportedReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.MeterTblMonitor;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x08;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -435,19 +387,13 @@ public sealed partial record MeterTblMonitorMeterTblStatusSupportedReport : IZWa
 /// </summary>
 public sealed partial record MeterTblMonitorMeterTblStatusDepthGet : IZWaveCommand<MeterTblMonitorMeterTblStatusDepthGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.MeterTblMonitor;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x09;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -485,19 +431,13 @@ public sealed partial record MeterTblMonitorMeterTblStatusDepthGet : IZWaveComma
 /// </summary>
 public sealed partial record MeterTblMonitorMeterTblStatusDateGet : IZWaveCommand<MeterTblMonitorMeterTblStatusDateGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.MeterTblMonitor;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x0A;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -631,19 +571,13 @@ public sealed partial record MeterTblMonitorMeterTblStatusDateGet : IZWaveComman
 /// </summary>
 public sealed partial record MeterTblMonitorMeterTblStatusReport : IZWaveCommand<MeterTblMonitorMeterTblStatusReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.MeterTblMonitor;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x0B;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -794,19 +728,13 @@ public sealed partial record MeterTblMonitorMeterTblStatusReportEntry
 /// </summary>
 public sealed partial record MeterTblMonitorMeterTblCurrentDataGet : IZWaveCommand<MeterTblMonitorMeterTblCurrentDataGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.MeterTblMonitor;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x0C;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -844,19 +772,13 @@ public sealed partial record MeterTblMonitorMeterTblCurrentDataGet : IZWaveComma
 /// </summary>
 public sealed partial record MeterTblMonitorMeterTblCurrentDataReport : IZWaveCommand<MeterTblMonitorMeterTblCurrentDataReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.MeterTblMonitor;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x0D;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -1029,19 +951,13 @@ public sealed partial record MeterTblMonitorMeterTblCurrentDataReportEntry
 /// </summary>
 public sealed partial record MeterTblMonitorMeterTblHistoricalDataGet : IZWaveCommand<MeterTblMonitorMeterTblHistoricalDataGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.MeterTblMonitor;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x0E;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -1183,19 +1099,13 @@ public sealed partial record MeterTblMonitorMeterTblHistoricalDataGet : IZWaveCo
 /// </summary>
 public sealed partial record MeterTblMonitorMeterTblHistoricalDataReport : IZWaveCommand<MeterTblMonitorMeterTblHistoricalDataReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.MeterTblMonitor;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x0F;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;

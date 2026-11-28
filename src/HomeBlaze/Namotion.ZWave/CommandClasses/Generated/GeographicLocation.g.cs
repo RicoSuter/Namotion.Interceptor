@@ -15,19 +15,13 @@ namespace Namotion.ZWave.CommandClasses;
 /// <remarks>The payload is not decoded: Version 1 has the widths of version 2, but its bytes mean degrees and minutes instead of integer and fraction parts.</remarks>
 public sealed partial record GeographicLocationSet : IZWaveCommand<GeographicLocationSet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.GeographicLocation;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x01;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -59,19 +53,13 @@ public sealed partial record GeographicLocationSet : IZWaveCommand<GeographicLoc
 /// </summary>
 public sealed partial record GeographicLocationGet : IZWaveCommand<GeographicLocationGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.GeographicLocation;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x02;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -98,19 +86,13 @@ public sealed partial record GeographicLocationGet : IZWaveCommand<GeographicLoc
 /// <remarks>The payload is not decoded: Version 1 has the widths of version 2, but its bytes mean degrees and minutes instead of integer and fraction parts.</remarks>
 public sealed partial record GeographicLocationReport : IZWaveCommand<GeographicLocationReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.GeographicLocation;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x03;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;

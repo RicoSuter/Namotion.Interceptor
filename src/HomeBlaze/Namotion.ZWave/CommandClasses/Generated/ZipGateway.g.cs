@@ -29,19 +29,13 @@ public enum ZipGatewayMode : byte
 /// </summary>
 public sealed partial record ZipGatewayGatewayModeSet : IZWaveCommand<ZipGatewayGatewayModeSet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ZipGateway;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x01;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -79,19 +73,13 @@ public sealed partial record ZipGatewayGatewayModeSet : IZWaveCommand<ZipGateway
 /// </summary>
 public sealed partial record ZipGatewayGatewayModeGet : IZWaveCommand<ZipGatewayGatewayModeGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ZipGateway;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x02;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -117,19 +105,13 @@ public sealed partial record ZipGatewayGatewayModeGet : IZWaveCommand<ZipGateway
 /// </summary>
 public sealed partial record ZipGatewayGatewayModeReport : IZWaveCommand<ZipGatewayGatewayModeReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ZipGateway;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x03;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -167,19 +149,13 @@ public sealed partial record ZipGatewayGatewayModeReport : IZWaveCommand<ZipGate
 /// </summary>
 public sealed partial record ZipGatewayGatewayPeerSet : IZWaveCommand<ZipGatewayGatewayPeerSet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ZipGateway;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x04;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -243,19 +219,13 @@ public sealed partial record ZipGatewayGatewayPeerSet : IZWaveCommand<ZipGateway
 /// </summary>
 public sealed partial record ZipGatewayGatewayPeerGet : IZWaveCommand<ZipGatewayGatewayPeerGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ZipGateway;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x05;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -293,19 +263,13 @@ public sealed partial record ZipGatewayGatewayPeerGet : IZWaveCommand<ZipGateway
 /// </summary>
 public sealed partial record ZipGatewayGatewayPeerReport : IZWaveCommand<ZipGatewayGatewayPeerReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ZipGateway;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x06;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -377,19 +341,13 @@ public sealed partial record ZipGatewayGatewayPeerReport : IZWaveCommand<ZipGate
 /// </summary>
 public sealed partial record ZipGatewayGatewayLockSet : IZWaveCommand<ZipGatewayGatewayLockSet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ZipGateway;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x07;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -433,19 +391,13 @@ public sealed partial record ZipGatewayGatewayLockSet : IZWaveCommand<ZipGateway
 /// </summary>
 public sealed partial record ZipGatewayUnsolicitedDestinationSet : IZWaveCommand<ZipGatewayUnsolicitedDestinationSet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ZipGateway;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x08;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -491,19 +443,13 @@ public sealed partial record ZipGatewayUnsolicitedDestinationSet : IZWaveCommand
 /// </summary>
 public sealed partial record ZipGatewayUnsolicitedDestinationGet : IZWaveCommand<ZipGatewayUnsolicitedDestinationGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ZipGateway;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x09;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -529,19 +475,13 @@ public sealed partial record ZipGatewayUnsolicitedDestinationGet : IZWaveCommand
 /// </summary>
 public sealed partial record ZipGatewayUnsolicitedDestinationReport : IZWaveCommand<ZipGatewayUnsolicitedDestinationReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ZipGateway;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x0A;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -588,19 +528,13 @@ public sealed partial record ZipGatewayUnsolicitedDestinationReport : IZWaveComm
 /// <remarks>The payload is not decoded: Parameter 'Security Scheme 0 MARK' has the unsupported type MARKER.</remarks>
 public sealed partial record ZipGatewayCommandApplicationNodeInfoSet : IZWaveCommand<ZipGatewayCommandApplicationNodeInfoSet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ZipGateway;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x0B;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -632,19 +566,13 @@ public sealed partial record ZipGatewayCommandApplicationNodeInfoSet : IZWaveCom
 /// </summary>
 public sealed partial record ZipGatewayCommandApplicationNodeInfoGet : IZWaveCommand<ZipGatewayCommandApplicationNodeInfoGet>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ZipGateway;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x0C;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
@@ -671,19 +599,13 @@ public sealed partial record ZipGatewayCommandApplicationNodeInfoGet : IZWaveCom
 /// <remarks>The payload is not decoded: Parameter 'Security Scheme 0 MARK' has the unsupported type MARKER.</remarks>
 public sealed partial record ZipGatewayCommandApplicationNodeInfoReport : IZWaveCommand<ZipGatewayCommandApplicationNodeInfoReport>
 {
-    /// <summary>
-    /// Gets the command class of the command.
-    /// </summary>
+    /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ZipGateway;
 
-    /// <summary>
-    /// Gets the ID of the command within its command class.
-    /// </summary>
+    /// <inheritdoc />
     public static byte CommandId => 0x0D;
 
-    /// <summary>
-    /// Gets the command class version that introduced the command.
-    /// </summary>
+    /// <inheritdoc />
     public static byte MinimumVersion => 1;
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
