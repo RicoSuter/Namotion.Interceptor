@@ -189,6 +189,33 @@ public sealed partial record VersionReport : IZWaveCommand<VersionReport>
             entry.Encode(buffer);
         }
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(VersionReport? other)
+        => other is not null
+           && ZWaveLibraryType == other.ZWaveLibraryType
+           && ZWaveProtocolVersion == other.ZWaveProtocolVersion
+           && ZWaveProtocolSubVersion == other.ZWaveProtocolSubVersion
+           && Firmware0Version == other.Firmware0Version
+           && Firmware0SubVersion == other.Firmware0SubVersion
+           && HardwareVersion == other.HardwareVersion
+           && ZWaveEquality.ArraysEqual(Entries, other.Entries);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(ZWaveLibraryType);
+        hash.Add(ZWaveProtocolVersion);
+        hash.Add(ZWaveProtocolSubVersion);
+        hash.Add(Firmware0Version);
+        hash.Add(Firmware0SubVersion);
+        hash.Add(HardwareVersion);
+        ZWaveEquality.AddArray(ref hash, Entries);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -650,6 +677,21 @@ public sealed partial record VersionMigrationCapabilitiesReport : IZWaveCommand<
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(VersionMigrationCapabilitiesReport));
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(MigrationOperationId.Length, 0xFF, 0, "Number of Supported Migration Operations"));
         ZWaveEncoding.WriteBytes(buffer, MigrationOperationId.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(VersionMigrationCapabilitiesReport? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(MigrationOperationId, other.MigrationOperationId);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, MigrationOperationId);
+        return hash.ToHashCode();
     }
 }
 

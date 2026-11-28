@@ -171,6 +171,27 @@ public sealed partial record Security2NonceReport : IZWaveCommand<Security2Nonce
         }
         else if (ReceiversEntropyInput is not null) throw ZWaveEncoding.UnexpectedParameter(nameof(Security2NonceReport), "ReceiversEntropyInput");
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(Security2NonceReport? other)
+        => other is not null
+           && SequenceNumber == other.SequenceNumber
+           && Sos == other.Sos
+           && Mos == other.Mos
+           && ZWaveEquality.BytesEqual(ReceiversEntropyInput, other.ReceiversEntropyInput);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(SequenceNumber);
+        hash.Add(Sos);
+        hash.Add(Mos);
+        ZWaveEquality.AddBytes(ref hash, ReceiversEntropyInput);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -209,6 +230,21 @@ public sealed partial record Security2MessageEncapsulation : IZWaveCommand<Secur
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(Security2MessageEncapsulation));
         ZWaveEncoding.WriteBytes(buffer, Payload.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(Security2MessageEncapsulation? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(Payload, other.Payload);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, Payload);
+        return hash.ToHashCode();
     }
 }
 
@@ -328,6 +364,33 @@ public sealed partial record Security2KexReport : IZWaveCommand<Security2KexRepo
         ZWaveEncoding.WriteByte(buffer, SupportedEcdhProfiles);
         ZWaveEncoding.WriteFixed(buffer, RequestedKeys.Span, 1, nameof(RequestedKeys));
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(Security2KexReport? other)
+        => other is not null
+           && Echo == other.Echo
+           && RequestCsa == other.RequestCsa
+           && NlsAlpha == other.NlsAlpha
+           && NlsSupport == other.NlsSupport
+           && SupportedKexSchemes == other.SupportedKexSchemes
+           && SupportedEcdhProfiles == other.SupportedEcdhProfiles
+           && ZWaveEquality.BytesEqual(RequestedKeys, other.RequestedKeys);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Echo);
+        hash.Add(RequestCsa);
+        hash.Add(NlsAlpha);
+        hash.Add(NlsSupport);
+        hash.Add(SupportedKexSchemes);
+        hash.Add(SupportedEcdhProfiles);
+        ZWaveEquality.AddBytes(ref hash, RequestedKeys);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -401,6 +464,29 @@ public sealed partial record Security2KexSet : IZWaveCommand<Security2KexSet>
         ZWaveEncoding.WriteByte(buffer, SelectedKexScheme);
         ZWaveEncoding.WriteByte(buffer, SelectedEcdhProfile);
         ZWaveEncoding.WriteFixed(buffer, GrantedKeys.Span, 1, nameof(GrantedKeys));
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(Security2KexSet? other)
+        => other is not null
+           && Echo == other.Echo
+           && RequestCsa == other.RequestCsa
+           && SelectedKexScheme == other.SelectedKexScheme
+           && SelectedEcdhProfile == other.SelectedEcdhProfile
+           && ZWaveEquality.BytesEqual(GrantedKeys, other.GrantedKeys);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Echo);
+        hash.Add(RequestCsa);
+        hash.Add(SelectedKexScheme);
+        hash.Add(SelectedEcdhProfile);
+        ZWaveEquality.AddBytes(ref hash, GrantedKeys);
+        return hash.ToHashCode();
     }
 }
 
@@ -498,6 +584,23 @@ public sealed partial record Security2PublicKeyReport : IZWaveCommand<Security2P
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Flag(IncludingNode, 0x01));
         ZWaveEncoding.WriteBytes(buffer, EcdhPublicKey.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(Security2PublicKeyReport? other)
+        => other is not null
+           && IncludingNode == other.IncludingNode
+           && ZWaveEquality.BytesEqual(EcdhPublicKey, other.EcdhPublicKey);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(IncludingNode);
+        ZWaveEquality.AddBytes(ref hash, EcdhPublicKey);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -593,6 +696,23 @@ public sealed partial record Security2NetworkKeyReport : IZWaveCommand<Security2
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(Security2NetworkKeyReport));
         ZWaveEncoding.WriteByte(buffer, GrantedKey);
         ZWaveEncoding.WriteFixed(buffer, NetworkKey.Span, 16, nameof(NetworkKey));
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(Security2NetworkKeyReport? other)
+        => other is not null
+           && GrantedKey == other.GrantedKey
+           && ZWaveEquality.BytesEqual(NetworkKey, other.NetworkKey);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(GrantedKey);
+        ZWaveEquality.AddBytes(ref hash, NetworkKey);
+        return hash.ToHashCode();
     }
 }
 
@@ -752,6 +872,21 @@ public sealed partial record Security2CommandsSupportedReport : IZWaveCommand<Se
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(Security2CommandsSupportedReport));
         ZWaveEncoding.WriteBytes(buffer, CommandClassList.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(Security2CommandsSupportedReport? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(CommandClassList, other.CommandClassList);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, CommandClassList);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -869,6 +1004,25 @@ public sealed partial record Security2NlsNodeListReport : IZWaveCommand<Security
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(Properties2NextNlsNodeId, 0x0F, 0, nameof(Properties2NextNlsNodeId)));
         ZWaveEncoding.WriteByte(buffer, NextNlsNodeId);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(Security2NlsNodeListReport? other)
+        => other is not null
+           && ZWaveEquality.ArraysEqual(Entries, other.Entries)
+           && Properties2NextNlsNodeId == other.Properties2NextNlsNodeId
+           && NextNlsNodeId == other.NextNlsNodeId;
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddArray(ref hash, Entries);
+        hash.Add(Properties2NextNlsNodeId);
+        hash.Add(NextNlsNodeId);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -936,6 +1090,27 @@ public sealed partial record Security2NlsNodeListReportEntry
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(Properties1NodeId, 0x0F, 0, nameof(Properties1NodeId)) | ZWaveEncoding.Flag(NlsState, 0x80)));
         ZWaveEncoding.WriteByte(buffer, NodeId);
         ZWaveEncoding.WriteFixed(buffer, GrantedKeys.Span, 1, nameof(GrantedKeys));
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(Security2NlsNodeListReportEntry? other)
+        => other is not null
+           && Properties1NodeId == other.Properties1NodeId
+           && NlsState == other.NlsState
+           && NodeId == other.NodeId
+           && ZWaveEquality.BytesEqual(GrantedKeys, other.GrantedKeys);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Properties1NodeId);
+        hash.Add(NlsState);
+        hash.Add(NodeId);
+        ZWaveEquality.AddBytes(ref hash, GrantedKeys);
+        return hash.ToHashCode();
     }
 }
 

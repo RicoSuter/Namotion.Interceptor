@@ -46,6 +46,21 @@ public sealed partial record TransportServiceCommandFirstSegment : IZWaveCommand
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(TransportServiceCommandFirstSegment));
         ZWaveEncoding.WriteBytes(buffer, Payload.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(TransportServiceCommandFirstSegment? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(Payload, other.Payload);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, Payload);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -84,6 +99,21 @@ public sealed partial record TransportServiceCommandSegmentRequest : IZWaveComma
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(TransportServiceCommandSegmentRequest));
         ZWaveEncoding.WriteBytes(buffer, Payload.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(TransportServiceCommandSegmentRequest? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(Payload, other.Payload);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, Payload);
+        return hash.ToHashCode();
     }
 }
 
@@ -124,6 +154,21 @@ public sealed partial record TransportServiceCommandSubsequentSegment : IZWaveCo
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(TransportServiceCommandSubsequentSegment));
         ZWaveEncoding.WriteBytes(buffer, Payload.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(TransportServiceCommandSubsequentSegment? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(Payload, other.Payload);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, Payload);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -163,6 +208,21 @@ public sealed partial record TransportServiceCommandSegmentComplete : IZWaveComm
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(TransportServiceCommandSegmentComplete));
         ZWaveEncoding.WriteBytes(buffer, Payload.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(TransportServiceCommandSegmentComplete? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(Payload, other.Payload);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, Payload);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -201,5 +261,20 @@ public sealed partial record TransportServiceCommandSegmentWait : IZWaveCommand<
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(TransportServiceCommandSegmentWait));
         ZWaveEncoding.WriteBytes(buffer, Payload.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(TransportServiceCommandSegmentWait? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(Payload, other.Payload);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, Payload);
+        return hash.ToHashCode();
     }
 }

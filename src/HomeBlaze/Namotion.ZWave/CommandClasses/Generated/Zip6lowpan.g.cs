@@ -46,6 +46,21 @@ public sealed partial record Zip6lowpanLowpanFirstFragment : IZWaveCommand<Zip6l
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(Zip6lowpanLowpanFirstFragment));
         ZWaveEncoding.WriteBytes(buffer, Payload.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(Zip6lowpanLowpanFirstFragment? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(Payload, other.Payload);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, Payload);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -84,5 +99,20 @@ public sealed partial record Zip6lowpanLowpanSubsequentFragment : IZWaveCommand<
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(Zip6lowpanLowpanSubsequentFragment));
         ZWaveEncoding.WriteBytes(buffer, Payload.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(Zip6lowpanLowpanSubsequentFragment? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(Payload, other.Payload);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, Payload);
+        return hash.ToHashCode();
     }
 }

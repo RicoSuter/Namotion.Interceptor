@@ -91,6 +91,31 @@ public sealed partial record ZipPortalGatewayConfigurationSet : IZWaveCommand<Zi
         ZWaveEncoding.WriteFixed(buffer, DefaultGatewayIPv6Address.Span, 16, nameof(DefaultGatewayIPv6Address));
         ZWaveEncoding.WriteFixed(buffer, PanIPv6Prefix.Span, 16, nameof(PanIPv6Prefix));
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ZipPortalGatewayConfigurationSet? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(LanIPv6Address, other.LanIPv6Address)
+           && LanIPv6PrefixLength == other.LanIPv6PrefixLength
+           && ZWaveEquality.BytesEqual(PortalIPv6Prefix, other.PortalIPv6Prefix)
+           && PortalIPv6PrefixLength == other.PortalIPv6PrefixLength
+           && ZWaveEquality.BytesEqual(DefaultGatewayIPv6Address, other.DefaultGatewayIPv6Address)
+           && ZWaveEquality.BytesEqual(PanIPv6Prefix, other.PanIPv6Prefix);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, LanIPv6Address);
+        hash.Add(LanIPv6PrefixLength);
+        ZWaveEquality.AddBytes(ref hash, PortalIPv6Prefix);
+        hash.Add(PortalIPv6PrefixLength);
+        ZWaveEquality.AddBytes(ref hash, DefaultGatewayIPv6Address);
+        ZWaveEquality.AddBytes(ref hash, PanIPv6Prefix);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -250,6 +275,31 @@ public sealed partial record ZipPortalGatewayConfigurationReport : IZWaveCommand
         ZWaveEncoding.WriteByte(buffer, PortalIPv6PrefixLength);
         ZWaveEncoding.WriteFixed(buffer, DefaultGatewayIPv6Address.Span, 16, nameof(DefaultGatewayIPv6Address));
         ZWaveEncoding.WriteFixed(buffer, PanIPv6Prefix.Span, 16, nameof(PanIPv6Prefix));
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ZipPortalGatewayConfigurationReport? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(LanIPv6Address, other.LanIPv6Address)
+           && LanIPv6PrefixLength == other.LanIPv6PrefixLength
+           && ZWaveEquality.BytesEqual(PortalIPv6Prefix, other.PortalIPv6Prefix)
+           && PortalIPv6PrefixLength == other.PortalIPv6PrefixLength
+           && ZWaveEquality.BytesEqual(DefaultGatewayIPv6Address, other.DefaultGatewayIPv6Address)
+           && ZWaveEquality.BytesEqual(PanIPv6Prefix, other.PanIPv6Prefix);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, LanIPv6Address);
+        hash.Add(LanIPv6PrefixLength);
+        ZWaveEquality.AddBytes(ref hash, PortalIPv6Prefix);
+        hash.Add(PortalIPv6PrefixLength);
+        ZWaveEquality.AddBytes(ref hash, DefaultGatewayIPv6Address);
+        ZWaveEquality.AddBytes(ref hash, PanIPv6Prefix);
+        return hash.ToHashCode();
     }
 }
 

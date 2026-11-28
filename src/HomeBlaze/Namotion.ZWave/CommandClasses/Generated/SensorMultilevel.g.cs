@@ -410,6 +410,21 @@ public sealed partial record SensorMultilevelSupportedSensorReport : IZWaveComma
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(SensorMultilevelSupportedSensorReport));
         ZWaveEncoding.WriteBytes(buffer, BitMask.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(SensorMultilevelSupportedSensorReport? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(BitMask, other.BitMask);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, BitMask);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -581,6 +596,27 @@ public sealed partial record SensorMultilevelReport : IZWaveCommand<SensorMultil
         ZWaveEncoding.WriteByte(buffer, (byte)SensorType);
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(SensorValue.Length, 0x07, 0, "Size") | ZWaveEncoding.Field(Scale, 0x18, 3, nameof(Scale)) | ZWaveEncoding.Field(Precision, 0xE0, 5, nameof(Precision))));
         ZWaveEncoding.WriteBytes(buffer, SensorValue.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(SensorMultilevelReport? other)
+        => other is not null
+           && SensorType == other.SensorType
+           && Scale == other.Scale
+           && Precision == other.Precision
+           && ZWaveEquality.BytesEqual(SensorValue, other.SensorValue);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(SensorType);
+        hash.Add(Scale);
+        hash.Add(Precision);
+        ZWaveEquality.AddBytes(ref hash, SensorValue);
+        return hash.ToHashCode();
     }
 }
 

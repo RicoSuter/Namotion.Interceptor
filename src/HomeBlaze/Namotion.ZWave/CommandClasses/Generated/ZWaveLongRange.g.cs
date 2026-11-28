@@ -143,6 +143,37 @@ public sealed partial record ZWaveLongRangeZWaveLrCmdNodeInfoFrame : IZWaveComma
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(CommandClasses.Length, 0xFF, 0, "Command Class List Length"));
         ZWaveEncoding.WriteBytes(buffer, CommandClasses.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ZWaveLongRangeZWaveLrCmdNodeInfoFrame? other)
+        => other is not null
+           && Listening == other.Listening
+           && Controller == other.Controller
+           && Sensor1000ms == other.Sensor1000ms
+           && SupportedSpeedReserved == other.SupportedSpeedReserved
+           && SupportedSpeed100Kbps == other.SupportedSpeed100Kbps
+           && SupportedSpeedReserved2 == other.SupportedSpeedReserved2
+           && GenericDeviceClass == other.GenericDeviceClass
+           && SpecificDeviceClass == other.SpecificDeviceClass
+           && ZWaveEquality.BytesEqual(CommandClasses, other.CommandClasses);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Listening);
+        hash.Add(Controller);
+        hash.Add(Sensor1000ms);
+        hash.Add(SupportedSpeedReserved);
+        hash.Add(SupportedSpeed100Kbps);
+        hash.Add(SupportedSpeedReserved2);
+        hash.Add(GenericDeviceClass);
+        hash.Add(SpecificDeviceClass);
+        ZWaveEquality.AddBytes(ref hash, CommandClasses);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -401,6 +432,35 @@ public sealed partial record ZWaveLongRangeZWaveLrCmdSmartstartPrime : IZWaveCom
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(CommandClasses.Length, 0xFF, 0, "Command Class List Length"));
         ZWaveEncoding.WriteBytes(buffer, CommandClasses.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ZWaveLongRangeZWaveLrCmdSmartstartPrime? other)
+        => other is not null
+           && Listening == other.Listening
+           && Controller == other.Controller
+           && BeamCapability == other.BeamCapability
+           && Sensor250ms == other.Sensor250ms
+           && Sensor1000ms == other.Sensor1000ms
+           && GenericDeviceClass == other.GenericDeviceClass
+           && SpecificDeviceClass == other.SpecificDeviceClass
+           && ZWaveEquality.BytesEqual(CommandClasses, other.CommandClasses);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Listening);
+        hash.Add(Controller);
+        hash.Add(BeamCapability);
+        hash.Add(Sensor250ms);
+        hash.Add(Sensor1000ms);
+        hash.Add(GenericDeviceClass);
+        hash.Add(SpecificDeviceClass);
+        ZWaveEquality.AddBytes(ref hash, CommandClasses);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -498,6 +558,35 @@ public sealed partial record ZWaveLongRangeZWaveLrCmdSmartstartInclude : IZWaveC
         ZWaveEncoding.WriteByte(buffer, SpecificDeviceClass);
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(CommandClasses.Length, 0xFF, 0, "Command Class List Length"));
         ZWaveEncoding.WriteBytes(buffer, CommandClasses.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ZWaveLongRangeZWaveLrCmdSmartstartInclude? other)
+        => other is not null
+           && Listening == other.Listening
+           && Controller == other.Controller
+           && BeamCapability == other.BeamCapability
+           && Sensor250ms == other.Sensor250ms
+           && Sensor1000ms == other.Sensor1000ms
+           && GenericDeviceClass == other.GenericDeviceClass
+           && SpecificDeviceClass == other.SpecificDeviceClass
+           && ZWaveEquality.BytesEqual(CommandClasses, other.CommandClasses);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Listening);
+        hash.Add(Controller);
+        hash.Add(BeamCapability);
+        hash.Add(Sensor250ms);
+        hash.Add(Sensor1000ms);
+        hash.Add(GenericDeviceClass);
+        hash.Add(SpecificDeviceClass);
+        ZWaveEquality.AddBytes(ref hash, CommandClasses);
+        return hash.ToHashCode();
     }
 }
 

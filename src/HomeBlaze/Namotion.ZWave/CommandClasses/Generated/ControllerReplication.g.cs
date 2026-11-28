@@ -127,6 +127,25 @@ public sealed partial record ControllerReplicationCtrlReplicationTransferGroupNa
         ZWaveEncoding.WriteByte(buffer, GroupId);
         ZWaveEncoding.WriteBytes(buffer, GroupName.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ControllerReplicationCtrlReplicationTransferGroupName? other)
+        => other is not null
+           && SequenceNumber == other.SequenceNumber
+           && GroupId == other.GroupId
+           && ZWaveEquality.BytesEqual(GroupName, other.GroupName);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(SequenceNumber);
+        hash.Add(GroupId);
+        ZWaveEquality.AddBytes(ref hash, GroupName);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -254,5 +273,24 @@ public sealed partial record ControllerReplicationCtrlReplicationTransferSceneNa
         ZWaveEncoding.WriteByte(buffer, SequenceNumber);
         ZWaveEncoding.WriteByte(buffer, SceneId);
         ZWaveEncoding.WriteBytes(buffer, SceneName.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ControllerReplicationCtrlReplicationTransferSceneName? other)
+        => other is not null
+           && SequenceNumber == other.SequenceNumber
+           && SceneId == other.SceneId
+           && ZWaveEquality.BytesEqual(SceneName, other.SceneName);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(SequenceNumber);
+        hash.Add(SceneId);
+        ZWaveEquality.AddBytes(ref hash, SceneName);
+        return hash.ToHashCode();
     }
 }

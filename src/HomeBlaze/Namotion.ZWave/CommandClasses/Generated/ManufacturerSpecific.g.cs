@@ -225,4 +225,23 @@ public sealed partial record ManufacturerSpecificDeviceSpecificReport : IZWaveCo
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(DeviceIdData.Length, 0x1F, 0, "Device ID Data Length Indicator") | ZWaveEncoding.Field((int)DeviceIdDataFormat, 0xE0, 5, nameof(DeviceIdDataFormat))));
         ZWaveEncoding.WriteBytes(buffer, DeviceIdData.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ManufacturerSpecificDeviceSpecificReport? other)
+        => other is not null
+           && DeviceIdType == other.DeviceIdType
+           && DeviceIdDataFormat == other.DeviceIdDataFormat
+           && ZWaveEquality.BytesEqual(DeviceIdData, other.DeviceIdData);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(DeviceIdType);
+        hash.Add(DeviceIdDataFormat);
+        ZWaveEquality.AddBytes(ref hash, DeviceIdData);
+        return hash.ToHashCode();
+    }
 }

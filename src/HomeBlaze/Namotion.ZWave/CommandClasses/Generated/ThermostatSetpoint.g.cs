@@ -144,6 +144,27 @@ public sealed partial record ThermostatSetpointSet : IZWaveCommand<ThermostatSet
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(Value.Length, 0x07, 0, "Size") | ZWaveEncoding.Field(Scale, 0x18, 3, nameof(Scale)) | ZWaveEncoding.Field(Precision, 0xE0, 5, nameof(Precision))));
         ZWaveEncoding.WriteBytes(buffer, Value.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ThermostatSetpointSet? other)
+        => other is not null
+           && SetpointType == other.SetpointType
+           && Scale == other.Scale
+           && Precision == other.Precision
+           && ZWaveEquality.BytesEqual(Value, other.Value);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(SetpointType);
+        hash.Add(Scale);
+        hash.Add(Precision);
+        ZWaveEquality.AddBytes(ref hash, Value);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -254,6 +275,27 @@ public sealed partial record ThermostatSetpointReport : IZWaveCommand<Thermostat
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(Value.Length, 0x07, 0, "Size") | ZWaveEncoding.Field(Scale, 0x18, 3, nameof(Scale)) | ZWaveEncoding.Field(Precision, 0xE0, 5, nameof(Precision))));
         ZWaveEncoding.WriteBytes(buffer, Value.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ThermostatSetpointReport? other)
+        => other is not null
+           && SetpointType == other.SetpointType
+           && Scale == other.Scale
+           && Precision == other.Precision
+           && ZWaveEquality.BytesEqual(Value, other.Value);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(SetpointType);
+        hash.Add(Scale);
+        hash.Add(Precision);
+        ZWaveEquality.AddBytes(ref hash, Value);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -329,6 +371,21 @@ public sealed partial record ThermostatSetpointSupportedReport : IZWaveCommand<T
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ThermostatSetpointSupportedReport));
         ZWaveEncoding.WriteBytes(buffer, BitMask.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ThermostatSetpointSupportedReport? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(BitMask, other.BitMask);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, BitMask);
+        return hash.ToHashCode();
     }
 }
 
@@ -461,5 +518,32 @@ public sealed partial record ThermostatSetpointCapabilitiesReport : IZWaveComman
         ZWaveEncoding.WriteBytes(buffer, MinValue.Span);
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(MaxValue.Length, 0x07, 0, "Size2") | ZWaveEncoding.Field(Scale2, 0x18, 3, nameof(Scale2)) | ZWaveEncoding.Field(Precision2, 0xE0, 5, nameof(Precision2))));
         ZWaveEncoding.WriteBytes(buffer, MaxValue.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ThermostatSetpointCapabilitiesReport? other)
+        => other is not null
+           && SetpointType == other.SetpointType
+           && Scale1 == other.Scale1
+           && Precision1 == other.Precision1
+           && ZWaveEquality.BytesEqual(MinValue, other.MinValue)
+           && Scale2 == other.Scale2
+           && Precision2 == other.Precision2
+           && ZWaveEquality.BytesEqual(MaxValue, other.MaxValue);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(SetpointType);
+        hash.Add(Scale1);
+        hash.Add(Precision1);
+        ZWaveEquality.AddBytes(ref hash, MinValue);
+        hash.Add(Scale2);
+        hash.Add(Precision2);
+        ZWaveEquality.AddBytes(ref hash, MaxValue);
+        return hash.ToHashCode();
     }
 }

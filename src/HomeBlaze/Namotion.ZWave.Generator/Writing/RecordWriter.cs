@@ -34,10 +34,12 @@ internal static class RecordWriter
             DecodeWriter.WriteTryDecode(writer, scope);
             writer.Line();
             EncodeWriter.WriteEncodePayload(writer, scope);
+            WriteEquality(writer, command.TypeName, scope.Members.Select(member => (member.Name, member.TypeName)).ToList());
         }
         else
         {
             WriteOpaqueBody(writer, command.TypeName);
+            WriteEquality(writer, command.TypeName, [("Payload", "ReadOnlyMemory<byte>")]);
         }
 
         writer.Close();
@@ -58,6 +60,7 @@ internal static class RecordWriter
         DecodeWriter.WriteGroupTryDecode(writer, group);
         writer.Line();
         EncodeWriter.WriteGroupEncode(writer, group);
+        WriteEquality(writer, group.TypeName, group.Members.Select(member => (member.Name, member.TypeName)).ToList());
         writer.Close();
     }
 
@@ -70,6 +73,66 @@ internal static class RecordWriter
             writer.Line($"public {(member.IsNullable ? "" : "required ")}{member.DeclaredType} {member.Name} {{ get; init; }}");
         }
     }
+
+    private enum MemberEquality
+    {
+        Scalar,
+        Bytes,
+        Array
+    }
+
+    // The synthesized equality compares ReadOnlyMemory<byte> and ImmutableArray<T> by reference, so a record with such a
+    // member compares by content instead; any other record keeps the synthesized equality.
+    private static void WriteEquality(CodeWriter writer, string typeName, IReadOnlyList<(string Name, string TypeName)> members)
+    {
+        if (members.All(member => GetEquality(member.TypeName) == MemberEquality.Scalar))
+        {
+            return;
+        }
+
+        writer.Line();
+        writer.Line("/// <summary>");
+        writer.Line("/// Gets whether the other record has the same values; bytes and entries compare by content.");
+        writer.Line("/// </summary>");
+        writer.Line($"public bool Equals({typeName}? other)");
+        writer.Line("    => other is not null");
+        for (var index = 0; index < members.Count; index++)
+        {
+            var (name, memberTypeName) = members[index];
+            var comparison = GetEquality(memberTypeName) switch
+            {
+                MemberEquality.Bytes => $"ZWaveEquality.BytesEqual({name}, other.{name})",
+                MemberEquality.Array => $"ZWaveEquality.ArraysEqual({name}, other.{name})",
+                _ => $"{name} == other.{name}"
+            };
+            writer.Line($"       && {comparison}{(index == members.Count - 1 ? ";" : "")}");
+        }
+
+        writer.Line();
+        writer.Line("/// <inheritdoc />");
+        writer.Line("public override int GetHashCode()");
+        writer.Open();
+        writer.Line("var hash = new HashCode();");
+        foreach (var (name, memberTypeName) in members)
+        {
+            writer.Line(GetEquality(memberTypeName) switch
+            {
+                MemberEquality.Bytes => $"ZWaveEquality.AddBytes(ref hash, {name});",
+                MemberEquality.Array => $"ZWaveEquality.AddArray(ref hash, {name});",
+                _ => $"hash.Add({name});"
+            });
+        }
+
+        writer.Line("return hash.ToHashCode();");
+        writer.Close();
+    }
+
+    private static MemberEquality GetEquality(string typeName) => typeName switch
+    {
+        "ReadOnlyMemory<byte>" => MemberEquality.Bytes,
+        _ when typeName.StartsWith("ImmutableArray<", StringComparison.Ordinal) => MemberEquality.Array,
+        _ => MemberEquality.Scalar
+    };
 
     private static void WriteOpaqueBody(CodeWriter writer, string typeName)
     {

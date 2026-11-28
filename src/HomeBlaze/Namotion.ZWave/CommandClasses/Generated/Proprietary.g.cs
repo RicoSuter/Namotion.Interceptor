@@ -51,6 +51,21 @@ public sealed partial record ProprietarySet : IZWaveCommand<ProprietarySet>
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ProprietarySet));
         ZWaveEncoding.WriteBytes(buffer, Data.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ProprietarySet? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(Data, other.Data);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, Data);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -95,6 +110,21 @@ public sealed partial record ProprietaryGet : IZWaveCommand<ProprietaryGet>
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ProprietaryGet));
         ZWaveEncoding.WriteBytes(buffer, Data.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ProprietaryGet? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(Data, other.Data);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, Data);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -138,5 +168,20 @@ public sealed partial record ProprietaryReport : IZWaveCommand<ProprietaryReport
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ProprietaryReport));
         ZWaveEncoding.WriteBytes(buffer, Data.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ProprietaryReport? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(Data, other.Data);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, Data);
+        return hash.ToHashCode();
     }
 }

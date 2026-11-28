@@ -444,6 +444,25 @@ public sealed partial record ChimneyFanStartTempSet : IZWaveCommand<ChimneyFanSt
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(Value.Length, 0x07, 0, "Size") | ZWaveEncoding.Field(Scale, 0x18, 3, nameof(Scale)) | ZWaveEncoding.Field(Precision, 0xE0, 5, nameof(Precision))));
         ZWaveEncoding.WriteBytes(buffer, Value.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ChimneyFanStartTempSet? other)
+        => other is not null
+           && Scale == other.Scale
+           && Precision == other.Precision
+           && ZWaveEquality.BytesEqual(Value, other.Value);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Scale);
+        hash.Add(Precision);
+        ZWaveEquality.AddBytes(ref hash, Value);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -534,6 +553,25 @@ public sealed partial record ChimneyFanStartTempReport : IZWaveCommand<ChimneyFa
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(Value.Length, 0x07, 0, "Size") | ZWaveEncoding.Field(Scale, 0x18, 3, nameof(Scale)) | ZWaveEncoding.Field(Precision, 0xE0, 5, nameof(Precision))));
         ZWaveEncoding.WriteBytes(buffer, Value.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ChimneyFanStartTempReport? other)
+        => other is not null
+           && Scale == other.Scale
+           && Precision == other.Precision
+           && ZWaveEquality.BytesEqual(Value, other.Value);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Scale);
+        hash.Add(Precision);
+        ZWaveEquality.AddBytes(ref hash, Value);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -591,6 +629,25 @@ public sealed partial record ChimneyFanStopTempSet : IZWaveCommand<ChimneyFanSto
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ChimneyFanStopTempSet));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(Value.Length, 0x07, 0, "Size") | ZWaveEncoding.Field(Scale, 0x18, 3, nameof(Scale)) | ZWaveEncoding.Field(Precision, 0xE0, 5, nameof(Precision))));
         ZWaveEncoding.WriteBytes(buffer, Value.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ChimneyFanStopTempSet? other)
+        => other is not null
+           && Scale == other.Scale
+           && Precision == other.Precision
+           && ZWaveEquality.BytesEqual(Value, other.Value);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Scale);
+        hash.Add(Precision);
+        ZWaveEquality.AddBytes(ref hash, Value);
+        return hash.ToHashCode();
     }
 }
 
@@ -682,6 +739,25 @@ public sealed partial record ChimneyFanStopTempReport : IZWaveCommand<ChimneyFan
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(Value.Length, 0x07, 0, "Size") | ZWaveEncoding.Field(Scale, 0x18, 3, nameof(Scale)) | ZWaveEncoding.Field(Precision, 0xE0, 5, nameof(Precision))));
         ZWaveEncoding.WriteBytes(buffer, Value.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ChimneyFanStopTempReport? other)
+        => other is not null
+           && Scale == other.Scale
+           && Precision == other.Precision
+           && ZWaveEquality.BytesEqual(Value, other.Value);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Scale);
+        hash.Add(Precision);
+        ZWaveEquality.AddBytes(ref hash, Value);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -739,6 +815,25 @@ public sealed partial record ChimneyFanAlarmTempSet : IZWaveCommand<ChimneyFanAl
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ChimneyFanAlarmTempSet));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(Value.Length, 0x07, 0, "Size") | ZWaveEncoding.Field(Scale, 0x18, 3, nameof(Scale)) | ZWaveEncoding.Field(Precision, 0xE0, 5, nameof(Precision))));
         ZWaveEncoding.WriteBytes(buffer, Value.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ChimneyFanAlarmTempSet? other)
+        => other is not null
+           && Scale == other.Scale
+           && Precision == other.Precision
+           && ZWaveEquality.BytesEqual(Value, other.Value);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Scale);
+        hash.Add(Precision);
+        ZWaveEquality.AddBytes(ref hash, Value);
+        return hash.ToHashCode();
     }
 }
 
@@ -829,6 +924,25 @@ public sealed partial record ChimneyFanAlarmTempReport : IZWaveCommand<ChimneyFa
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ChimneyFanAlarmTempReport));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(Value.Length, 0x07, 0, "Size") | ZWaveEncoding.Field(Scale, 0x18, 3, nameof(Scale)) | ZWaveEncoding.Field(Precision, 0xE0, 5, nameof(Precision))));
         ZWaveEncoding.WriteBytes(buffer, Value.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ChimneyFanAlarmTempReport? other)
+        => other is not null
+           && Scale == other.Scale
+           && Precision == other.Precision
+           && ZWaveEquality.BytesEqual(Value, other.Value);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Scale);
+        hash.Add(Precision);
+        ZWaveEquality.AddBytes(ref hash, Value);
+        return hash.ToHashCode();
     }
 }
 
@@ -1324,6 +1438,45 @@ public sealed partial record ChimneyFanSetupSet : IZWaveCommand<ChimneyFanSetupS
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(AlarmTemperatureValue.Length, 0x07, 0, "Size 3") | ZWaveEncoding.Field(Scale3, 0x18, 3, nameof(Scale3)) | ZWaveEncoding.Field(Precision3, 0xE0, 5, nameof(Precision3))));
         ZWaveEncoding.WriteBytes(buffer, AlarmTemperatureValue.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ChimneyFanSetupSet? other)
+        => other is not null
+           && Mode == other.Mode
+           && BoostTime == other.BoostTime
+           && StopTime == other.StopTime
+           && MinSpeed == other.MinSpeed
+           && Scale1 == other.Scale1
+           && Precision1 == other.Precision1
+           && ZWaveEquality.BytesEqual(StartTemperature, other.StartTemperature)
+           && Scale2 == other.Scale2
+           && Precision2 == other.Precision2
+           && ZWaveEquality.BytesEqual(StopTemperature, other.StopTemperature)
+           && Scale3 == other.Scale3
+           && Precision3 == other.Precision3
+           && ZWaveEquality.BytesEqual(AlarmTemperatureValue, other.AlarmTemperatureValue);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Mode);
+        hash.Add(BoostTime);
+        hash.Add(StopTime);
+        hash.Add(MinSpeed);
+        hash.Add(Scale1);
+        hash.Add(Precision1);
+        ZWaveEquality.AddBytes(ref hash, StartTemperature);
+        hash.Add(Scale2);
+        hash.Add(Precision2);
+        ZWaveEquality.AddBytes(ref hash, StopTemperature);
+        hash.Add(Scale3);
+        hash.Add(Precision3);
+        ZWaveEquality.AddBytes(ref hash, AlarmTemperatureValue);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -1490,6 +1643,45 @@ public sealed partial record ChimneyFanSetupReport : IZWaveCommand<ChimneyFanSet
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(AlarmTemperatureValue.Length, 0x07, 0, "Size 3") | ZWaveEncoding.Field(Scale3, 0x18, 3, nameof(Scale3)) | ZWaveEncoding.Field(Precision3, 0xE0, 5, nameof(Precision3))));
         ZWaveEncoding.WriteBytes(buffer, AlarmTemperatureValue.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ChimneyFanSetupReport? other)
+        => other is not null
+           && Mode == other.Mode
+           && BoostTime == other.BoostTime
+           && StopTime == other.StopTime
+           && MinSpeed == other.MinSpeed
+           && Scale1 == other.Scale1
+           && Precision1 == other.Precision1
+           && ZWaveEquality.BytesEqual(StartTemperature, other.StartTemperature)
+           && Scale2 == other.Scale2
+           && Precision2 == other.Precision2
+           && ZWaveEquality.BytesEqual(StopTemperature, other.StopTemperature)
+           && Scale3 == other.Scale3
+           && Precision3 == other.Precision3
+           && ZWaveEquality.BytesEqual(AlarmTemperatureValue, other.AlarmTemperatureValue);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Mode);
+        hash.Add(BoostTime);
+        hash.Add(StopTime);
+        hash.Add(MinSpeed);
+        hash.Add(Scale1);
+        hash.Add(Precision1);
+        ZWaveEquality.AddBytes(ref hash, StartTemperature);
+        hash.Add(Scale2);
+        hash.Add(Precision2);
+        ZWaveEquality.AddBytes(ref hash, StopTemperature);
+        hash.Add(Scale3);
+        hash.Add(Precision3);
+        ZWaveEquality.AddBytes(ref hash, AlarmTemperatureValue);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -1639,6 +1831,43 @@ public sealed partial record ChimneyFanStatusReport : IZWaveCommand<ChimneyFanSt
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(Service, 0x01) | ZWaveEncoding.Flag(ExternalAlarm, 0x02) | ZWaveEncoding.Flag(SensorError, 0x04) | ZWaveEncoding.Flag(AlarmTemperatureExceeded, 0x08) | ZWaveEncoding.Field(NotUsed, 0x30, 4, nameof(NotUsed)) | ZWaveEncoding.Flag(SpeedChangeEnable, 0x40) | ZWaveEncoding.Flag(StartTemperatureExceeded, 0x80)));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(Value.Length, 0x07, 0, "Size") | ZWaveEncoding.Field(Scale, 0x18, 3, nameof(Scale)) | ZWaveEncoding.Field(Precision, 0xE0, 5, nameof(Precision))));
         ZWaveEncoding.WriteBytes(buffer, Value.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ChimneyFanStatusReport? other)
+        => other is not null
+           && State == other.State
+           && Speed == other.Speed
+           && Service == other.Service
+           && ExternalAlarm == other.ExternalAlarm
+           && SensorError == other.SensorError
+           && AlarmTemperatureExceeded == other.AlarmTemperatureExceeded
+           && NotUsed == other.NotUsed
+           && SpeedChangeEnable == other.SpeedChangeEnable
+           && StartTemperatureExceeded == other.StartTemperatureExceeded
+           && Scale == other.Scale
+           && Precision == other.Precision
+           && ZWaveEquality.BytesEqual(Value, other.Value);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(State);
+        hash.Add(Speed);
+        hash.Add(Service);
+        hash.Add(ExternalAlarm);
+        hash.Add(SensorError);
+        hash.Add(AlarmTemperatureExceeded);
+        hash.Add(NotUsed);
+        hash.Add(SpeedChangeEnable);
+        hash.Add(StartTemperatureExceeded);
+        hash.Add(Scale);
+        hash.Add(Precision);
+        ZWaveEquality.AddBytes(ref hash, Value);
+        return hash.ToHashCode();
     }
 }
 

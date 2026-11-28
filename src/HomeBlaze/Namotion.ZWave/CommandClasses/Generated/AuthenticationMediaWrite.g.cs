@@ -196,6 +196,27 @@ public sealed partial record AuthenticationMediaWriteStart : IZWaveCommand<Authe
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(Data.Length, 0xFF, 0, "Data Length"));
         ZWaveEncoding.WriteBytes(buffer, Data.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(AuthenticationMediaWriteStart? other)
+        => other is not null
+           && SequenceNumber == other.SequenceNumber
+           && Timeout == other.Timeout
+           && GenerateData == other.GenerateData
+           && ZWaveEquality.BytesEqual(Data, other.Data);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(SequenceNumber);
+        hash.Add(Timeout);
+        hash.Add(GenerateData);
+        ZWaveEquality.AddBytes(ref hash, Data);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -289,5 +310,24 @@ public sealed partial record AuthenticationMediaWriteStatus : IZWaveCommand<Auth
         ZWaveEncoding.WriteByte(buffer, (byte)Status);
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(Data.Length, 0xFF, 0, "Data Length"));
         ZWaveEncoding.WriteBytes(buffer, Data.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(AuthenticationMediaWriteStatus? other)
+        => other is not null
+           && SequenceNumber == other.SequenceNumber
+           && Status == other.Status
+           && ZWaveEquality.BytesEqual(Data, other.Data);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(SequenceNumber);
+        hash.Add(Status);
+        ZWaveEquality.AddBytes(ref hash, Data);
+        return hash.ToHashCode();
     }
 }

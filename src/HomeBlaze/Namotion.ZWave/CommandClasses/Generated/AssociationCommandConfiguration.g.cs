@@ -195,6 +195,31 @@ public sealed partial record AssociationCommandConfigurationCommandConfiguration
         ZWaveEncoding.WriteByte(buffer, CommandIdentifier);
         ZWaveEncoding.WriteBytes(buffer, CommandByte.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(AssociationCommandConfigurationCommandConfigurationSet? other)
+        => other is not null
+           && GroupingIdentifier == other.GroupingIdentifier
+           && NodeId == other.NodeId
+           && CommandLength == other.CommandLength
+           && CommandClassIdentifier == other.CommandClassIdentifier
+           && CommandIdentifier == other.CommandIdentifier
+           && ZWaveEquality.BytesEqual(CommandByte, other.CommandByte);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(GroupingIdentifier);
+        hash.Add(NodeId);
+        hash.Add(CommandLength);
+        hash.Add(CommandClassIdentifier);
+        hash.Add(CommandIdentifier);
+        ZWaveEquality.AddBytes(ref hash, CommandByte);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -344,5 +369,34 @@ public sealed partial record AssociationCommandConfigurationCommandConfiguration
         ZWaveEncoding.WriteByte(buffer, (byte)CommandClassIdentifier);
         ZWaveEncoding.WriteByte(buffer, CommandIdentifier);
         ZWaveEncoding.WriteBytes(buffer, CommandByte.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(AssociationCommandConfigurationCommandConfigurationReport? other)
+        => other is not null
+           && GroupingIdentifier == other.GroupingIdentifier
+           && NodeId == other.NodeId
+           && ReportsToFollow == other.ReportsToFollow
+           && First == other.First
+           && CommandLength == other.CommandLength
+           && CommandClassIdentifier == other.CommandClassIdentifier
+           && CommandIdentifier == other.CommandIdentifier
+           && ZWaveEquality.BytesEqual(CommandByte, other.CommandByte);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(GroupingIdentifier);
+        hash.Add(NodeId);
+        hash.Add(ReportsToFollow);
+        hash.Add(First);
+        hash.Add(CommandLength);
+        hash.Add(CommandClassIdentifier);
+        hash.Add(CommandIdentifier);
+        ZWaveEquality.AddBytes(ref hash, CommandByte);
+        return hash.ToHashCode();
     }
 }

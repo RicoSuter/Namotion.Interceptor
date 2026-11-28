@@ -260,6 +260,21 @@ public sealed partial record BarrierOperatorSignalSupportedReport : IZWaveComman
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(BarrierOperatorSignalSupportedReport));
         ZWaveEncoding.WriteBytes(buffer, BitMask.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(BarrierOperatorSignalSupportedReport? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(BitMask, other.BitMask);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, BitMask);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>

@@ -506,6 +506,21 @@ public sealed partial record IrRepeaterLearntIrCodeReport : IZWaveCommand<IrRepe
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(IrCodeIdentifierStatusBitmask.Length, 0x1F, 0, "IR Code idenfier status length"));
         ZWaveEncoding.WriteBytes(buffer, IrCodeIdentifierStatusBitmask.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(IrRepeaterLearntIrCodeReport? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(IrCodeIdentifierStatusBitmask, other.IrCodeIdentifierStatusBitmask);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, IrCodeIdentifierStatusBitmask);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -673,6 +688,37 @@ public sealed partial record IrRepeaterLearntIrCodeReadbackReport : IZWaveComman
             entry.Encode(buffer);
         }
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(IrRepeaterLearntIrCodeReadbackReport? other)
+        => other is not null
+           && IrCodeIdentifier == other.IrCodeIdentifier
+           && SubCarrier == other.SubCarrier
+           && Properties1PulseTimeUnit == other.Properties1PulseTimeUnit
+           && DutyCycle == other.DutyCycle
+           && PulseTimeUnit == other.PulseTimeUnit
+           && Properties2ReportNumber == other.Properties2ReportNumber
+           && Last == other.Last
+           && ReportNumber == other.ReportNumber
+           && ZWaveEquality.ArraysEqual(Entries, other.Entries);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(IrCodeIdentifier);
+        hash.Add(SubCarrier);
+        hash.Add(Properties1PulseTimeUnit);
+        hash.Add(DutyCycle);
+        hash.Add(PulseTimeUnit);
+        hash.Add(Properties2ReportNumber);
+        hash.Add(Last);
+        hash.Add(ReportNumber);
+        ZWaveEquality.AddArray(ref hash, Entries);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -727,6 +773,23 @@ public sealed partial record IrRepeaterLearntIrCodeReadbackReportEntry
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(DataBlockValue.Length, 0x3F, 0, "Data block length") | ZWaveEncoding.Field((int)DataBlockType, 0xC0, 6, nameof(DataBlockType))));
         ZWaveEncoding.WriteBytes(buffer, DataBlockValue.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(IrRepeaterLearntIrCodeReadbackReportEntry? other)
+        => other is not null
+           && DataBlockType == other.DataBlockType
+           && ZWaveEquality.BytesEqual(DataBlockValue, other.DataBlockValue);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(DataBlockType);
+        ZWaveEquality.AddBytes(ref hash, DataBlockValue);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -765,6 +828,21 @@ public sealed partial record IrRepeaterConfigurationSet : IZWaveCommand<IrRepeat
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(IrRepeaterConfigurationSet));
         ZWaveEncoding.WriteBytes(buffer, Payload.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(IrRepeaterConfigurationSet? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(Payload, other.Payload);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, Payload);
+        return hash.ToHashCode();
     }
 }
 
@@ -836,6 +914,21 @@ public sealed partial record IrRepeaterConfigurationReport : IZWaveCommand<IrRep
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(IrRepeaterConfigurationReport));
         ZWaveEncoding.WriteBytes(buffer, Payload.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(IrRepeaterConfigurationReport? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(Payload, other.Payload);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, Payload);
+        return hash.ToHashCode();
     }
 }
 
@@ -988,6 +1081,37 @@ public sealed partial record IrRepeaterRepeat : IZWaveCommand<IrRepeaterRepeat>
             entry.Encode(buffer);
         }
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(IrRepeaterRepeat? other)
+        => other is not null
+           && SequenceNumber == other.SequenceNumber
+           && SubCarrier == other.SubCarrier
+           && Properties1PulseTimeUnit == other.Properties1PulseTimeUnit
+           && DutyCycle == other.DutyCycle
+           && PulseTimeUnit == other.PulseTimeUnit
+           && Properties2ReportNumber == other.Properties2ReportNumber
+           && Last == other.Last
+           && ReportNumber == other.ReportNumber
+           && ZWaveEquality.ArraysEqual(Entries, other.Entries);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(SequenceNumber);
+        hash.Add(SubCarrier);
+        hash.Add(Properties1PulseTimeUnit);
+        hash.Add(DutyCycle);
+        hash.Add(PulseTimeUnit);
+        hash.Add(Properties2ReportNumber);
+        hash.Add(Last);
+        hash.Add(ReportNumber);
+        ZWaveEquality.AddArray(ref hash, Entries);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -1041,5 +1165,22 @@ public sealed partial record IrRepeaterRepeatEntry
     {
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(DataBlockValue.Length, 0x3F, 0, "Data block length") | ZWaveEncoding.Field((int)DataBlockType, 0xC0, 6, nameof(DataBlockType))));
         ZWaveEncoding.WriteBytes(buffer, DataBlockValue.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(IrRepeaterRepeatEntry? other)
+        => other is not null
+           && DataBlockType == other.DataBlockType
+           && ZWaveEquality.BytesEqual(DataBlockValue, other.DataBlockValue);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(DataBlockType);
+        ZWaveEquality.AddBytes(ref hash, DataBlockValue);
+        return hash.ToHashCode();
     }
 }

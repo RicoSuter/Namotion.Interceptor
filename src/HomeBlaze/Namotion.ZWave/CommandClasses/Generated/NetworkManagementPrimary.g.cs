@@ -69,6 +69,25 @@ public sealed partial record NetworkManagementPrimaryControllerChange : IZWaveCo
         ZWaveEncoding.WriteByte(buffer, Mode);
         ZWaveEncoding.WriteFixed(buffer, TxOptions.Span, 1, nameof(TxOptions));
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(NetworkManagementPrimaryControllerChange? other)
+        => other is not null
+           && SeqNo == other.SeqNo
+           && Mode == other.Mode
+           && ZWaveEquality.BytesEqual(TxOptions, other.TxOptions);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(SeqNo);
+        hash.Add(Mode);
+        ZWaveEquality.AddBytes(ref hash, TxOptions);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -198,5 +217,42 @@ public sealed partial record NetworkManagementPrimaryControllerChangeStatus : IZ
         ZWaveEncoding.WriteByte(buffer, GenericDeviceClass);
         ZWaveEncoding.WriteByte(buffer, SpecificDeviceClass);
         ZWaveEncoding.WriteBytes(buffer, CommandClassList.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(NetworkManagementPrimaryControllerChangeStatus? other)
+        => other is not null
+           && SeqNo == other.SeqNo
+           && Status == other.Status
+           && NewNodeId == other.NewNodeId
+           && NodeInfoLength == other.NodeInfoLength
+           && ZWaveProtocolSpecificPart1 == other.ZWaveProtocolSpecificPart1
+           && Listening == other.Listening
+           && ZWaveProtocolSpecificPart2 == other.ZWaveProtocolSpecificPart2
+           && Opt == other.Opt
+           && BasicDeviceClass == other.BasicDeviceClass
+           && GenericDeviceClass == other.GenericDeviceClass
+           && SpecificDeviceClass == other.SpecificDeviceClass
+           && ZWaveEquality.BytesEqual(CommandClassList, other.CommandClassList);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(SeqNo);
+        hash.Add(Status);
+        hash.Add(NewNodeId);
+        hash.Add(NodeInfoLength);
+        hash.Add(ZWaveProtocolSpecificPart1);
+        hash.Add(Listening);
+        hash.Add(ZWaveProtocolSpecificPart2);
+        hash.Add(Opt);
+        hash.Add(BasicDeviceClass);
+        hash.Add(GenericDeviceClass);
+        hash.Add(SpecificDeviceClass);
+        ZWaveEquality.AddBytes(ref hash, CommandClassList);
+        return hash.ToHashCode();
     }
 }

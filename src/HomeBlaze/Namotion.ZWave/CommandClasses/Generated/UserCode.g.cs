@@ -121,6 +121,25 @@ public sealed partial record UserCodeSet : IZWaveCommand<UserCodeSet>
         ZWaveEncoding.WriteByte(buffer, (byte)UserIdStatus);
         ZWaveEncoding.WriteBytes(buffer, UserCode.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(UserCodeSet? other)
+        => other is not null
+           && UserIdentifier == other.UserIdentifier
+           && UserIdStatus == other.UserIdStatus
+           && ZWaveEquality.BytesEqual(UserCode, other.UserCode);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(UserIdentifier);
+        hash.Add(UserIdStatus);
+        ZWaveEquality.AddBytes(ref hash, UserCode);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -224,6 +243,25 @@ public sealed partial record UserCodeReport : IZWaveCommand<UserCodeReport>
         ZWaveEncoding.WriteByte(buffer, UserIdentifier);
         ZWaveEncoding.WriteByte(buffer, (byte)UserIdStatus);
         ZWaveEncoding.WriteBytes(buffer, UserCode.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(UserCodeReport? other)
+        => other is not null
+           && UserIdentifier == other.UserIdentifier
+           && UserIdStatus == other.UserIdStatus
+           && ZWaveEquality.BytesEqual(UserCode, other.UserCode);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(UserIdentifier);
+        hash.Add(UserIdStatus);
+        ZWaveEquality.AddBytes(ref hash, UserCode);
+        return hash.ToHashCode();
     }
 }
 
@@ -441,6 +479,35 @@ public sealed partial record UserCodeCapabilitiesReport : IZWaveCommand<UserCode
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(SupportedKeysBitMask.Length, 0x1F, 0, "Supported Keys Bit Mask Length"));
         ZWaveEncoding.WriteBytes(buffer, SupportedKeysBitMask.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(UserCodeCapabilitiesReport? other)
+        => other is not null
+           && AcdSupport == other.AcdSupport
+           && AcSupport == other.AcSupport
+           && ZWaveEquality.BytesEqual(SupportedUserIdStatusBitMask, other.SupportedUserIdStatusBitMask)
+           && MucsSupport == other.MucsSupport
+           && MucrSupport == other.MucrSupport
+           && UccSupport == other.UccSupport
+           && ZWaveEquality.BytesEqual(SupportedKeypadModesBitMask, other.SupportedKeypadModesBitMask)
+           && ZWaveEquality.BytesEqual(SupportedKeysBitMask, other.SupportedKeysBitMask);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(AcdSupport);
+        hash.Add(AcSupport);
+        ZWaveEquality.AddBytes(ref hash, SupportedUserIdStatusBitMask);
+        hash.Add(MucsSupport);
+        hash.Add(MucrSupport);
+        hash.Add(UccSupport);
+        ZWaveEquality.AddBytes(ref hash, SupportedKeypadModesBitMask);
+        ZWaveEquality.AddBytes(ref hash, SupportedKeysBitMask);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -610,6 +677,21 @@ public sealed partial record UserCodeExtendedUserCodeSet : IZWaveCommand<UserCod
             entry.Encode(buffer);
         }
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(UserCodeExtendedUserCodeSet? other)
+        => other is not null
+           && ZWaveEquality.ArraysEqual(Entries, other.Entries);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddArray(ref hash, Entries);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -673,6 +755,25 @@ public sealed partial record UserCodeExtendedUserCodeSetEntry
         ZWaveEncoding.WriteByte(buffer, (byte)UserIdStatus);
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(UserCode.Length, 0x0F, 0, "User Code Length"));
         ZWaveEncoding.WriteBytes(buffer, UserCode.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(UserCodeExtendedUserCodeSetEntry? other)
+        => other is not null
+           && UserIdentifier == other.UserIdentifier
+           && UserIdStatus == other.UserIdStatus
+           && ZWaveEquality.BytesEqual(UserCode, other.UserCode);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(UserIdentifier);
+        hash.Add(UserIdStatus);
+        ZWaveEquality.AddBytes(ref hash, UserCode);
+        return hash.ToHashCode();
     }
 }
 
@@ -765,6 +866,21 @@ public sealed partial record UserCodeExtendedUserCodeReport : IZWaveCommand<User
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(UserCodeExtendedUserCodeReport));
         ZWaveEncoding.WriteBytes(buffer, Payload.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(UserCodeExtendedUserCodeReport? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(Payload, other.Payload);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, Payload);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -810,6 +926,21 @@ public sealed partial record UserCodeAdminCodeSet : IZWaveCommand<UserCodeAdminC
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(UserCodeAdminCodeSet));
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(AdminCode.Length, 0x0F, 0, "Admin Code Length"));
         ZWaveEncoding.WriteBytes(buffer, AdminCode.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(UserCodeAdminCodeSet? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(AdminCode, other.AdminCode);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, AdminCode);
+        return hash.ToHashCode();
     }
 }
 
@@ -888,6 +1019,21 @@ public sealed partial record UserCodeAdminCodeReport : IZWaveCommand<UserCodeAdm
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(UserCodeAdminCodeReport));
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(AdminCode.Length, 0x0F, 0, "Admin Code Length"));
         ZWaveEncoding.WriteBytes(buffer, AdminCode.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(UserCodeAdminCodeReport? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(AdminCode, other.AdminCode);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, AdminCode);
+        return hash.ToHashCode();
     }
 }
 

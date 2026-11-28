@@ -51,6 +51,21 @@ public sealed partial record ZipNamingNameSet : IZWaveCommand<ZipNamingNameSet>
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ZipNamingNameSet));
         ZWaveEncoding.WriteBytes(buffer, Name.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ZipNamingNameSet? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(Name, other.Name);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, Name);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -127,6 +142,21 @@ public sealed partial record ZipNamingNameReport : IZWaveCommand<ZipNamingNameRe
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ZipNamingNameReport));
         ZWaveEncoding.WriteBytes(buffer, Name.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ZipNamingNameReport? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(Name, other.Name);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, Name);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -170,6 +200,21 @@ public sealed partial record ZipNamingLocationSet : IZWaveCommand<ZipNamingLocat
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ZipNamingLocationSet));
         ZWaveEncoding.WriteBytes(buffer, Location.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ZipNamingLocationSet? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(Location, other.Location);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, Location);
+        return hash.ToHashCode();
     }
 }
 
@@ -246,5 +291,20 @@ public sealed partial record ZipNamingLocationReport : IZWaveCommand<ZipNamingLo
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ZipNamingLocationReport));
         ZWaveEncoding.WriteBytes(buffer, Location.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ZipNamingLocationReport? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(Location, other.Location);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, Location);
+        return hash.ToHashCode();
     }
 }

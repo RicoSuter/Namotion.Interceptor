@@ -59,6 +59,23 @@ public sealed partial record AssociationSet : IZWaveCommand<AssociationSet>
         ZWaveEncoding.WriteByte(buffer, GroupingIdentifier);
         ZWaveEncoding.WriteBytes(buffer, NodeId.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(AssociationSet? other)
+        => other is not null
+           && GroupingIdentifier == other.GroupingIdentifier
+           && ZWaveEquality.BytesEqual(NodeId, other.NodeId);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(GroupingIdentifier);
+        ZWaveEquality.AddBytes(ref hash, NodeId);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -171,6 +188,27 @@ public sealed partial record AssociationReport : IZWaveCommand<AssociationReport
         ZWaveEncoding.WriteByte(buffer, ReportsToFollow);
         ZWaveEncoding.WriteBytes(buffer, NodeId.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(AssociationReport? other)
+        => other is not null
+           && GroupingIdentifier == other.GroupingIdentifier
+           && MaxNodesSupported == other.MaxNodesSupported
+           && ReportsToFollow == other.ReportsToFollow
+           && ZWaveEquality.BytesEqual(NodeId, other.NodeId);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(GroupingIdentifier);
+        hash.Add(MaxNodesSupported);
+        hash.Add(ReportsToFollow);
+        ZWaveEquality.AddBytes(ref hash, NodeId);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -222,6 +260,23 @@ public sealed partial record AssociationRemove : IZWaveCommand<AssociationRemove
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(AssociationRemove));
         ZWaveEncoding.WriteByte(buffer, GroupingIdentifier);
         ZWaveEncoding.WriteBytes(buffer, NodeId.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(AssociationRemove? other)
+        => other is not null
+           && GroupingIdentifier == other.GroupingIdentifier
+           && ZWaveEquality.BytesEqual(NodeId, other.NodeId);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(GroupingIdentifier);
+        ZWaveEquality.AddBytes(ref hash, NodeId);
+        return hash.ToHashCode();
     }
 }
 

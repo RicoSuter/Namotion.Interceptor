@@ -158,6 +158,29 @@ public sealed partial record HrvStatusReport : IZWaveCommand<HrvStatusReport>
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(Size, 0x07, 0, nameof(Size)) | ZWaveEncoding.Field(Scale, 0x18, 3, nameof(Scale)) | ZWaveEncoding.Field(Precision, 0xE0, 5, nameof(Precision))));
         ZWaveEncoding.WriteBytes(buffer, Value.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(HrvStatusReport? other)
+        => other is not null
+           && StatusParameter == other.StatusParameter
+           && Size == other.Size
+           && Scale == other.Scale
+           && Precision == other.Precision
+           && ZWaveEquality.BytesEqual(Value, other.Value);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(StatusParameter);
+        hash.Add(Size);
+        hash.Add(Scale);
+        hash.Add(Precision);
+        ZWaveEquality.AddBytes(ref hash, Value);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -233,5 +256,20 @@ public sealed partial record HrvStatusSupportedReport : IZWaveCommand<HrvStatusS
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(HrvStatusSupportedReport));
         ZWaveEncoding.WriteBytes(buffer, BitMask.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(HrvStatusSupportedReport? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(BitMask, other.BitMask);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, BitMask);
+        return hash.ToHashCode();
     }
 }

@@ -78,6 +78,21 @@ public sealed partial record SecurityCommandsSupportedReport : IZWaveCommand<Sec
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(SecurityCommandsSupportedReport));
         ZWaveEncoding.WriteBytes(buffer, Payload.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(SecurityCommandsSupportedReport? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(Payload, other.Payload);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, Payload);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -209,6 +224,21 @@ public sealed partial record SecurityNetworkKeySet : IZWaveCommand<SecurityNetwo
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(SecurityNetworkKeySet));
         ZWaveEncoding.WriteBytes(buffer, NetworkKeyByte.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(SecurityNetworkKeySet? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(NetworkKeyByte, other.NetworkKeyByte);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, NetworkKeyByte);
+        return hash.ToHashCode();
     }
 }
 
@@ -362,6 +392,21 @@ public sealed partial record SecurityNonceReport : IZWaveCommand<SecurityNonceRe
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(SecurityNonceReport));
         ZWaveEncoding.WriteFixed(buffer, NonceByte.Span, 8, nameof(NonceByte));
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(SecurityNonceReport? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(NonceByte, other.NonceByte);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, NonceByte);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -450,6 +495,33 @@ public sealed partial record SecurityMessageEncapsulation : IZWaveCommand<Securi
         ZWaveEncoding.WriteByte(buffer, ReceiversNonceIdentifier);
         ZWaveEncoding.WriteFixed(buffer, MessageAuthenticationCodeByte.Span, 8, nameof(MessageAuthenticationCodeByte));
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(SecurityMessageEncapsulation? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(InitializationVectorByte, other.InitializationVectorByte)
+           && SequenceCounter == other.SequenceCounter
+           && Sequenced == other.Sequenced
+           && SecondFrame == other.SecondFrame
+           && ZWaveEquality.BytesEqual(CommandByte, other.CommandByte)
+           && ReceiversNonceIdentifier == other.ReceiversNonceIdentifier
+           && ZWaveEquality.BytesEqual(MessageAuthenticationCodeByte, other.MessageAuthenticationCodeByte);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, InitializationVectorByte);
+        hash.Add(SequenceCounter);
+        hash.Add(Sequenced);
+        hash.Add(SecondFrame);
+        ZWaveEquality.AddBytes(ref hash, CommandByte);
+        hash.Add(ReceiversNonceIdentifier);
+        ZWaveEquality.AddBytes(ref hash, MessageAuthenticationCodeByte);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -537,5 +609,32 @@ public sealed partial record SecurityMessageEncapsulationNonceGet : IZWaveComman
         ZWaveEncoding.WriteBytes(buffer, CommandByte.Span);
         ZWaveEncoding.WriteByte(buffer, ReceiversNonceIdentifier);
         ZWaveEncoding.WriteFixed(buffer, MessageAuthenticationCodeByte.Span, 8, nameof(MessageAuthenticationCodeByte));
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(SecurityMessageEncapsulationNonceGet? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(InitializationVectorByte, other.InitializationVectorByte)
+           && SequenceCounter == other.SequenceCounter
+           && Sequenced == other.Sequenced
+           && SecondFrame == other.SecondFrame
+           && ZWaveEquality.BytesEqual(CommandByte, other.CommandByte)
+           && ReceiversNonceIdentifier == other.ReceiversNonceIdentifier
+           && ZWaveEquality.BytesEqual(MessageAuthenticationCodeByte, other.MessageAuthenticationCodeByte);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, InitializationVectorByte);
+        hash.Add(SequenceCounter);
+        hash.Add(Sequenced);
+        hash.Add(SecondFrame);
+        ZWaveEquality.AddBytes(ref hash, CommandByte);
+        hash.Add(ReceiversNonceIdentifier);
+        ZWaveEquality.AddBytes(ref hash, MessageAuthenticationCodeByte);
+        return hash.ToHashCode();
     }
 }

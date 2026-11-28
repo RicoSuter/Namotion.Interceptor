@@ -742,4 +742,35 @@ public sealed partial record DoorLockCapabilitiesReport : IZWaveCommand<DoorLock
         ZWaveEncoding.WriteByte(buffer, SupportedDoorComponents);
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(Btbs, 0x01) | ZWaveEncoding.Flag(Tas, 0x02) | ZWaveEncoding.Flag(Hrs, 0x04) | ZWaveEncoding.Flag(Ars, 0x08)));
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(DoorLockCapabilitiesReport? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(SupportedOperationTypeBitMask, other.SupportedOperationTypeBitMask)
+           && ZWaveEquality.BytesEqual(SupportedDoorLockMode, other.SupportedDoorLockMode)
+           && SupportedInsideHandleModesBitmask == other.SupportedInsideHandleModesBitmask
+           && SupportedOutsideHandleModesBitmask == other.SupportedOutsideHandleModesBitmask
+           && SupportedDoorComponents == other.SupportedDoorComponents
+           && Btbs == other.Btbs
+           && Tas == other.Tas
+           && Hrs == other.Hrs
+           && Ars == other.Ars;
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, SupportedOperationTypeBitMask);
+        ZWaveEquality.AddBytes(ref hash, SupportedDoorLockMode);
+        hash.Add(SupportedInsideHandleModesBitmask);
+        hash.Add(SupportedOutsideHandleModesBitmask);
+        hash.Add(SupportedDoorComponents);
+        hash.Add(Btbs);
+        hash.Add(Tas);
+        hash.Add(Hrs);
+        hash.Add(Ars);
+        return hash.ToHashCode();
+    }
 }

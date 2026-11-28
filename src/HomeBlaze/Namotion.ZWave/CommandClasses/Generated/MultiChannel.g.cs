@@ -171,6 +171,27 @@ public sealed partial record MultiChannelMultiInstanceCmdEncap : IZWaveCommand<M
         ZWaveEncoding.WriteByte(buffer, EncapsulatedCommand);
         ZWaveEncoding.WriteBytes(buffer, Parameter.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(MultiChannelMultiInstanceCmdEncap? other)
+        => other is not null
+           && Instance == other.Instance
+           && EncapsulatedCommandClass == other.EncapsulatedCommandClass
+           && EncapsulatedCommand == other.EncapsulatedCommand
+           && ZWaveEquality.BytesEqual(Parameter, other.Parameter);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Instance);
+        hash.Add(EncapsulatedCommandClass);
+        hash.Add(EncapsulatedCommand);
+        ZWaveEquality.AddBytes(ref hash, Parameter);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -391,6 +412,29 @@ public sealed partial record MultiChannelCapabilityReport : IZWaveCommand<MultiC
         ZWaveEncoding.WriteByte(buffer, SpecificDeviceClass);
         ZWaveEncoding.WriteBytes(buffer, CommandClassList.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(MultiChannelCapabilityReport? other)
+        => other is not null
+           && EndPoint == other.EndPoint
+           && Dynamic == other.Dynamic
+           && GenericDeviceClass == other.GenericDeviceClass
+           && SpecificDeviceClass == other.SpecificDeviceClass
+           && ZWaveEquality.BytesEqual(CommandClassList, other.CommandClassList);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(EndPoint);
+        hash.Add(Dynamic);
+        hash.Add(GenericDeviceClass);
+        hash.Add(SpecificDeviceClass);
+        ZWaveEquality.AddBytes(ref hash, CommandClassList);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -513,6 +557,27 @@ public sealed partial record MultiChannelEndPointFindReport : IZWaveCommand<Mult
         {
             entry.Encode(buffer);
         }
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(MultiChannelEndPointFindReport? other)
+        => other is not null
+           && ReportsToFollow == other.ReportsToFollow
+           && GenericDeviceClass == other.GenericDeviceClass
+           && SpecificDeviceClass == other.SpecificDeviceClass
+           && ZWaveEquality.ArraysEqual(Entries, other.Entries);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(ReportsToFollow);
+        hash.Add(GenericDeviceClass);
+        hash.Add(SpecificDeviceClass);
+        ZWaveEquality.AddArray(ref hash, Entries);
+        return hash.ToHashCode();
     }
 }
 
@@ -642,6 +707,31 @@ public sealed partial record MultiChannelCmdEncap : IZWaveCommand<MultiChannelCm
         ZWaveEncoding.WriteByte(buffer, EncapsulatedCommand);
         ZWaveEncoding.WriteBytes(buffer, Parameter.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(MultiChannelCmdEncap? other)
+        => other is not null
+           && SourceEndPoint == other.SourceEndPoint
+           && DestinationEndPoint == other.DestinationEndPoint
+           && BitAddress == other.BitAddress
+           && EncapsulatedCommandClass == other.EncapsulatedCommandClass
+           && EncapsulatedCommand == other.EncapsulatedCommand
+           && ZWaveEquality.BytesEqual(Parameter, other.Parameter);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(SourceEndPoint);
+        hash.Add(DestinationEndPoint);
+        hash.Add(BitAddress);
+        hash.Add(EncapsulatedCommandClass);
+        hash.Add(EncapsulatedCommand);
+        ZWaveEquality.AddBytes(ref hash, Parameter);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -739,5 +829,22 @@ public sealed partial record MultiChannelAggregatedMembersReport : IZWaveCommand
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(AggregatedEndPoint, 0x7F, 0, nameof(AggregatedEndPoint)));
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(AggregatedMembersBitMask.Length, 0xFF, 0, "Number of Bit Masks"));
         ZWaveEncoding.WriteBytes(buffer, AggregatedMembersBitMask.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(MultiChannelAggregatedMembersReport? other)
+        => other is not null
+           && AggregatedEndPoint == other.AggregatedEndPoint
+           && ZWaveEquality.BytesEqual(AggregatedMembersBitMask, other.AggregatedMembersBitMask);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(AggregatedEndPoint);
+        ZWaveEquality.AddBytes(ref hash, AggregatedMembersBitMask);
+        return hash.ToHashCode();
     }
 }

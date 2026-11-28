@@ -188,6 +188,21 @@ public sealed partial record WindowCoveringSupportedReport : IZWaveCommand<Windo
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(ParameterMask.Length, 0x0F, 0, "Number of Parameter Mask bytes"));
         ZWaveEncoding.WriteBytes(buffer, ParameterMask.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(WindowCoveringSupportedReport? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(ParameterMask, other.ParameterMask);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, ParameterMask);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -356,6 +371,23 @@ public sealed partial record WindowCoveringSet : IZWaveCommand<WindowCoveringSet
             entry.Encode(buffer);
         }
         ZWaveEncoding.WriteByte(buffer, Duration);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(WindowCoveringSet? other)
+        => other is not null
+           && ZWaveEquality.ArraysEqual(Entries, other.Entries)
+           && Duration == other.Duration;
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddArray(ref hash, Entries);
+        hash.Add(Duration);
+        return hash.ToHashCode();
     }
 }
 

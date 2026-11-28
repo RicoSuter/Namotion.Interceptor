@@ -226,4 +226,19 @@ public sealed partial record HumidityControlModeSupportedReport : IZWaveCommand<
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(HumidityControlModeSupportedReport));
         ZWaveEncoding.WriteFixed(buffer, BitMask.Span, 1, nameof(BitMask));
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(HumidityControlModeSupportedReport? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(BitMask, other.BitMask);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, BitMask);
+        return hash.ToHashCode();
+    }
 }

@@ -290,6 +290,43 @@ public sealed partial record IrrigationSystemStatusReport : IZWaveCommand<Irriga
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Flag(MainValve, 0x01));
         ZWaveEncoding.WriteByte(buffer, ValveId);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(IrrigationSystemStatusReport? other)
+        => other is not null
+           && SystemVoltage == other.SystemVoltage
+           && SensorStatus == other.SensorStatus
+           && FlowScale == other.FlowScale
+           && FlowPrecision == other.FlowPrecision
+           && ZWaveEquality.BytesEqual(FlowValue, other.FlowValue)
+           && PressureScale == other.PressureScale
+           && PressurePrecision == other.PressurePrecision
+           && ZWaveEquality.BytesEqual(PressureValue, other.PressureValue)
+           && ShutoffDuration == other.ShutoffDuration
+           && ZWaveEquality.BytesEqual(SystemErrorStatus, other.SystemErrorStatus)
+           && MainValve == other.MainValve
+           && ValveId == other.ValveId;
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(SystemVoltage);
+        hash.Add(SensorStatus);
+        hash.Add(FlowScale);
+        hash.Add(FlowPrecision);
+        ZWaveEquality.AddBytes(ref hash, FlowValue);
+        hash.Add(PressureScale);
+        hash.Add(PressurePrecision);
+        ZWaveEquality.AddBytes(ref hash, PressureValue);
+        hash.Add(ShutoffDuration);
+        ZWaveEquality.AddBytes(ref hash, SystemErrorStatus);
+        hash.Add(MainValve);
+        hash.Add(ValveId);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -385,6 +422,35 @@ public sealed partial record IrrigationSystemConfigSet : IZWaveCommand<Irrigatio
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(LowPressureThresholdValue.Length, 0x07, 0, "Low Pressure Threshold Size") | ZWaveEncoding.Field(LowPressureThresholdScale, 0x18, 3, nameof(LowPressureThresholdScale)) | ZWaveEncoding.Field(LowPressureThresholdPrecision, 0xE0, 5, nameof(LowPressureThresholdPrecision))));
         ZWaveEncoding.WriteBytes(buffer, LowPressureThresholdValue.Span);
         ZWaveEncoding.WriteFixed(buffer, SensorPolarity.Span, 1, nameof(SensorPolarity));
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(IrrigationSystemConfigSet? other)
+        => other is not null
+           && MainValveDelay == other.MainValveDelay
+           && HighPressureThresholdScale == other.HighPressureThresholdScale
+           && HighPressureThresholdPrecision == other.HighPressureThresholdPrecision
+           && ZWaveEquality.BytesEqual(HighPressureThresholdValue, other.HighPressureThresholdValue)
+           && LowPressureThresholdScale == other.LowPressureThresholdScale
+           && LowPressureThresholdPrecision == other.LowPressureThresholdPrecision
+           && ZWaveEquality.BytesEqual(LowPressureThresholdValue, other.LowPressureThresholdValue)
+           && ZWaveEquality.BytesEqual(SensorPolarity, other.SensorPolarity);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(MainValveDelay);
+        hash.Add(HighPressureThresholdScale);
+        hash.Add(HighPressureThresholdPrecision);
+        ZWaveEquality.AddBytes(ref hash, HighPressureThresholdValue);
+        hash.Add(LowPressureThresholdScale);
+        hash.Add(LowPressureThresholdPrecision);
+        ZWaveEquality.AddBytes(ref hash, LowPressureThresholdValue);
+        ZWaveEquality.AddBytes(ref hash, SensorPolarity);
+        return hash.ToHashCode();
     }
 }
 
@@ -514,6 +580,35 @@ public sealed partial record IrrigationSystemConfigReport : IZWaveCommand<Irriga
         ZWaveEncoding.WriteBytes(buffer, LowPressureThresholdValue.Span);
         ZWaveEncoding.WriteFixed(buffer, SensorPolarity.Span, 1, nameof(SensorPolarity));
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(IrrigationSystemConfigReport? other)
+        => other is not null
+           && MainValveDelay == other.MainValveDelay
+           && HighPressureThresholdScale == other.HighPressureThresholdScale
+           && HighPressureThresholdPrecision == other.HighPressureThresholdPrecision
+           && ZWaveEquality.BytesEqual(HighPressureThresholdValue, other.HighPressureThresholdValue)
+           && LowPressureThresholdScale == other.LowPressureThresholdScale
+           && LowPressureThresholdPrecision == other.LowPressureThresholdPrecision
+           && ZWaveEquality.BytesEqual(LowPressureThresholdValue, other.LowPressureThresholdValue)
+           && ZWaveEquality.BytesEqual(SensorPolarity, other.SensorPolarity);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(MainValveDelay);
+        hash.Add(HighPressureThresholdScale);
+        hash.Add(HighPressureThresholdPrecision);
+        ZWaveEquality.AddBytes(ref hash, HighPressureThresholdValue);
+        hash.Add(LowPressureThresholdScale);
+        hash.Add(LowPressureThresholdPrecision);
+        ZWaveEquality.AddBytes(ref hash, LowPressureThresholdValue);
+        ZWaveEquality.AddBytes(ref hash, SensorPolarity);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -639,6 +734,29 @@ public sealed partial record IrrigationValveInfoReport : IZWaveCommand<Irrigatio
         ZWaveEncoding.WriteByte(buffer, ValveId);
         ZWaveEncoding.WriteByte(buffer, NominalCurrent);
         ZWaveEncoding.WriteFixed(buffer, ValveErrorStatus.Span, 1, nameof(ValveErrorStatus));
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(IrrigationValveInfoReport? other)
+        => other is not null
+           && Main == other.Main
+           && Connected == other.Connected
+           && ValveId == other.ValveId
+           && NominalCurrent == other.NominalCurrent
+           && ZWaveEquality.BytesEqual(ValveErrorStatus, other.ValveErrorStatus);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Main);
+        hash.Add(Connected);
+        hash.Add(ValveId);
+        hash.Add(NominalCurrent);
+        ZWaveEquality.AddBytes(ref hash, ValveErrorStatus);
+        return hash.ToHashCode();
     }
 }
 
@@ -781,6 +899,47 @@ public sealed partial record IrrigationValveConfigSet : IZWaveCommand<Irrigation
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(FlowLowThresholdValue.Length, 0x07, 0, "Flow Low Threshold Size") | ZWaveEncoding.Field(FlowLowThresholdScale, 0x18, 3, nameof(FlowLowThresholdScale)) | ZWaveEncoding.Field(FlowLowThresholdPrecision, 0xE0, 5, nameof(FlowLowThresholdPrecision))));
         ZWaveEncoding.WriteBytes(buffer, FlowLowThresholdValue.Span);
         ZWaveEncoding.WriteFixed(buffer, SensorUsage.Span, 1, nameof(SensorUsage));
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(IrrigationValveConfigSet? other)
+        => other is not null
+           && MainValve == other.MainValve
+           && ValveId == other.ValveId
+           && NominalCurrentHighThreshold == other.NominalCurrentHighThreshold
+           && NominalCurrentLowThreshold == other.NominalCurrentLowThreshold
+           && MaximumFlowScale == other.MaximumFlowScale
+           && MaximumFlowPrecision == other.MaximumFlowPrecision
+           && ZWaveEquality.BytesEqual(MaximumFlowValue, other.MaximumFlowValue)
+           && FlowHighThresholdScale == other.FlowHighThresholdScale
+           && FlowHighThresholdPrecision == other.FlowHighThresholdPrecision
+           && ZWaveEquality.BytesEqual(FlowHighThresholdValue, other.FlowHighThresholdValue)
+           && FlowLowThresholdScale == other.FlowLowThresholdScale
+           && FlowLowThresholdPrecision == other.FlowLowThresholdPrecision
+           && ZWaveEquality.BytesEqual(FlowLowThresholdValue, other.FlowLowThresholdValue)
+           && ZWaveEquality.BytesEqual(SensorUsage, other.SensorUsage);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(MainValve);
+        hash.Add(ValveId);
+        hash.Add(NominalCurrentHighThreshold);
+        hash.Add(NominalCurrentLowThreshold);
+        hash.Add(MaximumFlowScale);
+        hash.Add(MaximumFlowPrecision);
+        ZWaveEquality.AddBytes(ref hash, MaximumFlowValue);
+        hash.Add(FlowHighThresholdScale);
+        hash.Add(FlowHighThresholdPrecision);
+        ZWaveEquality.AddBytes(ref hash, FlowHighThresholdValue);
+        hash.Add(FlowLowThresholdScale);
+        hash.Add(FlowLowThresholdPrecision);
+        ZWaveEquality.AddBytes(ref hash, FlowLowThresholdValue);
+        ZWaveEquality.AddBytes(ref hash, SensorUsage);
+        return hash.ToHashCode();
     }
 }
 
@@ -976,6 +1135,47 @@ public sealed partial record IrrigationValveConfigReport : IZWaveCommand<Irrigat
         ZWaveEncoding.WriteBytes(buffer, FlowLowThresholdValue.Span);
         ZWaveEncoding.WriteFixed(buffer, SensorUsage.Span, 1, nameof(SensorUsage));
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(IrrigationValveConfigReport? other)
+        => other is not null
+           && MainValve == other.MainValve
+           && ValveId == other.ValveId
+           && NominalCurrentHighThreshold == other.NominalCurrentHighThreshold
+           && NominalCurrentLowThreshold == other.NominalCurrentLowThreshold
+           && MaximumFlowScale == other.MaximumFlowScale
+           && MaximumFlowPrecision == other.MaximumFlowPrecision
+           && ZWaveEquality.BytesEqual(MaximumFlowValue, other.MaximumFlowValue)
+           && FlowHighThresholdScale == other.FlowHighThresholdScale
+           && FlowHighThresholdPrecision == other.FlowHighThresholdPrecision
+           && ZWaveEquality.BytesEqual(FlowHighThresholdValue, other.FlowHighThresholdValue)
+           && FlowLowThresholdScale == other.FlowLowThresholdScale
+           && FlowLowThresholdPrecision == other.FlowLowThresholdPrecision
+           && ZWaveEquality.BytesEqual(FlowLowThresholdValue, other.FlowLowThresholdValue)
+           && ZWaveEquality.BytesEqual(SensorUsage, other.SensorUsage);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(MainValve);
+        hash.Add(ValveId);
+        hash.Add(NominalCurrentHighThreshold);
+        hash.Add(NominalCurrentLowThreshold);
+        hash.Add(MaximumFlowScale);
+        hash.Add(MaximumFlowPrecision);
+        ZWaveEquality.AddBytes(ref hash, MaximumFlowValue);
+        hash.Add(FlowHighThresholdScale);
+        hash.Add(FlowHighThresholdPrecision);
+        ZWaveEquality.AddBytes(ref hash, FlowHighThresholdValue);
+        hash.Add(FlowLowThresholdScale);
+        hash.Add(FlowLowThresholdPrecision);
+        ZWaveEquality.AddBytes(ref hash, FlowLowThresholdValue);
+        ZWaveEquality.AddBytes(ref hash, SensorUsage);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -1090,6 +1290,23 @@ public sealed partial record IrrigationValveTableSet : IZWaveCommand<IrrigationV
         {
             entry.Encode(buffer);
         }
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(IrrigationValveTableSet? other)
+        => other is not null
+           && ValveTableId == other.ValveTableId
+           && ZWaveEquality.ArraysEqual(Entries, other.Entries);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(ValveTableId);
+        ZWaveEquality.AddArray(ref hash, Entries);
+        return hash.ToHashCode();
     }
 }
 
@@ -1244,6 +1461,23 @@ public sealed partial record IrrigationValveTableReport : IZWaveCommand<Irrigati
             entry.Encode(buffer);
         }
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(IrrigationValveTableReport? other)
+        => other is not null
+           && ValveTableId == other.ValveTableId
+           && ZWaveEquality.ArraysEqual(Entries, other.Entries);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(ValveTableId);
+        ZWaveEquality.AddArray(ref hash, Entries);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -1341,6 +1575,21 @@ public sealed partial record IrrigationValveTableRun : IZWaveCommand<IrrigationV
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(IrrigationValveTableRun));
         ZWaveEncoding.WriteBytes(buffer, ValveTableId.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(IrrigationValveTableRun? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(ValveTableId, other.ValveTableId);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, ValveTableId);
+        return hash.ToHashCode();
     }
 }
 

@@ -67,6 +67,25 @@ public sealed partial record GroupingNameSet : IZWaveCommand<GroupingNameSet>
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(CharPresentation, 0x07, 0, nameof(CharPresentation)));
         ZWaveEncoding.WriteFixed(buffer, GroupingName.Span, 16, nameof(GroupingName));
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(GroupingNameSet? other)
+        => other is not null
+           && GroupingIdentifier == other.GroupingIdentifier
+           && CharPresentation == other.CharPresentation
+           && ZWaveEquality.BytesEqual(GroupingName, other.GroupingName);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(GroupingIdentifier);
+        hash.Add(CharPresentation);
+        ZWaveEquality.AddBytes(ref hash, GroupingName);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -170,5 +189,24 @@ public sealed partial record GroupingNameReport : IZWaveCommand<GroupingNameRepo
         ZWaveEncoding.WriteByte(buffer, GroupingIdentifier);
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(CharPresentation, 0x07, 0, nameof(CharPresentation)));
         ZWaveEncoding.WriteFixed(buffer, GroupingName.Span, 16, nameof(GroupingName));
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(GroupingNameReport? other)
+        => other is not null
+           && GroupingIdentifier == other.GroupingIdentifier
+           && CharPresentation == other.CharPresentation
+           && ZWaveEquality.BytesEqual(GroupingName, other.GroupingName);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(GroupingIdentifier);
+        hash.Add(CharPresentation);
+        ZWaveEquality.AddBytes(ref hash, GroupingName);
+        return hash.ToHashCode();
     }
 }

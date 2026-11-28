@@ -46,6 +46,21 @@ public sealed partial record GeographicLocationSet : IZWaveCommand<GeographicLoc
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(GeographicLocationSet));
         ZWaveEncoding.WriteBytes(buffer, Payload.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(GeographicLocationSet? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(Payload, other.Payload);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, Payload);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -116,5 +131,20 @@ public sealed partial record GeographicLocationReport : IZWaveCommand<Geographic
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(GeographicLocationReport));
         ZWaveEncoding.WriteBytes(buffer, Payload.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(GeographicLocationReport? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(Payload, other.Payload);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, Payload);
+        return hash.ToHashCode();
     }
 }

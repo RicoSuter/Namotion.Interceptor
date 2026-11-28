@@ -163,6 +163,41 @@ public sealed partial record TariffTblMonitorTariffTblSupplierReport : IZWaveCom
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(SupplierCharacter.Length, 0x1F, 0, "Number of Supplier Characters"));
         ZWaveEncoding.WriteBytes(buffer, SupplierCharacter.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(TariffTblMonitorTariffTblSupplierReport? other)
+        => other is not null
+           && Year == other.Year
+           && Month == other.Month
+           && Day == other.Day
+           && HourLocalTime == other.HourLocalTime
+           && MinuteLocalTime == other.MinuteLocalTime
+           && SecondLocalTime == other.SecondLocalTime
+           && Currency == other.Currency
+           && StandingChargePeriod == other.StandingChargePeriod
+           && StandingChargePrecision == other.StandingChargePrecision
+           && StandingChargeValue == other.StandingChargeValue
+           && ZWaveEquality.BytesEqual(SupplierCharacter, other.SupplierCharacter);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Year);
+        hash.Add(Month);
+        hash.Add(Day);
+        hash.Add(HourLocalTime);
+        hash.Add(MinuteLocalTime);
+        hash.Add(SecondLocalTime);
+        hash.Add(Currency);
+        hash.Add(StandingChargePeriod);
+        hash.Add(StandingChargePrecision);
+        hash.Add(StandingChargeValue);
+        ZWaveEquality.AddBytes(ref hash, SupplierCharacter);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>

@@ -168,6 +168,25 @@ public sealed partial record MailboxConfigurationSet : IZWaveCommand<MailboxConf
         ZWaveEncoding.WriteFixed(buffer, ForwardingDestinationIPv6Address.Span, 16, nameof(ForwardingDestinationIPv6Address));
         ZWaveEncoding.WriteUInt16(buffer, UdpPortNumber);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(MailboxConfigurationSet? other)
+        => other is not null
+           && Mode == other.Mode
+           && ZWaveEquality.BytesEqual(ForwardingDestinationIPv6Address, other.ForwardingDestinationIPv6Address)
+           && UdpPortNumber == other.UdpPortNumber;
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Mode);
+        ZWaveEquality.AddBytes(ref hash, ForwardingDestinationIPv6Address);
+        hash.Add(UdpPortNumber);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -242,6 +261,29 @@ public sealed partial record MailboxConfigurationReport : IZWaveCommand<MailboxC
         ZWaveEncoding.WriteFixed(buffer, ForwardingDestinationIPv6Address.Span, 16, nameof(ForwardingDestinationIPv6Address));
         ZWaveEncoding.WriteUInt16(buffer, UdpPortNumber);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(MailboxConfigurationReport? other)
+        => other is not null
+           && Mode == other.Mode
+           && SupportedModes == other.SupportedModes
+           && MailboxCapacity == other.MailboxCapacity
+           && ZWaveEquality.BytesEqual(ForwardingDestinationIPv6Address, other.ForwardingDestinationIPv6Address)
+           && UdpPortNumber == other.UdpPortNumber;
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Mode);
+        hash.Add(SupportedModes);
+        hash.Add(MailboxCapacity);
+        ZWaveEquality.AddBytes(ref hash, ForwardingDestinationIPv6Address);
+        hash.Add(UdpPortNumber);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -315,6 +357,29 @@ public sealed partial record MailboxQueue : IZWaveCommand<MailboxQueue>
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field((int)Operation, 0x07, 0, nameof(Operation)) | ZWaveEncoding.Flag(Last, 0x08)));
         ZWaveEncoding.WriteByte(buffer, QueueHandle);
         ZWaveEncoding.WriteBytes(buffer, MailboxEntry.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(MailboxQueue? other)
+        => other is not null
+           && SequenceNumber == other.SequenceNumber
+           && Operation == other.Operation
+           && Last == other.Last
+           && QueueHandle == other.QueueHandle
+           && ZWaveEquality.BytesEqual(MailboxEntry, other.MailboxEntry);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(SequenceNumber);
+        hash.Add(Operation);
+        hash.Add(Last);
+        hash.Add(QueueHandle);
+        ZWaveEquality.AddBytes(ref hash, MailboxEntry);
+        return hash.ToHashCode();
     }
 }
 

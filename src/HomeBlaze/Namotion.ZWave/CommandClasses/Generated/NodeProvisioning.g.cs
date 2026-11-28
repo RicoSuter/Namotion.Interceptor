@@ -72,6 +72,25 @@ public sealed partial record NodeProvisioningSet : IZWaveCommand<NodeProvisionin
             entry.Encode(buffer);
         }
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(NodeProvisioningSet? other)
+        => other is not null
+           && SeqNo == other.SeqNo
+           && ZWaveEquality.BytesEqual(Dsk, other.Dsk)
+           && ZWaveEquality.ArraysEqual(Entries, other.Entries);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(SeqNo);
+        ZWaveEquality.AddBytes(ref hash, Dsk);
+        ZWaveEquality.AddArray(ref hash, Entries);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -134,6 +153,25 @@ public sealed partial record NodeProvisioningSetEntry
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(Value.Length, 0xFF, 0, "Length"));
         ZWaveEncoding.WriteBytes(buffer, Value.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(NodeProvisioningSetEntry? other)
+        => other is not null
+           && Critical == other.Critical
+           && MetaDataType == other.MetaDataType
+           && ZWaveEquality.BytesEqual(Value, other.Value);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Critical);
+        hash.Add(MetaDataType);
+        ZWaveEquality.AddBytes(ref hash, Value);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -187,6 +225,23 @@ public sealed partial record NodeProvisioningDelete : IZWaveCommand<NodeProvisio
         ZWaveEncoding.WriteByte(buffer, SeqNo);
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(Dsk.Length, 0x1F, 0, "DSK Length"));
         ZWaveEncoding.WriteBytes(buffer, Dsk.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(NodeProvisioningDelete? other)
+        => other is not null
+           && SeqNo == other.SeqNo
+           && ZWaveEquality.BytesEqual(Dsk, other.Dsk);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(SeqNo);
+        ZWaveEquality.AddBytes(ref hash, Dsk);
+        return hash.ToHashCode();
     }
 }
 
@@ -313,6 +368,27 @@ public sealed partial record NodeProvisioningListIterationReport : IZWaveCommand
             entry.Encode(buffer);
         }
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(NodeProvisioningListIterationReport? other)
+        => other is not null
+           && SeqNo == other.SeqNo
+           && RemainingCount == other.RemainingCount
+           && ZWaveEquality.BytesEqual(Dsk, other.Dsk)
+           && ZWaveEquality.ArraysEqual(Entries, other.Entries);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(SeqNo);
+        hash.Add(RemainingCount);
+        ZWaveEquality.AddBytes(ref hash, Dsk);
+        ZWaveEquality.AddArray(ref hash, Entries);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -375,6 +451,25 @@ public sealed partial record NodeProvisioningListIterationReportEntry
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(Value.Length, 0xFF, 0, "Length"));
         ZWaveEncoding.WriteBytes(buffer, Value.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(NodeProvisioningListIterationReportEntry? other)
+        => other is not null
+           && Critical == other.Critical
+           && MetaDataType == other.MetaDataType
+           && ZWaveEquality.BytesEqual(Value, other.Value);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Critical);
+        hash.Add(MetaDataType);
+        ZWaveEquality.AddBytes(ref hash, Value);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -428,6 +523,23 @@ public sealed partial record NodeProvisioningGet : IZWaveCommand<NodeProvisionin
         ZWaveEncoding.WriteByte(buffer, SeqNo);
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(Dsk.Length, 0x1F, 0, "DSK Length"));
         ZWaveEncoding.WriteBytes(buffer, Dsk.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(NodeProvisioningGet? other)
+        => other is not null
+           && SeqNo == other.SeqNo
+           && ZWaveEquality.BytesEqual(Dsk, other.Dsk);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(SeqNo);
+        ZWaveEquality.AddBytes(ref hash, Dsk);
+        return hash.ToHashCode();
     }
 }
 
@@ -494,6 +606,25 @@ public sealed partial record NodeProvisioningReport : IZWaveCommand<NodeProvisio
             entry.Encode(buffer);
         }
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(NodeProvisioningReport? other)
+        => other is not null
+           && SeqNo == other.SeqNo
+           && ZWaveEquality.BytesEqual(Dsk, other.Dsk)
+           && ZWaveEquality.ArraysEqual(Entries, other.Entries);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(SeqNo);
+        ZWaveEquality.AddBytes(ref hash, Dsk);
+        ZWaveEquality.AddArray(ref hash, Entries);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -555,5 +686,24 @@ public sealed partial record NodeProvisioningReportEntry
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(Critical, 0x01) | ZWaveEncoding.Field(MetaDataType, 0xFE, 1, nameof(MetaDataType))));
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(Value.Length, 0xFF, 0, "Length"));
         ZWaveEncoding.WriteBytes(buffer, Value.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(NodeProvisioningReportEntry? other)
+        => other is not null
+           && Critical == other.Critical
+           && MetaDataType == other.MetaDataType
+           && ZWaveEquality.BytesEqual(Value, other.Value);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Critical);
+        hash.Add(MetaDataType);
+        ZWaveEquality.AddBytes(ref hash, Value);
+        return hash.ToHashCode();
     }
 }

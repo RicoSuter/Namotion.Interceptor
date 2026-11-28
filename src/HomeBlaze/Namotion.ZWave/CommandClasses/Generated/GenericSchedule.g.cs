@@ -808,6 +808,23 @@ public sealed partial record GenericScheduleSet : IZWaveCommand<GenericScheduleS
             entry.Encode(buffer);
         }
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(GenericScheduleSet? other)
+        => other is not null
+           && ScheduleId == other.ScheduleId
+           && ZWaveEquality.ArraysEqual(Entries, other.Entries);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(ScheduleId);
+        ZWaveEquality.AddArray(ref hash, Entries);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -976,6 +993,25 @@ public sealed partial record GenericScheduleReport : IZWaveCommand<GenericSchedu
             entry.Encode(buffer);
         }
         ZWaveEncoding.WriteUInt16(buffer, NextScheduleId);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(GenericScheduleReport? other)
+        => other is not null
+           && ScheduleId == other.ScheduleId
+           && ZWaveEquality.ArraysEqual(Entries, other.Entries)
+           && NextScheduleId == other.NextScheduleId;
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(ScheduleId);
+        ZWaveEquality.AddArray(ref hash, Entries);
+        hash.Add(NextScheduleId);
+        return hash.ToHashCode();
     }
 }
 

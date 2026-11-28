@@ -105,6 +105,23 @@ public sealed partial record AssociationGrpInfoAssociationGroupNameReport : IZWa
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(Name.Length, 0xFF, 0, "Length of Name"));
         ZWaveEncoding.WriteBytes(buffer, Name.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(AssociationGrpInfoAssociationGroupNameReport? other)
+        => other is not null
+           && GroupingIdentifier == other.GroupingIdentifier
+           && ZWaveEquality.BytesEqual(Name, other.Name);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(GroupingIdentifier);
+        ZWaveEquality.AddBytes(ref hash, Name);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -201,6 +218,21 @@ public sealed partial record AssociationGrpInfoAssociationGroupInfoReport : IZWa
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(AssociationGrpInfoAssociationGroupInfoReport));
         ZWaveEncoding.WriteBytes(buffer, Payload.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(AssociationGrpInfoAssociationGroupInfoReport? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(Payload, other.Payload);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, Payload);
+        return hash.ToHashCode();
     }
 }
 
@@ -307,5 +339,22 @@ public sealed partial record AssociationGrpInfoAssociationGroupCommandListReport
         ZWaveEncoding.WriteByte(buffer, GroupingIdentifier);
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(CommandValue.Length, 0xFF, 0, "List Length"));
         ZWaveEncoding.WriteBytes(buffer, CommandValue.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(AssociationGrpInfoAssociationGroupCommandListReport? other)
+        => other is not null
+           && GroupingIdentifier == other.GroupingIdentifier
+           && ZWaveEquality.BytesEqual(CommandValue, other.CommandValue);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(GroupingIdentifier);
+        ZWaveEquality.AddBytes(ref hash, CommandValue);
+        return hash.ToHashCode();
     }
 }

@@ -189,6 +189,25 @@ public sealed partial record SoundSwitchToneInfoReport : IZWaveCommand<SoundSwit
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(Name.Length, 0xFF, 0, "Name Length"));
         ZWaveEncoding.WriteBytes(buffer, Name.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(SoundSwitchToneInfoReport? other)
+        => other is not null
+           && ToneIdentifier == other.ToneIdentifier
+           && ToneDuration == other.ToneDuration
+           && ZWaveEquality.BytesEqual(Name, other.Name);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(ToneIdentifier);
+        hash.Add(ToneDuration);
+        ZWaveEquality.AddBytes(ref hash, Name);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>

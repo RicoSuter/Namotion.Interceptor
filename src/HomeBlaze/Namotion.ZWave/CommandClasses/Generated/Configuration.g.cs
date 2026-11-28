@@ -122,6 +122,25 @@ public sealed partial record ConfigurationSet : IZWaveCommand<ConfigurationSet>
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(ConfigurationValue.Length, 0x07, 0, "Size") | ZWaveEncoding.Flag(Default, 0x80)));
         ZWaveEncoding.WriteBytes(buffer, ConfigurationValue.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ConfigurationSet? other)
+        => other is not null
+           && ParameterNumber == other.ParameterNumber
+           && Default == other.Default
+           && ZWaveEquality.BytesEqual(ConfigurationValue, other.ConfigurationValue);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(ParameterNumber);
+        hash.Add(Default);
+        ZWaveEquality.AddBytes(ref hash, ConfigurationValue);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -220,6 +239,23 @@ public sealed partial record ConfigurationReport : IZWaveCommand<ConfigurationRe
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(ConfigurationValue.Length, 0x07, 0, "Size"));
         ZWaveEncoding.WriteBytes(buffer, ConfigurationValue.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ConfigurationReport? other)
+        => other is not null
+           && ParameterNumber == other.ParameterNumber
+           && ZWaveEquality.BytesEqual(ConfigurationValue, other.ConfigurationValue);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(ParameterNumber);
+        ZWaveEquality.AddBytes(ref hash, ConfigurationValue);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -258,6 +294,21 @@ public sealed partial record ConfigurationBulkSet : IZWaveCommand<ConfigurationB
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ConfigurationBulkSet));
         ZWaveEncoding.WriteBytes(buffer, Payload.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ConfigurationBulkSet? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(Payload, other.Payload);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, Payload);
+        return hash.ToHashCode();
     }
 }
 
@@ -349,6 +400,21 @@ public sealed partial record ConfigurationBulkReport : IZWaveCommand<Configurati
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ConfigurationBulkReport));
         ZWaveEncoding.WriteBytes(buffer, Payload.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ConfigurationBulkReport? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(Payload, other.Payload);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, Payload);
+        return hash.ToHashCode();
     }
 }
 
@@ -454,6 +520,25 @@ public sealed partial record ConfigurationNameReport : IZWaveCommand<Configurati
         ZWaveEncoding.WriteByte(buffer, ReportsToFollow);
         ZWaveEncoding.WriteBytes(buffer, Name.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ConfigurationNameReport? other)
+        => other is not null
+           && ParameterNumber == other.ParameterNumber
+           && ReportsToFollow == other.ReportsToFollow
+           && ZWaveEquality.BytesEqual(Name, other.Name);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(ParameterNumber);
+        hash.Add(ReportsToFollow);
+        ZWaveEquality.AddBytes(ref hash, Name);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -557,6 +642,25 @@ public sealed partial record ConfigurationInfoReport : IZWaveCommand<Configurati
         ZWaveEncoding.WriteUInt16(buffer, ParameterNumber);
         ZWaveEncoding.WriteByte(buffer, ReportsToFollow);
         ZWaveEncoding.WriteBytes(buffer, Info.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ConfigurationInfoReport? other)
+        => other is not null
+           && ParameterNumber == other.ParameterNumber
+           && ReportsToFollow == other.ReportsToFollow
+           && ZWaveEquality.BytesEqual(Info, other.Info);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(ParameterNumber);
+        hash.Add(ReportsToFollow);
+        ZWaveEquality.AddBytes(ref hash, Info);
+        return hash.ToHashCode();
     }
 }
 
@@ -715,5 +819,38 @@ public sealed partial record ConfigurationPropertiesReport : IZWaveCommand<Confi
         if (version < 4) return;
         if (Advanced is null && NoBulkSupport is null) return;
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(Advanced.GetValueOrDefault(), 0x01) | ZWaveEncoding.Flag(NoBulkSupport.GetValueOrDefault(), 0x02)));
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ConfigurationPropertiesReport? other)
+        => other is not null
+           && ParameterNumber == other.ParameterNumber
+           && Format == other.Format
+           && Readonly == other.Readonly
+           && AlteringCapabilities == other.AlteringCapabilities
+           && ZWaveEquality.BytesEqual(MinValue, other.MinValue)
+           && ZWaveEquality.BytesEqual(MaxValue, other.MaxValue)
+           && ZWaveEquality.BytesEqual(DefaultValue, other.DefaultValue)
+           && NextParameterNumber == other.NextParameterNumber
+           && Advanced == other.Advanced
+           && NoBulkSupport == other.NoBulkSupport;
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(ParameterNumber);
+        hash.Add(Format);
+        hash.Add(Readonly);
+        hash.Add(AlteringCapabilities);
+        ZWaveEquality.AddBytes(ref hash, MinValue);
+        ZWaveEquality.AddBytes(ref hash, MaxValue);
+        ZWaveEquality.AddBytes(ref hash, DefaultValue);
+        hash.Add(NextParameterNumber);
+        hash.Add(Advanced);
+        hash.Add(NoBulkSupport);
+        return hash.ToHashCode();
     }
 }

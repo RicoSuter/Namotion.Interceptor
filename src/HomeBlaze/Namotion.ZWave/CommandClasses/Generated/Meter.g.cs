@@ -287,6 +287,37 @@ public sealed partial record MeterReport : IZWaveCommand<MeterReport>
         if (Scale2 is null) return;
         ZWaveEncoding.WriteByte(buffer, Scale2.GetValueOrDefault());
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(MeterReport? other)
+        => other is not null
+           && MeterType == other.MeterType
+           && RateType == other.RateType
+           && ScaleBit2 == other.ScaleBit2
+           && ScaleBits10 == other.ScaleBits10
+           && Precision == other.Precision
+           && ZWaveEquality.BytesEqual(MeterValue, other.MeterValue)
+           && DeltaTime == other.DeltaTime
+           && ZWaveEquality.BytesEqual(PreviousMeterValue, other.PreviousMeterValue)
+           && Scale2 == other.Scale2;
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(MeterType);
+        hash.Add(RateType);
+        hash.Add(ScaleBit2);
+        hash.Add(ScaleBits10);
+        hash.Add(Precision);
+        ZWaveEquality.AddBytes(ref hash, MeterValue);
+        hash.Add(DeltaTime);
+        ZWaveEquality.AddBytes(ref hash, PreviousMeterValue);
+        hash.Add(Scale2);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -404,6 +435,31 @@ public sealed partial record MeterSupportedReport : IZWaveCommand<MeterSupported
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(ZWaveEncoding.SharedLength(nameof(MeterSupportedReport), "Number of Scale Supported Bytes to Follow", ScaleSupported?.Length ?? -1), 0xFF, 0, "Number of Scale Supported Bytes to Follow"));
         ZWaveEncoding.WriteBytes(buffer, ScaleSupported.GetValueOrDefault().Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(MeterSupportedReport? other)
+        => other is not null
+           && MeterType == other.MeterType
+           && RateType == other.RateType
+           && MeterReset == other.MeterReset
+           && ScaleSupported0 == other.ScaleSupported0
+           && MST == other.MST
+           && ZWaveEquality.BytesEqual(ScaleSupported, other.ScaleSupported);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(MeterType);
+        hash.Add(RateType);
+        hash.Add(MeterReset);
+        hash.Add(ScaleSupported0);
+        hash.Add(MST);
+        ZWaveEquality.AddBytes(ref hash, ScaleSupported);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -511,5 +567,32 @@ public sealed partial record MeterReset : IZWaveCommand<MeterReset>
         ZWaveEncoding.WriteBytes(buffer, MeterValue.GetValueOrDefault().Span);
         if (Scale2 is null) return;
         ZWaveEncoding.WriteByte(buffer, Scale2.GetValueOrDefault());
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(MeterReset? other)
+        => other is not null
+           && MeterType == other.MeterType
+           && RateType == other.RateType
+           && ScaleBit2 == other.ScaleBit2
+           && ScaleBits10 == other.ScaleBits10
+           && Precision == other.Precision
+           && ZWaveEquality.BytesEqual(MeterValue, other.MeterValue)
+           && Scale2 == other.Scale2;
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(MeterType);
+        hash.Add(RateType);
+        hash.Add(ScaleBit2);
+        hash.Add(ScaleBits10);
+        hash.Add(Precision);
+        ZWaveEquality.AddBytes(ref hash, MeterValue);
+        hash.Add(Scale2);
+        return hash.ToHashCode();
     }
 }

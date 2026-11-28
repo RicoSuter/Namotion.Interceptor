@@ -151,6 +151,47 @@ public sealed partial record RateTblConfigRateTblSet : IZWaveCommand<RateTblConf
         ZWaveEncoding.WriteUInt32(buffer, MaxDemandValue);
         ZWaveEncoding.WriteByte(buffer, DcpRateId);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(RateTblConfigRateTblSet? other)
+        => other is not null
+           && RateParameterSetId == other.RateParameterSetId
+           && RateType == other.RateType
+           && ZWaveEquality.BytesEqual(RateCharacter, other.RateCharacter)
+           && StartHourLocalTime == other.StartHourLocalTime
+           && StartMinuteLocalTime == other.StartMinuteLocalTime
+           && DurationMinute == other.DurationMinute
+           && ConsumptionScale == other.ConsumptionScale
+           && ConsumptionPrecision == other.ConsumptionPrecision
+           && MinConsumptionValue == other.MinConsumptionValue
+           && MaxConsumptionValue == other.MaxConsumptionValue
+           && MaxDemandScale == other.MaxDemandScale
+           && MaxDemandPrecision == other.MaxDemandPrecision
+           && MaxDemandValue == other.MaxDemandValue
+           && DcpRateId == other.DcpRateId;
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(RateParameterSetId);
+        hash.Add(RateType);
+        ZWaveEquality.AddBytes(ref hash, RateCharacter);
+        hash.Add(StartHourLocalTime);
+        hash.Add(StartMinuteLocalTime);
+        hash.Add(DurationMinute);
+        hash.Add(ConsumptionScale);
+        hash.Add(ConsumptionPrecision);
+        hash.Add(MinConsumptionValue);
+        hash.Add(MaxConsumptionValue);
+        hash.Add(MaxDemandScale);
+        hash.Add(MaxDemandPrecision);
+        hash.Add(MaxDemandValue);
+        hash.Add(DcpRateId);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -196,5 +237,20 @@ public sealed partial record RateTblConfigRateTblRemove : IZWaveCommand<RateTblC
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(RateTblConfigRateTblRemove));
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(RateParameterSetId.Length, 0x3F, 0, "Rate Parameter Set IDs"));
         ZWaveEncoding.WriteBytes(buffer, RateParameterSetId.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(RateTblConfigRateTblRemove? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(RateParameterSetId, other.RateParameterSetId);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, RateParameterSetId);
+        return hash.ToHashCode();
     }
 }

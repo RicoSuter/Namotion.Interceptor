@@ -87,6 +87,31 @@ public sealed partial record SensorConfigurationSensorTriggerLevelSet : IZWaveCo
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(TriggerValue.Length, 0x07, 0, "Size") | ZWaveEncoding.Field(Scale, 0x18, 3, nameof(Scale)) | ZWaveEncoding.Field(Precision, 0xE0, 5, nameof(Precision))));
         ZWaveEncoding.WriteBytes(buffer, TriggerValue.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(SensorConfigurationSensorTriggerLevelSet? other)
+        => other is not null
+           && Current == other.Current
+           && Default == other.Default
+           && SensorType == other.SensorType
+           && Scale == other.Scale
+           && Precision == other.Precision
+           && ZWaveEquality.BytesEqual(TriggerValue, other.TriggerValue);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Current);
+        hash.Add(Default);
+        hash.Add(SensorType);
+        hash.Add(Scale);
+        hash.Add(Precision);
+        ZWaveEquality.AddBytes(ref hash, TriggerValue);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -184,5 +209,26 @@ public sealed partial record SensorConfigurationSensorTriggerLevelReport : IZWav
         ZWaveEncoding.WriteByte(buffer, SensorType);
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(TriggerValue.Length, 0x07, 0, "Size") | ZWaveEncoding.Field(Scale, 0x18, 3, nameof(Scale)) | ZWaveEncoding.Field(Precision, 0xE0, 5, nameof(Precision))));
         ZWaveEncoding.WriteBytes(buffer, TriggerValue.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(SensorConfigurationSensorTriggerLevelReport? other)
+        => other is not null
+           && SensorType == other.SensorType
+           && Scale == other.Scale
+           && Precision == other.Precision
+           && ZWaveEquality.BytesEqual(TriggerValue, other.TriggerValue);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(SensorType);
+        hash.Add(Scale);
+        hash.Add(Precision);
+        ZWaveEquality.AddBytes(ref hash, TriggerValue);
+        return hash.ToHashCode();
     }
 }

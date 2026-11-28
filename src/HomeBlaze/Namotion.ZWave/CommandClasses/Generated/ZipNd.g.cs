@@ -112,6 +112,31 @@ public sealed partial record ZipNdZipNodeAdvertisement : IZWaveCommand<ZipNdZipN
         if (ExtendedNodeId is null) return;
         ZWaveEncoding.WriteUInt16(buffer, ExtendedNodeId.GetValueOrDefault());
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ZipNdZipNodeAdvertisement? other)
+        => other is not null
+           && Validity == other.Validity
+           && Local == other.Local
+           && NodeId == other.NodeId
+           && ZWaveEquality.BytesEqual(IPv6Address, other.IPv6Address)
+           && ZWaveEquality.BytesEqual(HomeId, other.HomeId)
+           && ExtendedNodeId == other.ExtendedNodeId;
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Validity);
+        hash.Add(Local);
+        hash.Add(NodeId);
+        ZWaveEquality.AddBytes(ref hash, IPv6Address);
+        ZWaveEquality.AddBytes(ref hash, HomeId);
+        hash.Add(ExtendedNodeId);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -165,6 +190,23 @@ public sealed partial record ZipNdZipNodeSolicitation : IZWaveCommand<ZipNdZipNo
         ZWaveEncoding.WriteByte(buffer, (byte)0);
         ZWaveEncoding.WriteByte(buffer, NodeId);
         ZWaveEncoding.WriteFixed(buffer, IPv6Address.Span, 16, nameof(IPv6Address));
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ZipNdZipNodeSolicitation? other)
+        => other is not null
+           && NodeId == other.NodeId
+           && ZWaveEquality.BytesEqual(IPv6Address, other.IPv6Address);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(NodeId);
+        ZWaveEquality.AddBytes(ref hash, IPv6Address);
+        return hash.ToHashCode();
     }
 }
 

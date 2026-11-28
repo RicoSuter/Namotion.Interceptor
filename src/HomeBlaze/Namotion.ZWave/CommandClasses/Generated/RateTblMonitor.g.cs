@@ -279,6 +279,47 @@ public sealed partial record RateTblMonitorRateTblReport : IZWaveCommand<RateTbl
         ZWaveEncoding.WriteUInt32(buffer, MaxDemandValue);
         ZWaveEncoding.WriteByte(buffer, DcpRateId);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(RateTblMonitorRateTblReport? other)
+        => other is not null
+           && RateParameterSetId == other.RateParameterSetId
+           && RateType == other.RateType
+           && ZWaveEquality.BytesEqual(RateCharacter, other.RateCharacter)
+           && StartHourLocalTime == other.StartHourLocalTime
+           && StartMinuteLocalTime == other.StartMinuteLocalTime
+           && DurationMinute == other.DurationMinute
+           && ConsumptionScale == other.ConsumptionScale
+           && ConsumptionPrecision == other.ConsumptionPrecision
+           && MinConsumptionValue == other.MinConsumptionValue
+           && MaxConsumptionValue == other.MaxConsumptionValue
+           && MaxDemandScale == other.MaxDemandScale
+           && MaxDemandPrecision == other.MaxDemandPrecision
+           && MaxDemandValue == other.MaxDemandValue
+           && DcpRateId == other.DcpRateId;
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(RateParameterSetId);
+        hash.Add(RateType);
+        ZWaveEquality.AddBytes(ref hash, RateCharacter);
+        hash.Add(StartHourLocalTime);
+        hash.Add(StartMinuteLocalTime);
+        hash.Add(DurationMinute);
+        hash.Add(ConsumptionScale);
+        hash.Add(ConsumptionPrecision);
+        hash.Add(MinConsumptionValue);
+        hash.Add(MaxConsumptionValue);
+        hash.Add(MaxDemandScale);
+        hash.Add(MaxDemandPrecision);
+        hash.Add(MaxDemandValue);
+        hash.Add(DcpRateId);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -519,6 +560,37 @@ public sealed partial record RateTblMonitorRateTblCurrentDataReport : IZWaveComm
         {
             entry.Encode(buffer);
         }
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(RateTblMonitorRateTblCurrentDataReport? other)
+        => other is not null
+           && RateParameterSetId == other.RateParameterSetId
+           && Dataset == other.Dataset
+           && Year == other.Year
+           && Month == other.Month
+           && Day == other.Day
+           && HourLocalTime == other.HourLocalTime
+           && MinuteLocalTime == other.MinuteLocalTime
+           && SecondLocalTime == other.SecondLocalTime
+           && ZWaveEquality.ArraysEqual(Entries, other.Entries);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(RateParameterSetId);
+        hash.Add(Dataset);
+        hash.Add(Year);
+        hash.Add(Month);
+        hash.Add(Day);
+        hash.Add(HourLocalTime);
+        hash.Add(MinuteLocalTime);
+        hash.Add(SecondLocalTime);
+        ZWaveEquality.AddArray(ref hash, Entries);
+        return hash.ToHashCode();
     }
 }
 
@@ -848,6 +920,37 @@ public sealed partial record RateTblMonitorRateTblHistoricalDataReport : IZWaveC
         {
             entry.Encode(buffer);
         }
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(RateTblMonitorRateTblHistoricalDataReport? other)
+        => other is not null
+           && RateParameterSetId == other.RateParameterSetId
+           && Dataset == other.Dataset
+           && Year == other.Year
+           && Month == other.Month
+           && Day == other.Day
+           && HourLocalTime == other.HourLocalTime
+           && MinuteLocalTime == other.MinuteLocalTime
+           && SecondLocalTime == other.SecondLocalTime
+           && ZWaveEquality.ArraysEqual(Entries, other.Entries);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(RateParameterSetId);
+        hash.Add(Dataset);
+        hash.Add(Year);
+        hash.Add(Month);
+        hash.Add(Day);
+        hash.Add(HourLocalTime);
+        hash.Add(MinuteLocalTime);
+        hash.Add(SecondLocalTime);
+        ZWaveEquality.AddArray(ref hash, Entries);
+        return hash.ToHashCode();
     }
 }
 

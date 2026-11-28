@@ -113,6 +113,29 @@ public sealed partial record AntitheftUnlockStateReport : IZWaveCommand<Antithef
         ZWaveEncoding.WriteUInt16(buffer, ManufacturerId);
         ZWaveEncoding.WriteUInt16(buffer, ZWaveAllianceLockingEntityId);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(AntitheftUnlockStateReport? other)
+        => other is not null
+           && State == other.State
+           && Restricted == other.Restricted
+           && ZWaveEquality.BytesEqual(AntiTheftHint, other.AntiTheftHint)
+           && ManufacturerId == other.ManufacturerId
+           && ZWaveAllianceLockingEntityId == other.ZWaveAllianceLockingEntityId;
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(State);
+        hash.Add(Restricted);
+        ZWaveEquality.AddBytes(ref hash, AntiTheftHint);
+        hash.Add(ManufacturerId);
+        hash.Add(ZWaveAllianceLockingEntityId);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -158,5 +181,20 @@ public sealed partial record AntitheftUnlockSet : IZWaveCommand<AntitheftUnlockS
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(AntitheftUnlockSet));
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(MagicCode.Length, 0x0F, 0, "Magic code length"));
         ZWaveEncoding.WriteBytes(buffer, MagicCode.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(AntitheftUnlockSet? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(MagicCode, other.MagicCode);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, MagicCode);
+        return hash.ToHashCode();
     }
 }

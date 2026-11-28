@@ -67,6 +67,25 @@ public sealed partial record IpAssociationSet : IZWaveCommand<IpAssociationSet>
         ZWaveEncoding.WriteFixed(buffer, IPv6Address.Span, 16, nameof(IPv6Address));
         ZWaveEncoding.WriteByte(buffer, EndPoint);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(IpAssociationSet? other)
+        => other is not null
+           && GroupingIdentifier == other.GroupingIdentifier
+           && ZWaveEquality.BytesEqual(IPv6Address, other.IPv6Address)
+           && EndPoint == other.EndPoint;
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(GroupingIdentifier);
+        ZWaveEquality.AddBytes(ref hash, IPv6Address);
+        hash.Add(EndPoint);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -195,6 +214,29 @@ public sealed partial record IpAssociationReport : IZWaveCommand<IpAssociationRe
         ZWaveEncoding.WriteFixed(buffer, IPv6Address.Span, 16, nameof(IPv6Address));
         ZWaveEncoding.WriteByte(buffer, EndPoint);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(IpAssociationReport? other)
+        => other is not null
+           && GroupingIdentifier == other.GroupingIdentifier
+           && Index == other.Index
+           && ActualNodes == other.ActualNodes
+           && ZWaveEquality.BytesEqual(IPv6Address, other.IPv6Address)
+           && EndPoint == other.EndPoint;
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(GroupingIdentifier);
+        hash.Add(Index);
+        hash.Add(ActualNodes);
+        ZWaveEquality.AddBytes(ref hash, IPv6Address);
+        hash.Add(EndPoint);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -254,5 +296,24 @@ public sealed partial record IpAssociationRemove : IZWaveCommand<IpAssociationRe
         ZWaveEncoding.WriteByte(buffer, GroupingIdentifier);
         ZWaveEncoding.WriteFixed(buffer, IPv6Address.Span, 16, nameof(IPv6Address));
         ZWaveEncoding.WriteByte(buffer, EndPoint);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(IpAssociationRemove? other)
+        => other is not null
+           && GroupingIdentifier == other.GroupingIdentifier
+           && ZWaveEquality.BytesEqual(IPv6Address, other.IPv6Address)
+           && EndPoint == other.EndPoint;
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(GroupingIdentifier);
+        ZWaveEquality.AddBytes(ref hash, IPv6Address);
+        hash.Add(EndPoint);
+        return hash.ToHashCode();
     }
 }

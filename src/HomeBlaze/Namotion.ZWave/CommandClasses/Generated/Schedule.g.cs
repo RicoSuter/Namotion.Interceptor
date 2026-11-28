@@ -172,6 +172,37 @@ public sealed partial record ScheduleSupportedReport : IZWaveCommand<ScheduleSup
         if (NumberOfSupportedScheduleBlocks is null) return;
         ZWaveEncoding.WriteByte(buffer, NumberOfSupportedScheduleBlocks.GetValueOrDefault());
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ScheduleSupportedReport? other)
+        => other is not null
+           && NumberOfSupportedScheduleId == other.NumberOfSupportedScheduleId
+           && StartTimeSupport == other.StartTimeSupport
+           && FallbackSupport == other.FallbackSupport
+           && SupportEnableDisable == other.SupportEnableDisable
+           && ZWaveEquality.ArraysEqual(Entries, other.Entries)
+           && SupportedOverrideTypes == other.SupportedOverrideTypes
+           && OverrideSupport == other.OverrideSupport
+           && ScheduleIdBlock == other.ScheduleIdBlock
+           && NumberOfSupportedScheduleBlocks == other.NumberOfSupportedScheduleBlocks;
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(NumberOfSupportedScheduleId);
+        hash.Add(StartTimeSupport);
+        hash.Add(FallbackSupport);
+        hash.Add(SupportEnableDisable);
+        ZWaveEquality.AddArray(ref hash, Entries);
+        hash.Add(SupportedOverrideTypes);
+        hash.Add(OverrideSupport);
+        hash.Add(ScheduleIdBlock);
+        hash.Add(NumberOfSupportedScheduleBlocks);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -264,6 +295,21 @@ public sealed partial record ScheduleCommandScheduleSet : IZWaveCommand<Schedule
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ScheduleCommandScheduleSet));
         ZWaveEncoding.WriteBytes(buffer, Payload.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ScheduleCommandScheduleSet? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(Payload, other.Payload);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, Payload);
+        return hash.ToHashCode();
     }
 }
 
@@ -374,6 +420,21 @@ public sealed partial record ScheduleCommandScheduleReport : IZWaveCommand<Sched
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ScheduleCommandScheduleReport));
         ZWaveEncoding.WriteBytes(buffer, Payload.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ScheduleCommandScheduleReport? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(Payload, other.Payload);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, Payload);
+        return hash.ToHashCode();
     }
 }
 
@@ -582,6 +643,21 @@ public sealed partial record ScheduleStateReport : IZWaveCommand<ScheduleStateRe
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ScheduleStateReport));
         ZWaveEncoding.WriteBytes(buffer, Payload.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ScheduleStateReport? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(Payload, other.Payload);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, Payload);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -683,6 +759,23 @@ public sealed partial record ScheduleSupportedCommandsReport : IZWaveCommand<Sch
             entry.Encode(buffer);
         }
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ScheduleSupportedCommandsReport? other)
+        => other is not null
+           && ScheduleIdBlock == other.ScheduleIdBlock
+           && ZWaveEquality.ArraysEqual(Entries, other.Entries);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(ScheduleIdBlock);
+        ZWaveEquality.AddArray(ref hash, Entries);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -738,5 +831,22 @@ public sealed partial record ScheduleSupportedCommandsReportEntry
         ZWaveEncoding.WriteByte(buffer, (byte)CommandClassValue);
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(SupportedCommand.Length, 0xFF, 0, "Supported Command List Length"));
         ZWaveEncoding.WriteBytes(buffer, SupportedCommand.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ScheduleSupportedCommandsReportEntry? other)
+        => other is not null
+           && CommandClassValue == other.CommandClassValue
+           && ZWaveEquality.BytesEqual(SupportedCommand, other.SupportedCommand);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(CommandClassValue);
+        ZWaveEquality.AddBytes(ref hash, SupportedCommand);
+        return hash.ToHashCode();
     }
 }

@@ -94,6 +94,25 @@ public sealed partial record SupervisionGet : IZWaveCommand<SupervisionGet>
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(EncapsulatedCommand.Length, 0xFF, 0, "Encapsulated Command Length"));
         ZWaveEncoding.WriteBytes(buffer, EncapsulatedCommand.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(SupervisionGet? other)
+        => other is not null
+           && SessionId == other.SessionId
+           && StatusUpdates == other.StatusUpdates
+           && ZWaveEquality.BytesEqual(EncapsulatedCommand, other.EncapsulatedCommand);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(SessionId);
+        hash.Add(StatusUpdates);
+        ZWaveEquality.AddBytes(ref hash, EncapsulatedCommand);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>

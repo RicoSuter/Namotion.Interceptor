@@ -51,4 +51,19 @@ public sealed partial record PrepaymentEncapsulationCmdEncapsulation : IZWaveCom
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(PrepaymentEncapsulationCmdEncapsulation));
         ZWaveEncoding.WriteBytes(buffer, Data.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(PrepaymentEncapsulationCmdEncapsulation? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(Data, other.Data);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, Data);
+        return hash.ToHashCode();
+    }
 }

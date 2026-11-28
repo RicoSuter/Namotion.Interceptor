@@ -72,6 +72,25 @@ public sealed partial record SimpleAvControlSet : IZWaveCommand<SimpleAvControlS
             entry.Encode(buffer);
         }
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(SimpleAvControlSet? other)
+        => other is not null
+           && SequenceNumber == other.SequenceNumber
+           && KeyAttributes == other.KeyAttributes
+           && ZWaveEquality.ArraysEqual(Entries, other.Entries);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(SequenceNumber);
+        hash.Add(KeyAttributes);
+        ZWaveEquality.AddArray(ref hash, Entries);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -289,5 +308,22 @@ public sealed partial record SimpleAvControlSupportedReport : IZWaveCommand<Simp
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(SimpleAvControlSupportedReport));
         ZWaveEncoding.WriteByte(buffer, ReportNo);
         ZWaveEncoding.WriteBytes(buffer, BitMask.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(SimpleAvControlSupportedReport? other)
+        => other is not null
+           && ReportNo == other.ReportNo
+           && ZWaveEquality.BytesEqual(BitMask, other.BitMask);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(ReportNo);
+        ZWaveEquality.AddBytes(ref hash, BitMask);
+        return hash.ToHashCode();
     }
 }

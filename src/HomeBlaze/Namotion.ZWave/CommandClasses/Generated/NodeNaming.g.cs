@@ -59,6 +59,23 @@ public sealed partial record NodeNamingNodeNameSet : IZWaveCommand<NodeNamingNod
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(CharPresentation, 0x07, 0, nameof(CharPresentation)));
         ZWaveEncoding.WriteFixed(buffer, NodeNameChar.Span, 16, nameof(NodeNameChar));
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(NodeNamingNodeNameSet? other)
+        => other is not null
+           && CharPresentation == other.CharPresentation
+           && ZWaveEquality.BytesEqual(NodeNameChar, other.NodeNameChar);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(CharPresentation);
+        ZWaveEquality.AddBytes(ref hash, NodeNameChar);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -143,6 +160,23 @@ public sealed partial record NodeNamingNodeNameReport : IZWaveCommand<NodeNaming
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(CharPresentation, 0x07, 0, nameof(CharPresentation)));
         ZWaveEncoding.WriteFixed(buffer, NodeNameChar.Span, 16, nameof(NodeNameChar));
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(NodeNamingNodeNameReport? other)
+        => other is not null
+           && CharPresentation == other.CharPresentation
+           && ZWaveEquality.BytesEqual(NodeNameChar, other.NodeNameChar);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(CharPresentation);
+        ZWaveEquality.AddBytes(ref hash, NodeNameChar);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -194,6 +228,23 @@ public sealed partial record NodeNamingNodeLocationSet : IZWaveCommand<NodeNamin
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(NodeNamingNodeLocationSet));
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(CharPresentation, 0x07, 0, nameof(CharPresentation)));
         ZWaveEncoding.WriteFixed(buffer, NodeLocationChar.Span, 16, nameof(NodeLocationChar));
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(NodeNamingNodeLocationSet? other)
+        => other is not null
+           && CharPresentation == other.CharPresentation
+           && ZWaveEquality.BytesEqual(NodeLocationChar, other.NodeLocationChar);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(CharPresentation);
+        ZWaveEquality.AddBytes(ref hash, NodeLocationChar);
+        return hash.ToHashCode();
     }
 }
 
@@ -278,5 +329,22 @@ public sealed partial record NodeNamingNodeLocationReport : IZWaveCommand<NodeNa
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(NodeNamingNodeLocationReport));
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(CharPresentation, 0x07, 0, nameof(CharPresentation)));
         ZWaveEncoding.WriteFixed(buffer, NodeLocationChar.Span, 16, nameof(NodeLocationChar));
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(NodeNamingNodeLocationReport? other)
+        => other is not null
+           && CharPresentation == other.CharPresentation
+           && ZWaveEquality.BytesEqual(NodeLocationChar, other.NodeLocationChar);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(CharPresentation);
+        ZWaveEquality.AddBytes(ref hash, NodeLocationChar);
+        return hash.ToHashCode();
     }
 }

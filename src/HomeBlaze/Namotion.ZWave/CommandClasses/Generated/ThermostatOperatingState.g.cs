@@ -214,6 +214,21 @@ public sealed partial record ThermostatOperatingStateThermostatOperatingLoggingS
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ThermostatOperatingStateThermostatOperatingLoggingSupportedReport));
         ZWaveEncoding.WriteBytes(buffer, BitMask.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ThermostatOperatingStateThermostatOperatingLoggingSupportedReport? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(BitMask, other.BitMask);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, BitMask);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -257,6 +272,21 @@ public sealed partial record ThermostatOperatingStateLoggingGet : IZWaveCommand<
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ThermostatOperatingStateLoggingGet));
         ZWaveEncoding.WriteBytes(buffer, BitMask.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ThermostatOperatingStateLoggingGet? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(BitMask, other.BitMask);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, BitMask);
+        return hash.ToHashCode();
     }
 }
 
@@ -312,6 +342,23 @@ public sealed partial record ThermostatOperatingStateLoggingReport : IZWaveComma
         {
             entry.Encode(buffer);
         }
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ThermostatOperatingStateLoggingReport? other)
+        => other is not null
+           && ReportsToFollow == other.ReportsToFollow
+           && ZWaveEquality.ArraysEqual(Entries, other.Entries);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(ReportsToFollow);
+        ZWaveEquality.AddArray(ref hash, Entries);
+        return hash.ToHashCode();
     }
 }
 

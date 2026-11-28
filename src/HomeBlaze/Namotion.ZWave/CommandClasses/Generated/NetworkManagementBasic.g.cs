@@ -169,6 +169,31 @@ public sealed partial record NetworkManagementBasicLearnModeSetStatus : IZWaveCo
         if (Dsk is null) return;
         ZWaveEncoding.WriteFixed(buffer, Dsk.GetValueOrDefault().Span, 16, nameof(Dsk));
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(NetworkManagementBasicLearnModeSetStatus? other)
+        => other is not null
+           && SeqNo == other.SeqNo
+           && Status == other.Status
+           && NewNodeId == other.NewNodeId
+           && GrantedKeys == other.GrantedKeys
+           && KexFailType == other.KexFailType
+           && ZWaveEquality.BytesEqual(Dsk, other.Dsk);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(SeqNo);
+        hash.Add(Status);
+        hash.Add(NewNodeId);
+        hash.Add(GrantedKeys);
+        hash.Add(KexFailType);
+        ZWaveEquality.AddBytes(ref hash, Dsk);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -326,6 +351,25 @@ public sealed partial record NetworkManagementBasicNodeInformationSend : IZWaveC
         ZWaveEncoding.WriteByte(buffer, (byte)0);
         ZWaveEncoding.WriteByte(buffer, DestinationNodeId);
         ZWaveEncoding.WriteFixed(buffer, TxOptions.Span, 1, nameof(TxOptions));
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(NetworkManagementBasicNodeInformationSend? other)
+        => other is not null
+           && SeqNo == other.SeqNo
+           && DestinationNodeId == other.DestinationNodeId
+           && ZWaveEquality.BytesEqual(TxOptions, other.TxOptions);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(SeqNo);
+        hash.Add(DestinationNodeId);
+        ZWaveEquality.AddBytes(ref hash, TxOptions);
+        return hash.ToHashCode();
     }
 }
 
@@ -534,5 +578,24 @@ public sealed partial record NetworkManagementBasicDskReport : IZWaveCommand<Net
         ZWaveEncoding.WriteByte(buffer, SeqNo);
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Flag(AddMode, 0x01));
         ZWaveEncoding.WriteFixed(buffer, Dsk.Span, 16, nameof(Dsk));
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(NetworkManagementBasicDskReport? other)
+        => other is not null
+           && SeqNo == other.SeqNo
+           && AddMode == other.AddMode
+           && ZWaveEquality.BytesEqual(Dsk, other.Dsk);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(SeqNo);
+        hash.Add(AddMode);
+        ZWaveEquality.AddBytes(ref hash, Dsk);
+        return hash.ToHashCode();
     }
 }

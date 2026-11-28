@@ -46,6 +46,21 @@ public sealed partial record ZipCommandZipPacket : IZWaveCommand<ZipCommandZipPa
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ZipCommandZipPacket));
         ZWaveEncoding.WriteBytes(buffer, Payload.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ZipCommandZipPacket? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(Payload, other.Payload);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, Payload);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>

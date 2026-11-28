@@ -154,6 +154,23 @@ public sealed partial record ThermostatModeSet : IZWaveCommand<ThermostatModeSet
         if (ManufacturerData is null) return;
         ZWaveEncoding.WriteBytes(buffer, ManufacturerData.GetValueOrDefault().Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ThermostatModeSet? other)
+        => other is not null
+           && Mode == other.Mode
+           && ZWaveEquality.BytesEqual(ManufacturerData, other.ManufacturerData);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Mode);
+        ZWaveEquality.AddBytes(ref hash, ManufacturerData);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -242,6 +259,23 @@ public sealed partial record ThermostatModeReport : IZWaveCommand<ThermostatMode
         if (ManufacturerData is null) return;
         ZWaveEncoding.WriteBytes(buffer, ManufacturerData.GetValueOrDefault().Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ThermostatModeReport? other)
+        => other is not null
+           && Mode == other.Mode
+           && ZWaveEquality.BytesEqual(ManufacturerData, other.ManufacturerData);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Mode);
+        ZWaveEquality.AddBytes(ref hash, ManufacturerData);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -317,5 +351,20 @@ public sealed partial record ThermostatModeSupportedReport : IZWaveCommand<Therm
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ThermostatModeSupportedReport));
         ZWaveEncoding.WriteBytes(buffer, BitMask.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ThermostatModeSupportedReport? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(BitMask, other.BitMask);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, BitMask);
+        return hash.ToHashCode();
     }
 }

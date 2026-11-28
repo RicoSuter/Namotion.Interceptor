@@ -262,4 +262,25 @@ public sealed partial record BatteryHealthReport : IZWaveCommand<BatteryHealthRe
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(BatteryTemperature.Length, 0x07, 0, "Size") | ZWaveEncoding.Field(Scale, 0x18, 3, nameof(Scale)) | ZWaveEncoding.Field(Precision, 0xE0, 5, nameof(Precision))));
         ZWaveEncoding.WriteBytes(buffer, BatteryTemperature.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(BatteryHealthReport? other)
+        => other is not null
+           && MaximumCapacity == other.MaximumCapacity
+           && Scale == other.Scale
+           && Precision == other.Precision
+           && ZWaveEquality.BytesEqual(BatteryTemperature, other.BatteryTemperature);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(MaximumCapacity);
+        hash.Add(Scale);
+        hash.Add(Precision);
+        ZWaveEquality.AddBytes(ref hash, BatteryTemperature);
+        return hash.ToHashCode();
+    }
 }

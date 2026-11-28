@@ -56,6 +56,21 @@ public sealed partial record MultiCmdEncap : IZWaveCommand<MultiCmdEncap>
             entry.Encode(buffer);
         }
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(MultiCmdEncap? other)
+        => other is not null
+           && ZWaveEquality.ArraysEqual(EncapsulatedCommands, other.EncapsulatedCommands);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddArray(ref hash, EncapsulatedCommands);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -119,5 +134,24 @@ public sealed partial record MultiCmdEncapEncapsulatedCommand
         ZWaveEncoding.WriteByte(buffer, (byte)EncapsulatedCommandClass);
         ZWaveEncoding.WriteByte(buffer, EncapsulatedCommand);
         ZWaveEncoding.WriteBytes(buffer, Data.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(MultiCmdEncapEncapsulatedCommand? other)
+        => other is not null
+           && EncapsulatedCommandClass == other.EncapsulatedCommandClass
+           && EncapsulatedCommand == other.EncapsulatedCommand
+           && ZWaveEquality.BytesEqual(Data, other.Data);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(EncapsulatedCommandClass);
+        hash.Add(EncapsulatedCommand);
+        ZWaveEquality.AddBytes(ref hash, Data);
+        return hash.ToHashCode();
     }
 }

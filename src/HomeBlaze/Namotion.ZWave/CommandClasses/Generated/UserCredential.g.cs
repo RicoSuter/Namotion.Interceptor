@@ -885,6 +885,39 @@ public sealed partial record UserCredentialUserCapabilitiesReport : IZWaveComman
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(SupportedUserTypesBitMask.Length, 0xFF, 0, "Supported User Types Bit Mask Length"));
         ZWaveEncoding.WriteBytes(buffer, SupportedUserTypesBitMask.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(UserCredentialUserCapabilitiesReport? other)
+        => other is not null
+           && NumberOfSupportedUserUniqueIdentifiers == other.NumberOfSupportedUserUniqueIdentifiers
+           && ZWaveEquality.BytesEqual(SupportedCredentialRulesBitMask, other.SupportedCredentialRulesBitMask)
+           && MaxLengthOfUserName == other.MaxLengthOfUserName
+           && AsciiEncodingSupport == other.AsciiEncodingSupport
+           && ExtendedAsciiEncodingSupport == other.ExtendedAsciiEncodingSupport
+           && Utf16EncodingSupport == other.Utf16EncodingSupport
+           && UserChecksumSupport == other.UserChecksumSupport
+           && AllUsersChecksumSupport == other.AllUsersChecksumSupport
+           && UserScheduleSupport == other.UserScheduleSupport
+           && ZWaveEquality.BytesEqual(SupportedUserTypesBitMask, other.SupportedUserTypesBitMask);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(NumberOfSupportedUserUniqueIdentifiers);
+        ZWaveEquality.AddBytes(ref hash, SupportedCredentialRulesBitMask);
+        hash.Add(MaxLengthOfUserName);
+        hash.Add(AsciiEncodingSupport);
+        hash.Add(ExtendedAsciiEncodingSupport);
+        hash.Add(Utf16EncodingSupport);
+        hash.Add(UserChecksumSupport);
+        hash.Add(AllUsersChecksumSupport);
+        hash.Add(UserScheduleSupport);
+        ZWaveEquality.AddBytes(ref hash, SupportedUserTypesBitMask);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -1077,6 +1110,43 @@ public sealed partial record UserCredentialCredentialCapabilitiesReport : IZWave
         {
             entry.Encode(buffer);
         }
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(UserCredentialCredentialCapabilitiesReport? other)
+        => other is not null
+           && AdminCodeDeactivationSupport == other.AdminCodeDeactivationSupport
+           && AdminCodeSupport == other.AdminCodeSupport
+           && CredentialChecksumSupport == other.CredentialChecksumSupport
+           && ZWaveEquality.ArraysEqual(Vg1CredentialTypes, other.Vg1CredentialTypes)
+           && ZWaveEquality.ArraysEqual(Vg2Properties2PerCredentialTypes, other.Vg2Properties2PerCredentialTypes)
+           && ZWaveEquality.ArraysEqual(Vg3NumberOfSupportedCredentialSlotsPerCredentialTypes, other.Vg3NumberOfSupportedCredentialSlotsPerCredentialTypes)
+           && ZWaveEquality.ArraysEqual(Vg4MinLengthOfCredentialDataPerCredentialTypes, other.Vg4MinLengthOfCredentialDataPerCredentialTypes)
+           && ZWaveEquality.ArraysEqual(Vg5MaxLengthOfCredentialDataPerCredentialTypes, other.Vg5MaxLengthOfCredentialDataPerCredentialTypes)
+           && ZWaveEquality.ArraysEqual(Vg6ClRecommendedTimeoutPerCredentialTypes, other.Vg6ClRecommendedTimeoutPerCredentialTypes)
+           && ZWaveEquality.ArraysEqual(Vg7ClNumberOfStepsPerCredentialTypes, other.Vg7ClNumberOfStepsPerCredentialTypes)
+           && ZWaveEquality.ArraysEqual(Vg8MaximumCredentialHashLengthPerCredentialTypes, other.Vg8MaximumCredentialHashLengthPerCredentialTypes)
+           && ZWaveEquality.ArraysEqual(Vg9NumberOfCredentialSlotsPerUsers, other.Vg9NumberOfCredentialSlotsPerUsers);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(AdminCodeDeactivationSupport);
+        hash.Add(AdminCodeSupport);
+        hash.Add(CredentialChecksumSupport);
+        ZWaveEquality.AddArray(ref hash, Vg1CredentialTypes);
+        ZWaveEquality.AddArray(ref hash, Vg2Properties2PerCredentialTypes);
+        ZWaveEquality.AddArray(ref hash, Vg3NumberOfSupportedCredentialSlotsPerCredentialTypes);
+        ZWaveEquality.AddArray(ref hash, Vg4MinLengthOfCredentialDataPerCredentialTypes);
+        ZWaveEquality.AddArray(ref hash, Vg5MaxLengthOfCredentialDataPerCredentialTypes);
+        ZWaveEquality.AddArray(ref hash, Vg6ClRecommendedTimeoutPerCredentialTypes);
+        ZWaveEquality.AddArray(ref hash, Vg7ClNumberOfStepsPerCredentialTypes);
+        ZWaveEquality.AddArray(ref hash, Vg8MaximumCredentialHashLengthPerCredentialTypes);
+        ZWaveEquality.AddArray(ref hash, Vg9NumberOfCredentialSlotsPerUsers);
+        return hash.ToHashCode();
     }
 }
 
@@ -1594,6 +1664,35 @@ public sealed partial record UserCredentialUserSet : IZWaveCommand<UserCredentia
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(UserName.Length, 0xFF, 0, "User Name Length"));
         ZWaveEncoding.WriteBytes(buffer, UserName.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(UserCredentialUserSet? other)
+        => other is not null
+           && OperationType == other.OperationType
+           && UserUniqueIdentifier == other.UserUniqueIdentifier
+           && UserType == other.UserType
+           && UserActiveState == other.UserActiveState
+           && CredentialRule == other.CredentialRule
+           && ExpiringTimeoutMinutes == other.ExpiringTimeoutMinutes
+           && UserNameEncoding == other.UserNameEncoding
+           && ZWaveEquality.BytesEqual(UserName, other.UserName);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(OperationType);
+        hash.Add(UserUniqueIdentifier);
+        hash.Add(UserType);
+        hash.Add(UserActiveState);
+        hash.Add(CredentialRule);
+        hash.Add(ExpiringTimeoutMinutes);
+        hash.Add(UserNameEncoding);
+        ZWaveEquality.AddBytes(ref hash, UserName);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -1764,6 +1863,41 @@ public sealed partial record UserCredentialUserReport : IZWaveCommand<UserCreden
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(UserName.Length, 0xFF, 0, "User Name Length"));
         ZWaveEncoding.WriteBytes(buffer, UserName.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(UserCredentialUserReport? other)
+        => other is not null
+           && UserReportType == other.UserReportType
+           && NextUserUniqueIdentifier == other.NextUserUniqueIdentifier
+           && UserModifierType == other.UserModifierType
+           && UserModifierNodeId == other.UserModifierNodeId
+           && UserUniqueIdentifier == other.UserUniqueIdentifier
+           && UserType == other.UserType
+           && UserActiveState == other.UserActiveState
+           && CredentialRule == other.CredentialRule
+           && ExpiringTimeoutMinutes == other.ExpiringTimeoutMinutes
+           && UserNameEncoding == other.UserNameEncoding
+           && ZWaveEquality.BytesEqual(UserName, other.UserName);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(UserReportType);
+        hash.Add(NextUserUniqueIdentifier);
+        hash.Add(UserModifierType);
+        hash.Add(UserModifierNodeId);
+        hash.Add(UserUniqueIdentifier);
+        hash.Add(UserType);
+        hash.Add(UserActiveState);
+        hash.Add(CredentialRule);
+        hash.Add(ExpiringTimeoutMinutes);
+        hash.Add(UserNameEncoding);
+        ZWaveEquality.AddBytes(ref hash, UserName);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -1841,6 +1975,29 @@ public sealed partial record UserCredentialCredentialSet : IZWaveCommand<UserCre
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field((int)OperationType, 0x03, 0, nameof(OperationType)));
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(CredentialData.Length, 0xFF, 0, "Credential Length"));
         ZWaveEncoding.WriteBytes(buffer, CredentialData.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(UserCredentialCredentialSet? other)
+        => other is not null
+           && UserUniqueIdentifier == other.UserUniqueIdentifier
+           && CredentialType == other.CredentialType
+           && CredentialSlot == other.CredentialSlot
+           && OperationType == other.OperationType
+           && ZWaveEquality.BytesEqual(CredentialData, other.CredentialData);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(UserUniqueIdentifier);
+        hash.Add(CredentialType);
+        hash.Add(CredentialSlot);
+        hash.Add(OperationType);
+        ZWaveEquality.AddBytes(ref hash, CredentialData);
+        return hash.ToHashCode();
     }
 }
 
@@ -2019,6 +2176,39 @@ public sealed partial record UserCredentialCredentialReport : IZWaveCommand<User
         ZWaveEncoding.WriteUInt16(buffer, CredentialModifierNodeId);
         ZWaveEncoding.WriteByte(buffer, (byte)NextCredentialType);
         ZWaveEncoding.WriteUInt16(buffer, NextCredentialSlot);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(UserCredentialCredentialReport? other)
+        => other is not null
+           && CredentialReportType == other.CredentialReportType
+           && UserUniqueIdentifier == other.UserUniqueIdentifier
+           && CredentialType == other.CredentialType
+           && CredentialSlot == other.CredentialSlot
+           && Crb == other.Crb
+           && ZWaveEquality.BytesEqual(CredentialData, other.CredentialData)
+           && CredentialModifierType == other.CredentialModifierType
+           && CredentialModifierNodeId == other.CredentialModifierNodeId
+           && NextCredentialType == other.NextCredentialType
+           && NextCredentialSlot == other.NextCredentialSlot;
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(CredentialReportType);
+        hash.Add(UserUniqueIdentifier);
+        hash.Add(CredentialType);
+        hash.Add(CredentialSlot);
+        hash.Add(Crb);
+        ZWaveEquality.AddBytes(ref hash, CredentialData);
+        hash.Add(CredentialModifierType);
+        hash.Add(CredentialModifierNodeId);
+        hash.Add(NextCredentialType);
+        hash.Add(NextCredentialSlot);
+        return hash.ToHashCode();
     }
 }
 
@@ -2646,6 +2836,21 @@ public sealed partial record UserCredentialAdminPinCodeSet : IZWaveCommand<UserC
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(AdminCode.Length, 0x0F, 0, "Admin PIN Code Length"));
         ZWaveEncoding.WriteBytes(buffer, AdminCode.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(UserCredentialAdminPinCodeSet? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(AdminCode, other.AdminCode);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, AdminCode);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -2729,6 +2934,23 @@ public sealed partial record UserCredentialAdminPinCodeReport : IZWaveCommand<Us
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(UserCredentialAdminPinCodeReport));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(AdminCode.Length, 0x0F, 0, "Admin PIN Code Length") | ZWaveEncoding.Field(AdminPinCodeOperationResult, 0xF0, 4, nameof(AdminPinCodeOperationResult))));
         ZWaveEncoding.WriteBytes(buffer, AdminCode.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(UserCredentialAdminPinCodeReport? other)
+        => other is not null
+           && AdminPinCodeOperationResult == other.AdminPinCodeOperationResult
+           && ZWaveEquality.BytesEqual(AdminCode, other.AdminCode);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(AdminPinCodeOperationResult);
+        ZWaveEquality.AddBytes(ref hash, AdminCode);
+        return hash.ToHashCode();
     }
 }
 
@@ -2843,6 +3065,27 @@ public sealed partial record UserCredentialKeyLockerCapabilitiesReport : IZWaveC
         {
             entry.Encode(buffer);
         }
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(UserCredentialKeyLockerCapabilitiesReport? other)
+        => other is not null
+           && ZWaveEquality.ArraysEqual(Vg1SupportedEntryTypes, other.Vg1SupportedEntryTypes)
+           && ZWaveEquality.ArraysEqual(Vg2NumberOfEntrySlotsPerEntryTypes, other.Vg2NumberOfEntrySlotsPerEntryTypes)
+           && ZWaveEquality.ArraysEqual(Vg3MinLengthOfEntryDataPerEntryTypes, other.Vg3MinLengthOfEntryDataPerEntryTypes)
+           && ZWaveEquality.ArraysEqual(Vg4MaxLengthOfEntryDataPerEntryTypes, other.Vg4MaxLengthOfEntryDataPerEntryTypes);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddArray(ref hash, Vg1SupportedEntryTypes);
+        ZWaveEquality.AddArray(ref hash, Vg2NumberOfEntrySlotsPerEntryTypes);
+        ZWaveEquality.AddArray(ref hash, Vg3MinLengthOfEntryDataPerEntryTypes);
+        ZWaveEquality.AddArray(ref hash, Vg4MaxLengthOfEntryDataPerEntryTypes);
+        return hash.ToHashCode();
     }
 }
 
@@ -3067,6 +3310,21 @@ public sealed partial record UserCredentialKeyLockerEntrySet : IZWaveCommand<Use
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(UserCredentialKeyLockerEntrySet));
         ZWaveEncoding.WriteBytes(buffer, Payload.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(UserCredentialKeyLockerEntrySet? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(Payload, other.Payload);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, Payload);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -3158,6 +3416,21 @@ public sealed partial record UserCredentialKeyLockerEntryReport : IZWaveCommand<
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(UserCredentialKeyLockerEntryReport));
         ZWaveEncoding.WriteBytes(buffer, Payload.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(UserCredentialKeyLockerEntryReport? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(Payload, other.Payload);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, Payload);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -3238,6 +3511,21 @@ public sealed partial record UserCredentialConfigurationCapabilitiesReport : IZW
         {
             entry.Encode(buffer);
         }
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(UserCredentialConfigurationCapabilitiesReport? other)
+        => other is not null
+           && ZWaveEquality.ArraysEqual(Vg1SupportedConfigurations, other.Vg1SupportedConfigurations);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddArray(ref hash, Vg1SupportedConfigurations);
+        return hash.ToHashCode();
     }
 }
 
@@ -3339,6 +3627,23 @@ public sealed partial record UserCredentialConfigurationSet : IZWaveCommand<User
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(ConfigurationParameterData.Length, 0xFF, 0, "Configuration Parameter Length"));
         ZWaveEncoding.WriteBytes(buffer, ConfigurationParameterData.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(UserCredentialConfigurationSet? other)
+        => other is not null
+           && ConfigurationParameter == other.ConfigurationParameter
+           && ZWaveEquality.BytesEqual(ConfigurationParameterData, other.ConfigurationParameterData);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(ConfigurationParameter);
+        ZWaveEquality.AddBytes(ref hash, ConfigurationParameterData);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -3387,6 +3692,21 @@ public sealed partial record UserCredentialConfigurationGet : IZWaveCommand<User
         {
             entry.Encode(buffer);
         }
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(UserCredentialConfigurationGet? other)
+        => other is not null
+           && ZWaveEquality.ArraysEqual(Vg1ConfigurationParameters, other.Vg1ConfigurationParameters);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddArray(ref hash, Vg1ConfigurationParameters);
+        return hash.ToHashCode();
     }
 }
 
@@ -3483,6 +3803,21 @@ public sealed partial record UserCredentialConfigurationReport : IZWaveCommand<U
             entry.Encode(buffer);
         }
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(UserCredentialConfigurationReport? other)
+        => other is not null
+           && ZWaveEquality.ArraysEqual(Vg1ConfigurationParameters, other.Vg1ConfigurationParameters);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddArray(ref hash, Vg1ConfigurationParameters);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -3538,5 +3873,22 @@ public sealed partial record UserCredentialConfigurationReportVg1ConfigurationPa
         ZWaveEncoding.WriteByte(buffer, (byte)ConfigurationParameter);
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(ConfigurationParameterData.Length, 0xFF, 0, "Configuration Parameter Length"));
         ZWaveEncoding.WriteBytes(buffer, ConfigurationParameterData.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(UserCredentialConfigurationReportVg1ConfigurationParameters? other)
+        => other is not null
+           && ConfigurationParameter == other.ConfigurationParameter
+           && ZWaveEquality.BytesEqual(ConfigurationParameterData, other.ConfigurationParameterData);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(ConfigurationParameter);
+        ZWaveEquality.AddBytes(ref hash, ConfigurationParameterData);
+        return hash.ToHashCode();
     }
 }

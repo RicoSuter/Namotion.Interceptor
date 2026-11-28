@@ -109,6 +109,21 @@ public sealed partial record NetworkManagementProxyNodeListReport : IZWaveComman
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(NetworkManagementProxyNodeListReport));
         ZWaveEncoding.WriteBytes(buffer, Payload.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(NetworkManagementProxyNodeListReport? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(Payload, other.Payload);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, Payload);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -306,6 +321,43 @@ public sealed partial record NetworkManagementProxyNodeInfoCachedReport : IZWave
         ZWaveEncoding.WriteByte(buffer, GenericDeviceClass);
         ZWaveEncoding.WriteByte(buffer, SpecificDeviceClass);
         ZWaveEncoding.WriteBytes(buffer, CommandClassList.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(NetworkManagementProxyNodeInfoCachedReport? other)
+        => other is not null
+           && SeqNo == other.SeqNo
+           && Age == other.Age
+           && Status == other.Status
+           && ZWaveProtocolSpecificPart1 == other.ZWaveProtocolSpecificPart1
+           && Listening == other.Listening
+           && ZWaveProtocolSpecificPart2 == other.ZWaveProtocolSpecificPart2
+           && Opt == other.Opt
+           && GrantedKeys == other.GrantedKeys
+           && BasicDeviceClass == other.BasicDeviceClass
+           && GenericDeviceClass == other.GenericDeviceClass
+           && SpecificDeviceClass == other.SpecificDeviceClass
+           && ZWaveEquality.BytesEqual(CommandClassList, other.CommandClassList);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(SeqNo);
+        hash.Add(Age);
+        hash.Add(Status);
+        hash.Add(ZWaveProtocolSpecificPart1);
+        hash.Add(Listening);
+        hash.Add(ZWaveProtocolSpecificPart2);
+        hash.Add(Opt);
+        hash.Add(GrantedKeys);
+        hash.Add(BasicDeviceClass);
+        hash.Add(GenericDeviceClass);
+        hash.Add(SpecificDeviceClass);
+        ZWaveEquality.AddBytes(ref hash, CommandClassList);
+        return hash.ToHashCode();
     }
 }
 
@@ -623,6 +675,33 @@ public sealed partial record NetworkManagementProxyNmMultiChannelCapabilityRepor
         if (ExtendedNodeId is null) return;
         ZWaveEncoding.WriteUInt16(buffer, ExtendedNodeId.GetValueOrDefault());
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(NetworkManagementProxyNmMultiChannelCapabilityReport? other)
+        => other is not null
+           && SeqNo == other.SeqNo
+           && NodeId == other.NodeId
+           && EndPoint == other.EndPoint
+           && GenericDeviceClass == other.GenericDeviceClass
+           && SpecificDeviceClass == other.SpecificDeviceClass
+           && ZWaveEquality.BytesEqual(CommandClassList, other.CommandClassList)
+           && ExtendedNodeId == other.ExtendedNodeId;
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(SeqNo);
+        hash.Add(NodeId);
+        hash.Add(EndPoint);
+        hash.Add(GenericDeviceClass);
+        hash.Add(SpecificDeviceClass);
+        ZWaveEquality.AddBytes(ref hash, CommandClassList);
+        hash.Add(ExtendedNodeId);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -780,6 +859,29 @@ public sealed partial record NetworkManagementProxyNmMultiChannelAggregatedMembe
         if (ExtendedNodeId is null) return;
         ZWaveEncoding.WriteUInt16(buffer, ExtendedNodeId.GetValueOrDefault());
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(NetworkManagementProxyNmMultiChannelAggregatedMembersReport? other)
+        => other is not null
+           && SeqNo == other.SeqNo
+           && NodeId == other.NodeId
+           && AggregatedEndPoint == other.AggregatedEndPoint
+           && ZWaveEquality.ArraysEqual(Entries, other.Entries)
+           && ExtendedNodeId == other.ExtendedNodeId;
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(SeqNo);
+        hash.Add(NodeId);
+        hash.Add(AggregatedEndPoint);
+        ZWaveEquality.AddArray(ref hash, Entries);
+        hash.Add(ExtendedNodeId);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -908,5 +1010,20 @@ public sealed partial record NetworkManagementProxyFailedNodeListReport : IZWave
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(NetworkManagementProxyFailedNodeListReport));
         ZWaveEncoding.WriteBytes(buffer, Payload.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(NetworkManagementProxyFailedNodeListReport? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(Payload, other.Payload);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, Payload);
+        return hash.ToHashCode();
     }
 }

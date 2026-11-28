@@ -211,6 +211,27 @@ public sealed partial record EntryControlNotification : IZWaveCommand<EntryContr
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(EventData.Length, 0xFF, 0, "Event Data Length"));
         ZWaveEncoding.WriteBytes(buffer, EventData.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(EntryControlNotification? other)
+        => other is not null
+           && SequenceNumber == other.SequenceNumber
+           && DataType == other.DataType
+           && EventType == other.EventType
+           && ZWaveEquality.BytesEqual(EventData, other.EventData);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(SequenceNumber);
+        hash.Add(DataType);
+        hash.Add(EventType);
+        ZWaveEquality.AddBytes(ref hash, EventData);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -288,6 +309,21 @@ public sealed partial record EntryControlKeySupportedReport : IZWaveCommand<Entr
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(EntryControlKeySupportedReport));
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(KeySupportedBitMask.Length, 0xFF, 0, "Key Supported Bit Mask Length"));
         ZWaveEncoding.WriteBytes(buffer, KeySupportedBitMask.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(EntryControlKeySupportedReport? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(KeySupportedBitMask, other.KeySupportedBitMask);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, KeySupportedBitMask);
+        return hash.ToHashCode();
     }
 }
 
@@ -408,6 +444,31 @@ public sealed partial record EntryControlEventSupportedReport : IZWaveCommand<En
         ZWaveEncoding.WriteByte(buffer, KeyCachedSizeSupportedMaximum);
         ZWaveEncoding.WriteByte(buffer, KeyCachedTimeoutSupportedMinimum);
         ZWaveEncoding.WriteByte(buffer, KeyCachedTimeoutSupportedMaximum);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(EntryControlEventSupportedReport? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(DataTypeSupportedBitMask, other.DataTypeSupportedBitMask)
+           && ZWaveEquality.BytesEqual(EventTypeSupportedBitMask, other.EventTypeSupportedBitMask)
+           && KeyCachedSizeSupportedMinimum == other.KeyCachedSizeSupportedMinimum
+           && KeyCachedSizeSupportedMaximum == other.KeyCachedSizeSupportedMaximum
+           && KeyCachedTimeoutSupportedMinimum == other.KeyCachedTimeoutSupportedMinimum
+           && KeyCachedTimeoutSupportedMaximum == other.KeyCachedTimeoutSupportedMaximum;
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, DataTypeSupportedBitMask);
+        ZWaveEquality.AddBytes(ref hash, EventTypeSupportedBitMask);
+        hash.Add(KeyCachedSizeSupportedMinimum);
+        hash.Add(KeyCachedSizeSupportedMaximum);
+        hash.Add(KeyCachedTimeoutSupportedMinimum);
+        hash.Add(KeyCachedTimeoutSupportedMaximum);
+        return hash.ToHashCode();
     }
 }
 

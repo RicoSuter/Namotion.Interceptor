@@ -69,4 +69,23 @@ public sealed partial record SilenceAlarmSensorAlarmSet : IZWaveCommand<SilenceA
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(BitMask.Length, 0xFF, 0, "Number of Bit Masks"));
         ZWaveEncoding.WriteBytes(buffer, BitMask.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(SilenceAlarmSensorAlarmSet? other)
+        => other is not null
+           && Mode == other.Mode
+           && Seconds == other.Seconds
+           && ZWaveEquality.BytesEqual(BitMask, other.BitMask);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Mode);
+        hash.Add(Seconds);
+        ZWaveEquality.AddBytes(ref hash, BitMask);
+        return hash.ToHashCode();
+    }
 }

@@ -152,6 +152,27 @@ public sealed partial record ActiveScheduleCapabilitiesReport : IZWaveCommand<Ac
             entry.Encode(buffer);
         }
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ActiveScheduleCapabilitiesReport? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(SupportedTargetCc, other.SupportedTargetCc)
+           && ZWaveEquality.ArraysEqual(Vg1NumberOfSupportedTargets, other.Vg1NumberOfSupportedTargets)
+           && ZWaveEquality.ArraysEqual(Vg2NumberOfSupportedYearDaySchedulesPerTargets, other.Vg2NumberOfSupportedYearDaySchedulesPerTargets)
+           && ZWaveEquality.ArraysEqual(Vg3NumberOfSupportedDailyRepeatingSchedulesPerTargets, other.Vg3NumberOfSupportedDailyRepeatingSchedulesPerTargets);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, SupportedTargetCc);
+        ZWaveEquality.AddArray(ref hash, Vg1NumberOfSupportedTargets);
+        ZWaveEquality.AddArray(ref hash, Vg2NumberOfSupportedYearDaySchedulesPerTargets);
+        ZWaveEquality.AddArray(ref hash, Vg3NumberOfSupportedDailyRepeatingSchedulesPerTargets);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -626,6 +647,49 @@ public sealed partial record ActiveScheduleYearDayScheduleSet : IZWaveCommand<Ac
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(Metadata.Length, 0x07, 0, "Metadata Length"));
         ZWaveEncoding.WriteBytes(buffer, Metadata.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ActiveScheduleYearDayScheduleSet? other)
+        => other is not null
+           && SetAction == other.SetAction
+           && TargetCc == other.TargetCc
+           && TargetId == other.TargetId
+           && ScheduleSlotId == other.ScheduleSlotId
+           && StartYear == other.StartYear
+           && StartMonth == other.StartMonth
+           && StartDay == other.StartDay
+           && StartHour == other.StartHour
+           && StartMinute == other.StartMinute
+           && StopYear == other.StopYear
+           && StopMonth == other.StopMonth
+           && StopDay == other.StopDay
+           && StopHour == other.StopHour
+           && StopMinute == other.StopMinute
+           && ZWaveEquality.BytesEqual(Metadata, other.Metadata);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(SetAction);
+        hash.Add(TargetCc);
+        hash.Add(TargetId);
+        hash.Add(ScheduleSlotId);
+        hash.Add(StartYear);
+        hash.Add(StartMonth);
+        hash.Add(StartDay);
+        hash.Add(StartHour);
+        hash.Add(StartMinute);
+        hash.Add(StopYear);
+        hash.Add(StopMonth);
+        hash.Add(StopDay);
+        hash.Add(StopHour);
+        hash.Add(StopMinute);
+        ZWaveEquality.AddBytes(ref hash, Metadata);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -852,6 +916,51 @@ public sealed partial record ActiveScheduleYearDayScheduleReport : IZWaveCommand
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(Metadata.Length, 0x07, 0, "Metadata Length"));
         ZWaveEncoding.WriteBytes(buffer, Metadata.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ActiveScheduleYearDayScheduleReport? other)
+        => other is not null
+           && ReportCode == other.ReportCode
+           && TargetCc == other.TargetCc
+           && TargetId == other.TargetId
+           && ScheduleSlotId == other.ScheduleSlotId
+           && NextScheduleSlotId == other.NextScheduleSlotId
+           && StartYear == other.StartYear
+           && StartMonth == other.StartMonth
+           && StartDay == other.StartDay
+           && StartHour == other.StartHour
+           && StartMinute == other.StartMinute
+           && StopYear == other.StopYear
+           && StopMonth == other.StopMonth
+           && StopDay == other.StopDay
+           && StopHour == other.StopHour
+           && StopMinute == other.StopMinute
+           && ZWaveEquality.BytesEqual(Metadata, other.Metadata);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(ReportCode);
+        hash.Add(TargetCc);
+        hash.Add(TargetId);
+        hash.Add(ScheduleSlotId);
+        hash.Add(NextScheduleSlotId);
+        hash.Add(StartYear);
+        hash.Add(StartMonth);
+        hash.Add(StartDay);
+        hash.Add(StartHour);
+        hash.Add(StartMinute);
+        hash.Add(StopYear);
+        hash.Add(StopMonth);
+        hash.Add(StopDay);
+        hash.Add(StopHour);
+        hash.Add(StopMinute);
+        ZWaveEquality.AddBytes(ref hash, Metadata);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -969,6 +1078,39 @@ public sealed partial record ActiveScheduleDailyRepeatingScheduleSet : IZWaveCom
         ZWaveEncoding.WriteByte(buffer, DurationMinute);
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(Metadata.Length, 0x07, 0, "Metadata Length"));
         ZWaveEncoding.WriteBytes(buffer, Metadata.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ActiveScheduleDailyRepeatingScheduleSet? other)
+        => other is not null
+           && SetAction == other.SetAction
+           && TargetCc == other.TargetCc
+           && TargetId == other.TargetId
+           && ScheduleSlotId == other.ScheduleSlotId
+           && ZWaveEquality.BytesEqual(WeekDayBitmask, other.WeekDayBitmask)
+           && StartHour == other.StartHour
+           && StartMinute == other.StartMinute
+           && DurationHour == other.DurationHour
+           && DurationMinute == other.DurationMinute
+           && ZWaveEquality.BytesEqual(Metadata, other.Metadata);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(SetAction);
+        hash.Add(TargetCc);
+        hash.Add(TargetId);
+        hash.Add(ScheduleSlotId);
+        ZWaveEquality.AddBytes(ref hash, WeekDayBitmask);
+        hash.Add(StartHour);
+        hash.Add(StartMinute);
+        hash.Add(DurationHour);
+        hash.Add(DurationMinute);
+        ZWaveEquality.AddBytes(ref hash, Metadata);
+        return hash.ToHashCode();
     }
 }
 
@@ -1155,5 +1297,40 @@ public sealed partial record ActiveScheduleDailyRepeatingScheduleReport : IZWave
         ZWaveEncoding.WriteByte(buffer, DurationMinute);
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(Metadata.Length, 0x07, 0, "Metadata Length"));
         ZWaveEncoding.WriteBytes(buffer, Metadata.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ActiveScheduleDailyRepeatingScheduleReport? other)
+        => other is not null
+           && ReportCode == other.ReportCode
+           && TargetCc == other.TargetCc
+           && TargetId == other.TargetId
+           && ScheduleSlotId == other.ScheduleSlotId
+           && NextScheduleSlotId == other.NextScheduleSlotId
+           && ZWaveEquality.BytesEqual(WeekDayBitmask, other.WeekDayBitmask)
+           && StartHour == other.StartHour
+           && StartMinute == other.StartMinute
+           && DurationHour == other.DurationHour
+           && DurationMinute == other.DurationMinute
+           && ZWaveEquality.BytesEqual(Metadata, other.Metadata);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(ReportCode);
+        hash.Add(TargetCc);
+        hash.Add(TargetId);
+        hash.Add(ScheduleSlotId);
+        hash.Add(NextScheduleSlotId);
+        ZWaveEquality.AddBytes(ref hash, WeekDayBitmask);
+        hash.Add(StartHour);
+        hash.Add(StartMinute);
+        hash.Add(DurationHour);
+        hash.Add(DurationMinute);
+        ZWaveEquality.AddBytes(ref hash, Metadata);
+        return hash.ToHashCode();
     }
 }

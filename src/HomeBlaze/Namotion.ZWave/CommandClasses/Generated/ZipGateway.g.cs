@@ -212,6 +212,27 @@ public sealed partial record ZipGatewayGatewayPeerSet : IZWaveCommand<ZipGateway
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(PeerName.Length, 0x3F, 0, "Peer Name Length"));
         ZWaveEncoding.WriteBytes(buffer, PeerName.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ZipGatewayGatewayPeerSet? other)
+        => other is not null
+           && PeerProfile == other.PeerProfile
+           && ZWaveEquality.BytesEqual(IPv6Address, other.IPv6Address)
+           && Port == other.Port
+           && ZWaveEquality.BytesEqual(PeerName, other.PeerName);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(PeerProfile);
+        ZWaveEquality.AddBytes(ref hash, IPv6Address);
+        hash.Add(Port);
+        ZWaveEquality.AddBytes(ref hash, PeerName);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -334,6 +355,29 @@ public sealed partial record ZipGatewayGatewayPeerReport : IZWaveCommand<ZipGate
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(PeerName.Length, 0x3F, 0, "Peer Name Length"));
         ZWaveEncoding.WriteBytes(buffer, PeerName.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ZipGatewayGatewayPeerReport? other)
+        => other is not null
+           && PeerProfile == other.PeerProfile
+           && PeerCount == other.PeerCount
+           && ZWaveEquality.BytesEqual(IPv6Address, other.IPv6Address)
+           && Port == other.Port
+           && ZWaveEquality.BytesEqual(PeerName, other.PeerName);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(PeerProfile);
+        hash.Add(PeerCount);
+        ZWaveEquality.AddBytes(ref hash, IPv6Address);
+        hash.Add(Port);
+        ZWaveEquality.AddBytes(ref hash, PeerName);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -436,6 +480,23 @@ public sealed partial record ZipGatewayUnsolicitedDestinationSet : IZWaveCommand
         ZWaveEncoding.WriteFixed(buffer, UnsolicitedIPv6Destination.Span, 16, nameof(UnsolicitedIPv6Destination));
         ZWaveEncoding.WriteUInt16(buffer, UnsolicitedDestinationPort);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ZipGatewayUnsolicitedDestinationSet? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(UnsolicitedIPv6Destination, other.UnsolicitedIPv6Destination)
+           && UnsolicitedDestinationPort == other.UnsolicitedDestinationPort;
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, UnsolicitedIPv6Destination);
+        hash.Add(UnsolicitedDestinationPort);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -520,6 +581,23 @@ public sealed partial record ZipGatewayUnsolicitedDestinationReport : IZWaveComm
         ZWaveEncoding.WriteFixed(buffer, UnsolicitedIPv6Destination.Span, 16, nameof(UnsolicitedIPv6Destination));
         ZWaveEncoding.WriteUInt16(buffer, UnsolicitedDestinationPort);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ZipGatewayUnsolicitedDestinationReport? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(UnsolicitedIPv6Destination, other.UnsolicitedIPv6Destination)
+           && UnsolicitedDestinationPort == other.UnsolicitedDestinationPort;
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, UnsolicitedIPv6Destination);
+        hash.Add(UnsolicitedDestinationPort);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -558,6 +636,21 @@ public sealed partial record ZipGatewayCommandApplicationNodeInfoSet : IZWaveCom
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ZipGatewayCommandApplicationNodeInfoSet));
         ZWaveEncoding.WriteBytes(buffer, Payload.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ZipGatewayCommandApplicationNodeInfoSet? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(Payload, other.Payload);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, Payload);
+        return hash.ToHashCode();
     }
 }
 
@@ -629,5 +722,20 @@ public sealed partial record ZipGatewayCommandApplicationNodeInfoReport : IZWave
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ZipGatewayCommandApplicationNodeInfoReport));
         ZWaveEncoding.WriteBytes(buffer, Payload.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(ZipGatewayCommandApplicationNodeInfoReport? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(Payload, other.Payload);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, Payload);
+        return hash.ToHashCode();
     }
 }

@@ -501,4 +501,21 @@ public sealed partial record HrvControlModeSupportedReport : IZWaveCommand<HrvCo
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field((int)ManualControlSupported, 0x0F, 0, nameof(ManualControlSupported)));
         ZWaveEncoding.WriteBytes(buffer, BitMask.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(HrvControlModeSupportedReport? other)
+        => other is not null
+           && ManualControlSupported == other.ManualControlSupported
+           && ZWaveEquality.BytesEqual(BitMask, other.BitMask);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(ManualControlSupported);
+        ZWaveEquality.AddBytes(ref hash, BitMask);
+        return hash.ToHashCode();
+    }
 }

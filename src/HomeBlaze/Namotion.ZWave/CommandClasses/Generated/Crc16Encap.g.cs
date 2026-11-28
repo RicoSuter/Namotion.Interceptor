@@ -75,4 +75,25 @@ public sealed partial record Crc16Encap : IZWaveCommand<Crc16Encap>
         ZWaveEncoding.WriteBytes(buffer, Data.Span);
         ZWaveEncoding.WriteUInt16(buffer, Checksum);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(Crc16Encap? other)
+        => other is not null
+           && EncapsulatedCommandClass == other.EncapsulatedCommandClass
+           && EncapsulatedCommand == other.EncapsulatedCommand
+           && ZWaveEquality.BytesEqual(Data, other.Data)
+           && Checksum == other.Checksum;
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(EncapsulatedCommandClass);
+        hash.Add(EncapsulatedCommand);
+        ZWaveEquality.AddBytes(ref hash, Data);
+        hash.Add(Checksum);
+        return hash.ToHashCode();
+    }
 }

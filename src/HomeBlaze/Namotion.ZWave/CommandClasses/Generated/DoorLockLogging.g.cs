@@ -257,4 +257,41 @@ public sealed partial record DoorLockLoggingRecordReport : IZWaveCommand<DoorLoc
         ZWaveEncoding.WriteByte(buffer, UserCodeLength);
         ZWaveEncoding.WriteBytes(buffer, UserCode.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(DoorLockLoggingRecordReport? other)
+        => other is not null
+           && RecordNumber == other.RecordNumber
+           && Year == other.Year
+           && Month == other.Month
+           && Day == other.Day
+           && HourLocalTime == other.HourLocalTime
+           && RecordStatus == other.RecordStatus
+           && MinuteLocalTime == other.MinuteLocalTime
+           && SecondLocalTime == other.SecondLocalTime
+           && EventType == other.EventType
+           && UserIdentifier == other.UserIdentifier
+           && UserCodeLength == other.UserCodeLength
+           && ZWaveEquality.BytesEqual(UserCode, other.UserCode);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(RecordNumber);
+        hash.Add(Year);
+        hash.Add(Month);
+        hash.Add(Day);
+        hash.Add(HourLocalTime);
+        hash.Add(RecordStatus);
+        hash.Add(MinuteLocalTime);
+        hash.Add(SecondLocalTime);
+        hash.Add(EventType);
+        hash.Add(UserIdentifier);
+        hash.Add(UserCodeLength);
+        ZWaveEquality.AddBytes(ref hash, UserCode);
+        return hash.ToHashCode();
+    }
 }

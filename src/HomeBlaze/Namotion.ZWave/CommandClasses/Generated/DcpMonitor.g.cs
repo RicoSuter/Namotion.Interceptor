@@ -264,6 +264,65 @@ public sealed partial record DcpMonitorDcpListReport : IZWaveCommand<DcpMonitorD
         ZWaveEncoding.WriteByte(buffer, StopAssociationGroup);
         ZWaveEncoding.WriteByte(buffer, RandomizationInterval);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(DcpMonitorDcpListReport? other)
+        => other is not null
+           && Year == other.Year
+           && Month == other.Month
+           && Day == other.Day
+           && HourLocalTime == other.HourLocalTime
+           && MinuteLocalTime == other.MinuteLocalTime
+           && SecondLocalTime == other.SecondLocalTime
+           && DcpId == other.DcpId
+           && NumberOfDc == other.NumberOfDc
+           && ZWaveEquality.ArraysEqual(Entries, other.Entries)
+           && StartYear == other.StartYear
+           && StartMonth == other.StartMonth
+           && StartDay == other.StartDay
+           && StartHourLocalTime == other.StartHourLocalTime
+           && StartMinuteLocalTime == other.StartMinuteLocalTime
+           && StartSecondLocalTime == other.StartSecondLocalTime
+           && DurationHourTime == other.DurationHourTime
+           && DurationMinuteTime == other.DurationMinuteTime
+           && DurationSecondTime == other.DurationSecondTime
+           && EventPriority == other.EventPriority
+           && LoadShedding == other.LoadShedding
+           && StartAssociationGroup == other.StartAssociationGroup
+           && StopAssociationGroup == other.StopAssociationGroup
+           && RandomizationInterval == other.RandomizationInterval;
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Year);
+        hash.Add(Month);
+        hash.Add(Day);
+        hash.Add(HourLocalTime);
+        hash.Add(MinuteLocalTime);
+        hash.Add(SecondLocalTime);
+        hash.Add(DcpId);
+        hash.Add(NumberOfDc);
+        ZWaveEquality.AddArray(ref hash, Entries);
+        hash.Add(StartYear);
+        hash.Add(StartMonth);
+        hash.Add(StartDay);
+        hash.Add(StartHourLocalTime);
+        hash.Add(StartMinuteLocalTime);
+        hash.Add(StartSecondLocalTime);
+        hash.Add(DurationHourTime);
+        hash.Add(DurationMinuteTime);
+        hash.Add(DurationSecondTime);
+        hash.Add(EventPriority);
+        hash.Add(LoadShedding);
+        hash.Add(StartAssociationGroup);
+        hash.Add(StopAssociationGroup);
+        hash.Add(RandomizationInterval);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>

@@ -474,6 +474,23 @@ public sealed partial record IndicatorSet : IZWaveCommand<IndicatorSet>
             entry.Encode(buffer);
         }
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(IndicatorSet? other)
+        => other is not null
+           && Indicator0Value == other.Indicator0Value
+           && ZWaveEquality.ArraysEqual(Entries, other.Entries);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Indicator0Value);
+        ZWaveEquality.AddArray(ref hash, Entries);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -646,6 +663,23 @@ public sealed partial record IndicatorReport : IZWaveCommand<IndicatorReport>
             entry.Encode(buffer);
         }
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(IndicatorReport? other)
+        => other is not null
+           && Indicator0Value == other.Indicator0Value
+           && ZWaveEquality.ArraysEqual(Entries, other.Entries);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Indicator0Value);
+        ZWaveEquality.AddArray(ref hash, Entries);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -814,6 +848,25 @@ public sealed partial record IndicatorSupportedReport : IZWaveCommand<IndicatorS
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(PropertySupportedBitMask.Length, 0x1F, 0, "Property Supported Bit Mask Length"));
         ZWaveEncoding.WriteBytes(buffer, PropertySupportedBitMask.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(IndicatorSupportedReport? other)
+        => other is not null
+           && IndicatorId == other.IndicatorId
+           && NextIndicatorId == other.NextIndicatorId
+           && ZWaveEquality.BytesEqual(PropertySupportedBitMask, other.PropertySupportedBitMask);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(IndicatorId);
+        hash.Add(NextIndicatorId);
+        ZWaveEquality.AddBytes(ref hash, PropertySupportedBitMask);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -911,5 +964,22 @@ public sealed partial record IndicatorDescriptionReport : IZWaveCommand<Indicato
         ZWaveEncoding.WriteByte(buffer, IndicatorId);
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(Description.Length, 0xFF, 0, "Description Length"));
         ZWaveEncoding.WriteBytes(buffer, Description.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(IndicatorDescriptionReport? other)
+        => other is not null
+           && IndicatorId == other.IndicatorId
+           && ZWaveEquality.BytesEqual(Description, other.Description);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(IndicatorId);
+        ZWaveEquality.AddBytes(ref hash, Description);
+        return hash.ToHashCode();
     }
 }

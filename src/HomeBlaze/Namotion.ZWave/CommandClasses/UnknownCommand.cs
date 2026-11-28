@@ -17,6 +17,27 @@ public sealed record UnknownCommand(ZWaveCommandClassId CommandClass, byte Comma
     public void EncodePayload(IBufferWriter<byte> buffer, byte version) => ZWaveEncoding.WriteBytes(buffer, Payload.Span);
 
     /// <summary>
+    /// Gets whether the other command has the same command class, command, reason and payload bytes.
+    /// </summary>
+    public bool Equals(UnknownCommand? other)
+        => other is not null
+           && CommandClass == other.CommandClass
+           && Command == other.Command
+           && Reason == other.Reason
+           && ZWaveEquality.BytesEqual(Payload, other.Payload);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(CommandClass);
+        hash.Add(Command);
+        hash.Add(Reason);
+        ZWaveEquality.AddBytes(ref hash, Payload);
+        return hash.ToHashCode();
+    }
+
+    /// <summary>
     /// Creates an unknown command from a whole command (command class ID, command ID, payload); a frame shorter than
     /// two bytes is always <see cref="UnknownCommandReason.Malformed"/>.
     /// </summary>

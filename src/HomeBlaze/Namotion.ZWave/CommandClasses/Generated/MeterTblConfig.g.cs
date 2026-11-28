@@ -53,4 +53,19 @@ public sealed partial record MeterTblConfigMeterTblTablePointAdmNoSet : IZWaveCo
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(MeterPointAdmNumberCharacter.Length, 0x1F, 0, "Number of Characters"));
         ZWaveEncoding.WriteBytes(buffer, MeterPointAdmNumberCharacter.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(MeterTblConfigMeterTblTablePointAdmNoSet? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(MeterPointAdmNumberCharacter, other.MeterPointAdmNumberCharacter);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, MeterPointAdmNumberCharacter);
+        return hash.ToHashCode();
+    }
 }

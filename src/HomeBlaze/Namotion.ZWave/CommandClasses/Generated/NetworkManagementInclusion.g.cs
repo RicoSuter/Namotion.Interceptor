@@ -69,6 +69,25 @@ public sealed partial record NetworkManagementInclusionNodeAdd : IZWaveCommand<N
         ZWaveEncoding.WriteByte(buffer, Mode);
         ZWaveEncoding.WriteFixed(buffer, TxOptions.Span, 1, nameof(TxOptions));
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(NetworkManagementInclusionNodeAdd? other)
+        => other is not null
+           && SeqNo == other.SeqNo
+           && Mode == other.Mode
+           && ZWaveEquality.BytesEqual(TxOptions, other.TxOptions);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(SeqNo);
+        hash.Add(Mode);
+        ZWaveEquality.AddBytes(ref hash, TxOptions);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -236,6 +255,47 @@ public sealed partial record NetworkManagementInclusionNodeAddStatus : IZWaveCom
         if (Dsk is null) return;
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(ZWaveEncoding.SharedLength(nameof(NetworkManagementInclusionNodeAddStatus), "DSK Length", Dsk?.Length ?? -1), 0x1F, 0, "DSK Length"));
         ZWaveEncoding.WriteBytes(buffer, Dsk.GetValueOrDefault().Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(NetworkManagementInclusionNodeAddStatus? other)
+        => other is not null
+           && SeqNo == other.SeqNo
+           && Status == other.Status
+           && NewNodeId == other.NewNodeId
+           && ZWaveProtocolSpecificPart1 == other.ZWaveProtocolSpecificPart1
+           && Listening == other.Listening
+           && ZWaveProtocolSpecificPart2 == other.ZWaveProtocolSpecificPart2
+           && Opt == other.Opt
+           && BasicDeviceClass == other.BasicDeviceClass
+           && GenericDeviceClass == other.GenericDeviceClass
+           && SpecificDeviceClass == other.SpecificDeviceClass
+           && ZWaveEquality.BytesEqual(CommandClassList, other.CommandClassList)
+           && GrantedKeys == other.GrantedKeys
+           && KexFailType == other.KexFailType
+           && ZWaveEquality.BytesEqual(Dsk, other.Dsk);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(SeqNo);
+        hash.Add(Status);
+        hash.Add(NewNodeId);
+        hash.Add(ZWaveProtocolSpecificPart1);
+        hash.Add(Listening);
+        hash.Add(ZWaveProtocolSpecificPart2);
+        hash.Add(Opt);
+        hash.Add(BasicDeviceClass);
+        hash.Add(GenericDeviceClass);
+        hash.Add(SpecificDeviceClass);
+        ZWaveEquality.AddBytes(ref hash, CommandClassList);
+        hash.Add(GrantedKeys);
+        hash.Add(KexFailType);
+        ZWaveEquality.AddBytes(ref hash, Dsk);
+        return hash.ToHashCode();
     }
 }
 
@@ -566,6 +626,27 @@ public sealed partial record NetworkManagementInclusionFailedNodeReplace : IZWav
         ZWaveEncoding.WriteByte(buffer, NodeId);
         ZWaveEncoding.WriteFixed(buffer, TxOptions.Span, 1, nameof(TxOptions));
         ZWaveEncoding.WriteByte(buffer, Mode);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(NetworkManagementInclusionFailedNodeReplace? other)
+        => other is not null
+           && SeqNo == other.SeqNo
+           && NodeId == other.NodeId
+           && ZWaveEquality.BytesEqual(TxOptions, other.TxOptions)
+           && Mode == other.Mode;
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(SeqNo);
+        hash.Add(NodeId);
+        ZWaveEquality.AddBytes(ref hash, TxOptions);
+        hash.Add(Mode);
+        return hash.ToHashCode();
     }
 }
 
@@ -1159,6 +1240,25 @@ public sealed partial record NetworkManagementInclusionNodeAddDskReport : IZWave
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(InputDskLength, 0x0F, 0, nameof(InputDskLength)));
         ZWaveEncoding.WriteFixed(buffer, Dsk.Span, 16, nameof(Dsk));
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(NetworkManagementInclusionNodeAddDskReport? other)
+        => other is not null
+           && SeqNo == other.SeqNo
+           && InputDskLength == other.InputDskLength
+           && ZWaveEquality.BytesEqual(Dsk, other.Dsk);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(SeqNo);
+        hash.Add(InputDskLength);
+        ZWaveEquality.AddBytes(ref hash, Dsk);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -1219,6 +1319,25 @@ public sealed partial record NetworkManagementInclusionNodeAddDskSet : IZWaveCom
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(InputDsk.Length, 0x0F, 0, "Input DSK Length") | ZWaveEncoding.Flag(Accept, 0x80)));
         ZWaveEncoding.WriteBytes(buffer, InputDsk.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(NetworkManagementInclusionNodeAddDskSet? other)
+        => other is not null
+           && SeqNo == other.SeqNo
+           && Accept == other.Accept
+           && ZWaveEquality.BytesEqual(InputDsk, other.InputDsk);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(SeqNo);
+        hash.Add(Accept);
+        ZWaveEquality.AddBytes(ref hash, InputDsk);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -1272,6 +1391,23 @@ public sealed partial record NetworkManagementInclusionSmartStartJoinStartedRepo
         ZWaveEncoding.WriteByte(buffer, SeqNo);
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(Dsk.Length, 0x1F, 0, "DSK Length"));
         ZWaveEncoding.WriteBytes(buffer, Dsk.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(NetworkManagementInclusionSmartStartJoinStartedReport? other)
+        => other is not null
+           && SeqNo == other.SeqNo
+           && ZWaveEquality.BytesEqual(Dsk, other.Dsk);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(SeqNo);
+        ZWaveEquality.AddBytes(ref hash, Dsk);
+        return hash.ToHashCode();
     }
 }
 
@@ -1417,6 +1553,47 @@ public sealed partial record NetworkManagementInclusionExtendedNodeAddStatus : I
         ZWaveEncoding.WriteByte(buffer, GrantedKeys);
         ZWaveEncoding.WriteByte(buffer, KexFailType);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(NetworkManagementInclusionExtendedNodeAddStatus? other)
+        => other is not null
+           && SeqNo == other.SeqNo
+           && Status == other.Status
+           && AssignedNodeId == other.AssignedNodeId
+           && NodeInfoLength == other.NodeInfoLength
+           && ZWaveProtocolSpecificPart1 == other.ZWaveProtocolSpecificPart1
+           && Listening == other.Listening
+           && ZWaveProtocolSpecificPart2 == other.ZWaveProtocolSpecificPart2
+           && OptFunc == other.OptFunc
+           && BasicDeviceClass == other.BasicDeviceClass
+           && GenericDeviceClass == other.GenericDeviceClass
+           && SpecificDeviceClass == other.SpecificDeviceClass
+           && ZWaveEquality.BytesEqual(CommandClassList, other.CommandClassList)
+           && GrantedKeys == other.GrantedKeys
+           && KexFailType == other.KexFailType;
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(SeqNo);
+        hash.Add(Status);
+        hash.Add(AssignedNodeId);
+        hash.Add(NodeInfoLength);
+        hash.Add(ZWaveProtocolSpecificPart1);
+        hash.Add(Listening);
+        hash.Add(ZWaveProtocolSpecificPart2);
+        hash.Add(OptFunc);
+        hash.Add(BasicDeviceClass);
+        hash.Add(GenericDeviceClass);
+        hash.Add(SpecificDeviceClass);
+        ZWaveEquality.AddBytes(ref hash, CommandClassList);
+        hash.Add(GrantedKeys);
+        hash.Add(KexFailType);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -1470,5 +1647,22 @@ public sealed partial record NetworkManagementInclusionIncludedNifReport : IZWav
         ZWaveEncoding.WriteByte(buffer, SeqNo);
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(Dsk.Length, 0x1F, 0, "DSK Length"));
         ZWaveEncoding.WriteBytes(buffer, Dsk.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(NetworkManagementInclusionIncludedNifReport? other)
+        => other is not null
+           && SeqNo == other.SeqNo
+           && ZWaveEquality.BytesEqual(Dsk, other.Dsk);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(SeqNo);
+        ZWaveEquality.AddBytes(ref hash, Dsk);
+        return hash.ToHashCode();
     }
 }

@@ -202,4 +202,19 @@ public sealed partial record SensorBinarySupportedSensorReport : IZWaveCommand<S
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(SensorBinarySupportedSensorReport));
         ZWaveEncoding.WriteBytes(buffer, BitMask.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(SensorBinarySupportedSensorReport? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(BitMask, other.BitMask);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, BitMask);
+        return hash.ToHashCode();
+    }
 }

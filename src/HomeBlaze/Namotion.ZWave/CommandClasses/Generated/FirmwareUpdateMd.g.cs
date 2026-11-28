@@ -374,6 +374,41 @@ public sealed partial record FirmwareUpdateMdFirmwareMdReport : IZWaveCommand<Fi
         if (Cc is null && Activation is null && NonSecure is null && Resume is null) return;
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(Cc.GetValueOrDefault(), 0x01) | ZWaveEncoding.Flag(Activation.GetValueOrDefault(), 0x02) | ZWaveEncoding.Flag(NonSecure.GetValueOrDefault(), 0x04) | ZWaveEncoding.Flag(Resume.GetValueOrDefault(), 0x08)));
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(FirmwareUpdateMdFirmwareMdReport? other)
+        => other is not null
+           && ManufacturerId == other.ManufacturerId
+           && Firmware0Id == other.Firmware0Id
+           && Firmware0Checksum == other.Firmware0Checksum
+           && FirmwareUpgradable == other.FirmwareUpgradable
+           && MaxFragmentSize == other.MaxFragmentSize
+           && ZWaveEquality.ArraysEqual(Entries, other.Entries)
+           && HardwareVersion == other.HardwareVersion
+           && Cc == other.Cc
+           && Activation == other.Activation
+           && NonSecure == other.NonSecure
+           && Resume == other.Resume;
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(ManufacturerId);
+        hash.Add(Firmware0Id);
+        hash.Add(Firmware0Checksum);
+        hash.Add(FirmwareUpgradable);
+        hash.Add(MaxFragmentSize);
+        ZWaveEquality.AddArray(ref hash, Entries);
+        hash.Add(HardwareVersion);
+        hash.Add(Cc);
+        hash.Add(Activation);
+        hash.Add(NonSecure);
+        hash.Add(Resume);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -708,6 +743,21 @@ public sealed partial record FirmwareUpdateMdReport : IZWaveCommand<FirmwareUpda
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(FirmwareUpdateMdReport));
         ZWaveEncoding.WriteBytes(buffer, Payload.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(FirmwareUpdateMdReport? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(Payload, other.Payload);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, Payload);
+        return hash.ToHashCode();
     }
 }
 

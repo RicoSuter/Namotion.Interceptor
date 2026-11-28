@@ -194,6 +194,35 @@ public sealed partial record AuthenticationCapabilityReport : IZWaveCommand<Auth
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(SupportedFallbackStatusBitMask.Length, 0x1F, 0, "Supported Fallback Status Bit Mask length"));
         ZWaveEncoding.WriteBytes(buffer, SupportedFallbackStatusBitMask.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(AuthenticationCapabilityReport? other)
+        => other is not null
+           && SupportedDataIdEntries == other.SupportedDataIdEntries
+           && SupportedAuthenticationIdEntries == other.SupportedAuthenticationIdEntries
+           && Or == other.Or
+           && Madr == other.Madr
+           && Mar == other.Mar
+           && ZWaveEquality.BytesEqual(SupportedAuthenticationTechnologyTypeBitMask, other.SupportedAuthenticationTechnologyTypeBitMask)
+           && SupportedChecksumTypeBitMask == other.SupportedChecksumTypeBitMask
+           && ZWaveEquality.BytesEqual(SupportedFallbackStatusBitMask, other.SupportedFallbackStatusBitMask);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(SupportedDataIdEntries);
+        hash.Add(SupportedAuthenticationIdEntries);
+        hash.Add(Or);
+        hash.Add(Madr);
+        hash.Add(Mar);
+        ZWaveEquality.AddBytes(ref hash, SupportedAuthenticationTechnologyTypeBitMask);
+        hash.Add(SupportedChecksumTypeBitMask);
+        ZWaveEquality.AddBytes(ref hash, SupportedFallbackStatusBitMask);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -255,6 +284,25 @@ public sealed partial record AuthenticationDataSet : IZWaveCommand<Authenticatio
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field((int)AuthenticationTechnologyType, 0x0F, 0, nameof(AuthenticationTechnologyType)));
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(AuthenticationData.Length, 0xFF, 0, "Authentication Data length"));
         ZWaveEncoding.WriteBytes(buffer, AuthenticationData.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(AuthenticationDataSet? other)
+        => other is not null
+           && AuthenticationDataId == other.AuthenticationDataId
+           && AuthenticationTechnologyType == other.AuthenticationTechnologyType
+           && ZWaveEquality.BytesEqual(AuthenticationData, other.AuthenticationData);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(AuthenticationDataId);
+        hash.Add(AuthenticationTechnologyType);
+        ZWaveEquality.AddBytes(ref hash, AuthenticationData);
+        return hash.ToHashCode();
     }
 }
 
@@ -365,6 +413,23 @@ public sealed partial record AuthenticationDataReport : IZWaveCommand<Authentica
         }
         ZWaveEncoding.WriteUInt16(buffer, NextAuthenticationDataId);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(AuthenticationDataReport? other)
+        => other is not null
+           && ZWaveEquality.ArraysEqual(Entries, other.Entries)
+           && NextAuthenticationDataId == other.NextAuthenticationDataId;
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddArray(ref hash, Entries);
+        hash.Add(NextAuthenticationDataId);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -428,6 +493,25 @@ public sealed partial record AuthenticationDataReportEntry
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(AuthenticationTechnologyType, 0x0F, 0, nameof(AuthenticationTechnologyType)));
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(AuthenticationData.Length, 0xFF, 0, "Authentication Data Length"));
         ZWaveEncoding.WriteBytes(buffer, AuthenticationData.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(AuthenticationDataReportEntry? other)
+        => other is not null
+           && AuthenticationDataId == other.AuthenticationDataId
+           && AuthenticationTechnologyType == other.AuthenticationTechnologyType
+           && ZWaveEquality.BytesEqual(AuthenticationData, other.AuthenticationData);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(AuthenticationDataId);
+        hash.Add(AuthenticationTechnologyType);
+        ZWaveEquality.AddBytes(ref hash, AuthenticationData);
+        return hash.ToHashCode();
     }
 }
 
@@ -515,6 +599,31 @@ public sealed partial record AuthenticationTechnologiesCombinationSet : IZWaveCo
         {
             entry.Encode(buffer);
         }
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(AuthenticationTechnologiesCombinationSet? other)
+        => other is not null
+           && AuthenticationId == other.AuthenticationId
+           && FallbackStatus == other.FallbackStatus
+           && UserIdentifier == other.UserIdentifier
+           && ScheduleId == other.ScheduleId
+           && OrLogic == other.OrLogic
+           && ZWaveEquality.ArraysEqual(Entries, other.Entries);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(AuthenticationId);
+        hash.Add(FallbackStatus);
+        hash.Add(UserIdentifier);
+        hash.Add(ScheduleId);
+        hash.Add(OrLogic);
+        ZWaveEquality.AddArray(ref hash, Entries);
+        return hash.ToHashCode();
     }
 }
 
@@ -652,6 +761,21 @@ public sealed partial record AuthenticationTechnologiesCombinationReport : IZWav
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(AuthenticationTechnologiesCombinationReport));
         ZWaveEncoding.WriteBytes(buffer, Payload.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(AuthenticationTechnologiesCombinationReport? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(Payload, other.Payload);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, Payload);
+        return hash.ToHashCode();
     }
 }
 

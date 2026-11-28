@@ -321,4 +321,25 @@ public sealed partial record DmxData : IZWaveCommand<DmxData>
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(Page, 0x0F, 0, nameof(Page)) | ZWaveEncoding.Field(SequenceNo, 0x30, 4, nameof(SequenceNo))));
         ZWaveEncoding.WriteBytes(buffer, DmxChannel.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(DmxData? other)
+        => other is not null
+           && Source == other.Source
+           && Page == other.Page
+           && SequenceNo == other.SequenceNo
+           && ZWaveEquality.BytesEqual(DmxChannel, other.DmxChannel);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Source);
+        hash.Add(Page);
+        hash.Add(SequenceNo);
+        ZWaveEquality.AddBytes(ref hash, DmxChannel);
+        return hash.ToHashCode();
+    }
 }

@@ -108,6 +108,29 @@ public sealed partial record AntitheftSet : IZWaveCommand<AntitheftSet>
         if (ZWaveAllianceLockingEntityId is null) return;
         ZWaveEncoding.WriteUInt16(buffer, ZWaveAllianceLockingEntityId.GetValueOrDefault());
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(AntitheftSet? other)
+        => other is not null
+           && Enable == other.Enable
+           && ZWaveEquality.BytesEqual(MagicCode, other.MagicCode)
+           && ManufacturerId == other.ManufacturerId
+           && ZWaveEquality.BytesEqual(AntiTheftHintByte, other.AntiTheftHintByte)
+           && ZWaveAllianceLockingEntityId == other.ZWaveAllianceLockingEntityId;
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Enable);
+        ZWaveEquality.AddBytes(ref hash, MagicCode);
+        hash.Add(ManufacturerId);
+        ZWaveEquality.AddBytes(ref hash, AntiTheftHintByte);
+        hash.Add(ZWaveAllianceLockingEntityId);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -213,5 +236,26 @@ public sealed partial record AntitheftReport : IZWaveCommand<AntitheftReport>
         if (version < 3) return;
         if (ZWaveAllianceLockingEntityId is null) return;
         ZWaveEncoding.WriteUInt16(buffer, ZWaveAllianceLockingEntityId.GetValueOrDefault());
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(AntitheftReport? other)
+        => other is not null
+           && AntiTheftProtectionStatus == other.AntiTheftProtectionStatus
+           && ManufacturerId == other.ManufacturerId
+           && ZWaveEquality.BytesEqual(AntiTheftHintByte, other.AntiTheftHintByte)
+           && ZWaveAllianceLockingEntityId == other.ZWaveAllianceLockingEntityId;
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(AntiTheftProtectionStatus);
+        hash.Add(ManufacturerId);
+        ZWaveEquality.AddBytes(ref hash, AntiTheftHintByte);
+        hash.Add(ZWaveAllianceLockingEntityId);
+        return hash.ToHashCode();
     }
 }

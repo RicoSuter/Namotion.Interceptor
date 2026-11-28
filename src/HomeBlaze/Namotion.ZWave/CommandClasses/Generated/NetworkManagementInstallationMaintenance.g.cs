@@ -410,6 +410,23 @@ public sealed partial record NetworkManagementInstallationMaintenanceStatisticsR
             entry.Encode(buffer);
         }
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(NetworkManagementInstallationMaintenanceStatisticsReport? other)
+        => other is not null
+           && NodeId == other.NodeId
+           && ZWaveEquality.ArraysEqual(Statistics, other.Statistics);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(NodeId);
+        ZWaveEquality.AddArray(ref hash, Statistics);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -465,6 +482,23 @@ public sealed partial record NetworkManagementInstallationMaintenanceStatisticsR
         ZWaveEncoding.WriteByte(buffer, (byte)Type);
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(Value.Length, 0xFF, 0, "Length"));
         ZWaveEncoding.WriteBytes(buffer, Value.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(NetworkManagementInstallationMaintenanceStatisticsReportStatistics? other)
+        => other is not null
+           && Type == other.Type
+           && ZWaveEquality.BytesEqual(Value, other.Value);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Type);
+        ZWaveEquality.AddBytes(ref hash, Value);
+        return hash.ToHashCode();
     }
 }
 
@@ -793,6 +827,23 @@ public sealed partial record NetworkManagementInstallationMaintenanceExtendedSta
             entry.Encode(buffer);
         }
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(NetworkManagementInstallationMaintenanceExtendedStatisticsReport? other)
+        => other is not null
+           && ExtendedNodeId == other.ExtendedNodeId
+           && ZWaveEquality.ArraysEqual(Statistics, other.Statistics);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(ExtendedNodeId);
+        ZWaveEquality.AddArray(ref hash, Statistics);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -848,6 +899,23 @@ public sealed partial record NetworkManagementInstallationMaintenanceExtendedSta
         ZWaveEncoding.WriteByte(buffer, Type);
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(Value.Length, 0xFF, 0, "Length"));
         ZWaveEncoding.WriteBytes(buffer, Value.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(NetworkManagementInstallationMaintenanceExtendedStatisticsReportStatistics? other)
+        => other is not null
+           && Type == other.Type
+           && ZWaveEquality.BytesEqual(Value, other.Value);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Type);
+        ZWaveEquality.AddBytes(ref hash, Value);
+        return hash.ToHashCode();
     }
 }
 

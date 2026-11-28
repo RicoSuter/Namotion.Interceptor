@@ -181,4 +181,21 @@ public sealed partial record WakeOnCriticalMessageNotify : IZWaveCommand<WakeOnC
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(EncapsulatedPayload.Length, 0xFF, 0, "Payload Length"));
         ZWaveEncoding.WriteBytes(buffer, EncapsulatedPayload.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(WakeOnCriticalMessageNotify? other)
+        => other is not null
+           && Severity == other.Severity
+           && ZWaveEquality.BytesEqual(EncapsulatedPayload, other.EncapsulatedPayload);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Severity);
+        ZWaveEquality.AddBytes(ref hash, EncapsulatedPayload);
+        return hash.ToHashCode();
+    }
 }

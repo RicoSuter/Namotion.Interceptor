@@ -104,6 +104,21 @@ public sealed partial record MeterTblMonitorMeterTblTablePointAdmNoReport : IZWa
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(MeterPointAdmNumberCharacter.Length, 0x1F, 0, "Number of Characters"));
         ZWaveEncoding.WriteBytes(buffer, MeterPointAdmNumberCharacter.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(MeterTblMonitorMeterTblTablePointAdmNoReport? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(MeterPointAdmNumberCharacter, other.MeterPointAdmNumberCharacter);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, MeterPointAdmNumberCharacter);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -181,6 +196,21 @@ public sealed partial record MeterTblMonitorMeterTblTableIdReport : IZWaveComman
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(MeterTblMonitorMeterTblTableIdReport));
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(MeterIdCharacter.Length, 0x1F, 0, "Number of Characters"));
         ZWaveEncoding.WriteBytes(buffer, MeterIdCharacter.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(MeterTblMonitorMeterTblTableIdReport? other)
+        => other is not null
+           && ZWaveEquality.BytesEqual(MeterIdCharacter, other.MeterIdCharacter);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        ZWaveEquality.AddBytes(ref hash, MeterIdCharacter);
+        return hash.ToHashCode();
     }
 }
 
@@ -621,6 +651,23 @@ public sealed partial record MeterTblMonitorMeterTblStatusReport : IZWaveCommand
             entry.Encode(buffer);
         }
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(MeterTblMonitorMeterTblStatusReport? other)
+        => other is not null
+           && CurrentOperatingStatus == other.CurrentOperatingStatus
+           && ZWaveEquality.ArraysEqual(Entries, other.Entries);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(CurrentOperatingStatus);
+        ZWaveEquality.AddArray(ref hash, Entries);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -883,6 +930,39 @@ public sealed partial record MeterTblMonitorMeterTblCurrentDataReport : IZWaveCo
         {
             entry.Encode(buffer);
         }
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(MeterTblMonitorMeterTblCurrentDataReport? other)
+        => other is not null
+           && RateType == other.RateType
+           && OperatingStatusIndication == other.OperatingStatusIndication
+           && Dataset == other.Dataset
+           && Year == other.Year
+           && Month == other.Month
+           && Day == other.Day
+           && HourLocalTime == other.HourLocalTime
+           && MinuteLocalTime == other.MinuteLocalTime
+           && SecondLocalTime == other.SecondLocalTime
+           && ZWaveEquality.ArraysEqual(Entries, other.Entries);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(RateType);
+        hash.Add(OperatingStatusIndication);
+        hash.Add(Dataset);
+        hash.Add(Year);
+        hash.Add(Month);
+        hash.Add(Day);
+        hash.Add(HourLocalTime);
+        hash.Add(MinuteLocalTime);
+        hash.Add(SecondLocalTime);
+        ZWaveEquality.AddArray(ref hash, Entries);
+        return hash.ToHashCode();
     }
 }
 
@@ -1210,6 +1290,39 @@ public sealed partial record MeterTblMonitorMeterTblHistoricalDataReport : IZWav
         {
             entry.Encode(buffer);
         }
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(MeterTblMonitorMeterTblHistoricalDataReport? other)
+        => other is not null
+           && RateType == other.RateType
+           && OperatingStatusIndication == other.OperatingStatusIndication
+           && Dataset == other.Dataset
+           && Year == other.Year
+           && Month == other.Month
+           && Day == other.Day
+           && HourLocalTime == other.HourLocalTime
+           && MinuteLocalTime == other.MinuteLocalTime
+           && SecondLocalTime == other.SecondLocalTime
+           && ZWaveEquality.ArraysEqual(Entries, other.Entries);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(RateType);
+        hash.Add(OperatingStatusIndication);
+        hash.Add(Dataset);
+        hash.Add(Year);
+        hash.Add(Month);
+        hash.Add(Day);
+        hash.Add(HourLocalTime);
+        hash.Add(MinuteLocalTime);
+        hash.Add(SecondLocalTime);
+        ZWaveEquality.AddArray(ref hash, Entries);
+        return hash.ToHashCode();
     }
 }
 

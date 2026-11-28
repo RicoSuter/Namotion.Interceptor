@@ -223,6 +223,23 @@ public sealed partial record NotificationEventSupportedReport : IZWaveCommand<No
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(BitMask.Length, 0x1F, 0, "Number of Bit Masks"));
         ZWaveEncoding.WriteBytes(buffer, BitMask.Span);
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(NotificationEventSupportedReport? other)
+        => other is not null
+           && NotificationType == other.NotificationType
+           && ZWaveEquality.BytesEqual(BitMask, other.BitMask);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(NotificationType);
+        ZWaveEquality.AddBytes(ref hash, BitMask);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -440,6 +457,35 @@ public sealed partial record NotificationReport : IZWaveCommand<NotificationRepo
         }
         else if (SequenceNumber is not null) throw ZWaveEncoding.UnexpectedParameter(nameof(NotificationReport), "SequenceNumber");
     }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(NotificationReport? other)
+        => other is not null
+           && V1AlarmType == other.V1AlarmType
+           && V1AlarmLevel == other.V1AlarmLevel
+           && NotificationStatus == other.NotificationStatus
+           && NotificationType == other.NotificationType
+           && Event == other.Event
+           && Sequence == other.Sequence
+           && ZWaveEquality.BytesEqual(EventParameter, other.EventParameter)
+           && SequenceNumber == other.SequenceNumber;
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(V1AlarmType);
+        hash.Add(V1AlarmLevel);
+        hash.Add(NotificationStatus);
+        hash.Add(NotificationType);
+        hash.Add(Event);
+        hash.Add(Sequence);
+        ZWaveEquality.AddBytes(ref hash, EventParameter);
+        hash.Add(SequenceNumber);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -575,5 +621,22 @@ public sealed partial record NotificationSupportedReport : IZWaveCommand<Notific
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(NotificationSupportedReport));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(BitMask.Length, 0x1F, 0, "Number of Bit Masks") | ZWaveEncoding.Flag(V1Alarm, 0x80)));
         ZWaveEncoding.WriteBytes(buffer, BitMask.Span);
+    }
+
+    /// <summary>
+    /// Gets whether the other record has the same values; bytes and entries compare by content.
+    /// </summary>
+    public bool Equals(NotificationSupportedReport? other)
+        => other is not null
+           && V1Alarm == other.V1Alarm
+           && ZWaveEquality.BytesEqual(BitMask, other.BitMask);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(V1Alarm);
+        ZWaveEquality.AddBytes(ref hash, BitMask);
+        return hash.ToHashCode();
     }
 }
