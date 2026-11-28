@@ -116,7 +116,6 @@ internal static class EncodeWriter
         writer.Close();
     }
 
-    // The name used in exceptions about a parameter: its first own member, else its XML name.
     private static string NameLiteral(ScopePlan scope, ParameterModel parameter)
         => CSharpText.Literal(GetOwnMembers(scope, parameter).FirstOrDefault()?.Name ?? parameter.XmlName);
 
