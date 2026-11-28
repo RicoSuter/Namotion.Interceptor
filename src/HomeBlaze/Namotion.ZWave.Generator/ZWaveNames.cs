@@ -58,9 +58,9 @@ internal static partial class ZWaveNames
     }
 
     /// <summary>
-    /// Gets whether a PascalCase name marks reserved bits or bytes ("Reserved", "Reserved2", "Res", "Res1").
+    /// Gets whether a name marks reserved bits or bytes: its PascalCase form is "Reserved" or "Res", optionally followed by digits.
     /// </summary>
-    public static bool IsReserved(string pascalCaseName) => ReservedName().IsMatch(pascalCaseName);
+    public static bool IsReserved(string xmlName) => ReservedName().IsMatch(ToPascalCase(xmlName));
 
     private static string NormalizeTail(string word)
     {

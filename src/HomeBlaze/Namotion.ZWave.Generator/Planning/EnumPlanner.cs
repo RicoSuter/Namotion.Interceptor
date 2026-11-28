@@ -5,11 +5,9 @@ namespace Namotion.ZWave.Generator.Planning;
 /// <summary>
 /// The enums of one command class and the enum type of each member that has one.
 /// </summary>
-internal sealed class EnumNames(IReadOnlyDictionary<(string Scope, MemberKey Member), string> names, IReadOnlyList<EnumPlan> plans)
+internal sealed record EnumNames(IReadOnlyDictionary<(string Scope, MemberKey Member), string> Names, IReadOnlyList<EnumPlan> Plans)
 {
-    public IReadOnlyList<EnumPlan> Plans => plans;
-
-    public string? Find(string scopeTypeName, MemberKey member) => names.GetValueOrDefault((scopeTypeName, member));
+    public string? Find(string scopeTypeName, MemberKey member) => Names.GetValueOrDefault((scopeTypeName, member));
 }
 
 internal static class EnumPlanner
@@ -96,11 +94,11 @@ internal static class EnumPlanner
         {
             switch (parameter)
             {
-                case IntegerParameter integer when integer.Values.Count > 0 && !IsReserved(integer.XmlName) && HasNamedValue(integer.Values.Select(value => value.Name)):
+                case IntegerParameter integer when integer.Values.Count > 0 && !ZWaveNames.IsReserved(integer.XmlName) && HasNamedValue(integer.Values.Select(value => value.Name)):
                     yield return new EnumSource(commandTypeName, scopeTypeName, new MemberKey(integer.Key, 0), integer.XmlName, integer.Values.Select(value => (value.Name, value.Value)).ToList());
                     break;
                 case StructByteParameter structByte:
-                    foreach (var field in structByte.Fields.Where(field => field.Kind == FieldKind.Enum && !IsReserved(field.XmlName) && HasNamedValue(field.EnumValues)))
+                    foreach (var field in structByte.Fields.Where(field => field.Kind == FieldKind.Enum && !ZWaveNames.IsReserved(field.XmlName) && HasNamedValue(field.EnumValues)))
                     {
                         yield return new EnumSource(commandTypeName, scopeTypeName, new MemberKey(structByte.Key, field.Mask), field.XmlName, field.EnumValues.Select((value, index) => (value, (byte)index)).ToList());
                     }
@@ -120,7 +118,7 @@ internal static class EnumPlanner
 
     private static EnumPlan CreatePlan(string name, EnumSource source)
     {
-        var named = source.Values.Where(value => !IsReserved(value.Name)).Select(value => (Name: ZWaveNames.ToPascalCase(value.Name), value.Value, Summary: value.Name)).ToList();
+        var named = source.Values.Where(value => !ZWaveNames.IsReserved(value.Name)).Select(value => (Name: ZWaveNames.ToPascalCase(value.Name), value.Value, Summary: value.Name)).ToList();
         var duplicates = named.GroupBy(value => value.Name).Where(group => group.Count() > 1).Select(group => group.Key).ToHashSet(StringComparer.Ordinal);
         var members = named
             .Select(value => new EnumMemberPlan(duplicates.Contains(value.Name) ? value.Name + value.Value : value.Name, value.Value, value.Summary))
@@ -133,7 +131,5 @@ internal static class EnumPlanner
         return new EnumPlan(name, $"The values of {source.FieldXmlName}.", members);
     }
 
-    private static bool HasNamedValue(IEnumerable<string> values) => values.Any(value => !IsReserved(value));
-
-    private static bool IsReserved(string xmlName) => ZWaveNames.IsReserved(ZWaveNames.ToPascalCase(xmlName));
+    private static bool HasNamedValue(IEnumerable<string> values) => values.Any(value => !ZWaveNames.IsReserved(value));
 }

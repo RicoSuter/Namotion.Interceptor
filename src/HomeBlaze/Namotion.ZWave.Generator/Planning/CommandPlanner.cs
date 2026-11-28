@@ -48,12 +48,12 @@ internal static class CommandPlanner
         {
             switch (parameter)
             {
-                case IntegerParameter integer when !IsReserved(integer.XmlName) && !IsSizeField(parameters, integer.Key, 0xFF):
+                case IntegerParameter integer when !ZWaveNames.IsReserved(integer.XmlName) && !IsSizeField(parameters, integer.Key, 0xFF):
                     candidates.Add(new Candidate(new MemberKey(integer.Key, 0), integer, null, ZWaveNames.ToPascalCase(integer.XmlName)));
                     break;
                 case StructByteParameter structByte:
                     candidates.AddRange(structByte.Fields
-                        .Where(field => !IsReserved(field.XmlName) && !(field.Kind == FieldKind.Bits && IsSizeField(parameters, structByte.Key, field.Mask)))
+                        .Where(field => !ZWaveNames.IsReserved(field.XmlName) && !(field.Kind == FieldKind.Bits && IsSizeField(parameters, structByte.Key, field.Mask)))
                         .Select(field => new Candidate(new MemberKey(structByte.Key, field.Mask), structByte, field, ZWaveNames.ToPascalCase(field.XmlName))));
                     break;
                 case BytesParameter bytes:
@@ -158,8 +158,6 @@ internal static class CommandPlanner
 
     private static bool IsSizeField(IReadOnlyList<ParameterModel> parameters, int parameterKey, byte mask)
         => LayoutValidator.GetSizedBy(parameters, parameterKey, mask).Any();
-
-    private static bool IsReserved(string xmlName) => ZWaveNames.IsReserved(ZWaveNames.ToPascalCase(xmlName));
 
     private static void ThrowIfTypeNamesCollide(IReadOnlyList<CommandClassPlan> plans)
     {

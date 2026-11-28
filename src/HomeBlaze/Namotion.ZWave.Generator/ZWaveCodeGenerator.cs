@@ -20,10 +20,10 @@ internal static class ZWaveCodeGenerator
     /// Generates every file, keyed by its path relative to src/HomeBlaze with "/" separators, with "\n" line endings.
     /// </summary>
     /// <exception cref="InvalidDataException">The definitions or overrides cannot be generated.</exception>
-    public static IReadOnlyDictionary<string, string> Generate() => Generate(ZWaveDefinitions.LoadCommandClasses(), ZWaveRegistries.Load());
-
-    internal static IReadOnlyDictionary<string, string> Generate(IReadOnlyList<CommandClassModel> commandClasses, ZWaveRegistries registries)
+    public static IReadOnlyDictionary<string, string> Generate()
     {
+        var commandClasses = ZWaveDefinitions.LoadCommandClasses();
+        var registries = ZWaveRegistries.Load();
         var files = new SortedDictionary<string, string>(StringComparer.Ordinal)
         {
             [$"{LibraryDirectory}/ZWaveCommandClassId.g.cs"] = CommandClassIdWriter.Write(commandClasses)

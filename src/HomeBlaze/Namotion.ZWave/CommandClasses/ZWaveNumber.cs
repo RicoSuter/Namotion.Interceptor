@@ -65,7 +65,7 @@ public static class ZWaveNumber
         return ToBytes((int)integer);
     }
 
-    internal static byte[] ToBytes(int value)
+    private static byte[] ToBytes(int value)
     {
         if (value is >= sbyte.MinValue and <= sbyte.MaxValue)
         {
