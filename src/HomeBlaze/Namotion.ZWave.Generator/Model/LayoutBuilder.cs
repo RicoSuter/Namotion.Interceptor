@@ -21,7 +21,7 @@ internal static class LayoutBuilder
     };
 
     /// <summary>
-    /// Gets the width or kind of each top-level parameter, to compare the layouts of two versions.
+    /// Gets the shape of each top-level parameter, to compare the layouts of two versions: its width, or its kind with how it takes its size or count, and the inner shapes of a group.
     /// </summary>
     public static IReadOnlyList<string> GetShape(XElement command) => ParameterElements(command).Select(GetParameterShape).ToList();
 
@@ -46,13 +46,13 @@ internal static class LayoutBuilder
     private static IEnumerable<XElement> ParameterElements(XElement parent)
         => parent.Elements().Where(element => element.Name == "param" || element.Name == "variant_group");
 
-    private static string GetParameterShape(XElement element)
-    {
-        if (element.Name == "variant_group")
-        {
-            return "GROUP";
-        }
+    // Two versions decode alike only when every parameter has the same width and takes its size or count the same way.
+    private static string GetParameterShape(XElement element) => element.Name == "variant_group"
+        ? $"GROUP{GetSizeShape(element, "paramOffs", lengthAttribute: null)}({string.Join(",", ParameterElements(element).Select(GetParameterShape))})"
+        : GetTypedParameterShape(element);
 
+    private static string GetTypedParameterShape(XElement element)
+    {
         var type = XmlValues.Text(element, "type");
         if (IntegerWidths.TryGetValue(type, out var width))
         {
@@ -62,8 +62,30 @@ internal static class LayoutBuilder
         return type switch
         {
             "CONST" or "STRUCT_BYTE" => "1",
-            "ARRAY" => "ARRAY:" + (element.Element("arrayattrib")?.Attribute("len")?.Value ?? "?"),
+            "ARRAY" => "ARRAY" + GetSizeShape(element.Element("arrayattrib"), "paramoffs", lengthAttribute: "len"),
+            "VARIANT" => "VARIANT" + GetSizeShape(element.Element("variant"), "paramoffs", lengthAttribute: null),
+            "BITMASK" => "BITMASK" + GetSizeShape(element.Element("bitmask"), "paramoffs", lengthAttribute: "len"),
             _ => type
+        };
+    }
+
+    private static string GetSizeShape(XElement? size, string offsetAttribute, string? lengthAttribute)
+    {
+        if (size is null)
+        {
+            return "@?";
+        }
+
+        if (lengthAttribute is not null && XmlValues.OptionalNumber(size, lengthAttribute) is { } length)
+        {
+            return "@len" + length.ToString(CultureInfo.InvariantCulture);
+        }
+
+        return XmlValues.OptionalNumber(size, offsetAttribute) switch
+        {
+            null => "@?",
+            RestOfPayload => "@rest",
+            var offset => "@" + offset.Value.ToString(CultureInfo.InvariantCulture)
         };
     }
 

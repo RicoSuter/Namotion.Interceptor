@@ -74,6 +74,72 @@ public class ZWaveXmlReaderTests
     }
 
     [Fact]
+    public void WhenTheEntriesOfAGroupChangeBetweenVersions_ThenTheCommandIsOpaque()
+    {
+        // Arrange
+        const string xml = """
+            <cmd_class key="0x86" version="1" name="COMMAND_CLASS_VERSION"><cmd key="0x12" name="VERSION_REPORT">
+              <param key="0x00" name="Count" type="BYTE" />
+              <variant_group key="0x01" name="vg" paramOffs="0x00" sizemask="0xFF"><param key="0x00" name="A" type="WORD" /></variant_group>
+            </cmd></cmd_class>
+            <cmd_class key="0x86" version="2" name="COMMAND_CLASS_VERSION"><cmd key="0x12" name="VERSION_REPORT">
+              <param key="0x00" name="Count" type="BYTE" />
+              <variant_group key="0x01" name="vg" paramOffs="0x00" sizemask="0xFF"><param key="0x00" name="A" type="BYTE" /><param key="0x01" name="B" type="BYTE" /></variant_group>
+            </cmd></cmd_class>
+            """;
+
+        // Act
+        var command = Read(xml).Single().Commands.Single();
+
+        // Assert
+        Assert.Equal("The layout of version 1 is not a prefix of the layout of version 2.", command.OpaqueReason);
+    }
+
+    [Fact]
+    public void WhenAVariantChangesFromTheRestOfThePayloadToASizeField_ThenTheCommandIsOpaque()
+    {
+        // Arrange
+        const string xml = """
+            <cmd_class key="0x70" version="1" name="COMMAND_CLASS_TEST"><cmd key="0x01" name="TEST_REPORT">
+              <param key="0x00" name="Size" type="BYTE" />
+              <param key="0x01" name="Value" type="VARIANT"><variant paramoffs="255" sizemask="0x00" /></param>
+            </cmd></cmd_class>
+            <cmd_class key="0x70" version="2" name="COMMAND_CLASS_TEST"><cmd key="0x01" name="TEST_REPORT">
+              <param key="0x00" name="Size" type="BYTE" />
+              <param key="0x01" name="Value" type="VARIANT"><variant paramoffs="0" sizemask="0xFF" /></param>
+            </cmd></cmd_class>
+            """;
+
+        // Act
+        var command = Read(xml).Single().Commands.Single();
+
+        // Assert
+        Assert.Equal("The layout of version 1 is not a prefix of the layout of version 2.", command.OpaqueReason);
+    }
+
+    [Fact]
+    public void WhenOnlyTheNumberFormatOfASizeOffsetDiffers_ThenTheLayoutsMatch()
+    {
+        // Arrange
+        const string xml = """
+            <cmd_class key="0x70" version="1" name="COMMAND_CLASS_TEST"><cmd key="0x01" name="TEST_REPORT">
+              <param key="0x00" name="Size" type="BYTE" />
+              <param key="0x01" name="Value" type="VARIANT"><variant paramoffs="0" sizemask="0xFF" /></param>
+            </cmd></cmd_class>
+            <cmd_class key="0x70" version="2" name="COMMAND_CLASS_TEST"><cmd key="0x01" name="TEST_REPORT">
+              <param key="0x00" name="Size" type="BYTE" />
+              <param key="0x01" name="Value" type="VARIANT"><variant paramoffs="0x00" sizemask="0xFF" /></param>
+            </cmd></cmd_class>
+            """;
+
+        // Act
+        var command = Read(xml).Single().Commands.Single();
+
+        // Assert
+        Assert.False(command.IsOpaque);
+    }
+
+    [Fact]
     public void WhenAStructByteHasFields_ThenTheyKeepTheirKindMaskShiftAndEnumValues()
     {
         // Arrange
