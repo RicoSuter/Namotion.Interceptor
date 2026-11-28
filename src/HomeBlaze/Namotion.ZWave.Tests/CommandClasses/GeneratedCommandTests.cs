@@ -139,6 +139,23 @@ public class GeneratedCommandTests
     }
 
     [Fact]
+    public void WhenAVersion2NotificationReportHasEventParametersWithoutSequence_ThenItsLengthIsWrittenWithoutTheSequenceBit()
+    {
+        // Act
+        var bytes = CreateNotificationReport().Encode(2);
+
+        // Assert
+        Assert.Equal(new byte[] { 0x71, 0x05, 0x00, 0x00, 0x00, 0xFF, 0x06, 0x16, 0x01, 0x42 }, bytes);
+    }
+
+    [Fact]
+    public void WhenAVersion3NotificationReportHasEventParametersWithoutSequence_ThenEncodingFails()
+    {
+        // Act & Assert
+        Assert.Throws<InvalidOperationException>(() => CreateNotificationReport().Encode(3));
+    }
+
+    [Fact]
     public void WhenParametersSharingASizeFieldDifferInLength_ThenEncodingFails()
     {
         // Act & Assert
@@ -435,5 +452,15 @@ public class GeneratedCommandTests
         ScaleBits10 = 2,
         Precision = 1,
         MeterValue = new byte[] { 0x64 }
+    };
+
+    private static NotificationReport CreateNotificationReport() => new()
+    {
+        V1AlarmType = 0,
+        V1AlarmLevel = 0,
+        NotificationStatus = NotificationStatus.On,
+        NotificationType = NotificationType.AccessControl,
+        Event = 0x16,
+        EventParameter = new byte[] { 0x42 }
     };
 }

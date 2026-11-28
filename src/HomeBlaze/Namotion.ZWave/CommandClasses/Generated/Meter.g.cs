@@ -558,9 +558,9 @@ public sealed partial record MeterReset : IZWaveCommand<MeterReset>
         if (RateType is null) throw ZWaveEncoding.MissingParameter(nameof(MeterReset), nameof(RateType));
         if (ScaleBit2 is null) throw ZWaveEncoding.MissingParameter(nameof(MeterReset), nameof(ScaleBit2));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field((int)MeterType.GetValueOrDefault(), 0x1F, 0, nameof(MeterType)) | ZWaveEncoding.Field(RateType.GetValueOrDefault(), 0x60, 5, nameof(RateType)) | ZWaveEncoding.Flag(ScaleBit2.GetValueOrDefault(), 0x80)));
-        if (ScaleBits10 is null && Precision is null)
+        if (ScaleBits10 is null && Precision is null && MeterValue is null)
         {
-            if (MeterValue is not null || Scale2 is not null) throw ZWaveEncoding.MissingParameter(nameof(MeterReset), "ScaleBits10");
+            if (Scale2 is not null) throw ZWaveEncoding.MissingParameter(nameof(MeterReset), "ScaleBits10");
             return;
         }
         if (ScaleBits10 is null) throw ZWaveEncoding.MissingParameter(nameof(MeterReset), nameof(ScaleBits10));

@@ -436,11 +436,12 @@ public sealed partial record NotificationReport : IZWaveCommand<NotificationRepo
             return;
         }
         ZWaveEncoding.WriteByte(buffer, Event.GetValueOrDefault());
-        if (Sequence is null)
+        if (Sequence is null && EventParameter is null)
         {
-            if (EventParameter is not null || SequenceNumber is not null) throw ZWaveEncoding.MissingParameter(nameof(NotificationReport), "Sequence");
+            if (SequenceNumber is not null) throw ZWaveEncoding.MissingParameter(nameof(NotificationReport), "Sequence");
             return;
         }
+        if (version >= 3 && Sequence is null) throw ZWaveEncoding.MissingParameter(nameof(NotificationReport), nameof(Sequence));
         var p6 = (byte)(ZWaveEncoding.Field(ZWaveEncoding.SharedLength(nameof(NotificationReport), "Event Parameters Length", EventParameter?.Length ?? -1), 0x1F, 0, "Event Parameters Length") | (version < 3 ? (byte)0 : ZWaveEncoding.Flag(Sequence.GetValueOrDefault(), 0x80)));
         ZWaveEncoding.WriteByte(buffer, p6);
         if (EventParameter is null)
