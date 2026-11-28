@@ -1,0 +1,165 @@
+using System.Collections.Frozen;
+using System.Globalization;
+using System.IO.Compression;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Namotion.ZWave.DeviceDatabase;
+
+namespace Namotion.ZWave.Generator.DeviceDatabase;
+
+/// <summary>
+/// Builds the device index from the config directory of a zwave-js checkout (packages/config/config).
+/// </summary>
+internal static class DeviceIndexBuilder
+{
+    private const string ManufacturersFile = "manufacturers.json";
+
+    private static readonly FrozenSet<string> DeviceProperties = FrozenSet.Create(
+        StringComparer.Ordinal, "manufacturer", "manufacturerId", "label", "description", "devices", "firmwareVersion", "preferred", "metadata");
+
+    /// <exception cref="InvalidDataException">A device file is invalid: bad JSON, a missing field or import, an unparsable condition or firmware version.</exception>
+    public static ZWaveDeviceIndex Build(string configDirectory, string source)
+    {
+        var fullConfigDirectory = Path.GetFullPath(configDirectory);
+        var devicesDirectory = Path.Combine(fullConfigDirectory, "devices");
+        var reader = new DeviceFileReader(devicesDirectory);
+        var entries = Directory.EnumerateFiles(devicesDirectory, "*.json", SearchOption.AllDirectories)
+            .Where(path => !reader.Relative(path).Split('/').Contains("templates"))
+            .Select(path => CreateEntry(reader, path))
+            .OrderBy(entry => entry.ManufacturerId)
+            .ThenBy(entry => entry.File, StringComparer.Ordinal)
+            .ToList();
+
+        return new ZWaveDeviceIndex(ZWaveDeviceIndex.CurrentFormatVersion, source, ReadManufacturers(fullConfigDirectory), entries);
+    }
+
+    /// <summary>
+    /// Serializes the index as gzip-compressed JSON; the same index always gives the same bytes.
+    /// </summary>
+    public static byte[] Serialize(ZWaveDeviceIndex index)
+    {
+        using var output = new MemoryStream();
+        using (var gzip = new GZipStream(output, CompressionLevel.SmallestSize, leaveOpen: true))
+        {
+            JsonSerializer.Serialize(gzip, index, ZWaveDeviceIndexJsonContext.Default.ZWaveDeviceIndex);
+        }
+
+        return output.ToArray();
+    }
+
+    private static List<ZWaveDeviceIndexManufacturer> ReadManufacturers(string configDirectory)
+    {
+        try
+        {
+            var manufacturers = JsonNode.Parse(File.ReadAllText(Path.Combine(configDirectory, ManufacturersFile)), documentOptions: DeviceFileReader.Options) as JsonObject
+                ?? throw new InvalidDataException("is not a JSON object");
+            return manufacturers
+                .Select(pair => new ZWaveDeviceIndexManufacturer(ParseId(pair.Key), pair.Value?.GetValue<string>() ?? throw new InvalidDataException($"lacks the name of {pair.Key}")))
+                .OrderBy(manufacturer => manufacturer.Id)
+                .ToList();
+        }
+        catch (Exception exception) when (exception is JsonException or InvalidDataException or InvalidOperationException)
+        {
+            throw new InvalidDataException($"{ManufacturersFile}: {exception.Message}", exception);
+        }
+    }
+
+    private static ZWaveDeviceIndexEntry CreateEntry(DeviceFileReader reader, string path)
+    {
+        var file = reader.Relative(path);
+        try
+        {
+            var device = reader.ReadResolved(path, DeviceProperties);
+            var metadata = device["metadata"] as JsonObject ?? [];
+            var firmware = device["firmwareVersion"] as JsonObject ?? throw new InvalidDataException("lacks firmwareVersion");
+            return new ZWaveDeviceIndexEntry(
+                file,
+                ParseId(RequiredString(device, "manufacturerId")),
+                RequiredString(device, "manufacturer"),
+                Products(device["devices"]),
+                ParseVersion(RequiredString(firmware, "min")),
+                ParseVersion(RequiredString(firmware, "max")),
+                device["preferred"]?.GetValue<bool>() ?? false,
+                Variants(device["label"], "label") is { Count: > 0 } label ? label : throw new InvalidDataException("lacks label"),
+                Variants(device["description"], "description"),
+                Variants(metadata["inclusion"], "inclusion"),
+                Variants(metadata["exclusion"], "exclusion"),
+                Variants(metadata["reset"], "reset"),
+                Variants(metadata["wakeup"], "wakeup"),
+                Variants(metadata["manual"], "manual"),
+                Comments(metadata["comments"]));
+        }
+        catch (Exception exception) when (exception is InvalidDataException or InvalidOperationException or FormatException)
+        {
+            throw new InvalidDataException($"{file}: {exception.Message}", exception);
+        }
+    }
+
+    private static List<ZWaveDeviceIndexProduct> Products(JsonNode? node)
+        => (node as JsonArray ?? throw new InvalidDataException("lacks devices"))
+            .Select(item => item as JsonObject ?? throw new InvalidDataException("devices has an entry that is no object"))
+            .Select(product => new ZWaveDeviceIndexProduct(ParseId(RequiredString(product, "productType")), ParseId(RequiredString(product, "productId"))))
+            .ToList();
+
+    // A plain string, or a list of { "$if", "value" } entries whose last entry may be a plain string.
+    private static List<ZWaveDeviceIndexVariant> Variants(JsonNode? node, string property)
+    {
+        switch (node)
+        {
+            case null:
+                return [];
+            case JsonValue value:
+                return [new ZWaveDeviceIndexVariant(null, value.GetValue<string>())];
+            case JsonArray array:
+                var variants = new List<ZWaveDeviceIndexVariant>(array.Count);
+                for (var index = 0; index < array.Count; index++)
+                {
+                    variants.Add(array[index] switch
+                    {
+                        JsonObject item => new ZWaveDeviceIndexVariant(Condition(item), RequiredString(item, "value")),
+                        JsonValue last when index == array.Count - 1 => new ZWaveDeviceIndexVariant(null, last.GetValue<string>()),
+                        _ => throw new InvalidDataException($"{property} has an unconditional entry before its last entry")
+                    });
+                }
+
+                return variants;
+            default:
+                throw new InvalidDataException($"{property} is neither a string nor a list of conditional strings");
+        }
+    }
+
+    private static List<ZWaveDeviceIndexComment> Comments(JsonNode? node) => node switch
+    {
+        null => [],
+        JsonObject comment => [Comment(comment)],
+        JsonArray comments => comments.Select(comment => Comment(comment as JsonObject ?? throw new InvalidDataException("comments has an entry that is no object"))).ToList(),
+        _ => throw new InvalidDataException("comments is neither an object nor a list")
+    };
+
+    private static ZWaveDeviceIndexComment Comment(JsonObject comment)
+        => new(Condition(comment), RequiredString(comment, "level"), RequiredString(comment, "text"));
+
+    // Every condition is parsed here, so the runtime never meets one it cannot parse.
+    private static string? Condition(JsonObject item)
+    {
+        if (item["$if"] is not JsonValue condition)
+        {
+            return null;
+        }
+
+        var text = condition.GetValue<string>();
+        ZWaveDeviceCondition.Parse(text);
+        return text;
+    }
+
+    private static string RequiredString(JsonObject node, string property)
+        => node[property] is JsonValue value ? value.GetValue<string>() : throw new InvalidDataException($"lacks {property}");
+
+    private static ushort ParseId(string text)
+        => text.StartsWith("0x", StringComparison.OrdinalIgnoreCase) && ushort.TryParse(text.AsSpan(2), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var id)
+            ? id
+            : throw new InvalidDataException($"'{text}' is no hexadecimal ID");
+
+    private static string ParseVersion(string text)
+        => ZWaveFirmwareVersion.TryParse(text, out _) ? text : throw new InvalidDataException($"'{text}' is no firmware version");
+}
