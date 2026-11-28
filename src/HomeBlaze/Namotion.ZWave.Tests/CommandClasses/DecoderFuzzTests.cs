@@ -9,6 +9,7 @@ public class DecoderFuzzTests
     private const int PayloadsPerCommand = 200;
     private const int UnknownFrameCount = 20_000;
     private const int MaximumPayloadLength = 40;
+    private const int EncapsulationFrameCount = 20_000;
 
     [Fact]
     public void WhenDecodingRandomPayloadsOfKnownCommands_ThenDecodingNeverThrowsAndEveryDecodedCommandEncodesStably()
@@ -81,6 +82,84 @@ public class DecoderFuzzTests
 
         // Assert
         Assert.True(failures.Count == 0, string.Join("\n", failures));
+    }
+
+    [Fact]
+    public void WhenDecodingRandomAndMutatedNestedEncapsulations_ThenDecodingNeverThrowsAndEveryResultHasACommand()
+    {
+        // Arrange
+        var random = new Random(Seed);
+        var failures = new List<string>();
+
+        // Act
+        for (var index = 0; index < EncapsulationFrameCount; index++)
+        {
+            var frame = CreateEncapsulatedFrame(random, random.Next(4));
+            if (random.Next(2) == 0)
+            {
+                Mutate(random, frame);
+            }
+
+            if (CheckEncapsulation(frame) is { } failure)
+            {
+                failures.Add($"{Convert.ToHexString(frame)}: {failure}");
+            }
+        }
+
+        // Assert
+        Assert.True(failures.Count == 0, $"{failures.Count} frames failed:\n{string.Join("\n", failures.Take(20))}");
+    }
+
+    private static byte[] CreateEncapsulatedFrame(Random random, int depth)
+    {
+        if (depth == 0)
+        {
+            return CreateFrame(random, (byte)random.Next(256), (byte)random.Next(256));
+        }
+
+        var inner = CreateEncapsulatedFrame(random, depth - 1);
+        byte[] frame;
+        switch (random.Next(4))
+        {
+            case 0:
+                frame = [0x56, 0x01, .. inner, 0, 0];
+                if (random.Next(4) != 0)
+                {
+                    var crc = Crc16.Compute(frame.AsSpan(0, frame.Length - 2));
+                    frame[^2] = (byte)(crc >> 8);
+                    frame[^1] = (byte)crc;
+                }
+
+                return frame;
+            case 1:
+                return [0x60, 0x0D, (byte)random.Next(256), (byte)random.Next(256), .. inner];
+            case 2:
+                var second = CreateEncapsulatedFrame(random, depth - 1);
+                return [0x8F, 0x01, 2, (byte)inner.Length, .. inner, (byte)second.Length, .. second];
+            default:
+                return [0x6C, 0x01, (byte)random.Next(256), (byte)inner.Length, .. inner];
+        }
+    }
+
+    private static void Mutate(Random random, byte[] frame)
+    {
+        for (var count = random.Next(1, 4); count > 0 && frame.Length > 0; count--)
+        {
+            frame[random.Next(frame.Length)] = (byte)random.Next(256);
+        }
+    }
+
+    private static string? CheckEncapsulation(byte[] frame)
+    {
+        try
+        {
+            var received = ZWaveEncapsulation.Decode(frame);
+            return received.Length == 0 || received.Any(entry => entry.Command is null) ? "no command was returned" : null;
+        }
+        catch (Exception exception)
+        {
+            return $"threw {exception.GetType().Name}: {exception.Message}";
+        }
     }
 
     private static byte[] CreateFrame(Random random, byte commandClass, byte command)

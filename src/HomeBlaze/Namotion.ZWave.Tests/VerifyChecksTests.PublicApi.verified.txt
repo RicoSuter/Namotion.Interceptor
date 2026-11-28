@@ -11181,6 +11181,21 @@ namespace Namotion.ZWave.CommandClasses
     {
         public static byte[] Encode(this Namotion.ZWave.CommandClasses.IZWaveCommand command, byte version) { }
     }
+    public static class ZWaveEncapsulation
+    {
+        public static Namotion.ZWave.CommandClasses.SupervisionReport CreateSupervisionReport(Namotion.ZWave.CommandClasses.ZWaveReceivedCommand received) { }
+        public static System.Collections.Immutable.ImmutableArray<Namotion.ZWave.CommandClasses.ZWaveReceivedCommand> Decode(System.ReadOnlySpan<byte> command) { }
+        public static byte[] Encode(Namotion.ZWave.CommandClasses.IZWaveCommand command, byte version, byte endpoint) { }
+    }
+    [System.Flags]
+    public enum ZWaveEncapsulationLayers
+    {
+        None = 0,
+        Crc16 = 1,
+        MultiChannel = 2,
+        MultiCommand = 4,
+        Supervision = 8,
+    }
     public static class ZWaveLevel
     {
         public static byte? ToLevel(byte value) { }
@@ -11399,6 +11414,14 @@ namespace Namotion.ZWave.CommandClasses
         RoleTypeEndNodeSleepingListening = 7,
         RoleTypeEndNodeNetworkAware = 8,
         RoleTypeEndNodeWakeOnEvent = 9,
+    }
+    public sealed class ZWaveReceivedCommand : System.IEquatable<Namotion.ZWave.CommandClasses.ZWaveReceivedCommand>
+    {
+        public ZWaveReceivedCommand(Namotion.ZWave.CommandClasses.IZWaveCommand Command, byte Endpoint, Namotion.ZWave.CommandClasses.ZWaveEncapsulationLayers Encapsulation, byte? SupervisionSessionId) { }
+        public Namotion.ZWave.CommandClasses.IZWaveCommand Command { get; init; }
+        public Namotion.ZWave.CommandClasses.ZWaveEncapsulationLayers Encapsulation { get; init; }
+        public byte Endpoint { get; init; }
+        public byte? SupervisionSessionId { get; init; }
     }
     public sealed class ZWaveScale : System.IEquatable<Namotion.ZWave.CommandClasses.ZWaveScale>
     {

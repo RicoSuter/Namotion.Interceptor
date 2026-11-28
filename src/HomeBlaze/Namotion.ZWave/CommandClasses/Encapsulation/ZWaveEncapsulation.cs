@@ -1,0 +1,124 @@
+using System.Collections.Immutable;
+
+namespace Namotion.ZWave.CommandClasses;
+
+/// <summary>
+/// Unwraps and wraps the CRC-16, Multi Channel, Multi Command and Supervision encapsulations.
+/// </summary>
+public static class ZWaveEncapsulation
+{
+    private const byte MaximumEndpoint = 127;
+
+    private readonly record struct Context(byte Endpoint, ZWaveEncapsulationLayers Flags, byte? SupervisionSessionId);
+
+    /// <summary>
+    /// Decodes a received command and the commands it encapsulates, in order. Never throws: an invalid encapsulation
+    /// becomes one <see cref="UnknownCommand"/> with <see cref="UnknownCommandReason.Malformed"/>, and Security,
+    /// Security 2 and Transport Service commands one with <see cref="UnknownCommandReason.Unsupported"/>.
+    /// </summary>
+    public static ImmutableArray<ZWaveReceivedCommand> Decode(ReadOnlySpan<byte> command)
+    {
+        var results = ImmutableArray.CreateBuilder<ZWaveReceivedCommand>(1);
+        Decode(command, new Context(0, ZWaveEncapsulationLayers.None, null), results);
+        return results.ToImmutable();
+    }
+
+    /// <summary>
+    /// Encodes a command for an endpoint: as is for the root device (0), wrapped in a Multi Channel encapsulation otherwise.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="endpoint"/> is above 127, or see <see cref="IZWaveCommand.EncodePayload"/>.</exception>
+    /// <exception cref="InvalidOperationException">See <see cref="IZWaveCommand.EncodePayload"/>.</exception>
+    public static byte[] Encode(IZWaveCommand command, byte version, byte endpoint)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(endpoint, MaximumEndpoint);
+        var inner = command.Encode(version);
+        if (endpoint == 0)
+        {
+            return inner;
+        }
+
+        return new MultiChannelCmdEncap
+        {
+            SourceEndPoint = 0,
+            DestinationEndPoint = endpoint,
+            BitAddress = false,
+            CommandClass = (ZWaveCommandClassId)inner[0],
+            Command = inner[1],
+            Parameter = inner.AsMemory(2)
+        }.Encode(MultiChannelCmdEncap.MinimumVersion);
+    }
+
+    /// <summary>
+    /// Creates the Supervision Report that answers a supervised command: Success, or No Support when the command was not decoded.
+    /// </summary>
+    /// <exception cref="ArgumentException">The command was not received through Supervision.</exception>
+    public static SupervisionReport CreateSupervisionReport(ZWaveReceivedCommand received)
+    {
+        ArgumentNullException.ThrowIfNull(received);
+        if (received.SupervisionSessionId is not { } sessionId)
+        {
+            throw new ArgumentException("The command was not received through Supervision.", nameof(received));
+        }
+
+        return new SupervisionReport
+        {
+            SessionId = sessionId,
+            WakeUpRequest = false,
+            MoreStatusUpdates = false,
+            Status = received.Command is UnknownCommand ? SupervisionStatus.NoSupport : SupervisionStatus.Success,
+            Duration = 0
+        };
+    }
+
+    private static void Decode(ReadOnlySpan<byte> command, Context context, ImmutableArray<ZWaveReceivedCommand>.Builder results)
+    {
+        if (command.Length > 0 && IsUnsupported(command[0]))
+        {
+            Add(results, UnknownCommand.Create(command, UnknownCommandReason.Unsupported), context);
+            return;
+        }
+
+        switch (ZWaveCommandDecoder.Decode(command))
+        {
+            case Crc16Encap crc16 when !context.Flags.HasFlag(ZWaveEncapsulationLayers.Crc16):
+                if (Crc16.Compute(command[..^2]) != crc16.Checksum)
+                {
+                    Add(results, UnknownCommand.Create(command, UnknownCommandReason.Malformed), context);
+                    return;
+                }
+
+                Decode(Inner(crc16.CommandClass, crc16.Command, crc16.Data.Span), context with { Flags = context.Flags | ZWaveEncapsulationLayers.Crc16 }, results);
+                return;
+            case MultiChannelCmdEncap multiChannel when !context.Flags.HasFlag(ZWaveEncapsulationLayers.MultiChannel):
+                Decode(Inner(multiChannel.CommandClass, multiChannel.Command, multiChannel.Parameter.Span),
+                    context with { Endpoint = multiChannel.SourceEndPoint, Flags = context.Flags | ZWaveEncapsulationLayers.MultiChannel }, results);
+                return;
+            case MultiCmdEncap multiCommand when !context.Flags.HasFlag(ZWaveEncapsulationLayers.MultiCommand):
+                foreach (var entry in multiCommand.EncapsulatedCommands)
+                {
+                    Decode(Inner(entry.CommandClass, entry.Command, entry.Data.Span), context with { Flags = context.Flags | ZWaveEncapsulationLayers.MultiCommand }, results);
+                }
+
+                return;
+            case SupervisionGet supervision when !context.Flags.HasFlag(ZWaveEncapsulationLayers.Supervision):
+                Decode(supervision.EncapsulatedCommand.Span,
+                    context with { Flags = context.Flags | ZWaveEncapsulationLayers.Supervision, SupervisionSessionId = supervision.SessionId }, results);
+                return;
+            case Crc16Encap or MultiChannelCmdEncap or MultiCmdEncap or SupervisionGet:
+                Add(results, UnknownCommand.Create(command, UnknownCommandReason.Malformed), context);
+                return;
+            case var decoded:
+                Add(results, decoded, context);
+                return;
+        }
+    }
+
+    private static void Add(ImmutableArray<ZWaveReceivedCommand>.Builder results, IZWaveCommand command, Context context)
+        => results.Add(new ZWaveReceivedCommand(command, context.Endpoint, context.Flags, context.SupervisionSessionId));
+
+    private static byte[] Inner(ZWaveCommandClassId commandClass, byte command, ReadOnlySpan<byte> payload) => [(byte)commandClass, command, .. payload];
+
+    private static bool IsUnsupported(byte commandClass)
+        => commandClass is (byte)ZWaveCommandClassId.Security or (byte)ZWaveCommandClassId.Security2 or (byte)ZWaveCommandClassId.TransportService;
+}
