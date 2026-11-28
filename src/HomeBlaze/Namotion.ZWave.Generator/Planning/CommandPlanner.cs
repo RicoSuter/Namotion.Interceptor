@@ -120,9 +120,15 @@ internal static partial class CommandPlanner
     }
 
     // A member named like the IZWaveCommand identity would shadow it with another meaning: the command class and command
-    // of an encapsulated command, or a list of command classes. Any other such member gets the Value suffix.
+    // of an encapsulated command, or a list of command classes. Any other such member gets the Value suffix. A whole
+    // encapsulated command is EncapsulatedCommandBytes, apart from the command ID that EncapsulatedCommand names.
     private static void RenameCommandReferences(List<Candidate> candidates)
     {
+        foreach (var candidate in candidates.Where(candidate => candidate is { Field: null, Parameter: BytesParameter { Reference: ParameterReference.EncapsulatedCommand } }))
+        {
+            candidate.Name = "Encapsulated" + IdentityCommand + "Bytes";
+        }
+
         var carriesCommand = candidates.Any(candidate => candidate is { Field: null, Parameter.Reference: ParameterReference.CommandData });
         foreach (var candidate in candidates.Where(candidate => candidate is { Field: null, Name: IdentityCommandClass or IdentityCommand }))
         {

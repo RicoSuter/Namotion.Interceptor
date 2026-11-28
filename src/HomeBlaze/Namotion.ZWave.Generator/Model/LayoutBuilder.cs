@@ -241,6 +241,7 @@ internal static class LayoutBuilder
         "CMD_CLASS_REF" => ParameterReference.CommandClass,
         "CMD_REF" => ParameterReference.Command,
         "CMD_DATA" => ParameterReference.CommandData,
+        "CMD_ENCAP" => ParameterReference.EncapsulatedCommand,
         _ => ParameterReference.None
     };
 

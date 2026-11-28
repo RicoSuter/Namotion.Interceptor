@@ -135,7 +135,7 @@ public static class ZWaveEncapsulation
 
                 return;
             case SupervisionGet supervision when !context.Flags.HasFlag(ZWaveEncapsulationLayers.Supervision):
-                Decode(supervision.EncapsulatedCommand.Span,
+                Decode(supervision.EncapsulatedCommandBytes.Span,
                     context with { Flags = context.Flags | ZWaveEncapsulationLayers.Supervision, SupervisionSessionId = supervision.SessionId }, results);
                 return;
             case Crc16Encap or MultiChannelCmdEncap:

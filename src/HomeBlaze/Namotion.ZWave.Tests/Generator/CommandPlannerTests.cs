@@ -138,6 +138,19 @@ public class CommandPlannerTests
         Assert.Equal(["EncapsulatedCommandClass", "EncapsulatedCommand", "Data"], entry.Members.Select(member => member.Name));
     }
 
+    [Theory]
+    [InlineData("SupervisionGet")]
+    [InlineData("WakeOnCriticalMessageNotify")]
+    public void WhenAParameterHoldsAWholeEncapsulatedCommand_ThenItIsNamedEncapsulatedCommandBytes(string typeName)
+    {
+        // Act
+        var members = GetScope(typeName).Members.Select(member => $"{member.DeclaredType} {member.Name}").ToList();
+
+        // Assert
+        Assert.Contains("ReadOnlyMemory<byte> EncapsulatedCommandBytes", members);
+        Assert.DoesNotContain(members, member => member.EndsWith(" EncapsulatedCommand", StringComparison.Ordinal) || member.EndsWith(" EncapsulatedPayload", StringComparison.Ordinal));
+    }
+
     [Fact]
     public void WhenAnEnumWouldBeNamedLikeARecord_ThenItGetsTheValueSuffix()
     {

@@ -45,7 +45,10 @@ internal enum ParameterReference
     Command,
 
     /// <summary>The payload of an encapsulated command (CMD_DATA).</summary>
-    CommandData
+    CommandData,
+
+    /// <summary>A whole encapsulated command with its command class and command IDs (CMD_ENCAP).</summary>
+    EncapsulatedCommand
 }
 
 /// <summary>An unsigned big-endian integer of <see cref="Width"/> bytes, with named values for a CONST parameter.</summary>

@@ -8825,7 +8825,7 @@ namespace Namotion.ZWave.CommandClasses
     public sealed class SupervisionGet : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.SupervisionGet>, System.IEquatable<Namotion.ZWave.CommandClasses.SupervisionGet>
     {
         public SupervisionGet() { }
-        public required System.ReadOnlyMemory<byte> EncapsulatedCommand { get; init; }
+        public required System.ReadOnlyMemory<byte> EncapsulatedCommandBytes { get; init; }
         public required byte SessionId { get; init; }
         public required bool StatusUpdates { get; init; }
         public static Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
@@ -11326,7 +11326,7 @@ namespace Namotion.ZWave.CommandClasses
     public sealed class WakeOnCriticalMessageNotify : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.WakeOnCriticalMessageNotify>, System.IEquatable<Namotion.ZWave.CommandClasses.WakeOnCriticalMessageNotify>
     {
         public WakeOnCriticalMessageNotify() { }
-        public required System.ReadOnlyMemory<byte> EncapsulatedPayload { get; init; }
+        public required System.ReadOnlyMemory<byte> EncapsulatedCommandBytes { get; init; }
         public required byte Severity { get; init; }
         public static Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
         public static byte CommandId { get; }

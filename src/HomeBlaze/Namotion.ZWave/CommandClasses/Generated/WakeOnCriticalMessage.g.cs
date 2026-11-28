@@ -155,7 +155,7 @@ public sealed partial record WakeOnCriticalMessageNotify : IZWaveCommand<WakeOnC
     /// <summary>
     /// Encapsulated Payload.
     /// </summary>
-    public required ReadOnlyMemory<byte> EncapsulatedPayload { get; init; }
+    public required ReadOnlyMemory<byte> EncapsulatedCommandBytes { get; init; }
 
     /// <inheritdoc />
     public static bool TryDecode(ReadOnlySpan<byte> payload, [NotNullWhen(true)] out WakeOnCriticalMessageNotify? command)
@@ -168,7 +168,7 @@ public sealed partial record WakeOnCriticalMessageNotify : IZWaveCommand<WakeOnC
         command = new WakeOnCriticalMessageNotify
         {
             Severity = (byte)(p0 & 0x07),
-            EncapsulatedPayload = p2.ToArray(),
+            EncapsulatedCommandBytes = p2.ToArray(),
         };
         return true;
     }
@@ -178,8 +178,8 @@ public sealed partial record WakeOnCriticalMessageNotify : IZWaveCommand<WakeOnC
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(WakeOnCriticalMessageNotify));
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(Severity, 0x07, 0, nameof(Severity)));
-        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(EncapsulatedPayload.Length, 0xFF, 0, "Payload Length"));
-        ZWaveEncoding.WriteBytes(buffer, EncapsulatedPayload.Span);
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(EncapsulatedCommandBytes.Length, 0xFF, 0, "Payload Length"));
+        ZWaveEncoding.WriteBytes(buffer, EncapsulatedCommandBytes.Span);
     }
 
     /// <summary>
@@ -188,14 +188,14 @@ public sealed partial record WakeOnCriticalMessageNotify : IZWaveCommand<WakeOnC
     public bool Equals(WakeOnCriticalMessageNotify? other)
         => other is not null
            && Severity == other.Severity
-           && ZWaveEquality.BytesEqual(EncapsulatedPayload, other.EncapsulatedPayload);
+           && ZWaveEquality.BytesEqual(EncapsulatedCommandBytes, other.EncapsulatedCommandBytes);
 
     /// <inheritdoc />
     public override int GetHashCode()
     {
         var hash = new HashCode();
         hash.Add(Severity);
-        ZWaveEquality.AddBytes(ref hash, EncapsulatedPayload);
+        ZWaveEquality.AddBytes(ref hash, EncapsulatedCommandBytes);
         return hash.ToHashCode();
     }
 }

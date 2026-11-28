@@ -67,7 +67,7 @@ public sealed partial record SupervisionGet : IZWaveCommand<SupervisionGet>
     /// <summary>
     /// Encapsulated Command.
     /// </summary>
-    public required ReadOnlyMemory<byte> EncapsulatedCommand { get; init; }
+    public required ReadOnlyMemory<byte> EncapsulatedCommandBytes { get; init; }
 
     /// <inheritdoc />
     public static bool TryDecode(ReadOnlySpan<byte> payload, [NotNullWhen(true)] out SupervisionGet? command)
@@ -81,7 +81,7 @@ public sealed partial record SupervisionGet : IZWaveCommand<SupervisionGet>
         {
             SessionId = (byte)(p0 & 0x3F),
             StatusUpdates = (p0 & 0x80) != 0,
-            EncapsulatedCommand = p2.ToArray(),
+            EncapsulatedCommandBytes = p2.ToArray(),
         };
         return true;
     }
@@ -91,8 +91,8 @@ public sealed partial record SupervisionGet : IZWaveCommand<SupervisionGet>
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(SupervisionGet));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(SessionId, 0x3F, 0, nameof(SessionId)) | ZWaveEncoding.Flag(StatusUpdates, 0x80)));
-        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(EncapsulatedCommand.Length, 0xFF, 0, "Encapsulated Command Length"));
-        ZWaveEncoding.WriteBytes(buffer, EncapsulatedCommand.Span);
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(EncapsulatedCommandBytes.Length, 0xFF, 0, "Encapsulated Command Length"));
+        ZWaveEncoding.WriteBytes(buffer, EncapsulatedCommandBytes.Span);
     }
 
     /// <summary>
@@ -102,7 +102,7 @@ public sealed partial record SupervisionGet : IZWaveCommand<SupervisionGet>
         => other is not null
            && SessionId == other.SessionId
            && StatusUpdates == other.StatusUpdates
-           && ZWaveEquality.BytesEqual(EncapsulatedCommand, other.EncapsulatedCommand);
+           && ZWaveEquality.BytesEqual(EncapsulatedCommandBytes, other.EncapsulatedCommandBytes);
 
     /// <inheritdoc />
     public override int GetHashCode()
@@ -110,7 +110,7 @@ public sealed partial record SupervisionGet : IZWaveCommand<SupervisionGet>
         var hash = new HashCode();
         hash.Add(SessionId);
         hash.Add(StatusUpdates);
-        ZWaveEquality.AddBytes(ref hash, EncapsulatedCommand);
+        ZWaveEquality.AddBytes(ref hash, EncapsulatedCommandBytes);
         return hash.ToHashCode();
     }
 }
