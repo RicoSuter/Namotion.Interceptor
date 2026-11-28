@@ -14,7 +14,8 @@ public static class ZWaveEncapsulation
 
     /// <summary>
     /// Decodes a received command and the commands it encapsulates, in order. Never throws and never returns an empty
-    /// list: an invalid encapsulation, or one that carries no command, becomes one <see cref="UnknownCommand"/> with
+    /// list: an invalid encapsulation (such as a wrong checksum, a second layer of the same kind or a Multi Instance
+    /// instance above 127), or one that carries no command, becomes one <see cref="UnknownCommand"/> with
     /// <see cref="UnknownCommandReason.Malformed"/>, and Security, Security 2 and Transport Service commands one with
     /// <see cref="UnknownCommandReason.Unsupported"/>.
     /// </summary>
@@ -118,6 +119,10 @@ public static class ZWaveEncapsulation
             case MultiChannelCmdEncap multiChannel when !context.Flags.HasFlag(ZWaveEncapsulationLayers.MultiChannel):
                 Decode(Inner(multiChannel.EncapsulatedCommandClass, multiChannel.EncapsulatedCommand, multiChannel.Parameter.Span),
                     context with { Endpoint = multiChannel.SourceEndPoint, Flags = context.Flags | ZWaveEncapsulationLayers.MultiChannel }, results);
+                return;
+            case MultiChannelMultiInstanceCmdEncap when command[2] > MaximumEndpoint:
+                // Version 1 defines the instance as a whole byte, which the decoded record and an endpoint cannot hold.
+                Add(results, UnknownCommand.Create(command, UnknownCommandReason.Malformed), context);
                 return;
             case MultiChannelMultiInstanceCmdEncap multiInstance when !context.Flags.HasFlag(ZWaveEncapsulationLayers.MultiChannel):
                 Decode(Inner(multiInstance.EncapsulatedCommandClass, multiInstance.EncapsulatedCommand, multiInstance.Parameter.Span),

@@ -42,6 +42,19 @@ public class ZWaveEncapsulationTests
     }
 
     [Fact]
+    public void WhenAMultiInstanceInstanceIsAbove127_ThenTheEncapsulationIsMalformed()
+    {
+        // Act
+        var received = ZWaveEncapsulation.Decode([0x60, 0x06, 0xC8, 0x6C, 0x01, 0x05, 0x03, 0x25, 0x01, 0xFF]).Single();
+
+        // Assert
+        Assert.Equal(UnknownCommandReason.Malformed, Assert.IsType<UnknownCommand>(received.Command).Reason);
+        Assert.Equal(0, received.Endpoint);
+        Assert.Equal(ZWaveEncapsulationLayers.None, received.Encapsulation);
+        Assert.Null(received.SupervisionSessionId);
+    }
+
+    [Fact]
     public void WhenAMultiCommandIsReceived_ThenEveryInnerCommandIsReturnedInOrder()
     {
         // Act
