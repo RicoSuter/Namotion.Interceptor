@@ -17,40 +17,40 @@ public static class Actions
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>ActionList: list of ActionStruct.</summary>
+        /// <summary>List of ActionStruct.</summary>
         public const uint ActionList = 0x0000;
-        /// <summary>EndpointLists: list of EndpointListStruct.</summary>
+        /// <summary>List of EndpointListStruct.</summary>
         public const uint EndpointLists = 0x0001;
-        /// <summary>SetupUrl: string.</summary>
+        /// <summary>string.</summary>
         public const uint SetupUrl = 0x0002;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>InstantAction: payload InstantActionRequest, status response.</summary>
+        /// <summary>Payload InstantActionRequest, status response.</summary>
         public const uint InstantAction = 0x0000;
-        /// <summary>InstantActionWithTransition: payload InstantActionWithTransitionRequest, status response.</summary>
+        /// <summary>Payload InstantActionWithTransitionRequest, status response.</summary>
         public const uint InstantActionWithTransition = 0x0001;
-        /// <summary>StartAction: payload StartActionRequest, status response.</summary>
+        /// <summary>Payload StartActionRequest, status response.</summary>
         public const uint StartAction = 0x0002;
-        /// <summary>StartActionWithDuration: payload StartActionWithDurationRequest, status response.</summary>
+        /// <summary>Payload StartActionWithDurationRequest, status response.</summary>
         public const uint StartActionWithDuration = 0x0003;
-        /// <summary>StopAction: payload StopActionRequest, status response.</summary>
+        /// <summary>Payload StopActionRequest, status response.</summary>
         public const uint StopAction = 0x0004;
-        /// <summary>PauseAction: payload PauseActionRequest, status response.</summary>
+        /// <summary>Payload PauseActionRequest, status response.</summary>
         public const uint PauseAction = 0x0005;
-        /// <summary>PauseActionWithDuration: payload PauseActionWithDurationRequest, status response.</summary>
+        /// <summary>Payload PauseActionWithDurationRequest, status response.</summary>
         public const uint PauseActionWithDuration = 0x0006;
-        /// <summary>ResumeAction: payload ResumeActionRequest, status response.</summary>
+        /// <summary>Payload ResumeActionRequest, status response.</summary>
         public const uint ResumeAction = 0x0007;
-        /// <summary>EnableAction: payload EnableActionRequest, status response.</summary>
+        /// <summary>Payload EnableActionRequest, status response.</summary>
         public const uint EnableAction = 0x0008;
-        /// <summary>EnableActionWithDuration: payload EnableActionWithDurationRequest, status response.</summary>
+        /// <summary>Payload EnableActionWithDurationRequest, status response.</summary>
         public const uint EnableActionWithDuration = 0x0009;
-        /// <summary>DisableAction: payload DisableActionRequest, status response.</summary>
+        /// <summary>Payload DisableActionRequest, status response.</summary>
         public const uint DisableAction = 0x000A;
-        /// <summary>DisableActionWithDuration: payload DisableActionWithDurationRequest, status response.</summary>
+        /// <summary>Payload DisableActionWithDurationRequest, status response.</summary>
         public const uint DisableActionWithDuration = 0x000B;
     }
 
@@ -74,9 +74,9 @@ public static class Actions
     /// <summary>The event IDs.</summary>
     public static class Events
     {
-        /// <summary>StateChanged: info priority, payload StateChangedEvent.</summary>
+        /// <summary>Info priority, payload StateChangedEvent.</summary>
         public const uint StateChanged = 0x0000;
-        /// <summary>ActionFailed: info priority, payload ActionFailedEvent.</summary>
+        /// <summary>Info priority, payload ActionFailedEvent.</summary>
         public const uint ActionFailed = 0x0001;
     }
 
@@ -119,10 +119,8 @@ public static class Actions
             State = (ActionStateEnum)MatterFields.Required(value, 5, "state").GetInt32(),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "actionId");
             writer.WriteUInt64(ActionId);
@@ -187,10 +185,8 @@ public static class Actions
             Endpoints = MatterFields.Required(value, 3, "endpoints").GetList(static item => item.GetUInt16()),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "endpointListId");
             writer.WriteUInt64(EndpointListId);
@@ -200,9 +196,9 @@ public static class Actions
             writer.WriteUInt64((ulong)Type);
             writer.WriteFieldName(3, "endpoints");
             writer.WriteStartList();
-            foreach (var item in Endpoints)
+            for (var index = 0; index < Endpoints.Count; index++)
             {
-                writer.WriteUInt64(item);
+                writer.WriteUInt64(Endpoints[index]);
             }
             writer.WriteEndList();
             writer.WriteEndStruct();
@@ -223,10 +219,8 @@ public static class Actions
 
         public uint? InvokeId { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "actionId");
             writer.WriteUInt64(ActionId);
@@ -248,10 +242,8 @@ public static class Actions
 
         public required ushort TransitionTime { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "actionId");
             writer.WriteUInt64(ActionId);
@@ -273,10 +265,8 @@ public static class Actions
 
         public uint? InvokeId { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "actionId");
             writer.WriteUInt64(ActionId);
@@ -298,10 +288,8 @@ public static class Actions
 
         public required uint Duration { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "actionId");
             writer.WriteUInt64(ActionId);
@@ -323,10 +311,8 @@ public static class Actions
 
         public uint? InvokeId { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "actionId");
             writer.WriteUInt64(ActionId);
@@ -346,10 +332,8 @@ public static class Actions
 
         public uint? InvokeId { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "actionId");
             writer.WriteUInt64(ActionId);
@@ -371,10 +355,8 @@ public static class Actions
 
         public required uint Duration { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "actionId");
             writer.WriteUInt64(ActionId);
@@ -396,10 +378,8 @@ public static class Actions
 
         public uint? InvokeId { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "actionId");
             writer.WriteUInt64(ActionId);
@@ -419,10 +399,8 @@ public static class Actions
 
         public uint? InvokeId { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "actionId");
             writer.WriteUInt64(ActionId);
@@ -444,10 +422,8 @@ public static class Actions
 
         public required uint Duration { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "actionId");
             writer.WriteUInt64(ActionId);
@@ -469,10 +445,8 @@ public static class Actions
 
         public uint? InvokeId { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "actionId");
             writer.WriteUInt64(ActionId);
@@ -494,10 +468,8 @@ public static class Actions
 
         public required uint Duration { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "actionId");
             writer.WriteUInt64(ActionId);

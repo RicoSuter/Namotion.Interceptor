@@ -29,32 +29,32 @@ public static class OnOff
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>OnOff: bool.</summary>
+        /// <summary>bool.</summary>
         public const uint OnOff = 0x0000;
-        /// <summary>GlobalSceneControl: bool.</summary>
+        /// <summary>bool.</summary>
         public const uint GlobalSceneControl = 0x4000;
-        /// <summary>OnTime: uint16, writable.</summary>
+        /// <summary>uint16, writable.</summary>
         public const uint OnTime = 0x4001;
-        /// <summary>OffWaitTime: uint16, writable.</summary>
+        /// <summary>uint16, writable.</summary>
         public const uint OffWaitTime = 0x4002;
-        /// <summary>StartUpOnOff: StartUpOnOffEnum, nullable, writable.</summary>
+        /// <summary>StartUpOnOffEnum, nullable, writable.</summary>
         public const uint StartUpOnOff = 0x4003;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>Off: no fields, status response.</summary>
+        /// <summary>No fields, status response.</summary>
         public const uint Off = 0x0000;
-        /// <summary>On: no fields, status response.</summary>
+        /// <summary>No fields, status response.</summary>
         public const uint On = 0x0001;
-        /// <summary>Toggle: no fields, status response.</summary>
+        /// <summary>No fields, status response.</summary>
         public const uint Toggle = 0x0002;
-        /// <summary>OffWithEffect: payload OffWithEffectRequest, status response.</summary>
+        /// <summary>Payload OffWithEffectRequest, status response.</summary>
         public const uint OffWithEffect = 0x0040;
-        /// <summary>OnWithRecallGlobalScene: no fields, status response.</summary>
+        /// <summary>No fields, status response.</summary>
         public const uint OnWithRecallGlobalScene = 0x0041;
-        /// <summary>OnWithTimedOff: payload OnWithTimedOffRequest, status response.</summary>
+        /// <summary>Payload OnWithTimedOffRequest, status response.</summary>
         public const uint OnWithTimedOff = 0x0042;
     }
 
@@ -107,10 +107,8 @@ public static class OnOff
 
         public required byte EffectVariant { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "effectIdentifier");
             writer.WriteUInt64((ulong)EffectIdentifier);
@@ -129,10 +127,8 @@ public static class OnOff
 
         public required ushort OffWaitTime { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "onOffControl");
             writer.WriteUInt64((ulong)OnOffControl);

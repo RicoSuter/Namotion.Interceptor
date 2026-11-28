@@ -17,18 +17,18 @@ public static class WiFiNetworkManagement
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>Ssid: octstr, nullable.</summary>
+        /// <summary>octstr, nullable.</summary>
         public const uint Ssid = 0x0000;
-        /// <summary>PassphraseSurrogate: uint64, nullable.</summary>
+        /// <summary>uint64, nullable.</summary>
         public const uint PassphraseSurrogate = 0x0001;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>NetworkPassphraseRequest: no fields, response NetworkPassphraseResponse.</summary>
+        /// <summary>No fields, response NetworkPassphraseResponse.</summary>
         public const uint NetworkPassphraseRequest = 0x0000;
-        /// <summary>NetworkPassphraseResponse: payload NetworkPassphraseResponse.</summary>
+        /// <summary>Payload NetworkPassphraseResponse.</summary>
         public const uint NetworkPassphraseResponse = 0x0001;
     }
 

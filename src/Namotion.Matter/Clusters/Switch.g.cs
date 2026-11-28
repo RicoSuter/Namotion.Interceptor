@@ -35,30 +35,30 @@ public static class Switch
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>NumberOfPositions: uint8.</summary>
+        /// <summary>uint8.</summary>
         public const uint NumberOfPositions = 0x0000;
-        /// <summary>CurrentPosition: uint8.</summary>
+        /// <summary>uint8.</summary>
         public const uint CurrentPosition = 0x0001;
-        /// <summary>MultiPressMax: uint8.</summary>
+        /// <summary>uint8.</summary>
         public const uint MultiPressMax = 0x0002;
     }
 
     /// <summary>The event IDs.</summary>
     public static class Events
     {
-        /// <summary>SwitchLatched: info priority, payload SwitchLatchedEvent.</summary>
+        /// <summary>Info priority, payload SwitchLatchedEvent.</summary>
         public const uint SwitchLatched = 0x0000;
-        /// <summary>InitialPress: info priority, payload InitialPressEvent.</summary>
+        /// <summary>Info priority, payload InitialPressEvent.</summary>
         public const uint InitialPress = 0x0001;
-        /// <summary>LongPress: info priority, payload LongPressEvent.</summary>
+        /// <summary>Info priority, payload LongPressEvent.</summary>
         public const uint LongPress = 0x0002;
-        /// <summary>ShortRelease: info priority, payload ShortReleaseEvent.</summary>
+        /// <summary>Info priority, payload ShortReleaseEvent.</summary>
         public const uint ShortRelease = 0x0003;
-        /// <summary>LongRelease: info priority, payload LongReleaseEvent.</summary>
+        /// <summary>Info priority, payload LongReleaseEvent.</summary>
         public const uint LongRelease = 0x0004;
-        /// <summary>MultiPressOngoing: info priority, payload MultiPressOngoingEvent.</summary>
+        /// <summary>Info priority, payload MultiPressOngoingEvent.</summary>
         public const uint MultiPressOngoing = 0x0005;
-        /// <summary>MultiPressComplete: info priority, payload MultiPressCompleteEvent.</summary>
+        /// <summary>Info priority, payload MultiPressCompleteEvent.</summary>
         public const uint MultiPressComplete = 0x0006;
     }
 

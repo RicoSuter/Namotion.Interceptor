@@ -17,9 +17,9 @@ public static class EcosystemInformation
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>DeviceDirectory: list of EcosystemDeviceStruct.</summary>
+        /// <summary>List of EcosystemDeviceStruct.</summary>
         public const uint DeviceDirectory = 0x0000;
-        /// <summary>LocationDirectory: list of EcosystemLocationStruct.</summary>
+        /// <summary>List of EcosystemLocationStruct.</summary>
         public const uint LocationDirectory = 0x0001;
     }
 
@@ -36,10 +36,8 @@ public static class EcosystemInformation
             Revision = MatterFields.Required(value, 1, "revision").GetUInt16(),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "deviceType");
             writer.WriteUInt64(DeviceType);
@@ -74,16 +72,14 @@ public static class EcosystemInformation
             DeviceNameLastEdit = MatterFields.Optional(value, 1, "deviceNameLastEdit") is { IsNull: false } field1 ? field1.GetEpochMicroseconds() : null,
             BridgedEndpoint = MatterFields.Optional(value, 2, "bridgedEndpoint") is { IsNull: false } field2 ? field2.GetUInt16() : null,
             OriginalEndpoint = MatterFields.Optional(value, 3, "originalEndpoint") is { IsNull: false } field3 ? field3.GetUInt16() : null,
-            DeviceTypes = MatterFields.Required(value, 4, "deviceTypes").GetList(static item => DeviceTypeStruct.Read(item)),
+            DeviceTypes = MatterFields.Required(value, 4, "deviceTypes").GetList(DeviceTypeStruct.Read),
             UniqueLocationIds = MatterFields.Required(value, 5, "uniqueLocationIds").GetList(static item => item.GetString()),
             UniqueLocationIdsLastEdit = MatterFields.Required(value, 6, "uniqueLocationIdsLastEdit").GetEpochMicroseconds(),
             FabricIndex = MatterFields.Optional(value, 254, "fabricIndex") is { IsNull: false } field254 ? field254.GetByte() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             if (DeviceName is { } field0)
             {
@@ -106,17 +102,12 @@ public static class EcosystemInformation
                 writer.WriteUInt64(field3);
             }
             writer.WriteFieldName(4, "deviceTypes");
-            writer.WriteStartList();
-            foreach (var item in DeviceTypes)
-            {
-                item.Write(writer);
-            }
-            writer.WriteEndList();
+            MatterFields.WriteList(writer, DeviceTypes);
             writer.WriteFieldName(5, "uniqueLocationIds");
             writer.WriteStartList();
-            foreach (var item in UniqueLocationIds)
+            for (var index = 0; index < UniqueLocationIds.Count; index++)
             {
-                writer.WriteString(item);
+                writer.WriteString(UniqueLocationIds[index]);
             }
             writer.WriteEndList();
             writer.WriteFieldName(6, "uniqueLocationIdsLastEdit");
@@ -149,10 +140,8 @@ public static class EcosystemInformation
             FabricIndex = MatterFields.Optional(value, 254, "fabricIndex") is { IsNull: false } field254 ? field254.GetByte() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "uniqueLocationId");
             writer.WriteString(UniqueLocationId);

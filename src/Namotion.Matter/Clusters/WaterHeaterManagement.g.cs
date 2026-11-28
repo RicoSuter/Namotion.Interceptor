@@ -27,26 +27,26 @@ public static class WaterHeaterManagement
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>HeaterTypes: WaterHeaterHeatSourceBitmap.</summary>
+        /// <summary>WaterHeaterHeatSourceBitmap.</summary>
         public const uint HeaterTypes = 0x0000;
-        /// <summary>HeatDemand: WaterHeaterHeatSourceBitmap.</summary>
+        /// <summary>WaterHeaterHeatSourceBitmap.</summary>
         public const uint HeatDemand = 0x0001;
-        /// <summary>TankVolume: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint TankVolume = 0x0002;
-        /// <summary>EstimatedHeatRequired: energy-mWh.</summary>
+        /// <summary>energy-mWh.</summary>
         public const uint EstimatedHeatRequired = 0x0003;
-        /// <summary>TankPercentage: percent.</summary>
+        /// <summary>percent.</summary>
         public const uint TankPercentage = 0x0004;
-        /// <summary>BoostState: BoostStateEnum.</summary>
+        /// <summary>BoostStateEnum.</summary>
         public const uint BoostState = 0x0005;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>Boost: payload BoostRequest, status response.</summary>
+        /// <summary>Payload BoostRequest, status response.</summary>
         public const uint Boost = 0x0000;
-        /// <summary>CancelBoost: no fields, status response.</summary>
+        /// <summary>No fields, status response.</summary>
         public const uint CancelBoost = 0x0001;
     }
 
@@ -60,9 +60,9 @@ public static class WaterHeaterManagement
     /// <summary>The event IDs.</summary>
     public static class Events
     {
-        /// <summary>BoostStarted: info priority, payload BoostStartedEvent.</summary>
+        /// <summary>Info priority, payload BoostStartedEvent.</summary>
         public const uint BoostStarted = 0x0000;
-        /// <summary>BoostEnded: info priority, no fields.</summary>
+        /// <summary>Info priority, no fields.</summary>
         public const uint BoostEnded = 0x0001;
     }
 
@@ -97,10 +97,8 @@ public static class WaterHeaterManagement
             TargetReheat = MatterFields.Optional(value, 5, "targetReheat") is { IsNull: false } field5 ? field5.GetByte() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "duration");
             writer.WriteUInt64(Duration);
@@ -148,10 +146,8 @@ public static class WaterHeaterManagement
     {
         public required WaterHeaterBoostInfoStruct BoostInfo { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "boostInfo");
             BoostInfo.Write(writer);

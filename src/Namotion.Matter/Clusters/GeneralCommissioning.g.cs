@@ -27,52 +27,52 @@ public static class GeneralCommissioning
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>Breadcrumb: uint64, writable.</summary>
+        /// <summary>uint64, writable.</summary>
         public const uint Breadcrumb = 0x0000;
-        /// <summary>BasicCommissioningInfo: BasicCommissioningInfo.</summary>
+        /// <summary>BasicCommissioningInfo.</summary>
         public const uint BasicCommissioningInfo = 0x0001;
-        /// <summary>RegulatoryConfig: RegulatoryLocationTypeEnum.</summary>
+        /// <summary>RegulatoryLocationTypeEnum.</summary>
         public const uint RegulatoryConfig = 0x0002;
-        /// <summary>LocationCapability: RegulatoryLocationTypeEnum.</summary>
+        /// <summary>RegulatoryLocationTypeEnum.</summary>
         public const uint LocationCapability = 0x0003;
-        /// <summary>SupportsConcurrentConnection: bool.</summary>
+        /// <summary>bool.</summary>
         public const uint SupportsConcurrentConnection = 0x0004;
-        /// <summary>TcAcceptedVersion: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint TcAcceptedVersion = 0x0005;
-        /// <summary>TcMinRequiredVersion: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint TcMinRequiredVersion = 0x0006;
-        /// <summary>TcAcknowledgements: map16.</summary>
+        /// <summary>map16.</summary>
         public const uint TcAcknowledgements = 0x0007;
-        /// <summary>TcAcknowledgementsRequired: bool.</summary>
+        /// <summary>bool.</summary>
         public const uint TcAcknowledgementsRequired = 0x0008;
-        /// <summary>TcUpdateDeadline: uint32, nullable.</summary>
+        /// <summary>uint32, nullable.</summary>
         public const uint TcUpdateDeadline = 0x0009;
-        /// <summary>RecoveryIdentifier: octstr, provisional.</summary>
+        /// <summary>octstr, provisional.</summary>
         public const uint RecoveryIdentifier = 0x000A;
-        /// <summary>NetworkRecoveryReason: NetworkRecoveryReasonEnum, nullable, provisional.</summary>
+        /// <summary>NetworkRecoveryReasonEnum, nullable, provisional.</summary>
         public const uint NetworkRecoveryReason = 0x000B;
-        /// <summary>IsCommissioningWithoutPower: bool.</summary>
+        /// <summary>bool.</summary>
         public const uint IsCommissioningWithoutPower = 0x000C;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>ArmFailSafe: payload ArmFailSafeRequest, response ArmFailSafeResponse.</summary>
+        /// <summary>Payload ArmFailSafeRequest, response ArmFailSafeResponse.</summary>
         public const uint ArmFailSafe = 0x0000;
-        /// <summary>ArmFailSafeResponse: payload ArmFailSafeResponse.</summary>
+        /// <summary>Payload ArmFailSafeResponse.</summary>
         public const uint ArmFailSafeResponse = 0x0001;
-        /// <summary>SetRegulatoryConfig: payload SetRegulatoryConfigRequest, response SetRegulatoryConfigResponse.</summary>
+        /// <summary>Payload SetRegulatoryConfigRequest, response SetRegulatoryConfigResponse.</summary>
         public const uint SetRegulatoryConfig = 0x0002;
-        /// <summary>SetRegulatoryConfigResponse: payload SetRegulatoryConfigResponse.</summary>
+        /// <summary>Payload SetRegulatoryConfigResponse.</summary>
         public const uint SetRegulatoryConfigResponse = 0x0003;
-        /// <summary>CommissioningComplete: no fields, response CommissioningCompleteResponse.</summary>
+        /// <summary>No fields, response CommissioningCompleteResponse.</summary>
         public const uint CommissioningComplete = 0x0004;
-        /// <summary>CommissioningCompleteResponse: payload CommissioningCompleteResponse.</summary>
+        /// <summary>Payload CommissioningCompleteResponse.</summary>
         public const uint CommissioningCompleteResponse = 0x0005;
-        /// <summary>SetTcAcknowledgements: payload SetTcAcknowledgementsRequest, response SetTcAcknowledgementsResponse.</summary>
+        /// <summary>Payload SetTcAcknowledgementsRequest, response SetTcAcknowledgementsResponse.</summary>
         public const uint SetTcAcknowledgements = 0x0006;
-        /// <summary>SetTcAcknowledgementsResponse: payload SetTcAcknowledgementsResponse.</summary>
+        /// <summary>Payload SetTcAcknowledgementsResponse.</summary>
         public const uint SetTcAcknowledgementsResponse = 0x0007;
     }
 
@@ -102,10 +102,8 @@ public static class GeneralCommissioning
             MaxCumulativeFailsafeSeconds = MatterFields.Required(value, 1, "maxCumulativeFailsafeSeconds").GetUInt16(),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "failSafeExpiryLengthSeconds");
             writer.WriteUInt64(FailSafeExpiryLengthSeconds);
@@ -148,10 +146,8 @@ public static class GeneralCommissioning
 
         public required ulong Breadcrumb { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "expiryLengthSeconds");
             writer.WriteUInt64(ExpiryLengthSeconds);
@@ -185,10 +181,8 @@ public static class GeneralCommissioning
 
         public required ulong Breadcrumb { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "newRegulatoryConfig");
             writer.WriteUInt64((ulong)NewRegulatoryConfig);
@@ -237,10 +231,8 @@ public static class GeneralCommissioning
 
         public required ushort TcUserResponse { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "tcVersion");
             writer.WriteUInt64(TcVersion);

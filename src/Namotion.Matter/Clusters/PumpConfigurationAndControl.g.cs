@@ -37,92 +37,92 @@ public static class PumpConfigurationAndControl
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>MaxPressure: int16, nullable.</summary>
+        /// <summary>int16, nullable.</summary>
         public const uint MaxPressure = 0x0000;
-        /// <summary>MaxSpeed: uint16, nullable.</summary>
+        /// <summary>uint16, nullable.</summary>
         public const uint MaxSpeed = 0x0001;
-        /// <summary>MaxFlow: uint16, nullable.</summary>
+        /// <summary>uint16, nullable.</summary>
         public const uint MaxFlow = 0x0002;
-        /// <summary>MinConstPressure: int16, nullable.</summary>
+        /// <summary>int16, nullable.</summary>
         public const uint MinConstPressure = 0x0003;
-        /// <summary>MaxConstPressure: int16, nullable.</summary>
+        /// <summary>int16, nullable.</summary>
         public const uint MaxConstPressure = 0x0004;
-        /// <summary>MinCompPressure: int16, nullable.</summary>
+        /// <summary>int16, nullable.</summary>
         public const uint MinCompPressure = 0x0005;
-        /// <summary>MaxCompPressure: int16, nullable.</summary>
+        /// <summary>int16, nullable.</summary>
         public const uint MaxCompPressure = 0x0006;
-        /// <summary>MinConstSpeed: uint16, nullable.</summary>
+        /// <summary>uint16, nullable.</summary>
         public const uint MinConstSpeed = 0x0007;
-        /// <summary>MaxConstSpeed: uint16, nullable.</summary>
+        /// <summary>uint16, nullable.</summary>
         public const uint MaxConstSpeed = 0x0008;
-        /// <summary>MinConstFlow: uint16, nullable.</summary>
+        /// <summary>uint16, nullable.</summary>
         public const uint MinConstFlow = 0x0009;
-        /// <summary>MaxConstFlow: uint16, nullable.</summary>
+        /// <summary>uint16, nullable.</summary>
         public const uint MaxConstFlow = 0x000A;
-        /// <summary>MinConstTemp: int16, nullable.</summary>
+        /// <summary>int16, nullable.</summary>
         public const uint MinConstTemp = 0x000B;
-        /// <summary>MaxConstTemp: int16, nullable.</summary>
+        /// <summary>int16, nullable.</summary>
         public const uint MaxConstTemp = 0x000C;
-        /// <summary>PumpStatus: PumpStatusBitmap.</summary>
+        /// <summary>PumpStatusBitmap.</summary>
         public const uint PumpStatus = 0x0010;
-        /// <summary>EffectiveOperationMode: OperationModeEnum.</summary>
+        /// <summary>OperationModeEnum.</summary>
         public const uint EffectiveOperationMode = 0x0011;
-        /// <summary>EffectiveControlMode: ControlModeEnum.</summary>
+        /// <summary>ControlModeEnum.</summary>
         public const uint EffectiveControlMode = 0x0012;
-        /// <summary>Capacity: int16, nullable.</summary>
+        /// <summary>int16, nullable.</summary>
         public const uint Capacity = 0x0013;
-        /// <summary>Speed: uint16, nullable.</summary>
+        /// <summary>uint16, nullable.</summary>
         public const uint Speed = 0x0014;
-        /// <summary>LifetimeRunningHours: uint24, nullable, writable.</summary>
+        /// <summary>uint24, nullable, writable.</summary>
         public const uint LifetimeRunningHours = 0x0015;
-        /// <summary>Power: uint24, nullable.</summary>
+        /// <summary>uint24, nullable.</summary>
         public const uint Power = 0x0016;
-        /// <summary>LifetimeEnergyConsumed: uint32, nullable, writable.</summary>
+        /// <summary>uint32, nullable, writable.</summary>
         public const uint LifetimeEnergyConsumed = 0x0017;
-        /// <summary>OperationMode: OperationModeEnum, writable.</summary>
+        /// <summary>OperationModeEnum, writable.</summary>
         public const uint OperationMode = 0x0020;
-        /// <summary>ControlMode: ControlModeEnum, writable.</summary>
+        /// <summary>ControlModeEnum, writable.</summary>
         public const uint ControlMode = 0x0021;
-        /// <summary>AlarmMask: uint16, writable, deprecated.</summary>
+        /// <summary>uint16, writable, deprecated.</summary>
         public const uint AlarmMask = 0x0022;
     }
 
     /// <summary>The event IDs.</summary>
     public static class Events
     {
-        /// <summary>SupplyVoltageLow: info priority, no fields.</summary>
+        /// <summary>Info priority, no fields.</summary>
         public const uint SupplyVoltageLow = 0x0000;
-        /// <summary>SupplyVoltageHigh: info priority, no fields.</summary>
+        /// <summary>Info priority, no fields.</summary>
         public const uint SupplyVoltageHigh = 0x0001;
-        /// <summary>PowerMissingPhase: info priority, no fields.</summary>
+        /// <summary>Info priority, no fields.</summary>
         public const uint PowerMissingPhase = 0x0002;
-        /// <summary>SystemPressureLow: info priority, no fields.</summary>
+        /// <summary>Info priority, no fields.</summary>
         public const uint SystemPressureLow = 0x0003;
-        /// <summary>SystemPressureHigh: info priority, no fields.</summary>
+        /// <summary>Info priority, no fields.</summary>
         public const uint SystemPressureHigh = 0x0004;
-        /// <summary>DryRunning: critical priority, no fields.</summary>
+        /// <summary>Critical priority, no fields.</summary>
         public const uint DryRunning = 0x0005;
-        /// <summary>MotorTemperatureHigh: info priority, no fields.</summary>
+        /// <summary>Info priority, no fields.</summary>
         public const uint MotorTemperatureHigh = 0x0006;
-        /// <summary>PumpMotorFatalFailure: critical priority, no fields.</summary>
+        /// <summary>Critical priority, no fields.</summary>
         public const uint PumpMotorFatalFailure = 0x0007;
-        /// <summary>ElectronicTemperatureHigh: info priority, no fields.</summary>
+        /// <summary>Info priority, no fields.</summary>
         public const uint ElectronicTemperatureHigh = 0x0008;
-        /// <summary>PumpBlocked: critical priority, no fields.</summary>
+        /// <summary>Critical priority, no fields.</summary>
         public const uint PumpBlocked = 0x0009;
-        /// <summary>SensorFailure: info priority, no fields.</summary>
+        /// <summary>Info priority, no fields.</summary>
         public const uint SensorFailure = 0x000A;
-        /// <summary>ElectronicNonFatalFailure: info priority, no fields.</summary>
+        /// <summary>Info priority, no fields.</summary>
         public const uint ElectronicNonFatalFailure = 0x000B;
-        /// <summary>ElectronicFatalFailure: critical priority, no fields.</summary>
+        /// <summary>Critical priority, no fields.</summary>
         public const uint ElectronicFatalFailure = 0x000C;
-        /// <summary>GeneralFault: info priority, no fields.</summary>
+        /// <summary>Info priority, no fields.</summary>
         public const uint GeneralFault = 0x000D;
-        /// <summary>Leakage: info priority, no fields.</summary>
+        /// <summary>Info priority, no fields.</summary>
         public const uint Leakage = 0x000E;
-        /// <summary>AirDetection: info priority, no fields.</summary>
+        /// <summary>Info priority, no fields.</summary>
         public const uint AirDetection = 0x000F;
-        /// <summary>TurbineOperation: info priority, no fields.</summary>
+        /// <summary>Info priority, no fields.</summary>
         public const uint TurbineOperation = 0x0010;
     }
 

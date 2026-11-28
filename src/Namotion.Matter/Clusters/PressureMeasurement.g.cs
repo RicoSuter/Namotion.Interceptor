@@ -25,23 +25,23 @@ public static class PressureMeasurement
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>MeasuredValue: int16, nullable.</summary>
+        /// <summary>int16, nullable.</summary>
         public const uint MeasuredValue = 0x0000;
-        /// <summary>MinMeasuredValue: int16, nullable.</summary>
+        /// <summary>int16, nullable.</summary>
         public const uint MinMeasuredValue = 0x0001;
-        /// <summary>MaxMeasuredValue: int16, nullable.</summary>
+        /// <summary>int16, nullable.</summary>
         public const uint MaxMeasuredValue = 0x0002;
-        /// <summary>Tolerance: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint Tolerance = 0x0003;
-        /// <summary>ScaledValue: int16, nullable.</summary>
+        /// <summary>int16, nullable.</summary>
         public const uint ScaledValue = 0x0010;
-        /// <summary>MinScaledValue: int16, nullable.</summary>
+        /// <summary>int16, nullable.</summary>
         public const uint MinScaledValue = 0x0011;
-        /// <summary>MaxScaledValue: int16, nullable.</summary>
+        /// <summary>int16, nullable.</summary>
         public const uint MaxScaledValue = 0x0012;
-        /// <summary>ScaledTolerance: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint ScaledTolerance = 0x0013;
-        /// <summary>Scale: int8.</summary>
+        /// <summary>int8.</summary>
         public const uint Scale = 0x0014;
     }
 }

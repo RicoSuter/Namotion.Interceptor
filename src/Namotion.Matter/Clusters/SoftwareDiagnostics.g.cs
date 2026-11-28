@@ -25,20 +25,20 @@ public static class SoftwareDiagnostics
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>ThreadMetrics: list of ThreadMetricsStruct.</summary>
+        /// <summary>List of ThreadMetricsStruct.</summary>
         public const uint ThreadMetrics = 0x0000;
-        /// <summary>CurrentHeapFree: uint64.</summary>
+        /// <summary>uint64.</summary>
         public const uint CurrentHeapFree = 0x0001;
-        /// <summary>CurrentHeapUsed: uint64.</summary>
+        /// <summary>uint64.</summary>
         public const uint CurrentHeapUsed = 0x0002;
-        /// <summary>CurrentHeapHighWatermark: uint64.</summary>
+        /// <summary>uint64.</summary>
         public const uint CurrentHeapHighWatermark = 0x0003;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>ResetWatermarks: no fields, status response.</summary>
+        /// <summary>No fields, status response.</summary>
         public const uint ResetWatermarks = 0x0000;
     }
 
@@ -51,7 +51,7 @@ public static class SoftwareDiagnostics
     /// <summary>The event IDs.</summary>
     public static class Events
     {
-        /// <summary>SoftwareFault: info priority, payload SoftwareFaultEvent.</summary>
+        /// <summary>Info priority, payload SoftwareFaultEvent.</summary>
         public const uint SoftwareFault = 0x0000;
     }
 
@@ -77,10 +77,8 @@ public static class SoftwareDiagnostics
             StackSize = MatterFields.Optional(value, 4, "stackSize") is { IsNull: false } field4 ? field4.GetUInt32() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "id");
             writer.WriteUInt64(Id);

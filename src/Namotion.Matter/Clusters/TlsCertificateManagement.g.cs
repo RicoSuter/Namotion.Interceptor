@@ -17,48 +17,48 @@ public static class TlsCertificateManagement
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>MaxRootCertificates: uint8.</summary>
+        /// <summary>uint8.</summary>
         public const uint MaxRootCertificates = 0x0000;
-        /// <summary>ProvisionedRootCertificates: list of TlsCertStruct.</summary>
+        /// <summary>List of TlsCertStruct.</summary>
         public const uint ProvisionedRootCertificates = 0x0001;
-        /// <summary>MaxClientCertificates: uint8.</summary>
+        /// <summary>uint8.</summary>
         public const uint MaxClientCertificates = 0x0002;
-        /// <summary>ProvisionedClientCertificates: list of TlsClientCertificateDetailStruct.</summary>
+        /// <summary>List of TlsClientCertificateDetailStruct.</summary>
         public const uint ProvisionedClientCertificates = 0x0003;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>ProvisionRootCertificate: payload ProvisionRootCertificateRequest, response ProvisionRootCertificateResponse.</summary>
+        /// <summary>Payload ProvisionRootCertificateRequest, response ProvisionRootCertificateResponse.</summary>
         public const uint ProvisionRootCertificate = 0x0000;
-        /// <summary>ProvisionRootCertificateResponse: payload ProvisionRootCertificateResponse.</summary>
+        /// <summary>Payload ProvisionRootCertificateResponse.</summary>
         public const uint ProvisionRootCertificateResponse = 0x0001;
-        /// <summary>FindRootCertificate: payload FindRootCertificateRequest, response FindRootCertificateResponse.</summary>
+        /// <summary>Payload FindRootCertificateRequest, response FindRootCertificateResponse.</summary>
         public const uint FindRootCertificate = 0x0002;
-        /// <summary>FindRootCertificateResponse: payload FindRootCertificateResponse.</summary>
+        /// <summary>Payload FindRootCertificateResponse.</summary>
         public const uint FindRootCertificateResponse = 0x0003;
-        /// <summary>LookupRootCertificate: payload LookupRootCertificateRequest, response LookupRootCertificateResponse.</summary>
+        /// <summary>Payload LookupRootCertificateRequest, response LookupRootCertificateResponse.</summary>
         public const uint LookupRootCertificate = 0x0004;
-        /// <summary>LookupRootCertificateResponse: payload LookupRootCertificateResponse.</summary>
+        /// <summary>Payload LookupRootCertificateResponse.</summary>
         public const uint LookupRootCertificateResponse = 0x0005;
-        /// <summary>RemoveRootCertificate: payload RemoveRootCertificateRequest, status response.</summary>
+        /// <summary>Payload RemoveRootCertificateRequest, status response.</summary>
         public const uint RemoveRootCertificate = 0x0006;
-        /// <summary>ClientCsr: payload ClientCsrRequest, response ClientCsrResponse.</summary>
+        /// <summary>Payload ClientCsrRequest, response ClientCsrResponse.</summary>
         public const uint ClientCsr = 0x0007;
-        /// <summary>ClientCsrResponse: payload ClientCsrResponse.</summary>
+        /// <summary>Payload ClientCsrResponse.</summary>
         public const uint ClientCsrResponse = 0x0008;
-        /// <summary>ProvisionClientCertificate: payload ProvisionClientCertificateRequest, status response.</summary>
+        /// <summary>Payload ProvisionClientCertificateRequest, status response.</summary>
         public const uint ProvisionClientCertificate = 0x0009;
-        /// <summary>FindClientCertificate: payload FindClientCertificateRequest, response FindClientCertificateResponse.</summary>
+        /// <summary>Payload FindClientCertificateRequest, response FindClientCertificateResponse.</summary>
         public const uint FindClientCertificate = 0x000A;
-        /// <summary>FindClientCertificateResponse: payload FindClientCertificateResponse.</summary>
+        /// <summary>Payload FindClientCertificateResponse.</summary>
         public const uint FindClientCertificateResponse = 0x000B;
-        /// <summary>LookupClientCertificate: payload LookupClientCertificateRequest, response LookupClientCertificateResponse.</summary>
+        /// <summary>Payload LookupClientCertificateRequest, response LookupClientCertificateResponse.</summary>
         public const uint LookupClientCertificate = 0x000C;
-        /// <summary>LookupClientCertificateResponse: payload LookupClientCertificateResponse.</summary>
+        /// <summary>Payload LookupClientCertificateResponse.</summary>
         public const uint LookupClientCertificateResponse = 0x000D;
-        /// <summary>RemoveClientCertificate: payload RemoveClientCertificateRequest, status response.</summary>
+        /// <summary>Payload RemoveClientCertificateRequest, status response.</summary>
         public const uint RemoveClientCertificate = 0x000E;
     }
 
@@ -98,10 +98,8 @@ public static class TlsCertificateManagement
             FabricIndex = MatterFields.Optional(value, 254, "fabricIndex") is { IsNull: false } field254 ? field254.GetByte() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "caid");
             writer.WriteUInt64(Caid);
@@ -138,10 +136,8 @@ public static class TlsCertificateManagement
             FabricIndex = MatterFields.Optional(value, 254, "fabricIndex") is { IsNull: false } field254 ? field254.GetByte() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "ccdid");
             writer.WriteUInt64(Ccdid);
@@ -154,9 +150,9 @@ public static class TlsCertificateManagement
             {
                 writer.WriteFieldName(2, "intermediateCertificates");
                 writer.WriteStartList();
-                foreach (var item in field2)
+                for (var index = 0; index < field2.Count; index++)
                 {
-                    writer.WriteBytes(item);
+                    writer.WriteBytes(field2[index]);
                 }
                 writer.WriteEndList();
             }
@@ -176,10 +172,8 @@ public static class TlsCertificateManagement
 
         public required ushort? Caid { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "certificate");
             writer.WriteBytes(Certificate);
@@ -213,10 +207,8 @@ public static class TlsCertificateManagement
     {
         public required ushort? Caid { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "caid");
             if (Caid is { } field0)
@@ -239,7 +231,7 @@ public static class TlsCertificateManagement
         /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
         public static FindRootCertificateResponse Read(MatterValue value) => new()
         {
-            CertificateDetails = MatterFields.Required(value, 0, "certificateDetails").GetList(static item => TlsCertStruct.Read(item)),
+            CertificateDetails = MatterFields.Required(value, 0, "certificateDetails").GetList(TlsCertStruct.Read),
         };
     }
 
@@ -248,10 +240,8 @@ public static class TlsCertificateManagement
     {
         public required byte[] Fingerprint { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "fingerprint");
             writer.WriteBytes(Fingerprint);
@@ -276,10 +266,8 @@ public static class TlsCertificateManagement
     {
         public required ushort Caid { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "caid");
             writer.WriteUInt64(Caid);
@@ -294,10 +282,8 @@ public static class TlsCertificateManagement
 
         public required ushort? Ccdid { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "nonce");
             writer.WriteBytes(Nonce);
@@ -341,10 +327,8 @@ public static class TlsCertificateManagement
 
         public required IReadOnlyList<byte[]> IntermediateCertificates { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "ccdid");
             writer.WriteUInt64(Ccdid);
@@ -352,9 +336,9 @@ public static class TlsCertificateManagement
             writer.WriteBytes(ClientCertificate);
             writer.WriteFieldName(2, "intermediateCertificates");
             writer.WriteStartList();
-            foreach (var item in IntermediateCertificates)
+            for (var index = 0; index < IntermediateCertificates.Count; index++)
             {
-                writer.WriteBytes(item);
+                writer.WriteBytes(IntermediateCertificates[index]);
             }
             writer.WriteEndList();
             writer.WriteEndStruct();
@@ -366,10 +350,8 @@ public static class TlsCertificateManagement
     {
         public required ushort? Ccdid { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "ccdid");
             if (Ccdid is { } field0)
@@ -392,7 +374,7 @@ public static class TlsCertificateManagement
         /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
         public static FindClientCertificateResponse Read(MatterValue value) => new()
         {
-            CertificateDetails = MatterFields.Required(value, 0, "certificateDetails").GetList(static item => TlsClientCertificateDetailStruct.Read(item)),
+            CertificateDetails = MatterFields.Required(value, 0, "certificateDetails").GetList(TlsClientCertificateDetailStruct.Read),
         };
     }
 
@@ -401,10 +383,8 @@ public static class TlsCertificateManagement
     {
         public required byte[] Fingerprint { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "fingerprint");
             writer.WriteBytes(Fingerprint);
@@ -429,10 +409,8 @@ public static class TlsCertificateManagement
     {
         public required ushort Ccdid { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "ccdid");
             writer.WriteUInt64(Ccdid);

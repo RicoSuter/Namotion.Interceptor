@@ -17,78 +17,78 @@ public static class JointFabricDatastore
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>AnchorRootCa: octstr.</summary>
+        /// <summary>octstr.</summary>
         public const uint AnchorRootCa = 0x0000;
-        /// <summary>AnchorNodeId: node-id.</summary>
+        /// <summary>node-id.</summary>
         public const uint AnchorNodeId = 0x0001;
-        /// <summary>AnchorVendorId: vendor-id.</summary>
+        /// <summary>vendor-id.</summary>
         public const uint AnchorVendorId = 0x0002;
-        /// <summary>FriendlyName: string.</summary>
+        /// <summary>string.</summary>
         public const uint FriendlyName = 0x0003;
-        /// <summary>GroupKeySetList: list of DatastoreGroupKeySetStruct.</summary>
+        /// <summary>List of DatastoreGroupKeySetStruct.</summary>
         public const uint GroupKeySetList = 0x0004;
-        /// <summary>GroupList: list of DatastoreGroupInformationEntryStruct.</summary>
+        /// <summary>List of DatastoreGroupInformationEntryStruct.</summary>
         public const uint GroupList = 0x0005;
-        /// <summary>NodeList: list of DatastoreNodeInformationEntryStruct.</summary>
+        /// <summary>List of DatastoreNodeInformationEntryStruct.</summary>
         public const uint NodeList = 0x0006;
-        /// <summary>AdminList: list of DatastoreAdministratorInformationEntryStruct.</summary>
+        /// <summary>List of DatastoreAdministratorInformationEntryStruct.</summary>
         public const uint AdminList = 0x0007;
-        /// <summary>Status: DatastoreStatusEntryStruct.</summary>
+        /// <summary>DatastoreStatusEntryStruct.</summary>
         public const uint Status = 0x0008;
-        /// <summary>EndpointGroupIdList: list of DatastoreEndpointGroupIdEntryStruct.</summary>
+        /// <summary>List of DatastoreEndpointGroupIdEntryStruct.</summary>
         public const uint EndpointGroupIdList = 0x0009;
-        /// <summary>EndpointBindingList: list of DatastoreEndpointBindingEntryStruct.</summary>
+        /// <summary>List of DatastoreEndpointBindingEntryStruct.</summary>
         public const uint EndpointBindingList = 0x000A;
-        /// <summary>NodeKeySetList: list of DatastoreNodeKeySetEntryStruct.</summary>
+        /// <summary>List of DatastoreNodeKeySetEntryStruct.</summary>
         public const uint NodeKeySetList = 0x000B;
-        /// <summary>NodeAclList: list of DatastoreAclEntryStruct.</summary>
+        /// <summary>List of DatastoreAclEntryStruct.</summary>
         public const uint NodeAclList = 0x000C;
-        /// <summary>NodeEndpointList: list of DatastoreEndpointEntryStruct.</summary>
+        /// <summary>List of DatastoreEndpointEntryStruct.</summary>
         public const uint NodeEndpointList = 0x000D;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>AddKeySet: payload AddKeySetRequest, status response.</summary>
+        /// <summary>Payload AddKeySetRequest, status response.</summary>
         public const uint AddKeySet = 0x0000;
-        /// <summary>UpdateKeySet: payload UpdateKeySetRequest, status response.</summary>
+        /// <summary>Payload UpdateKeySetRequest, status response.</summary>
         public const uint UpdateKeySet = 0x0001;
-        /// <summary>RemoveKeySet: payload RemoveKeySetRequest, status response.</summary>
+        /// <summary>Payload RemoveKeySetRequest, status response.</summary>
         public const uint RemoveKeySet = 0x0002;
-        /// <summary>AddGroup: payload AddGroupRequest, status response.</summary>
+        /// <summary>Payload AddGroupRequest, status response.</summary>
         public const uint AddGroup = 0x0003;
-        /// <summary>UpdateGroup: payload UpdateGroupRequest, status response.</summary>
+        /// <summary>Payload UpdateGroupRequest, status response.</summary>
         public const uint UpdateGroup = 0x0004;
-        /// <summary>RemoveGroup: payload RemoveGroupRequest, status response.</summary>
+        /// <summary>Payload RemoveGroupRequest, status response.</summary>
         public const uint RemoveGroup = 0x0005;
-        /// <summary>AddAdmin: payload AddAdminRequest, status response.</summary>
+        /// <summary>Payload AddAdminRequest, status response.</summary>
         public const uint AddAdmin = 0x0006;
-        /// <summary>UpdateAdmin: payload UpdateAdminRequest, status response.</summary>
+        /// <summary>Payload UpdateAdminRequest, status response.</summary>
         public const uint UpdateAdmin = 0x0007;
-        /// <summary>RemoveAdmin: payload RemoveAdminRequest, status response.</summary>
+        /// <summary>Payload RemoveAdminRequest, status response.</summary>
         public const uint RemoveAdmin = 0x0008;
-        /// <summary>AddPendingNode: payload AddPendingNodeRequest, status response.</summary>
+        /// <summary>Payload AddPendingNodeRequest, status response.</summary>
         public const uint AddPendingNode = 0x0009;
-        /// <summary>RefreshNode: payload RefreshNodeRequest, status response.</summary>
+        /// <summary>Payload RefreshNodeRequest, status response.</summary>
         public const uint RefreshNode = 0x000A;
-        /// <summary>UpdateNode: payload UpdateNodeRequest, status response.</summary>
+        /// <summary>Payload UpdateNodeRequest, status response.</summary>
         public const uint UpdateNode = 0x000B;
-        /// <summary>RemoveNode: payload RemoveNodeRequest, status response.</summary>
+        /// <summary>Payload RemoveNodeRequest, status response.</summary>
         public const uint RemoveNode = 0x000C;
-        /// <summary>UpdateEndpointForNode: payload UpdateEndpointForNodeRequest, status response.</summary>
+        /// <summary>Payload UpdateEndpointForNodeRequest, status response.</summary>
         public const uint UpdateEndpointForNode = 0x000D;
-        /// <summary>AddGroupIdToEndpointForNode: payload AddGroupIdToEndpointForNodeRequest, status response.</summary>
+        /// <summary>Payload AddGroupIdToEndpointForNodeRequest, status response.</summary>
         public const uint AddGroupIdToEndpointForNode = 0x000E;
-        /// <summary>RemoveGroupIdFromEndpointForNode: payload RemoveGroupIdFromEndpointForNodeRequest, status response.</summary>
+        /// <summary>Payload RemoveGroupIdFromEndpointForNodeRequest, status response.</summary>
         public const uint RemoveGroupIdFromEndpointForNode = 0x000F;
-        /// <summary>AddBindingToEndpointForNode: payload AddBindingToEndpointForNodeRequest, status response.</summary>
+        /// <summary>Payload AddBindingToEndpointForNodeRequest, status response.</summary>
         public const uint AddBindingToEndpointForNode = 0x0010;
-        /// <summary>RemoveBindingFromEndpointForNode: payload RemoveBindingFromEndpointForNodeRequest, status response.</summary>
+        /// <summary>Payload RemoveBindingFromEndpointForNodeRequest, status response.</summary>
         public const uint RemoveBindingFromEndpointForNode = 0x0011;
-        /// <summary>AddAclToNode: payload AddAclToNodeRequest, status response.</summary>
+        /// <summary>Payload AddAclToNodeRequest, status response.</summary>
         public const uint AddAclToNode = 0x0012;
-        /// <summary>RemoveAclFromNode: payload RemoveAclFromNodeRequest, status response.</summary>
+        /// <summary>Payload RemoveAclFromNodeRequest, status response.</summary>
         public const uint RemoveAclFromNode = 0x0013;
     }
 
@@ -136,10 +136,8 @@ public static class JointFabricDatastore
             StatusEntry = DatastoreStatusEntryStruct.Read(MatterFields.Required(value, 3, "statusEntry")),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "nodeId");
             writer.WriteUInt64(NodeId);
@@ -184,13 +182,11 @@ public static class JointFabricDatastore
             Privilege = (DatastoreAccessControlEntryPrivilegeEnum)MatterFields.Required(value, 1, "privilege").GetInt32(),
             AuthMode = (DatastoreAccessControlEntryAuthModeEnum)MatterFields.Required(value, 2, "authMode").GetInt32(),
             Subjects = MatterFields.Optional(value, 3, "subjects") is { IsNull: false } field3 ? field3.GetList(static item => item.GetUInt64()) : null,
-            Targets = MatterFields.Optional(value, 4, "targets") is { IsNull: false } field4 ? field4.GetList(static item => DatastoreAccessControlTargetStruct.Read(item)) : null,
+            Targets = MatterFields.Optional(value, 4, "targets") is { IsNull: false } field4 ? field4.GetList(DatastoreAccessControlTargetStruct.Read) : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(1, "privilege");
             writer.WriteUInt64((ulong)Privilege);
@@ -200,9 +196,9 @@ public static class JointFabricDatastore
             if (Subjects is { } field3)
             {
                 writer.WriteStartList();
-                foreach (var item in field3)
+                for (var index = 0; index < field3.Count; index++)
                 {
-                    writer.WriteUInt64(item);
+                    writer.WriteUInt64(field3[index]);
                 }
                 writer.WriteEndList();
             }
@@ -213,12 +209,7 @@ public static class JointFabricDatastore
             writer.WriteFieldName(4, "targets");
             if (Targets is { } field4)
             {
-                writer.WriteStartList();
-                foreach (var item in field4)
-                {
-                    item.Write(writer);
-                }
-                writer.WriteEndList();
+                MatterFields.WriteList(writer, field4);
             }
             else
             {
@@ -244,10 +235,8 @@ public static class JointFabricDatastore
             DeviceType = MatterFields.Optional(value, 2, "deviceType") is { IsNull: false } field2 ? field2.GetUInt32() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "cluster");
             if (Cluster is { } field0)
@@ -299,10 +288,8 @@ public static class JointFabricDatastore
             Icac = MatterFields.Required(value, 3, "icac").GetBytes(),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "nodeId");
             writer.WriteUInt64(NodeId);
@@ -335,10 +322,8 @@ public static class JointFabricDatastore
             Cluster = MatterFields.Optional(value, 4, "cluster") is { IsNull: false } field4 ? field4.GetUInt32() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             if (Node is { } field1)
             {
@@ -386,10 +371,8 @@ public static class JointFabricDatastore
             StatusEntry = DatastoreStatusEntryStruct.Read(MatterFields.Required(value, 4, "statusEntry")),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "nodeId");
             writer.WriteUInt64(NodeId);
@@ -421,10 +404,8 @@ public static class JointFabricDatastore
             FriendlyName = MatterFields.Required(value, 2, "friendlyName").GetString(),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "endpointId");
             writer.WriteUInt64(EndpointId);
@@ -455,10 +436,8 @@ public static class JointFabricDatastore
             StatusEntry = DatastoreStatusEntryStruct.Read(MatterFields.Required(value, 3, "statusEntry")),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "nodeId");
             writer.WriteUInt64(NodeId);
@@ -497,10 +476,8 @@ public static class JointFabricDatastore
             GroupPermission = (DatastoreAccessControlEntryPrivilegeEnum)MatterFields.Required(value, 5, "groupPermission").GetInt32(),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "groupId");
             writer.WriteUInt64(GroupId);
@@ -584,10 +561,8 @@ public static class JointFabricDatastore
             GroupKeyMulticastPolicy = MatterFields.Optional(value, 8, "groupKeyMulticastPolicy") is { IsNull: false } field8 ? (DatastoreGroupKeyMulticastPolicyEnum)field8.GetInt32() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "groupKeySetId");
             writer.WriteUInt64(GroupKeySetId);
@@ -672,10 +647,8 @@ public static class JointFabricDatastore
             CommissioningStatusEntry = DatastoreStatusEntryStruct.Read(MatterFields.Required(value, 2, "commissioningStatusEntry")),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "nodeId");
             writer.WriteUInt64(NodeId);
@@ -703,10 +676,8 @@ public static class JointFabricDatastore
             StatusEntry = DatastoreStatusEntryStruct.Read(MatterFields.Required(value, 2, "statusEntry")),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "nodeId");
             writer.WriteUInt64(NodeId);
@@ -742,10 +713,8 @@ public static class JointFabricDatastore
             FailureCode = MatterFields.Required(value, 2, "failureCode").GetByte(),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "state");
             writer.WriteUInt64((ulong)State);
@@ -762,10 +731,8 @@ public static class JointFabricDatastore
     {
         public required DatastoreGroupKeySetStruct GroupKeySet { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "groupKeySet");
             GroupKeySet.Write(writer);
@@ -778,10 +745,8 @@ public static class JointFabricDatastore
     {
         public required DatastoreGroupKeySetStruct GroupKeySet { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "groupKeySet");
             GroupKeySet.Write(writer);
@@ -794,10 +759,8 @@ public static class JointFabricDatastore
     {
         public required ushort GroupKeySetId { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "groupKeySetId");
             writer.WriteUInt64(GroupKeySetId);
@@ -820,10 +783,8 @@ public static class JointFabricDatastore
 
         public required DatastoreAccessControlEntryPrivilegeEnum GroupPermission { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "groupId");
             writer.WriteUInt64(GroupId);
@@ -877,10 +838,8 @@ public static class JointFabricDatastore
 
         public required DatastoreAccessControlEntryPrivilegeEnum? GroupPermission { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "groupId");
             writer.WriteUInt64(GroupId);
@@ -938,10 +897,8 @@ public static class JointFabricDatastore
     {
         public required ushort GroupId { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "groupId");
             writer.WriteUInt64(GroupId);
@@ -960,10 +917,8 @@ public static class JointFabricDatastore
 
         public required byte[] Icac { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "nodeId");
             writer.WriteUInt64(NodeId);
@@ -986,10 +941,8 @@ public static class JointFabricDatastore
 
         public byte[]? Icac { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "nodeId");
             writer.WriteUInt64(NodeId);
@@ -1012,10 +965,8 @@ public static class JointFabricDatastore
     {
         public required ulong NodeId { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "nodeId");
             writer.WriteUInt64(NodeId);
@@ -1030,10 +981,8 @@ public static class JointFabricDatastore
 
         public required string FriendlyName { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "nodeId");
             writer.WriteUInt64(NodeId);
@@ -1048,10 +997,8 @@ public static class JointFabricDatastore
     {
         public required ulong NodeId { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "nodeId");
             writer.WriteUInt64(NodeId);
@@ -1066,10 +1013,8 @@ public static class JointFabricDatastore
 
         public required string FriendlyName { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "nodeId");
             writer.WriteUInt64(NodeId);
@@ -1084,10 +1029,8 @@ public static class JointFabricDatastore
     {
         public required ulong NodeId { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "nodeId");
             writer.WriteUInt64(NodeId);
@@ -1104,10 +1047,8 @@ public static class JointFabricDatastore
 
         public required string FriendlyName { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "endpointId");
             writer.WriteUInt64(EndpointId);
@@ -1128,10 +1069,8 @@ public static class JointFabricDatastore
 
         public required ushort GroupId { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "nodeId");
             writer.WriteUInt64(NodeId);
@@ -1152,10 +1091,8 @@ public static class JointFabricDatastore
 
         public required ushort GroupId { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "nodeId");
             writer.WriteUInt64(NodeId);
@@ -1176,10 +1113,8 @@ public static class JointFabricDatastore
 
         public required DatastoreBindingTargetStruct Binding { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "nodeId");
             writer.WriteUInt64(NodeId);
@@ -1200,10 +1135,8 @@ public static class JointFabricDatastore
 
         public required ulong NodeId { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "listId");
             writer.WriteUInt64(ListId);
@@ -1222,10 +1155,8 @@ public static class JointFabricDatastore
 
         public required DatastoreAccessControlEntryStruct AclEntry { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "nodeId");
             writer.WriteUInt64(NodeId);
@@ -1242,10 +1173,8 @@ public static class JointFabricDatastore
 
         public required ulong NodeId { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "listId");
             writer.WriteUInt64(ListId);

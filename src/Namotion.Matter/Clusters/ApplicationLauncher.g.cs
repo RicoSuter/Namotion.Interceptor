@@ -25,22 +25,22 @@ public static class ApplicationLauncher
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>CatalogList: list of uint16.</summary>
+        /// <summary>List of uint16.</summary>
         public const uint CatalogList = 0x0000;
-        /// <summary>CurrentApp: ApplicationEpStruct, nullable.</summary>
+        /// <summary>ApplicationEpStruct, nullable.</summary>
         public const uint CurrentApp = 0x0001;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>LaunchApp: payload LaunchAppRequest, response LauncherResponse.</summary>
+        /// <summary>Payload LaunchAppRequest, response LauncherResponse.</summary>
         public const uint LaunchApp = 0x0000;
-        /// <summary>StopApp: payload StopAppRequest, response LauncherResponse.</summary>
+        /// <summary>Payload StopAppRequest, response LauncherResponse.</summary>
         public const uint StopApp = 0x0001;
-        /// <summary>HideApp: payload HideAppRequest, response LauncherResponse.</summary>
+        /// <summary>Payload HideAppRequest, response LauncherResponse.</summary>
         public const uint HideApp = 0x0002;
-        /// <summary>LauncherResponse: payload LauncherResponse.</summary>
+        /// <summary>Payload LauncherResponse.</summary>
         public const uint LauncherResponse = 0x0003;
     }
 
@@ -66,10 +66,8 @@ public static class ApplicationLauncher
             Endpoint = MatterFields.Optional(value, 1, "endpoint") is { IsNull: false } field1 ? field1.GetUInt16() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "application");
             Application.Write(writer);
@@ -95,10 +93,8 @@ public static class ApplicationLauncher
             ApplicationId = MatterFields.Required(value, 1, "applicationId").GetString(),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "catalogVendorId");
             writer.WriteUInt64(CatalogVendorId);
@@ -125,10 +121,8 @@ public static class ApplicationLauncher
 
         public byte[]? Data { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             if (Application is { } field0)
             {
@@ -149,10 +143,8 @@ public static class ApplicationLauncher
     {
         public ApplicationStruct? Application { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             if (Application is { } field0)
             {
@@ -168,10 +160,8 @@ public static class ApplicationLauncher
     {
         public ApplicationStruct? Application { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             if (Application is { } field0)
             {

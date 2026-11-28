@@ -25,9 +25,9 @@ public static class UnitLocalization
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>TemperatureUnit: TempUnitEnum, writable.</summary>
+        /// <summary>TempUnitEnum, writable.</summary>
         public const uint TemperatureUnit = 0x0000;
-        /// <summary>SupportedTemperatureUnits: list of TempUnitEnum.</summary>
+        /// <summary>List of TempUnitEnum.</summary>
         public const uint SupportedTemperatureUnits = 0x0001;
     }
 

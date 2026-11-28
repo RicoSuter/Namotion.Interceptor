@@ -25,14 +25,14 @@ public static class BooleanState
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>StateValue: bool.</summary>
+        /// <summary>bool.</summary>
         public const uint StateValue = 0x0000;
     }
 
     /// <summary>The event IDs.</summary>
     public static class Events
     {
-        /// <summary>StateChange: info priority, payload StateChangeEvent.</summary>
+        /// <summary>Info priority, payload StateChangeEvent.</summary>
         public const uint StateChange = 0x0000;
     }
 

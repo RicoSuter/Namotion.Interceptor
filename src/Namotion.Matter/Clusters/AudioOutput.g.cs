@@ -25,18 +25,18 @@ public static class AudioOutput
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>OutputList: list of OutputInfoStruct.</summary>
+        /// <summary>List of OutputInfoStruct.</summary>
         public const uint OutputList = 0x0000;
-        /// <summary>CurrentOutput: uint8.</summary>
+        /// <summary>uint8.</summary>
         public const uint CurrentOutput = 0x0001;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>SelectOutput: payload SelectOutputRequest, status response.</summary>
+        /// <summary>Payload SelectOutputRequest, status response.</summary>
         public const uint SelectOutput = 0x0000;
-        /// <summary>RenameOutput: payload RenameOutputRequest, status response.</summary>
+        /// <summary>Payload RenameOutputRequest, status response.</summary>
         public const uint RenameOutput = 0x0001;
     }
 
@@ -63,10 +63,8 @@ public static class AudioOutput
             Name = MatterFields.Required(value, 2, "name").GetString(),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "index");
             writer.WriteUInt64(Index);
@@ -93,10 +91,8 @@ public static class AudioOutput
     {
         public required byte Index { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "index");
             writer.WriteUInt64(Index);
@@ -111,10 +107,8 @@ public static class AudioOutput
 
         public required string Name { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "index");
             writer.WriteUInt64(Index);

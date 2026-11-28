@@ -17,18 +17,18 @@ public static class LaundryWasherMode
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>SupportedModes: list of ModeOptionStruct.</summary>
+        /// <summary>List of ModeOptionStruct.</summary>
         public const uint SupportedModes = 0x0000;
-        /// <summary>CurrentMode: uint8.</summary>
+        /// <summary>uint8.</summary>
         public const uint CurrentMode = 0x0001;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>ChangeToMode: payload ModeBase.ChangeToModeRequest, response ChangeToModeResponse.</summary>
+        /// <summary>Payload ModeBase.ChangeToModeRequest, response ChangeToModeResponse.</summary>
         public const uint ChangeToMode = 0x0000;
-        /// <summary>ChangeToModeResponse: payload ModeBase.ChangeToModeResponse.</summary>
+        /// <summary>Payload ModeBase.ChangeToModeResponse.</summary>
         public const uint ChangeToModeResponse = 0x0001;
     }
 
@@ -70,10 +70,8 @@ public static class LaundryWasherMode
             Value = (ModeTag)MatterFields.Required(value, 1, "value").GetInt32(),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             if (MfgCode is { } field0)
             {
@@ -99,25 +97,18 @@ public static class LaundryWasherMode
         {
             Label = MatterFields.Required(value, 0, "label").GetString(),
             Mode = MatterFields.Required(value, 1, "mode").GetByte(),
-            ModeTags = MatterFields.Required(value, 2, "modeTags").GetList(static item => ModeTagStruct.Read(item)),
+            ModeTags = MatterFields.Required(value, 2, "modeTags").GetList(ModeTagStruct.Read),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "label");
             writer.WriteString(Label);
             writer.WriteFieldName(1, "mode");
             writer.WriteUInt64(Mode);
             writer.WriteFieldName(2, "modeTags");
-            writer.WriteStartList();
-            foreach (var item in ModeTags)
-            {
-                item.Write(writer);
-            }
-            writer.WriteEndList();
+            MatterFields.WriteList(writer, ModeTags);
             writer.WriteEndStruct();
         }
     }

@@ -17,24 +17,24 @@ public static class TlsClientManagement
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>MaxProvisioned: uint8.</summary>
+        /// <summary>uint8.</summary>
         public const uint MaxProvisioned = 0x0000;
-        /// <summary>ProvisionedEndpoints: list of TlsEndpointStruct.</summary>
+        /// <summary>List of TlsEndpointStruct.</summary>
         public const uint ProvisionedEndpoints = 0x0001;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>ProvisionEndpoint: payload ProvisionEndpointRequest, response ProvisionEndpointResponse.</summary>
+        /// <summary>Payload ProvisionEndpointRequest, response ProvisionEndpointResponse.</summary>
         public const uint ProvisionEndpoint = 0x0000;
-        /// <summary>ProvisionEndpointResponse: payload ProvisionEndpointResponse.</summary>
+        /// <summary>Payload ProvisionEndpointResponse.</summary>
         public const uint ProvisionEndpointResponse = 0x0001;
-        /// <summary>FindEndpoint: payload FindEndpointRequest, response FindEndpointResponse.</summary>
+        /// <summary>Payload FindEndpointRequest, response FindEndpointResponse.</summary>
         public const uint FindEndpoint = 0x0002;
-        /// <summary>FindEndpointResponse: payload FindEndpointResponse.</summary>
+        /// <summary>Payload FindEndpointResponse.</summary>
         public const uint FindEndpointResponse = 0x0003;
-        /// <summary>RemoveEndpoint: payload RemoveEndpointRequest, status response.</summary>
+        /// <summary>Payload RemoveEndpointRequest, status response.</summary>
         public const uint RemoveEndpoint = 0x0004;
     }
 
@@ -85,10 +85,8 @@ public static class TlsClientManagement
             FabricIndex = MatterFields.Optional(value, 254, "fabricIndex") is { IsNull: false } field254 ? field254.GetByte() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "endpointId");
             writer.WriteUInt64(EndpointId);
@@ -131,10 +129,8 @@ public static class TlsClientManagement
 
         public required ushort? EndpointId { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "hostname");
             writer.WriteBytes(Hostname);
@@ -181,10 +177,8 @@ public static class TlsClientManagement
     {
         public required ushort EndpointId { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "endpointId");
             writer.WriteUInt64(EndpointId);
@@ -209,10 +203,8 @@ public static class TlsClientManagement
     {
         public required ushort EndpointId { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "endpointId");
             writer.WriteUInt64(EndpointId);

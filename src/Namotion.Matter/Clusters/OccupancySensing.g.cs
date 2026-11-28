@@ -41,40 +41,40 @@ public static class OccupancySensing
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>Occupancy: OccupancyBitmap.</summary>
+        /// <summary>OccupancyBitmap.</summary>
         public const uint Occupancy = 0x0000;
-        /// <summary>OccupancySensorType: OccupancySensorTypeEnum.</summary>
+        /// <summary>OccupancySensorTypeEnum.</summary>
         public const uint OccupancySensorType = 0x0001;
-        /// <summary>OccupancySensorTypeBitmap: OccupancySensorTypeBitmap.</summary>
+        /// <summary>OccupancySensorTypeBitmap.</summary>
         public const uint OccupancySensorTypeBitmap = 0x0002;
-        /// <summary>HoldTime: uint16, writable.</summary>
+        /// <summary>uint16, writable.</summary>
         public const uint HoldTime = 0x0003;
-        /// <summary>HoldTimeLimits: HoldTimeLimitsStruct.</summary>
+        /// <summary>HoldTimeLimitsStruct.</summary>
         public const uint HoldTimeLimits = 0x0004;
-        /// <summary>PirOccupiedToUnoccupiedDelay: uint16, writable.</summary>
+        /// <summary>uint16, writable.</summary>
         public const uint PirOccupiedToUnoccupiedDelay = 0x0010;
-        /// <summary>PirUnoccupiedToOccupiedDelay: uint16, writable.</summary>
+        /// <summary>uint16, writable.</summary>
         public const uint PirUnoccupiedToOccupiedDelay = 0x0011;
-        /// <summary>PirUnoccupiedToOccupiedThreshold: uint8, writable.</summary>
+        /// <summary>uint8, writable.</summary>
         public const uint PirUnoccupiedToOccupiedThreshold = 0x0012;
-        /// <summary>UltrasonicOccupiedToUnoccupiedDelay: uint16, writable.</summary>
+        /// <summary>uint16, writable.</summary>
         public const uint UltrasonicOccupiedToUnoccupiedDelay = 0x0020;
-        /// <summary>UltrasonicUnoccupiedToOccupiedDelay: uint16, writable.</summary>
+        /// <summary>uint16, writable.</summary>
         public const uint UltrasonicUnoccupiedToOccupiedDelay = 0x0021;
-        /// <summary>UltrasonicUnoccupiedToOccupiedThreshold: uint8, writable.</summary>
+        /// <summary>uint8, writable.</summary>
         public const uint UltrasonicUnoccupiedToOccupiedThreshold = 0x0022;
-        /// <summary>PhysicalContactOccupiedToUnoccupiedDelay: uint16, writable.</summary>
+        /// <summary>uint16, writable.</summary>
         public const uint PhysicalContactOccupiedToUnoccupiedDelay = 0x0030;
-        /// <summary>PhysicalContactUnoccupiedToOccupiedDelay: uint16, writable.</summary>
+        /// <summary>uint16, writable.</summary>
         public const uint PhysicalContactUnoccupiedToOccupiedDelay = 0x0031;
-        /// <summary>PhysicalContactUnoccupiedToOccupiedThreshold: uint8, writable.</summary>
+        /// <summary>uint8, writable.</summary>
         public const uint PhysicalContactUnoccupiedToOccupiedThreshold = 0x0032;
     }
 
     /// <summary>The event IDs.</summary>
     public static class Events
     {
-        /// <summary>OccupancyChanged: info priority, payload OccupancyChangedEvent.</summary>
+        /// <summary>Info priority, payload OccupancyChangedEvent.</summary>
         public const uint OccupancyChanged = 0x0000;
     }
 
@@ -94,10 +94,8 @@ public static class OccupancySensing
             HoldTimeDefault = MatterFields.Required(value, 2, "holdTimeDefault").GetUInt16(),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "holdTimeMin");
             writer.WriteUInt64(HoldTimeMin);

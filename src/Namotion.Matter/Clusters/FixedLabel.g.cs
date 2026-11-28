@@ -17,7 +17,7 @@ public static class FixedLabel
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>LabelList: list of Label.LabelStruct.</summary>
+        /// <summary>List of Label.LabelStruct.</summary>
         public const uint LabelList = 0x0000;
     }
 }

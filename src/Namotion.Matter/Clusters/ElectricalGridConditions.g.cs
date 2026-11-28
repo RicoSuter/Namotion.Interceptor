@@ -25,18 +25,18 @@ public static class ElectricalGridConditions
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>LocalGenerationAvailable: bool, nullable, writable.</summary>
+        /// <summary>bool, nullable, writable.</summary>
         public const uint LocalGenerationAvailable = 0x0000;
-        /// <summary>CurrentConditions: ElectricalGridConditionsStruct, nullable.</summary>
+        /// <summary>ElectricalGridConditionsStruct, nullable.</summary>
         public const uint CurrentConditions = 0x0001;
-        /// <summary>ForecastConditions: list of ElectricalGridConditionsStruct.</summary>
+        /// <summary>List of ElectricalGridConditionsStruct.</summary>
         public const uint ForecastConditions = 0x0002;
     }
 
     /// <summary>The event IDs.</summary>
     public static class Events
     {
-        /// <summary>CurrentConditionsChanged: info priority, payload CurrentConditionsChangedEvent.</summary>
+        /// <summary>Info priority, payload CurrentConditionsChangedEvent.</summary>
         public const uint CurrentConditionsChanged = 0x0000;
     }
 
@@ -65,10 +65,8 @@ public static class ElectricalGridConditions
             LocalCarbonLevel = (ThreeLevelEnum)MatterFields.Required(value, 5, "localCarbonLevel").GetInt32(),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "periodStart");
             writer.WriteEpochSeconds(PeriodStart);

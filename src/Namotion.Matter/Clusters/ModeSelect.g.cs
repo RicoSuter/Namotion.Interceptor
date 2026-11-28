@@ -25,24 +25,24 @@ public static class ModeSelect
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>Description: string.</summary>
+        /// <summary>string.</summary>
         public const uint Description = 0x0000;
-        /// <summary>StandardNamespace: namespace, nullable.</summary>
+        /// <summary>namespace, nullable.</summary>
         public const uint StandardNamespace = 0x0001;
-        /// <summary>SupportedModes: list of ModeOptionStruct.</summary>
+        /// <summary>List of ModeOptionStruct.</summary>
         public const uint SupportedModes = 0x0002;
-        /// <summary>CurrentMode: uint8.</summary>
+        /// <summary>uint8.</summary>
         public const uint CurrentMode = 0x0003;
-        /// <summary>StartUpMode: uint8, nullable, writable.</summary>
+        /// <summary>uint8, nullable, writable.</summary>
         public const uint StartUpMode = 0x0004;
-        /// <summary>OnMode: uint8, nullable, writable.</summary>
+        /// <summary>uint8, nullable, writable.</summary>
         public const uint OnMode = 0x0005;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>ChangeToMode: payload ChangeToModeRequest, status response.</summary>
+        /// <summary>Payload ChangeToModeRequest, status response.</summary>
         public const uint ChangeToMode = 0x0000;
     }
 
@@ -65,25 +65,18 @@ public static class ModeSelect
         {
             Label = MatterFields.Required(value, 0, "label").GetString(),
             Mode = MatterFields.Required(value, 1, "mode").GetByte(),
-            SemanticTags = MatterFields.Required(value, 2, "semanticTags").GetList(static item => SemanticTagStruct.Read(item)),
+            SemanticTags = MatterFields.Required(value, 2, "semanticTags").GetList(SemanticTagStruct.Read),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "label");
             writer.WriteString(Label);
             writer.WriteFieldName(1, "mode");
             writer.WriteUInt64(Mode);
             writer.WriteFieldName(2, "semanticTags");
-            writer.WriteStartList();
-            foreach (var item in SemanticTags)
-            {
-                item.Write(writer);
-            }
-            writer.WriteEndList();
+            MatterFields.WriteList(writer, SemanticTags);
             writer.WriteEndStruct();
         }
     }
@@ -101,10 +94,8 @@ public static class ModeSelect
             Value = MatterFields.Required(value, 1, "value").GetUInt16(),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "mfgCode");
             writer.WriteUInt64(MfgCode);
@@ -119,10 +110,8 @@ public static class ModeSelect
     {
         public required byte NewMode { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "newMode");
             writer.WriteUInt64(NewMode);

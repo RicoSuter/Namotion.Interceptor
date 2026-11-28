@@ -25,32 +25,32 @@ public static class Groups
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>NameSupport: NameSupportBitmap.</summary>
+        /// <summary>NameSupportBitmap.</summary>
         public const uint NameSupport = 0x0000;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>AddGroup: payload AddGroupRequest, response AddGroupResponse.</summary>
+        /// <summary>Payload AddGroupRequest, response AddGroupResponse.</summary>
         public const uint AddGroup = 0x0000;
-        /// <summary>AddGroupResponse: payload AddGroupResponse.</summary>
+        /// <summary>Payload AddGroupResponse.</summary>
         public const uint AddGroupResponse = 0x0000;
-        /// <summary>ViewGroup: payload ViewGroupRequest, response ViewGroupResponse.</summary>
+        /// <summary>Payload ViewGroupRequest, response ViewGroupResponse.</summary>
         public const uint ViewGroup = 0x0001;
-        /// <summary>ViewGroupResponse: payload ViewGroupResponse.</summary>
+        /// <summary>Payload ViewGroupResponse.</summary>
         public const uint ViewGroupResponse = 0x0001;
-        /// <summary>GetGroupMembership: payload GetGroupMembershipRequest, response GetGroupMembershipResponse.</summary>
+        /// <summary>Payload GetGroupMembershipRequest, response GetGroupMembershipResponse.</summary>
         public const uint GetGroupMembership = 0x0002;
-        /// <summary>GetGroupMembershipResponse: payload GetGroupMembershipResponse.</summary>
+        /// <summary>Payload GetGroupMembershipResponse.</summary>
         public const uint GetGroupMembershipResponse = 0x0002;
-        /// <summary>RemoveGroup: payload RemoveGroupRequest, response RemoveGroupResponse.</summary>
+        /// <summary>Payload RemoveGroupRequest, response RemoveGroupResponse.</summary>
         public const uint RemoveGroup = 0x0003;
-        /// <summary>RemoveGroupResponse: payload RemoveGroupResponse.</summary>
+        /// <summary>Payload RemoveGroupResponse.</summary>
         public const uint RemoveGroupResponse = 0x0003;
-        /// <summary>RemoveAllGroups: no fields, status response.</summary>
+        /// <summary>No fields, status response.</summary>
         public const uint RemoveAllGroups = 0x0004;
-        /// <summary>AddGroupIfIdentifying: payload AddGroupIfIdentifyingRequest, status response.</summary>
+        /// <summary>Payload AddGroupIfIdentifyingRequest, status response.</summary>
         public const uint AddGroupIfIdentifying = 0x0005;
     }
 
@@ -82,10 +82,8 @@ public static class Groups
 
         public required string GroupName { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "groupId");
             writer.WriteUInt64(GroupId);
@@ -115,10 +113,8 @@ public static class Groups
     {
         public required ushort GroupId { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "groupId");
             writer.WriteUInt64(GroupId);
@@ -149,16 +145,14 @@ public static class Groups
     {
         public required IReadOnlyList<ushort> GroupList { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "groupList");
             writer.WriteStartList();
-            foreach (var item in GroupList)
+            for (var index = 0; index < GroupList.Count; index++)
             {
-                writer.WriteUInt64(item);
+                writer.WriteUInt64(GroupList[index]);
             }
             writer.WriteEndList();
             writer.WriteEndStruct();
@@ -185,10 +179,8 @@ public static class Groups
     {
         public required ushort GroupId { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "groupId");
             writer.WriteUInt64(GroupId);
@@ -218,10 +210,8 @@ public static class Groups
 
         public required string GroupName { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "groupId");
             writer.WriteUInt64(GroupId);

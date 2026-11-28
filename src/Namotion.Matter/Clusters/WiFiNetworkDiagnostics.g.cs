@@ -27,38 +27,38 @@ public static class WiFiNetworkDiagnostics
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>Bssid: octstr, nullable.</summary>
+        /// <summary>octstr, nullable.</summary>
         public const uint Bssid = 0x0000;
-        /// <summary>SecurityType: SecurityTypeEnum, nullable.</summary>
+        /// <summary>SecurityTypeEnum, nullable.</summary>
         public const uint SecurityType = 0x0001;
-        /// <summary>WiFiVersion: WiFiVersionEnum, nullable.</summary>
+        /// <summary>WiFiVersionEnum, nullable.</summary>
         public const uint WiFiVersion = 0x0002;
-        /// <summary>ChannelNumber: uint16, nullable.</summary>
+        /// <summary>uint16, nullable.</summary>
         public const uint ChannelNumber = 0x0003;
-        /// <summary>Rssi: int8, nullable.</summary>
+        /// <summary>int8, nullable.</summary>
         public const uint Rssi = 0x0004;
-        /// <summary>BeaconLostCount: uint32, nullable.</summary>
+        /// <summary>uint32, nullable.</summary>
         public const uint BeaconLostCount = 0x0005;
-        /// <summary>BeaconRxCount: uint32, nullable.</summary>
+        /// <summary>uint32, nullable.</summary>
         public const uint BeaconRxCount = 0x0006;
-        /// <summary>PacketMulticastRxCount: uint32, nullable.</summary>
+        /// <summary>uint32, nullable.</summary>
         public const uint PacketMulticastRxCount = 0x0007;
-        /// <summary>PacketMulticastTxCount: uint32, nullable.</summary>
+        /// <summary>uint32, nullable.</summary>
         public const uint PacketMulticastTxCount = 0x0008;
-        /// <summary>PacketUnicastRxCount: uint32, nullable.</summary>
+        /// <summary>uint32, nullable.</summary>
         public const uint PacketUnicastRxCount = 0x0009;
-        /// <summary>PacketUnicastTxCount: uint32, nullable.</summary>
+        /// <summary>uint32, nullable.</summary>
         public const uint PacketUnicastTxCount = 0x000A;
-        /// <summary>CurrentMaxRate: uint64, nullable.</summary>
+        /// <summary>uint64, nullable.</summary>
         public const uint CurrentMaxRate = 0x000B;
-        /// <summary>OverrunCount: uint64, nullable.</summary>
+        /// <summary>uint64, nullable.</summary>
         public const uint OverrunCount = 0x000C;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>ResetCounts: no fields, status response.</summary>
+        /// <summary>No fields, status response.</summary>
         public const uint ResetCounts = 0x0000;
     }
 
@@ -71,11 +71,11 @@ public static class WiFiNetworkDiagnostics
     /// <summary>The event IDs.</summary>
     public static class Events
     {
-        /// <summary>Disconnection: info priority, payload DisconnectionEvent.</summary>
+        /// <summary>Info priority, payload DisconnectionEvent.</summary>
         public const uint Disconnection = 0x0000;
-        /// <summary>AssociationFailure: info priority, payload AssociationFailureEvent.</summary>
+        /// <summary>Info priority, payload AssociationFailureEvent.</summary>
         public const uint AssociationFailure = 0x0001;
-        /// <summary>ConnectionStatus: info priority, payload ConnectionStatusEvent.</summary>
+        /// <summary>Info priority, payload ConnectionStatusEvent.</summary>
         public const uint ConnectionStatus = 0x0002;
     }
 

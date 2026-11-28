@@ -17,7 +17,7 @@ public static class PowerSourceConfiguration
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>Sources: list of endpoint-no.</summary>
+        /// <summary>List of endpoint-no.</summary>
         public const uint Sources = 0x0000;
     }
 }

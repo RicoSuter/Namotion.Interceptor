@@ -89,7 +89,7 @@ await controller.InvokeAsync(
     new LevelControl.MoveToLevelRequest { Level = 128, TransitionTime = 10, OptionsMask = 0, OptionsOverride = 0 });
 
 var deviceTypes = node.Attributes[new AttributePath(1, Descriptor.Id, Descriptor.Attributes.DeviceTypeList)]
-    .GetList(static item => Descriptor.DeviceTypeStruct.Read(item));
+    .GetList(Descriptor.DeviceTypeStruct.Read);
 ```
 
 - Structs have `Read(MatterValue)` and `Write(IMatterValueWriter)`. Command payloads (`...Request`) only write, command responses (such as `Groups.AddGroupResponse`, which shares command ID 0 with `Groups.AddGroup`) and event payloads (`...Event`) only read. A command or event without fields has no payload class; send `MatterPayload.Empty`.

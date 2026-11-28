@@ -25,22 +25,22 @@ public static class MediaInput
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>InputList: list of InputInfoStruct.</summary>
+        /// <summary>List of InputInfoStruct.</summary>
         public const uint InputList = 0x0000;
-        /// <summary>CurrentInput: uint8.</summary>
+        /// <summary>uint8.</summary>
         public const uint CurrentInput = 0x0001;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>SelectInput: payload SelectInputRequest, status response.</summary>
+        /// <summary>Payload SelectInputRequest, status response.</summary>
         public const uint SelectInput = 0x0000;
-        /// <summary>ShowInputStatus: no fields, status response.</summary>
+        /// <summary>No fields, status response.</summary>
         public const uint ShowInputStatus = 0x0001;
-        /// <summary>HideInputStatus: no fields, status response.</summary>
+        /// <summary>No fields, status response.</summary>
         public const uint HideInputStatus = 0x0002;
-        /// <summary>RenameInput: payload RenameInputRequest, status response.</summary>
+        /// <summary>Payload RenameInputRequest, status response.</summary>
         public const uint RenameInput = 0x0003;
     }
 
@@ -72,10 +72,8 @@ public static class MediaInput
             Description = MatterFields.Required(value, 3, "description").GetString(),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "index");
             writer.WriteUInt64(Index);
@@ -110,10 +108,8 @@ public static class MediaInput
     {
         public required byte Index { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "index");
             writer.WriteUInt64(Index);
@@ -128,10 +124,8 @@ public static class MediaInput
 
         public required string Name { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "index");
             writer.WriteUInt64(Index);

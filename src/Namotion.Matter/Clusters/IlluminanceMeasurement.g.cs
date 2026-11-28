@@ -17,15 +17,15 @@ public static class IlluminanceMeasurement
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>MeasuredValue: uint16, nullable.</summary>
+        /// <summary>uint16, nullable.</summary>
         public const uint MeasuredValue = 0x0000;
-        /// <summary>MinMeasuredValue: uint16, nullable.</summary>
+        /// <summary>uint16, nullable.</summary>
         public const uint MinMeasuredValue = 0x0001;
-        /// <summary>MaxMeasuredValue: uint16, nullable.</summary>
+        /// <summary>uint16, nullable.</summary>
         public const uint MaxMeasuredValue = 0x0002;
-        /// <summary>Tolerance: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint Tolerance = 0x0003;
-        /// <summary>LightSensorType: LightSensorTypeEnum, nullable.</summary>
+        /// <summary>LightSensorTypeEnum, nullable.</summary>
         public const uint LightSensorType = 0x0004;
     }
 

@@ -33,62 +33,62 @@ public static class MediaPlayback
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>CurrentState: PlaybackStateEnum.</summary>
+        /// <summary>PlaybackStateEnum.</summary>
         public const uint CurrentState = 0x0000;
-        /// <summary>StartTime: epoch-us, nullable.</summary>
+        /// <summary>epoch-us, nullable.</summary>
         public const uint StartTime = 0x0001;
-        /// <summary>Duration: uint64, nullable.</summary>
+        /// <summary>uint64, nullable.</summary>
         public const uint Duration = 0x0002;
-        /// <summary>SampledPosition: PlaybackPositionStruct, nullable.</summary>
+        /// <summary>PlaybackPositionStruct, nullable.</summary>
         public const uint SampledPosition = 0x0003;
-        /// <summary>PlaybackSpeed: single.</summary>
+        /// <summary>single.</summary>
         public const uint PlaybackSpeed = 0x0004;
-        /// <summary>SeekRangeEnd: uint64, nullable.</summary>
+        /// <summary>uint64, nullable.</summary>
         public const uint SeekRangeEnd = 0x0005;
-        /// <summary>SeekRangeStart: uint64, nullable.</summary>
+        /// <summary>uint64, nullable.</summary>
         public const uint SeekRangeStart = 0x0006;
-        /// <summary>ActiveAudioTrack: TrackStruct, nullable.</summary>
+        /// <summary>TrackStruct, nullable.</summary>
         public const uint ActiveAudioTrack = 0x0007;
-        /// <summary>AvailableAudioTracks: list of TrackStruct, nullable.</summary>
+        /// <summary>List of TrackStruct, nullable.</summary>
         public const uint AvailableAudioTracks = 0x0008;
-        /// <summary>ActiveTextTrack: TrackStruct, nullable.</summary>
+        /// <summary>TrackStruct, nullable.</summary>
         public const uint ActiveTextTrack = 0x0009;
-        /// <summary>AvailableTextTracks: list of TrackStruct, nullable.</summary>
+        /// <summary>List of TrackStruct, nullable.</summary>
         public const uint AvailableTextTracks = 0x000A;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>Play: no fields, response PlaybackResponse.</summary>
+        /// <summary>No fields, response PlaybackResponse.</summary>
         public const uint Play = 0x0000;
-        /// <summary>Pause: no fields, response PlaybackResponse.</summary>
+        /// <summary>No fields, response PlaybackResponse.</summary>
         public const uint Pause = 0x0001;
-        /// <summary>Stop: no fields, response PlaybackResponse.</summary>
+        /// <summary>No fields, response PlaybackResponse.</summary>
         public const uint Stop = 0x0002;
-        /// <summary>StartOver: no fields, response PlaybackResponse.</summary>
+        /// <summary>No fields, response PlaybackResponse.</summary>
         public const uint StartOver = 0x0003;
-        /// <summary>Previous: no fields, response PlaybackResponse.</summary>
+        /// <summary>No fields, response PlaybackResponse.</summary>
         public const uint Previous = 0x0004;
-        /// <summary>Next: no fields, response PlaybackResponse.</summary>
+        /// <summary>No fields, response PlaybackResponse.</summary>
         public const uint Next = 0x0005;
-        /// <summary>Rewind: payload RewindRequest, response PlaybackResponse.</summary>
+        /// <summary>Payload RewindRequest, response PlaybackResponse.</summary>
         public const uint Rewind = 0x0006;
-        /// <summary>FastForward: payload FastForwardRequest, response PlaybackResponse.</summary>
+        /// <summary>Payload FastForwardRequest, response PlaybackResponse.</summary>
         public const uint FastForward = 0x0007;
-        /// <summary>SkipForward: payload SkipForwardRequest, response PlaybackResponse.</summary>
+        /// <summary>Payload SkipForwardRequest, response PlaybackResponse.</summary>
         public const uint SkipForward = 0x0008;
-        /// <summary>SkipBackward: payload SkipBackwardRequest, response PlaybackResponse.</summary>
+        /// <summary>Payload SkipBackwardRequest, response PlaybackResponse.</summary>
         public const uint SkipBackward = 0x0009;
-        /// <summary>PlaybackResponse: payload PlaybackResponse.</summary>
+        /// <summary>Payload PlaybackResponse.</summary>
         public const uint PlaybackResponse = 0x000A;
-        /// <summary>Seek: payload SeekRequest, response PlaybackResponse.</summary>
+        /// <summary>Payload SeekRequest, response PlaybackResponse.</summary>
         public const uint Seek = 0x000B;
-        /// <summary>ActivateAudioTrack: payload ActivateAudioTrackRequest, status response.</summary>
+        /// <summary>Payload ActivateAudioTrackRequest, status response.</summary>
         public const uint ActivateAudioTrack = 0x000C;
-        /// <summary>ActivateTextTrack: payload ActivateTextTrackRequest, status response.</summary>
+        /// <summary>Payload ActivateTextTrackRequest, status response.</summary>
         public const uint ActivateTextTrack = 0x000D;
-        /// <summary>DeactivateTextTrack: no fields, status response.</summary>
+        /// <summary>No fields, status response.</summary>
         public const uint DeactivateTextTrack = 0x000E;
     }
 
@@ -115,7 +115,7 @@ public static class MediaPlayback
     /// <summary>The event IDs.</summary>
     public static class Events
     {
-        /// <summary>StateChanged: info priority, payload StateChangedEvent.</summary>
+        /// <summary>Info priority, payload StateChangedEvent.</summary>
         public const uint StateChanged = 0x0000;
     }
 
@@ -154,10 +154,8 @@ public static class MediaPlayback
             Position = MatterFields.Optional(value, 1, "position") is { IsNull: false } field1 ? field1.GetUInt64() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "updatedAt");
             writer.WriteEpochMicroseconds(UpdatedAt);
@@ -208,10 +206,8 @@ public static class MediaPlayback
             DisplayName = MatterFields.Optional(value, 2, "displayName") is { IsNull: false } field2 ? field2.GetString() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "languageCode");
             writer.WriteString(LanguageCode);
@@ -219,9 +215,9 @@ public static class MediaPlayback
             {
                 writer.WriteFieldName(1, "characteristics");
                 writer.WriteStartList();
-                foreach (var item in field1)
+                for (var index = 0; index < field1.Count; index++)
                 {
-                    writer.WriteUInt64((ulong)item);
+                    writer.WriteUInt64((ulong)field1[index]);
                 }
                 writer.WriteEndList();
             }
@@ -247,10 +243,8 @@ public static class MediaPlayback
             TrackAttributes = TrackAttributesStruct.Read(MatterFields.Required(value, 1, "trackAttributes")),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "id");
             writer.WriteString(Id);
@@ -265,10 +259,8 @@ public static class MediaPlayback
     {
         public bool? AudioAdvanceUnmuted { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             if (AudioAdvanceUnmuted is { } field0)
             {
@@ -284,10 +276,8 @@ public static class MediaPlayback
     {
         public bool? AudioAdvanceUnmuted { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             if (AudioAdvanceUnmuted is { } field0)
             {
@@ -303,10 +293,8 @@ public static class MediaPlayback
     {
         public required ulong DeltaPositionMilliseconds { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "deltaPositionMilliseconds");
             writer.WriteUInt64(DeltaPositionMilliseconds);
@@ -319,10 +307,8 @@ public static class MediaPlayback
     {
         public required ulong DeltaPositionMilliseconds { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "deltaPositionMilliseconds");
             writer.WriteUInt64(DeltaPositionMilliseconds);
@@ -350,10 +336,8 @@ public static class MediaPlayback
     {
         public required ulong Position { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "position");
             writer.WriteUInt64(Position);
@@ -368,10 +352,8 @@ public static class MediaPlayback
 
         public byte? AudioOutputIndex { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "trackId");
             writer.WriteString(TrackId);
@@ -389,10 +371,8 @@ public static class MediaPlayback
     {
         public required string TrackId { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "trackId");
             writer.WriteString(TrackId);

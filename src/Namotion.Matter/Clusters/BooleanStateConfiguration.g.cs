@@ -33,30 +33,30 @@ public static class BooleanStateConfiguration
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>CurrentSensitivityLevel: uint8, writable.</summary>
+        /// <summary>uint8, writable.</summary>
         public const uint CurrentSensitivityLevel = 0x0000;
-        /// <summary>SupportedSensitivityLevels: uint8.</summary>
+        /// <summary>uint8.</summary>
         public const uint SupportedSensitivityLevels = 0x0001;
-        /// <summary>DefaultSensitivityLevel: uint8.</summary>
+        /// <summary>uint8.</summary>
         public const uint DefaultSensitivityLevel = 0x0002;
-        /// <summary>AlarmsActive: AlarmModeBitmap.</summary>
+        /// <summary>AlarmModeBitmap.</summary>
         public const uint AlarmsActive = 0x0003;
-        /// <summary>AlarmsSuppressed: AlarmModeBitmap.</summary>
+        /// <summary>AlarmModeBitmap.</summary>
         public const uint AlarmsSuppressed = 0x0004;
-        /// <summary>AlarmsEnabled: AlarmModeBitmap.</summary>
+        /// <summary>AlarmModeBitmap.</summary>
         public const uint AlarmsEnabled = 0x0005;
-        /// <summary>AlarmsSupported: AlarmModeBitmap.</summary>
+        /// <summary>AlarmModeBitmap.</summary>
         public const uint AlarmsSupported = 0x0006;
-        /// <summary>SensorFault: SensorFaultBitmap.</summary>
+        /// <summary>SensorFaultBitmap.</summary>
         public const uint SensorFault = 0x0007;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>SuppressAlarm: payload SuppressAlarmRequest, status response.</summary>
+        /// <summary>Payload SuppressAlarmRequest, status response.</summary>
         public const uint SuppressAlarm = 0x0000;
-        /// <summary>EnableDisableAlarm: payload EnableDisableAlarmRequest, status response.</summary>
+        /// <summary>Payload EnableDisableAlarmRequest, status response.</summary>
         public const uint EnableDisableAlarm = 0x0001;
     }
 
@@ -70,9 +70,9 @@ public static class BooleanStateConfiguration
     /// <summary>The event IDs.</summary>
     public static class Events
     {
-        /// <summary>AlarmsStateChanged: info priority, payload AlarmsStateChangedEvent.</summary>
+        /// <summary>Info priority, payload AlarmsStateChangedEvent.</summary>
         public const uint AlarmsStateChanged = 0x0000;
-        /// <summary>SensorFault: info priority, payload SensorFaultEvent.</summary>
+        /// <summary>Info priority, payload SensorFaultEvent.</summary>
         public const uint SensorFault = 0x0001;
     }
 
@@ -94,10 +94,8 @@ public static class BooleanStateConfiguration
     {
         public required AlarmModeBitmap AlarmsToSuppress { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "alarmsToSuppress");
             writer.WriteUInt64((ulong)AlarmsToSuppress);
@@ -110,10 +108,8 @@ public static class BooleanStateConfiguration
     {
         public required AlarmModeBitmap AlarmsToEnableDisable { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "alarmsToEnableDisable");
             writer.WriteUInt64((ulong)AlarmsToEnableDisable);

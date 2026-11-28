@@ -17,11 +17,11 @@ public static class ThermostatUserInterfaceConfiguration
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>TemperatureDisplayMode: TemperatureDisplayModeEnum, writable.</summary>
+        /// <summary>TemperatureDisplayModeEnum, writable.</summary>
         public const uint TemperatureDisplayMode = 0x0000;
-        /// <summary>KeypadLockout: KeypadLockoutEnum, writable.</summary>
+        /// <summary>KeypadLockoutEnum, writable.</summary>
         public const uint KeypadLockout = 0x0001;
-        /// <summary>ScheduleProgrammingVisibility: ScheduleProgrammingVisibilityEnum, writable.</summary>
+        /// <summary>ScheduleProgrammingVisibilityEnum, writable.</summary>
         public const uint ScheduleProgrammingVisibility = 0x0002;
     }
 

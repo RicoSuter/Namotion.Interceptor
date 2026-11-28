@@ -41,28 +41,28 @@ public static class ClosureControl
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>CountdownTime: elapsed-s, nullable.</summary>
+        /// <summary>elapsed-s, nullable.</summary>
         public const uint CountdownTime = 0x0000;
-        /// <summary>MainState: MainStateEnum.</summary>
+        /// <summary>MainStateEnum.</summary>
         public const uint MainState = 0x0001;
-        /// <summary>CurrentErrorList: list of ClosureErrorEnum.</summary>
+        /// <summary>List of ClosureErrorEnum.</summary>
         public const uint CurrentErrorList = 0x0002;
-        /// <summary>OverallCurrentState: OverallCurrentStateStruct, nullable.</summary>
+        /// <summary>OverallCurrentStateStruct, nullable.</summary>
         public const uint OverallCurrentState = 0x0003;
-        /// <summary>OverallTargetState: OverallTargetStateStruct, nullable.</summary>
+        /// <summary>OverallTargetStateStruct, nullable.</summary>
         public const uint OverallTargetState = 0x0004;
-        /// <summary>LatchControlModes: LatchControlModesBitmap.</summary>
+        /// <summary>LatchControlModesBitmap.</summary>
         public const uint LatchControlModes = 0x0005;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>Stop: no fields, status response.</summary>
+        /// <summary>No fields, status response.</summary>
         public const uint Stop = 0x0000;
-        /// <summary>MoveTo: payload MoveToRequest, status response, requires a timed invoke.</summary>
+        /// <summary>Payload MoveToRequest, status response, requires a timed invoke.</summary>
         public const uint MoveTo = 0x0001;
-        /// <summary>Calibrate: no fields, status response, requires a timed invoke.</summary>
+        /// <summary>No fields, status response, requires a timed invoke.</summary>
         public const uint Calibrate = 0x0002;
     }
 
@@ -77,13 +77,13 @@ public static class ClosureControl
     /// <summary>The event IDs.</summary>
     public static class Events
     {
-        /// <summary>OperationalError: critical priority, payload OperationalErrorEvent.</summary>
+        /// <summary>Critical priority, payload OperationalErrorEvent.</summary>
         public const uint OperationalError = 0x0000;
-        /// <summary>MovementCompleted: info priority, no fields.</summary>
+        /// <summary>Info priority, no fields.</summary>
         public const uint MovementCompleted = 0x0001;
-        /// <summary>EngageStateChanged: info priority, payload EngageStateChangedEvent.</summary>
+        /// <summary>Info priority, payload EngageStateChangedEvent.</summary>
         public const uint EngageStateChanged = 0x0002;
-        /// <summary>SecureStateChanged: info priority, payload SecureStateChangedEvent.</summary>
+        /// <summary>Info priority, payload SecureStateChangedEvent.</summary>
         public const uint SecureStateChanged = 0x0003;
     }
 
@@ -144,10 +144,8 @@ public static class ClosureControl
             SecureState = MatterFields.Optional(value, 3, "secureState") is { IsNull: false } field3 ? field3.GetBoolean() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             if (Position is { } field0)
             {
@@ -193,10 +191,8 @@ public static class ClosureControl
             Speed = MatterFields.Optional(value, 2, "speed") is { IsNull: false } field2 ? (Globals.ThreeLevelAutoEnum)field2.GetInt32() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             if (Position is { } field0)
             {
@@ -235,10 +231,8 @@ public static class ClosureControl
 
         public Globals.ThreeLevelAutoEnum? Speed { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             if (Position is { } field0)
             {

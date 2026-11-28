@@ -31,48 +31,48 @@ public static class TimeSynchronization
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>UtcTime: epoch-us, nullable.</summary>
+        /// <summary>epoch-us, nullable.</summary>
         public const uint UtcTime = 0x0000;
-        /// <summary>Granularity: GranularityEnum.</summary>
+        /// <summary>GranularityEnum.</summary>
         public const uint Granularity = 0x0001;
-        /// <summary>TimeSource: TimeSourceEnum.</summary>
+        /// <summary>TimeSourceEnum.</summary>
         public const uint TimeSource = 0x0002;
-        /// <summary>TrustedTimeSource: TrustedTimeSourceStruct, nullable.</summary>
+        /// <summary>TrustedTimeSourceStruct, nullable.</summary>
         public const uint TrustedTimeSource = 0x0003;
-        /// <summary>DefaultNtp: string, nullable.</summary>
+        /// <summary>string, nullable.</summary>
         public const uint DefaultNtp = 0x0004;
-        /// <summary>TimeZone: list of TimeZoneStruct.</summary>
+        /// <summary>List of TimeZoneStruct.</summary>
         public const uint TimeZone = 0x0005;
-        /// <summary>DstOffset: list of DstOffsetStruct.</summary>
+        /// <summary>List of DstOffsetStruct.</summary>
         public const uint DstOffset = 0x0006;
-        /// <summary>LocalTime: epoch-us, nullable.</summary>
+        /// <summary>epoch-us, nullable.</summary>
         public const uint LocalTime = 0x0007;
-        /// <summary>TimeZoneDatabase: TimeZoneDatabaseEnum.</summary>
+        /// <summary>TimeZoneDatabaseEnum.</summary>
         public const uint TimeZoneDatabase = 0x0008;
-        /// <summary>NtpServerAvailable: bool.</summary>
+        /// <summary>bool.</summary>
         public const uint NtpServerAvailable = 0x0009;
-        /// <summary>TimeZoneListMaxSize: uint8.</summary>
+        /// <summary>uint8.</summary>
         public const uint TimeZoneListMaxSize = 0x000A;
-        /// <summary>DstOffsetListMaxSize: uint8.</summary>
+        /// <summary>uint8.</summary>
         public const uint DstOffsetListMaxSize = 0x000B;
-        /// <summary>SupportsDnsResolve: bool.</summary>
+        /// <summary>bool.</summary>
         public const uint SupportsDnsResolve = 0x000C;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>SetUtcTime: payload SetUtcTimeRequest, status response.</summary>
+        /// <summary>Payload SetUtcTimeRequest, status response.</summary>
         public const uint SetUtcTime = 0x0000;
-        /// <summary>SetTrustedTimeSource: payload SetTrustedTimeSourceRequest, status response.</summary>
+        /// <summary>Payload SetTrustedTimeSourceRequest, status response.</summary>
         public const uint SetTrustedTimeSource = 0x0001;
-        /// <summary>SetTimeZone: payload SetTimeZoneRequest, response SetTimeZoneResponse.</summary>
+        /// <summary>Payload SetTimeZoneRequest, response SetTimeZoneResponse.</summary>
         public const uint SetTimeZone = 0x0002;
-        /// <summary>SetTimeZoneResponse: payload SetTimeZoneResponse.</summary>
+        /// <summary>Payload SetTimeZoneResponse.</summary>
         public const uint SetTimeZoneResponse = 0x0003;
-        /// <summary>SetDstOffset: payload SetDstOffsetRequest, status response.</summary>
+        /// <summary>Payload SetDstOffsetRequest, status response.</summary>
         public const uint SetDstOffset = 0x0004;
-        /// <summary>SetDefaultNtp: payload SetDefaultNtpRequest, status response.</summary>
+        /// <summary>Payload SetDefaultNtpRequest, status response.</summary>
         public const uint SetDefaultNtp = 0x0005;
     }
 
@@ -90,15 +90,15 @@ public static class TimeSynchronization
     /// <summary>The event IDs.</summary>
     public static class Events
     {
-        /// <summary>DstTableEmpty: info priority, no fields.</summary>
+        /// <summary>Info priority, no fields.</summary>
         public const uint DstTableEmpty = 0x0000;
-        /// <summary>DstStatus: info priority, payload DstStatusEvent.</summary>
+        /// <summary>Info priority, payload DstStatusEvent.</summary>
         public const uint DstStatus = 0x0001;
-        /// <summary>TimeZoneStatus: info priority, payload TimeZoneStatusEvent.</summary>
+        /// <summary>Info priority, payload TimeZoneStatusEvent.</summary>
         public const uint TimeZoneStatus = 0x0002;
-        /// <summary>TimeFailure: info priority, no fields.</summary>
+        /// <summary>Info priority, no fields.</summary>
         public const uint TimeFailure = 0x0003;
-        /// <summary>MissingTrustedTimeSource: info priority, no fields.</summary>
+        /// <summary>Info priority, no fields.</summary>
         public const uint MissingTrustedTimeSource = 0x0004;
     }
 
@@ -118,10 +118,8 @@ public static class TimeSynchronization
             ValidUntil = MatterFields.Optional(value, 2, "validUntil") is { IsNull: false } field2 ? field2.GetEpochMicroseconds() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "offset");
             writer.WriteInt64(Offset);
@@ -153,10 +151,8 @@ public static class TimeSynchronization
             Endpoint = MatterFields.Required(value, 1, "endpoint").GetUInt16(),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "nodeId");
             writer.WriteUInt64(NodeId);
@@ -224,10 +220,8 @@ public static class TimeSynchronization
             Name = MatterFields.Optional(value, 2, "name") is { IsNull: false } field2 ? field2.GetString() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "offset");
             writer.WriteInt64(Offset);
@@ -258,10 +252,8 @@ public static class TimeSynchronization
             Endpoint = MatterFields.Required(value, 2, "endpoint").GetUInt16(),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "fabricIndex");
             writer.WriteUInt64(FabricIndex);
@@ -282,10 +274,8 @@ public static class TimeSynchronization
 
         public TimeSourceEnum? TimeSource { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "utcTime");
             writer.WriteEpochMicroseconds(UtcTime);
@@ -305,10 +295,8 @@ public static class TimeSynchronization
     {
         public required FabricScopedTrustedTimeSourceStruct? TrustedTimeSource { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "trustedTimeSource");
             if (TrustedTimeSource is { } field0)
@@ -328,18 +316,11 @@ public static class TimeSynchronization
     {
         public required IReadOnlyList<TimeZoneStruct> TimeZone { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "timeZone");
-            writer.WriteStartList();
-            foreach (var item in TimeZone)
-            {
-                item.Write(writer);
-            }
-            writer.WriteEndList();
+            MatterFields.WriteList(writer, TimeZone);
             writer.WriteEndStruct();
         }
     }
@@ -361,18 +342,11 @@ public static class TimeSynchronization
     {
         public required IReadOnlyList<DstOffsetStruct> DstOffset { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "dstOffset");
-            writer.WriteStartList();
-            foreach (var item in DstOffset)
-            {
-                item.Write(writer);
-            }
-            writer.WriteEndList();
+            MatterFields.WriteList(writer, DstOffset);
             writer.WriteEndStruct();
         }
     }
@@ -382,10 +356,8 @@ public static class TimeSynchronization
     {
         public required string? DefaultNtp { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "defaultNtp");
             if (DefaultNtp is { } field0)

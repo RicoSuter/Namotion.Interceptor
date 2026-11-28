@@ -43,148 +43,148 @@ public static class Thermostat
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>LocalTemperature: temperature, nullable.</summary>
+        /// <summary>temperature, nullable.</summary>
         public const uint LocalTemperature = 0x0000;
-        /// <summary>OutdoorTemperature: temperature, nullable.</summary>
+        /// <summary>temperature, nullable.</summary>
         public const uint OutdoorTemperature = 0x0001;
-        /// <summary>Occupancy: OccupancyBitmap.</summary>
+        /// <summary>OccupancyBitmap.</summary>
         public const uint Occupancy = 0x0002;
-        /// <summary>AbsMinHeatSetpointLimit: temperature.</summary>
+        /// <summary>temperature.</summary>
         public const uint AbsMinHeatSetpointLimit = 0x0003;
-        /// <summary>AbsMaxHeatSetpointLimit: temperature.</summary>
+        /// <summary>temperature.</summary>
         public const uint AbsMaxHeatSetpointLimit = 0x0004;
-        /// <summary>AbsMinCoolSetpointLimit: temperature.</summary>
+        /// <summary>temperature.</summary>
         public const uint AbsMinCoolSetpointLimit = 0x0005;
-        /// <summary>AbsMaxCoolSetpointLimit: temperature.</summary>
+        /// <summary>temperature.</summary>
         public const uint AbsMaxCoolSetpointLimit = 0x0006;
-        /// <summary>PiCoolingDemand: uint8, deprecated.</summary>
+        /// <summary>uint8, deprecated.</summary>
         public const uint PiCoolingDemand = 0x0007;
-        /// <summary>PiHeatingDemand: uint8, deprecated.</summary>
+        /// <summary>uint8, deprecated.</summary>
         public const uint PiHeatingDemand = 0x0008;
-        /// <summary>HvacSystemTypeConfiguration: HvacSystemTypeBitmap, writable, deprecated.</summary>
+        /// <summary>HvacSystemTypeBitmap, writable, deprecated.</summary>
         public const uint HvacSystemTypeConfiguration = 0x0009;
-        /// <summary>LocalTemperatureCalibration: int8, writable.</summary>
+        /// <summary>int8, writable.</summary>
         public const uint LocalTemperatureCalibration = 0x0010;
-        /// <summary>OccupiedCoolingSetpoint: temperature, writable.</summary>
+        /// <summary>temperature, writable.</summary>
         public const uint OccupiedCoolingSetpoint = 0x0011;
-        /// <summary>OccupiedHeatingSetpoint: temperature, writable.</summary>
+        /// <summary>temperature, writable.</summary>
         public const uint OccupiedHeatingSetpoint = 0x0012;
-        /// <summary>UnoccupiedCoolingSetpoint: temperature, writable.</summary>
+        /// <summary>temperature, writable.</summary>
         public const uint UnoccupiedCoolingSetpoint = 0x0013;
-        /// <summary>UnoccupiedHeatingSetpoint: temperature, writable.</summary>
+        /// <summary>temperature, writable.</summary>
         public const uint UnoccupiedHeatingSetpoint = 0x0014;
-        /// <summary>MinHeatSetpointLimit: temperature, writable.</summary>
+        /// <summary>temperature, writable.</summary>
         public const uint MinHeatSetpointLimit = 0x0015;
-        /// <summary>MaxHeatSetpointLimit: temperature, writable.</summary>
+        /// <summary>temperature, writable.</summary>
         public const uint MaxHeatSetpointLimit = 0x0016;
-        /// <summary>MinCoolSetpointLimit: temperature, writable.</summary>
+        /// <summary>temperature, writable.</summary>
         public const uint MinCoolSetpointLimit = 0x0017;
-        /// <summary>MaxCoolSetpointLimit: temperature, writable.</summary>
+        /// <summary>temperature, writable.</summary>
         public const uint MaxCoolSetpointLimit = 0x0018;
-        /// <summary>MinSetpointDeadBand: int8, writable.</summary>
+        /// <summary>int8, writable.</summary>
         public const uint MinSetpointDeadBand = 0x0019;
-        /// <summary>RemoteSensing: RemoteSensingBitmap, writable.</summary>
+        /// <summary>RemoteSensingBitmap, writable.</summary>
         public const uint RemoteSensing = 0x001A;
-        /// <summary>ControlSequenceOfOperation: ControlSequenceOfOperationEnum, writable.</summary>
+        /// <summary>ControlSequenceOfOperationEnum, writable.</summary>
         public const uint ControlSequenceOfOperation = 0x001B;
-        /// <summary>SystemMode: SystemModeEnum, writable.</summary>
+        /// <summary>SystemModeEnum, writable.</summary>
         public const uint SystemMode = 0x001C;
-        /// <summary>ThermostatRunningMode: ThermostatRunningModeEnum.</summary>
+        /// <summary>ThermostatRunningModeEnum.</summary>
         public const uint ThermostatRunningMode = 0x001E;
-        /// <summary>TemperatureSetpointHold: TemperatureSetpointHoldEnum, writable.</summary>
+        /// <summary>TemperatureSetpointHoldEnum, writable.</summary>
         public const uint TemperatureSetpointHold = 0x0023;
-        /// <summary>TemperatureSetpointHoldDuration: uint16, nullable, writable.</summary>
+        /// <summary>uint16, nullable, writable.</summary>
         public const uint TemperatureSetpointHoldDuration = 0x0024;
-        /// <summary>ThermostatProgrammingOperationMode: ProgrammingOperationModeBitmap, writable, deprecated.</summary>
+        /// <summary>ProgrammingOperationModeBitmap, writable, deprecated.</summary>
         public const uint ThermostatProgrammingOperationMode = 0x0025;
-        /// <summary>ThermostatRunningState: RelayStateBitmap.</summary>
+        /// <summary>RelayStateBitmap.</summary>
         public const uint ThermostatRunningState = 0x0029;
-        /// <summary>SetpointChangeSource: SetpointChangeSourceEnum.</summary>
+        /// <summary>SetpointChangeSourceEnum.</summary>
         public const uint SetpointChangeSource = 0x0030;
-        /// <summary>SetpointChangeAmount: int16, nullable.</summary>
+        /// <summary>int16, nullable.</summary>
         public const uint SetpointChangeAmount = 0x0031;
-        /// <summary>SetpointChangeSourceTimestamp: epoch-s.</summary>
+        /// <summary>epoch-s.</summary>
         public const uint SetpointChangeSourceTimestamp = 0x0032;
-        /// <summary>OccupiedSetback: uint8, nullable, writable, deprecated.</summary>
+        /// <summary>uint8, nullable, writable, deprecated.</summary>
         public const uint OccupiedSetback = 0x0034;
-        /// <summary>OccupiedSetbackMin: uint8, nullable, deprecated.</summary>
+        /// <summary>uint8, nullable, deprecated.</summary>
         public const uint OccupiedSetbackMin = 0x0035;
-        /// <summary>OccupiedSetbackMax: uint8, nullable, deprecated.</summary>
+        /// <summary>uint8, nullable, deprecated.</summary>
         public const uint OccupiedSetbackMax = 0x0036;
-        /// <summary>UnoccupiedSetback: uint8, nullable, writable, deprecated.</summary>
+        /// <summary>uint8, nullable, writable, deprecated.</summary>
         public const uint UnoccupiedSetback = 0x0037;
-        /// <summary>UnoccupiedSetbackMin: uint8, nullable, deprecated.</summary>
+        /// <summary>uint8, nullable, deprecated.</summary>
         public const uint UnoccupiedSetbackMin = 0x0038;
-        /// <summary>UnoccupiedSetbackMax: uint8, nullable, deprecated.</summary>
+        /// <summary>uint8, nullable, deprecated.</summary>
         public const uint UnoccupiedSetbackMax = 0x0039;
-        /// <summary>EmergencyHeatDelta: uint8, writable.</summary>
+        /// <summary>uint8, writable.</summary>
         public const uint EmergencyHeatDelta = 0x003A;
-        /// <summary>AcType: AcTypeEnum, writable.</summary>
+        /// <summary>AcTypeEnum, writable.</summary>
         public const uint AcType = 0x0040;
-        /// <summary>AcCapacity: uint16, writable.</summary>
+        /// <summary>uint16, writable.</summary>
         public const uint AcCapacity = 0x0041;
-        /// <summary>AcRefrigerantType: AcRefrigerantTypeEnum, writable.</summary>
+        /// <summary>AcRefrigerantTypeEnum, writable.</summary>
         public const uint AcRefrigerantType = 0x0042;
-        /// <summary>AcCompressorType: AcCompressorTypeEnum, writable.</summary>
+        /// <summary>AcCompressorTypeEnum, writable.</summary>
         public const uint AcCompressorType = 0x0043;
-        /// <summary>AcErrorCode: AcErrorCodeBitmap, writable.</summary>
+        /// <summary>AcErrorCodeBitmap, writable.</summary>
         public const uint AcErrorCode = 0x0044;
-        /// <summary>AcLouverPosition: AcLouverPositionEnum, writable.</summary>
+        /// <summary>AcLouverPositionEnum, writable.</summary>
         public const uint AcLouverPosition = 0x0045;
-        /// <summary>AcCoilTemperature: temperature, nullable.</summary>
+        /// <summary>temperature, nullable.</summary>
         public const uint AcCoilTemperature = 0x0046;
-        /// <summary>AcCapacityFormat: AcCapacityFormatEnum, writable.</summary>
+        /// <summary>AcCapacityFormatEnum, writable.</summary>
         public const uint AcCapacityFormat = 0x0047;
-        /// <summary>PresetTypes: list of PresetTypeStruct.</summary>
+        /// <summary>List of PresetTypeStruct.</summary>
         public const uint PresetTypes = 0x0048;
-        /// <summary>ScheduleTypes: list of ScheduleTypeStruct.</summary>
+        /// <summary>List of ScheduleTypeStruct.</summary>
         public const uint ScheduleTypes = 0x0049;
-        /// <summary>NumberOfPresets: uint8.</summary>
+        /// <summary>uint8.</summary>
         public const uint NumberOfPresets = 0x004A;
-        /// <summary>NumberOfSchedules: uint8.</summary>
+        /// <summary>uint8.</summary>
         public const uint NumberOfSchedules = 0x004B;
-        /// <summary>NumberOfScheduleTransitions: uint8.</summary>
+        /// <summary>uint8.</summary>
         public const uint NumberOfScheduleTransitions = 0x004C;
-        /// <summary>NumberOfScheduleTransitionPerDay: uint8, nullable.</summary>
+        /// <summary>uint8, nullable.</summary>
         public const uint NumberOfScheduleTransitionPerDay = 0x004D;
-        /// <summary>ActivePresetHandle: octstr, nullable.</summary>
+        /// <summary>octstr, nullable.</summary>
         public const uint ActivePresetHandle = 0x004E;
-        /// <summary>ActiveScheduleHandle: octstr, nullable.</summary>
+        /// <summary>octstr, nullable.</summary>
         public const uint ActiveScheduleHandle = 0x004F;
-        /// <summary>Presets: list of PresetStruct, writable.</summary>
+        /// <summary>List of PresetStruct, writable.</summary>
         public const uint Presets = 0x0050;
-        /// <summary>Schedules: list of ScheduleStruct, writable.</summary>
+        /// <summary>List of ScheduleStruct, writable.</summary>
         public const uint Schedules = 0x0051;
-        /// <summary>SetpointHoldExpiryTimestamp: epoch-s, nullable.</summary>
+        /// <summary>epoch-s, nullable.</summary>
         public const uint SetpointHoldExpiryTimestamp = 0x0052;
-        /// <summary>MaxThermostatSuggestions: uint8.</summary>
+        /// <summary>uint8.</summary>
         public const uint MaxThermostatSuggestions = 0x0053;
-        /// <summary>ThermostatSuggestions: list of ThermostatSuggestionStruct.</summary>
+        /// <summary>List of ThermostatSuggestionStruct.</summary>
         public const uint ThermostatSuggestions = 0x0054;
-        /// <summary>CurrentThermostatSuggestion: ThermostatSuggestionStruct, nullable.</summary>
+        /// <summary>ThermostatSuggestionStruct, nullable.</summary>
         public const uint CurrentThermostatSuggestion = 0x0055;
-        /// <summary>ThermostatSuggestionNotFollowingReason: ThermostatSuggestionNotFollowingReasonBitmap, nullable.</summary>
+        /// <summary>ThermostatSuggestionNotFollowingReasonBitmap, nullable.</summary>
         public const uint ThermostatSuggestionNotFollowingReason = 0x0056;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>SetpointRaiseLower: payload SetpointRaiseLowerRequest, status response.</summary>
+        /// <summary>Payload SetpointRaiseLowerRequest, status response.</summary>
         public const uint SetpointRaiseLower = 0x0000;
-        /// <summary>AddThermostatSuggestionResponse: payload AddThermostatSuggestionResponse.</summary>
+        /// <summary>Payload AddThermostatSuggestionResponse.</summary>
         public const uint AddThermostatSuggestionResponse = 0x0002;
-        /// <summary>SetActiveScheduleRequest: payload SetActiveScheduleRequest, status response.</summary>
+        /// <summary>Payload SetActiveScheduleRequest, status response.</summary>
         public const uint SetActiveScheduleRequest = 0x0005;
-        /// <summary>SetActivePresetRequest: payload SetActivePresetRequest, status response.</summary>
+        /// <summary>Payload SetActivePresetRequest, status response.</summary>
         public const uint SetActivePresetRequest = 0x0006;
-        /// <summary>AddThermostatSuggestion: payload AddThermostatSuggestionRequest, response AddThermostatSuggestionResponse.</summary>
+        /// <summary>Payload AddThermostatSuggestionRequest, response AddThermostatSuggestionResponse.</summary>
         public const uint AddThermostatSuggestion = 0x0007;
-        /// <summary>RemoveThermostatSuggestion: payload RemoveThermostatSuggestionRequest, status response.</summary>
+        /// <summary>Payload RemoveThermostatSuggestionRequest, status response.</summary>
         public const uint RemoveThermostatSuggestion = 0x0008;
-        /// <summary>AtomicResponse: payload AtomicResponse.</summary>
+        /// <summary>Payload AtomicResponse.</summary>
         public const uint AtomicResponse = 0x00FD;
-        /// <summary>AtomicRequest: payload AtomicRequest, response AtomicResponse.</summary>
+        /// <summary>Payload AtomicRequest, response AtomicResponse.</summary>
         public const uint AtomicRequest = 0x00FE;
     }
 
@@ -204,21 +204,21 @@ public static class Thermostat
     /// <summary>The event IDs.</summary>
     public static class Events
     {
-        /// <summary>SystemModeChange: info priority, payload SystemModeChangeEvent, provisional.</summary>
+        /// <summary>Info priority, payload SystemModeChangeEvent, provisional.</summary>
         public const uint SystemModeChange = 0x0000;
-        /// <summary>LocalTemperatureChange: info priority, payload LocalTemperatureChangeEvent, provisional.</summary>
+        /// <summary>Info priority, payload LocalTemperatureChangeEvent, provisional.</summary>
         public const uint LocalTemperatureChange = 0x0001;
-        /// <summary>OccupancyChange: info priority, payload OccupancyChangeEvent, provisional.</summary>
+        /// <summary>Info priority, payload OccupancyChangeEvent, provisional.</summary>
         public const uint OccupancyChange = 0x0002;
-        /// <summary>SetpointChange: info priority, payload SetpointChangeEvent, provisional.</summary>
+        /// <summary>Info priority, payload SetpointChangeEvent, provisional.</summary>
         public const uint SetpointChange = 0x0003;
-        /// <summary>RunningStateChange: info priority, payload RunningStateChangeEvent, provisional.</summary>
+        /// <summary>Info priority, payload RunningStateChangeEvent, provisional.</summary>
         public const uint RunningStateChange = 0x0004;
-        /// <summary>RunningModeChange: info priority, payload RunningModeChangeEvent, provisional.</summary>
+        /// <summary>Info priority, payload RunningModeChangeEvent, provisional.</summary>
         public const uint RunningModeChange = 0x0005;
-        /// <summary>ActiveScheduleChange: info priority, payload ActiveScheduleChangeEvent, provisional.</summary>
+        /// <summary>Info priority, payload ActiveScheduleChangeEvent, provisional.</summary>
         public const uint ActiveScheduleChange = 0x0006;
-        /// <summary>ActivePresetChange: info priority, payload ActivePresetChangeEvent, provisional.</summary>
+        /// <summary>Info priority, payload ActivePresetChangeEvent, provisional.</summary>
         public const uint ActivePresetChange = 0x0007;
     }
 
@@ -284,10 +284,8 @@ public static class Thermostat
             StatusCode = MatterFields.Required(value, 1, "statusCode").GetByte(),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "attributeId");
             writer.WriteUInt64(AttributeId);
@@ -360,10 +358,8 @@ public static class Thermostat
             BuiltIn = MatterFields.Optional(value, 5, "builtIn") is { IsNull: false } field5 ? field5.GetBoolean() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "presetHandle");
             if (PresetHandle is { } field0)
@@ -427,10 +423,8 @@ public static class Thermostat
             PresetTypeFeatures = (PresetTypeFeaturesBitmap)MatterFields.Required(value, 2, "presetTypeFeatures").GetUInt64(),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "presetScenario");
             writer.WriteUInt64((ulong)PresetScenario);
@@ -518,14 +512,12 @@ public static class Thermostat
             SystemMode = (SystemModeEnum)MatterFields.Required(value, 1, "systemMode").GetInt32(),
             Name = MatterFields.Optional(value, 2, "name") is { IsNull: false } field2 ? field2.GetString() : null,
             PresetHandle = MatterFields.Optional(value, 3, "presetHandle") is { IsNull: false } field3 ? field3.GetBytes() : null,
-            Transitions = MatterFields.Required(value, 4, "transitions").GetList(static item => ScheduleTransitionStruct.Read(item)),
+            Transitions = MatterFields.Required(value, 4, "transitions").GetList(ScheduleTransitionStruct.Read),
             BuiltIn = MatterFields.Optional(value, 5, "builtIn") is { IsNull: false } field5 ? field5.GetBoolean() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "scheduleHandle");
             if (ScheduleHandle is { } field0)
@@ -549,12 +541,7 @@ public static class Thermostat
                 writer.WriteBytes(field3);
             }
             writer.WriteFieldName(4, "transitions");
-            writer.WriteStartList();
-            foreach (var item in Transitions)
-            {
-                item.Write(writer);
-            }
-            writer.WriteEndList();
+            MatterFields.WriteList(writer, Transitions);
             writer.WriteFieldName(5, "builtIn");
             if (BuiltIn is { } field5)
             {
@@ -593,10 +580,8 @@ public static class Thermostat
             HeatingSetpoint = MatterFields.Optional(value, 5, "heatingSetpoint") is { IsNull: false } field5 ? field5.GetInt16() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "dayOfWeek");
             writer.WriteUInt64((ulong)DayOfWeek);
@@ -651,10 +636,8 @@ public static class Thermostat
             ScheduleTypeFeatures = (ScheduleTypeFeaturesBitmap)MatterFields.Required(value, 2, "scheduleTypeFeatures").GetUInt64(),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "systemMode");
             writer.WriteUInt64((ulong)SystemMode);
@@ -749,10 +732,8 @@ public static class Thermostat
             ExpirationTime = MatterFields.Required(value, 3, "expirationTime").GetEpochSeconds(),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "uniqueId");
             writer.WriteUInt64(UniqueId);
@@ -782,10 +763,8 @@ public static class Thermostat
             CoolSetpoint = MatterFields.Optional(value, 2, "coolSetpoint") is { IsNull: false } field2 ? field2.GetInt16() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "transitionTime");
             writer.WriteUInt64(TransitionTime);
@@ -818,10 +797,8 @@ public static class Thermostat
 
         public required sbyte Amount { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "mode");
             writer.WriteUInt64((ulong)Mode);
@@ -848,10 +825,8 @@ public static class Thermostat
     {
         public required byte[] ScheduleHandle { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "scheduleHandle");
             writer.WriteBytes(ScheduleHandle);
@@ -864,10 +839,8 @@ public static class Thermostat
     {
         public required byte[]? PresetHandle { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "presetHandle");
             if (PresetHandle is { } field0)
@@ -891,10 +864,8 @@ public static class Thermostat
 
         public required ushort ExpirationInMinutes { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "presetHandle");
             writer.WriteBytes(PresetHandle);
@@ -918,10 +889,8 @@ public static class Thermostat
     {
         public required byte UniqueId { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "uniqueId");
             writer.WriteUInt64(UniqueId);
@@ -942,7 +911,7 @@ public static class Thermostat
         public static AtomicResponse Read(MatterValue value) => new()
         {
             StatusCode = MatterFields.Required(value, 0, "statusCode").GetByte(),
-            AttributeStatus = MatterFields.Required(value, 1, "attributeStatus").GetList(static item => AttributeStatusStruct.Read(item)),
+            AttributeStatus = MatterFields.Required(value, 1, "attributeStatus").GetList(AttributeStatusStruct.Read),
             Timeout = MatterFields.Optional(value, 2, "timeout") is { IsNull: false } field2 ? field2.GetUInt16() : null,
         };
     }
@@ -956,18 +925,16 @@ public static class Thermostat
 
         public ushort? Timeout { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "requestType");
             writer.WriteUInt64((ulong)RequestType);
             writer.WriteFieldName(1, "attributeRequests");
             writer.WriteStartList();
-            foreach (var item in AttributeRequests)
+            for (var index = 0; index < AttributeRequests.Count; index++)
             {
-                writer.WriteUInt64(item);
+                writer.WriteUInt64(AttributeRequests[index]);
             }
             writer.WriteEndList();
             if (Timeout is { } field2)

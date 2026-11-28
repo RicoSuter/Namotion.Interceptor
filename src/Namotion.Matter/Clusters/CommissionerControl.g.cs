@@ -17,18 +17,18 @@ public static class CommissionerControl
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>SupportedDeviceCategories: SupportedDeviceCategoryBitmap.</summary>
+        /// <summary>SupportedDeviceCategoryBitmap.</summary>
         public const uint SupportedDeviceCategories = 0x0000;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>RequestCommissioningApproval: payload RequestCommissioningApprovalRequest, status response.</summary>
+        /// <summary>Payload RequestCommissioningApprovalRequest, status response.</summary>
         public const uint RequestCommissioningApproval = 0x0000;
-        /// <summary>CommissionNode: payload CommissionNodeRequest, response ReverseOpenCommissioningWindow.</summary>
+        /// <summary>Payload CommissionNodeRequest, response ReverseOpenCommissioningWindow.</summary>
         public const uint CommissionNode = 0x0001;
-        /// <summary>ReverseOpenCommissioningWindow: payload ReverseOpenCommissioningWindowResponse.</summary>
+        /// <summary>Payload ReverseOpenCommissioningWindowResponse.</summary>
         public const uint ReverseOpenCommissioningWindow = 0x0002;
     }
 
@@ -43,7 +43,7 @@ public static class CommissionerControl
     /// <summary>The event IDs.</summary>
     public static class Events
     {
-        /// <summary>CommissioningRequestResult: info priority, payload CommissioningRequestResultEvent.</summary>
+        /// <summary>Info priority, payload CommissioningRequestResultEvent.</summary>
         public const uint CommissioningRequestResult = 0x0000;
     }
 
@@ -64,10 +64,8 @@ public static class CommissionerControl
 
         public string? Label { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "requestId");
             writer.WriteUInt64(RequestId);
@@ -91,10 +89,8 @@ public static class CommissionerControl
 
         public required ushort ResponseTimeoutSeconds { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "requestId");
             writer.WriteUInt64(RequestId);

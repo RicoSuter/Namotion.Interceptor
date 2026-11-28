@@ -21,10 +21,8 @@ public static class Label
             Value = MatterFields.Required(value, 1, "value").GetString(),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "label");
             writer.WriteString(Label);

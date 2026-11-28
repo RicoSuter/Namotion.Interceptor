@@ -29,32 +29,32 @@ public static class MicrowaveOvenControl
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>CookTime: elapsed-s.</summary>
+        /// <summary>elapsed-s.</summary>
         public const uint CookTime = 0x0000;
-        /// <summary>MaxCookTime: elapsed-s.</summary>
+        /// <summary>elapsed-s.</summary>
         public const uint MaxCookTime = 0x0001;
-        /// <summary>PowerSetting: uint8.</summary>
+        /// <summary>uint8.</summary>
         public const uint PowerSetting = 0x0002;
-        /// <summary>MinPower: uint8.</summary>
+        /// <summary>uint8.</summary>
         public const uint MinPower = 0x0003;
-        /// <summary>MaxPower: uint8.</summary>
+        /// <summary>uint8.</summary>
         public const uint MaxPower = 0x0004;
-        /// <summary>PowerStep: uint8.</summary>
+        /// <summary>uint8.</summary>
         public const uint PowerStep = 0x0005;
-        /// <summary>SupportedWatts: list of uint16, provisional.</summary>
+        /// <summary>List of uint16, provisional.</summary>
         public const uint SupportedWatts = 0x0006;
-        /// <summary>SelectedWattIndex: uint8, provisional.</summary>
+        /// <summary>uint8, provisional.</summary>
         public const uint SelectedWattIndex = 0x0007;
-        /// <summary>WattRating: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint WattRating = 0x0008;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>SetCookingParameters: payload SetCookingParametersRequest, status response.</summary>
+        /// <summary>Payload SetCookingParametersRequest, status response.</summary>
         public const uint SetCookingParameters = 0x0000;
-        /// <summary>AddMoreTime: payload AddMoreTimeRequest, status response.</summary>
+        /// <summary>Payload AddMoreTimeRequest, status response.</summary>
         public const uint AddMoreTime = 0x0001;
     }
 
@@ -78,10 +78,8 @@ public static class MicrowaveOvenControl
 
         public bool? StartAfterSetting { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             if (CookMode is { } field0)
             {
@@ -117,10 +115,8 @@ public static class MicrowaveOvenControl
     {
         public required uint TimeToAdd { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "timeToAdd");
             writer.WriteUInt64(TimeToAdd);

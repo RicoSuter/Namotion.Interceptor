@@ -16,7 +16,9 @@ public class DataModelLoaderTests
          "commands": [
            {"id": 0, "name": "MoveTo", "direction": "request", "timed": true, "conformance": "mandatory", "fields": [
              {"id": 0, "name": "Level", "type": "uint8", "conformance": "mandatory"},
-             {"id": 1, "name": "Options", "type": "OptionsBitmap", "conformance": "optional"}]},
+             {"id": 1, "name": "Options", "type": "OptionsBitmap", "conformance": "optional"},
+             {"id": 2, "name": "Steps", "type": "list", "entry": "uint8", "conformance": "mandatory"},
+             {"id": 3, "name": "Targets", "type": "list", "entry": "TargetStruct", "conformance": "optional"}]},
            {"id": 1, "name": "Query", "direction": "request", "response": "QueryResponse", "conformance": "mandatory", "fields": []},
            {"id": 2, "name": "QueryResponse", "direction": "response", "conformance": "mandatory", "fields": [
              {"id": 0, "name": "Count", "type": "uint16", "conformance": "mandatory"}]}],

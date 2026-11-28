@@ -17,13 +17,13 @@ public static class TemperatureMeasurement
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>MeasuredValue: temperature, nullable.</summary>
+        /// <summary>temperature, nullable.</summary>
         public const uint MeasuredValue = 0x0000;
-        /// <summary>MinMeasuredValue: temperature, nullable.</summary>
+        /// <summary>temperature, nullable.</summary>
         public const uint MinMeasuredValue = 0x0001;
-        /// <summary>MaxMeasuredValue: temperature, nullable.</summary>
+        /// <summary>temperature, nullable.</summary>
         public const uint MaxMeasuredValue = 0x0002;
-        /// <summary>Tolerance: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint Tolerance = 0x0003;
     }
 }

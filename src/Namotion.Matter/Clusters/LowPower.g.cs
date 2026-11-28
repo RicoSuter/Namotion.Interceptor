@@ -17,7 +17,7 @@ public static class LowPower
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>Sleep: no fields, status response.</summary>
+        /// <summary>No fields, status response.</summary>
         public const uint Sleep = 0x0000;
     }
 

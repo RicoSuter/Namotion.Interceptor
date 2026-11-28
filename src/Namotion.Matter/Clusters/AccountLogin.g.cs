@@ -17,13 +17,13 @@ public static class AccountLogin
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>GetSetupPin: payload GetSetupPinRequest, response GetSetupPinResponse, requires a timed invoke.</summary>
+        /// <summary>Payload GetSetupPinRequest, response GetSetupPinResponse, requires a timed invoke.</summary>
         public const uint GetSetupPin = 0x0000;
-        /// <summary>GetSetupPinResponse: payload GetSetupPinResponse.</summary>
+        /// <summary>Payload GetSetupPinResponse.</summary>
         public const uint GetSetupPinResponse = 0x0001;
-        /// <summary>Login: payload LoginRequest, status response, requires a timed invoke.</summary>
+        /// <summary>Payload LoginRequest, status response, requires a timed invoke.</summary>
         public const uint Login = 0x0002;
-        /// <summary>Logout: payload LogoutRequest, status response, requires a timed invoke.</summary>
+        /// <summary>Payload LogoutRequest, status response, requires a timed invoke.</summary>
         public const uint Logout = 0x0003;
     }
 
@@ -39,7 +39,7 @@ public static class AccountLogin
     /// <summary>The event IDs.</summary>
     public static class Events
     {
-        /// <summary>LoggedOut: critical priority, payload LoggedOutEvent.</summary>
+        /// <summary>Critical priority, payload LoggedOutEvent.</summary>
         public const uint LoggedOut = 0x0000;
     }
 
@@ -48,10 +48,8 @@ public static class AccountLogin
     {
         public required string TempAccountIdentifier { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "tempAccountIdentifier");
             writer.WriteString(TempAccountIdentifier);
@@ -80,10 +78,8 @@ public static class AccountLogin
 
         public ulong? Node { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "tempAccountIdentifier");
             writer.WriteString(TempAccountIdentifier);
@@ -103,10 +99,8 @@ public static class AccountLogin
     {
         public ulong? Node { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             if (Node is { } field0)
             {

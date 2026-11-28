@@ -29,30 +29,30 @@ public static class ServiceArea
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>SupportedAreas: list of AreaStruct.</summary>
+        /// <summary>List of AreaStruct.</summary>
         public const uint SupportedAreas = 0x0000;
-        /// <summary>SupportedMaps: list of MapStruct.</summary>
+        /// <summary>List of MapStruct.</summary>
         public const uint SupportedMaps = 0x0001;
-        /// <summary>SelectedAreas: list of uint32.</summary>
+        /// <summary>List of uint32.</summary>
         public const uint SelectedAreas = 0x0002;
-        /// <summary>CurrentArea: uint32, nullable.</summary>
+        /// <summary>uint32, nullable.</summary>
         public const uint CurrentArea = 0x0003;
-        /// <summary>EstimatedEndTime: epoch-s, nullable.</summary>
+        /// <summary>epoch-s, nullable.</summary>
         public const uint EstimatedEndTime = 0x0004;
-        /// <summary>Progress: list of ProgressStruct.</summary>
+        /// <summary>List of ProgressStruct.</summary>
         public const uint Progress = 0x0005;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>SelectAreas: payload SelectAreasRequest, response SelectAreasResponse.</summary>
+        /// <summary>Payload SelectAreasRequest, response SelectAreasResponse.</summary>
         public const uint SelectAreas = 0x0000;
-        /// <summary>SelectAreasResponse: payload SelectAreasResponse.</summary>
+        /// <summary>Payload SelectAreasResponse.</summary>
         public const uint SelectAreasResponse = 0x0001;
-        /// <summary>SkipArea: payload SkipAreaRequest, response SkipAreaResponse.</summary>
+        /// <summary>Payload SkipAreaRequest, response SkipAreaResponse.</summary>
         public const uint SkipArea = 0x0002;
-        /// <summary>SkipAreaResponse: payload SkipAreaResponse.</summary>
+        /// <summary>Payload SkipAreaResponse.</summary>
         public const uint SkipAreaResponse = 0x0003;
     }
 
@@ -78,10 +78,8 @@ public static class ServiceArea
             LandmarkInfo = MatterFields.Optional(value, 1, "landmarkInfo") is { IsNull: false } field1 ? LandmarkInfoStruct.Read(field1) : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "locationInfo");
             if (LocationInfo is { } field0)
@@ -121,10 +119,8 @@ public static class ServiceArea
             AreaInfo = AreaInfoStruct.Read(MatterFields.Required(value, 2, "areaInfo")),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "areaId");
             writer.WriteUInt64(AreaId);
@@ -156,10 +152,8 @@ public static class ServiceArea
             RelativePositionTag = MatterFields.Optional(value, 1, "relativePositionTag") is { IsNull: false } field1 ? field1.GetByte() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "landmarkTag");
             writer.WriteUInt64(LandmarkTag);
@@ -189,10 +183,8 @@ public static class ServiceArea
             Name = MatterFields.Required(value, 1, "name").GetString(),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "mapId");
             writer.WriteUInt64(MapId);
@@ -229,10 +221,8 @@ public static class ServiceArea
             EstimatedTime = MatterFields.Optional(value, 3, "estimatedTime") is { IsNull: false } field3 ? field3.GetUInt32() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "areaId");
             writer.WriteUInt64(AreaId);
@@ -273,16 +263,14 @@ public static class ServiceArea
     {
         public required IReadOnlyList<uint> NewAreas { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "newAreas");
             writer.WriteStartList();
-            foreach (var item in NewAreas)
+            for (var index = 0; index < NewAreas.Count; index++)
             {
-                writer.WriteUInt64(item);
+                writer.WriteUInt64(NewAreas[index]);
             }
             writer.WriteEndList();
             writer.WriteEndStruct();
@@ -309,10 +297,8 @@ public static class ServiceArea
     {
         public required uint SkippedArea { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "skippedArea");
             writer.WriteUInt64(SkippedArea);

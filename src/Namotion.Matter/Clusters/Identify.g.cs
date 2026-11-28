@@ -17,18 +17,18 @@ public static class Identify
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>IdentifyTime: uint16, writable.</summary>
+        /// <summary>uint16, writable.</summary>
         public const uint IdentifyTime = 0x0000;
-        /// <summary>IdentifyType: IdentifyTypeEnum.</summary>
+        /// <summary>IdentifyTypeEnum.</summary>
         public const uint IdentifyType = 0x0001;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>Identify: payload IdentifyRequest, status response.</summary>
+        /// <summary>Payload IdentifyRequest, status response.</summary>
         public const uint Identify = 0x0000;
-        /// <summary>TriggerEffect: payload TriggerEffectRequest, status response.</summary>
+        /// <summary>Payload TriggerEffectRequest, status response.</summary>
         public const uint TriggerEffect = 0x0040;
     }
 
@@ -69,10 +69,8 @@ public static class Identify
     {
         public required ushort IdentifyTime { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "identifyTime");
             writer.WriteUInt64(IdentifyTime);
@@ -87,10 +85,8 @@ public static class Identify
 
         public required EffectVariantEnum EffectVariant { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "effectIdentifier");
             writer.WriteUInt64((ulong)EffectIdentifier);

@@ -31,32 +31,32 @@ public static class Channel
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>ChannelList: list of ChannelInfoStruct.</summary>
+        /// <summary>List of ChannelInfoStruct.</summary>
         public const uint ChannelList = 0x0000;
-        /// <summary>Lineup: LineupInfoStruct, nullable.</summary>
+        /// <summary>LineupInfoStruct, nullable.</summary>
         public const uint Lineup = 0x0001;
-        /// <summary>CurrentChannel: ChannelInfoStruct, nullable.</summary>
+        /// <summary>ChannelInfoStruct, nullable.</summary>
         public const uint CurrentChannel = 0x0002;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>ChangeChannel: payload ChangeChannelRequest, response ChangeChannelResponse.</summary>
+        /// <summary>Payload ChangeChannelRequest, response ChangeChannelResponse.</summary>
         public const uint ChangeChannel = 0x0000;
-        /// <summary>ChangeChannelResponse: payload ChangeChannelResponse.</summary>
+        /// <summary>Payload ChangeChannelResponse.</summary>
         public const uint ChangeChannelResponse = 0x0001;
-        /// <summary>ChangeChannelByNumber: payload ChangeChannelByNumberRequest, status response.</summary>
+        /// <summary>Payload ChangeChannelByNumberRequest, status response.</summary>
         public const uint ChangeChannelByNumber = 0x0002;
-        /// <summary>SkipChannel: payload SkipChannelRequest, status response.</summary>
+        /// <summary>Payload SkipChannelRequest, status response.</summary>
         public const uint SkipChannel = 0x0003;
-        /// <summary>GetProgramGuide: payload GetProgramGuideRequest, response ProgramGuideResponse.</summary>
+        /// <summary>Payload GetProgramGuideRequest, response ProgramGuideResponse.</summary>
         public const uint GetProgramGuide = 0x0004;
-        /// <summary>ProgramGuideResponse: payload ProgramGuideResponse.</summary>
+        /// <summary>Payload ProgramGuideResponse.</summary>
         public const uint ProgramGuideResponse = 0x0005;
-        /// <summary>RecordProgram: payload RecordProgramRequest, status response.</summary>
+        /// <summary>Payload RecordProgramRequest, status response.</summary>
         public const uint RecordProgram = 0x0006;
-        /// <summary>CancelRecordProgram: payload CancelRecordProgramRequest, status response.</summary>
+        /// <summary>Payload CancelRecordProgramRequest, status response.</summary>
         public const uint CancelRecordProgram = 0x0007;
     }
 
@@ -101,10 +101,8 @@ public static class Channel
             Type = MatterFields.Optional(value, 6, "type") is { IsNull: false } field6 ? (ChannelTypeEnum)field6.GetInt32() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "majorNumber");
             writer.WriteUInt64(MajorNumber);
@@ -152,10 +150,8 @@ public static class Channel
             NextToken = MatterFields.Optional(value, 1, "nextToken") is { IsNull: false } field1 ? PageTokenStruct.Read(field1) : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             if (PreviousToken is { } field0)
             {
@@ -198,10 +194,8 @@ public static class Channel
             LineupInfoType = (LineupInfoTypeEnum)MatterFields.Required(value, 3, "lineupInfoType").GetInt32(),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "operatorName");
             writer.WriteString(OperatorName);
@@ -242,10 +236,8 @@ public static class Channel
             Before = MatterFields.Optional(value, 2, "before") is { IsNull: false } field2 ? field2.GetString() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             if (Limit is { } field0)
             {
@@ -279,10 +271,8 @@ public static class Channel
             Role = MatterFields.Required(value, 1, "role").GetString(),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "name");
             writer.WriteString(Name);
@@ -305,10 +295,8 @@ public static class Channel
             SubCategory = MatterFields.Optional(value, 1, "subCategory") is { IsNull: false } field1 ? field1.GetString() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "category");
             writer.WriteString(Category);
@@ -380,15 +368,13 @@ public static class Channel
             ParentalGuidanceText = MatterFields.Optional(value, 13, "parentalGuidanceText") is { IsNull: false } field13 ? field13.GetString() : null,
             RecordingFlag = MatterFields.Optional(value, 14, "recordingFlag") is { IsNull: false } field14 ? (RecordingFlagBitmap)field14.GetUInt64() : null,
             SeriesInfo = MatterFields.Optional(value, 15, "seriesInfo") is { IsNull: false } field15 ? SeriesInfoStruct.Read(field15) : null,
-            CategoryList = MatterFields.Optional(value, 16, "categoryList") is { IsNull: false } field16 ? field16.GetList(static item => ProgramCategoryStruct.Read(item)) : null,
-            CastList = MatterFields.Optional(value, 17, "castList") is { IsNull: false } field17 ? field17.GetList(static item => ProgramCastStruct.Read(item)) : null,
-            ExternalIdList = MatterFields.Optional(value, 18, "externalIdList") is { IsNull: false } field18 ? field18.GetList(static item => ContentLauncher.AdditionalInfoStruct.Read(item)) : null,
+            CategoryList = MatterFields.Optional(value, 16, "categoryList") is { IsNull: false } field16 ? field16.GetList(ProgramCategoryStruct.Read) : null,
+            CastList = MatterFields.Optional(value, 17, "castList") is { IsNull: false } field17 ? field17.GetList(ProgramCastStruct.Read) : null,
+            ExternalIdList = MatterFields.Optional(value, 18, "externalIdList") is { IsNull: false } field18 ? field18.GetList(ContentLauncher.AdditionalInfoStruct.Read) : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "identifier");
             writer.WriteString(Identifier);
@@ -414,9 +400,9 @@ public static class Channel
             {
                 writer.WriteFieldName(7, "audioLanguages");
                 writer.WriteStartList();
-                foreach (var item in field7)
+                for (var index = 0; index < field7.Count; index++)
                 {
-                    writer.WriteString(item);
+                    writer.WriteString(field7[index]);
                 }
                 writer.WriteEndList();
             }
@@ -424,9 +410,9 @@ public static class Channel
             {
                 writer.WriteFieldName(8, "ratings");
                 writer.WriteStartList();
-                foreach (var item in field8)
+                for (var index = 0; index < field8.Count; index++)
                 {
-                    writer.WriteString(item);
+                    writer.WriteString(field8[index]);
                 }
                 writer.WriteEndList();
             }
@@ -468,32 +454,17 @@ public static class Channel
             if (CategoryList is { } field16)
             {
                 writer.WriteFieldName(16, "categoryList");
-                writer.WriteStartList();
-                foreach (var item in field16)
-                {
-                    item.Write(writer);
-                }
-                writer.WriteEndList();
+                MatterFields.WriteList(writer, field16);
             }
             if (CastList is { } field17)
             {
                 writer.WriteFieldName(17, "castList");
-                writer.WriteStartList();
-                foreach (var item in field17)
-                {
-                    item.Write(writer);
-                }
-                writer.WriteEndList();
+                MatterFields.WriteList(writer, field17);
             }
             if (ExternalIdList is { } field18)
             {
                 writer.WriteFieldName(18, "externalIdList");
-                writer.WriteStartList();
-                foreach (var item in field18)
-                {
-                    item.Write(writer);
-                }
-                writer.WriteEndList();
+                MatterFields.WriteList(writer, field18);
             }
             writer.WriteEndStruct();
         }
@@ -520,10 +491,8 @@ public static class Channel
             Episode = MatterFields.Required(value, 1, "episode").GetString(),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "season");
             writer.WriteString(Season);
@@ -545,10 +514,8 @@ public static class Channel
     {
         public required string Match { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "match");
             writer.WriteString(Match);
@@ -578,10 +545,8 @@ public static class Channel
 
         public required ushort MinorNumber { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "majorNumber");
             writer.WriteUInt64(MajorNumber);
@@ -596,10 +561,8 @@ public static class Channel
     {
         public required short Count { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "count");
             writer.WriteInt64(Count);
@@ -624,10 +587,8 @@ public static class Channel
 
         public byte[]? Data { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "startTime");
             writer.WriteEpochSeconds(StartTime);
@@ -636,12 +597,7 @@ public static class Channel
             if (ChannelList is { } field2)
             {
                 writer.WriteFieldName(2, "channelList");
-                writer.WriteStartList();
-                foreach (var item in field2)
-                {
-                    item.Write(writer);
-                }
-                writer.WriteEndList();
+                MatterFields.WriteList(writer, field2);
             }
             if (PageToken is { } field3)
             {
@@ -656,12 +612,7 @@ public static class Channel
             if (ExternalIdList is { } field6)
             {
                 writer.WriteFieldName(6, "externalIdList");
-                writer.WriteStartList();
-                foreach (var item in field6)
-                {
-                    item.Write(writer);
-                }
-                writer.WriteEndList();
+                MatterFields.WriteList(writer, field6);
             }
             if (Data is { } field7)
             {
@@ -683,7 +634,7 @@ public static class Channel
         public static ProgramGuideResponse Read(MatterValue value) => new()
         {
             Paging = ChannelPagingStruct.Read(MatterFields.Required(value, 0, "paging")),
-            ProgramList = MatterFields.Required(value, 1, "programList").GetList(static item => ProgramStruct.Read(item)),
+            ProgramList = MatterFields.Required(value, 1, "programList").GetList(ProgramStruct.Read),
         };
     }
 
@@ -698,10 +649,8 @@ public static class Channel
 
         public byte[]? Data { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "programIdentifier");
             writer.WriteString(ProgramIdentifier);
@@ -710,12 +659,7 @@ public static class Channel
             if (ExternalIdList is { } field2)
             {
                 writer.WriteFieldName(2, "externalIdList");
-                writer.WriteStartList();
-                foreach (var item in field2)
-                {
-                    item.Write(writer);
-                }
-                writer.WriteEndList();
+                MatterFields.WriteList(writer, field2);
             }
             if (Data is { } field3)
             {
@@ -737,10 +681,8 @@ public static class Channel
 
         public byte[]? Data { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "programIdentifier");
             writer.WriteString(ProgramIdentifier);
@@ -749,12 +691,7 @@ public static class Channel
             if (ExternalIdList is { } field2)
             {
                 writer.WriteFieldName(2, "externalIdList");
-                writer.WriteStartList();
-                foreach (var item in field2)
-                {
-                    item.Write(writer);
-                }
-                writer.WriteEndList();
+                MatterFields.WriteList(writer, field2);
             }
             if (Data is { } field3)
             {

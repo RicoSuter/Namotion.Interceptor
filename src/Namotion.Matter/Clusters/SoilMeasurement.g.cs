@@ -17,9 +17,9 @@ public static class SoilMeasurement
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>SoilMoistureMeasurementLimits: Globals.MeasurementAccuracyStruct.</summary>
+        /// <summary>Globals.MeasurementAccuracyStruct.</summary>
         public const uint SoilMoistureMeasurementLimits = 0x0000;
-        /// <summary>SoilMoistureMeasuredValue: percent, nullable.</summary>
+        /// <summary>percent, nullable.</summary>
         public const uint SoilMoistureMeasuredValue = 0x0001;
     }
 }

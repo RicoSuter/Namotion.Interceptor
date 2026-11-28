@@ -49,154 +49,154 @@ public static class DoorLock
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>LockState: LockStateEnum, nullable.</summary>
+        /// <summary>LockStateEnum, nullable.</summary>
         public const uint LockState = 0x0000;
-        /// <summary>LockType: LockTypeEnum.</summary>
+        /// <summary>LockTypeEnum.</summary>
         public const uint LockType = 0x0001;
-        /// <summary>ActuatorEnabled: bool.</summary>
+        /// <summary>bool.</summary>
         public const uint ActuatorEnabled = 0x0002;
-        /// <summary>DoorState: DoorStateEnum, nullable.</summary>
+        /// <summary>DoorStateEnum, nullable.</summary>
         public const uint DoorState = 0x0003;
-        /// <summary>DoorOpenEvents: uint32, writable.</summary>
+        /// <summary>uint32, writable.</summary>
         public const uint DoorOpenEvents = 0x0004;
-        /// <summary>DoorClosedEvents: uint32, writable.</summary>
+        /// <summary>uint32, writable.</summary>
         public const uint DoorClosedEvents = 0x0005;
-        /// <summary>OpenPeriod: uint16, writable.</summary>
+        /// <summary>uint16, writable.</summary>
         public const uint OpenPeriod = 0x0006;
-        /// <summary>NumberOfTotalUsersSupported: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint NumberOfTotalUsersSupported = 0x0011;
-        /// <summary>NumberOfPinUsersSupported: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint NumberOfPinUsersSupported = 0x0012;
-        /// <summary>NumberOfRfidUsersSupported: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint NumberOfRfidUsersSupported = 0x0013;
-        /// <summary>NumberOfWeekDaySchedulesSupportedPerUser: uint8.</summary>
+        /// <summary>uint8.</summary>
         public const uint NumberOfWeekDaySchedulesSupportedPerUser = 0x0014;
-        /// <summary>NumberOfYearDaySchedulesSupportedPerUser: uint8.</summary>
+        /// <summary>uint8.</summary>
         public const uint NumberOfYearDaySchedulesSupportedPerUser = 0x0015;
-        /// <summary>NumberOfHolidaySchedulesSupported: uint8.</summary>
+        /// <summary>uint8.</summary>
         public const uint NumberOfHolidaySchedulesSupported = 0x0016;
-        /// <summary>MaxPinCodeLength: uint8.</summary>
+        /// <summary>uint8.</summary>
         public const uint MaxPinCodeLength = 0x0017;
-        /// <summary>MinPinCodeLength: uint8.</summary>
+        /// <summary>uint8.</summary>
         public const uint MinPinCodeLength = 0x0018;
-        /// <summary>MaxRfidCodeLength: uint8.</summary>
+        /// <summary>uint8.</summary>
         public const uint MaxRfidCodeLength = 0x0019;
-        /// <summary>MinRfidCodeLength: uint8.</summary>
+        /// <summary>uint8.</summary>
         public const uint MinRfidCodeLength = 0x001A;
-        /// <summary>CredentialRulesSupport: CredentialRulesBitmap.</summary>
+        /// <summary>CredentialRulesBitmap.</summary>
         public const uint CredentialRulesSupport = 0x001B;
-        /// <summary>NumberOfCredentialsSupportedPerUser: uint8.</summary>
+        /// <summary>uint8.</summary>
         public const uint NumberOfCredentialsSupportedPerUser = 0x001C;
-        /// <summary>Language: string, writable.</summary>
+        /// <summary>string, writable.</summary>
         public const uint Language = 0x0021;
-        /// <summary>LedSettings: LedSettingEnum, writable.</summary>
+        /// <summary>LedSettingEnum, writable.</summary>
         public const uint LedSettings = 0x0022;
-        /// <summary>AutoRelockTime: uint32, writable.</summary>
+        /// <summary>uint32, writable.</summary>
         public const uint AutoRelockTime = 0x0023;
-        /// <summary>SoundVolume: SoundVolumeEnum, writable.</summary>
+        /// <summary>SoundVolumeEnum, writable.</summary>
         public const uint SoundVolume = 0x0024;
-        /// <summary>OperatingMode: OperatingModeEnum, writable.</summary>
+        /// <summary>OperatingModeEnum, writable.</summary>
         public const uint OperatingMode = 0x0025;
-        /// <summary>SupportedOperatingModes: OperatingModesBitmap.</summary>
+        /// <summary>OperatingModesBitmap.</summary>
         public const uint SupportedOperatingModes = 0x0026;
-        /// <summary>DefaultConfigurationRegister: ConfigurationRegisterBitmap.</summary>
+        /// <summary>ConfigurationRegisterBitmap.</summary>
         public const uint DefaultConfigurationRegister = 0x0027;
-        /// <summary>EnableLocalProgramming: bool, writable.</summary>
+        /// <summary>bool, writable.</summary>
         public const uint EnableLocalProgramming = 0x0028;
-        /// <summary>EnableOneTouchLocking: bool, writable.</summary>
+        /// <summary>bool, writable.</summary>
         public const uint EnableOneTouchLocking = 0x0029;
-        /// <summary>EnableInsideStatusLed: bool, writable.</summary>
+        /// <summary>bool, writable.</summary>
         public const uint EnableInsideStatusLed = 0x002A;
-        /// <summary>EnablePrivacyModeButton: bool, writable.</summary>
+        /// <summary>bool, writable.</summary>
         public const uint EnablePrivacyModeButton = 0x002B;
-        /// <summary>LocalProgrammingFeatures: LocalProgrammingFeaturesBitmap, writable.</summary>
+        /// <summary>LocalProgrammingFeaturesBitmap, writable.</summary>
         public const uint LocalProgrammingFeatures = 0x002C;
-        /// <summary>WrongCodeEntryLimit: uint8, writable.</summary>
+        /// <summary>uint8, writable.</summary>
         public const uint WrongCodeEntryLimit = 0x0030;
-        /// <summary>UserCodeTemporaryDisableTime: uint8, writable.</summary>
+        /// <summary>uint8, writable.</summary>
         public const uint UserCodeTemporaryDisableTime = 0x0031;
-        /// <summary>SendPinOverTheAir: bool, writable.</summary>
+        /// <summary>bool, writable.</summary>
         public const uint SendPinOverTheAir = 0x0032;
-        /// <summary>RequirePinForRemoteOperation: bool, writable.</summary>
+        /// <summary>bool, writable.</summary>
         public const uint RequirePinForRemoteOperation = 0x0033;
-        /// <summary>ExpiringUserTimeout: uint16, writable.</summary>
+        /// <summary>uint16, writable.</summary>
         public const uint ExpiringUserTimeout = 0x0035;
-        /// <summary>AliroReaderVerificationKey: octstr, nullable.</summary>
+        /// <summary>octstr, nullable.</summary>
         public const uint AliroReaderVerificationKey = 0x0080;
-        /// <summary>AliroReaderGroupIdentifier: octstr, nullable.</summary>
+        /// <summary>octstr, nullable.</summary>
         public const uint AliroReaderGroupIdentifier = 0x0081;
-        /// <summary>AliroReaderGroupSubIdentifier: octstr.</summary>
+        /// <summary>octstr.</summary>
         public const uint AliroReaderGroupSubIdentifier = 0x0082;
-        /// <summary>AliroExpeditedTransactionSupportedProtocolVersions: list of octstr.</summary>
+        /// <summary>List of octstr.</summary>
         public const uint AliroExpeditedTransactionSupportedProtocolVersions = 0x0083;
-        /// <summary>AliroGroupResolvingKey: octstr, nullable.</summary>
+        /// <summary>octstr, nullable.</summary>
         public const uint AliroGroupResolvingKey = 0x0084;
-        /// <summary>AliroSupportedBleuwbProtocolVersions: list of octstr.</summary>
+        /// <summary>List of octstr.</summary>
         public const uint AliroSupportedBleuwbProtocolVersions = 0x0085;
-        /// <summary>AliroBleAdvertisingVersion: uint8.</summary>
+        /// <summary>uint8.</summary>
         public const uint AliroBleAdvertisingVersion = 0x0086;
-        /// <summary>NumberOfAliroCredentialIssuerKeysSupported: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint NumberOfAliroCredentialIssuerKeysSupported = 0x0087;
-        /// <summary>NumberOfAliroEndpointKeysSupported: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint NumberOfAliroEndpointKeysSupported = 0x0088;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>LockDoor: payload LockDoorRequest, status response, requires a timed invoke.</summary>
+        /// <summary>Payload LockDoorRequest, status response, requires a timed invoke.</summary>
         public const uint LockDoor = 0x0000;
-        /// <summary>UnlockDoor: payload UnlockDoorRequest, status response, requires a timed invoke.</summary>
+        /// <summary>Payload UnlockDoorRequest, status response, requires a timed invoke.</summary>
         public const uint UnlockDoor = 0x0001;
-        /// <summary>UnlockWithTimeout: payload UnlockWithTimeoutRequest, status response, requires a timed invoke.</summary>
+        /// <summary>Payload UnlockWithTimeoutRequest, status response, requires a timed invoke.</summary>
         public const uint UnlockWithTimeout = 0x0003;
-        /// <summary>SetWeekDaySchedule: payload SetWeekDayScheduleRequest, status response.</summary>
+        /// <summary>Payload SetWeekDayScheduleRequest, status response.</summary>
         public const uint SetWeekDaySchedule = 0x000B;
-        /// <summary>GetWeekDaySchedule: payload GetWeekDayScheduleRequest, response GetWeekDayScheduleResponse.</summary>
+        /// <summary>Payload GetWeekDayScheduleRequest, response GetWeekDayScheduleResponse.</summary>
         public const uint GetWeekDaySchedule = 0x000C;
-        /// <summary>GetWeekDayScheduleResponse: payload GetWeekDayScheduleResponse.</summary>
+        /// <summary>Payload GetWeekDayScheduleResponse.</summary>
         public const uint GetWeekDayScheduleResponse = 0x000C;
-        /// <summary>ClearWeekDaySchedule: payload ClearWeekDayScheduleRequest, status response.</summary>
+        /// <summary>Payload ClearWeekDayScheduleRequest, status response.</summary>
         public const uint ClearWeekDaySchedule = 0x000D;
-        /// <summary>SetYearDaySchedule: payload SetYearDayScheduleRequest, status response.</summary>
+        /// <summary>Payload SetYearDayScheduleRequest, status response.</summary>
         public const uint SetYearDaySchedule = 0x000E;
-        /// <summary>GetYearDaySchedule: payload GetYearDayScheduleRequest, response GetYearDayScheduleResponse.</summary>
+        /// <summary>Payload GetYearDayScheduleRequest, response GetYearDayScheduleResponse.</summary>
         public const uint GetYearDaySchedule = 0x000F;
-        /// <summary>GetYearDayScheduleResponse: payload GetYearDayScheduleResponse.</summary>
+        /// <summary>Payload GetYearDayScheduleResponse.</summary>
         public const uint GetYearDayScheduleResponse = 0x000F;
-        /// <summary>ClearYearDaySchedule: payload ClearYearDayScheduleRequest, status response.</summary>
+        /// <summary>Payload ClearYearDayScheduleRequest, status response.</summary>
         public const uint ClearYearDaySchedule = 0x0010;
-        /// <summary>SetHolidaySchedule: payload SetHolidayScheduleRequest, status response.</summary>
+        /// <summary>Payload SetHolidayScheduleRequest, status response.</summary>
         public const uint SetHolidaySchedule = 0x0011;
-        /// <summary>GetHolidaySchedule: payload GetHolidayScheduleRequest, response GetHolidayScheduleResponse.</summary>
+        /// <summary>Payload GetHolidayScheduleRequest, response GetHolidayScheduleResponse.</summary>
         public const uint GetHolidaySchedule = 0x0012;
-        /// <summary>GetHolidayScheduleResponse: payload GetHolidayScheduleResponse.</summary>
+        /// <summary>Payload GetHolidayScheduleResponse.</summary>
         public const uint GetHolidayScheduleResponse = 0x0012;
-        /// <summary>ClearHolidaySchedule: payload ClearHolidayScheduleRequest, status response.</summary>
+        /// <summary>Payload ClearHolidayScheduleRequest, status response.</summary>
         public const uint ClearHolidaySchedule = 0x0013;
-        /// <summary>SetUser: payload SetUserRequest, status response, requires a timed invoke.</summary>
+        /// <summary>Payload SetUserRequest, status response, requires a timed invoke.</summary>
         public const uint SetUser = 0x001A;
-        /// <summary>GetUser: payload GetUserRequest, response GetUserResponse.</summary>
+        /// <summary>Payload GetUserRequest, response GetUserResponse.</summary>
         public const uint GetUser = 0x001B;
-        /// <summary>GetUserResponse: payload GetUserResponse.</summary>
+        /// <summary>Payload GetUserResponse.</summary>
         public const uint GetUserResponse = 0x001C;
-        /// <summary>ClearUser: payload ClearUserRequest, status response, requires a timed invoke.</summary>
+        /// <summary>Payload ClearUserRequest, status response, requires a timed invoke.</summary>
         public const uint ClearUser = 0x001D;
-        /// <summary>SetCredential: payload SetCredentialRequest, response SetCredentialResponse, requires a timed invoke.</summary>
+        /// <summary>Payload SetCredentialRequest, response SetCredentialResponse, requires a timed invoke.</summary>
         public const uint SetCredential = 0x0022;
-        /// <summary>SetCredentialResponse: payload SetCredentialResponse.</summary>
+        /// <summary>Payload SetCredentialResponse.</summary>
         public const uint SetCredentialResponse = 0x0023;
-        /// <summary>GetCredentialStatus: payload GetCredentialStatusRequest, response GetCredentialStatusResponse.</summary>
+        /// <summary>Payload GetCredentialStatusRequest, response GetCredentialStatusResponse.</summary>
         public const uint GetCredentialStatus = 0x0024;
-        /// <summary>GetCredentialStatusResponse: payload GetCredentialStatusResponse.</summary>
+        /// <summary>Payload GetCredentialStatusResponse.</summary>
         public const uint GetCredentialStatusResponse = 0x0025;
-        /// <summary>ClearCredential: payload ClearCredentialRequest, status response, requires a timed invoke.</summary>
+        /// <summary>Payload ClearCredentialRequest, status response, requires a timed invoke.</summary>
         public const uint ClearCredential = 0x0026;
-        /// <summary>UnboltDoor: payload UnboltDoorRequest, status response, requires a timed invoke.</summary>
+        /// <summary>Payload UnboltDoorRequest, status response, requires a timed invoke.</summary>
         public const uint UnboltDoor = 0x0027;
-        /// <summary>SetAliroReaderConfig: payload SetAliroReaderConfigRequest, status response, requires a timed invoke.</summary>
+        /// <summary>Payload SetAliroReaderConfigRequest, status response, requires a timed invoke.</summary>
         public const uint SetAliroReaderConfig = 0x0028;
-        /// <summary>ClearAliroReaderConfig: no fields, status response, requires a timed invoke.</summary>
+        /// <summary>No fields, status response, requires a timed invoke.</summary>
         public const uint ClearAliroReaderConfig = 0x0029;
     }
 
@@ -235,15 +235,15 @@ public static class DoorLock
     /// <summary>The event IDs.</summary>
     public static class Events
     {
-        /// <summary>DoorLockAlarm: critical priority, payload DoorLockAlarmEvent.</summary>
+        /// <summary>Critical priority, payload DoorLockAlarmEvent.</summary>
         public const uint DoorLockAlarm = 0x0000;
-        /// <summary>DoorStateChange: critical priority, payload DoorStateChangeEvent.</summary>
+        /// <summary>Critical priority, payload DoorStateChangeEvent.</summary>
         public const uint DoorStateChange = 0x0001;
-        /// <summary>LockOperation: critical priority, payload LockOperationEvent.</summary>
+        /// <summary>Critical priority, payload LockOperationEvent.</summary>
         public const uint LockOperation = 0x0002;
-        /// <summary>LockOperationError: critical priority, payload LockOperationErrorEvent.</summary>
+        /// <summary>Critical priority, payload LockOperationErrorEvent.</summary>
         public const uint LockOperationError = 0x0003;
-        /// <summary>LockUserChange: info priority, payload LockUserChangeEvent.</summary>
+        /// <summary>Info priority, payload LockUserChangeEvent.</summary>
         public const uint LockUserChange = 0x0004;
     }
 
@@ -309,10 +309,8 @@ public static class DoorLock
             CredentialIndex = MatterFields.Required(value, 1, "credentialIndex").GetUInt16(),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "credentialType");
             writer.WriteUInt64((ulong)CredentialType);
@@ -523,10 +521,8 @@ public static class DoorLock
     {
         public byte[]? PinCode { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             if (PinCode is { } field0)
             {
@@ -542,10 +538,8 @@ public static class DoorLock
     {
         public byte[]? PinCode { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             if (PinCode is { } field0)
             {
@@ -563,10 +557,8 @@ public static class DoorLock
 
         public byte[]? PinCode { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "timeout");
             writer.WriteUInt64(Timeout);
@@ -596,10 +588,8 @@ public static class DoorLock
 
         public required byte EndMinute { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "weekDayIndex");
             writer.WriteUInt64(WeekDayIndex);
@@ -626,10 +616,8 @@ public static class DoorLock
 
         public required ushort UserIndex { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "weekDayIndex");
             writer.WriteUInt64(WeekDayIndex);
@@ -679,10 +667,8 @@ public static class DoorLock
 
         public required ushort UserIndex { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "weekDayIndex");
             writer.WriteUInt64(WeekDayIndex);
@@ -703,10 +689,8 @@ public static class DoorLock
 
         public required DateTimeOffset LocalEndTime { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "yearDayIndex");
             writer.WriteUInt64(YearDayIndex);
@@ -727,10 +711,8 @@ public static class DoorLock
 
         public required ushort UserIndex { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "yearDayIndex");
             writer.WriteUInt64(YearDayIndex);
@@ -771,10 +753,8 @@ public static class DoorLock
 
         public required ushort UserIndex { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "yearDayIndex");
             writer.WriteUInt64(YearDayIndex);
@@ -795,10 +775,8 @@ public static class DoorLock
 
         public required OperatingModeEnum OperatingMode { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "holidayIndex");
             writer.WriteUInt64(HolidayIndex);
@@ -817,10 +795,8 @@ public static class DoorLock
     {
         public required byte HolidayIndex { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "holidayIndex");
             writer.WriteUInt64(HolidayIndex);
@@ -857,10 +833,8 @@ public static class DoorLock
     {
         public required byte HolidayIndex { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "holidayIndex");
             writer.WriteUInt64(HolidayIndex);
@@ -885,10 +859,8 @@ public static class DoorLock
 
         public required CredentialRuleEnum? CredentialRule { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "operationType");
             writer.WriteUInt64((ulong)OperationType);
@@ -948,10 +920,8 @@ public static class DoorLock
     {
         public required ushort UserIndex { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "userIndex");
             writer.WriteUInt64(UserIndex);
@@ -991,7 +961,7 @@ public static class DoorLock
             UserStatus = MatterFields.Optional(value, 3, "userStatus") is { IsNull: false } field3 ? (UserStatusEnum)field3.GetInt32() : null,
             UserType = MatterFields.Optional(value, 4, "userType") is { IsNull: false } field4 ? (UserTypeEnum)field4.GetInt32() : null,
             CredentialRule = MatterFields.Optional(value, 5, "credentialRule") is { IsNull: false } field5 ? (CredentialRuleEnum)field5.GetInt32() : null,
-            Credentials = MatterFields.Optional(value, 6, "credentials") is { IsNull: false } field6 ? field6.GetList(static item => CredentialStruct.Read(item)) : null,
+            Credentials = MatterFields.Optional(value, 6, "credentials") is { IsNull: false } field6 ? field6.GetList(CredentialStruct.Read) : null,
             CreatorFabricIndex = MatterFields.Optional(value, 7, "creatorFabricIndex") is { IsNull: false } field7 ? field7.GetByte() : null,
             LastModifiedFabricIndex = MatterFields.Optional(value, 8, "lastModifiedFabricIndex") is { IsNull: false } field8 ? field8.GetByte() : null,
             NextUserIndex = MatterFields.Optional(value, 9, "nextUserIndex") is { IsNull: false } field9 ? field9.GetUInt16() : null,
@@ -1003,10 +973,8 @@ public static class DoorLock
     {
         public required ushort UserIndex { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "userIndex");
             writer.WriteUInt64(UserIndex);
@@ -1029,10 +997,8 @@ public static class DoorLock
 
         public required UserTypeEnum? UserType { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "operationType");
             writer.WriteUInt64((ulong)OperationType);
@@ -1094,10 +1060,8 @@ public static class DoorLock
     {
         public required CredentialStruct Credential { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "credential");
             Credential.Write(writer);
@@ -1137,10 +1101,8 @@ public static class DoorLock
     {
         public required CredentialStruct? Credential { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "credential");
             if (Credential is { } field0)
@@ -1160,10 +1122,8 @@ public static class DoorLock
     {
         public byte[]? PinCode { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             if (PinCode is { } field0)
             {
@@ -1185,10 +1145,8 @@ public static class DoorLock
 
         public byte[]? GroupResolvingKey { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "signingKey");
             writer.WriteBytes(SigningKey);
@@ -1252,7 +1210,7 @@ public static class DoorLock
             UserIndex = MatterFields.Optional(value, 2, "userIndex") is { IsNull: false } field2 ? field2.GetUInt16() : null,
             FabricIndex = MatterFields.Optional(value, 3, "fabricIndex") is { IsNull: false } field3 ? field3.GetByte() : null,
             SourceNode = MatterFields.Optional(value, 4, "sourceNode") is { IsNull: false } field4 ? field4.GetUInt64() : null,
-            Credentials = MatterFields.Optional(value, 5, "credentials") is { IsNull: false } field5 ? field5.GetList(static item => CredentialStruct.Read(item)) : null,
+            Credentials = MatterFields.Optional(value, 5, "credentials") is { IsNull: false } field5 ? field5.GetList(CredentialStruct.Read) : null,
         };
     }
 
@@ -1282,7 +1240,7 @@ public static class DoorLock
             UserIndex = MatterFields.Optional(value, 3, "userIndex") is { IsNull: false } field3 ? field3.GetUInt16() : null,
             FabricIndex = MatterFields.Optional(value, 4, "fabricIndex") is { IsNull: false } field4 ? field4.GetByte() : null,
             SourceNode = MatterFields.Optional(value, 5, "sourceNode") is { IsNull: false } field5 ? field5.GetUInt64() : null,
-            Credentials = MatterFields.Optional(value, 6, "credentials") is { IsNull: false } field6 ? field6.GetList(static item => CredentialStruct.Read(item)) : null,
+            Credentials = MatterFields.Optional(value, 6, "credentials") is { IsNull: false } field6 ? field6.GetList(CredentialStruct.Read) : null,
         };
     }
 

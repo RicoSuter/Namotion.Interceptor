@@ -17,28 +17,28 @@ public static class OvenCavityOperationalState
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>PhaseList: list of string, nullable.</summary>
+        /// <summary>List of string, nullable.</summary>
         public const uint PhaseList = 0x0000;
-        /// <summary>CurrentPhase: uint8, nullable.</summary>
+        /// <summary>uint8, nullable.</summary>
         public const uint CurrentPhase = 0x0001;
-        /// <summary>CountdownTime: elapsed-s, nullable.</summary>
+        /// <summary>elapsed-s, nullable.</summary>
         public const uint CountdownTime = 0x0002;
-        /// <summary>OperationalStateList: list of OperationalState.OperationalStateStruct.</summary>
+        /// <summary>List of OperationalState.OperationalStateStruct.</summary>
         public const uint OperationalStateList = 0x0003;
-        /// <summary>OperationalState: OperationalState.OperationalStateEnum.</summary>
+        /// <summary>OperationalState.OperationalStateEnum.</summary>
         public const uint OperationalState = 0x0004;
-        /// <summary>OperationalError: OperationalState.ErrorStateStruct.</summary>
+        /// <summary>OperationalState.ErrorStateStruct.</summary>
         public const uint OperationalError = 0x0005;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>Stop: no fields, response OperationalCommandResponse.</summary>
+        /// <summary>No fields, response OperationalCommandResponse.</summary>
         public const uint Stop = 0x0001;
-        /// <summary>Start: no fields, response OperationalCommandResponse.</summary>
+        /// <summary>No fields, response OperationalCommandResponse.</summary>
         public const uint Start = 0x0002;
-        /// <summary>OperationalCommandResponse: payload OperationalState.OperationalCommandResponse.</summary>
+        /// <summary>Payload OperationalState.OperationalCommandResponse.</summary>
         public const uint OperationalCommandResponse = 0x0004;
     }
 
@@ -53,9 +53,9 @@ public static class OvenCavityOperationalState
     /// <summary>The event IDs.</summary>
     public static class Events
     {
-        /// <summary>OperationalError: critical priority, payload OperationalState.OperationalErrorEvent.</summary>
+        /// <summary>Critical priority, payload OperationalState.OperationalErrorEvent.</summary>
         public const uint OperationalError = 0x0000;
-        /// <summary>OperationCompletion: info priority, payload OperationalState.OperationCompletionEvent.</summary>
+        /// <summary>Info priority, payload OperationalState.OperationCompletionEvent.</summary>
         public const uint OperationCompletion = 0x0001;
     }
 }

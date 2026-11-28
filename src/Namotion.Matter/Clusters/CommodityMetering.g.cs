@@ -17,13 +17,13 @@ public static class CommodityMetering
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>MeteredQuantity: list of MeteredQuantityStruct, nullable.</summary>
+        /// <summary>List of MeteredQuantityStruct, nullable.</summary>
         public const uint MeteredQuantity = 0x0000;
-        /// <summary>MeteredQuantityTimestamp: epoch-s, nullable.</summary>
+        /// <summary>epoch-s, nullable.</summary>
         public const uint MeteredQuantityTimestamp = 0x0001;
-        /// <summary>TariffUnit: Globals.TariffUnitEnum, nullable.</summary>
+        /// <summary>Globals.TariffUnitEnum, nullable.</summary>
         public const uint TariffUnit = 0x0002;
-        /// <summary>MaximumMeteredQuantities: uint16, nullable.</summary>
+        /// <summary>uint16, nullable.</summary>
         public const uint MaximumMeteredQuantities = 0x0003;
     }
 
@@ -40,16 +40,14 @@ public static class CommodityMetering
             Quantity = MatterFields.Required(value, 1, "quantity").GetInt64(),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "tariffComponentIds");
             writer.WriteStartList();
-            foreach (var item in TariffComponentIds)
+            for (var index = 0; index < TariffComponentIds.Count; index++)
             {
-                writer.WriteUInt64(item);
+                writer.WriteUInt64(TariffComponentIds[index]);
             }
             writer.WriteEndList();
             writer.WriteFieldName(1, "quantity");

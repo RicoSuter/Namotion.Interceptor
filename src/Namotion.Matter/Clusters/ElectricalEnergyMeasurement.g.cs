@@ -35,26 +35,26 @@ public static class ElectricalEnergyMeasurement
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>Accuracy: Globals.MeasurementAccuracyStruct.</summary>
+        /// <summary>Globals.MeasurementAccuracyStruct.</summary>
         public const uint Accuracy = 0x0000;
-        /// <summary>CumulativeEnergyImported: EnergyMeasurementStruct, nullable.</summary>
+        /// <summary>EnergyMeasurementStruct, nullable.</summary>
         public const uint CumulativeEnergyImported = 0x0001;
-        /// <summary>CumulativeEnergyExported: EnergyMeasurementStruct, nullable.</summary>
+        /// <summary>EnergyMeasurementStruct, nullable.</summary>
         public const uint CumulativeEnergyExported = 0x0002;
-        /// <summary>PeriodicEnergyImported: EnergyMeasurementStruct, nullable.</summary>
+        /// <summary>EnergyMeasurementStruct, nullable.</summary>
         public const uint PeriodicEnergyImported = 0x0003;
-        /// <summary>PeriodicEnergyExported: EnergyMeasurementStruct, nullable.</summary>
+        /// <summary>EnergyMeasurementStruct, nullable.</summary>
         public const uint PeriodicEnergyExported = 0x0004;
-        /// <summary>CumulativeEnergyReset: CumulativeEnergyResetStruct, nullable.</summary>
+        /// <summary>CumulativeEnergyResetStruct, nullable.</summary>
         public const uint CumulativeEnergyReset = 0x0005;
     }
 
     /// <summary>The event IDs.</summary>
     public static class Events
     {
-        /// <summary>CumulativeEnergyMeasured: info priority, payload CumulativeEnergyMeasuredEvent.</summary>
+        /// <summary>Info priority, payload CumulativeEnergyMeasuredEvent.</summary>
         public const uint CumulativeEnergyMeasured = 0x0000;
-        /// <summary>PeriodicEnergyMeasured: info priority, payload PeriodicEnergyMeasuredEvent.</summary>
+        /// <summary>Info priority, payload PeriodicEnergyMeasuredEvent.</summary>
         public const uint PeriodicEnergyMeasured = 0x0001;
     }
 
@@ -77,10 +77,8 @@ public static class ElectricalEnergyMeasurement
             ExportedResetSystime = MatterFields.Optional(value, 3, "exportedResetSystime") is { IsNull: false } field3 ? field3.GetUInt64() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             if (ImportedResetTimestamp is { } field0)
             {
@@ -134,10 +132,8 @@ public static class ElectricalEnergyMeasurement
             ReactiveEnergy = MatterFields.Optional(value, 6, "reactiveEnergy") is { IsNull: false } field6 ? field6.GetInt64() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "energy");
             writer.WriteInt64(Energy);

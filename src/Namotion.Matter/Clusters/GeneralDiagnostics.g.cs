@@ -25,40 +25,40 @@ public static class GeneralDiagnostics
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>NetworkInterfaces: list of NetworkInterface.</summary>
+        /// <summary>List of NetworkInterface.</summary>
         public const uint NetworkInterfaces = 0x0000;
-        /// <summary>RebootCount: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint RebootCount = 0x0001;
-        /// <summary>UpTime: uint64.</summary>
+        /// <summary>uint64.</summary>
         public const uint UpTime = 0x0002;
-        /// <summary>TotalOperationalHours: uint32.</summary>
+        /// <summary>uint32.</summary>
         public const uint TotalOperationalHours = 0x0003;
-        /// <summary>BootReason: BootReasonEnum.</summary>
+        /// <summary>BootReasonEnum.</summary>
         public const uint BootReason = 0x0004;
-        /// <summary>ActiveHardwareFaults: list of HardwareFaultEnum.</summary>
+        /// <summary>List of HardwareFaultEnum.</summary>
         public const uint ActiveHardwareFaults = 0x0005;
-        /// <summary>ActiveRadioFaults: list of RadioFaultEnum.</summary>
+        /// <summary>List of RadioFaultEnum.</summary>
         public const uint ActiveRadioFaults = 0x0006;
-        /// <summary>ActiveNetworkFaults: list of NetworkFaultEnum.</summary>
+        /// <summary>List of NetworkFaultEnum.</summary>
         public const uint ActiveNetworkFaults = 0x0007;
-        /// <summary>TestEventTriggersEnabled: bool.</summary>
+        /// <summary>bool.</summary>
         public const uint TestEventTriggersEnabled = 0x0008;
-        /// <summary>DeviceLoadStatus: DeviceLoadStruct.</summary>
+        /// <summary>DeviceLoadStruct.</summary>
         public const uint DeviceLoadStatus = 0x000A;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>TestEventTrigger: payload TestEventTriggerRequest, status response.</summary>
+        /// <summary>Payload TestEventTriggerRequest, status response.</summary>
         public const uint TestEventTrigger = 0x0000;
-        /// <summary>TimeSnapshot: no fields, response TimeSnapshotResponse.</summary>
+        /// <summary>No fields, response TimeSnapshotResponse.</summary>
         public const uint TimeSnapshot = 0x0001;
-        /// <summary>TimeSnapshotResponse: payload TimeSnapshotResponse.</summary>
+        /// <summary>Payload TimeSnapshotResponse.</summary>
         public const uint TimeSnapshotResponse = 0x0002;
-        /// <summary>PayloadTestRequest: payload PayloadTestRequest, response PayloadTestResponse.</summary>
+        /// <summary>Payload PayloadTestRequest, response PayloadTestResponse.</summary>
         public const uint PayloadTestRequest = 0x0003;
-        /// <summary>PayloadTestResponse: payload PayloadTestResponse.</summary>
+        /// <summary>Payload PayloadTestResponse.</summary>
         public const uint PayloadTestResponse = 0x0004;
     }
 
@@ -75,13 +75,13 @@ public static class GeneralDiagnostics
     /// <summary>The event IDs.</summary>
     public static class Events
     {
-        /// <summary>HardwareFaultChange: critical priority, payload HardwareFaultChangeEvent.</summary>
+        /// <summary>Critical priority, payload HardwareFaultChangeEvent.</summary>
         public const uint HardwareFaultChange = 0x0000;
-        /// <summary>RadioFaultChange: critical priority, payload RadioFaultChangeEvent.</summary>
+        /// <summary>Critical priority, payload RadioFaultChangeEvent.</summary>
         public const uint RadioFaultChange = 0x0001;
-        /// <summary>NetworkFaultChange: critical priority, payload NetworkFaultChangeEvent.</summary>
+        /// <summary>Critical priority, payload NetworkFaultChangeEvent.</summary>
         public const uint NetworkFaultChange = 0x0002;
-        /// <summary>BootReason: critical priority, payload BootReasonEvent.</summary>
+        /// <summary>Critical priority, payload BootReasonEvent.</summary>
         public const uint BootReason = 0x0003;
     }
 
@@ -118,10 +118,8 @@ public static class GeneralDiagnostics
             TotalInteractionModelMessagesReceived = MatterFields.Required(value, 4, "totalInteractionModelMessagesReceived").GetUInt32(),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "currentSubscriptions");
             writer.WriteUInt64(CurrentSubscriptions);
@@ -200,10 +198,8 @@ public static class GeneralDiagnostics
             Type = (InterfaceTypeEnum)MatterFields.Required(value, 7, "type").GetInt32(),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "name");
             writer.WriteString(Name);
@@ -231,16 +227,16 @@ public static class GeneralDiagnostics
             writer.WriteBytes(HardwareAddress);
             writer.WriteFieldName(5, "iPv4Addresses");
             writer.WriteStartList();
-            foreach (var item in IPv4Addresses)
+            for (var index = 0; index < IPv4Addresses.Count; index++)
             {
-                writer.WriteBytes(item);
+                writer.WriteBytes(IPv4Addresses[index]);
             }
             writer.WriteEndList();
             writer.WriteFieldName(6, "iPv6Addresses");
             writer.WriteStartList();
-            foreach (var item in IPv6Addresses)
+            for (var index = 0; index < IPv6Addresses.Count; index++)
             {
-                writer.WriteBytes(item);
+                writer.WriteBytes(IPv6Addresses[index]);
             }
             writer.WriteEndList();
             writer.WriteFieldName(7, "type");
@@ -267,10 +263,8 @@ public static class GeneralDiagnostics
 
         public required ulong EventTrigger { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "enableKey");
             writer.WriteBytes(EnableKey);
@@ -304,10 +298,8 @@ public static class GeneralDiagnostics
 
         public required ushort Count { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "enableKey");
             writer.WriteBytes(EnableKey);

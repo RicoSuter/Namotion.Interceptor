@@ -35,27 +35,27 @@ public static class FormaldehydeConcentrationMeasurement
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>MeasuredValue: single, nullable.</summary>
+        /// <summary>single, nullable.</summary>
         public const uint MeasuredValue = 0x0000;
-        /// <summary>MinMeasuredValue: single, nullable.</summary>
+        /// <summary>single, nullable.</summary>
         public const uint MinMeasuredValue = 0x0001;
-        /// <summary>MaxMeasuredValue: single, nullable.</summary>
+        /// <summary>single, nullable.</summary>
         public const uint MaxMeasuredValue = 0x0002;
-        /// <summary>PeakMeasuredValue: single, nullable.</summary>
+        /// <summary>single, nullable.</summary>
         public const uint PeakMeasuredValue = 0x0003;
-        /// <summary>PeakMeasuredValueWindow: elapsed-s.</summary>
+        /// <summary>elapsed-s.</summary>
         public const uint PeakMeasuredValueWindow = 0x0004;
-        /// <summary>AverageMeasuredValue: single, nullable.</summary>
+        /// <summary>single, nullable.</summary>
         public const uint AverageMeasuredValue = 0x0005;
-        /// <summary>AverageMeasuredValueWindow: elapsed-s.</summary>
+        /// <summary>elapsed-s.</summary>
         public const uint AverageMeasuredValueWindow = 0x0006;
-        /// <summary>Uncertainty: single.</summary>
+        /// <summary>single.</summary>
         public const uint Uncertainty = 0x0007;
-        /// <summary>MeasurementUnit: ConcentrationMeasurement.MeasurementUnitEnum.</summary>
+        /// <summary>ConcentrationMeasurement.MeasurementUnitEnum.</summary>
         public const uint MeasurementUnit = 0x0008;
-        /// <summary>MeasurementMedium: ConcentrationMeasurement.MeasurementMediumEnum.</summary>
+        /// <summary>ConcentrationMeasurement.MeasurementMediumEnum.</summary>
         public const uint MeasurementMedium = 0x0009;
-        /// <summary>LevelValue: ConcentrationMeasurement.LevelValueEnum.</summary>
+        /// <summary>ConcentrationMeasurement.LevelValueEnum.</summary>
         public const uint LevelValue = 0x000A;
     }
 }

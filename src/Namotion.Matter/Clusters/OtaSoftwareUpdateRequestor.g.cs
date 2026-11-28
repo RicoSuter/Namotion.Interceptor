@@ -17,20 +17,20 @@ public static class OtaSoftwareUpdateRequestor
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>DefaultOtaProviders: list of ProviderLocation, writable.</summary>
+        /// <summary>List of ProviderLocation, writable.</summary>
         public const uint DefaultOtaProviders = 0x0000;
-        /// <summary>UpdatePossible: bool.</summary>
+        /// <summary>bool.</summary>
         public const uint UpdatePossible = 0x0001;
-        /// <summary>UpdateState: UpdateStateEnum.</summary>
+        /// <summary>UpdateStateEnum.</summary>
         public const uint UpdateState = 0x0002;
-        /// <summary>UpdateStateProgress: uint8, nullable.</summary>
+        /// <summary>uint8, nullable.</summary>
         public const uint UpdateStateProgress = 0x0003;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>AnnounceOtaProvider: payload AnnounceOtaProviderRequest, status response.</summary>
+        /// <summary>Payload AnnounceOtaProviderRequest, status response.</summary>
         public const uint AnnounceOtaProvider = 0x0000;
     }
 
@@ -43,11 +43,11 @@ public static class OtaSoftwareUpdateRequestor
     /// <summary>The event IDs.</summary>
     public static class Events
     {
-        /// <summary>StateTransition: info priority, payload StateTransitionEvent.</summary>
+        /// <summary>Info priority, payload StateTransitionEvent.</summary>
         public const uint StateTransition = 0x0000;
-        /// <summary>VersionApplied: critical priority, payload VersionAppliedEvent.</summary>
+        /// <summary>Critical priority, payload VersionAppliedEvent.</summary>
         public const uint VersionApplied = 0x0001;
-        /// <summary>DownloadError: info priority, payload DownloadErrorEvent.</summary>
+        /// <summary>Info priority, payload DownloadErrorEvent.</summary>
         public const uint DownloadError = 0x0002;
     }
 
@@ -83,10 +83,8 @@ public static class OtaSoftwareUpdateRequestor
             FabricIndex = MatterFields.Optional(value, 254, "fabricIndex") is { IsNull: false } field254 ? field254.GetByte() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(1, "providerNodeId");
             writer.WriteUInt64(ProviderNodeId);
@@ -127,10 +125,8 @@ public static class OtaSoftwareUpdateRequestor
 
         public required ushort Endpoint { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "providerNodeId");
             writer.WriteUInt64(ProviderNodeId);

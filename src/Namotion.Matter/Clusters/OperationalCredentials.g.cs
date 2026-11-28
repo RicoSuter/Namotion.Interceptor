@@ -17,52 +17,52 @@ public static class OperationalCredentials
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>Nocs: list of NocStruct.</summary>
+        /// <summary>List of NocStruct.</summary>
         public const uint Nocs = 0x0000;
-        /// <summary>Fabrics: list of FabricDescriptorStruct.</summary>
+        /// <summary>List of FabricDescriptorStruct.</summary>
         public const uint Fabrics = 0x0001;
-        /// <summary>SupportedFabrics: uint8.</summary>
+        /// <summary>uint8.</summary>
         public const uint SupportedFabrics = 0x0002;
-        /// <summary>CommissionedFabrics: uint8.</summary>
+        /// <summary>uint8.</summary>
         public const uint CommissionedFabrics = 0x0003;
-        /// <summary>TrustedRootCertificates: list of octstr.</summary>
+        /// <summary>List of octstr.</summary>
         public const uint TrustedRootCertificates = 0x0004;
-        /// <summary>CurrentFabricIndex: fabric-idx.</summary>
+        /// <summary>fabric-idx.</summary>
         public const uint CurrentFabricIndex = 0x0005;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>AttestationRequest: payload AttestationRequest, response AttestationResponse.</summary>
+        /// <summary>Payload AttestationRequest, response AttestationResponse.</summary>
         public const uint AttestationRequest = 0x0000;
-        /// <summary>AttestationResponse: payload AttestationResponse.</summary>
+        /// <summary>Payload AttestationResponse.</summary>
         public const uint AttestationResponse = 0x0001;
-        /// <summary>CertificateChainRequest: payload CertificateChainRequest, response CertificateChainResponse.</summary>
+        /// <summary>Payload CertificateChainRequest, response CertificateChainResponse.</summary>
         public const uint CertificateChainRequest = 0x0002;
-        /// <summary>CertificateChainResponse: payload CertificateChainResponse.</summary>
+        /// <summary>Payload CertificateChainResponse.</summary>
         public const uint CertificateChainResponse = 0x0003;
-        /// <summary>CsrRequest: payload CsrRequest, response CsrResponse.</summary>
+        /// <summary>Payload CsrRequest, response CsrResponse.</summary>
         public const uint CsrRequest = 0x0004;
-        /// <summary>CsrResponse: payload CsrResponse.</summary>
+        /// <summary>Payload CsrResponse.</summary>
         public const uint CsrResponse = 0x0005;
-        /// <summary>AddNoc: payload AddNocRequest, response NocResponse.</summary>
+        /// <summary>Payload AddNocRequest, response NocResponse.</summary>
         public const uint AddNoc = 0x0006;
-        /// <summary>UpdateNoc: payload UpdateNocRequest, response NocResponse.</summary>
+        /// <summary>Payload UpdateNocRequest, response NocResponse.</summary>
         public const uint UpdateNoc = 0x0007;
-        /// <summary>NocResponse: payload NocResponse.</summary>
+        /// <summary>Payload NocResponse.</summary>
         public const uint NocResponse = 0x0008;
-        /// <summary>UpdateFabricLabel: payload UpdateFabricLabelRequest, response NocResponse.</summary>
+        /// <summary>Payload UpdateFabricLabelRequest, response NocResponse.</summary>
         public const uint UpdateFabricLabel = 0x0009;
-        /// <summary>RemoveFabric: payload RemoveFabricRequest, response NocResponse.</summary>
+        /// <summary>Payload RemoveFabricRequest, response NocResponse.</summary>
         public const uint RemoveFabric = 0x000A;
-        /// <summary>AddTrustedRootCertificate: payload AddTrustedRootCertificateRequest, status response.</summary>
+        /// <summary>Payload AddTrustedRootCertificateRequest, status response.</summary>
         public const uint AddTrustedRootCertificate = 0x000B;
-        /// <summary>SetVidVerificationStatement: payload SetVidVerificationStatementRequest, status response.</summary>
+        /// <summary>Payload SetVidVerificationStatementRequest, status response.</summary>
         public const uint SetVidVerificationStatement = 0x000C;
-        /// <summary>SignVidVerificationRequest: payload SignVidVerificationRequest, response SignVidVerificationResponse.</summary>
+        /// <summary>Payload SignVidVerificationRequest, response SignVidVerificationResponse.</summary>
         public const uint SignVidVerificationRequest = 0x000D;
-        /// <summary>SignVidVerificationResponse: payload SignVidVerificationResponse.</summary>
+        /// <summary>Payload SignVidVerificationResponse.</summary>
         public const uint SignVidVerificationResponse = 0x000E;
     }
 
@@ -120,10 +120,8 @@ public static class OperationalCredentials
             FabricIndex = MatterFields.Optional(value, 254, "fabricIndex") is { IsNull: false } field254 ? field254.GetByte() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(1, "rootPublicKey");
             writer.WriteBytes(RootPublicKey);
@@ -168,10 +166,8 @@ public static class OperationalCredentials
             FabricIndex = MatterFields.Optional(value, 254, "fabricIndex") is { IsNull: false } field254 ? field254.GetByte() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(1, "noc");
             writer.WriteBytes(Noc);
@@ -217,10 +213,8 @@ public static class OperationalCredentials
     {
         public required byte[] AttestationNonce { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "attestationNonce");
             writer.WriteBytes(AttestationNonce);
@@ -248,10 +242,8 @@ public static class OperationalCredentials
     {
         public required CertificateChainTypeEnum CertificateType { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "certificateType");
             writer.WriteUInt64((ulong)CertificateType);
@@ -278,10 +270,8 @@ public static class OperationalCredentials
 
         public bool? IsForUpdateNoc { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "csrNonce");
             writer.WriteBytes(CsrNonce);
@@ -322,10 +312,8 @@ public static class OperationalCredentials
 
         public required ushort AdminVendorId { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "nocValue");
             writer.WriteBytes(NocValue);
@@ -351,10 +339,8 @@ public static class OperationalCredentials
 
         public byte[]? IcacValue { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "nocValue");
             writer.WriteBytes(NocValue);
@@ -390,10 +376,8 @@ public static class OperationalCredentials
     {
         public required string Label { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "label");
             writer.WriteString(Label);
@@ -406,10 +390,8 @@ public static class OperationalCredentials
     {
         public required byte FabricIndex { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "fabricIndex");
             writer.WriteUInt64(FabricIndex);
@@ -422,10 +404,8 @@ public static class OperationalCredentials
     {
         public required byte[] RootCaCertificate { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "rootCaCertificate");
             writer.WriteBytes(RootCaCertificate);
@@ -442,10 +422,8 @@ public static class OperationalCredentials
 
         public byte[]? Vvsc { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             if (VendorId is { } field0)
             {
@@ -473,10 +451,8 @@ public static class OperationalCredentials
 
         public required byte[] ClientChallenge { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "fabricIndex");
             writer.WriteUInt64(FabricIndex);

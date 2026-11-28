@@ -35,56 +35,56 @@ public static class CommodityTariff
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>TariffInfo: TariffInformationStruct, nullable.</summary>
+        /// <summary>TariffInformationStruct, nullable.</summary>
         public const uint TariffInfo = 0x0000;
-        /// <summary>TariffUnit: Globals.TariffUnitEnum, nullable.</summary>
+        /// <summary>Globals.TariffUnitEnum, nullable.</summary>
         public const uint TariffUnit = 0x0001;
-        /// <summary>StartDate: epoch-s, nullable.</summary>
+        /// <summary>epoch-s, nullable.</summary>
         public const uint StartDate = 0x0002;
-        /// <summary>DayEntries: list of DayEntryStruct, nullable.</summary>
+        /// <summary>List of DayEntryStruct, nullable.</summary>
         public const uint DayEntries = 0x0003;
-        /// <summary>DayPatterns: list of DayPatternStruct, nullable.</summary>
+        /// <summary>List of DayPatternStruct, nullable.</summary>
         public const uint DayPatterns = 0x0004;
-        /// <summary>CalendarPeriods: list of CalendarPeriodStruct, nullable.</summary>
+        /// <summary>List of CalendarPeriodStruct, nullable.</summary>
         public const uint CalendarPeriods = 0x0005;
-        /// <summary>IndividualDays: list of DayStruct, nullable.</summary>
+        /// <summary>List of DayStruct, nullable.</summary>
         public const uint IndividualDays = 0x0006;
-        /// <summary>CurrentDay: DayStruct, nullable.</summary>
+        /// <summary>DayStruct, nullable.</summary>
         public const uint CurrentDay = 0x0007;
-        /// <summary>NextDay: DayStruct, nullable.</summary>
+        /// <summary>DayStruct, nullable.</summary>
         public const uint NextDay = 0x0008;
-        /// <summary>CurrentDayEntry: DayEntryStruct, nullable.</summary>
+        /// <summary>DayEntryStruct, nullable.</summary>
         public const uint CurrentDayEntry = 0x0009;
-        /// <summary>CurrentDayEntryDate: epoch-s, nullable.</summary>
+        /// <summary>epoch-s, nullable.</summary>
         public const uint CurrentDayEntryDate = 0x000A;
-        /// <summary>NextDayEntry: DayEntryStruct, nullable.</summary>
+        /// <summary>DayEntryStruct, nullable.</summary>
         public const uint NextDayEntry = 0x000B;
-        /// <summary>NextDayEntryDate: epoch-s, nullable.</summary>
+        /// <summary>epoch-s, nullable.</summary>
         public const uint NextDayEntryDate = 0x000C;
-        /// <summary>TariffComponents: list of TariffComponentStruct, nullable.</summary>
+        /// <summary>List of TariffComponentStruct, nullable.</summary>
         public const uint TariffComponents = 0x000D;
-        /// <summary>TariffPeriods: list of TariffPeriodStruct, nullable.</summary>
+        /// <summary>List of TariffPeriodStruct, nullable.</summary>
         public const uint TariffPeriods = 0x000E;
-        /// <summary>CurrentTariffComponents: list of TariffComponentStruct, nullable.</summary>
+        /// <summary>List of TariffComponentStruct, nullable.</summary>
         public const uint CurrentTariffComponents = 0x000F;
-        /// <summary>NextTariffComponents: list of TariffComponentStruct, nullable.</summary>
+        /// <summary>List of TariffComponentStruct, nullable.</summary>
         public const uint NextTariffComponents = 0x0010;
-        /// <summary>DefaultRandomizationOffset: int16, nullable.</summary>
+        /// <summary>int16, nullable.</summary>
         public const uint DefaultRandomizationOffset = 0x0011;
-        /// <summary>DefaultRandomizationType: DayEntryRandomizationTypeEnum, nullable.</summary>
+        /// <summary>DayEntryRandomizationTypeEnum, nullable.</summary>
         public const uint DefaultRandomizationType = 0x0012;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>GetTariffComponent: payload GetTariffComponentRequest, response GetTariffComponentResponse.</summary>
+        /// <summary>Payload GetTariffComponentRequest, response GetTariffComponentResponse.</summary>
         public const uint GetTariffComponent = 0x0000;
-        /// <summary>GetTariffComponentResponse: payload GetTariffComponentResponse.</summary>
+        /// <summary>Payload GetTariffComponentResponse.</summary>
         public const uint GetTariffComponentResponse = 0x0000;
-        /// <summary>GetDayEntry: payload GetDayEntryRequest, response GetDayEntryResponse.</summary>
+        /// <summary>Payload GetDayEntryRequest, response GetDayEntryResponse.</summary>
         public const uint GetDayEntry = 0x0001;
-        /// <summary>GetDayEntryResponse: payload GetDayEntryResponse.</summary>
+        /// <summary>Payload GetDayEntryResponse.</summary>
         public const uint GetDayEntryResponse = 0x0001;
     }
 
@@ -117,10 +117,8 @@ public static class CommodityTariff
             RequiredState = (AuxiliaryLoadSettingEnum)MatterFields.Required(value, 1, "requiredState").GetInt32(),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "number");
             writer.WriteUInt64(Number);
@@ -137,21 +135,14 @@ public static class CommodityTariff
         /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
         public static AuxiliaryLoadSwitchesSettingsStruct Read(MatterValue value) => new()
         {
-            SwitchStates = MatterFields.Required(value, 0, "switchStates").GetList(static item => AuxiliaryLoadSwitchSettingsStruct.Read(item)),
+            SwitchStates = MatterFields.Required(value, 0, "switchStates").GetList(AuxiliaryLoadSwitchSettingsStruct.Read),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "switchStates");
-            writer.WriteStartList();
-            foreach (var item in SwitchStates)
-            {
-                item.Write(writer);
-            }
-            writer.WriteEndList();
+            MatterFields.WriteList(writer, SwitchStates);
             writer.WriteEndStruct();
         }
     }
@@ -176,10 +167,8 @@ public static class CommodityTariff
             DayPatternIds = MatterFields.Required(value, 1, "dayPatternIds").GetList(static item => item.GetUInt32()),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "startDate");
             if (StartDate is { } field0)
@@ -192,9 +181,9 @@ public static class CommodityTariff
             }
             writer.WriteFieldName(1, "dayPatternIds");
             writer.WriteStartList();
-            foreach (var item in DayPatternIds)
+            for (var index = 0; index < DayPatternIds.Count; index++)
             {
-                writer.WriteUInt64(item);
+                writer.WriteUInt64(DayPatternIds[index]);
             }
             writer.WriteEndList();
             writer.WriteEndStruct();
@@ -232,10 +221,8 @@ public static class CommodityTariff
             RandomizationType = MatterFields.Optional(value, 4, "randomizationType") is { IsNull: false } field4 ? (DayEntryRandomizationTypeEnum)field4.GetInt32() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "dayEntryId");
             writer.WriteUInt64(DayEntryId);
@@ -288,10 +275,8 @@ public static class CommodityTariff
             DayEntryIds = MatterFields.Required(value, 2, "dayEntryIds").GetList(static item => item.GetUInt32()),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "dayPatternId");
             writer.WriteUInt64(DayPatternId);
@@ -299,9 +284,9 @@ public static class CommodityTariff
             writer.WriteUInt64((ulong)DaysOfWeek);
             writer.WriteFieldName(2, "dayEntryIds");
             writer.WriteStartList();
-            foreach (var item in DayEntryIds)
+            for (var index = 0; index < DayEntryIds.Count; index++)
             {
-                writer.WriteUInt64(item);
+                writer.WriteUInt64(DayEntryIds[index]);
             }
             writer.WriteEndList();
             writer.WriteEndStruct();
@@ -324,10 +309,8 @@ public static class CommodityTariff
             DayEntryIds = MatterFields.Required(value, 2, "dayEntryIds").GetList(static item => item.GetUInt32()),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "date");
             writer.WriteEpochSeconds(Date);
@@ -335,9 +318,9 @@ public static class CommodityTariff
             writer.WriteUInt64((ulong)DayType);
             writer.WriteFieldName(2, "dayEntryIds");
             writer.WriteStartList();
-            foreach (var item in DayEntryIds)
+            for (var index = 0; index < DayEntryIds.Count; index++)
             {
-                writer.WriteUInt64(item);
+                writer.WriteUInt64(DayEntryIds[index]);
             }
             writer.WriteEndList();
             writer.WriteEndStruct();
@@ -373,10 +356,8 @@ public static class CommodityTariff
             PeakPeriod = MatterFields.Required(value, 1, "peakPeriod").GetUInt16(),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "severity");
             writer.WriteUInt64((ulong)Severity);
@@ -420,10 +401,8 @@ public static class CommodityTariff
             Predicted = MatterFields.Optional(value, 8, "predicted") is { IsNull: false } field8 ? field8.GetBoolean() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "tariffComponentId");
             writer.WriteUInt64(TariffComponentId);
@@ -494,10 +473,8 @@ public static class CommodityTariff
             BlockMode = MatterFields.Optional(value, 3, "blockMode") is { IsNull: false } field3 ? (BlockModeEnum)field3.GetInt32() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "tariffLabel");
             if (TariffLabel is { } field0)
@@ -551,10 +528,8 @@ public static class CommodityTariff
             TariffComponentIds = MatterFields.Required(value, 2, "tariffComponentIds").GetList(static item => item.GetUInt32()),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "label");
             if (Label is { } field0)
@@ -567,16 +542,16 @@ public static class CommodityTariff
             }
             writer.WriteFieldName(1, "dayEntryIds");
             writer.WriteStartList();
-            foreach (var item in DayEntryIds)
+            for (var index = 0; index < DayEntryIds.Count; index++)
             {
-                writer.WriteUInt64(item);
+                writer.WriteUInt64(DayEntryIds[index]);
             }
             writer.WriteEndList();
             writer.WriteFieldName(2, "tariffComponentIds");
             writer.WriteStartList();
-            foreach (var item in TariffComponentIds)
+            for (var index = 0; index < TariffComponentIds.Count; index++)
             {
-                writer.WriteUInt64(item);
+                writer.WriteUInt64(TariffComponentIds[index]);
             }
             writer.WriteEndList();
             writer.WriteEndStruct();
@@ -599,10 +574,8 @@ public static class CommodityTariff
             PriceLevel = MatterFields.Optional(value, 2, "priceLevel") is { IsNull: false } field2 ? field2.GetInt16() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "priceType");
             writer.WriteUInt64((ulong)PriceType);
@@ -625,10 +598,8 @@ public static class CommodityTariff
     {
         public required uint TariffComponentId { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "tariffComponentId");
             writer.WriteUInt64(TariffComponentId);
@@ -659,10 +630,8 @@ public static class CommodityTariff
     {
         public required uint DayEntryId { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "dayEntryId");
             writer.WriteUInt64(DayEntryId);

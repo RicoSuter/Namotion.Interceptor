@@ -25,48 +25,48 @@ public static class BridgedDeviceBasicInformation
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>VendorName: string.</summary>
+        /// <summary>string.</summary>
         public const uint VendorName = 0x0001;
-        /// <summary>VendorId: vendor-id.</summary>
+        /// <summary>vendor-id.</summary>
         public const uint VendorId = 0x0002;
-        /// <summary>ProductName: string.</summary>
+        /// <summary>string.</summary>
         public const uint ProductName = 0x0003;
-        /// <summary>ProductId: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint ProductId = 0x0004;
-        /// <summary>NodeLabel: string, writable.</summary>
+        /// <summary>string, writable.</summary>
         public const uint NodeLabel = 0x0005;
-        /// <summary>HardwareVersion: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint HardwareVersion = 0x0007;
-        /// <summary>HardwareVersionString: string.</summary>
+        /// <summary>string.</summary>
         public const uint HardwareVersionString = 0x0008;
-        /// <summary>SoftwareVersion: uint32.</summary>
+        /// <summary>uint32.</summary>
         public const uint SoftwareVersion = 0x0009;
-        /// <summary>SoftwareVersionString: string.</summary>
+        /// <summary>string.</summary>
         public const uint SoftwareVersionString = 0x000A;
-        /// <summary>ManufacturingDate: string.</summary>
+        /// <summary>string.</summary>
         public const uint ManufacturingDate = 0x000B;
-        /// <summary>PartNumber: string.</summary>
+        /// <summary>string.</summary>
         public const uint PartNumber = 0x000C;
-        /// <summary>ProductUrl: string.</summary>
+        /// <summary>string.</summary>
         public const uint ProductUrl = 0x000D;
-        /// <summary>ProductLabel: string.</summary>
+        /// <summary>string.</summary>
         public const uint ProductLabel = 0x000E;
-        /// <summary>SerialNumber: string.</summary>
+        /// <summary>string.</summary>
         public const uint SerialNumber = 0x000F;
-        /// <summary>Reachable: bool.</summary>
+        /// <summary>bool.</summary>
         public const uint Reachable = 0x0011;
-        /// <summary>UniqueId: string.</summary>
+        /// <summary>string.</summary>
         public const uint UniqueId = 0x0012;
-        /// <summary>ProductAppearance: BasicInformation.ProductAppearanceStruct.</summary>
+        /// <summary>BasicInformation.ProductAppearanceStruct.</summary>
         public const uint ProductAppearance = 0x0014;
-        /// <summary>ConfigurationVersion: uint32.</summary>
+        /// <summary>uint32.</summary>
         public const uint ConfigurationVersion = 0x0018;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>KeepActive: payload KeepActiveRequest, status response.</summary>
+        /// <summary>Payload KeepActiveRequest, status response.</summary>
         public const uint KeepActive = 0x0080;
     }
 
@@ -79,15 +79,15 @@ public static class BridgedDeviceBasicInformation
     /// <summary>The event IDs.</summary>
     public static class Events
     {
-        /// <summary>StartUp: critical priority, payload BasicInformation.StartUpEvent.</summary>
+        /// <summary>Critical priority, payload BasicInformation.StartUpEvent.</summary>
         public const uint StartUp = 0x0000;
-        /// <summary>ShutDown: critical priority, no fields.</summary>
+        /// <summary>Critical priority, no fields.</summary>
         public const uint ShutDown = 0x0001;
-        /// <summary>Leave: info priority, no fields.</summary>
+        /// <summary>Info priority, no fields.</summary>
         public const uint Leave = 0x0002;
-        /// <summary>ReachableChanged: info priority, payload BasicInformation.ReachableChangedEvent.</summary>
+        /// <summary>Info priority, payload BasicInformation.ReachableChangedEvent.</summary>
         public const uint ReachableChanged = 0x0003;
-        /// <summary>ActiveChanged: info priority, payload ActiveChangedEvent.</summary>
+        /// <summary>Info priority, payload ActiveChangedEvent.</summary>
         public const uint ActiveChanged = 0x0080;
     }
 
@@ -98,10 +98,8 @@ public static class BridgedDeviceBasicInformation
 
         public required uint TimeoutMs { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "stayActiveDuration");
             writer.WriteUInt64(StayActiveDuration);

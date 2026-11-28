@@ -16,7 +16,7 @@ public class GeneratedTypeTests
         var value = Parse("""[{"0":22,"1":4},{"0":14,"1":2}]""");
 
         // Act
-        var deviceTypes = value.GetList(static item => Descriptor.DeviceTypeStruct.Read(item));
+        var deviceTypes = value.GetList(Descriptor.DeviceTypeStruct.Read);
 
         // Assert
         Assert.Equal([(22u, (ushort)4), (14u, (ushort)2)], deviceTypes.Select(deviceType => (deviceType.DeviceType, deviceType.Revision)));
@@ -137,6 +137,16 @@ public class GeneratedTypeTests
         Assert.Equal("""{"label":"Normal","mode":1,"modeTags":[{"value":16384},{"mfgCode":65521,"value":32768}]}""", json);
         Assert.Equal(("Normal", (byte)1), (read.Label, read.Mode));
         Assert.Equal([((ushort?)null, RvcCleanMode.ModeTag.DeepClean), ((ushort?)0xFFF1, (RvcCleanMode.ModeTag)0x8000)], read.ModeTags.Select(tag => (tag.MfgCode, tag.Value)));
+    }
+
+    [Fact]
+    public void WhenWritingRequestWithPrimitiveList_ThenItemsAreWrittenInOrder()
+    {
+        // Act
+        var json = Write(new Groups.GetGroupMembershipRequest { GroupList = [3, 1, 2] });
+
+        // Assert
+        Assert.Equal("""{"groupList":[3,1,2]}""", json);
     }
 
     [Fact]

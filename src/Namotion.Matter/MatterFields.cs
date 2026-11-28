@@ -1,6 +1,6 @@
 namespace Namotion.Matter;
 
-/// <summary>Reads struct fields for the generated types in <c>Namotion.Matter.Clusters</c>.</summary>
+/// <summary>Reads struct fields and writes lists for the generated types in <c>Namotion.Matter.Clusters</c>.</summary>
 internal static class MatterFields
 {
     /// <summary>Gets a mandatory field.</summary>
@@ -13,4 +13,17 @@ internal static class MatterFields
     /// <summary>Gets an optional or nullable field, or a null value when it is missing.</summary>
     public static MatterValue Optional(MatterValue value, uint tag, string name)
         => value.TryGetField(tag, name, out var field) ? field : default;
+
+    /// <summary>Writes a list of structs.</summary>
+    public static void WriteList<T>(IMatterValueWriter writer, IReadOnlyList<T> items)
+        where T : IMatterPayload
+    {
+        writer.WriteStartList();
+        for (var index = 0; index < items.Count; index++)
+        {
+            items[index].Write(writer);
+        }
+
+        writer.WriteEndList();
+    }
 }

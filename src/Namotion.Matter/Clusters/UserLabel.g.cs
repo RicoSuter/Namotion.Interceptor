@@ -17,7 +17,7 @@ public static class UserLabel
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>LabelList: list of Label.LabelStruct, writable.</summary>
+        /// <summary>List of Label.LabelStruct, writable.</summary>
         public const uint LabelList = 0x0000;
     }
 }

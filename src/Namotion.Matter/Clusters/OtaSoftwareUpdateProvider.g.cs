@@ -17,15 +17,15 @@ public static class OtaSoftwareUpdateProvider
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>QueryImage: payload QueryImageRequest, response QueryImageResponse.</summary>
+        /// <summary>Payload QueryImageRequest, response QueryImageResponse.</summary>
         public const uint QueryImage = 0x0000;
-        /// <summary>QueryImageResponse: payload QueryImageResponse.</summary>
+        /// <summary>Payload QueryImageResponse.</summary>
         public const uint QueryImageResponse = 0x0001;
-        /// <summary>ApplyUpdateRequest: payload ApplyUpdateRequest, response ApplyUpdateResponse.</summary>
+        /// <summary>Payload ApplyUpdateRequest, response ApplyUpdateResponse.</summary>
         public const uint ApplyUpdateRequest = 0x0002;
-        /// <summary>ApplyUpdateResponse: payload ApplyUpdateResponse.</summary>
+        /// <summary>Payload ApplyUpdateResponse.</summary>
         public const uint ApplyUpdateResponse = 0x0003;
-        /// <summary>NotifyUpdateApplied: payload NotifyUpdateAppliedRequest, status response.</summary>
+        /// <summary>Payload NotifyUpdateAppliedRequest, status response.</summary>
         public const uint NotifyUpdateApplied = 0x0004;
     }
 
@@ -81,10 +81,8 @@ public static class OtaSoftwareUpdateProvider
 
         public byte[]? MetadataForProvider { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "vendorId");
             writer.WriteUInt64(VendorId);
@@ -94,9 +92,9 @@ public static class OtaSoftwareUpdateProvider
             writer.WriteUInt64(SoftwareVersion);
             writer.WriteFieldName(3, "protocolsSupported");
             writer.WriteStartList();
-            foreach (var item in ProtocolsSupported)
+            for (var index = 0; index < ProtocolsSupported.Count; index++)
             {
-                writer.WriteUInt64((ulong)item);
+                writer.WriteUInt64((ulong)ProtocolsSupported[index]);
             }
             writer.WriteEndList();
             if (HardwareVersion is { } field4)
@@ -163,10 +161,8 @@ public static class OtaSoftwareUpdateProvider
 
         public required uint NewVersion { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "updateToken");
             writer.WriteBytes(UpdateToken);
@@ -198,10 +194,8 @@ public static class OtaSoftwareUpdateProvider
 
         public required uint SoftwareVersion { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "updateToken");
             writer.WriteBytes(UpdateToken);

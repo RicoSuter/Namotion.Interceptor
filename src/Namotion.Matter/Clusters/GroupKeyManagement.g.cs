@@ -27,32 +27,32 @@ public static class GroupKeyManagement
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>GroupKeyMap: list of GroupKeyMapStruct, writable.</summary>
+        /// <summary>List of GroupKeyMapStruct, writable.</summary>
         public const uint GroupKeyMap = 0x0000;
-        /// <summary>GroupTable: list of GroupInfoMapStruct.</summary>
+        /// <summary>List of GroupInfoMapStruct.</summary>
         public const uint GroupTable = 0x0001;
-        /// <summary>MaxGroupsPerFabric: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint MaxGroupsPerFabric = 0x0002;
-        /// <summary>MaxGroupKeysPerFabric: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint MaxGroupKeysPerFabric = 0x0003;
-        /// <summary>GroupcastAdoption: list of GroupcastAdoptionStruct, writable, provisional.</summary>
+        /// <summary>List of GroupcastAdoptionStruct, writable, provisional.</summary>
         public const uint GroupcastAdoption = 0x0004;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>KeySetWrite: payload KeySetWriteRequest, status response.</summary>
+        /// <summary>Payload KeySetWriteRequest, status response.</summary>
         public const uint KeySetWrite = 0x0000;
-        /// <summary>KeySetRead: payload KeySetReadRequest, response KeySetReadResponse.</summary>
+        /// <summary>Payload KeySetReadRequest, response KeySetReadResponse.</summary>
         public const uint KeySetRead = 0x0001;
-        /// <summary>KeySetReadResponse: payload KeySetReadResponse.</summary>
+        /// <summary>Payload KeySetReadResponse.</summary>
         public const uint KeySetReadResponse = 0x0002;
-        /// <summary>KeySetRemove: payload KeySetRemoveRequest, status response.</summary>
+        /// <summary>Payload KeySetRemoveRequest, status response.</summary>
         public const uint KeySetRemove = 0x0003;
-        /// <summary>KeySetReadAllIndices: no fields, response KeySetReadAllIndicesResponse.</summary>
+        /// <summary>No fields, response KeySetReadAllIndicesResponse.</summary>
         public const uint KeySetReadAllIndices = 0x0004;
-        /// <summary>KeySetReadAllIndicesResponse: payload KeySetReadAllIndicesResponse.</summary>
+        /// <summary>Payload KeySetReadAllIndicesResponse.</summary>
         public const uint KeySetReadAllIndicesResponse = 0x0005;
     }
 
@@ -86,18 +86,16 @@ public static class GroupKeyManagement
             FabricIndex = MatterFields.Optional(value, 254, "fabricIndex") is { IsNull: false } field254 ? field254.GetByte() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(1, "groupId");
             writer.WriteUInt64(GroupId);
             writer.WriteFieldName(2, "endpoints");
             writer.WriteStartList();
-            foreach (var item in Endpoints)
+            for (var index = 0; index < Endpoints.Count; index++)
             {
-                writer.WriteUInt64(item);
+                writer.WriteUInt64(Endpoints[index]);
             }
             writer.WriteEndList();
             if (GroupName is { } field3)
@@ -130,10 +128,8 @@ public static class GroupKeyManagement
             FabricIndex = MatterFields.Optional(value, 254, "fabricIndex") is { IsNull: false } field254 ? field254.GetByte() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(1, "groupId");
             writer.WriteUInt64(GroupId);
@@ -197,10 +193,8 @@ public static class GroupKeyManagement
             FabricIndex = MatterFields.Optional(value, 254, "fabricIndex") is { IsNull: false } field254 ? field254.GetByte() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "groupKeySetId");
             writer.WriteUInt64(GroupKeySetId);
@@ -287,10 +281,8 @@ public static class GroupKeyManagement
             FabricIndex = MatterFields.Optional(value, 254, "fabricIndex") is { IsNull: false } field254 ? field254.GetByte() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "groupcastAdopted");
             writer.WriteBoolean(GroupcastAdopted);
@@ -308,10 +300,8 @@ public static class GroupKeyManagement
     {
         public required GroupKeySetStruct GroupKeySet { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "groupKeySet");
             GroupKeySet.Write(writer);
@@ -324,10 +314,8 @@ public static class GroupKeyManagement
     {
         public required ushort GroupKeySetId { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "groupKeySetId");
             writer.WriteUInt64(GroupKeySetId);
@@ -352,10 +340,8 @@ public static class GroupKeyManagement
     {
         public required ushort GroupKeySetId { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "groupKeySetId");
             writer.WriteUInt64(GroupKeySetId);

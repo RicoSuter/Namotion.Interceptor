@@ -17,24 +17,24 @@ public static class ThreadNetworkDirectory
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>PreferredExtendedPanId: octstr, nullable, writable.</summary>
+        /// <summary>octstr, nullable, writable.</summary>
         public const uint PreferredExtendedPanId = 0x0000;
-        /// <summary>ThreadNetworks: list of ThreadNetworkStruct.</summary>
+        /// <summary>List of ThreadNetworkStruct.</summary>
         public const uint ThreadNetworks = 0x0001;
-        /// <summary>ThreadNetworkTableSize: uint8.</summary>
+        /// <summary>uint8.</summary>
         public const uint ThreadNetworkTableSize = 0x0002;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>AddNetwork: payload AddNetworkRequest, status response, requires a timed invoke.</summary>
+        /// <summary>Payload AddNetworkRequest, status response, requires a timed invoke.</summary>
         public const uint AddNetwork = 0x0000;
-        /// <summary>RemoveNetwork: payload RemoveNetworkRequest, status response, requires a timed invoke.</summary>
+        /// <summary>Payload RemoveNetworkRequest, status response, requires a timed invoke.</summary>
         public const uint RemoveNetwork = 0x0001;
-        /// <summary>GetOperationalDataset: payload GetOperationalDatasetRequest, response OperationalDatasetResponse.</summary>
+        /// <summary>Payload GetOperationalDatasetRequest, response OperationalDatasetResponse.</summary>
         public const uint GetOperationalDataset = 0x0002;
-        /// <summary>OperationalDatasetResponse: payload OperationalDatasetResponse.</summary>
+        /// <summary>Payload OperationalDatasetResponse.</summary>
         public const uint OperationalDatasetResponse = 0x0003;
     }
 
@@ -66,10 +66,8 @@ public static class ThreadNetworkDirectory
             ActiveTimestamp = MatterFields.Required(value, 3, "activeTimestamp").GetUInt64(),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "extendedPanId");
             writer.WriteBytes(ExtendedPanId);
@@ -88,10 +86,8 @@ public static class ThreadNetworkDirectory
     {
         public required byte[] OperationalDataset { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "operationalDataset");
             writer.WriteBytes(OperationalDataset);
@@ -104,10 +100,8 @@ public static class ThreadNetworkDirectory
     {
         public required byte[] ExtendedPanId { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "extendedPanId");
             writer.WriteBytes(ExtendedPanId);
@@ -120,10 +114,8 @@ public static class ThreadNetworkDirectory
     {
         public required byte[] ExtendedPanId { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "extendedPanId");
             writer.WriteBytes(ExtendedPanId);

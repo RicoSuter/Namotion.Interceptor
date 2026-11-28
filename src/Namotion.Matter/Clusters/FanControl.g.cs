@@ -35,36 +35,36 @@ public static class FanControl
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>FanMode: FanModeEnum, writable.</summary>
+        /// <summary>FanModeEnum, writable.</summary>
         public const uint FanMode = 0x0000;
-        /// <summary>FanModeSequence: FanModeSequenceEnum.</summary>
+        /// <summary>FanModeSequenceEnum.</summary>
         public const uint FanModeSequence = 0x0001;
-        /// <summary>PercentSetting: percent, nullable, writable.</summary>
+        /// <summary>percent, nullable, writable.</summary>
         public const uint PercentSetting = 0x0002;
-        /// <summary>PercentCurrent: percent.</summary>
+        /// <summary>percent.</summary>
         public const uint PercentCurrent = 0x0003;
-        /// <summary>SpeedMax: uint8.</summary>
+        /// <summary>uint8.</summary>
         public const uint SpeedMax = 0x0004;
-        /// <summary>SpeedSetting: uint8, nullable, writable.</summary>
+        /// <summary>uint8, nullable, writable.</summary>
         public const uint SpeedSetting = 0x0005;
-        /// <summary>SpeedCurrent: uint8.</summary>
+        /// <summary>uint8.</summary>
         public const uint SpeedCurrent = 0x0006;
-        /// <summary>RockSupport: RockBitmap.</summary>
+        /// <summary>RockBitmap.</summary>
         public const uint RockSupport = 0x0007;
-        /// <summary>RockSetting: RockBitmap, writable.</summary>
+        /// <summary>RockBitmap, writable.</summary>
         public const uint RockSetting = 0x0008;
-        /// <summary>WindSupport: WindBitmap.</summary>
+        /// <summary>WindBitmap.</summary>
         public const uint WindSupport = 0x0009;
-        /// <summary>WindSetting: WindBitmap, writable.</summary>
+        /// <summary>WindBitmap, writable.</summary>
         public const uint WindSetting = 0x000A;
-        /// <summary>AirflowDirection: AirflowDirectionEnum, writable.</summary>
+        /// <summary>AirflowDirectionEnum, writable.</summary>
         public const uint AirflowDirection = 0x000B;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>Step: payload StepRequest, status response.</summary>
+        /// <summary>Payload StepRequest, status response.</summary>
         public const uint Step = 0x0000;
     }
 
@@ -131,10 +131,8 @@ public static class FanControl
 
         public bool? LowestOff { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "direction");
             writer.WriteUInt64((ulong)Direction);

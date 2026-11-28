@@ -17,9 +17,9 @@ public static class WakeOnLan
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>MacAddress: string.</summary>
+        /// <summary>string.</summary>
         public const uint MacAddress = 0x0000;
-        /// <summary>LinkLocalAddress: ipv6adr.</summary>
+        /// <summary>ipv6adr.</summary>
         public const uint LinkLocalAddress = 0x0001;
     }
 }

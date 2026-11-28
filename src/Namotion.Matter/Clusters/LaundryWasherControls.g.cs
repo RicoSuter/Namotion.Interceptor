@@ -27,13 +27,13 @@ public static class LaundryWasherControls
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>SpinSpeeds: list of string.</summary>
+        /// <summary>List of string.</summary>
         public const uint SpinSpeeds = 0x0000;
-        /// <summary>SpinSpeedCurrent: uint8, nullable, writable.</summary>
+        /// <summary>uint8, nullable, writable.</summary>
         public const uint SpinSpeedCurrent = 0x0001;
-        /// <summary>NumberOfRinses: NumberOfRinsesEnum, writable.</summary>
+        /// <summary>NumberOfRinsesEnum, writable.</summary>
         public const uint NumberOfRinses = 0x0002;
-        /// <summary>SupportedRinses: list of NumberOfRinsesEnum.</summary>
+        /// <summary>List of NumberOfRinsesEnum.</summary>
         public const uint SupportedRinses = 0x0003;
     }
 

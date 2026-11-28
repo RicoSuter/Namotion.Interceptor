@@ -17,18 +17,18 @@ public static class Chime
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>InstalledChimeSounds: list of ChimeSoundStruct.</summary>
+        /// <summary>List of ChimeSoundStruct.</summary>
         public const uint InstalledChimeSounds = 0x0000;
-        /// <summary>SelectedChime: uint8, writable.</summary>
+        /// <summary>uint8, writable.</summary>
         public const uint SelectedChime = 0x0001;
-        /// <summary>Enabled: bool, writable.</summary>
+        /// <summary>bool, writable.</summary>
         public const uint Enabled = 0x0002;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>PlayChimeSound: payload PlayChimeSoundRequest, status response.</summary>
+        /// <summary>Payload PlayChimeSoundRequest, status response.</summary>
         public const uint PlayChimeSound = 0x0000;
     }
 
@@ -41,7 +41,7 @@ public static class Chime
     /// <summary>The event IDs.</summary>
     public static class Events
     {
-        /// <summary>ChimeStartedPlaying: info priority, payload ChimeStartedPlayingEvent.</summary>
+        /// <summary>Info priority, payload ChimeStartedPlayingEvent.</summary>
         public const uint ChimeStartedPlaying = 0x0000;
     }
 
@@ -58,10 +58,8 @@ public static class Chime
             Name = MatterFields.Required(value, 1, "name").GetString(),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "chimeId");
             writer.WriteUInt64(ChimeId);
@@ -76,10 +74,8 @@ public static class Chime
     {
         public byte? ChimeId { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             if (ChimeId is { } field0)
             {

@@ -25,26 +25,26 @@ public static class CommodityPrice
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>TariffUnit: Globals.TariffUnitEnum.</summary>
+        /// <summary>Globals.TariffUnitEnum.</summary>
         public const uint TariffUnit = 0x0000;
-        /// <summary>Currency: Globals.CurrencyStruct, nullable.</summary>
+        /// <summary>Globals.CurrencyStruct, nullable.</summary>
         public const uint Currency = 0x0001;
-        /// <summary>CurrentPrice: CommodityPriceStruct, nullable.</summary>
+        /// <summary>CommodityPriceStruct, nullable.</summary>
         public const uint CurrentPrice = 0x0002;
-        /// <summary>PriceForecast: list of CommodityPriceStruct.</summary>
+        /// <summary>List of CommodityPriceStruct.</summary>
         public const uint PriceForecast = 0x0003;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>GetDetailedPriceRequest: payload GetDetailedPriceRequest, response GetDetailedPriceResponse.</summary>
+        /// <summary>Payload GetDetailedPriceRequest, response GetDetailedPriceResponse.</summary>
         public const uint GetDetailedPriceRequest = 0x0000;
-        /// <summary>GetDetailedPriceResponse: payload GetDetailedPriceResponse.</summary>
+        /// <summary>Payload GetDetailedPriceResponse.</summary>
         public const uint GetDetailedPriceResponse = 0x0001;
-        /// <summary>GetDetailedForecastRequest: payload GetDetailedForecastRequest, response GetDetailedForecastResponse.</summary>
+        /// <summary>Payload GetDetailedForecastRequest, response GetDetailedForecastResponse.</summary>
         public const uint GetDetailedForecastRequest = 0x0002;
-        /// <summary>GetDetailedForecastResponse: payload GetDetailedForecastResponse.</summary>
+        /// <summary>Payload GetDetailedForecastResponse.</summary>
         public const uint GetDetailedForecastResponse = 0x0003;
     }
 
@@ -60,7 +60,7 @@ public static class CommodityPrice
     /// <summary>The event IDs.</summary>
     public static class Events
     {
-        /// <summary>PriceChange: info priority, payload PriceChangeEvent.</summary>
+        /// <summary>Info priority, payload PriceChangeEvent.</summary>
         public const uint PriceChange = 0x0000;
     }
 
@@ -83,10 +83,8 @@ public static class CommodityPrice
             TariffComponentId = MatterFields.Optional(value, 3, "tariffComponentId") is { IsNull: false } field3 ? field3.GetUInt32() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "price");
             writer.WriteInt64(Price);
@@ -135,13 +133,11 @@ public static class CommodityPrice
             Price = MatterFields.Optional(value, 2, "price") is { IsNull: false } field2 ? field2.GetInt64() : null,
             PriceLevel = MatterFields.Optional(value, 3, "priceLevel") is { IsNull: false } field3 ? field3.GetInt16() : null,
             Description = MatterFields.Optional(value, 4, "description") is { IsNull: false } field4 ? field4.GetString() : null,
-            Components = MatterFields.Optional(value, 5, "components") is { IsNull: false } field5 ? field5.GetList(static item => CommodityPriceComponentStruct.Read(item)) : null,
+            Components = MatterFields.Optional(value, 5, "components") is { IsNull: false } field5 ? field5.GetList(CommodityPriceComponentStruct.Read) : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "periodStart");
             writer.WriteEpochSeconds(PeriodStart);
@@ -172,12 +168,7 @@ public static class CommodityPrice
             if (Components is { } field5)
             {
                 writer.WriteFieldName(5, "components");
-                writer.WriteStartList();
-                foreach (var item in field5)
-                {
-                    item.Write(writer);
-                }
-                writer.WriteEndList();
+                MatterFields.WriteList(writer, field5);
             }
             writer.WriteEndStruct();
         }
@@ -188,10 +179,8 @@ public static class CommodityPrice
     {
         public required CommodityPriceDetailBitmap Details { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "details");
             writer.WriteUInt64((ulong)Details);
@@ -216,10 +205,8 @@ public static class CommodityPrice
     {
         public required CommodityPriceDetailBitmap Details { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "details");
             writer.WriteUInt64((ulong)Details);
@@ -235,7 +222,7 @@ public static class CommodityPrice
         /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
         public static GetDetailedForecastResponse Read(MatterValue value) => new()
         {
-            PriceForecast = MatterFields.Required(value, 0, "priceForecast").GetList(static item => CommodityPriceStruct.Read(item)),
+            PriceForecast = MatterFields.Required(value, 0, "priceForecast").GetList(CommodityPriceStruct.Read),
         };
     }
 

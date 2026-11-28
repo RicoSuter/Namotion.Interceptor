@@ -27,40 +27,40 @@ public static class SmokeCoAlarm
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>ExpressedState: ExpressedStateEnum.</summary>
+        /// <summary>ExpressedStateEnum.</summary>
         public const uint ExpressedState = 0x0000;
-        /// <summary>SmokeState: AlarmStateEnum.</summary>
+        /// <summary>AlarmStateEnum.</summary>
         public const uint SmokeState = 0x0001;
-        /// <summary>CoState: AlarmStateEnum.</summary>
+        /// <summary>AlarmStateEnum.</summary>
         public const uint CoState = 0x0002;
-        /// <summary>BatteryAlert: AlarmStateEnum.</summary>
+        /// <summary>AlarmStateEnum.</summary>
         public const uint BatteryAlert = 0x0003;
-        /// <summary>DeviceMuted: MuteStateEnum.</summary>
+        /// <summary>MuteStateEnum.</summary>
         public const uint DeviceMuted = 0x0004;
-        /// <summary>TestInProgress: bool.</summary>
+        /// <summary>bool.</summary>
         public const uint TestInProgress = 0x0005;
-        /// <summary>HardwareFaultAlert: bool.</summary>
+        /// <summary>bool.</summary>
         public const uint HardwareFaultAlert = 0x0006;
-        /// <summary>EndOfServiceAlert: EndOfServiceEnum.</summary>
+        /// <summary>EndOfServiceEnum.</summary>
         public const uint EndOfServiceAlert = 0x0007;
-        /// <summary>InterconnectSmokeAlarm: AlarmStateEnum.</summary>
+        /// <summary>AlarmStateEnum.</summary>
         public const uint InterconnectSmokeAlarm = 0x0008;
-        /// <summary>InterconnectCoAlarm: AlarmStateEnum.</summary>
+        /// <summary>AlarmStateEnum.</summary>
         public const uint InterconnectCoAlarm = 0x0009;
-        /// <summary>ContaminationState: ContaminationStateEnum.</summary>
+        /// <summary>ContaminationStateEnum.</summary>
         public const uint ContaminationState = 0x000A;
-        /// <summary>SmokeSensitivityLevel: SensitivityEnum, writable.</summary>
+        /// <summary>SensitivityEnum, writable.</summary>
         public const uint SmokeSensitivityLevel = 0x000B;
-        /// <summary>ExpiryDate: epoch-s.</summary>
+        /// <summary>epoch-s.</summary>
         public const uint ExpiryDate = 0x000C;
-        /// <summary>Unmounted: bool.</summary>
+        /// <summary>bool.</summary>
         public const uint Unmounted = 0x000D;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>SelfTestRequest: no fields, status response.</summary>
+        /// <summary>No fields, status response.</summary>
         public const uint SelfTestRequest = 0x0000;
     }
 
@@ -73,27 +73,27 @@ public static class SmokeCoAlarm
     /// <summary>The event IDs.</summary>
     public static class Events
     {
-        /// <summary>SmokeAlarm: critical priority, payload SmokeAlarmEvent.</summary>
+        /// <summary>Critical priority, payload SmokeAlarmEvent.</summary>
         public const uint SmokeAlarm = 0x0000;
-        /// <summary>CoAlarm: critical priority, payload CoAlarmEvent.</summary>
+        /// <summary>Critical priority, payload CoAlarmEvent.</summary>
         public const uint CoAlarm = 0x0001;
-        /// <summary>LowBattery: info priority, payload LowBatteryEvent.</summary>
+        /// <summary>Info priority, payload LowBatteryEvent.</summary>
         public const uint LowBattery = 0x0002;
-        /// <summary>HardwareFault: info priority, no fields.</summary>
+        /// <summary>Info priority, no fields.</summary>
         public const uint HardwareFault = 0x0003;
-        /// <summary>EndOfService: info priority, no fields.</summary>
+        /// <summary>Info priority, no fields.</summary>
         public const uint EndOfService = 0x0004;
-        /// <summary>SelfTestComplete: info priority, no fields.</summary>
+        /// <summary>Info priority, no fields.</summary>
         public const uint SelfTestComplete = 0x0005;
-        /// <summary>AlarmMuted: info priority, no fields.</summary>
+        /// <summary>Info priority, no fields.</summary>
         public const uint AlarmMuted = 0x0006;
-        /// <summary>MuteEnded: info priority, no fields.</summary>
+        /// <summary>Info priority, no fields.</summary>
         public const uint MuteEnded = 0x0007;
-        /// <summary>InterconnectSmokeAlarm: critical priority, payload InterconnectSmokeAlarmEvent.</summary>
+        /// <summary>Critical priority, payload InterconnectSmokeAlarmEvent.</summary>
         public const uint InterconnectSmokeAlarm = 0x0008;
-        /// <summary>InterconnectCoAlarm: critical priority, payload InterconnectCoAlarmEvent.</summary>
+        /// <summary>Critical priority, payload InterconnectCoAlarmEvent.</summary>
         public const uint InterconnectCoAlarm = 0x0009;
-        /// <summary>AllClear: info priority, no fields.</summary>
+        /// <summary>Info priority, no fields.</summary>
         public const uint AllClear = 0x000A;
     }
 

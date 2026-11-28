@@ -31,18 +31,18 @@ public static class Messages
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>Messages: list of MessageStruct.</summary>
+        /// <summary>List of MessageStruct.</summary>
         public const uint Messages = 0x0000;
-        /// <summary>ActiveMessageIds: list of octstr.</summary>
+        /// <summary>List of octstr.</summary>
         public const uint ActiveMessageIds = 0x0001;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>PresentMessagesRequest: payload PresentMessagesRequest, status response.</summary>
+        /// <summary>Payload PresentMessagesRequest, status response.</summary>
         public const uint PresentMessagesRequest = 0x0000;
-        /// <summary>CancelMessagesRequest: payload CancelMessagesRequest, status response.</summary>
+        /// <summary>Payload CancelMessagesRequest, status response.</summary>
         public const uint CancelMessagesRequest = 0x0001;
     }
 
@@ -56,11 +56,11 @@ public static class Messages
     /// <summary>The event IDs.</summary>
     public static class Events
     {
-        /// <summary>MessageQueued: info priority, payload MessageQueuedEvent.</summary>
+        /// <summary>Info priority, payload MessageQueuedEvent.</summary>
         public const uint MessageQueued = 0x0000;
-        /// <summary>MessagePresented: info priority, payload MessagePresentedEvent.</summary>
+        /// <summary>Info priority, payload MessagePresentedEvent.</summary>
         public const uint MessagePresented = 0x0001;
-        /// <summary>MessageComplete: info priority, payload MessageCompleteEvent.</summary>
+        /// <summary>Info priority, payload MessageCompleteEvent.</summary>
         public const uint MessageComplete = 0x0002;
     }
 
@@ -104,10 +104,8 @@ public static class Messages
             Label = MatterFields.Required(value, 1, "label").GetString(),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "messageResponseId");
             writer.WriteUInt64(MessageResponseId);
@@ -144,14 +142,12 @@ public static class Messages
             StartTime = MatterFields.Optional(value, 3, "startTime") is { IsNull: false } field3 ? field3.GetEpochSeconds() : null,
             Duration = MatterFields.Optional(value, 4, "duration") is { IsNull: false } field4 ? field4.GetUInt64() : null,
             MessageText = MatterFields.Required(value, 5, "messageText").GetString(),
-            Responses = MatterFields.Optional(value, 6, "responses") is { IsNull: false } field6 ? field6.GetList(static item => MessageResponseOptionStruct.Read(item)) : null,
+            Responses = MatterFields.Optional(value, 6, "responses") is { IsNull: false } field6 ? field6.GetList(MessageResponseOptionStruct.Read) : null,
             FabricIndex = MatterFields.Optional(value, 254, "fabricIndex") is { IsNull: false } field254 ? field254.GetByte() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "messageId");
             writer.WriteBytes(MessageId);
@@ -182,12 +178,7 @@ public static class Messages
             if (Responses is { } field6)
             {
                 writer.WriteFieldName(6, "responses");
-                writer.WriteStartList();
-                foreach (var item in field6)
-                {
-                    item.Write(writer);
-                }
-                writer.WriteEndList();
+                MatterFields.WriteList(writer, field6);
             }
             if (FabricIndex is { } field254)
             {
@@ -215,10 +206,8 @@ public static class Messages
 
         public IReadOnlyList<MessageResponseOptionStruct>? Responses { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "messageId");
             writer.WriteBytes(MessageId);
@@ -249,12 +238,7 @@ public static class Messages
             if (Responses is { } field6)
             {
                 writer.WriteFieldName(6, "responses");
-                writer.WriteStartList();
-                foreach (var item in field6)
-                {
-                    item.Write(writer);
-                }
-                writer.WriteEndList();
+                MatterFields.WriteList(writer, field6);
             }
             writer.WriteEndStruct();
         }
@@ -265,16 +249,14 @@ public static class Messages
     {
         public required IReadOnlyList<byte[]> MessageIds { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "messageIds");
             writer.WriteStartList();
-            foreach (var item in MessageIds)
+            for (var index = 0; index < MessageIds.Count; index++)
             {
-                writer.WriteBytes(item);
+                writer.WriteBytes(MessageIds[index]);
             }
             writer.WriteEndList();
             writer.WriteEndStruct();

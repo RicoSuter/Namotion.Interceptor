@@ -29,24 +29,24 @@ public static class WaterTankLevelMonitoring
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>Condition: percent.</summary>
+        /// <summary>percent.</summary>
         public const uint Condition = 0x0000;
-        /// <summary>DegradationDirection: ResourceMonitoring.DegradationDirectionEnum.</summary>
+        /// <summary>ResourceMonitoring.DegradationDirectionEnum.</summary>
         public const uint DegradationDirection = 0x0001;
-        /// <summary>ChangeIndication: ResourceMonitoring.ChangeIndicationEnum.</summary>
+        /// <summary>ResourceMonitoring.ChangeIndicationEnum.</summary>
         public const uint ChangeIndication = 0x0002;
-        /// <summary>InPlaceIndicator: bool.</summary>
+        /// <summary>bool.</summary>
         public const uint InPlaceIndicator = 0x0003;
-        /// <summary>LastChangedTime: epoch-s, nullable, writable.</summary>
+        /// <summary>epoch-s, nullable, writable.</summary>
         public const uint LastChangedTime = 0x0004;
-        /// <summary>ReplacementProductList: list of ResourceMonitoring.ReplacementProductStruct.</summary>
+        /// <summary>List of ResourceMonitoring.ReplacementProductStruct.</summary>
         public const uint ReplacementProductList = 0x0005;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>ResetCondition: no fields, status response.</summary>
+        /// <summary>No fields, status response.</summary>
         public const uint ResetCondition = 0x0000;
     }
 

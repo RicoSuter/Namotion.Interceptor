@@ -25,32 +25,32 @@ public static class ThreadBorderRouterManagement
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>BorderRouterName: string.</summary>
+        /// <summary>string.</summary>
         public const uint BorderRouterName = 0x0000;
-        /// <summary>BorderAgentId: octstr.</summary>
+        /// <summary>octstr.</summary>
         public const uint BorderAgentId = 0x0001;
-        /// <summary>ThreadVersion: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint ThreadVersion = 0x0002;
-        /// <summary>InterfaceEnabled: bool.</summary>
+        /// <summary>bool.</summary>
         public const uint InterfaceEnabled = 0x0003;
-        /// <summary>ActiveDatasetTimestamp: uint64, nullable.</summary>
+        /// <summary>uint64, nullable.</summary>
         public const uint ActiveDatasetTimestamp = 0x0004;
-        /// <summary>PendingDatasetTimestamp: uint64, nullable.</summary>
+        /// <summary>uint64, nullable.</summary>
         public const uint PendingDatasetTimestamp = 0x0005;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>GetActiveDatasetRequest: no fields, response DatasetResponse.</summary>
+        /// <summary>No fields, response DatasetResponse.</summary>
         public const uint GetActiveDatasetRequest = 0x0000;
-        /// <summary>GetPendingDatasetRequest: no fields, response DatasetResponse.</summary>
+        /// <summary>No fields, response DatasetResponse.</summary>
         public const uint GetPendingDatasetRequest = 0x0001;
-        /// <summary>DatasetResponse: payload DatasetResponse.</summary>
+        /// <summary>Payload DatasetResponse.</summary>
         public const uint DatasetResponse = 0x0002;
-        /// <summary>SetActiveDatasetRequest: payload SetActiveDatasetRequest, status response, requires a timed invoke.</summary>
+        /// <summary>Payload SetActiveDatasetRequest, status response, requires a timed invoke.</summary>
         public const uint SetActiveDatasetRequest = 0x0003;
-        /// <summary>SetPendingDatasetRequest: payload SetPendingDatasetRequest, status response, requires a timed invoke.</summary>
+        /// <summary>Payload SetPendingDatasetRequest, status response, requires a timed invoke.</summary>
         public const uint SetPendingDatasetRequest = 0x0004;
     }
 
@@ -83,10 +83,8 @@ public static class ThreadBorderRouterManagement
 
         public ulong? Breadcrumb { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "activeDataset");
             writer.WriteBytes(ActiveDataset);
@@ -104,10 +102,8 @@ public static class ThreadBorderRouterManagement
     {
         public required byte[] PendingDataset { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "pendingDataset");
             writer.WriteBytes(PendingDataset);

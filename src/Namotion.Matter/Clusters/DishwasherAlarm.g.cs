@@ -25,22 +25,22 @@ public static class DishwasherAlarm
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>Mask: AlarmBitmap.</summary>
+        /// <summary>AlarmBitmap.</summary>
         public const uint Mask = 0x0000;
-        /// <summary>Latch: AlarmBitmap.</summary>
+        /// <summary>AlarmBitmap.</summary>
         public const uint Latch = 0x0001;
-        /// <summary>State: AlarmBitmap.</summary>
+        /// <summary>AlarmBitmap.</summary>
         public const uint State = 0x0002;
-        /// <summary>Supported: AlarmBitmap.</summary>
+        /// <summary>AlarmBitmap.</summary>
         public const uint Supported = 0x0003;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>Reset: payload ResetRequest, status response.</summary>
+        /// <summary>Payload ResetRequest, status response.</summary>
         public const uint Reset = 0x0000;
-        /// <summary>ModifyEnabledAlarms: payload ModifyEnabledAlarmsRequest, status response.</summary>
+        /// <summary>Payload ModifyEnabledAlarmsRequest, status response.</summary>
         public const uint ModifyEnabledAlarms = 0x0001;
     }
 
@@ -54,7 +54,7 @@ public static class DishwasherAlarm
     /// <summary>The event IDs.</summary>
     public static class Events
     {
-        /// <summary>Notify: info priority, payload NotifyEvent.</summary>
+        /// <summary>Info priority, payload NotifyEvent.</summary>
         public const uint Notify = 0x0000;
     }
 
@@ -74,10 +74,8 @@ public static class DishwasherAlarm
     {
         public required AlarmBitmap Alarms { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "alarms");
             writer.WriteUInt64((ulong)Alarms);
@@ -90,10 +88,8 @@ public static class DishwasherAlarm
     {
         public required AlarmBitmap Mask { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "mask");
             writer.WriteUInt64((ulong)Mask);

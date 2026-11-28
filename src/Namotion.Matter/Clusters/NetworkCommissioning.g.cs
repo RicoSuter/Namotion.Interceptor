@@ -29,50 +29,50 @@ public static class NetworkCommissioning
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>MaxNetworks: uint8.</summary>
+        /// <summary>uint8.</summary>
         public const uint MaxNetworks = 0x0000;
-        /// <summary>Networks: list of NetworkInfoStruct.</summary>
+        /// <summary>List of NetworkInfoStruct.</summary>
         public const uint Networks = 0x0001;
-        /// <summary>ScanMaxTimeSeconds: uint8.</summary>
+        /// <summary>uint8.</summary>
         public const uint ScanMaxTimeSeconds = 0x0002;
-        /// <summary>ConnectMaxTimeSeconds: uint8.</summary>
+        /// <summary>uint8.</summary>
         public const uint ConnectMaxTimeSeconds = 0x0003;
-        /// <summary>InterfaceEnabled: bool, writable.</summary>
+        /// <summary>bool, writable.</summary>
         public const uint InterfaceEnabled = 0x0004;
-        /// <summary>LastNetworkingStatus: NetworkCommissioningStatusEnum, nullable.</summary>
+        /// <summary>NetworkCommissioningStatusEnum, nullable.</summary>
         public const uint LastNetworkingStatus = 0x0005;
-        /// <summary>LastNetworkId: octstr, nullable.</summary>
+        /// <summary>octstr, nullable.</summary>
         public const uint LastNetworkId = 0x0006;
-        /// <summary>LastConnectErrorValue: int32, nullable.</summary>
+        /// <summary>int32, nullable.</summary>
         public const uint LastConnectErrorValue = 0x0007;
-        /// <summary>SupportedWiFiBands: list of WiFiBandEnum.</summary>
+        /// <summary>List of WiFiBandEnum.</summary>
         public const uint SupportedWiFiBands = 0x0008;
-        /// <summary>SupportedThreadFeatures: ThreadCapabilitiesBitmap.</summary>
+        /// <summary>ThreadCapabilitiesBitmap.</summary>
         public const uint SupportedThreadFeatures = 0x0009;
-        /// <summary>ThreadVersion: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint ThreadVersion = 0x000A;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>ScanNetworks: payload ScanNetworksRequest, response ScanNetworksResponse.</summary>
+        /// <summary>Payload ScanNetworksRequest, response ScanNetworksResponse.</summary>
         public const uint ScanNetworks = 0x0000;
-        /// <summary>ScanNetworksResponse: payload ScanNetworksResponse.</summary>
+        /// <summary>Payload ScanNetworksResponse.</summary>
         public const uint ScanNetworksResponse = 0x0001;
-        /// <summary>AddOrUpdateWiFiNetwork: payload AddOrUpdateWiFiNetworkRequest, response NetworkConfigResponse.</summary>
+        /// <summary>Payload AddOrUpdateWiFiNetworkRequest, response NetworkConfigResponse.</summary>
         public const uint AddOrUpdateWiFiNetwork = 0x0002;
-        /// <summary>AddOrUpdateThreadNetwork: payload AddOrUpdateThreadNetworkRequest, response NetworkConfigResponse.</summary>
+        /// <summary>Payload AddOrUpdateThreadNetworkRequest, response NetworkConfigResponse.</summary>
         public const uint AddOrUpdateThreadNetwork = 0x0003;
-        /// <summary>RemoveNetwork: payload RemoveNetworkRequest, response NetworkConfigResponse.</summary>
+        /// <summary>Payload RemoveNetworkRequest, response NetworkConfigResponse.</summary>
         public const uint RemoveNetwork = 0x0004;
-        /// <summary>NetworkConfigResponse: payload NetworkConfigResponse.</summary>
+        /// <summary>Payload NetworkConfigResponse.</summary>
         public const uint NetworkConfigResponse = 0x0005;
-        /// <summary>ConnectNetwork: payload ConnectNetworkRequest, response ConnectNetworkResponse.</summary>
+        /// <summary>Payload ConnectNetworkRequest, response ConnectNetworkResponse.</summary>
         public const uint ConnectNetwork = 0x0006;
-        /// <summary>ConnectNetworkResponse: payload ConnectNetworkResponse.</summary>
+        /// <summary>Payload ConnectNetworkResponse.</summary>
         public const uint ConnectNetworkResponse = 0x0007;
-        /// <summary>ReorderNetwork: payload ReorderNetworkRequest, response NetworkConfigResponse.</summary>
+        /// <summary>Payload ReorderNetworkRequest, response NetworkConfigResponse.</summary>
         public const uint ReorderNetwork = 0x0008;
     }
 
@@ -120,10 +120,8 @@ public static class NetworkCommissioning
             Connected = MatterFields.Required(value, 1, "connected").GetBoolean(),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "networkId");
             writer.WriteBytes(NetworkId);
@@ -174,10 +172,8 @@ public static class NetworkCommissioning
             Lqi = MatterFields.Required(value, 7, "lqi").GetByte(),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "panId");
             writer.WriteUInt64(PanId);
@@ -234,10 +230,8 @@ public static class NetworkCommissioning
             Rssi = MatterFields.Optional(value, 5, "rssi") is { IsNull: false } field5 ? field5.GetSByte() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "security");
             writer.WriteUInt64((ulong)Security);
@@ -278,10 +272,8 @@ public static class NetworkCommissioning
 
         public ulong? Breadcrumb { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             if (Ssid is { } field0)
             {
@@ -313,8 +305,8 @@ public static class NetworkCommissioning
         {
             NetworkingStatus = (NetworkCommissioningStatusEnum)MatterFields.Required(value, 0, "networkingStatus").GetInt32(),
             DebugText = MatterFields.Optional(value, 1, "debugText") is { IsNull: false } field1 ? field1.GetString() : null,
-            WiFiScanResults = MatterFields.Optional(value, 2, "wiFiScanResults") is { IsNull: false } field2 ? field2.GetList(static item => WiFiInterfaceScanResultStruct.Read(item)) : null,
-            ThreadScanResults = MatterFields.Optional(value, 3, "threadScanResults") is { IsNull: false } field3 ? field3.GetList(static item => ThreadInterfaceScanResultStruct.Read(item)) : null,
+            WiFiScanResults = MatterFields.Optional(value, 2, "wiFiScanResults") is { IsNull: false } field2 ? field2.GetList(WiFiInterfaceScanResultStruct.Read) : null,
+            ThreadScanResults = MatterFields.Optional(value, 3, "threadScanResults") is { IsNull: false } field3 ? field3.GetList(ThreadInterfaceScanResultStruct.Read) : null,
         };
     }
 
@@ -327,10 +319,8 @@ public static class NetworkCommissioning
 
         public ulong? Breadcrumb { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "ssid");
             writer.WriteBytes(Ssid);
@@ -352,10 +342,8 @@ public static class NetworkCommissioning
 
         public ulong? Breadcrumb { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "operationalDataset");
             writer.WriteBytes(OperationalDataset);
@@ -375,10 +363,8 @@ public static class NetworkCommissioning
 
         public ulong? Breadcrumb { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "networkId");
             writer.WriteBytes(NetworkId);
@@ -416,10 +402,8 @@ public static class NetworkCommissioning
 
         public ulong? Breadcrumb { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "networkId");
             writer.WriteBytes(NetworkId);
@@ -459,10 +443,8 @@ public static class NetworkCommissioning
 
         public ulong? Breadcrumb { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "networkId");
             writer.WriteBytes(NetworkId);

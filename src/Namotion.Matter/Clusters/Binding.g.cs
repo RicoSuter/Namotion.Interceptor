@@ -17,7 +17,7 @@ public static class Binding
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>Binding: list of TargetStruct, writable.</summary>
+        /// <summary>List of TargetStruct, writable.</summary>
         public const uint Binding = 0x0000;
     }
 
@@ -43,10 +43,8 @@ public static class Binding
             FabricIndex = MatterFields.Optional(value, 254, "fabricIndex") is { IsNull: false } field254 ? field254.GetByte() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             if (Node is { } field1)
             {

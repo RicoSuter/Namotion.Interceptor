@@ -31,80 +31,80 @@ public static class PowerSource
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>Status: PowerSourceStatusEnum.</summary>
+        /// <summary>PowerSourceStatusEnum.</summary>
         public const uint Status = 0x0000;
-        /// <summary>Order: uint8.</summary>
+        /// <summary>uint8.</summary>
         public const uint Order = 0x0001;
-        /// <summary>Description: string.</summary>
+        /// <summary>string.</summary>
         public const uint Description = 0x0002;
-        /// <summary>WiredAssessedInputVoltage: uint32, nullable.</summary>
+        /// <summary>uint32, nullable.</summary>
         public const uint WiredAssessedInputVoltage = 0x0003;
-        /// <summary>WiredAssessedInputFrequency: uint16, nullable.</summary>
+        /// <summary>uint16, nullable.</summary>
         public const uint WiredAssessedInputFrequency = 0x0004;
-        /// <summary>WiredCurrentType: WiredCurrentTypeEnum.</summary>
+        /// <summary>WiredCurrentTypeEnum.</summary>
         public const uint WiredCurrentType = 0x0005;
-        /// <summary>WiredAssessedCurrent: uint32, nullable.</summary>
+        /// <summary>uint32, nullable.</summary>
         public const uint WiredAssessedCurrent = 0x0006;
-        /// <summary>WiredNominalVoltage: uint32.</summary>
+        /// <summary>uint32.</summary>
         public const uint WiredNominalVoltage = 0x0007;
-        /// <summary>WiredMaximumCurrent: uint32.</summary>
+        /// <summary>uint32.</summary>
         public const uint WiredMaximumCurrent = 0x0008;
-        /// <summary>WiredPresent: bool.</summary>
+        /// <summary>bool.</summary>
         public const uint WiredPresent = 0x0009;
-        /// <summary>ActiveWiredFaults: list of WiredFaultEnum.</summary>
+        /// <summary>List of WiredFaultEnum.</summary>
         public const uint ActiveWiredFaults = 0x000A;
-        /// <summary>BatVoltage: uint32, nullable.</summary>
+        /// <summary>uint32, nullable.</summary>
         public const uint BatVoltage = 0x000B;
-        /// <summary>BatPercentRemaining: uint8, nullable.</summary>
+        /// <summary>uint8, nullable.</summary>
         public const uint BatPercentRemaining = 0x000C;
-        /// <summary>BatTimeRemaining: uint32, nullable.</summary>
+        /// <summary>uint32, nullable.</summary>
         public const uint BatTimeRemaining = 0x000D;
-        /// <summary>BatChargeLevel: BatChargeLevelEnum.</summary>
+        /// <summary>BatChargeLevelEnum.</summary>
         public const uint BatChargeLevel = 0x000E;
-        /// <summary>BatReplacementNeeded: bool.</summary>
+        /// <summary>bool.</summary>
         public const uint BatReplacementNeeded = 0x000F;
-        /// <summary>BatReplaceability: BatReplaceabilityEnum.</summary>
+        /// <summary>BatReplaceabilityEnum.</summary>
         public const uint BatReplaceability = 0x0010;
-        /// <summary>BatPresent: bool.</summary>
+        /// <summary>bool.</summary>
         public const uint BatPresent = 0x0011;
-        /// <summary>ActiveBatFaults: list of BatFaultEnum.</summary>
+        /// <summary>List of BatFaultEnum.</summary>
         public const uint ActiveBatFaults = 0x0012;
-        /// <summary>BatReplacementDescription: string.</summary>
+        /// <summary>string.</summary>
         public const uint BatReplacementDescription = 0x0013;
-        /// <summary>BatCommonDesignation: BatCommonDesignationEnum.</summary>
+        /// <summary>BatCommonDesignationEnum.</summary>
         public const uint BatCommonDesignation = 0x0014;
-        /// <summary>BatAnsiDesignation: string.</summary>
+        /// <summary>string.</summary>
         public const uint BatAnsiDesignation = 0x0015;
-        /// <summary>BatIecDesignation: string.</summary>
+        /// <summary>string.</summary>
         public const uint BatIecDesignation = 0x0016;
-        /// <summary>BatApprovedChemistry: BatApprovedChemistryEnum.</summary>
+        /// <summary>BatApprovedChemistryEnum.</summary>
         public const uint BatApprovedChemistry = 0x0017;
-        /// <summary>BatCapacity: uint32.</summary>
+        /// <summary>uint32.</summary>
         public const uint BatCapacity = 0x0018;
-        /// <summary>BatQuantity: uint8.</summary>
+        /// <summary>uint8.</summary>
         public const uint BatQuantity = 0x0019;
-        /// <summary>BatChargeState: BatChargeStateEnum.</summary>
+        /// <summary>BatChargeStateEnum.</summary>
         public const uint BatChargeState = 0x001A;
-        /// <summary>BatTimeToFullCharge: uint32, nullable.</summary>
+        /// <summary>uint32, nullable.</summary>
         public const uint BatTimeToFullCharge = 0x001B;
-        /// <summary>BatFunctionalWhileCharging: bool.</summary>
+        /// <summary>bool.</summary>
         public const uint BatFunctionalWhileCharging = 0x001C;
-        /// <summary>BatChargingCurrent: uint32, nullable.</summary>
+        /// <summary>uint32, nullable.</summary>
         public const uint BatChargingCurrent = 0x001D;
-        /// <summary>ActiveBatChargeFaults: list of BatChargeFaultEnum.</summary>
+        /// <summary>List of BatChargeFaultEnum.</summary>
         public const uint ActiveBatChargeFaults = 0x001E;
-        /// <summary>EndpointList: list of endpoint-no.</summary>
+        /// <summary>List of endpoint-no.</summary>
         public const uint EndpointList = 0x001F;
     }
 
     /// <summary>The event IDs.</summary>
     public static class Events
     {
-        /// <summary>WiredFaultChange: info priority, payload WiredFaultChangeEvent.</summary>
+        /// <summary>Info priority, payload WiredFaultChangeEvent.</summary>
         public const uint WiredFaultChange = 0x0000;
-        /// <summary>BatFaultChange: info priority, payload BatFaultChangeEvent.</summary>
+        /// <summary>Info priority, payload BatFaultChangeEvent.</summary>
         public const uint BatFaultChange = 0x0001;
-        /// <summary>BatChargeFaultChange: info priority, payload BatChargeFaultChangeEvent.</summary>
+        /// <summary>Info priority, payload BatChargeFaultChangeEvent.</summary>
         public const uint BatChargeFaultChange = 0x0002;
     }
 

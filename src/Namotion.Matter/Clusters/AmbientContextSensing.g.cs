@@ -33,38 +33,38 @@ public static class AmbientContextSensing
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>HumanActivityDetected: bool, provisional.</summary>
+        /// <summary>bool, provisional.</summary>
         public const uint HumanActivityDetected = 0x0000;
-        /// <summary>ObjectIdentified: bool, provisional.</summary>
+        /// <summary>bool, provisional.</summary>
         public const uint ObjectIdentified = 0x0001;
-        /// <summary>AudioContextDetected: bool, provisional.</summary>
+        /// <summary>bool, provisional.</summary>
         public const uint AudioContextDetected = 0x0002;
-        /// <summary>AmbientContextType: list of AmbientContextTypeStruct, provisional.</summary>
+        /// <summary>List of AmbientContextTypeStruct, provisional.</summary>
         public const uint AmbientContextType = 0x0003;
-        /// <summary>AmbientContextTypeSupported: list of Globals.SemanticTagStruct, provisional.</summary>
+        /// <summary>List of Globals.SemanticTagStruct, provisional.</summary>
         public const uint AmbientContextTypeSupported = 0x0004;
-        /// <summary>ObjectCountThresholdReached: bool, provisional.</summary>
+        /// <summary>bool, provisional.</summary>
         public const uint ObjectCountThresholdReached = 0x0005;
-        /// <summary>ObjectCountConfig: ObjectCountConfigStruct, writable, provisional.</summary>
+        /// <summary>ObjectCountConfigStruct, writable, provisional.</summary>
         public const uint ObjectCountConfig = 0x0006;
-        /// <summary>ObjectCount: uint16, provisional.</summary>
+        /// <summary>uint16, provisional.</summary>
         public const uint ObjectCount = 0x0007;
-        /// <summary>SimultaneousDetectionLimit: uint8, provisional.</summary>
+        /// <summary>uint8, provisional.</summary>
         public const uint SimultaneousDetectionLimit = 0x0008;
-        /// <summary>HoldTime: uint16, writable, provisional.</summary>
+        /// <summary>uint16, writable, provisional.</summary>
         public const uint HoldTime = 0x0009;
-        /// <summary>HoldTimeLimits: HoldTimeLimitsStruct, provisional.</summary>
+        /// <summary>HoldTimeLimitsStruct, provisional.</summary>
         public const uint HoldTimeLimits = 0x000A;
-        /// <summary>PredictedActivity: list of PredictedActivityStruct, provisional.</summary>
+        /// <summary>List of PredictedActivityStruct, provisional.</summary>
         public const uint PredictedActivity = 0x000B;
     }
 
     /// <summary>The event IDs.</summary>
     public static class Events
     {
-        /// <summary>AmbientContextDetectStarted: info priority, payload AmbientContextDetectStartedEvent, provisional.</summary>
+        /// <summary>Info priority, payload AmbientContextDetectStartedEvent, provisional.</summary>
         public const uint AmbientContextDetectStarted = 0x0000;
-        /// <summary>AmbientContextDetectEnded: info priority, payload AmbientContextDetectEndedEvent, provisional.</summary>
+        /// <summary>Info priority, payload AmbientContextDetectEndedEvent, provisional.</summary>
         public const uint AmbientContextDetectEnded = 0x0001;
     }
 
@@ -75,23 +75,16 @@ public static class AmbientContextSensing
         /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
         public static AmbientContextTypeStruct Read(MatterValue value) => new()
         {
-            AmbientContextSensed = MatterFields.Optional(value, 0, "ambientContextSensed") is { IsNull: false } field0 ? field0.GetList(static item => Globals.SemanticTagStruct.Read(item)) : null,
+            AmbientContextSensed = MatterFields.Optional(value, 0, "ambientContextSensed") is { IsNull: false } field0 ? field0.GetList(Globals.SemanticTagStruct.Read) : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             if (AmbientContextSensed is { } field0)
             {
                 writer.WriteFieldName(0, "ambientContextSensed");
-                writer.WriteStartList();
-                foreach (var item in field0)
-                {
-                    item.Write(writer);
-                }
-                writer.WriteEndList();
+                MatterFields.WriteList(writer, field0);
             }
             writer.WriteEndStruct();
         }
@@ -113,10 +106,8 @@ public static class AmbientContextSensing
             HoldTimeDefault = MatterFields.Optional(value, 2, "holdTimeDefault") is { IsNull: false } field2 ? field2.GetUInt16() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             if (HoldTimeMin is { } field0)
             {
@@ -150,10 +141,8 @@ public static class AmbientContextSensing
             ObjectCountThreshold = MatterFields.Optional(value, 1, "objectCountThreshold") is { IsNull: false } field1 ? field1.GetUInt16() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             if (CountingObject is { } field0)
             {
@@ -188,16 +177,14 @@ public static class AmbientContextSensing
         {
             StartTimestamp = MatterFields.Optional(value, 0, "startTimestamp") is { IsNull: false } field0 ? field0.GetEpochSeconds() : null,
             EndTimestamp = MatterFields.Optional(value, 1, "endTimestamp") is { IsNull: false } field1 ? field1.GetEpochSeconds() : null,
-            AmbientContextType = MatterFields.Optional(value, 2, "ambientContextType") is { IsNull: false } field2 ? field2.GetList(static item => Globals.SemanticTagStruct.Read(item)) : null,
+            AmbientContextType = MatterFields.Optional(value, 2, "ambientContextType") is { IsNull: false } field2 ? field2.GetList(Globals.SemanticTagStruct.Read) : null,
             CrowdDetected = MatterFields.Optional(value, 3, "crowdDetected") is { IsNull: false } field3 ? field3.GetBoolean() : null,
             CrowdCount = MatterFields.Optional(value, 4, "crowdCount") is { IsNull: false } field4 ? field4.GetByte() : null,
             Confidence = MatterFields.Optional(value, 5, "confidence") is { IsNull: false } field5 ? field5.GetByte() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             if (StartTimestamp is { } field0)
             {
@@ -212,12 +199,7 @@ public static class AmbientContextSensing
             if (AmbientContextType is { } field2)
             {
                 writer.WriteFieldName(2, "ambientContextType");
-                writer.WriteStartList();
-                foreach (var item in field2)
-                {
-                    item.Write(writer);
-                }
-                writer.WriteEndList();
+                MatterFields.WriteList(writer, field2);
             }
             if (CrowdDetected is { } field3)
             {

@@ -27,15 +27,15 @@ public static class EnergyPreference
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>EnergyBalances: list of BalanceStruct.</summary>
+        /// <summary>List of BalanceStruct.</summary>
         public const uint EnergyBalances = 0x0000;
-        /// <summary>CurrentEnergyBalance: uint8, writable.</summary>
+        /// <summary>uint8, writable.</summary>
         public const uint CurrentEnergyBalance = 0x0001;
-        /// <summary>EnergyPriorities: list of EnergyPriorityEnum.</summary>
+        /// <summary>List of EnergyPriorityEnum.</summary>
         public const uint EnergyPriorities = 0x0002;
-        /// <summary>LowPowerModeSensitivities: list of BalanceStruct.</summary>
+        /// <summary>List of BalanceStruct.</summary>
         public const uint LowPowerModeSensitivities = 0x0003;
-        /// <summary>CurrentLowPowerModeSensitivity: uint8, writable.</summary>
+        /// <summary>uint8, writable.</summary>
         public const uint CurrentLowPowerModeSensitivity = 0x0004;
     }
 
@@ -52,10 +52,8 @@ public static class EnergyPreference
             Label = MatterFields.Optional(value, 1, "label") is { IsNull: false } field1 ? field1.GetString() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "step");
             writer.WriteUInt64(Step);

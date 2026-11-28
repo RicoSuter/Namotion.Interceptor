@@ -31,7 +31,7 @@ public static class AirQuality
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>AirQuality: AirQualityEnum.</summary>
+        /// <summary>AirQualityEnum.</summary>
         public const uint AirQuality = 0x0000;
     }
 

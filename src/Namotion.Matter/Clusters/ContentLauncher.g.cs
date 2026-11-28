@@ -33,20 +33,20 @@ public static class ContentLauncher
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>AcceptHeader: list of string.</summary>
+        /// <summary>List of string.</summary>
         public const uint AcceptHeader = 0x0000;
-        /// <summary>SupportedStreamingProtocols: SupportedProtocolsBitmap.</summary>
+        /// <summary>SupportedProtocolsBitmap.</summary>
         public const uint SupportedStreamingProtocols = 0x0001;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>LaunchContent: payload LaunchContentRequest, response LauncherResponse.</summary>
+        /// <summary>Payload LaunchContentRequest, response LauncherResponse.</summary>
         public const uint LaunchContent = 0x0000;
-        /// <summary>LaunchUrl: payload LaunchUrlRequest, response LauncherResponse.</summary>
+        /// <summary>Payload LaunchUrlRequest, response LauncherResponse.</summary>
         public const uint LaunchUrl = 0x0001;
-        /// <summary>LauncherResponse: payload LauncherResponse.</summary>
+        /// <summary>Payload LauncherResponse.</summary>
         public const uint LauncherResponse = 0x0002;
     }
 
@@ -71,10 +71,8 @@ public static class ContentLauncher
             Value = MatterFields.Required(value, 1, "value").GetString(),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "name");
             writer.WriteString(Name);
@@ -109,10 +107,8 @@ public static class ContentLauncher
             Watermark = MatterFields.Optional(value, 5, "watermark") is { IsNull: false } field5 ? StyleInformationStruct.Read(field5) : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "providerName");
             writer.WriteString(ProviderName);
@@ -152,21 +148,14 @@ public static class ContentLauncher
         /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
         public static ContentSearchStruct Read(MatterValue value) => new()
         {
-            ParameterList = MatterFields.Required(value, 0, "parameterList").GetList(static item => ParameterStruct.Read(item)),
+            ParameterList = MatterFields.Required(value, 0, "parameterList").GetList(ParameterStruct.Read),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "parameterList");
-            writer.WriteStartList();
-            foreach (var item in ParameterList)
-            {
-                item.Write(writer);
-            }
-            writer.WriteEndList();
+            MatterFields.WriteList(writer, ParameterList);
             writer.WriteEndStruct();
         }
     }
@@ -187,10 +176,8 @@ public static class ContentLauncher
             Metric = (MetricTypeEnum)MatterFields.Required(value, 2, "metric").GetInt32(),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "width");
             writer.WriteDouble(Width);
@@ -242,13 +229,11 @@ public static class ContentLauncher
         {
             Type = (ParameterEnum)MatterFields.Required(value, 0, "type").GetInt32(),
             Value = MatterFields.Required(value, 1, "value").GetString(),
-            ExternalIdList = MatterFields.Optional(value, 2, "externalIdList") is { IsNull: false } field2 ? field2.GetList(static item => AdditionalInfoStruct.Read(item)) : null,
+            ExternalIdList = MatterFields.Optional(value, 2, "externalIdList") is { IsNull: false } field2 ? field2.GetList(AdditionalInfoStruct.Read) : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "type");
             writer.WriteUInt64((ulong)Type);
@@ -257,12 +242,7 @@ public static class ContentLauncher
             if (ExternalIdList is { } field2)
             {
                 writer.WriteFieldName(2, "externalIdList");
-                writer.WriteStartList();
-                foreach (var item in field2)
-                {
-                    item.Write(writer);
-                }
-                writer.WriteEndList();
+                MatterFields.WriteList(writer, field2);
             }
             writer.WriteEndStruct();
         }
@@ -281,13 +261,11 @@ public static class ContentLauncher
         {
             PlaybackPosition = MatterFields.Optional(value, 0, "playbackPosition") is { IsNull: false } field0 ? field0.GetUInt64() : null,
             TextTrack = MatterFields.Optional(value, 1, "textTrack") is { IsNull: false } field1 ? TrackPreferenceStruct.Read(field1) : null,
-            AudioTracks = MatterFields.Optional(value, 2, "audioTracks") is { IsNull: false } field2 ? field2.GetList(static item => TrackPreferenceStruct.Read(item)) : null,
+            AudioTracks = MatterFields.Optional(value, 2, "audioTracks") is { IsNull: false } field2 ? field2.GetList(TrackPreferenceStruct.Read) : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             if (PlaybackPosition is { } field0)
             {
@@ -302,12 +280,7 @@ public static class ContentLauncher
             if (AudioTracks is { } field2)
             {
                 writer.WriteFieldName(2, "audioTracks");
-                writer.WriteStartList();
-                foreach (var item in field2)
-                {
-                    item.Write(writer);
-                }
-                writer.WriteEndList();
+                MatterFields.WriteList(writer, field2);
             }
             writer.WriteEndStruct();
         }
@@ -338,10 +311,8 @@ public static class ContentLauncher
             Size = MatterFields.Optional(value, 2, "size") is { IsNull: false } field2 ? DimensionStruct.Read(field2) : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             if (ImageUrl is { } field0)
             {
@@ -385,10 +356,8 @@ public static class ContentLauncher
             AudioOutputIndex = MatterFields.Optional(value, 2, "audioOutputIndex") is { IsNull: false } field2 ? field2.GetByte() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "languageCode");
             writer.WriteString(LanguageCode);
@@ -396,9 +365,9 @@ public static class ContentLauncher
             {
                 writer.WriteFieldName(1, "characteristics");
                 writer.WriteStartList();
-                foreach (var item in field1)
+                for (var index = 0; index < field1.Count; index++)
                 {
-                    writer.WriteUInt64((ulong)item);
+                    writer.WriteUInt64((ulong)field1[index]);
                 }
                 writer.WriteEndList();
             }
@@ -424,10 +393,8 @@ public static class ContentLauncher
 
         public bool? UseCurrentContext { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "search");
             Search.Write(writer);
@@ -463,10 +430,8 @@ public static class ContentLauncher
 
         public PlaybackPreferencesStruct? PlaybackPreferences { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "contentUrl");
             writer.WriteString(ContentUrl);

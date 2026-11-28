@@ -25,22 +25,22 @@ public static class AdministratorCommissioning
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>WindowStatus: CommissioningWindowStatusEnum.</summary>
+        /// <summary>CommissioningWindowStatusEnum.</summary>
         public const uint WindowStatus = 0x0000;
-        /// <summary>AdminFabricIndex: fabric-idx, nullable.</summary>
+        /// <summary>fabric-idx, nullable.</summary>
         public const uint AdminFabricIndex = 0x0001;
-        /// <summary>AdminVendorId: vendor-id, nullable.</summary>
+        /// <summary>vendor-id, nullable.</summary>
         public const uint AdminVendorId = 0x0002;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>OpenCommissioningWindow: payload OpenCommissioningWindowRequest, status response, requires a timed invoke.</summary>
+        /// <summary>Payload OpenCommissioningWindowRequest, status response, requires a timed invoke.</summary>
         public const uint OpenCommissioningWindow = 0x0000;
-        /// <summary>OpenBasicCommissioningWindow: payload OpenBasicCommissioningWindowRequest, status response, requires a timed invoke.</summary>
+        /// <summary>Payload OpenBasicCommissioningWindowRequest, status response, requires a timed invoke.</summary>
         public const uint OpenBasicCommissioningWindow = 0x0001;
-        /// <summary>RevokeCommissioning: no fields, status response, requires a timed invoke.</summary>
+        /// <summary>No fields, status response, requires a timed invoke.</summary>
         public const uint RevokeCommissioning = 0x0002;
     }
 
@@ -79,10 +79,8 @@ public static class AdministratorCommissioning
 
         public required byte[] Salt { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "commissioningTimeout");
             writer.WriteUInt64(CommissioningTimeout);
@@ -103,10 +101,8 @@ public static class AdministratorCommissioning
     {
         public required ushort CommissioningTimeout { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "commissioningTimeout");
             writer.WriteUInt64(CommissioningTimeout);

@@ -29,30 +29,30 @@ public static class AccessControl
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>Acl: list of AccessControlEntryStruct, writable.</summary>
+        /// <summary>List of AccessControlEntryStruct, writable.</summary>
         public const uint Acl = 0x0000;
-        /// <summary>Extension: list of AccessControlExtensionStruct, writable.</summary>
+        /// <summary>List of AccessControlExtensionStruct, writable.</summary>
         public const uint Extension = 0x0001;
-        /// <summary>SubjectsPerAccessControlEntry: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint SubjectsPerAccessControlEntry = 0x0002;
-        /// <summary>TargetsPerAccessControlEntry: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint TargetsPerAccessControlEntry = 0x0003;
-        /// <summary>AccessControlEntriesPerFabric: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint AccessControlEntriesPerFabric = 0x0004;
-        /// <summary>CommissioningArl: list of CommissioningAccessRestrictionEntryStruct.</summary>
+        /// <summary>List of CommissioningAccessRestrictionEntryStruct.</summary>
         public const uint CommissioningArl = 0x0005;
-        /// <summary>Arl: list of AccessRestrictionEntryStruct.</summary>
+        /// <summary>List of AccessRestrictionEntryStruct.</summary>
         public const uint Arl = 0x0006;
-        /// <summary>AuxiliaryAcl: list of AccessControlEntryStruct.</summary>
+        /// <summary>List of AccessControlEntryStruct.</summary>
         public const uint AuxiliaryAcl = 0x0007;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>ReviewFabricRestrictions: payload ReviewFabricRestrictionsRequest, response ReviewFabricRestrictionsResponse.</summary>
+        /// <summary>Payload ReviewFabricRestrictionsRequest, response ReviewFabricRestrictionsResponse.</summary>
         public const uint ReviewFabricRestrictions = 0x0000;
-        /// <summary>ReviewFabricRestrictionsResponse: payload ReviewFabricRestrictionsResponse.</summary>
+        /// <summary>Payload ReviewFabricRestrictionsResponse.</summary>
         public const uint ReviewFabricRestrictionsResponse = 0x0001;
     }
 
@@ -66,13 +66,13 @@ public static class AccessControl
     /// <summary>The event IDs.</summary>
     public static class Events
     {
-        /// <summary>AccessControlEntryChanged: info priority, payload AccessControlEntryChangedEvent.</summary>
+        /// <summary>Info priority, payload AccessControlEntryChangedEvent.</summary>
         public const uint AccessControlEntryChanged = 0x0000;
-        /// <summary>AccessControlExtensionChanged: info priority, payload AccessControlExtensionChangedEvent.</summary>
+        /// <summary>Info priority, payload AccessControlExtensionChangedEvent.</summary>
         public const uint AccessControlExtensionChanged = 0x0001;
-        /// <summary>FabricRestrictionReviewUpdate: info priority, payload FabricRestrictionReviewUpdateEvent.</summary>
+        /// <summary>Info priority, payload FabricRestrictionReviewUpdateEvent.</summary>
         public const uint FabricRestrictionReviewUpdate = 0x0002;
-        /// <summary>AuxiliaryAccessUpdated: info priority, payload AuxiliaryAccessUpdatedEvent.</summary>
+        /// <summary>Info priority, payload AuxiliaryAccessUpdatedEvent.</summary>
         public const uint AuxiliaryAccessUpdated = 0x0003;
     }
 
@@ -118,15 +118,13 @@ public static class AccessControl
             Privilege = (AccessControlEntryPrivilegeEnum)MatterFields.Required(value, 1, "privilege").GetInt32(),
             AuthMode = (AccessControlEntryAuthModeEnum)MatterFields.Required(value, 2, "authMode").GetInt32(),
             Subjects = MatterFields.Optional(value, 3, "subjects") is { IsNull: false } field3 ? field3.GetList(static item => item.GetUInt64()) : null,
-            Targets = MatterFields.Optional(value, 4, "targets") is { IsNull: false } field4 ? field4.GetList(static item => AccessControlTargetStruct.Read(item)) : null,
+            Targets = MatterFields.Optional(value, 4, "targets") is { IsNull: false } field4 ? field4.GetList(AccessControlTargetStruct.Read) : null,
             AuxiliaryType = MatterFields.Optional(value, 5, "auxiliaryType") is { IsNull: false } field5 ? (AccessControlAuxiliaryTypeEnum)field5.GetInt32() : null,
             FabricIndex = MatterFields.Optional(value, 254, "fabricIndex") is { IsNull: false } field254 ? field254.GetByte() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(1, "privilege");
             writer.WriteUInt64((ulong)Privilege);
@@ -136,9 +134,9 @@ public static class AccessControl
             if (Subjects is { } field3)
             {
                 writer.WriteStartList();
-                foreach (var item in field3)
+                for (var index = 0; index < field3.Count; index++)
                 {
-                    writer.WriteUInt64(item);
+                    writer.WriteUInt64(field3[index]);
                 }
                 writer.WriteEndList();
             }
@@ -149,12 +147,7 @@ public static class AccessControl
             writer.WriteFieldName(4, "targets");
             if (Targets is { } field4)
             {
-                writer.WriteStartList();
-                foreach (var item in field4)
-                {
-                    item.Write(writer);
-                }
-                writer.WriteEndList();
+                MatterFields.WriteList(writer, field4);
             }
             else
             {
@@ -187,10 +180,8 @@ public static class AccessControl
             FabricIndex = MatterFields.Optional(value, 254, "fabricIndex") is { IsNull: false } field254 ? field254.GetByte() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(1, "data");
             writer.WriteBytes(Data);
@@ -219,10 +210,8 @@ public static class AccessControl
             DeviceType = MatterFields.Optional(value, 2, "deviceType") is { IsNull: false } field2 ? field2.GetUInt32() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "cluster");
             if (Cluster is { } field0)
@@ -270,26 +259,19 @@ public static class AccessControl
         {
             Endpoint = MatterFields.Required(value, 0, "endpoint").GetUInt16(),
             Cluster = MatterFields.Required(value, 1, "cluster").GetUInt32(),
-            Restrictions = MatterFields.Required(value, 2, "restrictions").GetList(static item => AccessRestrictionStruct.Read(item)),
+            Restrictions = MatterFields.Required(value, 2, "restrictions").GetList(AccessRestrictionStruct.Read),
             FabricIndex = MatterFields.Optional(value, 254, "fabricIndex") is { IsNull: false } field254 ? field254.GetByte() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "endpoint");
             writer.WriteUInt64(Endpoint);
             writer.WriteFieldName(1, "cluster");
             writer.WriteUInt64(Cluster);
             writer.WriteFieldName(2, "restrictions");
-            writer.WriteStartList();
-            foreach (var item in Restrictions)
-            {
-                item.Write(writer);
-            }
-            writer.WriteEndList();
+            MatterFields.WriteList(writer, Restrictions);
             if (FabricIndex is { } field254)
             {
                 writer.WriteFieldName(254, "fabricIndex");
@@ -312,10 +294,8 @@ public static class AccessControl
             Id = MatterFields.Optional(value, 1, "id") is { IsNull: false } field1 ? field1.GetUInt32() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "type");
             writer.WriteUInt64((ulong)Type);
@@ -360,25 +340,18 @@ public static class AccessControl
         {
             Endpoint = MatterFields.Required(value, 0, "endpoint").GetUInt16(),
             Cluster = MatterFields.Required(value, 1, "cluster").GetUInt32(),
-            Restrictions = MatterFields.Required(value, 2, "restrictions").GetList(static item => AccessRestrictionStruct.Read(item)),
+            Restrictions = MatterFields.Required(value, 2, "restrictions").GetList(AccessRestrictionStruct.Read),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "endpoint");
             writer.WriteUInt64(Endpoint);
             writer.WriteFieldName(1, "cluster");
             writer.WriteUInt64(Cluster);
             writer.WriteFieldName(2, "restrictions");
-            writer.WriteStartList();
-            foreach (var item in Restrictions)
-            {
-                item.Write(writer);
-            }
-            writer.WriteEndList();
+            MatterFields.WriteList(writer, Restrictions);
             writer.WriteEndStruct();
         }
     }
@@ -388,18 +361,11 @@ public static class AccessControl
     {
         public required IReadOnlyList<CommissioningAccessRestrictionEntryStruct> Arl { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "arl");
-            writer.WriteStartList();
-            foreach (var item in Arl)
-            {
-                item.Write(writer);
-            }
-            writer.WriteEndList();
+            MatterFields.WriteList(writer, Arl);
             writer.WriteEndStruct();
         }
     }

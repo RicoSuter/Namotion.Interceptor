@@ -37,42 +37,42 @@ public static class DeviceEnergyManagement
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>EsaType: EsaTypeEnum.</summary>
+        /// <summary>EsaTypeEnum.</summary>
         public const uint EsaType = 0x0000;
-        /// <summary>EsaCanGenerate: bool.</summary>
+        /// <summary>bool.</summary>
         public const uint EsaCanGenerate = 0x0001;
-        /// <summary>EsaState: EsaStateEnum.</summary>
+        /// <summary>EsaStateEnum.</summary>
         public const uint EsaState = 0x0002;
-        /// <summary>AbsMinPower: power-mW.</summary>
+        /// <summary>power-mW.</summary>
         public const uint AbsMinPower = 0x0003;
-        /// <summary>AbsMaxPower: power-mW.</summary>
+        /// <summary>power-mW.</summary>
         public const uint AbsMaxPower = 0x0004;
-        /// <summary>PowerAdjustmentCapability: PowerAdjustCapabilityStruct, nullable.</summary>
+        /// <summary>PowerAdjustCapabilityStruct, nullable.</summary>
         public const uint PowerAdjustmentCapability = 0x0005;
-        /// <summary>Forecast: ForecastStruct, nullable.</summary>
+        /// <summary>ForecastStruct, nullable.</summary>
         public const uint Forecast = 0x0006;
-        /// <summary>OptOutState: OptOutStateEnum.</summary>
+        /// <summary>OptOutStateEnum.</summary>
         public const uint OptOutState = 0x0007;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>PowerAdjustRequest: payload PowerAdjustRequest, status response.</summary>
+        /// <summary>Payload PowerAdjustRequest, status response.</summary>
         public const uint PowerAdjustRequest = 0x0000;
-        /// <summary>CancelPowerAdjustRequest: no fields, status response.</summary>
+        /// <summary>No fields, status response.</summary>
         public const uint CancelPowerAdjustRequest = 0x0001;
-        /// <summary>StartTimeAdjustRequest: payload StartTimeAdjustRequest, status response.</summary>
+        /// <summary>Payload StartTimeAdjustRequest, status response.</summary>
         public const uint StartTimeAdjustRequest = 0x0002;
-        /// <summary>PauseRequest: payload PauseRequest, status response.</summary>
+        /// <summary>Payload PauseRequest, status response.</summary>
         public const uint PauseRequest = 0x0003;
-        /// <summary>ResumeRequest: no fields, status response.</summary>
+        /// <summary>No fields, status response.</summary>
         public const uint ResumeRequest = 0x0004;
-        /// <summary>ModifyForecastRequest: payload ModifyForecastRequest, status response.</summary>
+        /// <summary>Payload ModifyForecastRequest, status response.</summary>
         public const uint ModifyForecastRequest = 0x0005;
-        /// <summary>RequestConstraintBasedForecast: payload RequestConstraintBasedForecastRequest, status response.</summary>
+        /// <summary>Payload RequestConstraintBasedForecastRequest, status response.</summary>
         public const uint RequestConstraintBasedForecast = 0x0006;
-        /// <summary>CancelRequest: no fields, status response.</summary>
+        /// <summary>No fields, status response.</summary>
         public const uint CancelRequest = 0x0007;
     }
 
@@ -92,13 +92,13 @@ public static class DeviceEnergyManagement
     /// <summary>The event IDs.</summary>
     public static class Events
     {
-        /// <summary>PowerAdjustStart: info priority, no fields.</summary>
+        /// <summary>Info priority, no fields.</summary>
         public const uint PowerAdjustStart = 0x0000;
-        /// <summary>PowerAdjustEnd: info priority, payload PowerAdjustEndEvent.</summary>
+        /// <summary>Info priority, payload PowerAdjustEndEvent.</summary>
         public const uint PowerAdjustEnd = 0x0001;
-        /// <summary>Paused: info priority, no fields.</summary>
+        /// <summary>Info priority, no fields.</summary>
         public const uint Paused = 0x0002;
-        /// <summary>Resumed: info priority, payload ResumedEvent.</summary>
+        /// <summary>Info priority, payload ResumedEvent.</summary>
         public const uint Resumed = 0x0003;
     }
 
@@ -139,10 +139,8 @@ public static class DeviceEnergyManagement
             LoadControl = MatterFields.Optional(value, 4, "loadControl") is { IsNull: false } field4 ? field4.GetSByte() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "startTime");
             writer.WriteEpochSeconds(StartTime);
@@ -186,10 +184,8 @@ public static class DeviceEnergyManagement
             Currency = MatterFields.Optional(value, 3, "currency") is { IsNull: false } field3 ? field3.GetUInt16() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "costType");
             writer.WriteUInt64((ulong)CostType);
@@ -272,14 +268,12 @@ public static class DeviceEnergyManagement
             EarliestStartTime = MatterFields.Optional(value, 4, "earliestStartTime") is { IsNull: false } field4 ? field4.GetEpochSeconds() : null,
             LatestEndTime = MatterFields.Optional(value, 5, "latestEndTime") is { IsNull: false } field5 ? field5.GetEpochSeconds() : null,
             IsPausable = MatterFields.Required(value, 6, "isPausable").GetBoolean(),
-            Slots = MatterFields.Required(value, 7, "slots").GetList(static item => SlotStruct.Read(item)),
+            Slots = MatterFields.Required(value, 7, "slots").GetList(SlotStruct.Read),
             ForecastUpdateReason = (ForecastUpdateReasonEnum)MatterFields.Required(value, 8, "forecastUpdateReason").GetInt32(),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "forecastId");
             writer.WriteUInt64(ForecastId);
@@ -309,12 +303,7 @@ public static class DeviceEnergyManagement
             writer.WriteFieldName(6, "isPausable");
             writer.WriteBoolean(IsPausable);
             writer.WriteFieldName(7, "slots");
-            writer.WriteStartList();
-            foreach (var item in Slots)
-            {
-                item.Write(writer);
-            }
-            writer.WriteEndList();
+            MatterFields.WriteList(writer, Slots);
             writer.WriteFieldName(8, "forecastUpdateReason");
             writer.WriteUInt64((ulong)ForecastUpdateReason);
             writer.WriteEndStruct();
@@ -345,24 +334,17 @@ public static class DeviceEnergyManagement
         /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
         public static PowerAdjustCapabilityStruct Read(MatterValue value) => new()
         {
-            PowerAdjustCapability = MatterFields.Optional(value, 0, "powerAdjustCapability") is { IsNull: false } field0 ? field0.GetList(static item => PowerAdjustStruct.Read(item)) : null,
+            PowerAdjustCapability = MatterFields.Optional(value, 0, "powerAdjustCapability") is { IsNull: false } field0 ? field0.GetList(PowerAdjustStruct.Read) : null,
             Cause = (PowerAdjustReasonEnum)MatterFields.Required(value, 1, "cause").GetInt32(),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "powerAdjustCapability");
             if (PowerAdjustCapability is { } field0)
             {
-                writer.WriteStartList();
-                foreach (var item in field0)
-                {
-                    item.Write(writer);
-                }
-                writer.WriteEndList();
+                MatterFields.WriteList(writer, field0);
             }
             else
             {
@@ -400,10 +382,8 @@ public static class DeviceEnergyManagement
             MaxDuration = MatterFields.Required(value, 3, "maxDuration").GetUInt32(),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "minPower");
             writer.WriteInt64(MinPower);
@@ -433,10 +413,8 @@ public static class DeviceEnergyManagement
             Duration = MatterFields.Required(value, 2, "duration").GetUInt32(),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "slotIndex");
             writer.WriteUInt64(SlotIndex);
@@ -505,17 +483,15 @@ public static class DeviceEnergyManagement
             MinPower = MatterFields.Optional(value, 10, "minPower") is { IsNull: false } field10 ? field10.GetInt64() : null,
             MaxPower = MatterFields.Optional(value, 11, "maxPower") is { IsNull: false } field11 ? field11.GetInt64() : null,
             NominalEnergy = MatterFields.Optional(value, 12, "nominalEnergy") is { IsNull: false } field12 ? field12.GetInt64() : null,
-            Costs = MatterFields.Optional(value, 13, "costs") is { IsNull: false } field13 ? field13.GetList(static item => CostStruct.Read(item)) : null,
+            Costs = MatterFields.Optional(value, 13, "costs") is { IsNull: false } field13 ? field13.GetList(CostStruct.Read) : null,
             MinPowerAdjustment = MatterFields.Optional(value, 14, "minPowerAdjustment") is { IsNull: false } field14 ? field14.GetInt64() : null,
             MaxPowerAdjustment = MatterFields.Optional(value, 15, "maxPowerAdjustment") is { IsNull: false } field15 ? field15.GetInt64() : null,
             MinDurationAdjustment = MatterFields.Optional(value, 16, "minDurationAdjustment") is { IsNull: false } field16 ? field16.GetUInt32() : null,
             MaxDurationAdjustment = MatterFields.Optional(value, 17, "maxDurationAdjustment") is { IsNull: false } field17 ? field17.GetUInt32() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "minDuration");
             writer.WriteUInt64(MinDuration);
@@ -570,12 +546,7 @@ public static class DeviceEnergyManagement
             if (Costs is { } field13)
             {
                 writer.WriteFieldName(13, "costs");
-                writer.WriteStartList();
-                foreach (var item in field13)
-                {
-                    item.Write(writer);
-                }
-                writer.WriteEndList();
+                MatterFields.WriteList(writer, field13);
             }
             if (MinPowerAdjustment is { } field14)
             {
@@ -610,10 +581,8 @@ public static class DeviceEnergyManagement
 
         public required AdjustmentCauseEnum Cause { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "power");
             writer.WriteInt64(Power);
@@ -632,10 +601,8 @@ public static class DeviceEnergyManagement
 
         public required AdjustmentCauseEnum Cause { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "requestedStartTime");
             writer.WriteEpochSeconds(RequestedStartTime);
@@ -652,10 +619,8 @@ public static class DeviceEnergyManagement
 
         public required AdjustmentCauseEnum Cause { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "duration");
             writer.WriteUInt64(Duration);
@@ -674,20 +639,13 @@ public static class DeviceEnergyManagement
 
         public required AdjustmentCauseEnum Cause { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "forecastId");
             writer.WriteUInt64(ForecastId);
             writer.WriteFieldName(1, "slotAdjustments");
-            writer.WriteStartList();
-            foreach (var item in SlotAdjustments)
-            {
-                item.Write(writer);
-            }
-            writer.WriteEndList();
+            MatterFields.WriteList(writer, SlotAdjustments);
             writer.WriteFieldName(2, "cause");
             writer.WriteUInt64((ulong)Cause);
             writer.WriteEndStruct();
@@ -701,18 +659,11 @@ public static class DeviceEnergyManagement
 
         public required AdjustmentCauseEnum Cause { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "constraints");
-            writer.WriteStartList();
-            foreach (var item in Constraints)
-            {
-                item.Write(writer);
-            }
-            writer.WriteEndList();
+            MatterFields.WriteList(writer, Constraints);
             writer.WriteFieldName(1, "cause");
             writer.WriteUInt64((ulong)Cause);
             writer.WriteEndStruct();

@@ -39,38 +39,38 @@ public static class ClosureDimension
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>CurrentState: DimensionStateStruct, nullable.</summary>
+        /// <summary>DimensionStateStruct, nullable.</summary>
         public const uint CurrentState = 0x0000;
-        /// <summary>TargetState: DimensionStateStruct, nullable.</summary>
+        /// <summary>DimensionStateStruct, nullable.</summary>
         public const uint TargetState = 0x0001;
-        /// <summary>Resolution: percent100ths.</summary>
+        /// <summary>percent100ths.</summary>
         public const uint Resolution = 0x0002;
-        /// <summary>StepValue: percent100ths.</summary>
+        /// <summary>percent100ths.</summary>
         public const uint StepValue = 0x0003;
-        /// <summary>Unit: ClosureUnitEnum.</summary>
+        /// <summary>ClosureUnitEnum.</summary>
         public const uint Unit = 0x0004;
-        /// <summary>UnitRange: UnitRangeStruct, nullable.</summary>
+        /// <summary>UnitRangeStruct, nullable.</summary>
         public const uint UnitRange = 0x0005;
-        /// <summary>LimitRange: RangePercent100thsStruct.</summary>
+        /// <summary>RangePercent100thsStruct.</summary>
         public const uint LimitRange = 0x0006;
-        /// <summary>TranslationDirection: TranslationDirectionEnum.</summary>
+        /// <summary>TranslationDirectionEnum.</summary>
         public const uint TranslationDirection = 0x0007;
-        /// <summary>RotationAxis: RotationAxisEnum.</summary>
+        /// <summary>RotationAxisEnum.</summary>
         public const uint RotationAxis = 0x0008;
-        /// <summary>Overflow: OverflowEnum.</summary>
+        /// <summary>OverflowEnum.</summary>
         public const uint Overflow = 0x0009;
-        /// <summary>ModulationType: ModulationTypeEnum.</summary>
+        /// <summary>ModulationTypeEnum.</summary>
         public const uint ModulationType = 0x000A;
-        /// <summary>LatchControlModes: LatchControlModesBitmap.</summary>
+        /// <summary>LatchControlModesBitmap.</summary>
         public const uint LatchControlModes = 0x000B;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>SetTarget: payload SetTargetRequest, status response, requires a timed invoke.</summary>
+        /// <summary>Payload SetTargetRequest, status response, requires a timed invoke.</summary>
         public const uint SetTarget = 0x0000;
-        /// <summary>Step: payload StepRequest, status response, requires a timed invoke.</summary>
+        /// <summary>Payload StepRequest, status response, requires a timed invoke.</summary>
         public const uint Step = 0x0001;
     }
 
@@ -103,10 +103,8 @@ public static class ClosureDimension
             Speed = MatterFields.Optional(value, 2, "speed") is { IsNull: false } field2 ? (Globals.ThreeLevelAutoEnum)field2.GetInt32() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             if (Position is { } field0)
             {
@@ -171,10 +169,8 @@ public static class ClosureDimension
             Max = MatterFields.Required(value, 1, "max").GetUInt16(),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "min");
             writer.WriteUInt64(Min);
@@ -234,10 +230,8 @@ public static class ClosureDimension
             Max = MatterFields.Required(value, 1, "max").GetInt16(),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "min");
             writer.WriteInt64(Min);
@@ -256,10 +250,8 @@ public static class ClosureDimension
 
         public Globals.ThreeLevelAutoEnum? Speed { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             if (Position is { } field0)
             {
@@ -289,10 +281,8 @@ public static class ClosureDimension
 
         public Globals.ThreeLevelAutoEnum? Speed { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "direction");
             writer.WriteUInt64((ulong)Direction);

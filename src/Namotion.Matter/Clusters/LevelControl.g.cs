@@ -29,56 +29,56 @@ public static class LevelControl
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>CurrentLevel: uint8, nullable.</summary>
+        /// <summary>uint8, nullable.</summary>
         public const uint CurrentLevel = 0x0000;
-        /// <summary>RemainingTime: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint RemainingTime = 0x0001;
-        /// <summary>MinLevel: uint8.</summary>
+        /// <summary>uint8.</summary>
         public const uint MinLevel = 0x0002;
-        /// <summary>MaxLevel: uint8.</summary>
+        /// <summary>uint8.</summary>
         public const uint MaxLevel = 0x0003;
-        /// <summary>CurrentFrequency: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint CurrentFrequency = 0x0004;
-        /// <summary>MinFrequency: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint MinFrequency = 0x0005;
-        /// <summary>MaxFrequency: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint MaxFrequency = 0x0006;
-        /// <summary>Options: OptionsBitmap, writable.</summary>
+        /// <summary>OptionsBitmap, writable.</summary>
         public const uint Options = 0x000F;
-        /// <summary>OnOffTransitionTime: uint16, writable.</summary>
+        /// <summary>uint16, writable.</summary>
         public const uint OnOffTransitionTime = 0x0010;
-        /// <summary>OnLevel: uint8, nullable, writable.</summary>
+        /// <summary>uint8, nullable, writable.</summary>
         public const uint OnLevel = 0x0011;
-        /// <summary>OnTransitionTime: uint16, nullable, writable.</summary>
+        /// <summary>uint16, nullable, writable.</summary>
         public const uint OnTransitionTime = 0x0012;
-        /// <summary>OffTransitionTime: uint16, nullable, writable.</summary>
+        /// <summary>uint16, nullable, writable.</summary>
         public const uint OffTransitionTime = 0x0013;
-        /// <summary>DefaultMoveRate: uint8, nullable, writable.</summary>
+        /// <summary>uint8, nullable, writable.</summary>
         public const uint DefaultMoveRate = 0x0014;
-        /// <summary>StartUpCurrentLevel: uint8, nullable, writable.</summary>
+        /// <summary>uint8, nullable, writable.</summary>
         public const uint StartUpCurrentLevel = 0x4000;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>MoveToLevel: payload MoveToLevelRequest, status response.</summary>
+        /// <summary>Payload MoveToLevelRequest, status response.</summary>
         public const uint MoveToLevel = 0x0000;
-        /// <summary>Move: payload MoveRequest, status response.</summary>
+        /// <summary>Payload MoveRequest, status response.</summary>
         public const uint Move = 0x0001;
-        /// <summary>Step: payload StepRequest, status response.</summary>
+        /// <summary>Payload StepRequest, status response.</summary>
         public const uint Step = 0x0002;
-        /// <summary>Stop: payload StopRequest, status response.</summary>
+        /// <summary>Payload StopRequest, status response.</summary>
         public const uint Stop = 0x0003;
-        /// <summary>MoveToLevelWithOnOff: payload MoveToLevelRequest, status response.</summary>
+        /// <summary>Payload MoveToLevelRequest, status response.</summary>
         public const uint MoveToLevelWithOnOff = 0x0004;
-        /// <summary>MoveWithOnOff: payload MoveRequest, status response.</summary>
+        /// <summary>Payload MoveRequest, status response.</summary>
         public const uint MoveWithOnOff = 0x0005;
-        /// <summary>StepWithOnOff: payload StepRequest, status response.</summary>
+        /// <summary>Payload StepRequest, status response.</summary>
         public const uint StepWithOnOff = 0x0006;
-        /// <summary>StopWithOnOff: payload StopRequest, status response.</summary>
+        /// <summary>Payload StopRequest, status response.</summary>
         public const uint StopWithOnOff = 0x0007;
-        /// <summary>MoveToClosestFrequency: payload MoveToClosestFrequencyRequest, status response.</summary>
+        /// <summary>Payload MoveToClosestFrequencyRequest, status response.</summary>
         public const uint MoveToClosestFrequency = 0x0008;
     }
 
@@ -126,10 +126,8 @@ public static class LevelControl
 
         public required OptionsBitmap OptionsOverride { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "level");
             writer.WriteUInt64(Level);
@@ -161,10 +159,8 @@ public static class LevelControl
 
         public required OptionsBitmap OptionsOverride { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "moveMode");
             writer.WriteUInt64((ulong)MoveMode);
@@ -198,10 +194,8 @@ public static class LevelControl
 
         public required OptionsBitmap OptionsOverride { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "stepMode");
             writer.WriteUInt64((ulong)StepMode);
@@ -231,10 +225,8 @@ public static class LevelControl
 
         public required OptionsBitmap OptionsOverride { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "optionsMask");
             writer.WriteUInt64((ulong)OptionsMask);
@@ -249,10 +241,8 @@ public static class LevelControl
     {
         public required ushort Frequency { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "frequency");
             writer.WriteUInt64(Frequency);

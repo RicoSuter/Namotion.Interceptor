@@ -25,44 +25,44 @@ public static class ScenesManagement
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>SceneTableSize: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint SceneTableSize = 0x0001;
-        /// <summary>FabricSceneInfo: list of SceneInfoStruct.</summary>
+        /// <summary>List of SceneInfoStruct.</summary>
         public const uint FabricSceneInfo = 0x0002;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>AddScene: payload AddSceneRequest, response AddSceneResponse.</summary>
+        /// <summary>Payload AddSceneRequest, response AddSceneResponse.</summary>
         public const uint AddScene = 0x0000;
-        /// <summary>AddSceneResponse: payload AddSceneResponse.</summary>
+        /// <summary>Payload AddSceneResponse.</summary>
         public const uint AddSceneResponse = 0x0000;
-        /// <summary>ViewScene: payload ViewSceneRequest, response ViewSceneResponse.</summary>
+        /// <summary>Payload ViewSceneRequest, response ViewSceneResponse.</summary>
         public const uint ViewScene = 0x0001;
-        /// <summary>ViewSceneResponse: payload ViewSceneResponse.</summary>
+        /// <summary>Payload ViewSceneResponse.</summary>
         public const uint ViewSceneResponse = 0x0001;
-        /// <summary>RemoveScene: payload RemoveSceneRequest, response RemoveSceneResponse.</summary>
+        /// <summary>Payload RemoveSceneRequest, response RemoveSceneResponse.</summary>
         public const uint RemoveScene = 0x0002;
-        /// <summary>RemoveSceneResponse: payload RemoveSceneResponse.</summary>
+        /// <summary>Payload RemoveSceneResponse.</summary>
         public const uint RemoveSceneResponse = 0x0002;
-        /// <summary>RemoveAllScenes: payload RemoveAllScenesRequest, response RemoveAllScenesResponse.</summary>
+        /// <summary>Payload RemoveAllScenesRequest, response RemoveAllScenesResponse.</summary>
         public const uint RemoveAllScenes = 0x0003;
-        /// <summary>RemoveAllScenesResponse: payload RemoveAllScenesResponse.</summary>
+        /// <summary>Payload RemoveAllScenesResponse.</summary>
         public const uint RemoveAllScenesResponse = 0x0003;
-        /// <summary>StoreScene: payload StoreSceneRequest, response StoreSceneResponse.</summary>
+        /// <summary>Payload StoreSceneRequest, response StoreSceneResponse.</summary>
         public const uint StoreScene = 0x0004;
-        /// <summary>StoreSceneResponse: payload StoreSceneResponse.</summary>
+        /// <summary>Payload StoreSceneResponse.</summary>
         public const uint StoreSceneResponse = 0x0004;
-        /// <summary>RecallScene: payload RecallSceneRequest, status response.</summary>
+        /// <summary>Payload RecallSceneRequest, status response.</summary>
         public const uint RecallScene = 0x0005;
-        /// <summary>GetSceneMembership: payload GetSceneMembershipRequest, response GetSceneMembershipResponse.</summary>
+        /// <summary>Payload GetSceneMembershipRequest, response GetSceneMembershipResponse.</summary>
         public const uint GetSceneMembership = 0x0006;
-        /// <summary>GetSceneMembershipResponse: payload GetSceneMembershipResponse.</summary>
+        /// <summary>Payload GetSceneMembershipResponse.</summary>
         public const uint GetSceneMembershipResponse = 0x0006;
-        /// <summary>CopyScene: payload CopySceneRequest, response CopySceneResponse.</summary>
+        /// <summary>Payload CopySceneRequest, response CopySceneResponse.</summary>
         public const uint CopyScene = 0x0040;
-        /// <summary>CopySceneResponse: payload CopySceneResponse.</summary>
+        /// <summary>Payload CopySceneResponse.</summary>
         public const uint CopySceneResponse = 0x0040;
     }
 
@@ -120,10 +120,8 @@ public static class ScenesManagement
             ValueSigned64 = MatterFields.Optional(value, 8, "valueSigned64") is { IsNull: false } field8 ? field8.GetInt64() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "attributeId");
             writer.WriteUInt64(AttributeId);
@@ -187,23 +185,16 @@ public static class ScenesManagement
         public static ExtensionFieldSetStruct Read(MatterValue value) => new()
         {
             ClusterId = MatterFields.Required(value, 0, "clusterId").GetUInt32(),
-            AttributeValueList = MatterFields.Required(value, 1, "attributeValueList").GetList(static item => AttributeValuePairStruct.Read(item)),
+            AttributeValueList = MatterFields.Required(value, 1, "attributeValueList").GetList(AttributeValuePairStruct.Read),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "clusterId");
             writer.WriteUInt64(ClusterId);
             writer.WriteFieldName(1, "attributeValueList");
-            writer.WriteStartList();
-            foreach (var item in AttributeValueList)
-            {
-                item.Write(writer);
-            }
-            writer.WriteEndList();
+            MatterFields.WriteList(writer, AttributeValueList);
             writer.WriteEndStruct();
         }
     }
@@ -227,13 +218,11 @@ public static class ScenesManagement
             SceneId = MatterFields.Required(value, 1, "sceneId").GetByte(),
             SceneName = MatterFields.Optional(value, 2, "sceneName") is { IsNull: false } field2 ? field2.GetString() : null,
             SceneTransitionTime = MatterFields.Required(value, 3, "sceneTransitionTime").GetUInt32(),
-            ExtensionFields = MatterFields.Required(value, 4, "extensionFields").GetList(static item => ExtensionFieldSetStruct.Read(item)),
+            ExtensionFields = MatterFields.Required(value, 4, "extensionFields").GetList(ExtensionFieldSetStruct.Read),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "sceneGroupId");
             writer.WriteUInt64(SceneGroupId);
@@ -247,12 +236,7 @@ public static class ScenesManagement
             writer.WriteFieldName(3, "sceneTransitionTime");
             writer.WriteUInt64(SceneTransitionTime);
             writer.WriteFieldName(4, "extensionFields");
-            writer.WriteStartList();
-            foreach (var item in ExtensionFields)
-            {
-                item.Write(writer);
-            }
-            writer.WriteEndList();
+            MatterFields.WriteList(writer, ExtensionFields);
             writer.WriteEndStruct();
         }
     }
@@ -282,10 +266,8 @@ public static class ScenesManagement
             FabricIndex = MatterFields.Optional(value, 254, "fabricIndex") is { IsNull: false } field254 ? field254.GetByte() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "sceneCount");
             writer.WriteUInt64(SceneCount);
@@ -319,10 +301,8 @@ public static class ScenesManagement
 
         public required IReadOnlyList<ExtensionFieldSetStruct> ExtensionFieldSetStructs { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "groupId");
             writer.WriteUInt64(GroupId);
@@ -333,12 +313,7 @@ public static class ScenesManagement
             writer.WriteFieldName(3, "sceneName");
             writer.WriteString(SceneName);
             writer.WriteFieldName(4, "extensionFieldSetStructs");
-            writer.WriteStartList();
-            foreach (var item in ExtensionFieldSetStructs)
-            {
-                item.Write(writer);
-            }
-            writer.WriteEndList();
+            MatterFields.WriteList(writer, ExtensionFieldSetStructs);
             writer.WriteEndStruct();
         }
     }
@@ -368,10 +343,8 @@ public static class ScenesManagement
 
         public required byte SceneId { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "groupId");
             writer.WriteUInt64(GroupId);
@@ -404,7 +377,7 @@ public static class ScenesManagement
             SceneId = MatterFields.Required(value, 2, "sceneId").GetByte(),
             TransitionTime = MatterFields.Optional(value, 3, "transitionTime") is { IsNull: false } field3 ? field3.GetUInt32() : null,
             SceneName = MatterFields.Optional(value, 4, "sceneName") is { IsNull: false } field4 ? field4.GetString() : null,
-            ExtensionFieldSetStructs = MatterFields.Optional(value, 5, "extensionFieldSetStructs") is { IsNull: false } field5 ? field5.GetList(static item => ExtensionFieldSetStruct.Read(item)) : null,
+            ExtensionFieldSetStructs = MatterFields.Optional(value, 5, "extensionFieldSetStructs") is { IsNull: false } field5 ? field5.GetList(ExtensionFieldSetStruct.Read) : null,
         };
     }
 
@@ -415,10 +388,8 @@ public static class ScenesManagement
 
         public required byte SceneId { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "groupId");
             writer.WriteUInt64(GroupId);
@@ -451,10 +422,8 @@ public static class ScenesManagement
     {
         public required ushort GroupId { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "groupId");
             writer.WriteUInt64(GroupId);
@@ -484,10 +453,8 @@ public static class ScenesManagement
 
         public required byte SceneId { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "groupId");
             writer.WriteUInt64(GroupId);
@@ -524,10 +491,8 @@ public static class ScenesManagement
 
         public uint? TransitionTime { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "groupId");
             writer.WriteUInt64(GroupId);
@@ -547,10 +512,8 @@ public static class ScenesManagement
     {
         public required ushort GroupId { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "groupId");
             writer.WriteUInt64(GroupId);
@@ -592,10 +555,8 @@ public static class ScenesManagement
 
         public required byte SceneIdentifierTo { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "mode");
             writer.WriteUInt64((ulong)Mode);

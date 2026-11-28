@@ -21,10 +21,8 @@ public static class ModeBase
     {
         public required byte NewMode { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "newMode");
             writer.WriteUInt64(NewMode);

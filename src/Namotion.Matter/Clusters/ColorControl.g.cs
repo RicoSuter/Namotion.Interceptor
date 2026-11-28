@@ -33,152 +33,152 @@ public static class ColorControl
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>CurrentHue: uint8.</summary>
+        /// <summary>uint8.</summary>
         public const uint CurrentHue = 0x0000;
-        /// <summary>CurrentSaturation: uint8.</summary>
+        /// <summary>uint8.</summary>
         public const uint CurrentSaturation = 0x0001;
-        /// <summary>RemainingTime: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint RemainingTime = 0x0002;
-        /// <summary>CurrentX: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint CurrentX = 0x0003;
-        /// <summary>CurrentY: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint CurrentY = 0x0004;
-        /// <summary>DriftCompensation: DriftCompensationEnum.</summary>
+        /// <summary>DriftCompensationEnum.</summary>
         public const uint DriftCompensation = 0x0005;
-        /// <summary>CompensationText: string.</summary>
+        /// <summary>string.</summary>
         public const uint CompensationText = 0x0006;
-        /// <summary>ColorTemperatureMireds: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint ColorTemperatureMireds = 0x0007;
-        /// <summary>ColorMode: ColorModeEnum.</summary>
+        /// <summary>ColorModeEnum.</summary>
         public const uint ColorMode = 0x0008;
-        /// <summary>Options: OptionsBitmap, writable.</summary>
+        /// <summary>OptionsBitmap, writable.</summary>
         public const uint Options = 0x000F;
-        /// <summary>NumberOfPrimaries: uint8, nullable.</summary>
+        /// <summary>uint8, nullable.</summary>
         public const uint NumberOfPrimaries = 0x0010;
-        /// <summary>Primary1X: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint Primary1X = 0x0011;
-        /// <summary>Primary1Y: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint Primary1Y = 0x0012;
-        /// <summary>Primary1Intensity: uint8, nullable.</summary>
+        /// <summary>uint8, nullable.</summary>
         public const uint Primary1Intensity = 0x0013;
-        /// <summary>Primary2X: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint Primary2X = 0x0015;
-        /// <summary>Primary2Y: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint Primary2Y = 0x0016;
-        /// <summary>Primary2Intensity: uint8, nullable.</summary>
+        /// <summary>uint8, nullable.</summary>
         public const uint Primary2Intensity = 0x0017;
-        /// <summary>Primary3X: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint Primary3X = 0x0019;
-        /// <summary>Primary3Y: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint Primary3Y = 0x001A;
-        /// <summary>Primary3Intensity: uint8, nullable.</summary>
+        /// <summary>uint8, nullable.</summary>
         public const uint Primary3Intensity = 0x001B;
-        /// <summary>Primary4X: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint Primary4X = 0x0020;
-        /// <summary>Primary4Y: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint Primary4Y = 0x0021;
-        /// <summary>Primary4Intensity: uint8, nullable.</summary>
+        /// <summary>uint8, nullable.</summary>
         public const uint Primary4Intensity = 0x0022;
-        /// <summary>Primary5X: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint Primary5X = 0x0024;
-        /// <summary>Primary5Y: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint Primary5Y = 0x0025;
-        /// <summary>Primary5Intensity: uint8, nullable.</summary>
+        /// <summary>uint8, nullable.</summary>
         public const uint Primary5Intensity = 0x0026;
-        /// <summary>Primary6X: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint Primary6X = 0x0028;
-        /// <summary>Primary6Y: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint Primary6Y = 0x0029;
-        /// <summary>Primary6Intensity: uint8, nullable.</summary>
+        /// <summary>uint8, nullable.</summary>
         public const uint Primary6Intensity = 0x002A;
-        /// <summary>WhitePointX: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint WhitePointX = 0x0030;
-        /// <summary>WhitePointY: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint WhitePointY = 0x0031;
-        /// <summary>ColorPointRx: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint ColorPointRx = 0x0032;
-        /// <summary>ColorPointRy: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint ColorPointRy = 0x0033;
-        /// <summary>ColorPointRIntensity: uint8, nullable.</summary>
+        /// <summary>uint8, nullable.</summary>
         public const uint ColorPointRIntensity = 0x0034;
-        /// <summary>ColorPointGx: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint ColorPointGx = 0x0036;
-        /// <summary>ColorPointGy: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint ColorPointGy = 0x0037;
-        /// <summary>ColorPointGIntensity: uint8, nullable.</summary>
+        /// <summary>uint8, nullable.</summary>
         public const uint ColorPointGIntensity = 0x0038;
-        /// <summary>ColorPointBx: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint ColorPointBx = 0x003A;
-        /// <summary>ColorPointBy: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint ColorPointBy = 0x003B;
-        /// <summary>ColorPointBIntensity: uint8, nullable.</summary>
+        /// <summary>uint8, nullable.</summary>
         public const uint ColorPointBIntensity = 0x003C;
-        /// <summary>EnhancedCurrentHue: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint EnhancedCurrentHue = 0x4000;
-        /// <summary>EnhancedColorMode: EnhancedColorModeEnum.</summary>
+        /// <summary>EnhancedColorModeEnum.</summary>
         public const uint EnhancedColorMode = 0x4001;
-        /// <summary>ColorLoopActive: ColorLoopActiveEnum.</summary>
+        /// <summary>ColorLoopActiveEnum.</summary>
         public const uint ColorLoopActive = 0x4002;
-        /// <summary>ColorLoopDirection: ColorLoopDirectionEnum.</summary>
+        /// <summary>ColorLoopDirectionEnum.</summary>
         public const uint ColorLoopDirection = 0x4003;
-        /// <summary>ColorLoopTime: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint ColorLoopTime = 0x4004;
-        /// <summary>ColorLoopStartEnhancedHue: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint ColorLoopStartEnhancedHue = 0x4005;
-        /// <summary>ColorLoopStoredEnhancedHue: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint ColorLoopStoredEnhancedHue = 0x4006;
-        /// <summary>ColorCapabilities: ColorCapabilitiesBitmap.</summary>
+        /// <summary>ColorCapabilitiesBitmap.</summary>
         public const uint ColorCapabilities = 0x400A;
-        /// <summary>ColorTempPhysicalMinMireds: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint ColorTempPhysicalMinMireds = 0x400B;
-        /// <summary>ColorTempPhysicalMaxMireds: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint ColorTempPhysicalMaxMireds = 0x400C;
-        /// <summary>CoupleColorTempToLevelMinMireds: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint CoupleColorTempToLevelMinMireds = 0x400D;
-        /// <summary>StartUpColorTemperatureMireds: uint16, nullable, writable.</summary>
+        /// <summary>uint16, nullable, writable.</summary>
         public const uint StartUpColorTemperatureMireds = 0x4010;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>MoveToHue: payload MoveToHueRequest, status response.</summary>
+        /// <summary>Payload MoveToHueRequest, status response.</summary>
         public const uint MoveToHue = 0x0000;
-        /// <summary>MoveHue: payload MoveHueRequest, status response.</summary>
+        /// <summary>Payload MoveHueRequest, status response.</summary>
         public const uint MoveHue = 0x0001;
-        /// <summary>StepHue: payload StepHueRequest, status response.</summary>
+        /// <summary>Payload StepHueRequest, status response.</summary>
         public const uint StepHue = 0x0002;
-        /// <summary>MoveToSaturation: payload MoveToSaturationRequest, status response.</summary>
+        /// <summary>Payload MoveToSaturationRequest, status response.</summary>
         public const uint MoveToSaturation = 0x0003;
-        /// <summary>MoveSaturation: payload MoveSaturationRequest, status response.</summary>
+        /// <summary>Payload MoveSaturationRequest, status response.</summary>
         public const uint MoveSaturation = 0x0004;
-        /// <summary>StepSaturation: payload StepSaturationRequest, status response.</summary>
+        /// <summary>Payload StepSaturationRequest, status response.</summary>
         public const uint StepSaturation = 0x0005;
-        /// <summary>MoveToHueAndSaturation: payload MoveToHueAndSaturationRequest, status response.</summary>
+        /// <summary>Payload MoveToHueAndSaturationRequest, status response.</summary>
         public const uint MoveToHueAndSaturation = 0x0006;
-        /// <summary>MoveToColor: payload MoveToColorRequest, status response.</summary>
+        /// <summary>Payload MoveToColorRequest, status response.</summary>
         public const uint MoveToColor = 0x0007;
-        /// <summary>MoveColor: payload MoveColorRequest, status response.</summary>
+        /// <summary>Payload MoveColorRequest, status response.</summary>
         public const uint MoveColor = 0x0008;
-        /// <summary>StepColor: payload StepColorRequest, status response.</summary>
+        /// <summary>Payload StepColorRequest, status response.</summary>
         public const uint StepColor = 0x0009;
-        /// <summary>MoveToColorTemperature: payload MoveToColorTemperatureRequest, status response.</summary>
+        /// <summary>Payload MoveToColorTemperatureRequest, status response.</summary>
         public const uint MoveToColorTemperature = 0x000A;
-        /// <summary>EnhancedMoveToHue: payload EnhancedMoveToHueRequest, status response.</summary>
+        /// <summary>Payload EnhancedMoveToHueRequest, status response.</summary>
         public const uint EnhancedMoveToHue = 0x0040;
-        /// <summary>EnhancedMoveHue: payload EnhancedMoveHueRequest, status response.</summary>
+        /// <summary>Payload EnhancedMoveHueRequest, status response.</summary>
         public const uint EnhancedMoveHue = 0x0041;
-        /// <summary>EnhancedStepHue: payload EnhancedStepHueRequest, status response.</summary>
+        /// <summary>Payload EnhancedStepHueRequest, status response.</summary>
         public const uint EnhancedStepHue = 0x0042;
-        /// <summary>EnhancedMoveToHueAndSaturation: payload EnhancedMoveToHueAndSaturationRequest, status response.</summary>
+        /// <summary>Payload EnhancedMoveToHueAndSaturationRequest, status response.</summary>
         public const uint EnhancedMoveToHueAndSaturation = 0x0043;
-        /// <summary>ColorLoopSet: payload ColorLoopSetRequest, status response.</summary>
+        /// <summary>Payload ColorLoopSetRequest, status response.</summary>
         public const uint ColorLoopSet = 0x0044;
-        /// <summary>StopMoveStep: payload StopMoveStepRequest, status response.</summary>
+        /// <summary>Payload StopMoveStepRequest, status response.</summary>
         public const uint StopMoveStep = 0x0047;
-        /// <summary>MoveColorTemperature: payload MoveColorTemperatureRequest, status response.</summary>
+        /// <summary>Payload MoveColorTemperatureRequest, status response.</summary>
         public const uint MoveColorTemperature = 0x004B;
-        /// <summary>StepColorTemperature: payload StepColorTemperatureRequest, status response.</summary>
+        /// <summary>Payload StepColorTemperatureRequest, status response.</summary>
         public const uint StepColorTemperature = 0x004C;
     }
 
@@ -308,10 +308,8 @@ public static class ColorControl
 
         public required OptionsBitmap OptionsOverride { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "hue");
             writer.WriteUInt64(Hue);
@@ -338,10 +336,8 @@ public static class ColorControl
 
         public required OptionsBitmap OptionsOverride { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "moveMode");
             writer.WriteUInt64((ulong)MoveMode);
@@ -368,10 +364,8 @@ public static class ColorControl
 
         public required OptionsBitmap OptionsOverride { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "stepMode");
             writer.WriteUInt64((ulong)StepMode);
@@ -398,10 +392,8 @@ public static class ColorControl
 
         public required OptionsBitmap OptionsOverride { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "saturation");
             writer.WriteUInt64(Saturation);
@@ -426,10 +418,8 @@ public static class ColorControl
 
         public required OptionsBitmap OptionsOverride { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "moveMode");
             writer.WriteUInt64((ulong)MoveMode);
@@ -456,10 +446,8 @@ public static class ColorControl
 
         public required OptionsBitmap OptionsOverride { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "stepMode");
             writer.WriteUInt64((ulong)StepMode);
@@ -488,10 +476,8 @@ public static class ColorControl
 
         public required OptionsBitmap OptionsOverride { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "hue");
             writer.WriteUInt64(Hue);
@@ -520,10 +506,8 @@ public static class ColorControl
 
         public required OptionsBitmap OptionsOverride { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "colorX");
             writer.WriteUInt64(ColorX);
@@ -550,10 +534,8 @@ public static class ColorControl
 
         public required OptionsBitmap OptionsOverride { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "rateX");
             writer.WriteInt64(RateX);
@@ -580,10 +562,8 @@ public static class ColorControl
 
         public required OptionsBitmap OptionsOverride { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "stepX");
             writer.WriteInt64(StepX);
@@ -610,10 +590,8 @@ public static class ColorControl
 
         public required OptionsBitmap OptionsOverride { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "colorTemperatureMireds");
             writer.WriteUInt64(ColorTemperatureMireds);
@@ -640,10 +618,8 @@ public static class ColorControl
 
         public required OptionsBitmap OptionsOverride { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "enhancedHue");
             writer.WriteUInt64(EnhancedHue);
@@ -670,10 +646,8 @@ public static class ColorControl
 
         public required OptionsBitmap OptionsOverride { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "moveMode");
             writer.WriteUInt64((ulong)MoveMode);
@@ -700,10 +674,8 @@ public static class ColorControl
 
         public required OptionsBitmap OptionsOverride { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "stepMode");
             writer.WriteUInt64((ulong)StepMode);
@@ -732,10 +704,8 @@ public static class ColorControl
 
         public required OptionsBitmap OptionsOverride { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "enhancedHue");
             writer.WriteUInt64(EnhancedHue);
@@ -768,10 +738,8 @@ public static class ColorControl
 
         public required OptionsBitmap OptionsOverride { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "updateFlags");
             writer.WriteUInt64((ulong)UpdateFlags);
@@ -798,10 +766,8 @@ public static class ColorControl
 
         public required OptionsBitmap OptionsOverride { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "optionsMask");
             writer.WriteUInt64((ulong)OptionsMask);
@@ -826,10 +792,8 @@ public static class ColorControl
 
         public required OptionsBitmap OptionsOverride { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "moveMode");
             writer.WriteUInt64((ulong)MoveMode);
@@ -864,10 +828,8 @@ public static class ColorControl
 
         public required OptionsBitmap OptionsOverride { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "stepMode");
             writer.WriteUInt64((ulong)StepMode);

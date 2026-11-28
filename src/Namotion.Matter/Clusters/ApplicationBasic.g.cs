@@ -17,21 +17,21 @@ public static class ApplicationBasic
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>VendorName: string.</summary>
+        /// <summary>string.</summary>
         public const uint VendorName = 0x0000;
-        /// <summary>VendorId: vendor-id.</summary>
+        /// <summary>vendor-id.</summary>
         public const uint VendorId = 0x0001;
-        /// <summary>ApplicationName: string.</summary>
+        /// <summary>string.</summary>
         public const uint ApplicationName = 0x0002;
-        /// <summary>ProductId: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint ProductId = 0x0003;
-        /// <summary>Application: ApplicationStruct.</summary>
+        /// <summary>ApplicationStruct.</summary>
         public const uint Application = 0x0004;
-        /// <summary>Status: ApplicationStatusEnum.</summary>
+        /// <summary>ApplicationStatusEnum.</summary>
         public const uint Status = 0x0005;
-        /// <summary>ApplicationVersion: string.</summary>
+        /// <summary>string.</summary>
         public const uint ApplicationVersion = 0x0006;
-        /// <summary>AllowedVendorList: list of vendor-id.</summary>
+        /// <summary>List of vendor-id.</summary>
         public const uint AllowedVendorList = 0x0007;
     }
 
@@ -56,10 +56,8 @@ public static class ApplicationBasic
             ApplicationId = MatterFields.Required(value, 1, "applicationId").GetString(),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "catalogVendorId");
             writer.WriteUInt64(CatalogVendorId);

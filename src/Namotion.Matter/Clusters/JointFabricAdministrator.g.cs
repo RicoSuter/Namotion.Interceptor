@@ -17,30 +17,30 @@ public static class JointFabricAdministrator
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>AdministratorFabricIndex: fabric-idx, nullable.</summary>
+        /// <summary>fabric-idx, nullable.</summary>
         public const uint AdministratorFabricIndex = 0x0000;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>IcaccsrRequest: no fields, response IcaccsrResponse.</summary>
+        /// <summary>No fields, response IcaccsrResponse.</summary>
         public const uint IcaccsrRequest = 0x0000;
-        /// <summary>IcaccsrResponse: payload IcaccsrResponse.</summary>
+        /// <summary>Payload IcaccsrResponse.</summary>
         public const uint IcaccsrResponse = 0x0001;
-        /// <summary>AddIcac: payload AddIcacRequest, response IcacResponse.</summary>
+        /// <summary>Payload AddIcacRequest, response IcacResponse.</summary>
         public const uint AddIcac = 0x0002;
-        /// <summary>IcacResponse: payload IcacResponse.</summary>
+        /// <summary>Payload IcacResponse.</summary>
         public const uint IcacResponse = 0x0003;
-        /// <summary>OpenJointCommissioningWindow: payload OpenJointCommissioningWindowRequest, status response.</summary>
+        /// <summary>Payload OpenJointCommissioningWindowRequest, status response.</summary>
         public const uint OpenJointCommissioningWindow = 0x0004;
-        /// <summary>TransferAnchorRequest: no fields, response TransferAnchorResponse.</summary>
+        /// <summary>No fields, response TransferAnchorResponse.</summary>
         public const uint TransferAnchorRequest = 0x0005;
-        /// <summary>TransferAnchorResponse: payload TransferAnchorResponse.</summary>
+        /// <summary>Payload TransferAnchorResponse.</summary>
         public const uint TransferAnchorResponse = 0x0006;
-        /// <summary>TransferAnchorComplete: no fields, status response.</summary>
+        /// <summary>No fields, status response.</summary>
         public const uint TransferAnchorComplete = 0x0007;
-        /// <summary>AnnounceJointFabricAdministrator: payload AnnounceJointFabricAdministratorRequest, status response.</summary>
+        /// <summary>Payload AnnounceJointFabricAdministratorRequest, status response.</summary>
         public const uint AnnounceJointFabricAdministrator = 0x0008;
     }
 
@@ -102,10 +102,8 @@ public static class JointFabricAdministrator
     {
         public required byte[] IcacValue { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "icacValue");
             writer.WriteBytes(IcacValue);
@@ -138,10 +136,8 @@ public static class JointFabricAdministrator
 
         public required byte[] Salt { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "commissioningTimeout");
             writer.WriteUInt64(CommissioningTimeout);
@@ -174,10 +170,8 @@ public static class JointFabricAdministrator
     {
         public required ushort EndpointId { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "endpointId");
             writer.WriteUInt64(EndpointId);

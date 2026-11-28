@@ -17,9 +17,9 @@ public static class ContentAppObserver
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>ContentAppMessage: payload ContentAppMessageRequest, response ContentAppMessageResponse.</summary>
+        /// <summary>Payload ContentAppMessageRequest, response ContentAppMessageResponse.</summary>
         public const uint ContentAppMessage = 0x0000;
-        /// <summary>ContentAppMessageResponse: payload ContentAppMessageResponse.</summary>
+        /// <summary>Payload ContentAppMessageResponse.</summary>
         public const uint ContentAppMessageResponse = 0x0001;
     }
 
@@ -43,10 +43,8 @@ public static class ContentAppObserver
 
         public string? EncodingHint { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "data");
             writer.WriteString(Data);

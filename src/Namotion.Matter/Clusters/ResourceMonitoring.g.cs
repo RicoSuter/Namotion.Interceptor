@@ -43,10 +43,8 @@ public static class ResourceMonitoring
             ProductIdentifierValue = MatterFields.Required(value, 1, "productIdentifierValue").GetString(),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "productIdentifierType");
             writer.WriteUInt64((ulong)ProductIdentifierType);

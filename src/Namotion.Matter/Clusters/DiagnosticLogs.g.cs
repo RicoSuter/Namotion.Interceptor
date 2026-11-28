@@ -17,9 +17,9 @@ public static class DiagnosticLogs
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>RetrieveLogsRequest: payload RetrieveLogsRequest, response RetrieveLogsResponse.</summary>
+        /// <summary>Payload RetrieveLogsRequest, response RetrieveLogsResponse.</summary>
         public const uint RetrieveLogsRequest = 0x0000;
-        /// <summary>RetrieveLogsResponse: payload RetrieveLogsResponse.</summary>
+        /// <summary>Payload RetrieveLogsResponse.</summary>
         public const uint RetrieveLogsResponse = 0x0001;
     }
 
@@ -61,10 +61,8 @@ public static class DiagnosticLogs
 
         public string? TransferFileDesignator { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "intent");
             writer.WriteUInt64((ulong)Intent);

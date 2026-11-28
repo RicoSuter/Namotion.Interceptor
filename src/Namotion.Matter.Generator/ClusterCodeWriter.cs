@@ -157,7 +157,7 @@ public static class ClusterCodeWriter
         foreach (var attribute in cluster.Attributes)
         {
             var details = Describe(attribute.Type, cluster.Name) + (attribute.IsNullable ? ", nullable" : "") + (attribute.IsWritable ? ", writable" : "");
-            writer.Summary($"{attribute.SpecificationName}: {details}{GetConformanceSuffix(attribute.Conformance)}.");
+            writer.Summary(Describe(attribute.SpecificationName, attribute.Name, details + GetConformanceSuffix(attribute.Conformance), attribute.Type.Kind != TypeKind.Primitive));
             writer.Line($"public const uint {attribute.Name} = {Hex(attribute.Id)};");
         }
 
@@ -184,7 +184,7 @@ public static class ClusterCodeWriter
             }
 
             details += command.IsTimed ? ", requires a timed invoke" : "";
-            writer.Summary($"{command.SpecificationName}: {details}{GetConformanceSuffix(command.Conformance)}.");
+            writer.Summary(Describe(command.SpecificationName, command.Name, details + GetConformanceSuffix(command.Conformance), capitalize: true));
             writer.Line($"public const uint {command.Name} = {Hex(command.Id)};");
         }
 
@@ -215,7 +215,7 @@ public static class ClusterCodeWriter
         foreach (var @event in cluster.Events)
         {
             var details = @event.Payload is null ? "no fields" : $"payload {MatterTypes.GetTypeName(@event.Payload, cluster.Name)}";
-            writer.Summary($"{@event.SpecificationName}: {@event.Priority} priority, {details}{GetConformanceSuffix(@event.Conformance)}.");
+            writer.Summary(Describe(@event.SpecificationName, @event.Name, $"{@event.Priority} priority, {details}{GetConformanceSuffix(@event.Conformance)}", capitalize: true));
             writer.Line($"public const uint {@event.Name} = {Hex(@event.Id)};");
         }
 
@@ -324,10 +324,8 @@ public static class ClusterCodeWriter
 
     private static void WriteWrite(CodeWriter writer, string currentClass, StructDefinition structType)
     {
-        writer.Line("/// <inheritdoc />");
         writer.Line("public void Write(IMatterValueWriter writer)");
         writer.Open();
-        writer.Line("ArgumentNullException.ThrowIfNull(writer);");
         writer.Line("writer.WriteStartStruct();");
         foreach (var field in structType.Fields)
         {
@@ -379,6 +377,18 @@ public static class ClusterCodeWriter
         {
             writer.Line(statement);
         }
+    }
+
+    // The specification name leads the summary only when it differs from the C# name. A primitive type name such as
+    // uint8 keeps its spelling.
+    private static string Describe(string specificationName, string name, string details, bool capitalize)
+    {
+        if (specificationName != name)
+        {
+            return $"{specificationName}: {details}.";
+        }
+
+        return capitalize ? $"{char.ToUpperInvariant(details[0])}{details[1..]}." : $"{details}.";
     }
 
     private static string Describe(TypeReference type, string currentClass) => type.Kind switch

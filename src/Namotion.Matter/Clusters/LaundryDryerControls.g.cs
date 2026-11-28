@@ -17,9 +17,9 @@ public static class LaundryDryerControls
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>SupportedDrynessLevels: list of DrynessLevelEnum.</summary>
+        /// <summary>List of DrynessLevelEnum.</summary>
         public const uint SupportedDrynessLevels = 0x0000;
-        /// <summary>SelectedDrynessLevel: DrynessLevelEnum, nullable, writable.</summary>
+        /// <summary>DrynessLevelEnum, nullable, writable.</summary>
         public const uint SelectedDrynessLevel = 0x0001;
     }
 

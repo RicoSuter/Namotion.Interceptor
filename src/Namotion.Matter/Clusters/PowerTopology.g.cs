@@ -31,9 +31,9 @@ public static class PowerTopology
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>AvailableEndpoints: list of endpoint-no.</summary>
+        /// <summary>List of endpoint-no.</summary>
         public const uint AvailableEndpoints = 0x0000;
-        /// <summary>ActiveEndpoints: list of endpoint-no.</summary>
+        /// <summary>List of endpoint-no.</summary>
         public const uint ActiveEndpoints = 0x0001;
     }
 }

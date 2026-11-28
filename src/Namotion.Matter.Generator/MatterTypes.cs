@@ -124,7 +124,8 @@ public static class MatterTypes
         TypeKind.Enum => $"({GetTypeName(type, currentClass)}){value}.GetInt32()",
         TypeKind.Bitmap => $"({GetTypeName(type, currentClass)}){value}.GetUInt64()",
         TypeKind.Struct => $"{GetTypeName(type, currentClass)}.Read({value})",
-        _ => $"{value}.GetList(static item => {GetReadExpression(type.EntryType!, "item", currentClass)})"
+        _ when type.EntryType!.Kind == TypeKind.Struct => $"{value}.GetList({GetTypeName(type.EntryType, currentClass)}.Read)",
+        _ => $"{value}.GetList(static item => {GetReadExpression(type.EntryType, "item", currentClass)})"
     };
 
     /// <summary>Gets the statements that write the non-null value expression <paramref name="value"/> to <c>writer</c>.</summary>
@@ -143,8 +144,15 @@ public static class MatterTypes
                 return [$"{value}.Write(writer);"];
 
             default:
-                var entryStatements = GetWriteStatements(type.EntryType!, "item", currentClass).Select(statement => "    " + statement);
-                return ["writer.WriteStartList();", $"foreach (var item in {value})", "{", .. entryStatements, "}", "writer.WriteEndList();"];
+                var entryType = type.EntryType!;
+                if (entryType.Kind == TypeKind.Struct)
+                {
+                    return [$"MatterFields.WriteList(writer, {value});"];
+                }
+
+                // A list entry is never a list, so the loop variable cannot be shadowed.
+                var entryStatements = GetWriteStatements(entryType, $"{value}[index]", currentClass).Select(statement => "    " + statement);
+                return ["writer.WriteStartList();", $"for (var index = 0; index < {value}.Count; index++)", "{", .. entryStatements, "}", "writer.WriteEndList();"];
         }
     }
 }

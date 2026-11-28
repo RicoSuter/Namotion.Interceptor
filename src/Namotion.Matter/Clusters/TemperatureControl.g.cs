@@ -29,24 +29,24 @@ public static class TemperatureControl
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>TemperatureSetpoint: temperature.</summary>
+        /// <summary>temperature.</summary>
         public const uint TemperatureSetpoint = 0x0000;
-        /// <summary>MinTemperature: temperature.</summary>
+        /// <summary>temperature.</summary>
         public const uint MinTemperature = 0x0001;
-        /// <summary>MaxTemperature: temperature.</summary>
+        /// <summary>temperature.</summary>
         public const uint MaxTemperature = 0x0002;
-        /// <summary>Step: temperature.</summary>
+        /// <summary>temperature.</summary>
         public const uint Step = 0x0003;
-        /// <summary>SelectedTemperatureLevel: uint8.</summary>
+        /// <summary>uint8.</summary>
         public const uint SelectedTemperatureLevel = 0x0004;
-        /// <summary>SupportedTemperatureLevels: list of string.</summary>
+        /// <summary>List of string.</summary>
         public const uint SupportedTemperatureLevels = 0x0005;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>SetTemperature: payload SetTemperatureRequest, status response.</summary>
+        /// <summary>Payload SetTemperatureRequest, status response.</summary>
         public const uint SetTemperature = 0x0000;
     }
 
@@ -63,10 +63,8 @@ public static class TemperatureControl
 
         public byte? TargetTemperatureLevel { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             if (TargetTemperature is { } field0)
             {

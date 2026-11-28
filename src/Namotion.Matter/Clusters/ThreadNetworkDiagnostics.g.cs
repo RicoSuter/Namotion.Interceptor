@@ -31,142 +31,142 @@ public static class ThreadNetworkDiagnostics
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>Channel: uint16, nullable.</summary>
+        /// <summary>uint16, nullable.</summary>
         public const uint Channel = 0x0000;
-        /// <summary>RoutingRole: RoutingRoleEnum, nullable.</summary>
+        /// <summary>RoutingRoleEnum, nullable.</summary>
         public const uint RoutingRole = 0x0001;
-        /// <summary>NetworkName: string, nullable.</summary>
+        /// <summary>string, nullable.</summary>
         public const uint NetworkName = 0x0002;
-        /// <summary>PanId: uint16, nullable.</summary>
+        /// <summary>uint16, nullable.</summary>
         public const uint PanId = 0x0003;
-        /// <summary>ExtendedPanId: uint64, nullable.</summary>
+        /// <summary>uint64, nullable.</summary>
         public const uint ExtendedPanId = 0x0004;
-        /// <summary>MeshLocalPrefix: ipv6pre, nullable.</summary>
+        /// <summary>ipv6pre, nullable.</summary>
         public const uint MeshLocalPrefix = 0x0005;
-        /// <summary>OverrunCount: uint64.</summary>
+        /// <summary>uint64.</summary>
         public const uint OverrunCount = 0x0006;
-        /// <summary>NeighborTable: list of NeighborTableStruct.</summary>
+        /// <summary>List of NeighborTableStruct.</summary>
         public const uint NeighborTable = 0x0007;
-        /// <summary>RouteTable: list of RouteTableStruct.</summary>
+        /// <summary>List of RouteTableStruct.</summary>
         public const uint RouteTable = 0x0008;
-        /// <summary>PartitionId: uint32, nullable.</summary>
+        /// <summary>uint32, nullable.</summary>
         public const uint PartitionId = 0x0009;
-        /// <summary>Weighting: uint16, nullable.</summary>
+        /// <summary>uint16, nullable.</summary>
         public const uint Weighting = 0x000A;
-        /// <summary>DataVersion: uint16, nullable.</summary>
+        /// <summary>uint16, nullable.</summary>
         public const uint DataVersion = 0x000B;
-        /// <summary>StableDataVersion: uint16, nullable.</summary>
+        /// <summary>uint16, nullable.</summary>
         public const uint StableDataVersion = 0x000C;
-        /// <summary>LeaderRouterId: uint8, nullable.</summary>
+        /// <summary>uint8, nullable.</summary>
         public const uint LeaderRouterId = 0x000D;
-        /// <summary>DetachedRoleCount: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint DetachedRoleCount = 0x000E;
-        /// <summary>ChildRoleCount: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint ChildRoleCount = 0x000F;
-        /// <summary>RouterRoleCount: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint RouterRoleCount = 0x0010;
-        /// <summary>LeaderRoleCount: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint LeaderRoleCount = 0x0011;
-        /// <summary>AttachAttemptCount: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint AttachAttemptCount = 0x0012;
-        /// <summary>PartitionIdChangeCount: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint PartitionIdChangeCount = 0x0013;
-        /// <summary>BetterPartitionAttachAttemptCount: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint BetterPartitionAttachAttemptCount = 0x0014;
-        /// <summary>ParentChangeCount: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint ParentChangeCount = 0x0015;
-        /// <summary>TxTotalCount: uint32.</summary>
+        /// <summary>uint32.</summary>
         public const uint TxTotalCount = 0x0016;
-        /// <summary>TxUnicastCount: uint32.</summary>
+        /// <summary>uint32.</summary>
         public const uint TxUnicastCount = 0x0017;
-        /// <summary>TxBroadcastCount: uint32.</summary>
+        /// <summary>uint32.</summary>
         public const uint TxBroadcastCount = 0x0018;
-        /// <summary>TxAckRequestedCount: uint32.</summary>
+        /// <summary>uint32.</summary>
         public const uint TxAckRequestedCount = 0x0019;
-        /// <summary>TxAckedCount: uint32.</summary>
+        /// <summary>uint32.</summary>
         public const uint TxAckedCount = 0x001A;
-        /// <summary>TxNoAckRequestedCount: uint32.</summary>
+        /// <summary>uint32.</summary>
         public const uint TxNoAckRequestedCount = 0x001B;
-        /// <summary>TxDataCount: uint32.</summary>
+        /// <summary>uint32.</summary>
         public const uint TxDataCount = 0x001C;
-        /// <summary>TxDataPollCount: uint32.</summary>
+        /// <summary>uint32.</summary>
         public const uint TxDataPollCount = 0x001D;
-        /// <summary>TxBeaconCount: uint32.</summary>
+        /// <summary>uint32.</summary>
         public const uint TxBeaconCount = 0x001E;
-        /// <summary>TxBeaconRequestCount: uint32.</summary>
+        /// <summary>uint32.</summary>
         public const uint TxBeaconRequestCount = 0x001F;
-        /// <summary>TxOtherCount: uint32.</summary>
+        /// <summary>uint32.</summary>
         public const uint TxOtherCount = 0x0020;
-        /// <summary>TxRetryCount: uint32.</summary>
+        /// <summary>uint32.</summary>
         public const uint TxRetryCount = 0x0021;
-        /// <summary>TxDirectMaxRetryExpiryCount: uint32.</summary>
+        /// <summary>uint32.</summary>
         public const uint TxDirectMaxRetryExpiryCount = 0x0022;
-        /// <summary>TxIndirectMaxRetryExpiryCount: uint32.</summary>
+        /// <summary>uint32.</summary>
         public const uint TxIndirectMaxRetryExpiryCount = 0x0023;
-        /// <summary>TxErrCcaCount: uint32.</summary>
+        /// <summary>uint32.</summary>
         public const uint TxErrCcaCount = 0x0024;
-        /// <summary>TxErrAbortCount: uint32.</summary>
+        /// <summary>uint32.</summary>
         public const uint TxErrAbortCount = 0x0025;
-        /// <summary>TxErrBusyChannelCount: uint32.</summary>
+        /// <summary>uint32.</summary>
         public const uint TxErrBusyChannelCount = 0x0026;
-        /// <summary>RxTotalCount: uint32.</summary>
+        /// <summary>uint32.</summary>
         public const uint RxTotalCount = 0x0027;
-        /// <summary>RxUnicastCount: uint32.</summary>
+        /// <summary>uint32.</summary>
         public const uint RxUnicastCount = 0x0028;
-        /// <summary>RxBroadcastCount: uint32.</summary>
+        /// <summary>uint32.</summary>
         public const uint RxBroadcastCount = 0x0029;
-        /// <summary>RxDataCount: uint32.</summary>
+        /// <summary>uint32.</summary>
         public const uint RxDataCount = 0x002A;
-        /// <summary>RxDataPollCount: uint32.</summary>
+        /// <summary>uint32.</summary>
         public const uint RxDataPollCount = 0x002B;
-        /// <summary>RxBeaconCount: uint32.</summary>
+        /// <summary>uint32.</summary>
         public const uint RxBeaconCount = 0x002C;
-        /// <summary>RxBeaconRequestCount: uint32.</summary>
+        /// <summary>uint32.</summary>
         public const uint RxBeaconRequestCount = 0x002D;
-        /// <summary>RxOtherCount: uint32.</summary>
+        /// <summary>uint32.</summary>
         public const uint RxOtherCount = 0x002E;
-        /// <summary>RxAddressFilteredCount: uint32.</summary>
+        /// <summary>uint32.</summary>
         public const uint RxAddressFilteredCount = 0x002F;
-        /// <summary>RxDestAddrFilteredCount: uint32.</summary>
+        /// <summary>uint32.</summary>
         public const uint RxDestAddrFilteredCount = 0x0030;
-        /// <summary>RxDuplicatedCount: uint32.</summary>
+        /// <summary>uint32.</summary>
         public const uint RxDuplicatedCount = 0x0031;
-        /// <summary>RxErrNoFrameCount: uint32.</summary>
+        /// <summary>uint32.</summary>
         public const uint RxErrNoFrameCount = 0x0032;
-        /// <summary>RxErrUnknownNeighborCount: uint32.</summary>
+        /// <summary>uint32.</summary>
         public const uint RxErrUnknownNeighborCount = 0x0033;
-        /// <summary>RxErrInvalidSrcAddrCount: uint32.</summary>
+        /// <summary>uint32.</summary>
         public const uint RxErrInvalidSrcAddrCount = 0x0034;
-        /// <summary>RxErrSecCount: uint32.</summary>
+        /// <summary>uint32.</summary>
         public const uint RxErrSecCount = 0x0035;
-        /// <summary>RxErrFcsCount: uint32.</summary>
+        /// <summary>uint32.</summary>
         public const uint RxErrFcsCount = 0x0036;
-        /// <summary>RxErrOtherCount: uint32.</summary>
+        /// <summary>uint32.</summary>
         public const uint RxErrOtherCount = 0x0037;
-        /// <summary>ActiveTimestamp: uint64, nullable.</summary>
+        /// <summary>uint64, nullable.</summary>
         public const uint ActiveTimestamp = 0x0038;
-        /// <summary>PendingTimestamp: uint64, nullable.</summary>
+        /// <summary>uint64, nullable.</summary>
         public const uint PendingTimestamp = 0x0039;
-        /// <summary>Delay: uint32, nullable.</summary>
+        /// <summary>uint32, nullable.</summary>
         public const uint Delay = 0x003A;
-        /// <summary>SecurityPolicy: SecurityPolicy, nullable.</summary>
+        /// <summary>SecurityPolicy, nullable.</summary>
         public const uint SecurityPolicy = 0x003B;
-        /// <summary>ChannelPage0Mask: octstr, nullable.</summary>
+        /// <summary>octstr, nullable.</summary>
         public const uint ChannelPage0Mask = 0x003C;
-        /// <summary>OperationalDatasetComponents: OperationalDatasetComponents, nullable.</summary>
+        /// <summary>OperationalDatasetComponents, nullable.</summary>
         public const uint OperationalDatasetComponents = 0x003D;
-        /// <summary>ActiveNetworkFaultsList: list of NetworkFaultEnum.</summary>
+        /// <summary>List of NetworkFaultEnum.</summary>
         public const uint ActiveNetworkFaultsList = 0x003E;
-        /// <summary>ExtAddress: uint64, nullable, provisional.</summary>
+        /// <summary>uint64, nullable, provisional.</summary>
         public const uint ExtAddress = 0x003F;
-        /// <summary>Rloc16: uint16, nullable, provisional.</summary>
+        /// <summary>uint16, nullable, provisional.</summary>
         public const uint Rloc16 = 0x0040;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>ResetCounts: no fields, status response.</summary>
+        /// <summary>No fields, status response.</summary>
         public const uint ResetCounts = 0x0000;
     }
 
@@ -179,9 +179,9 @@ public static class ThreadNetworkDiagnostics
     /// <summary>The event IDs.</summary>
     public static class Events
     {
-        /// <summary>ConnectionStatus: info priority, payload ConnectionStatusEvent.</summary>
+        /// <summary>Info priority, payload ConnectionStatusEvent.</summary>
         public const uint ConnectionStatus = 0x0000;
-        /// <summary>NetworkFaultChange: info priority, payload NetworkFaultChangeEvent.</summary>
+        /// <summary>Info priority, payload NetworkFaultChangeEvent.</summary>
         public const uint NetworkFaultChange = 0x0001;
     }
 
@@ -240,10 +240,8 @@ public static class ThreadNetworkDiagnostics
             IsChild = MatterFields.Required(value, 13, "isChild").GetBoolean(),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "extAddress");
             writer.WriteUInt64(ExtAddress);
@@ -342,10 +340,8 @@ public static class ThreadNetworkDiagnostics
             ChannelMaskPresent = MatterFields.Required(value, 11, "channelMaskPresent").GetBoolean(),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "activeTimestampPresent");
             writer.WriteBoolean(ActiveTimestampPresent);
@@ -412,10 +408,8 @@ public static class ThreadNetworkDiagnostics
             LinkEstablished = MatterFields.Required(value, 9, "linkEstablished").GetBoolean(),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "extAddress");
             writer.WriteUInt64(ExtAddress);
@@ -465,10 +459,8 @@ public static class ThreadNetworkDiagnostics
             Flags = MatterFields.Required(value, 1, "flags").GetUInt16(),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "rotationTime");
             writer.WriteUInt64(RotationTime);

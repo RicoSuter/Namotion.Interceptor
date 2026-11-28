@@ -25,15 +25,15 @@ public static class MeterIdentification
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>MeterType: MeterTypeEnum, nullable.</summary>
+        /// <summary>MeterTypeEnum, nullable.</summary>
         public const uint MeterType = 0x0000;
-        /// <summary>PointOfDelivery: string, nullable.</summary>
+        /// <summary>string, nullable.</summary>
         public const uint PointOfDelivery = 0x0001;
-        /// <summary>MeterSerialNumber: string, nullable.</summary>
+        /// <summary>string, nullable.</summary>
         public const uint MeterSerialNumber = 0x0002;
-        /// <summary>ProtocolVersion: string, nullable.</summary>
+        /// <summary>string, nullable.</summary>
         public const uint ProtocolVersion = 0x0003;
-        /// <summary>PowerThreshold: Globals.PowerThresholdStruct, nullable.</summary>
+        /// <summary>Globals.PowerThresholdStruct, nullable.</summary>
         public const uint PowerThreshold = 0x0004;
     }
 

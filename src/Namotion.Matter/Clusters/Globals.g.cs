@@ -11,15 +11,15 @@ public static class Globals
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>GeneratedCommandList: list of command-id.</summary>
+        /// <summary>List of command-id.</summary>
         public const uint GeneratedCommandList = 0xFFF8;
-        /// <summary>AcceptedCommandList: list of command-id.</summary>
+        /// <summary>List of command-id.</summary>
         public const uint AcceptedCommandList = 0xFFF9;
-        /// <summary>AttributeList: list of attrib-id.</summary>
+        /// <summary>List of attrib-id.</summary>
         public const uint AttributeList = 0xFFFB;
-        /// <summary>FeatureMap: map32.</summary>
+        /// <summary>map32.</summary>
         public const uint FeatureMap = 0xFFFC;
-        /// <summary>ClusterRevision: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint ClusterRevision = 0xFFFD;
     }
 
@@ -54,10 +54,8 @@ public static class Globals
             FixedTypical = MatterFields.Optional(value, 7, "fixedTypical") is { IsNull: false } field7 ? field7.GetUInt64() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "rangeMin");
             writer.WriteInt64(RangeMin);
@@ -116,13 +114,11 @@ public static class Globals
             Measured = MatterFields.Required(value, 1, "measured").GetBoolean(),
             MinMeasuredValue = MatterFields.Required(value, 2, "minMeasuredValue").GetInt64(),
             MaxMeasuredValue = MatterFields.Required(value, 3, "maxMeasuredValue").GetInt64(),
-            AccuracyRanges = MatterFields.Required(value, 4, "accuracyRanges").GetList(static item => MeasurementAccuracyRangeStruct.Read(item)),
+            AccuracyRanges = MatterFields.Required(value, 4, "accuracyRanges").GetList(MeasurementAccuracyRangeStruct.Read),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "measurementType");
             writer.WriteUInt64((ulong)MeasurementType);
@@ -133,12 +129,7 @@ public static class Globals
             writer.WriteFieldName(3, "maxMeasuredValue");
             writer.WriteInt64(MaxMeasuredValue);
             writer.WriteFieldName(4, "accuracyRanges");
-            writer.WriteStartList();
-            foreach (var item in AccuracyRanges)
-            {
-                item.Write(writer);
-            }
-            writer.WriteEndList();
+            MatterFields.WriteList(writer, AccuracyRanges);
             writer.WriteEndStruct();
         }
     }
@@ -188,10 +179,8 @@ public static class Globals
             PowerThresholdSource = MatterFields.Optional(value, 2, "powerThresholdSource") is { IsNull: false } field2 ? (PowerThresholdSourceEnum)field2.GetInt32() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             if (PowerThreshold is { } field0)
             {
@@ -252,10 +241,8 @@ public static class Globals
             DecimalPoints = MatterFields.Required(value, 1, "decimalPoints").GetByte(),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "currency");
             writer.WriteUInt64(Currency);
@@ -281,10 +268,8 @@ public static class Globals
             AreaType = MatterFields.Optional(value, 2, "areaType") is { IsNull: false } field2 ? field2.GetByte() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "locationName");
             writer.WriteString(LocationName);
@@ -329,10 +314,8 @@ public static class Globals
             Label = MatterFields.Optional(value, 3, "label") is { IsNull: false } field3 ? field3.GetString() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "mfgCode");
             if (MfgCode is { } field0)

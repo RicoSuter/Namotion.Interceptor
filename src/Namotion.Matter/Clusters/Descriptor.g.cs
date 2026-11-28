@@ -25,17 +25,17 @@ public static class Descriptor
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>DeviceTypeList: list of DeviceTypeStruct.</summary>
+        /// <summary>List of DeviceTypeStruct.</summary>
         public const uint DeviceTypeList = 0x0000;
-        /// <summary>ServerList: list of cluster-id.</summary>
+        /// <summary>List of cluster-id.</summary>
         public const uint ServerList = 0x0001;
-        /// <summary>ClientList: list of cluster-id.</summary>
+        /// <summary>List of cluster-id.</summary>
         public const uint ClientList = 0x0002;
-        /// <summary>PartsList: list of endpoint-no.</summary>
+        /// <summary>List of endpoint-no.</summary>
         public const uint PartsList = 0x0003;
-        /// <summary>TagList: list of Globals.SemanticTagStruct.</summary>
+        /// <summary>List of Globals.SemanticTagStruct.</summary>
         public const uint TagList = 0x0004;
-        /// <summary>EndpointUniqueId: string.</summary>
+        /// <summary>string.</summary>
         public const uint EndpointUniqueId = 0x0005;
     }
 
@@ -52,10 +52,8 @@ public static class Descriptor
             Revision = MatterFields.Required(value, 1, "revision").GetUInt16(),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "deviceType");
             writer.WriteUInt64(DeviceType);

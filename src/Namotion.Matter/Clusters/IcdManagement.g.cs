@@ -31,40 +31,40 @@ public static class IcdManagement
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>IdleModeDuration: uint32.</summary>
+        /// <summary>uint32.</summary>
         public const uint IdleModeDuration = 0x0000;
-        /// <summary>ActiveModeDuration: uint32.</summary>
+        /// <summary>uint32.</summary>
         public const uint ActiveModeDuration = 0x0001;
-        /// <summary>ActiveModeThreshold: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint ActiveModeThreshold = 0x0002;
-        /// <summary>RegisteredClients: list of MonitoringRegistrationStruct.</summary>
+        /// <summary>List of MonitoringRegistrationStruct.</summary>
         public const uint RegisteredClients = 0x0003;
-        /// <summary>IcdCounter: uint32.</summary>
+        /// <summary>uint32.</summary>
         public const uint IcdCounter = 0x0004;
-        /// <summary>ClientsSupportedPerFabric: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint ClientsSupportedPerFabric = 0x0005;
-        /// <summary>UserActiveModeTriggerHint: UserActiveModeTriggerBitmap.</summary>
+        /// <summary>UserActiveModeTriggerBitmap.</summary>
         public const uint UserActiveModeTriggerHint = 0x0006;
-        /// <summary>UserActiveModeTriggerInstruction: string.</summary>
+        /// <summary>string.</summary>
         public const uint UserActiveModeTriggerInstruction = 0x0007;
-        /// <summary>OperatingMode: OperatingModeEnum.</summary>
+        /// <summary>OperatingModeEnum.</summary>
         public const uint OperatingMode = 0x0008;
-        /// <summary>MaximumCheckInBackoff: uint32.</summary>
+        /// <summary>uint32.</summary>
         public const uint MaximumCheckInBackoff = 0x0009;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>RegisterClient: payload RegisterClientRequest, response RegisterClientResponse.</summary>
+        /// <summary>Payload RegisterClientRequest, response RegisterClientResponse.</summary>
         public const uint RegisterClient = 0x0000;
-        /// <summary>RegisterClientResponse: payload RegisterClientResponse.</summary>
+        /// <summary>Payload RegisterClientResponse.</summary>
         public const uint RegisterClientResponse = 0x0001;
-        /// <summary>UnregisterClient: payload UnregisterClientRequest, status response.</summary>
+        /// <summary>Payload UnregisterClientRequest, status response.</summary>
         public const uint UnregisterClient = 0x0002;
-        /// <summary>StayActiveRequest: payload StayActiveRequest, response StayActiveResponse.</summary>
+        /// <summary>Payload StayActiveRequest, response StayActiveResponse.</summary>
         public const uint StayActiveRequest = 0x0003;
-        /// <summary>StayActiveResponse: payload StayActiveResponse.</summary>
+        /// <summary>Payload StayActiveResponse.</summary>
         public const uint StayActiveResponse = 0x0004;
     }
 
@@ -106,10 +106,8 @@ public static class IcdManagement
             FabricIndex = MatterFields.Optional(value, 254, "fabricIndex") is { IsNull: false } field254 ? field254.GetByte() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(1, "checkInNodeId");
             writer.WriteUInt64(CheckInNodeId);
@@ -172,10 +170,8 @@ public static class IcdManagement
 
         public required ClientTypeEnum ClientType { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "checkInNodeId");
             writer.WriteUInt64(CheckInNodeId);
@@ -213,10 +209,8 @@ public static class IcdManagement
 
         public byte[]? VerificationKey { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "checkInNodeId");
             writer.WriteUInt64(CheckInNodeId);
@@ -234,10 +228,8 @@ public static class IcdManagement
     {
         public required uint StayActiveDuration { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "stayActiveDuration");
             writer.WriteUInt64(StayActiveDuration);

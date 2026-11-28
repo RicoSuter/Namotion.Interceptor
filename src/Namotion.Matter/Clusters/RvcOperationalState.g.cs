@@ -17,30 +17,30 @@ public static class RvcOperationalState
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>PhaseList: list of string, nullable.</summary>
+        /// <summary>List of string, nullable.</summary>
         public const uint PhaseList = 0x0000;
-        /// <summary>CurrentPhase: uint8, nullable.</summary>
+        /// <summary>uint8, nullable.</summary>
         public const uint CurrentPhase = 0x0001;
-        /// <summary>CountdownTime: elapsed-s, nullable.</summary>
+        /// <summary>elapsed-s, nullable.</summary>
         public const uint CountdownTime = 0x0002;
-        /// <summary>OperationalStateList: list of OperationalStateStruct.</summary>
+        /// <summary>List of OperationalStateStruct.</summary>
         public const uint OperationalStateList = 0x0003;
-        /// <summary>OperationalState: OperationalStateEnum.</summary>
+        /// <summary>OperationalStateEnum.</summary>
         public const uint OperationalState = 0x0004;
-        /// <summary>OperationalError: ErrorStateStruct.</summary>
+        /// <summary>ErrorStateStruct.</summary>
         public const uint OperationalError = 0x0005;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>Pause: no fields, response OperationalCommandResponse.</summary>
+        /// <summary>No fields, response OperationalCommandResponse.</summary>
         public const uint Pause = 0x0000;
-        /// <summary>Resume: no fields, response OperationalCommandResponse.</summary>
+        /// <summary>No fields, response OperationalCommandResponse.</summary>
         public const uint Resume = 0x0003;
-        /// <summary>OperationalCommandResponse: payload OperationalCommandResponse.</summary>
+        /// <summary>Payload OperationalCommandResponse.</summary>
         public const uint OperationalCommandResponse = 0x0004;
-        /// <summary>GoHome: no fields, response OperationalCommandResponse.</summary>
+        /// <summary>No fields, response OperationalCommandResponse.</summary>
         public const uint GoHome = 0x0080;
     }
 
@@ -56,9 +56,9 @@ public static class RvcOperationalState
     /// <summary>The event IDs.</summary>
     public static class Events
     {
-        /// <summary>OperationalError: critical priority, payload OperationalErrorEvent.</summary>
+        /// <summary>Critical priority, payload OperationalErrorEvent.</summary>
         public const uint OperationalError = 0x0000;
-        /// <summary>OperationCompletion: info priority, payload OperationalState.OperationCompletionEvent.</summary>
+        /// <summary>Info priority, payload OperationalState.OperationCompletionEvent.</summary>
         public const uint OperationCompletion = 0x0001;
     }
 
@@ -116,10 +116,8 @@ public static class RvcOperationalState
             ErrorStateDetails = MatterFields.Optional(value, 2, "errorStateDetails") is { IsNull: false } field2 ? field2.GetString() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "errorStateId");
             writer.WriteUInt64((ulong)ErrorStateId);
@@ -150,10 +148,8 @@ public static class RvcOperationalState
             OperationalStateLabel = MatterFields.Optional(value, 1, "operationalStateLabel") is { IsNull: false } field1 ? field1.GetString() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "operationalStateId");
             writer.WriteUInt64((ulong)OperationalStateId);

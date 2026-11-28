@@ -25,11 +25,11 @@ public static class TimeFormatLocalization
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>HourFormat: HourFormatEnum, writable.</summary>
+        /// <summary>HourFormatEnum, writable.</summary>
         public const uint HourFormat = 0x0000;
-        /// <summary>ActiveCalendarType: CalendarTypeEnum, writable.</summary>
+        /// <summary>CalendarTypeEnum, writable.</summary>
         public const uint ActiveCalendarType = 0x0001;
-        /// <summary>SupportedCalendarTypes: list of CalendarTypeEnum.</summary>
+        /// <summary>List of CalendarTypeEnum.</summary>
         public const uint SupportedCalendarTypes = 0x0002;
     }
 

@@ -27,30 +27,30 @@ public static class EthernetNetworkDiagnostics
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>PhyRate: PhyRateEnum, nullable.</summary>
+        /// <summary>PhyRateEnum, nullable.</summary>
         public const uint PhyRate = 0x0000;
-        /// <summary>FullDuplex: bool, nullable.</summary>
+        /// <summary>bool, nullable.</summary>
         public const uint FullDuplex = 0x0001;
-        /// <summary>PacketRxCount: uint64.</summary>
+        /// <summary>uint64.</summary>
         public const uint PacketRxCount = 0x0002;
-        /// <summary>PacketTxCount: uint64.</summary>
+        /// <summary>uint64.</summary>
         public const uint PacketTxCount = 0x0003;
-        /// <summary>TxErrCount: uint64.</summary>
+        /// <summary>uint64.</summary>
         public const uint TxErrCount = 0x0004;
-        /// <summary>CollisionCount: uint64.</summary>
+        /// <summary>uint64.</summary>
         public const uint CollisionCount = 0x0005;
-        /// <summary>OverrunCount: uint64.</summary>
+        /// <summary>uint64.</summary>
         public const uint OverrunCount = 0x0006;
-        /// <summary>CarrierDetect: bool, nullable.</summary>
+        /// <summary>bool, nullable.</summary>
         public const uint CarrierDetect = 0x0007;
-        /// <summary>TimeSinceReset: uint64.</summary>
+        /// <summary>uint64.</summary>
         public const uint TimeSinceReset = 0x0008;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>ResetCounts: no fields, status response.</summary>
+        /// <summary>No fields, status response.</summary>
         public const uint ResetCounts = 0x0000;
     }
 

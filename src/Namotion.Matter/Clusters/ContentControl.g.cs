@@ -39,66 +39,66 @@ public static class ContentControl
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>Enabled: bool.</summary>
+        /// <summary>bool.</summary>
         public const uint Enabled = 0x0000;
-        /// <summary>OnDemandRatings: list of RatingNameStruct.</summary>
+        /// <summary>List of RatingNameStruct.</summary>
         public const uint OnDemandRatings = 0x0001;
-        /// <summary>OnDemandRatingThreshold: string.</summary>
+        /// <summary>string.</summary>
         public const uint OnDemandRatingThreshold = 0x0002;
-        /// <summary>ScheduledContentRatings: list of RatingNameStruct.</summary>
+        /// <summary>List of RatingNameStruct.</summary>
         public const uint ScheduledContentRatings = 0x0003;
-        /// <summary>ScheduledContentRatingThreshold: string.</summary>
+        /// <summary>string.</summary>
         public const uint ScheduledContentRatingThreshold = 0x0004;
-        /// <summary>ScreenDailyTime: elapsed-s.</summary>
+        /// <summary>elapsed-s.</summary>
         public const uint ScreenDailyTime = 0x0005;
-        /// <summary>RemainingScreenTime: elapsed-s.</summary>
+        /// <summary>elapsed-s.</summary>
         public const uint RemainingScreenTime = 0x0006;
-        /// <summary>BlockUnrated: bool.</summary>
+        /// <summary>bool.</summary>
         public const uint BlockUnrated = 0x0007;
-        /// <summary>BlockChannelList: list of BlockChannelStruct.</summary>
+        /// <summary>List of BlockChannelStruct.</summary>
         public const uint BlockChannelList = 0x0008;
-        /// <summary>BlockApplicationList: list of AppInfoStruct.</summary>
+        /// <summary>List of AppInfoStruct.</summary>
         public const uint BlockApplicationList = 0x0009;
-        /// <summary>BlockContentTimeWindow: list of TimeWindowStruct.</summary>
+        /// <summary>List of TimeWindowStruct.</summary>
         public const uint BlockContentTimeWindow = 0x000A;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>UpdatePin: payload UpdatePinRequest, status response, requires a timed invoke.</summary>
+        /// <summary>Payload UpdatePinRequest, status response, requires a timed invoke.</summary>
         public const uint UpdatePin = 0x0000;
-        /// <summary>ResetPin: no fields, response ResetPinResponse, requires a timed invoke.</summary>
+        /// <summary>No fields, response ResetPinResponse, requires a timed invoke.</summary>
         public const uint ResetPin = 0x0001;
-        /// <summary>ResetPinResponse: payload ResetPinResponse.</summary>
+        /// <summary>Payload ResetPinResponse.</summary>
         public const uint ResetPinResponse = 0x0002;
-        /// <summary>Enable: no fields, status response, requires a timed invoke.</summary>
+        /// <summary>No fields, status response, requires a timed invoke.</summary>
         public const uint Enable = 0x0003;
-        /// <summary>Disable: no fields, status response, requires a timed invoke.</summary>
+        /// <summary>No fields, status response, requires a timed invoke.</summary>
         public const uint Disable = 0x0004;
-        /// <summary>AddBonusTime: payload AddBonusTimeRequest, status response.</summary>
+        /// <summary>Payload AddBonusTimeRequest, status response.</summary>
         public const uint AddBonusTime = 0x0005;
-        /// <summary>SetScreenDailyTime: payload SetScreenDailyTimeRequest, status response.</summary>
+        /// <summary>Payload SetScreenDailyTimeRequest, status response.</summary>
         public const uint SetScreenDailyTime = 0x0006;
-        /// <summary>BlockUnratedContent: no fields, status response.</summary>
+        /// <summary>No fields, status response.</summary>
         public const uint BlockUnratedContent = 0x0007;
-        /// <summary>UnblockUnratedContent: no fields, status response.</summary>
+        /// <summary>No fields, status response.</summary>
         public const uint UnblockUnratedContent = 0x0008;
-        /// <summary>SetOnDemandRatingThreshold: payload SetOnDemandRatingThresholdRequest, status response.</summary>
+        /// <summary>Payload SetOnDemandRatingThresholdRequest, status response.</summary>
         public const uint SetOnDemandRatingThreshold = 0x0009;
-        /// <summary>SetScheduledContentRatingThreshold: payload SetScheduledContentRatingThresholdRequest, status response.</summary>
+        /// <summary>Payload SetScheduledContentRatingThresholdRequest, status response.</summary>
         public const uint SetScheduledContentRatingThreshold = 0x000A;
-        /// <summary>AddBlockChannels: payload AddBlockChannelsRequest, status response.</summary>
+        /// <summary>Payload AddBlockChannelsRequest, status response.</summary>
         public const uint AddBlockChannels = 0x000B;
-        /// <summary>RemoveBlockChannels: payload RemoveBlockChannelsRequest, status response.</summary>
+        /// <summary>Payload RemoveBlockChannelsRequest, status response.</summary>
         public const uint RemoveBlockChannels = 0x000C;
-        /// <summary>AddBlockApplications: payload AddBlockApplicationsRequest, status response.</summary>
+        /// <summary>Payload AddBlockApplicationsRequest, status response.</summary>
         public const uint AddBlockApplications = 0x000D;
-        /// <summary>RemoveBlockApplications: payload RemoveBlockApplicationsRequest, status response.</summary>
+        /// <summary>Payload RemoveBlockApplicationsRequest, status response.</summary>
         public const uint RemoveBlockApplications = 0x000E;
-        /// <summary>SetBlockContentTimeWindow: payload SetBlockContentTimeWindowRequest, status response.</summary>
+        /// <summary>Payload SetBlockContentTimeWindowRequest, status response.</summary>
         public const uint SetBlockContentTimeWindow = 0x000F;
-        /// <summary>RemoveBlockContentTimeWindow: payload RemoveBlockContentTimeWindowRequest, status response.</summary>
+        /// <summary>Payload RemoveBlockContentTimeWindowRequest, status response.</summary>
         public const uint RemoveBlockContentTimeWindow = 0x0010;
     }
 
@@ -127,9 +127,9 @@ public static class ContentControl
     /// <summary>The event IDs.</summary>
     public static class Events
     {
-        /// <summary>RemainingScreenTimeExpired: info priority, no fields.</summary>
+        /// <summary>Info priority, no fields.</summary>
         public const uint RemainingScreenTimeExpired = 0x0000;
-        /// <summary>EnteringBlockContentTimeWindow: info priority, no fields.</summary>
+        /// <summary>Info priority, no fields.</summary>
         public const uint EnteringBlockContentTimeWindow = 0x0001;
     }
 
@@ -146,10 +146,8 @@ public static class ContentControl
             ApplicationId = MatterFields.Required(value, 1, "applicationId").GetString(),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "catalogVendorId");
             writer.WriteUInt64(CatalogVendorId);
@@ -178,10 +176,8 @@ public static class ContentControl
             Identifier = MatterFields.Optional(value, 3, "identifier") is { IsNull: false } field3 ? field3.GetString() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "blockChannelIndex");
             if (BlockChannelIndex is { } field0)
@@ -230,10 +226,8 @@ public static class ContentControl
             RatingNameDesc = MatterFields.Optional(value, 1, "ratingNameDesc") is { IsNull: false } field1 ? field1.GetString() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "ratingName");
             writer.WriteString(RatingName);
@@ -279,10 +273,8 @@ public static class ContentControl
             EndMinute = MatterFields.Required(value, 3, "endMinute").GetByte(),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "startHour");
             writer.WriteUInt64(StartHour);
@@ -309,13 +301,11 @@ public static class ContentControl
         {
             TimeWindowIndex = MatterFields.Optional(value, 0, "timeWindowIndex") is { IsNull: false } field0 ? field0.GetUInt16() : null,
             DayOfWeek = (DayOfWeekBitmap)MatterFields.Required(value, 1, "dayOfWeek").GetUInt64(),
-            TimePeriod = MatterFields.Required(value, 2, "timePeriod").GetList(static item => TimePeriodStruct.Read(item)),
+            TimePeriod = MatterFields.Required(value, 2, "timePeriod").GetList(TimePeriodStruct.Read),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "timeWindowIndex");
             if (TimeWindowIndex is { } field0)
@@ -329,12 +319,7 @@ public static class ContentControl
             writer.WriteFieldName(1, "dayOfWeek");
             writer.WriteUInt64((ulong)DayOfWeek);
             writer.WriteFieldName(2, "timePeriod");
-            writer.WriteStartList();
-            foreach (var item in TimePeriod)
-            {
-                item.Write(writer);
-            }
-            writer.WriteEndList();
+            MatterFields.WriteList(writer, TimePeriod);
             writer.WriteEndStruct();
         }
     }
@@ -346,10 +331,8 @@ public static class ContentControl
 
         public required string NewPin { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "oldPin");
             writer.WriteString(OldPin);
@@ -378,10 +361,8 @@ public static class ContentControl
 
         public required uint BonusTime { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             if (PinCode is { } field0)
             {
@@ -399,10 +380,8 @@ public static class ContentControl
     {
         public required uint ScreenTime { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "screenTime");
             writer.WriteUInt64(ScreenTime);
@@ -415,10 +394,8 @@ public static class ContentControl
     {
         public required string Rating { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "rating");
             writer.WriteString(Rating);
@@ -431,10 +408,8 @@ public static class ContentControl
     {
         public required string Rating { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "rating");
             writer.WriteString(Rating);
@@ -447,18 +422,11 @@ public static class ContentControl
     {
         public required IReadOnlyList<BlockChannelStruct> Channels { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "channels");
-            writer.WriteStartList();
-            foreach (var item in Channels)
-            {
-                item.Write(writer);
-            }
-            writer.WriteEndList();
+            MatterFields.WriteList(writer, Channels);
             writer.WriteEndStruct();
         }
     }
@@ -468,16 +436,14 @@ public static class ContentControl
     {
         public required IReadOnlyList<ushort> ChannelIndexes { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "channelIndexes");
             writer.WriteStartList();
-            foreach (var item in ChannelIndexes)
+            for (var index = 0; index < ChannelIndexes.Count; index++)
             {
-                writer.WriteUInt64(item);
+                writer.WriteUInt64(ChannelIndexes[index]);
             }
             writer.WriteEndList();
             writer.WriteEndStruct();
@@ -489,18 +455,11 @@ public static class ContentControl
     {
         public required IReadOnlyList<AppInfoStruct> Applications { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "applications");
-            writer.WriteStartList();
-            foreach (var item in Applications)
-            {
-                item.Write(writer);
-            }
-            writer.WriteEndList();
+            MatterFields.WriteList(writer, Applications);
             writer.WriteEndStruct();
         }
     }
@@ -510,18 +469,11 @@ public static class ContentControl
     {
         public required IReadOnlyList<AppInfoStruct> Applications { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "applications");
-            writer.WriteStartList();
-            foreach (var item in Applications)
-            {
-                item.Write(writer);
-            }
-            writer.WriteEndList();
+            MatterFields.WriteList(writer, Applications);
             writer.WriteEndStruct();
         }
     }
@@ -531,10 +483,8 @@ public static class ContentControl
     {
         public required TimeWindowStruct TimeWindow { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "timeWindow");
             TimeWindow.Write(writer);
@@ -547,16 +497,14 @@ public static class ContentControl
     {
         public required IReadOnlyList<ushort> TimeWindowIndexes { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "timeWindowIndexes");
             writer.WriteStartList();
-            foreach (var item in TimeWindowIndexes)
+            for (var index = 0; index < TimeWindowIndexes.Count; index++)
             {
-                writer.WriteUInt64(item);
+                writer.WriteUInt64(TimeWindowIndexes[index]);
             }
             writer.WriteEndList();
             writer.WriteEndStruct();

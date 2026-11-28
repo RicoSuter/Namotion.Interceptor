@@ -31,48 +31,48 @@ public static class WindowCovering
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>Type: TypeEnum.</summary>
+        /// <summary>TypeEnum.</summary>
         public const uint Type = 0x0000;
-        /// <summary>NumberOfActuationsLift: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint NumberOfActuationsLift = 0x0005;
-        /// <summary>NumberOfActuationsTilt: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint NumberOfActuationsTilt = 0x0006;
-        /// <summary>ConfigStatus: ConfigStatusBitmap.</summary>
+        /// <summary>ConfigStatusBitmap.</summary>
         public const uint ConfigStatus = 0x0007;
-        /// <summary>CurrentPositionLiftPercentage: percent, nullable.</summary>
+        /// <summary>percent, nullable.</summary>
         public const uint CurrentPositionLiftPercentage = 0x0008;
-        /// <summary>CurrentPositionTiltPercentage: percent, nullable.</summary>
+        /// <summary>percent, nullable.</summary>
         public const uint CurrentPositionTiltPercentage = 0x0009;
-        /// <summary>OperationalStatus: OperationalStatusBitmap.</summary>
+        /// <summary>OperationalStatusBitmap.</summary>
         public const uint OperationalStatus = 0x000A;
-        /// <summary>TargetPositionLiftPercent100ths: percent100ths, nullable.</summary>
+        /// <summary>percent100ths, nullable.</summary>
         public const uint TargetPositionLiftPercent100ths = 0x000B;
-        /// <summary>TargetPositionTiltPercent100ths: percent100ths, nullable.</summary>
+        /// <summary>percent100ths, nullable.</summary>
         public const uint TargetPositionTiltPercent100ths = 0x000C;
-        /// <summary>EndProductType: EndProductTypeEnum.</summary>
+        /// <summary>EndProductTypeEnum.</summary>
         public const uint EndProductType = 0x000D;
-        /// <summary>CurrentPositionLiftPercent100ths: percent100ths, nullable.</summary>
+        /// <summary>percent100ths, nullable.</summary>
         public const uint CurrentPositionLiftPercent100ths = 0x000E;
-        /// <summary>CurrentPositionTiltPercent100ths: percent100ths, nullable.</summary>
+        /// <summary>percent100ths, nullable.</summary>
         public const uint CurrentPositionTiltPercent100ths = 0x000F;
-        /// <summary>Mode: ModeBitmap, writable.</summary>
+        /// <summary>ModeBitmap, writable.</summary>
         public const uint Mode = 0x0017;
-        /// <summary>SafetyStatus: SafetyStatusBitmap.</summary>
+        /// <summary>SafetyStatusBitmap.</summary>
         public const uint SafetyStatus = 0x001A;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>UpOrOpen: no fields, status response.</summary>
+        /// <summary>No fields, status response.</summary>
         public const uint UpOrOpen = 0x0000;
-        /// <summary>DownOrClose: no fields, status response.</summary>
+        /// <summary>No fields, status response.</summary>
         public const uint DownOrClose = 0x0001;
-        /// <summary>StopMotion: no fields, status response.</summary>
+        /// <summary>No fields, status response.</summary>
         public const uint StopMotion = 0x0002;
-        /// <summary>GoToLiftPercentage: payload GoToLiftPercentageRequest, status response.</summary>
+        /// <summary>Payload GoToLiftPercentageRequest, status response.</summary>
         public const uint GoToLiftPercentage = 0x0005;
-        /// <summary>GoToTiltPercentage: payload GoToTiltPercentageRequest, status response.</summary>
+        /// <summary>Payload GoToTiltPercentageRequest, status response.</summary>
         public const uint GoToTiltPercentage = 0x0008;
     }
 
@@ -191,10 +191,8 @@ public static class WindowCovering
     {
         public required ushort LiftPercent100thsValue { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "liftPercent100thsValue");
             writer.WriteUInt64(LiftPercent100thsValue);
@@ -207,10 +205,8 @@ public static class WindowCovering
     {
         public required ushort TiltPercent100thsValue { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "tiltPercent100thsValue");
             writer.WriteUInt64(TiltPercent100thsValue);

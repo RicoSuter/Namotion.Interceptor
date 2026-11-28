@@ -45,36 +45,36 @@ public static class TemperatureAlarm
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>Mask: AlarmBitmap.</summary>
+        /// <summary>AlarmBitmap.</summary>
         public const uint Mask = 0x0000;
-        /// <summary>Latch: AlarmBitmap.</summary>
+        /// <summary>AlarmBitmap.</summary>
         public const uint Latch = 0x0001;
-        /// <summary>State: AlarmBitmap.</summary>
+        /// <summary>AlarmBitmap.</summary>
         public const uint State = 0x0002;
-        /// <summary>Supported: AlarmBitmap.</summary>
+        /// <summary>AlarmBitmap.</summary>
         public const uint Supported = 0x0003;
-        /// <summary>CriticalOverTemperatureThreshold: temperature.</summary>
+        /// <summary>temperature.</summary>
         public const uint CriticalOverTemperatureThreshold = 0x0080;
-        /// <summary>MajorOverTemperatureThreshold: temperature.</summary>
+        /// <summary>temperature.</summary>
         public const uint MajorOverTemperatureThreshold = 0x0081;
-        /// <summary>MinorOverTemperatureThreshold: temperature.</summary>
+        /// <summary>temperature.</summary>
         public const uint MinorOverTemperatureThreshold = 0x0082;
-        /// <summary>MinorUnderTemperatureThreshold: temperature.</summary>
+        /// <summary>temperature.</summary>
         public const uint MinorUnderTemperatureThreshold = 0x0083;
-        /// <summary>MajorUnderTemperatureThreshold: temperature.</summary>
+        /// <summary>temperature.</summary>
         public const uint MajorUnderTemperatureThreshold = 0x0084;
-        /// <summary>CriticalUnderTemperatureThreshold: temperature.</summary>
+        /// <summary>temperature.</summary>
         public const uint CriticalUnderTemperatureThreshold = 0x0085;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>Reset: payload ResetRequest, status response.</summary>
+        /// <summary>Payload ResetRequest, status response.</summary>
         public const uint Reset = 0x0000;
-        /// <summary>ModifyEnabledAlarms: payload ModifyEnabledAlarmsRequest, status response.</summary>
+        /// <summary>Payload ModifyEnabledAlarmsRequest, status response.</summary>
         public const uint ModifyEnabledAlarms = 0x0001;
-        /// <summary>SetTemperatureAlarmThresholds: payload SetTemperatureAlarmThresholdsRequest, status response.</summary>
+        /// <summary>Payload SetTemperatureAlarmThresholdsRequest, status response.</summary>
         public const uint SetTemperatureAlarmThresholds = 0x0080;
     }
 
@@ -89,7 +89,7 @@ public static class TemperatureAlarm
     /// <summary>The event IDs.</summary>
     public static class Events
     {
-        /// <summary>Notify: info priority, payload NotifyEvent.</summary>
+        /// <summary>Info priority, payload NotifyEvent.</summary>
         public const uint Notify = 0x0000;
     }
 
@@ -109,10 +109,8 @@ public static class TemperatureAlarm
     {
         public required AlarmBitmap Alarms { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "alarms");
             writer.WriteUInt64((ulong)Alarms);
@@ -125,10 +123,8 @@ public static class TemperatureAlarm
     {
         public required AlarmBitmap Mask { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "mask");
             writer.WriteUInt64((ulong)Mask);
@@ -151,10 +147,8 @@ public static class TemperatureAlarm
 
         public short? CriticalUnderTemperatureThreshold { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             if (CriticalOverTemperatureThreshold is { } field0)
             {

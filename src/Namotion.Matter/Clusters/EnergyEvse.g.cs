@@ -33,72 +33,72 @@ public static class EnergyEvse
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>State: StateEnum, nullable.</summary>
+        /// <summary>StateEnum, nullable.</summary>
         public const uint State = 0x0000;
-        /// <summary>SupplyState: SupplyStateEnum.</summary>
+        /// <summary>SupplyStateEnum.</summary>
         public const uint SupplyState = 0x0001;
-        /// <summary>FaultState: FaultStateEnum.</summary>
+        /// <summary>FaultStateEnum.</summary>
         public const uint FaultState = 0x0002;
-        /// <summary>ChargingEnabledUntil: epoch-s, nullable.</summary>
+        /// <summary>epoch-s, nullable.</summary>
         public const uint ChargingEnabledUntil = 0x0003;
-        /// <summary>DischargingEnabledUntil: epoch-s, nullable.</summary>
+        /// <summary>epoch-s, nullable.</summary>
         public const uint DischargingEnabledUntil = 0x0004;
-        /// <summary>CircuitCapacity: amperage-mA.</summary>
+        /// <summary>amperage-mA.</summary>
         public const uint CircuitCapacity = 0x0005;
-        /// <summary>MinimumChargeCurrent: amperage-mA.</summary>
+        /// <summary>amperage-mA.</summary>
         public const uint MinimumChargeCurrent = 0x0006;
-        /// <summary>MaximumChargeCurrent: amperage-mA.</summary>
+        /// <summary>amperage-mA.</summary>
         public const uint MaximumChargeCurrent = 0x0007;
-        /// <summary>MaximumDischargeCurrent: amperage-mA.</summary>
+        /// <summary>amperage-mA.</summary>
         public const uint MaximumDischargeCurrent = 0x0008;
-        /// <summary>UserMaximumChargeCurrent: amperage-mA, writable.</summary>
+        /// <summary>amperage-mA, writable.</summary>
         public const uint UserMaximumChargeCurrent = 0x0009;
-        /// <summary>RandomizationDelayWindow: elapsed-s, writable.</summary>
+        /// <summary>elapsed-s, writable.</summary>
         public const uint RandomizationDelayWindow = 0x000A;
-        /// <summary>NextChargeStartTime: epoch-s, nullable.</summary>
+        /// <summary>epoch-s, nullable.</summary>
         public const uint NextChargeStartTime = 0x0023;
-        /// <summary>NextChargeTargetTime: epoch-s, nullable.</summary>
+        /// <summary>epoch-s, nullable.</summary>
         public const uint NextChargeTargetTime = 0x0024;
-        /// <summary>NextChargeRequiredEnergy: energy-mWh, nullable.</summary>
+        /// <summary>energy-mWh, nullable.</summary>
         public const uint NextChargeRequiredEnergy = 0x0025;
-        /// <summary>NextChargeTargetSoC: percent, nullable.</summary>
+        /// <summary>percent, nullable.</summary>
         public const uint NextChargeTargetSoC = 0x0026;
-        /// <summary>ApproximateEvEfficiency: uint16, nullable, writable.</summary>
+        /// <summary>uint16, nullable, writable.</summary>
         public const uint ApproximateEvEfficiency = 0x0027;
-        /// <summary>StateOfCharge: percent, nullable.</summary>
+        /// <summary>percent, nullable.</summary>
         public const uint StateOfCharge = 0x0030;
-        /// <summary>BatteryCapacity: energy-mWh, nullable.</summary>
+        /// <summary>energy-mWh, nullable.</summary>
         public const uint BatteryCapacity = 0x0031;
-        /// <summary>VehicleId: string, nullable.</summary>
+        /// <summary>string, nullable.</summary>
         public const uint VehicleId = 0x0032;
-        /// <summary>SessionId: uint32, nullable.</summary>
+        /// <summary>uint32, nullable.</summary>
         public const uint SessionId = 0x0040;
-        /// <summary>SessionDuration: elapsed-s, nullable.</summary>
+        /// <summary>elapsed-s, nullable.</summary>
         public const uint SessionDuration = 0x0041;
-        /// <summary>SessionEnergyCharged: energy-mWh, nullable.</summary>
+        /// <summary>energy-mWh, nullable.</summary>
         public const uint SessionEnergyCharged = 0x0042;
-        /// <summary>SessionEnergyDischarged: energy-mWh, nullable.</summary>
+        /// <summary>energy-mWh, nullable.</summary>
         public const uint SessionEnergyDischarged = 0x0043;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>GetTargetsResponse: payload GetTargetsResponse.</summary>
+        /// <summary>Payload GetTargetsResponse.</summary>
         public const uint GetTargetsResponse = 0x0000;
-        /// <summary>Disable: no fields, status response, requires a timed invoke.</summary>
+        /// <summary>No fields, status response, requires a timed invoke.</summary>
         public const uint Disable = 0x0001;
-        /// <summary>EnableCharging: payload EnableChargingRequest, status response, requires a timed invoke.</summary>
+        /// <summary>Payload EnableChargingRequest, status response, requires a timed invoke.</summary>
         public const uint EnableCharging = 0x0002;
-        /// <summary>EnableDischarging: payload EnableDischargingRequest, status response, requires a timed invoke.</summary>
+        /// <summary>Payload EnableDischargingRequest, status response, requires a timed invoke.</summary>
         public const uint EnableDischarging = 0x0003;
-        /// <summary>StartDiagnostics: no fields, status response, requires a timed invoke.</summary>
+        /// <summary>No fields, status response, requires a timed invoke.</summary>
         public const uint StartDiagnostics = 0x0004;
-        /// <summary>SetTargets: payload SetTargetsRequest, status response, requires a timed invoke.</summary>
+        /// <summary>Payload SetTargetsRequest, status response, requires a timed invoke.</summary>
         public const uint SetTargets = 0x0005;
-        /// <summary>GetTargets: no fields, response GetTargetsResponse, requires a timed invoke.</summary>
+        /// <summary>No fields, response GetTargetsResponse, requires a timed invoke.</summary>
         public const uint GetTargets = 0x0006;
-        /// <summary>ClearTargets: no fields, status response, requires a timed invoke.</summary>
+        /// <summary>No fields, status response, requires a timed invoke.</summary>
         public const uint ClearTargets = 0x0007;
     }
 
@@ -118,17 +118,17 @@ public static class EnergyEvse
     /// <summary>The event IDs.</summary>
     public static class Events
     {
-        /// <summary>EvConnected: info priority, payload EvConnectedEvent.</summary>
+        /// <summary>Info priority, payload EvConnectedEvent.</summary>
         public const uint EvConnected = 0x0000;
-        /// <summary>EvNotDetected: info priority, payload EvNotDetectedEvent.</summary>
+        /// <summary>Info priority, payload EvNotDetectedEvent.</summary>
         public const uint EvNotDetected = 0x0001;
-        /// <summary>EnergyTransferStarted: info priority, payload EnergyTransferStartedEvent.</summary>
+        /// <summary>Info priority, payload EnergyTransferStartedEvent.</summary>
         public const uint EnergyTransferStarted = 0x0002;
-        /// <summary>EnergyTransferStopped: info priority, payload EnergyTransferStoppedEvent.</summary>
+        /// <summary>Info priority, payload EnergyTransferStoppedEvent.</summary>
         public const uint EnergyTransferStopped = 0x0003;
-        /// <summary>Fault: critical priority, payload FaultEvent.</summary>
+        /// <summary>Critical priority, payload FaultEvent.</summary>
         public const uint Fault = 0x0004;
-        /// <summary>Rfid: info priority, payload RfidEvent.</summary>
+        /// <summary>Info priority, payload RfidEvent.</summary>
         public const uint Rfid = 0x0005;
     }
 
@@ -142,23 +142,16 @@ public static class EnergyEvse
         public static ChargingTargetScheduleStruct Read(MatterValue value) => new()
         {
             DayOfWeekForSequence = (TargetDayOfWeekBitmap)MatterFields.Required(value, 0, "dayOfWeekForSequence").GetUInt64(),
-            ChargingTargets = MatterFields.Required(value, 1, "chargingTargets").GetList(static item => ChargingTargetStruct.Read(item)),
+            ChargingTargets = MatterFields.Required(value, 1, "chargingTargets").GetList(ChargingTargetStruct.Read),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "dayOfWeekForSequence");
             writer.WriteUInt64((ulong)DayOfWeekForSequence);
             writer.WriteFieldName(1, "chargingTargets");
-            writer.WriteStartList();
-            foreach (var item in ChargingTargets)
-            {
-                item.Write(writer);
-            }
-            writer.WriteEndList();
+            MatterFields.WriteList(writer, ChargingTargets);
             writer.WriteEndStruct();
         }
     }
@@ -179,10 +172,8 @@ public static class EnergyEvse
             AddedEnergy = MatterFields.Optional(value, 2, "addedEnergy") is { IsNull: false } field2 ? field2.GetInt64() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "targetTimeMinutesPastMidnight");
             writer.WriteUInt64(TargetTimeMinutesPastMidnight);
@@ -269,7 +260,7 @@ public static class EnergyEvse
         /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
         public static GetTargetsResponse Read(MatterValue value) => new()
         {
-            ChargingTargetSchedules = MatterFields.Required(value, 0, "chargingTargetSchedules").GetList(static item => ChargingTargetScheduleStruct.Read(item)),
+            ChargingTargetSchedules = MatterFields.Required(value, 0, "chargingTargetSchedules").GetList(ChargingTargetScheduleStruct.Read),
         };
     }
 
@@ -282,10 +273,8 @@ public static class EnergyEvse
 
         public required long MaximumChargeCurrent { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "chargingEnabledUntil");
             if (ChargingEnabledUntil is { } field0)
@@ -311,10 +300,8 @@ public static class EnergyEvse
 
         public required long MaximumDischargeCurrent { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "dischargingEnabledUntil");
             if (DischargingEnabledUntil is { } field0)
@@ -336,18 +323,11 @@ public static class EnergyEvse
     {
         public required IReadOnlyList<ChargingTargetScheduleStruct> ChargingTargetSchedules { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "chargingTargetSchedules");
-            writer.WriteStartList();
-            foreach (var item in ChargingTargetSchedules)
-            {
-                item.Write(writer);
-            }
-            writer.WriteEndList();
+            MatterFields.WriteList(writer, ChargingTargetSchedules);
             writer.WriteEndStruct();
         }
     }

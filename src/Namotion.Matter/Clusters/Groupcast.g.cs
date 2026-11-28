@@ -29,32 +29,32 @@ public static class Groupcast
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>Membership: list of MembershipStruct.</summary>
+        /// <summary>List of MembershipStruct.</summary>
         public const uint Membership = 0x0000;
-        /// <summary>MaxMembershipCount: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint MaxMembershipCount = 0x0001;
-        /// <summary>MaxMcastAddrCount: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint MaxMcastAddrCount = 0x0002;
-        /// <summary>UsedMcastAddrCount: uint16.</summary>
+        /// <summary>uint16.</summary>
         public const uint UsedMcastAddrCount = 0x0003;
-        /// <summary>FabricUnderTest: fabric-idx.</summary>
+        /// <summary>fabric-idx.</summary>
         public const uint FabricUnderTest = 0x0004;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>JoinGroup: payload JoinGroupRequest, status response.</summary>
+        /// <summary>Payload JoinGroupRequest, status response.</summary>
         public const uint JoinGroup = 0x0000;
-        /// <summary>LeaveGroup: payload LeaveGroupRequest, response LeaveGroupResponse.</summary>
+        /// <summary>Payload LeaveGroupRequest, response LeaveGroupResponse.</summary>
         public const uint LeaveGroup = 0x0001;
-        /// <summary>LeaveGroupResponse: payload LeaveGroupResponse.</summary>
+        /// <summary>Payload LeaveGroupResponse.</summary>
         public const uint LeaveGroupResponse = 0x0002;
-        /// <summary>UpdateGroupKey: payload UpdateGroupKeyRequest, status response.</summary>
+        /// <summary>Payload UpdateGroupKeyRequest, status response.</summary>
         public const uint UpdateGroupKey = 0x0003;
-        /// <summary>ConfigureAuxiliaryAcl: payload ConfigureAuxiliaryAclRequest, status response.</summary>
+        /// <summary>Payload ConfigureAuxiliaryAclRequest, status response.</summary>
         public const uint ConfigureAuxiliaryAcl = 0x0004;
-        /// <summary>GroupcastTesting: payload GroupcastTestingRequest, status response.</summary>
+        /// <summary>Payload GroupcastTestingRequest, status response.</summary>
         public const uint GroupcastTesting = 0x0005;
     }
 
@@ -72,7 +72,7 @@ public static class Groupcast
     /// <summary>The event IDs.</summary>
     public static class Events
     {
-        /// <summary>GroupcastTesting: info priority, payload GroupcastTestingEvent.</summary>
+        /// <summary>Info priority, payload GroupcastTestingEvent.</summary>
         public const uint GroupcastTesting = 0x0000;
     }
 
@@ -118,10 +118,8 @@ public static class Groupcast
             FabricIndex = MatterFields.Optional(value, 254, "fabricIndex") is { IsNull: false } field254 ? field254.GetByte() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "groupId");
             writer.WriteUInt64(GroupId);
@@ -129,9 +127,9 @@ public static class Groupcast
             {
                 writer.WriteFieldName(1, "endpoints");
                 writer.WriteStartList();
-                foreach (var item in field1)
+                for (var index = 0; index < field1.Count; index++)
                 {
-                    writer.WriteUInt64(item);
+                    writer.WriteUInt64(field1[index]);
                 }
                 writer.WriteEndList();
             }
@@ -176,18 +174,16 @@ public static class Groupcast
 
         public MulticastAddrPolicyEnum? McastAddrPolicy { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "groupId");
             writer.WriteUInt64(GroupId);
             writer.WriteFieldName(1, "endpoints");
             writer.WriteStartList();
-            foreach (var item in Endpoints)
+            for (var index = 0; index < Endpoints.Count; index++)
             {
-                writer.WriteUInt64(item);
+                writer.WriteUInt64(Endpoints[index]);
             }
             writer.WriteEndList();
             writer.WriteFieldName(2, "keySetId");
@@ -223,10 +219,8 @@ public static class Groupcast
 
         public IReadOnlyList<ushort>? Endpoints { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "groupId");
             writer.WriteUInt64(GroupId);
@@ -234,9 +228,9 @@ public static class Groupcast
             {
                 writer.WriteFieldName(1, "endpoints");
                 writer.WriteStartList();
-                foreach (var item in field1)
+                for (var index = 0; index < field1.Count; index++)
                 {
-                    writer.WriteUInt64(item);
+                    writer.WriteUInt64(field1[index]);
                 }
                 writer.WriteEndList();
             }
@@ -268,10 +262,8 @@ public static class Groupcast
 
         public byte[]? Key { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "groupId");
             writer.WriteUInt64(GroupId);
@@ -293,10 +285,8 @@ public static class Groupcast
 
         public required bool UseAuxiliaryAcl { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "groupId");
             writer.WriteUInt64(GroupId);
@@ -313,10 +303,8 @@ public static class Groupcast
 
         public ushort? DurationSeconds { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "testOperation");
             writer.WriteUInt64((ulong)TestOperation);

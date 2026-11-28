@@ -17,18 +17,18 @@ public static class TargetNavigator
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>TargetList: list of TargetInfoStruct.</summary>
+        /// <summary>List of TargetInfoStruct.</summary>
         public const uint TargetList = 0x0000;
-        /// <summary>CurrentTarget: uint8.</summary>
+        /// <summary>uint8.</summary>
         public const uint CurrentTarget = 0x0001;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>NavigateTarget: payload NavigateTargetRequest, response NavigateTargetResponse.</summary>
+        /// <summary>Payload NavigateTargetRequest, response NavigateTargetResponse.</summary>
         public const uint NavigateTarget = 0x0000;
-        /// <summary>NavigateTargetResponse: payload NavigateTargetResponse.</summary>
+        /// <summary>Payload NavigateTargetResponse.</summary>
         public const uint NavigateTargetResponse = 0x0001;
     }
 
@@ -42,7 +42,7 @@ public static class TargetNavigator
     /// <summary>The event IDs.</summary>
     public static class Events
     {
-        /// <summary>TargetUpdated: info priority, payload TargetUpdatedEvent.</summary>
+        /// <summary>Info priority, payload TargetUpdatedEvent.</summary>
         public const uint TargetUpdated = 0x0000;
     }
 
@@ -66,10 +66,8 @@ public static class TargetNavigator
             Name = MatterFields.Required(value, 1, "name").GetString(),
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "identifier");
             writer.WriteUInt64(Identifier);
@@ -86,10 +84,8 @@ public static class TargetNavigator
 
         public string? Data { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "target");
             writer.WriteUInt64(Target);
@@ -129,7 +125,7 @@ public static class TargetNavigator
         /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
         public static TargetUpdatedEvent Read(MatterValue value) => new()
         {
-            TargetList = MatterFields.Optional(value, 0, "targetList") is { IsNull: false } field0 ? field0.GetList(static item => TargetInfoStruct.Read(item)) : null,
+            TargetList = MatterFields.Optional(value, 0, "targetList") is { IsNull: false } field0 ? field0.GetList(TargetInfoStruct.Read) : null,
             CurrentTarget = MatterFields.Optional(value, 1, "currentTarget") is { IsNull: false } field1 ? field1.GetByte() : null,
             Data = MatterFields.Optional(value, 2, "data") is { IsNull: false } field2 ? field2.GetBytes() : null,
         };

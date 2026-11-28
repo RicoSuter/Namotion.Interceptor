@@ -17,9 +17,9 @@ public static class LocalizationConfiguration
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>ActiveLocale: string, writable.</summary>
+        /// <summary>string, writable.</summary>
         public const uint ActiveLocale = 0x0000;
-        /// <summary>SupportedLocales: list of string.</summary>
+        /// <summary>List of string.</summary>
         public const uint SupportedLocales = 0x0001;
     }
 }

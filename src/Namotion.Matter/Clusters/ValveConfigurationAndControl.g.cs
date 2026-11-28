@@ -27,36 +27,36 @@ public static class ValveConfigurationAndControl
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>OpenDuration: elapsed-s, nullable.</summary>
+        /// <summary>elapsed-s, nullable.</summary>
         public const uint OpenDuration = 0x0000;
-        /// <summary>DefaultOpenDuration: elapsed-s, nullable, writable.</summary>
+        /// <summary>elapsed-s, nullable, writable.</summary>
         public const uint DefaultOpenDuration = 0x0001;
-        /// <summary>AutoCloseTime: epoch-us, nullable.</summary>
+        /// <summary>epoch-us, nullable.</summary>
         public const uint AutoCloseTime = 0x0002;
-        /// <summary>RemainingDuration: elapsed-s, nullable.</summary>
+        /// <summary>elapsed-s, nullable.</summary>
         public const uint RemainingDuration = 0x0003;
-        /// <summary>CurrentState: ValveStateEnum, nullable.</summary>
+        /// <summary>ValveStateEnum, nullable.</summary>
         public const uint CurrentState = 0x0004;
-        /// <summary>TargetState: ValveStateEnum, nullable.</summary>
+        /// <summary>ValveStateEnum, nullable.</summary>
         public const uint TargetState = 0x0005;
-        /// <summary>CurrentLevel: percent, nullable.</summary>
+        /// <summary>percent, nullable.</summary>
         public const uint CurrentLevel = 0x0006;
-        /// <summary>TargetLevel: percent, nullable.</summary>
+        /// <summary>percent, nullable.</summary>
         public const uint TargetLevel = 0x0007;
-        /// <summary>DefaultOpenLevel: percent, writable.</summary>
+        /// <summary>percent, writable.</summary>
         public const uint DefaultOpenLevel = 0x0008;
-        /// <summary>ValveFault: ValveFaultBitmap.</summary>
+        /// <summary>ValveFaultBitmap.</summary>
         public const uint ValveFault = 0x0009;
-        /// <summary>LevelStep: uint8.</summary>
+        /// <summary>uint8.</summary>
         public const uint LevelStep = 0x000A;
     }
 
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>Open: payload OpenRequest, status response.</summary>
+        /// <summary>Payload OpenRequest, status response.</summary>
         public const uint Open = 0x0000;
-        /// <summary>Close: no fields, status response.</summary>
+        /// <summary>No fields, status response.</summary>
         public const uint Close = 0x0001;
     }
 
@@ -70,9 +70,9 @@ public static class ValveConfigurationAndControl
     /// <summary>The event IDs.</summary>
     public static class Events
     {
-        /// <summary>ValveStateChanged: info priority, payload ValveStateChangedEvent.</summary>
+        /// <summary>Info priority, payload ValveStateChangedEvent.</summary>
         public const uint ValveStateChanged = 0x0000;
-        /// <summary>ValveFault: info priority, payload ValveFaultEvent.</summary>
+        /// <summary>Info priority, payload ValveFaultEvent.</summary>
         public const uint ValveFault = 0x0001;
     }
 
@@ -106,10 +106,8 @@ public static class ValveConfigurationAndControl
 
         public byte? TargetLevel { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             if (OpenDuration is { } field0)
             {

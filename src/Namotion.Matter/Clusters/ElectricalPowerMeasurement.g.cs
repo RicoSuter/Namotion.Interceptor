@@ -33,50 +33,50 @@ public static class ElectricalPowerMeasurement
     /// <summary>The attribute IDs.</summary>
     public static class Attributes
     {
-        /// <summary>PowerMode: PowerModeEnum.</summary>
+        /// <summary>PowerModeEnum.</summary>
         public const uint PowerMode = 0x0000;
-        /// <summary>NumberOfMeasurementTypes: uint8.</summary>
+        /// <summary>uint8.</summary>
         public const uint NumberOfMeasurementTypes = 0x0001;
-        /// <summary>Accuracy: list of Globals.MeasurementAccuracyStruct.</summary>
+        /// <summary>List of Globals.MeasurementAccuracyStruct.</summary>
         public const uint Accuracy = 0x0002;
-        /// <summary>Ranges: list of MeasurementRangeStruct.</summary>
+        /// <summary>List of MeasurementRangeStruct.</summary>
         public const uint Ranges = 0x0003;
-        /// <summary>Voltage: voltage-mV, nullable.</summary>
+        /// <summary>voltage-mV, nullable.</summary>
         public const uint Voltage = 0x0004;
-        /// <summary>ActiveCurrent: amperage-mA, nullable.</summary>
+        /// <summary>amperage-mA, nullable.</summary>
         public const uint ActiveCurrent = 0x0005;
-        /// <summary>ReactiveCurrent: amperage-mA, nullable.</summary>
+        /// <summary>amperage-mA, nullable.</summary>
         public const uint ReactiveCurrent = 0x0006;
-        /// <summary>ApparentCurrent: amperage-mA, nullable.</summary>
+        /// <summary>amperage-mA, nullable.</summary>
         public const uint ApparentCurrent = 0x0007;
-        /// <summary>ActivePower: power-mW, nullable.</summary>
+        /// <summary>power-mW, nullable.</summary>
         public const uint ActivePower = 0x0008;
-        /// <summary>ReactivePower: power-mVAR, nullable.</summary>
+        /// <summary>power-mVAR, nullable.</summary>
         public const uint ReactivePower = 0x0009;
-        /// <summary>ApparentPower: power-mVA, nullable.</summary>
+        /// <summary>power-mVA, nullable.</summary>
         public const uint ApparentPower = 0x000A;
-        /// <summary>RmsVoltage: voltage-mV, nullable.</summary>
+        /// <summary>voltage-mV, nullable.</summary>
         public const uint RmsVoltage = 0x000B;
-        /// <summary>RmsCurrent: amperage-mA, nullable.</summary>
+        /// <summary>amperage-mA, nullable.</summary>
         public const uint RmsCurrent = 0x000C;
-        /// <summary>RmsPower: power-mW, nullable.</summary>
+        /// <summary>power-mW, nullable.</summary>
         public const uint RmsPower = 0x000D;
-        /// <summary>Frequency: int64, nullable.</summary>
+        /// <summary>int64, nullable.</summary>
         public const uint Frequency = 0x000E;
-        /// <summary>HarmonicCurrents: list of HarmonicMeasurementStruct, nullable.</summary>
+        /// <summary>List of HarmonicMeasurementStruct, nullable.</summary>
         public const uint HarmonicCurrents = 0x000F;
-        /// <summary>HarmonicPhases: list of HarmonicMeasurementStruct, nullable.</summary>
+        /// <summary>List of HarmonicMeasurementStruct, nullable.</summary>
         public const uint HarmonicPhases = 0x0010;
-        /// <summary>PowerFactor: int64, nullable.</summary>
+        /// <summary>int64, nullable.</summary>
         public const uint PowerFactor = 0x0011;
-        /// <summary>NeutralCurrent: amperage-mA, nullable.</summary>
+        /// <summary>amperage-mA, nullable.</summary>
         public const uint NeutralCurrent = 0x0012;
     }
 
     /// <summary>The event IDs.</summary>
     public static class Events
     {
-        /// <summary>MeasurementPeriodRanges: info priority, payload MeasurementPeriodRangesEvent.</summary>
+        /// <summary>Info priority, payload MeasurementPeriodRangesEvent.</summary>
         public const uint MeasurementPeriodRanges = 0x0000;
     }
 
@@ -93,10 +93,8 @@ public static class ElectricalPowerMeasurement
             Measurement = MatterFields.Optional(value, 1, "measurement") is { IsNull: false } field1 ? field1.GetInt64() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "order");
             writer.WriteUInt64(Order);
@@ -153,10 +151,8 @@ public static class ElectricalPowerMeasurement
             MaxSystime = MatterFields.Optional(value, 10, "maxSystime") is { IsNull: false } field10 ? field10.GetUInt64() : null,
         };
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "measurementType");
             writer.WriteUInt64((ulong)MeasurementType);
@@ -223,7 +219,7 @@ public static class ElectricalPowerMeasurement
         /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
         public static MeasurementPeriodRangesEvent Read(MatterValue value) => new()
         {
-            Ranges = MatterFields.Required(value, 0, "ranges").GetList(static item => MeasurementRangeStruct.Read(item)),
+            Ranges = MatterFields.Required(value, 0, "ranges").GetList(MeasurementRangeStruct.Read),
         };
     }
 }

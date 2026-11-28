@@ -29,9 +29,9 @@ public static class KeypadInput
     /// <summary>The command IDs.</summary>
     public static class Commands
     {
-        /// <summary>SendKey: payload SendKeyRequest, response SendKeyResponse.</summary>
+        /// <summary>Payload SendKeyRequest, response SendKeyResponse.</summary>
         public const uint SendKey = 0x0000;
-        /// <summary>SendKeyResponse: payload SendKeyResponse.</summary>
+        /// <summary>Payload SendKeyResponse.</summary>
         public const uint SendKeyResponse = 0x0001;
     }
 
@@ -143,10 +143,8 @@ public static class KeypadInput
     {
         public required CecKeyCodeEnum KeyCode { get; init; }
 
-        /// <inheritdoc />
         public void Write(IMatterValueWriter writer)
         {
-            ArgumentNullException.ThrowIfNull(writer);
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "keyCode");
             writer.WriteUInt64((ulong)KeyCode);
