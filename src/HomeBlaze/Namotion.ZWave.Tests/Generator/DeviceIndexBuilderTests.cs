@@ -127,6 +127,34 @@ public sealed class DeviceIndexBuilderTests : IDisposable
     }
 
     [Fact]
+    public void WhenATextIsEmpty_ThenItIsLeftOutUnlessAConditionalVariantSelectsIt()
+    {
+        // Arrange: zwave-js drops an empty text, also when it is the variant that applies.
+        Write("devices/0x0086/empty.json", """
+            {
+                "manufacturer": "AEON Labs", "manufacturerId": "0x0086", "label": "L", "description": "",
+                "devices": [{ "productType": "0x0001", "productId": "0x0005" }],
+                "firmwareVersion": { "min": "0.0", "max": "255.255" },
+                "metadata": {
+                    "inclusion": "",
+                    "exclusion": [{ "$if": "firmwareVersion >= 2.0", "value": "" }, "Old."],
+                    "reset": [{ "$if": "firmwareVersion >= 2.0", "value": "New." }, ""]
+                }
+            }
+            """);
+
+        // Act
+        var index = DeviceIndexBuilder.Build(_root, "test");
+
+        // Assert
+        var device = index.Devices.Single(device => device.File == "0x0086/empty.json");
+        Assert.Empty(device.Description);
+        Assert.Empty(device.Inclusion);
+        Assert.Equal([("firmwareVersion >= 2.0", ""), (null, "Old.")], device.Exclusion.Select(variant => (variant.If, variant.Value)));
+        Assert.Equal([("firmwareVersion >= 2.0", "New.")], device.Reset.Select(variant => (variant.If, variant.Value)));
+    }
+
+    [Fact]
     public void WhenAnUnusedPropertyImportsWithASelector_ThenTheIndexIsBuilt()
     {
         // Arrange
@@ -168,6 +196,7 @@ public sealed class DeviceIndexBuilderTests : IDisposable
     [InlineData(""" "metadata": { "$import": "templates/\u0000.json#metadata" } """, "no valid path")]
     [InlineData(""" "metadata": { "$import": 5 } """, "import")]
     [InlineData(""" "label": "L", "metadata": { "comments": { "level": "critical", "text": "T" } } """, "critical")]
+    [InlineData(""" "label": [{ "$if": "firmwareVersion >= 2.0", "value": "" }, "L"] """, "empty label")]
     public void WhenADeviceFileIsInvalid_ThenBuildingFailsNamingTheProblem(string property, string expected)
     {
         // Arrange

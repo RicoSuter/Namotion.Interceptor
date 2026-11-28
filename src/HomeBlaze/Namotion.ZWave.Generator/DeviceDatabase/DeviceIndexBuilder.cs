@@ -101,13 +101,13 @@ internal static class DeviceIndexBuilder
                 ParseVersion(RequiredString(firmware, "min")),
                 ParseVersion(RequiredString(firmware, "max")),
                 device["preferred"]?.GetValue<bool>() ?? false,
-                Variants(device["label"], "label") is { Count: > 0 } label ? label : throw new InvalidDataException("lacks label"),
-                Variants(device["description"], "description"),
-                Variants(metadata["inclusion"], "inclusion"),
-                Variants(metadata["exclusion"], "exclusion"),
-                Variants(metadata["reset"], "reset"),
-                Variants(metadata["wakeup"], "wakeup"),
-                Variants(metadata["manual"], "manual"),
+                Label(device["label"]),
+                OptionalText(device["description"], "description"),
+                OptionalText(metadata["inclusion"], "inclusion"),
+                OptionalText(metadata["exclusion"], "exclusion"),
+                OptionalText(metadata["reset"], "reset"),
+                OptionalText(metadata["wakeup"], "wakeup"),
+                OptionalText(metadata["manual"], "manual"),
                 Comments(metadata["comments"]));
         }
         catch (Exception exception) when (exception is InvalidDataException or InvalidOperationException or FormatException)
@@ -121,6 +121,30 @@ internal static class DeviceIndexBuilder
             .Select(item => item as JsonObject ?? throw new InvalidDataException("devices has an entry that is no object"))
             .Select(product => new ZWaveDeviceIndexProduct(ParseId(RequiredString(product, "productType")), ParseId(RequiredString(product, "productId"))))
             .ToList();
+
+    private static List<ZWaveDeviceIndexVariant> Label(JsonNode? node)
+    {
+        var label = Variants(node, "label");
+        if (label.Count == 0)
+        {
+            throw new InvalidDataException("lacks label");
+        }
+
+        return label.Exists(variant => variant.Value.Length == 0) ? throw new InvalidDataException("has an empty label") : label;
+    }
+
+    // zwave-js drops an empty text. An empty variant before others still stops the search, so only trailing ones are
+    // removed, and the runtime reads an empty text that remains as null.
+    private static List<ZWaveDeviceIndexVariant> OptionalText(JsonNode? node, string property)
+    {
+        var variants = Variants(node, property);
+        while (variants.Count > 0 && variants[^1].Value.Length == 0)
+        {
+            variants.RemoveAt(variants.Count - 1);
+        }
+
+        return variants;
+    }
 
     // A plain string, or a list of { "$if", "value" } entries whose last entry may be a plain string.
     private static List<ZWaveDeviceIndexVariant> Variants(JsonNode? node, string property)

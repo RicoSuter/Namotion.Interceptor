@@ -64,6 +64,22 @@ public class ZWaveDeviceLookupTests
             description!.Comments.ToArray());
     }
 
+    [Fact]
+    public void WhenTheMatchingVariantIsEmpty_ThenTheTextIsNull()
+    {
+        // Arrange
+        var lookup = ZWaveDeviceLookup.Create(Index(Entry(
+            description: [new ZWaveDeviceIndexVariant("firmwareVersion >= 2.0", ""), new ZWaveDeviceIndexVariant(null, "Old device")])));
+
+        // Act
+        lookup.TryFind(Context(new ZWaveVersion(2, 0)), out var newer);
+        lookup.TryFind(Context(new ZWaveVersion(1, 0)), out var older);
+
+        // Assert
+        Assert.Null(newer!.Description);
+        Assert.Equal("Old device", older!.Description);
+    }
+
     [Theory]
     [InlineData("https://example.com/manual.pdf", "https://example.com/manual.pdf")]
     [InlineData("http://example.com/manual.pdf", "http://example.com/manual.pdf")]
@@ -121,6 +137,7 @@ public class ZWaveDeviceLookupTests
     [InlineData("not json")]
     [InlineData("""{ "formatVersion": 2, "source": "test", "manufacturers": [], "devices": [] }""")]
     [InlineData("""{ "formatVersion": 1, "devices": [{ "file": "x.json", "firmwareMin": "0.0", "firmwareMax": "255.255", "label": [] }] }""")]
+    [InlineData("""{ "formatVersion": 1, "devices": [{ "file": "x.json", "firmwareMin": "0.0", "firmwareMax": "255.255", "label": [{ "value": "" }] }] }""")]
     [InlineData("""{ "formatVersion": 1, "devices": [{ "file": "x.json", "firmwareMin": "0.0", "firmwareMax": "1.256", "label": [{ "value": "L" }] }] }""")]
     [InlineData("""{ "formatVersion": 1, "devices": [{ "file": "x.json", "firmwareMin": "0.0", "firmwareMax": "255.255", "label": [{ "if": "color === 1", "value": "L" }] }] }""")]
     public void WhenTheIndexIsInvalid_ThenLoadingFails(string json)
