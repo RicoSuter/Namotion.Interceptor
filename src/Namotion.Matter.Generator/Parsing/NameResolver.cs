@@ -7,13 +7,10 @@ namespace Namotion.Matter.Generator.Parsing;
 internal sealed class NameResolver(GeneratorOverrides overrides, IReadOnlyDictionary<string, string> propertyNames)
 {
     public string GetIdentifier(string path, string name)
-        => overrides.Identifiers.TryGetValue(path, out var identifier) ? identifier : MatterNames.ToIdentifier(GetPropertyName(name));
+        => overrides.Identifiers.TryGetValue(path, out var identifier) ? identifier : MatterNames.ToIdentifier(GetWireName(name));
 
-    public string GetIdentifier(string name) => MatterNames.ToIdentifier(GetPropertyName(name));
+    public string GetIdentifier(string name) => MatterNames.ToIdentifier(GetWireName(name));
 
-    public string GetWireName(string path, string name)
-        => overrides.WireNames.TryGetValue(path, out var wireName) ? wireName : GetPropertyName(name);
-
-    private string GetPropertyName(string name)
+    public string GetWireName(string name)
         => propertyNames.TryGetValue(name, out var propertyName) ? propertyName : MatterNames.ToPropertyName(name);
 }

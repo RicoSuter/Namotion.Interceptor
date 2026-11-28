@@ -60,7 +60,7 @@ internal sealed class DefinitionFactory(TypeResolver types, NameResolver names, 
             command.Id,
             names.GetIdentifier(path, command.Name),
             command.Name,
-            names.GetWireName(path, command.Name),
+            names.GetWireName(command.Name),
             PayloadPlanner.IsRequest(command),
             command.Response is null or "Y" or "N" ? null : names.GetIdentifier($"{plan.Name}.{command.Response}", command.Response),
             command.IsTimed,
@@ -78,7 +78,7 @@ internal sealed class DefinitionFactory(TypeResolver types, NameResolver names, 
             @event.Id,
             names.GetIdentifier(path, @event.Name),
             @event.Name,
-            names.GetWireName(path, @event.Name),
+            names.GetWireName(@event.Name),
             @event.Priority ?? "info",
             CreateFields(plan, @event.Fields, $"{owner.Name}.{@event.Name}"),
             !HasPayload(@event.Fields) ? null : CreateRecordReference(payloads.GetRecordName(owner, @event), owner),
@@ -92,7 +92,7 @@ internal sealed class DefinitionFactory(TypeResolver types, NameResolver names, 
             .Select(field =>
             {
                 var fieldPath = $"{path}.{field.Name}";
-                return new FieldDefinition(field.Id, names.GetIdentifier(fieldPath, field.Name), field.Name, names.GetWireName(fieldPath, field.Name),
+                return new FieldDefinition(field.Id, names.GetIdentifier(fieldPath, field.Name), field.Name, names.GetWireName(field.Name),
                     types.Resolve(scope, field.Type, field.EntryType, fieldPath), field.IsNullable, !field.Conformance.IsAlwaysMandatory, field.Conformance);
             })
             .ToArray();

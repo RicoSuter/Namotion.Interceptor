@@ -309,21 +309,16 @@ public class DataModelLoaderTests
     }
 
     [Fact]
-    public void WhenNamesAreOverridden_ThenOverridesReplaceTheNamingRule()
+    public void WhenIdentifierIsOverridden_ThenOverrideReplacesTheNamingRule()
     {
         // Arrange
-        var overrides = new GeneratorOverrides
-        {
-            Identifiers = new Dictionary<string, string> { ["Test.ModeEnum.Auto"] = "Automatic" },
-            WireNames = new Dictionary<string, string> { ["Test.MoveTo.Level"] = "lvl" }
-        };
+        var overrides = new GeneratorOverrides { Identifiers = new Dictionary<string, string> { ["Test.ModeEnum.Auto"] = "Automatic" } };
 
         // Act
         var cluster = Assert.Single(Load([TestCluster], overrides).Clusters);
 
         // Assert
         Assert.Equal("Automatic", cluster.DataTypes.OfType<EnumDefinition>().Single().Items[0].Name);
-        Assert.Equal("lvl", cluster.Commands[0].Fields[0].WireName);
     }
 
     [Fact]

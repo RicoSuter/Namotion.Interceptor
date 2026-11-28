@@ -9,10 +9,6 @@
     "WebRtcTransportRequestor",
     "ZoneManagement"
   ],
-  // Commands whose fields are those of another command of the same cluster, beyond those matter.js states.
-  "sharedCommandPayloads": {},
-  // Wire names that differ from matter.js's property name.
-  "wireNames": {},
   // C# identifiers for names the naming rule cannot turn into a usable identifier. matter.js names four global structs
   // by their specification base type name; "currency" would collide with its field Currency.
   "identifiers": {
