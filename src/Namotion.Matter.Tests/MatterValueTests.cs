@@ -1,12 +1,10 @@
 using System.Globalization;
-using System.Text.Json;
+using static Namotion.Matter.Tests.MatterJson;
 
 namespace Namotion.Matter.Tests;
 
 public class MatterValueTests
 {
-    private static MatterValue Parse(string json) => new(JsonDocument.Parse(json).RootElement.Clone());
-
     [Theory]
     [InlineData("null", MatterValueKind.Null)]
     [InlineData("true", MatterValueKind.Boolean)]

@@ -1,8 +1,5 @@
-using System.Buffers;
-using System.Text;
-using System.Text.Json;
 using Namotion.Matter.Clusters;
-using Namotion.Matter.Server;
+using static Namotion.Matter.Tests.MatterJson;
 
 namespace Namotion.Matter.Tests.Clusters;
 
@@ -160,18 +157,5 @@ public class GeneratedTypeTests
 
         // Assert
         Assert.Equal("""{"node":5,"endpoint":1,"cluster":6}""", json);
-    }
-
-    private static MatterValue Parse(string json) => new(JsonDocument.Parse(json).RootElement.Clone());
-
-    private static string Write(IMatterPayload payload)
-    {
-        var buffer = new ArrayBufferWriter<byte>();
-        using (var jsonWriter = new Utf8JsonWriter(buffer))
-        {
-            payload.Write(new JsonMatterValueWriter(jsonWriter));
-        }
-
-        return Encoding.UTF8.GetString(buffer.WrittenSpan);
     }
 }
