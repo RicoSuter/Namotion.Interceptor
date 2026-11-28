@@ -68,32 +68,41 @@ internal sealed class DeviceFileReader(string devicesDirectory)
         }
     }
 
+    // The import takes the place of "$import" in the object, as in zwave-js: a property before it is overridden by the
+    // imported one, a property after it overrides the imported one.
     private JsonObject ResolveObject(JsonObject jsonObject, string path, int depth, IReadOnlySet<string>? properties = null)
     {
         var result = new JsonObject();
-        if (jsonObject[ImportProperty] is JsonValue import)
-        {
-            if (depth >= MaximumImportDepth)
-            {
-                throw new InvalidDataException($"{Relative(path)} has an import cycle at '{import}'.");
-            }
-
-            var (targetPath, target) = Find(import.GetValue<string>(), path);
-            foreach (var (name, value) in ResolveObject(target, targetPath, depth + 1, properties))
-            {
-                result[name] = value?.DeepClone();
-            }
-        }
-
         foreach (var (name, value) in jsonObject)
         {
-            if (name != ImportProperty && (properties is null || properties.Contains(name)))
+            if (name == ImportProperty)
+            {
+                foreach (var (importedName, importedValue) in ResolveImport(value, path, depth, properties))
+                {
+                    result[importedName] = importedValue?.DeepClone();
+                }
+            }
+            else if (properties is null || properties.Contains(name))
             {
                 result[name] = Resolve(value, path, depth);
             }
         }
 
         return result;
+    }
+
+    private JsonObject ResolveImport(JsonNode? import, string path, int depth, IReadOnlySet<string>? properties)
+    {
+        if (depth >= MaximumImportDepth)
+        {
+            throw new InvalidDataException($"{Relative(path)} has an import cycle at '{import}'.");
+        }
+
+        var reference = import is JsonValue value && value.TryGetValue<string>(out var text)
+            ? text
+            : throw new InvalidDataException($"{Relative(path)} has an import that is no string.");
+        var (targetPath, target) = Find(reference, path);
+        return ResolveObject(target, targetPath, depth + 1, properties);
     }
 
     private (string Path, JsonObject Target) Find(string reference, string importingPath)

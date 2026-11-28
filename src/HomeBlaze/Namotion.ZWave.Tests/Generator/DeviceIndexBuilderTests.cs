@@ -49,7 +49,7 @@ public sealed class DeviceIndexBuilderTests : IDisposable
     }
 
     [Fact]
-    public void WhenBuildingTheIndex_ThenImportsAreResolvedAndLocalPropertiesWin()
+    public void WhenBuildingTheIndex_ThenImportsAreResolved()
     {
         // Act
         var index = DeviceIndexBuilder.Build(_root, "test");
@@ -64,6 +64,30 @@ public sealed class DeviceIndexBuilderTests : IDisposable
         Assert.Equal("https://example.com/stick", stick.Manual.Single().Value);
         Assert.Empty(stick.WakeUp);
         Assert.False(stick.Preferred);
+    }
+
+    [Theory]
+    [InlineData(""" "inclusion": "Local.", "$import": "templates/aeotec.json#metadata" """, "Press once.")]
+    [InlineData(""" "$import": "templates/aeotec.json#metadata", "inclusion": "Local." """, "Local.")]
+    public void WhenAPropertyIsBesideAnImport_ThenTheLaterOneWins(string metadata, string expected)
+    {
+        // Arrange
+        Write("devices/0x0086/order.json", $$"""
+            {
+                "manufacturer": "AEON Labs", "manufacturerId": "0x0086", "label": "L", "description": "D",
+                "devices": [{ "productType": "0x0001", "productId": "0x0004" }],
+                "firmwareVersion": { "min": "0.0", "max": "255.255" },
+                "metadata": { {{metadata}} }
+            }
+            """);
+
+        // Act
+        var index = DeviceIndexBuilder.Build(_root, "test");
+
+        // Assert
+        var device = index.Devices.Single(device => device.File == "0x0086/order.json");
+        Assert.Equal(expected, device.Inclusion.Single().Value);
+        Assert.Equal("Hold the button.", device.Reset.Single().Value);
     }
 
     [Fact]
