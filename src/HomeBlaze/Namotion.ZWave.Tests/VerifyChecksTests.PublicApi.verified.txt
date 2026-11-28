@@ -1,6 +1,188 @@
 ﻿[assembly: System.Reflection.AssemblyMetadata("RepositoryUrl", "https://github.com/RicoSuter/Namotion.Interceptor")]
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("Namotion.ZWave.Tests")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETCoreApp,Version=v10.0", FrameworkDisplayName=".NET 10.0")]
+namespace Namotion.ZWave.CommandClasses
+{
+    public interface IZWaveCommand
+    {
+        byte Command { get; }
+        Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClass { get; }
+        void EncodePayload(System.Buffers.IBufferWriter<byte> buffer, byte version);
+    }
+    public interface IZWaveCommand<TSelf> : Namotion.ZWave.CommandClasses.IZWaveCommand
+        where TSelf :  class, Namotion.ZWave.CommandClasses.IZWaveCommand<TSelf>
+    {
+        Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
+        byte CommandId { get; }
+        byte MinimumVersion { get; }
+        bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out TSelf? command);
+    }
+    public sealed class UnknownCommand : Namotion.ZWave.CommandClasses.IZWaveCommand, System.IEquatable<Namotion.ZWave.CommandClasses.UnknownCommand>
+    {
+        public UnknownCommand(Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClass, byte Command, System.ReadOnlyMemory<byte> Payload, Namotion.ZWave.CommandClasses.UnknownCommandReason Reason) { }
+        public byte Command { get; init; }
+        public Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClass { get; init; }
+        public System.ReadOnlyMemory<byte> Payload { get; init; }
+        public Namotion.ZWave.CommandClasses.UnknownCommandReason Reason { get; init; }
+        public void EncodePayload(System.Buffers.IBufferWriter<byte> buffer, byte version) { }
+        public static Namotion.ZWave.CommandClasses.UnknownCommand Create(System.ReadOnlySpan<byte> command, Namotion.ZWave.CommandClasses.UnknownCommandReason reason) { }
+    }
+    public enum UnknownCommandReason
+    {
+        Unknown = 0,
+        Malformed = 1,
+        Unsupported = 2,
+    }
+    public enum ZWaveCommandClassId : byte
+    {
+        NoOperation = 0,
+        ZensorNet = 2,
+        ZwaveLongRange = 4,
+        Basic = 32,
+        ControllerReplication = 33,
+        ApplicationStatus = 34,
+        Zip = 35,
+        SecurityPanelMode = 36,
+        SwitchBinary = 37,
+        SwitchMultilevel = 38,
+        SwitchAll = 39,
+        SwitchToggleBinary = 40,
+        SwitchToggleMultilevel = 41,
+        ChimneyFan = 42,
+        SceneActivation = 43,
+        SceneActuatorConf = 44,
+        SceneControllerConf = 45,
+        SecurityPanelZone = 46,
+        SecurityPanelZoneSensor = 47,
+        SensorBinary = 48,
+        SensorMultilevel = 49,
+        Meter = 50,
+        SwitchColor = 51,
+        NetworkManagementInclusion = 52,
+        MeterPulse = 53,
+        BasicTariffInfo = 54,
+        HrvStatus = 55,
+        ThermostatHeating = 56,
+        HrvControl = 57,
+        DcpConfig = 58,
+        DcpMonitor = 59,
+        MeterTblConfig = 60,
+        MeterTblMonitor = 61,
+        MeterTblPush = 62,
+        Prepayment = 63,
+        ThermostatMode = 64,
+        PrepaymentEncapsulation = 65,
+        ThermostatOperatingState = 66,
+        ThermostatSetpoint = 67,
+        ThermostatFanMode = 68,
+        ThermostatFanState = 69,
+        ClimateControlSchedule = 70,
+        ThermostatSetback = 71,
+        RateTblConfig = 72,
+        RateTblMonitor = 73,
+        TariffConfig = 74,
+        TariffTblMonitor = 75,
+        DoorLockLogging = 76,
+        NetworkManagementBasic = 77,
+        ScheduleEntryLock = 78,
+        Zip6lowpan = 79,
+        BasicWindowCovering = 80,
+        MtpWindowCovering = 81,
+        NetworkManagementProxy = 82,
+        Schedule = 83,
+        NetworkManagementPrimary = 84,
+        TransportService = 85,
+        Crc16Encap = 86,
+        ApplicationCapability = 87,
+        ZipNd = 88,
+        AssociationGrpInfo = 89,
+        DeviceResetLocally = 90,
+        CentralScene = 91,
+        IpAssociation = 92,
+        Antitheft = 93,
+        ZwaveplusInfo = 94,
+        ZipGateway = 95,
+        MultiChannel = 96,
+        ZipPortal = 97,
+        DoorLock = 98,
+        UserCode = 99,
+        HumidityControlSetpoint = 100,
+        Dmx = 101,
+        BarrierOperator = 102,
+        NetworkManagementInstallationMaintenance = 103,
+        ZipNaming = 104,
+        Mailbox = 105,
+        WindowCovering = 106,
+        Irrigation = 107,
+        Supervision = 108,
+        HumidityControlMode = 109,
+        HumidityControlOperatingState = 110,
+        EntryControl = 111,
+        Configuration = 112,
+        Notification = 113,
+        ManufacturerSpecific = 114,
+        Powerlevel = 115,
+        InclusionController = 116,
+        Protection = 117,
+        Lock = 118,
+        NodeNaming = 119,
+        NodeProvisioning = 120,
+        SoundSwitch = 121,
+        FirmwareUpdateMd = 122,
+        GroupingName = 123,
+        RemoteAssociationActivate = 124,
+        RemoteAssociation = 125,
+        AntitheftUnlock = 126,
+        Battery = 128,
+        Clock = 129,
+        Hail = 130,
+        UserCredential = 131,
+        WakeUp = 132,
+        Association = 133,
+        Version = 134,
+        Indicator = 135,
+        Proprietary = 136,
+        Language = 137,
+        Time = 138,
+        TimeParameters = 139,
+        GeographicLocation = 140,
+        WakeOnCriticalMessage = 141,
+        MultiChannelAssociation = 142,
+        MultiCmd = 143,
+        EnergyProduction = 144,
+        ManufacturerProprietary = 145,
+        ScreenMd = 146,
+        ScreenAttributes = 147,
+        SimpleAvControl = 148,
+        AvContentDirectoryMd = 149,
+        AvRendererStatus = 150,
+        AvContentSearchMd = 151,
+        Security = 152,
+        AvTaggingMd = 153,
+        IpConfiguration = 154,
+        AssociationCommandConfiguration = 155,
+        SensorAlarm = 156,
+        SilenceAlarm = 157,
+        SensorConfiguration = 158,
+        Security2 = 159,
+        IrRepeater = 160,
+        Authentication = 161,
+        AuthenticationMediaWrite = 162,
+        GenericSchedule = 163,
+        ActiveSchedule = 164,
+        GeneralDiagnostics = 165,
+        Mark = 239,
+        NonInteroperable = 240,
+    }
+    public static class ZWaveCommandClasses
+    {
+        public static byte GetLatestVersion(Namotion.ZWave.CommandClasses.ZWaveCommandClassId commandClass) { }
+    }
+    public static class ZWaveCommandExtensions
+    {
+        public static byte[] Encode(this Namotion.ZWave.CommandClasses.IZWaveCommand command, byte version) { }
+    }
+}
 namespace Namotion.ZWave.Transport
 {
     public interface IZWaveTransport

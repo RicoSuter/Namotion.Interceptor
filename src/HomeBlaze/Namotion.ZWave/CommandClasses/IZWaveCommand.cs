@@ -1,0 +1,47 @@
+using System.Buffers;
+using System.Diagnostics.CodeAnalysis;
+
+namespace Namotion.ZWave.CommandClasses;
+
+/// <summary>
+/// A command of a Z-Wave command class. Its payload is the bytes after the command class ID and the command ID.
+/// </summary>
+public interface IZWaveCommand
+{
+    /// <summary>Gets the command class of the command.</summary>
+    ZWaveCommandClassId CommandClass { get; }
+
+    /// <summary>Gets the ID of the command within its command class.</summary>
+    byte Command { get; }
+
+    /// <summary>
+    /// Writes the payload in the layout of the command class version <paramref name="version"/>. Parameters that version
+    /// lacks are not written, and writing stops at the first optional parameter without a value.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="version"/> is below the version that introduced the command, or a value does not fit its field.</exception>
+    /// <exception cref="InvalidOperationException">A parameter is set while an earlier optional parameter is not, or a conditional parameter does not match its condition.</exception>
+    void EncodePayload(IBufferWriter<byte> buffer, byte version);
+}
+
+/// <summary>
+/// A command with a definition: decodable from its payload.
+/// </summary>
+/// <typeparam name="TSelf">The command type.</typeparam>
+public interface IZWaveCommand<TSelf> : IZWaveCommand
+    where TSelf : class, IZWaveCommand<TSelf>
+{
+    /// <summary>Gets the command class of the command.</summary>
+    static abstract ZWaveCommandClassId CommandClassId { get; }
+
+    /// <summary>Gets the ID of the command within its command class.</summary>
+    static abstract byte CommandId { get; }
+
+    /// <summary>Gets the command class version that introduced the command.</summary>
+    static abstract byte MinimumVersion { get; }
+
+    /// <summary>
+    /// Decodes a payload. A payload shorter than the layout of the newest version is accepted: the parameters it lacks
+    /// are null. Returns false when a parameter of the command's first version is missing or a size does not fit.
+    /// </summary>
+    static abstract bool TryDecode(ReadOnlySpan<byte> payload, [NotNullWhen(true)] out TSelf? command);
+}
