@@ -233,7 +233,7 @@ internal sealed class ZWaveDeviceLookupEntry
             ? parsed
             : throw new InvalidOperationException($"The device index entry {File} has the invalid firmware version '{version}'.");
 
-    // zwave-js drops an empty text, also when it is the variant that applies.
+    // zwave-js drops an empty metadata text, also when it is the variant that applies; an empty description is treated alike.
     private static string? EmptyAsNull(string text) => text.Length == 0 ? null : text;
 
     private string NonEmptyLabel(string label)

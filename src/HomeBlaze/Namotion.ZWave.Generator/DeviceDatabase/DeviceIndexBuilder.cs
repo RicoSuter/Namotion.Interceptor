@@ -137,8 +137,8 @@ internal static class DeviceIndexBuilder
         return label.Exists(variant => variant.Value.Length == 0) ? throw new InvalidDataException("has an empty label") : label;
     }
 
-    // zwave-js drops an empty text. An empty variant before others still stops the search, so only trailing ones are
-    // removed, and the runtime reads an empty text that remains as null.
+    // zwave-js drops an empty metadata text; an empty description is treated alike. An empty variant before others
+    // still stops the search, so only trailing ones are removed, and the runtime reads an empty text that remains as null.
     private static List<ZWaveDeviceIndexVariant> OptionalText(JsonNode? node, string property)
     {
         var variants = Variants(node, property);
