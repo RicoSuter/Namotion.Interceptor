@@ -92,6 +92,17 @@ public sealed class DeviceIndexBuilderTests : IDisposable
     }
 
     [Fact]
+    public void WhenSerializingTheIndex_ThenTheGzipHeaderNamesNoOperatingSystem()
+    {
+        // Act
+        var bytes = DeviceIndexBuilder.Serialize(DeviceIndexBuilder.Build(_root, "test"));
+
+        // Assert
+        Assert.Equal((0x1F, 0x8B), (bytes[0], bytes[1]));
+        Assert.Equal(0xFF, bytes[9]);
+    }
+
+    [Fact]
     public void WhenTheLibraryReadsTheSerializedIndex_ThenItGetsTheBuiltEntries()
     {
         // Arrange

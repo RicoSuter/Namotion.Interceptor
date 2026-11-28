@@ -13,7 +13,8 @@ Quirks of `zwave.xml` are corrected in `Namotion.ZWave.Generator/overrides.json`
 
 1. Replace `zwave.xml` with the new upstream file and update the table above.
 2. To update the tables, check out zwave-js at the new commit and run `node src/HomeBlaze/Namotion.ZWave.Generator/Scripts/port-zwave-js-registries.mjs <zwave-js>/packages/core/src/registries src/HomeBlaze/Namotion.ZWave/Definitions/Registries` (Node 22.6 or later).
-3. Regenerate with `dotnet run --project src/HomeBlaze/Namotion.ZWave.Generator -- src/HomeBlaze`, review the diff of `CommandClasses/Generated` and of the opaque command snapshot, and run the tests.
+3. To update the device index, check out zwave-js at the new commit (the `packages/config/config` folder suffices, for example with a sparse checkout) and add `--zwave-js-config <zwave-js>/packages/config/config --zwave-js-commit <commit>` to the command of the next step, with the full 40-character commit hash (`git -C <zwave-js> rev-parse HEAD`). Without both options the index is left as it is.
+4. Regenerate with `dotnet run --project src/HomeBlaze/Namotion.ZWave.Generator -- src/HomeBlaze`, review the diff of `CommandClasses/Generated` and of the opaque command snapshot, and run the tests.
 
 ## Licenses
 

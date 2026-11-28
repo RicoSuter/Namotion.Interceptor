@@ -12,6 +12,12 @@ namespace Namotion.ZWave.Generator.DeviceDatabase;
 /// </summary>
 internal static class DeviceIndexBuilder
 {
+    /// <summary>The offset of the OS field in the gzip header (RFC 1952).</summary>
+    public const int GzipOperatingSystemOffset = 9;
+
+    /// <summary>The OS value "unknown" (RFC 1952), which <see cref="Serialize"/> writes on every platform.</summary>
+    public const byte GzipUnknownOperatingSystem = 0xFF;
+
     private const string ManufacturersFile = "manufacturers.json";
 
     private static readonly FrozenSet<string> DeviceProperties = FrozenSet.Create(
@@ -34,7 +40,7 @@ internal static class DeviceIndexBuilder
     }
 
     /// <summary>
-    /// Serializes the index as gzip-compressed JSON; the same index always gives the same bytes.
+    /// Serializes the index as gzip-compressed JSON; the same index always gives the same bytes, on every platform.
     /// </summary>
     public static byte[] Serialize(ZWaveDeviceIndex index)
     {
@@ -44,7 +50,10 @@ internal static class DeviceIndexBuilder
             JsonSerializer.Serialize(gzip, index, ZWaveDeviceIndexJsonContext.Default.ZWaveDeviceIndex);
         }
 
-        return output.ToArray();
+        // The compressor writes the platform into the OS field of the gzip header; "unknown" gives the same bytes everywhere.
+        var bytes = output.ToArray();
+        bytes[GzipOperatingSystemOffset] = GzipUnknownOperatingSystem;
+        return bytes;
     }
 
     private static List<ZWaveDeviceIndexManufacturer> ReadManufacturers(string configDirectory)
