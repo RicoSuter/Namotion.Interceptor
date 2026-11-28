@@ -95,7 +95,14 @@ internal static class LayoutBuilder
         parameters = result;
         foreach (var element in ParameterElements(parent))
         {
-            if (!TryBuildParameter(element, isGroup, out var parameter, out reason))
+            // Sizes and conditions name a parameter by its offset, which the model looks up by key.
+            var key = XmlValues.Number(element, "key");
+            if (key != result.Count)
+            {
+                throw new InvalidDataException($"Parameter '{XmlValues.Text(element, "name")}' has the key {key}, but is at index {result.Count} of '{XmlValues.Text(parent, "name")}'.");
+            }
+
+            if (!TryBuildParameter(element, key, isGroup, out var parameter, out reason))
             {
                 return false;
             }
@@ -107,9 +114,8 @@ internal static class LayoutBuilder
         return true;
     }
 
-    private static bool TryBuildParameter(XElement element, bool isGroup, [NotNullWhen(true)] out ParameterModel? parameter, [NotNullWhen(false)] out string? reason)
+    private static bool TryBuildParameter(XElement element, int key, bool isGroup, [NotNullWhen(true)] out ParameterModel? parameter, [NotNullWhen(false)] out string? reason)
     {
-        var key = XmlValues.Number(element, "key");
         var name = XmlValues.Text(element, "name");
         if (element.Name == "variant_group")
         {

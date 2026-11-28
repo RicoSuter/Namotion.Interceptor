@@ -229,6 +229,19 @@ public class ZWaveXmlReaderTests
         Assert.Equal(reason, command.OpaqueReason);
     }
 
+    [Theory]
+    [InlineData("""<param key="0x00" name="A" type="BYTE" /><param key="0x02" name="B" type="BYTE" />""", "Parameter 'B' has the key 2, but is at index 1 of 'TEST_SET'.")]
+    [InlineData("""<param key="0x00" name="Count" type="BYTE" /><variant_group key="0x01" name="vg" paramOffs="0x00" sizemask="0xFF"><param key="0x01" name="A" type="BYTE" /></variant_group>""", "Parameter 'A' has the key 1, but is at index 0 of 'vg'.")]
+    public void WhenAParameterKeyIsNotItsIndex_ThenReadingFails(string parameters, string message)
+    {
+        // Arrange
+        var xml = $"""<cmd_class key="0x70" version="1" name="COMMAND_CLASS_TEST"><cmd key="0x01" name="TEST_SET">{parameters}</cmd></cmd_class>""";
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidDataException>(() => Read(xml));
+        Assert.Equal(message, exception.Message);
+    }
+
     [Fact]
     public void WhenAConditionalParameterOverrideMatches_ThenTheParameterGetsTheCondition()
     {
