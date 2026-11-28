@@ -133,10 +133,7 @@ public sealed partial record SwitchBinarySet : IZWaveCommand<SwitchBinarySet>
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(SwitchBinarySet));
         ZWaveEncoding.WriteByte(buffer, (byte)TargetValue);
         if (version < 2) return;
-        if (Duration is null)
-        {
-            return;
-        }
+        if (Duration is null) return;
         ZWaveEncoding.WriteByte(buffer, (byte)Duration.GetValueOrDefault());
     }
 }
@@ -256,10 +253,7 @@ public sealed partial record SwitchBinaryReport : IZWaveCommand<SwitchBinaryRepo
             return;
         }
         ZWaveEncoding.WriteByte(buffer, (byte)TargetValue.GetValueOrDefault());
-        if (Duration is null)
-        {
-            return;
-        }
+        if (Duration is null) return;
         ZWaveEncoding.WriteByte(buffer, (byte)Duration.GetValueOrDefault());
     }
 }

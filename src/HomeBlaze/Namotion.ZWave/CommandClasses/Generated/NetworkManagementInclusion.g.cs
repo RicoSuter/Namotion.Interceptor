@@ -257,11 +257,8 @@ public sealed partial record NetworkManagementInclusionNodeAddStatus : IZWaveCom
         }
         ZWaveEncoding.WriteByte(buffer, KexFailType.GetValueOrDefault());
         if (version < 3) return;
-        if (Dsk is null)
-        {
-            return;
-        }
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(ZWaveEncoding.SharedLength(nameof(NetworkManagementInclusionNodeAddStatus), "DSK Length", Dsk?.Length ?? -1), 0x1F, 0, "DSK Length")));
+        if (Dsk is null) return;
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(ZWaveEncoding.SharedLength(nameof(NetworkManagementInclusionNodeAddStatus), "DSK Length", Dsk?.Length ?? -1), 0x1F, 0, "DSK Length"));
         ZWaveEncoding.WriteBytes(buffer, Dsk.GetValueOrDefault().Span);
     }
 }
@@ -402,10 +399,7 @@ public sealed partial record NetworkManagementInclusionNodeRemoveStatus : IZWave
         ZWaveEncoding.WriteByte(buffer, Status);
         ZWaveEncoding.WriteByte(buffer, NodeId);
         if (version < 4) return;
-        if (ExtendedNodeId is null)
-        {
-            return;
-        }
+        if (ExtendedNodeId is null) return;
         ZWaveEncoding.WriteUInt16(buffer, ExtendedNodeId.GetValueOrDefault());
     }
 }
@@ -478,10 +472,7 @@ public sealed partial record NetworkManagementInclusionFailedNodeRemove : IZWave
         ZWaveEncoding.WriteByte(buffer, SeqNo);
         ZWaveEncoding.WriteByte(buffer, NodeId);
         if (version < 4) return;
-        if (ExtendedNodeId is null)
-        {
-            return;
-        }
+        if (ExtendedNodeId is null) return;
         ZWaveEncoding.WriteUInt16(buffer, ExtendedNodeId.GetValueOrDefault());
     }
 }
@@ -562,10 +553,7 @@ public sealed partial record NetworkManagementInclusionFailedNodeRemoveStatus : 
         ZWaveEncoding.WriteByte(buffer, Status);
         ZWaveEncoding.WriteByte(buffer, NodeId);
         if (version < 4) return;
-        if (ExtendedNodeId is null)
-        {
-            return;
-        }
+        if (ExtendedNodeId is null) return;
         ZWaveEncoding.WriteUInt16(buffer, ExtendedNodeId.GetValueOrDefault());
     }
 }
@@ -737,10 +725,7 @@ public sealed partial record NetworkManagementInclusionFailedNodeReplaceStatus :
             return;
         }
         ZWaveEncoding.WriteByte(buffer, GrantedKeys.GetValueOrDefault());
-        if (KexFailType is null)
-        {
-            return;
-        }
+        if (KexFailType is null) return;
         ZWaveEncoding.WriteByte(buffer, KexFailType.GetValueOrDefault());
     }
 }
@@ -1162,7 +1147,7 @@ public sealed partial record NetworkManagementInclusionNodeAddKeysReport : IZWav
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(NetworkManagementInclusionNodeAddKeysReport));
         ZWaveEncoding.WriteByte(buffer, SeqNo);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(RequestCsa, 0x01)));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Flag(RequestCsa, 0x01));
         ZWaveEncoding.WriteByte(buffer, RequestedKeys);
     }
 }
@@ -1300,7 +1285,7 @@ public sealed partial record NetworkManagementInclusionNodeAddDskReport : IZWave
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(NetworkManagementInclusionNodeAddDskReport));
         ZWaveEncoding.WriteByte(buffer, SeqNo);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(InputDskLength, 0x0F, 0, nameof(InputDskLength))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(InputDskLength, 0x0F, 0, nameof(InputDskLength)));
         ZWaveEncoding.WriteFixed(buffer, Dsk.Span, 16, nameof(Dsk));
     }
 }
@@ -1426,7 +1411,7 @@ public sealed partial record NetworkManagementInclusionSmartStartJoinStartedRepo
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(NetworkManagementInclusionSmartStartJoinStartedReport));
         ZWaveEncoding.WriteByte(buffer, SeqNo);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(Dsk.Length, 0x1F, 0, "DSK Length")));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(Dsk.Length, 0x1F, 0, "DSK Length"));
         ZWaveEncoding.WriteBytes(buffer, Dsk.Span);
     }
 }
@@ -1636,7 +1621,7 @@ public sealed partial record NetworkManagementInclusionIncludedNifReport : IZWav
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(NetworkManagementInclusionIncludedNifReport));
         ZWaveEncoding.WriteByte(buffer, SeqNo);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(Dsk.Length, 0x1F, 0, "DSK Length")));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(Dsk.Length, 0x1F, 0, "DSK Length"));
         ZWaveEncoding.WriteBytes(buffer, Dsk.Span);
     }
 }

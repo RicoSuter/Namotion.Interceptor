@@ -137,10 +137,7 @@ public sealed partial record ScreenAttributesReport : IZWaveCommand<ScreenAttrib
         ZWaveEncoding.WriteByte(buffer, SizeOfLineBuffer);
         ZWaveEncoding.WriteByte(buffer, NumericalPresentationOfACharacter);
         if (version < 2) return;
-        if (ScreenTimeout is null)
-        {
-            return;
-        }
+        if (ScreenTimeout is null) return;
         ZWaveEncoding.WriteByte(buffer, ScreenTimeout.GetValueOrDefault());
     }
 }

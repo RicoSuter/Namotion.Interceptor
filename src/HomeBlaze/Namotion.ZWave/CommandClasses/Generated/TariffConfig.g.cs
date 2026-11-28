@@ -134,7 +134,7 @@ public sealed partial record TariffConfigTariffTblSupplierSet : IZWaveCommand<Ta
         ZWaveEncoding.WriteUInt24(buffer, Currency);
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(StandingChargePeriod, 0x1F, 0, nameof(StandingChargePeriod)) | ZWaveEncoding.Field(StandingChargePrecision, 0xE0, 5, nameof(StandingChargePrecision))));
         ZWaveEncoding.WriteUInt32(buffer, StandingChargeValue);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(SupplierCharacter.Length, 0x1F, 0, "Number of Supplier Characters")));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(SupplierCharacter.Length, 0x1F, 0, "Number of Supplier Characters"));
         ZWaveEncoding.WriteBytes(buffer, SupplierCharacter.Span);
     }
 }
@@ -200,7 +200,7 @@ public sealed partial record TariffConfigTariffTblSet : IZWaveCommand<TariffConf
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(TariffConfigTariffTblSet));
         ZWaveEncoding.WriteByte(buffer, RateParameterSetId);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(TariffPrecision, 0xE0, 5, nameof(TariffPrecision))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(TariffPrecision, 0xE0, 5, nameof(TariffPrecision)));
         ZWaveEncoding.WriteUInt32(buffer, TariffValue);
     }
 }
@@ -252,7 +252,7 @@ public sealed partial record TariffConfigTariffTblRemove : IZWaveCommand<TariffC
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(TariffConfigTariffTblRemove));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(RateParameterSetId.Length, 0x3F, 0, "Rate Parameter Set IDs")));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(RateParameterSetId.Length, 0x3F, 0, "Rate Parameter Set IDs"));
         ZWaveEncoding.WriteBytes(buffer, RateParameterSetId.Span);
     }
 }

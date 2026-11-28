@@ -71,7 +71,7 @@ public sealed partial record NodeProvisioningSet : IZWaveCommand<NodeProvisionin
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(NodeProvisioningSet));
         ZWaveEncoding.WriteByte(buffer, SeqNo);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(Dsk.Length, 0x1F, 0, "DSK Length")));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(Dsk.Length, 0x1F, 0, "DSK Length"));
         ZWaveEncoding.WriteBytes(buffer, Dsk.Span);
         foreach (var entry in ZWaveEncoding.OrEmpty(Entries))
         {
@@ -197,7 +197,7 @@ public sealed partial record NodeProvisioningDelete : IZWaveCommand<NodeProvisio
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(NodeProvisioningDelete));
         ZWaveEncoding.WriteByte(buffer, SeqNo);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(Dsk.Length, 0x1F, 0, "DSK Length")));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(Dsk.Length, 0x1F, 0, "DSK Length"));
         ZWaveEncoding.WriteBytes(buffer, Dsk.Span);
     }
 }
@@ -330,7 +330,7 @@ public sealed partial record NodeProvisioningListIterationReport : IZWaveCommand
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(NodeProvisioningListIterationReport));
         ZWaveEncoding.WriteByte(buffer, SeqNo);
         ZWaveEncoding.WriteByte(buffer, RemainingCount);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(Dsk.Length, 0x1F, 0, "DSK Length")));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(Dsk.Length, 0x1F, 0, "DSK Length"));
         ZWaveEncoding.WriteBytes(buffer, Dsk.Span);
         foreach (var entry in ZWaveEncoding.OrEmpty(Entries))
         {
@@ -456,7 +456,7 @@ public sealed partial record NodeProvisioningGet : IZWaveCommand<NodeProvisionin
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(NodeProvisioningGet));
         ZWaveEncoding.WriteByte(buffer, SeqNo);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(Dsk.Length, 0x1F, 0, "DSK Length")));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(Dsk.Length, 0x1F, 0, "DSK Length"));
         ZWaveEncoding.WriteBytes(buffer, Dsk.Span);
     }
 }
@@ -523,7 +523,7 @@ public sealed partial record NodeProvisioningReport : IZWaveCommand<NodeProvisio
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(NodeProvisioningReport));
         ZWaveEncoding.WriteByte(buffer, SeqNo);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(Dsk.Length, 0x1F, 0, "DSK Length")));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(Dsk.Length, 0x1F, 0, "DSK Length"));
         ZWaveEncoding.WriteBytes(buffer, Dsk.Span);
         foreach (var entry in ZWaveEncoding.OrEmpty(Entries))
         {

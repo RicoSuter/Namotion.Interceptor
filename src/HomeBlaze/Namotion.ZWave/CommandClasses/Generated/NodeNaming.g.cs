@@ -62,7 +62,7 @@ public sealed partial record NodeNamingNodeNameSet : IZWaveCommand<NodeNamingNod
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(NodeNamingNodeNameSet));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(CharPresentation, 0x07, 0, nameof(CharPresentation))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(CharPresentation, 0x07, 0, nameof(CharPresentation)));
         ZWaveEncoding.WriteFixed(buffer, NodeNameChar.Span, 16, nameof(NodeNameChar));
     }
 }
@@ -158,7 +158,7 @@ public sealed partial record NodeNamingNodeNameReport : IZWaveCommand<NodeNaming
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(NodeNamingNodeNameReport));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(CharPresentation, 0x07, 0, nameof(CharPresentation))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(CharPresentation, 0x07, 0, nameof(CharPresentation)));
         ZWaveEncoding.WriteFixed(buffer, NodeNameChar.Span, 16, nameof(NodeNameChar));
     }
 }
@@ -216,7 +216,7 @@ public sealed partial record NodeNamingNodeLocationSet : IZWaveCommand<NodeNamin
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(NodeNamingNodeLocationSet));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(CharPresentation, 0x07, 0, nameof(CharPresentation))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(CharPresentation, 0x07, 0, nameof(CharPresentation)));
         ZWaveEncoding.WriteFixed(buffer, NodeLocationChar.Span, 16, nameof(NodeLocationChar));
     }
 }
@@ -312,7 +312,7 @@ public sealed partial record NodeNamingNodeLocationReport : IZWaveCommand<NodeNa
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(NodeNamingNodeLocationReport));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(CharPresentation, 0x07, 0, nameof(CharPresentation))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(CharPresentation, 0x07, 0, nameof(CharPresentation)));
         ZWaveEncoding.WriteFixed(buffer, NodeLocationChar.Span, 16, nameof(NodeLocationChar));
     }
 }

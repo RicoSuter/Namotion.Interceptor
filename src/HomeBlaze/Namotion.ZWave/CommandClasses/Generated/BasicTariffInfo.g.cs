@@ -149,12 +149,12 @@ public sealed partial record BasicTariffInfoReport : IZWaveCommand<BasicTariffIn
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(BasicTariffInfoReport));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(TotalNoImportRates, 0x0F, 0, nameof(TotalNoImportRates)) | ZWaveEncoding.Flag(Dual, 0x80)));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(E1CurrentRateInUse, 0x0F, 0, nameof(E1CurrentRateInUse))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(E1CurrentRateInUse, 0x0F, 0, nameof(E1CurrentRateInUse)));
         ZWaveEncoding.WriteUInt32(buffer, E1RateConsumptionRegister);
         ZWaveEncoding.WriteByte(buffer, E1TimeForNextRateHours);
         ZWaveEncoding.WriteByte(buffer, E1TimeForNextRateMinutes);
         ZWaveEncoding.WriteByte(buffer, E1TimeForNextRateSeconds);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(E2CurrentRateInUse, 0x0F, 0, nameof(E2CurrentRateInUse))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(E2CurrentRateInUse, 0x0F, 0, nameof(E2CurrentRateInUse)));
         ZWaveEncoding.WriteUInt32(buffer, E2RateConsumptionRegister);
     }
 }

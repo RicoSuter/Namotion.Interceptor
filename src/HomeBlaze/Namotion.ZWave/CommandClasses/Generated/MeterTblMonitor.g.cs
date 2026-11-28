@@ -113,7 +113,7 @@ public sealed partial record MeterTblMonitorMeterTblTablePointAdmNoReport : IZWa
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(MeterTblMonitorMeterTblTablePointAdmNoReport));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(MeterPointAdmNumberCharacter.Length, 0x1F, 0, "Number of Characters")));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(MeterPointAdmNumberCharacter.Length, 0x1F, 0, "Number of Characters"));
         ZWaveEncoding.WriteBytes(buffer, MeterPointAdmNumberCharacter.Span);
     }
 }
@@ -203,7 +203,7 @@ public sealed partial record MeterTblMonitorMeterTblTableIdReport : IZWaveComman
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(MeterTblMonitorMeterTblTableIdReport));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(MeterIdCharacter.Length, 0x1F, 0, "Number of Characters")));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(MeterIdCharacter.Length, 0x1F, 0, "Number of Characters"));
         ZWaveEncoding.WriteBytes(buffer, MeterIdCharacter.Span);
     }
 }
@@ -327,7 +327,7 @@ public sealed partial record MeterTblMonitorMeterTblTableCapabilityReport : IZWa
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(MeterTblMonitorMeterTblTableCapabilityReport));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(MeterType, 0x3F, 0, nameof(MeterType)) | ZWaveEncoding.Field(RateType, 0xC0, 6, nameof(RateType))));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field((int)PayMeter, 0x0F, 0, nameof(PayMeter))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field((int)PayMeter, 0x0F, 0, nameof(PayMeter)));
         ZWaveEncoding.WriteUInt24(buffer, DatasetSupported);
         ZWaveEncoding.WriteUInt24(buffer, DatasetHistorySupported);
         ZWaveEncoding.WriteUInt24(buffer, DataHistorySupported);

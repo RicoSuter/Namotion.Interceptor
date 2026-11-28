@@ -147,7 +147,7 @@ public sealed partial record ZWaveLongRangeZWaveLrCmdNodeInfoFrame : IZWaveComma
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ZWaveLongRangeZWaveLrCmdNodeInfoFrame));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(Listening, 0x80)));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Flag(Listening, 0x80));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(Controller, 0x02) | ZWaveEncoding.Flag(Sensor1000ms, 0x40)));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(SupportedSpeedReserved, 0x01) | ZWaveEncoding.Flag(SupportedSpeed100Kbps, 0x02) | ZWaveEncoding.Flag(SupportedSpeedReserved2, 0x04)));
         ZWaveEncoding.WriteByte(buffer, GenericDeviceClass);
@@ -435,7 +435,7 @@ public sealed partial record ZWaveLongRangeZWaveLrCmdSmartstartPrime : IZWaveCom
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ZWaveLongRangeZWaveLrCmdSmartstartPrime));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(Listening, 0x80)));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Flag(Listening, 0x80));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(Controller, 0x02) | ZWaveEncoding.Flag(BeamCapability, 0x10) | ZWaveEncoding.Flag(Sensor250ms, 0x20) | ZWaveEncoding.Flag(Sensor1000ms, 0x40)));
         ZWaveEncoding.WriteByte(buffer, (byte)0);
         ZWaveEncoding.WriteByte(buffer, GenericDeviceClass);
@@ -539,7 +539,7 @@ public sealed partial record ZWaveLongRangeZWaveLrCmdSmartstartInclude : IZWaveC
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ZWaveLongRangeZWaveLrCmdSmartstartInclude));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(Listening, 0x80)));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Flag(Listening, 0x80));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(Controller, 0x02) | ZWaveEncoding.Flag(BeamCapability, 0x10) | ZWaveEncoding.Flag(Sensor250ms, 0x20) | ZWaveEncoding.Flag(Sensor1000ms, 0x40)));
         ZWaveEncoding.WriteByte(buffer, (byte)0);
         ZWaveEncoding.WriteByte(buffer, GenericDeviceClass);
@@ -609,7 +609,7 @@ public sealed partial record ZWaveLongRangeZWaveLrCmdExcludeRequestConfirmation 
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ZWaveLongRangeZWaveLrCmdExcludeRequestConfirmation));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(RequestingNodeIdMsb, 0x0F, 0, nameof(RequestingNodeIdMsb))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(RequestingNodeIdMsb, 0x0F, 0, nameof(RequestingNodeIdMsb)));
         ZWaveEncoding.WriteByte(buffer, RequestingNodeIdLsb);
         ZWaveEncoding.WriteUInt32(buffer, RequestingHomeId);
     }

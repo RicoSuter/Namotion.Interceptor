@@ -78,7 +78,7 @@ public sealed partial record HumidityControlModeSet : IZWaveCommand<HumidityCont
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(HumidityControlModeSet));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field((int)Mode, 0x0F, 0, nameof(Mode))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field((int)Mode, 0x0F, 0, nameof(Mode)));
     }
 }
 
@@ -166,7 +166,7 @@ public sealed partial record HumidityControlModeReport : IZWaveCommand<HumidityC
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(HumidityControlModeReport));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field((int)Mode, 0x0F, 0, nameof(Mode))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field((int)Mode, 0x0F, 0, nameof(Mode)));
     }
 }
 

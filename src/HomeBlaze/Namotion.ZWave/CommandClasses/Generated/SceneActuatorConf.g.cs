@@ -78,7 +78,7 @@ public sealed partial record SceneActuatorConfSet : IZWaveCommand<SceneActuatorC
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(SceneActuatorConfSet));
         ZWaveEncoding.WriteByte(buffer, SceneId);
         ZWaveEncoding.WriteByte(buffer, DimmingDuration);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(Override, 0x80)));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Flag(Override, 0x80));
         ZWaveEncoding.WriteByte(buffer, Level);
     }
 }

@@ -203,7 +203,7 @@ public sealed partial record AuthenticationCapabilityReport : IZWaveCommand<Auth
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(SupportedAuthenticationTechnologyTypeBitMask.Length, 0x0F, 0, "Supported Authentication Technology Type Bit Mask length") | ZWaveEncoding.Flag(Or, 0x20) | ZWaveEncoding.Flag(Madr, 0x40) | ZWaveEncoding.Flag(Mar, 0x80)));
         ZWaveEncoding.WriteBytes(buffer, SupportedAuthenticationTechnologyTypeBitMask.Span);
         ZWaveEncoding.WriteByte(buffer, SupportedChecksumTypeBitMask);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(SupportedFallbackStatusBitMask.Length, 0x1F, 0, "Supported Fallback Status Bit Mask length")));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(SupportedFallbackStatusBitMask.Length, 0x1F, 0, "Supported Fallback Status Bit Mask length"));
         ZWaveEncoding.WriteBytes(buffer, SupportedFallbackStatusBitMask.Span);
     }
 }
@@ -270,7 +270,7 @@ public sealed partial record AuthenticationDataSet : IZWaveCommand<Authenticatio
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(AuthenticationDataSet));
         ZWaveEncoding.WriteUInt16(buffer, AuthenticationDataId);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field((int)AuthenticationTechnologyType, 0x0F, 0, nameof(AuthenticationTechnologyType))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field((int)AuthenticationTechnologyType, 0x0F, 0, nameof(AuthenticationTechnologyType)));
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(AuthenticationData.Length, 0xFF, 0, "Authentication Data length"));
         ZWaveEncoding.WriteBytes(buffer, AuthenticationData.Span);
     }
@@ -330,7 +330,7 @@ public sealed partial record AuthenticationDataGet : IZWaveCommand<Authenticatio
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(AuthenticationDataGet));
         ZWaveEncoding.WriteUInt16(buffer, AuthenticationDataId);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(ReportMore, 0x01)));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Flag(ReportMore, 0x01));
     }
 }
 
@@ -455,7 +455,7 @@ public sealed partial record AuthenticationDataReportEntry
     internal void Encode(IBufferWriter<byte> buffer)
     {
         ZWaveEncoding.WriteUInt16(buffer, AuthenticationDataId);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(AuthenticationTechnologyType, 0x0F, 0, nameof(AuthenticationTechnologyType))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(AuthenticationTechnologyType, 0x0F, 0, nameof(AuthenticationTechnologyType)));
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(AuthenticationData.Length, 0xFF, 0, "Authentication Data Length"));
         ZWaveEncoding.WriteBytes(buffer, AuthenticationData.Span);
     }
@@ -654,7 +654,7 @@ public sealed partial record AuthenticationTechnologiesCombinationGet : IZWaveCo
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(AuthenticationTechnologiesCombinationGet));
         ZWaveEncoding.WriteUInt16(buffer, AuthenticationId);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(ReportMore, 0x01)));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Flag(ReportMore, 0x01));
     }
 }
 

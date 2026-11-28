@@ -186,7 +186,7 @@ public sealed partial record ThermostatOperatingStateReport : IZWaveCommand<Ther
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ThermostatOperatingStateReport));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field((int)OperatingState, 0x0F, 0, nameof(OperatingState))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field((int)OperatingState, 0x0F, 0, nameof(OperatingState)));
     }
 }
 
@@ -421,7 +421,7 @@ public sealed partial record ThermostatOperatingStateLoggingReportEntry
 
     internal void Encode(IBufferWriter<byte> buffer)
     {
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(OperatingStateLogType, 0x0F, 0, nameof(OperatingStateLogType))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(OperatingStateLogType, 0x0F, 0, nameof(OperatingStateLogType)));
         ZWaveEncoding.WriteByte(buffer, UsageTodayHours);
         ZWaveEncoding.WriteByte(buffer, UsageTodayMinutes);
         ZWaveEncoding.WriteByte(buffer, UsageYesterdayHours);

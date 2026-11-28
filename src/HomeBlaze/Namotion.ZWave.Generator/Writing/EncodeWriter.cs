@@ -40,20 +40,15 @@ internal static class EncodeWriter
             if (parameter.Condition is { } condition)
             {
                 WriteConditional(writer, scope, index, condition);
+                continue;
             }
-            else if (scope.IsOptional(parameter))
-            {
-                if (!WriteStopIfMissing(writer, scope, index, knownPresent))
-                {
-                    return;
-                }
 
-                WriteValue(writer, scope, parameter);
-            }
-            else
+            if (scope.IsOptional(parameter) && !WriteStopIfMissing(writer, scope, index, knownPresent))
             {
-                WriteValue(writer, scope, parameter);
+                return;
             }
+
+            WriteValue(writer, scope, parameter);
         }
     }
 
@@ -61,83 +56,40 @@ internal static class EncodeWriter
     {
         var parameter = scope.Parameters[index];
         var members = GetOwnMembers(scope, parameter);
-        if (members.Count == 0 || members.Any(member => !member.IsNullable))
+        if (members.Count == 0)
         {
-            throw new InvalidDataException($"The conditional parameter '{parameter.XmlName}' of {scope.TypeName} has no nullable member that says whether it is present.");
+            throw new InvalidDataException($"The conditional parameter '{parameter.XmlName}' of {scope.TypeName} has no member that says whether it is present.");
         }
 
-        var name = CSharpText.Literal(DisplayName(scope, parameter));
+        // A decoded record of a truncated frame lacks the conditional parameter and everything after it; it encodes back to the same bytes.
         writer.Line($"if ({Expressions.Condition(scope, condition, Local(condition.ParameterKey))})");
         writer.Open();
-        WriteStopIfConditionalMissing(writer, scope, index, members, name);
+        WriteStop(writer, scope, index, members);
         WriteValue(writer, scope, parameter);
         writer.Close();
-        writer.Line($"else if ({AnySet(members)}) throw ZWaveEncoding.UnexpectedParameter(nameof({scope.TypeName}), {name});");
-    }
-
-    // A decoded record of a truncated frame lacks the conditional parameter and everything after it; it encodes back to the same bytes.
-    private static void WriteStopIfConditionalMissing(CodeWriter writer, ScopePlan scope, int index, List<MemberPlan> members, string name)
-    {
-        var laterOnly = GetLaterMembers(scope, index).Except(members).ToList();
-        var missing = $"ZWaveEncoding.MissingParameter(nameof({scope.TypeName}), {name})";
-        writer.Line($"if ({AllNull(members)})");
-        writer.Open();
-        if (laterOnly.Any(member => !member.IsNullable))
-        {
-            writer.Line($"throw {missing};");
-        }
-        else
-        {
-            if (laterOnly.Count > 0)
-            {
-                writer.Line($"if ({AnySet(laterOnly)}) throw {missing};");
-            }
-
-            writer.Line("return;");
-        }
-
-        writer.Close();
+        writer.Line($"else if ({AnySet(members)}) throw ZWaveEncoding.UnexpectedParameter(nameof({scope.TypeName}), {NameLiteral(scope, parameter)});");
     }
 
     // Returns false when the parameter can never be present, so nothing after it is written.
     private static bool WriteStopIfMissing(CodeWriter writer, ScopePlan scope, int index, HashSet<string> knownPresent)
     {
         var parameter = scope.Parameters[index];
-        var later = GetLaterMembers(scope, index);
         var own = GetOwnMembers(scope, parameter);
 
         // A parameter without members of its own (reserved, or a size field) is written when a later parameter is; a size field without its sized parameters stores 0.
-        var present = scope.GetMembers(parameter.Key).Any() ? own : own.Concat(later).Distinct().ToList();
+        var present = scope.GetMembers(parameter.Key).Any() ? own : own.Concat(GetLaterMembers(scope, index)).Distinct().ToList();
         if (present.Count == 0)
         {
             writer.Line("return;");
             return false;
         }
 
-        if (present.Any(member => !member.IsNullable || knownPresent.Contains(member.Name)))
+        if (present.Any(member => knownPresent.Contains(member.Name)))
         {
             return true;
         }
 
-        var laterOnly = later.Except(present).ToList();
-        var name = CSharpText.Literal(DisplayName(scope, parameter));
-        writer.Line($"if ({AllNull(present)})");
-        writer.Open();
-        if (laterOnly.Any(member => !member.IsNullable))
-        {
-            writer.Line($"throw ZWaveEncoding.MissingParameter(nameof({scope.TypeName}), {name});");
-        }
-        else
-        {
-            if (laterOnly.Count > 0)
-            {
-                writer.Line($"if ({AnySet(laterOnly)}) throw ZWaveEncoding.MissingParameter(nameof({scope.TypeName}), {name});");
-            }
-
-            writer.Line("return;");
-        }
-
-        writer.Close();
+        WriteStop(writer, scope, index, present);
         if (present.Count == 1)
         {
             knownPresent.Add(present[0].Name);
@@ -145,6 +97,26 @@ internal static class EncodeWriter
 
         return true;
     }
+
+    // Stops when the parameter is absent, and fails when a later parameter is set. Every member here is nullable, as a
+    // required parameter never follows an optional one.
+    private static void WriteStop(CodeWriter writer, ScopePlan scope, int index, List<MemberPlan> present)
+    {
+        var laterOnly = GetLaterMembers(scope, index).Except(present).ToList();
+        if (laterOnly.Count == 0)
+        {
+            writer.Line($"if ({AllNull(present)}) return;");
+            return;
+        }
+
+        writer.Line($"if ({AllNull(present)})");
+        writer.Open();
+        writer.Line($"if ({AnySet(laterOnly)}) throw ZWaveEncoding.MissingParameter(nameof({scope.TypeName}), {NameLiteral(scope, scope.Parameters[index])});");
+        writer.Line("return;");
+        writer.Close();
+    }
+
+    private static string NameLiteral(ScopePlan scope, ParameterModel parameter) => CSharpText.Literal(DisplayName(scope, parameter));
 
     /// <summary>The members that give a parameter its value: its own members, or the members of the parameters it sizes.</summary>
     private static List<MemberPlan> GetOwnMembers(ScopePlan scope, ParameterModel parameter)
@@ -238,8 +210,16 @@ internal static class EncodeWriter
             }
         }
 
-        return terms.Count == 0 ? "(byte)0" : $"(byte)({string.Join(" | ", terms)})";
+        return Combine(terms);
     }
+
+    // Field and Flag return a byte, so a single term needs no cast.
+    private static string Combine(List<string> terms) => terms switch
+    {
+        [] => "(byte)0",
+        [var single] => single,
+        _ => $"(byte)({string.Join(" | ", terms)})"
+    };
 
     /// <summary>
     /// The value a size field stores: the length (or count) of the parameters it sizes, minus their size change. A sized

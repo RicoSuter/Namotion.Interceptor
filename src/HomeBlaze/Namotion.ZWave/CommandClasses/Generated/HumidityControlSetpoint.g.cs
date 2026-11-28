@@ -154,7 +154,7 @@ public sealed partial record HumidityControlSetpointSet : IZWaveCommand<Humidity
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(HumidityControlSetpointSet));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field((int)SetpointType, 0x0F, 0, nameof(SetpointType))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field((int)SetpointType, 0x0F, 0, nameof(SetpointType)));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(Value.Length, 0x07, 0, "Size") | ZWaveEncoding.Field((int)Scale, 0x18, 3, nameof(Scale)) | ZWaveEncoding.Field(Precision, 0xE0, 5, nameof(Precision))));
         ZWaveEncoding.WriteBytes(buffer, Value.Span);
     }
@@ -206,7 +206,7 @@ public sealed partial record HumidityControlSetpointGet : IZWaveCommand<Humidity
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(HumidityControlSetpointGet));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field((int)SetpointType, 0x0F, 0, nameof(SetpointType))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field((int)SetpointType, 0x0F, 0, nameof(SetpointType)));
     }
 }
 
@@ -276,7 +276,7 @@ public sealed partial record HumidityControlSetpointReport : IZWaveCommand<Humid
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(HumidityControlSetpointReport));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field((int)SetpointType, 0x0F, 0, nameof(SetpointType))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field((int)SetpointType, 0x0F, 0, nameof(SetpointType)));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(Value.Length, 0x07, 0, "Size") | ZWaveEncoding.Field((int)Scale, 0x18, 3, nameof(Scale)) | ZWaveEncoding.Field(Precision, 0xE0, 5, nameof(Precision))));
         ZWaveEncoding.WriteBytes(buffer, Value.Span);
     }
@@ -416,7 +416,7 @@ public sealed partial record HumidityControlSetpointScaleSupportedGet : IZWaveCo
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(HumidityControlSetpointScaleSupportedGet));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field((int)SetpointType, 0x0F, 0, nameof(SetpointType))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field((int)SetpointType, 0x0F, 0, nameof(SetpointType)));
     }
 }
 
@@ -466,7 +466,7 @@ public sealed partial record HumidityControlSetpointScaleSupportedReport : IZWav
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(HumidityControlSetpointScaleSupportedReport));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field((int)ScaleBitMask, 0x0F, 0, nameof(ScaleBitMask))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field((int)ScaleBitMask, 0x0F, 0, nameof(ScaleBitMask)));
     }
 }
 
@@ -516,7 +516,7 @@ public sealed partial record HumidityControlSetpointCapabilitiesGet : IZWaveComm
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(HumidityControlSetpointCapabilitiesGet));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field((int)SetpointType, 0x0F, 0, nameof(SetpointType))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field((int)SetpointType, 0x0F, 0, nameof(SetpointType)));
     }
 }
 
@@ -606,7 +606,7 @@ public sealed partial record HumidityControlSetpointCapabilitiesReport : IZWaveC
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(HumidityControlSetpointCapabilitiesReport));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field((int)SetpointType, 0x0F, 0, nameof(SetpointType))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field((int)SetpointType, 0x0F, 0, nameof(SetpointType)));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(MinimumValue.Length, 0x07, 0, "Size1") | ZWaveEncoding.Field((int)Scale1, 0x18, 3, nameof(Scale1)) | ZWaveEncoding.Field(Precision1, 0xE0, 5, nameof(Precision1))));
         ZWaveEncoding.WriteBytes(buffer, MinimumValue.Span);
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(MaximumValue.Length, 0x07, 0, "Size2") | ZWaveEncoding.Field((int)Scale2, 0x18, 3, nameof(Scale2)) | ZWaveEncoding.Field(Precision2, 0xE0, 5, nameof(Precision2))));

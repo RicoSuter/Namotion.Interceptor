@@ -55,7 +55,7 @@ public sealed partial record BasicWindowCoveringStartLevelChange : IZWaveCommand
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(BasicWindowCoveringStartLevelChange));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(OpenClose, 0x40)));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Flag(OpenClose, 0x40));
     }
 }
 

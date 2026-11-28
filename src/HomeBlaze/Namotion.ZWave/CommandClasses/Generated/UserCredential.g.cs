@@ -1099,10 +1099,7 @@ public sealed partial record UserCredentialCredentialCapabilitiesReport : IZWave
             entry.Encode(buffer);
         }
         if (version < 2) return;
-        if (Vg9NumberOfCredentialSlotsPerUsers is null)
-        {
-            return;
-        }
+        if (Vg9NumberOfCredentialSlotsPerUsers is null) return;
         foreach (var entry in ZWaveEncoding.OrEmpty(Vg9NumberOfCredentialSlotsPerUsers))
         {
             entry.Encode(buffer);
@@ -1198,7 +1195,7 @@ public sealed partial record UserCredentialCredentialCapabilitiesReportVg2Proper
 
     internal void Encode(IBufferWriter<byte> buffer)
     {
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(ClSupport, 0x80)));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Flag(ClSupport, 0x80));
     }
 }
 
@@ -1620,13 +1617,13 @@ public sealed partial record UserCredentialUserSet : IZWaveCommand<UserCredentia
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(UserCredentialUserSet));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field((int)OperationType, 0x03, 0, nameof(OperationType))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field((int)OperationType, 0x03, 0, nameof(OperationType)));
         ZWaveEncoding.WriteUInt16(buffer, UserUniqueIdentifier);
         ZWaveEncoding.WriteByte(buffer, (byte)UserType);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(UserActiveState, 0x01)));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Flag(UserActiveState, 0x01));
         ZWaveEncoding.WriteByte(buffer, (byte)CredentialRule);
         ZWaveEncoding.WriteUInt16(buffer, ExpiringTimeoutMinutes);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field((int)UserNameEncoding, 0x07, 0, nameof(UserNameEncoding))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field((int)UserNameEncoding, 0x07, 0, nameof(UserNameEncoding)));
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(UserName.Length, 0xFF, 0, "User Name Length"));
         ZWaveEncoding.WriteBytes(buffer, UserName.Span);
     }
@@ -1805,10 +1802,10 @@ public sealed partial record UserCredentialUserReport : IZWaveCommand<UserCreden
         ZWaveEncoding.WriteUInt16(buffer, UserModifierNodeId);
         ZWaveEncoding.WriteUInt16(buffer, UserUniqueIdentifier);
         ZWaveEncoding.WriteByte(buffer, (byte)UserType);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(UserActiveState, 0x01)));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Flag(UserActiveState, 0x01));
         ZWaveEncoding.WriteByte(buffer, (byte)CredentialRule);
         ZWaveEncoding.WriteUInt16(buffer, ExpiringTimeoutMinutes);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field((int)UserNameEncoding, 0x07, 0, nameof(UserNameEncoding))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field((int)UserNameEncoding, 0x07, 0, nameof(UserNameEncoding)));
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(UserName.Length, 0xFF, 0, "User Name Length"));
         ZWaveEncoding.WriteBytes(buffer, UserName.Span);
     }
@@ -1892,7 +1889,7 @@ public sealed partial record UserCredentialCredentialSet : IZWaveCommand<UserCre
         ZWaveEncoding.WriteUInt16(buffer, UserUniqueIdentifier);
         ZWaveEncoding.WriteByte(buffer, (byte)CredentialType);
         ZWaveEncoding.WriteUInt16(buffer, CredentialSlot);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field((int)OperationType, 0x03, 0, nameof(OperationType))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field((int)OperationType, 0x03, 0, nameof(OperationType)));
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(CredentialData.Length, 0xFF, 0, "Credential Length"));
         ZWaveEncoding.WriteBytes(buffer, CredentialData.Span);
     }
@@ -2078,7 +2075,7 @@ public sealed partial record UserCredentialCredentialReport : IZWaveCommand<User
         ZWaveEncoding.WriteUInt16(buffer, UserUniqueIdentifier);
         ZWaveEncoding.WriteByte(buffer, (byte)CredentialType);
         ZWaveEncoding.WriteUInt16(buffer, CredentialSlot);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(Crb, 0x80)));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Flag(Crb, 0x80));
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(CredentialData.Length, 0xFF, 0, "Credential Length"));
         ZWaveEncoding.WriteBytes(buffer, CredentialData.Span);
         ZWaveEncoding.WriteByte(buffer, (byte)CredentialModifierType);
@@ -2165,7 +2162,7 @@ public sealed partial record UserCredentialCredentialLearnStart : IZWaveCommand<
         ZWaveEncoding.WriteUInt16(buffer, UserUniqueIdentifier);
         ZWaveEncoding.WriteByte(buffer, (byte)CredentialType);
         ZWaveEncoding.WriteUInt16(buffer, CredentialSlot);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field((int)OperationType, 0x03, 0, nameof(OperationType))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field((int)OperationType, 0x03, 0, nameof(OperationType)));
         ZWaveEncoding.WriteByte(buffer, CredentialLearnTimeout);
     }
 }
@@ -2781,7 +2778,7 @@ public sealed partial record UserCredentialAdminPinCodeSet : IZWaveCommand<UserC
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(UserCredentialAdminPinCodeSet));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(AdminCode.Length, 0x0F, 0, "Admin PIN Code Length")));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(AdminCode.Length, 0x0F, 0, "Admin PIN Code Length"));
         ZWaveEncoding.WriteBytes(buffer, AdminCode.Span);
     }
 }

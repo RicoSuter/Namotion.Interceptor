@@ -543,11 +543,8 @@ public sealed partial record SensorMultilevelGet : IZWaveCommand<SensorMultileve
             return;
         }
         ZWaveEncoding.WriteByte(buffer, (byte)SensorType.GetValueOrDefault());
-        if (Scale is null)
-        {
-            return;
-        }
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(Scale.GetValueOrDefault(), 0x18, 3, nameof(Scale))));
+        if (Scale is null) return;
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(Scale.GetValueOrDefault(), 0x18, 3, nameof(Scale)));
     }
 }
 
@@ -677,6 +674,6 @@ public sealed partial record SensorMultilevelSupportedScaleReport : IZWaveComman
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(SensorMultilevelSupportedScaleReport));
         ZWaveEncoding.WriteByte(buffer, (byte)SensorType);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(ScaleBitMask, 0x0F, 0, nameof(ScaleBitMask))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(ScaleBitMask, 0x0F, 0, nameof(ScaleBitMask)));
     }
 }

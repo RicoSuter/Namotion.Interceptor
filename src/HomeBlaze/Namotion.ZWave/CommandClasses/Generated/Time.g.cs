@@ -664,7 +664,7 @@ public sealed partial record TimeSet : IZWaveCommand<TimeSet>
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(TimeSet));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(Hour, 0x1F, 0, nameof(Hour))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(Hour, 0x1F, 0, nameof(Hour)));
         ZWaveEncoding.WriteByte(buffer, Minute);
         ZWaveEncoding.WriteByte(buffer, Second);
     }

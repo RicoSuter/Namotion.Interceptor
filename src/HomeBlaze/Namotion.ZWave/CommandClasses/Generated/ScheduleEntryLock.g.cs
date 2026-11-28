@@ -827,10 +827,7 @@ public sealed partial record ScheduleEntryLockScheduleEntryTypeSupportedReport :
         ZWaveEncoding.WriteByte(buffer, NumberOfSlotsWeekDay);
         ZWaveEncoding.WriteByte(buffer, NumberOfSlotsYearDay);
         if (version < 3) return;
-        if (NumberOfSlotsDailyRepeating is null)
-        {
-            return;
-        }
+        if (NumberOfSlotsDailyRepeating is null) return;
         ZWaveEncoding.WriteByte(buffer, NumberOfSlotsDailyRepeating.GetValueOrDefault());
     }
 }
@@ -1353,7 +1350,7 @@ public sealed partial record ScheduleEntryLockExtendedScheduleEntryLockEnableSet
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ScheduleEntryLockExtendedScheduleEntryLockEnableSet));
         ZWaveEncoding.WriteByte(buffer, UserIdentifierMsb);
         ZWaveEncoding.WriteByte(buffer, UserIdentifierLsb);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(Enabled, 0x01)));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Flag(Enabled, 0x01));
     }
 }
 

@@ -114,10 +114,7 @@ public sealed partial record AntitheftSet : IZWaveCommand<AntitheftSet>
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(AntiTheftHintByte.Length, 0xFF, 0, "Anti-theft Hint Number Bytes"));
         ZWaveEncoding.WriteBytes(buffer, AntiTheftHintByte.Span);
         if (version < 3) return;
-        if (ZWaveAllianceLockingEntityId is null)
-        {
-            return;
-        }
+        if (ZWaveAllianceLockingEntityId is null) return;
         ZWaveEncoding.WriteUInt16(buffer, ZWaveAllianceLockingEntityId.GetValueOrDefault());
     }
 }
@@ -238,10 +235,7 @@ public sealed partial record AntitheftReport : IZWaveCommand<AntitheftReport>
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(AntiTheftHintByte.Length, 0xFF, 0, "Anti-theft Hint Number Bytes"));
         ZWaveEncoding.WriteBytes(buffer, AntiTheftHintByte.Span);
         if (version < 3) return;
-        if (ZWaveAllianceLockingEntityId is null)
-        {
-            return;
-        }
+        if (ZWaveAllianceLockingEntityId is null) return;
         ZWaveEncoding.WriteUInt16(buffer, ZWaveAllianceLockingEntityId.GetValueOrDefault());
     }
 }

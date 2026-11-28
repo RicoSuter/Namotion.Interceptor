@@ -70,7 +70,7 @@ public sealed partial record PrepaymentBalanceGet : IZWaveCommand<PrepaymentBala
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(PrepaymentBalanceGet));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field((int)BalanceType, 0xC0, 6, nameof(BalanceType))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field((int)BalanceType, 0xC0, 6, nameof(BalanceType)));
     }
 }
 
@@ -191,9 +191,9 @@ public sealed partial record PrepaymentBalanceReport : IZWaveCommand<PrepaymentB
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(MeterType, 0x3F, 0, nameof(MeterType)) | ZWaveEncoding.Field(BalanceType, 0xC0, 6, nameof(BalanceType))));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(Scale, 0x1F, 0, nameof(Scale)) | ZWaveEncoding.Field(BalancePrecision, 0xE0, 5, nameof(BalancePrecision))));
         ZWaveEncoding.WriteUInt32(buffer, BalanceValue);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(DebtPrecision, 0xE0, 5, nameof(DebtPrecision))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(DebtPrecision, 0xE0, 5, nameof(DebtPrecision)));
         ZWaveEncoding.WriteUInt32(buffer, Debt);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(EmerCreditPrecision, 0xE0, 5, nameof(EmerCreditPrecision))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(EmerCreditPrecision, 0xE0, 5, nameof(EmerCreditPrecision)));
         ZWaveEncoding.WriteUInt32(buffer, EmerCredit);
         ZWaveEncoding.WriteUInt24(buffer, Currency);
         ZWaveEncoding.WriteByte(buffer, DebtRecoveryPercentage);
@@ -284,6 +284,6 @@ public sealed partial record PrepaymentSupportedReport : IZWaveCommand<Prepaymen
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(PrepaymentSupportedReport));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(TypesSupported, 0x0F, 0, nameof(TypesSupported))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(TypesSupported, 0x0F, 0, nameof(TypesSupported)));
     }
 }

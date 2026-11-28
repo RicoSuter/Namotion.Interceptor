@@ -306,7 +306,7 @@ public sealed partial record DcpConfigDcpListSet : IZWaveCommand<DcpConfigDcpLis
         ZWaveEncoding.WriteByte(buffer, MinuteLocalTime);
         ZWaveEncoding.WriteByte(buffer, SecondLocalTime);
         ZWaveEncoding.WriteByte(buffer, DcpRateId);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(ZWaveEncoding.Count(Entries), 0x03, 0, "Number of DC")));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(ZWaveEncoding.Count(Entries), 0x03, 0, "Number of DC"));
         foreach (var entry in ZWaveEncoding.OrEmpty(Entries))
         {
             entry.Encode(buffer);

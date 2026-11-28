@@ -232,7 +232,7 @@ public sealed partial record NotificationEventSupportedReport : IZWaveCommand<No
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(NotificationEventSupportedReport));
         ZWaveEncoding.WriteByte(buffer, (byte)NotificationType);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(BitMask.Length, 0x1F, 0, "Number of Bit Masks")));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(BitMask.Length, 0x1F, 0, "Number of Bit Masks"));
         ZWaveEncoding.WriteBytes(buffer, BitMask.Span);
     }
 }
@@ -315,10 +315,7 @@ public sealed partial record NotificationGet : IZWaveCommand<NotificationGet>
         }
         ZWaveEncoding.WriteByte(buffer, (byte)NotificationType.GetValueOrDefault());
         if (version < 3) return;
-        if (Event is null)
-        {
-            return;
-        }
+        if (Event is null) return;
         ZWaveEncoding.WriteByte(buffer, Event.GetValueOrDefault());
     }
 }
@@ -447,10 +444,7 @@ public sealed partial record NotificationReport : IZWaveCommand<NotificationRepo
         ZWaveEncoding.WriteByte(buffer, V1AlarmType);
         ZWaveEncoding.WriteByte(buffer, V1AlarmLevel);
         if (version < 2) return;
-        if (NotificationStatus is null && NotificationType is null && Event is null && Sequence is null && EventParameter is null && SequenceNumber is null)
-        {
-            return;
-        }
+        if (NotificationStatus is null && NotificationType is null && Event is null && Sequence is null && EventParameter is null && SequenceNumber is null) return;
         ZWaveEncoding.WriteByte(buffer, (byte)0);
         if (NotificationStatus is null)
         {
@@ -486,10 +480,7 @@ public sealed partial record NotificationReport : IZWaveCommand<NotificationRepo
         if (version < 3) return;
         if ((p6 & 0x80) != 0)
         {
-            if (SequenceNumber is null)
-            {
-                return;
-            }
+            if (SequenceNumber is null) return;
             ZWaveEncoding.WriteByte(buffer, SequenceNumber.GetValueOrDefault());
         }
         else if (SequenceNumber is not null) throw ZWaveEncoding.UnexpectedParameter(nameof(NotificationReport), "SequenceNumber");

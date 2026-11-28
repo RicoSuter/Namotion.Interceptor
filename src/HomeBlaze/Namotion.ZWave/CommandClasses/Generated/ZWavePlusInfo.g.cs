@@ -202,10 +202,7 @@ public sealed partial record ZWavePlusInfoReport : IZWaveCommand<ZWavePlusInfoRe
             return;
         }
         ZWaveEncoding.WriteUInt16(buffer, InstallerIconType.GetValueOrDefault());
-        if (UserIconType is null)
-        {
-            return;
-        }
+        if (UserIconType is null) return;
         ZWaveEncoding.WriteUInt16(buffer, UserIconType.GetValueOrDefault());
     }
 }

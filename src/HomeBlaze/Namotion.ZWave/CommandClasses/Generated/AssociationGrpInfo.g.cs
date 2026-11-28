@@ -281,7 +281,7 @@ public sealed partial record AssociationGrpInfoAssociationGroupCommandListGet : 
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(AssociationGrpInfoAssociationGroupCommandListGet));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(AllowCache, 0x80)));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Flag(AllowCache, 0x80));
         ZWaveEncoding.WriteByte(buffer, GroupingIdentifier);
     }
 }

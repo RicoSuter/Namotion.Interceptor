@@ -61,10 +61,7 @@ public sealed partial record ScheduleSupportedGet : IZWaveCommand<ScheduleSuppor
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ScheduleSupportedGet));
         if (version < 2) return;
-        if (ScheduleIdBlock is null)
-        {
-            return;
-        }
+        if (ScheduleIdBlock is null) return;
         ZWaveEncoding.WriteByte(buffer, ScheduleIdBlock.GetValueOrDefault());
     }
 }
@@ -193,10 +190,7 @@ public sealed partial record ScheduleSupportedReport : IZWaveCommand<ScheduleSup
             return;
         }
         ZWaveEncoding.WriteByte(buffer, ScheduleIdBlock.GetValueOrDefault());
-        if (NumberOfSupportedScheduleBlocks is null)
-        {
-            return;
-        }
+        if (NumberOfSupportedScheduleBlocks is null) return;
         ZWaveEncoding.WriteByte(buffer, NumberOfSupportedScheduleBlocks.GetValueOrDefault());
     }
 }
@@ -251,7 +245,7 @@ public sealed partial record ScheduleSupportedReportEntry
     internal void Encode(IBufferWriter<byte> buffer)
     {
         ZWaveEncoding.WriteByte(buffer, SupportedCc);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(SupportedCommand, 0x03, 0, nameof(SupportedCommand))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(SupportedCommand, 0x03, 0, nameof(SupportedCommand)));
     }
 }
 
@@ -378,11 +372,8 @@ public sealed partial record ScheduleCommandScheduleGet : IZWaveCommand<Schedule
         }
         ZWaveEncoding.WriteByte(buffer, ScheduleIdBlock.GetValueOrDefault());
         if (version < 3) return;
-        if (AidRoCtl is null)
-        {
-            return;
-        }
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(AidRoCtl.GetValueOrDefault(), 0x80)));
+        if (AidRoCtl is null) return;
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Flag(AidRoCtl.GetValueOrDefault(), 0x80));
     }
 }
 
@@ -491,10 +482,7 @@ public sealed partial record ScheduleRemove : IZWaveCommand<ScheduleRemove>
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ScheduleRemove));
         ZWaveEncoding.WriteByte(buffer, ScheduleId);
         if (version < 2) return;
-        if (ScheduleIdBlock is null)
-        {
-            return;
-        }
+        if (ScheduleIdBlock is null) return;
         ZWaveEncoding.WriteByte(buffer, ScheduleIdBlock.GetValueOrDefault());
     }
 }
@@ -567,10 +555,7 @@ public sealed partial record ScheduleStateSet : IZWaveCommand<ScheduleStateSet>
         ZWaveEncoding.WriteByte(buffer, ScheduleId);
         ZWaveEncoding.WriteByte(buffer, ScheduleState);
         if (version < 2) return;
-        if (ScheduleIdBlock is null)
-        {
-            return;
-        }
+        if (ScheduleIdBlock is null) return;
         ZWaveEncoding.WriteByte(buffer, ScheduleIdBlock.GetValueOrDefault());
     }
 }
@@ -627,10 +612,7 @@ public sealed partial record ScheduleStateGet : IZWaveCommand<ScheduleStateGet>
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ScheduleStateGet));
         if (version < 2) return;
-        if (ScheduleIdBlock is null)
-        {
-            return;
-        }
+        if (ScheduleIdBlock is null) return;
         ZWaveEncoding.WriteByte(buffer, ScheduleIdBlock.GetValueOrDefault());
     }
 }

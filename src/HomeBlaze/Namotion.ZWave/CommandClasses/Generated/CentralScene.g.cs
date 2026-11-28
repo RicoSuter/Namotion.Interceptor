@@ -245,7 +245,7 @@ public sealed partial record CentralSceneConfigurationSet : IZWaveCommand<Centra
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(CentralSceneConfigurationSet));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(SlowRefresh, 0x80)));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Flag(SlowRefresh, 0x80));
     }
 }
 
@@ -333,6 +333,6 @@ public sealed partial record CentralSceneConfigurationReport : IZWaveCommand<Cen
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(CentralSceneConfigurationReport));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(SlowRefresh, 0x80)));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Flag(SlowRefresh, 0x80));
     }
 }

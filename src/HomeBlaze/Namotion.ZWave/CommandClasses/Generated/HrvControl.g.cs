@@ -105,7 +105,7 @@ public sealed partial record HrvControlModeSet : IZWaveCommand<HrvControlModeSet
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(HrvControlModeSet));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field((int)Mode, 0x1F, 0, nameof(Mode))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field((int)Mode, 0x1F, 0, nameof(Mode)));
     }
 }
 
@@ -193,7 +193,7 @@ public sealed partial record HrvControlModeReport : IZWaveCommand<HrvControlMode
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(HrvControlModeReport));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field((int)Mode, 0x1F, 0, nameof(Mode))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field((int)Mode, 0x1F, 0, nameof(Mode)));
     }
 }
 
@@ -564,7 +564,7 @@ public sealed partial record HrvControlModeSupportedReport : IZWaveCommand<HrvCo
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(HrvControlModeSupportedReport));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field((int)ManualControlSupported, 0x0F, 0, nameof(ManualControlSupported))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field((int)ManualControlSupported, 0x0F, 0, nameof(ManualControlSupported)));
         ZWaveEncoding.WriteBytes(buffer, BitMask.Span);
     }
 }

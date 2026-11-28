@@ -55,7 +55,7 @@ public sealed partial record WakeOnCriticalMessageConfigurationSet : IZWaveComma
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(WakeOnCriticalMessageConfigurationSet));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(Severity, 0x07, 0, nameof(Severity))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(Severity, 0x07, 0, nameof(Severity)));
     }
 }
 
@@ -143,7 +143,7 @@ public sealed partial record WakeOnCriticalMessageConfigurationReport : IZWaveCo
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(WakeOnCriticalMessageConfigurationReport));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(Severity, 0x07, 0, nameof(Severity))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(Severity, 0x07, 0, nameof(Severity)));
     }
 }
 
@@ -201,7 +201,7 @@ public sealed partial record WakeOnCriticalMessageNotify : IZWaveCommand<WakeOnC
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(WakeOnCriticalMessageNotify));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(Severity, 0x07, 0, nameof(Severity))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(Severity, 0x07, 0, nameof(Severity)));
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(EncapsulatedPayload.Length, 0xFF, 0, "Payload Length"));
         ZWaveEncoding.WriteBytes(buffer, EncapsulatedPayload.Span);
     }

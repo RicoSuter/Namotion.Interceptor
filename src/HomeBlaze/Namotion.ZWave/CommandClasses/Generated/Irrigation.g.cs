@@ -137,10 +137,10 @@ public sealed partial record IrrigationSystemInfoReport : IZWaveCommand<Irrigati
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(IrrigationSystemInfoReport));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(MainValve, 0x01)));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Flag(MainValve, 0x01));
         ZWaveEncoding.WriteByte(buffer, TotalNumberOfValves);
         ZWaveEncoding.WriteByte(buffer, TotalNumberOfValveTables);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(ValveTableMaxSize, 0x0F, 0, nameof(ValveTableMaxSize))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(ValveTableMaxSize, 0x0F, 0, nameof(ValveTableMaxSize)));
     }
 }
 
@@ -311,7 +311,7 @@ public sealed partial record IrrigationSystemStatusReport : IZWaveCommand<Irriga
         ZWaveEncoding.WriteBytes(buffer, PressureValue.Span);
         ZWaveEncoding.WriteByte(buffer, ShutoffDuration);
         ZWaveEncoding.WriteFixed(buffer, SystemErrorStatus.Span, 1, nameof(SystemErrorStatus));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(MainValve, 0x01)));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Flag(MainValve, 0x01));
         ZWaveEncoding.WriteByte(buffer, ValveId);
     }
 }
@@ -611,7 +611,7 @@ public sealed partial record IrrigationValveInfoGet : IZWaveCommand<IrrigationVa
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(IrrigationValveInfoGet));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(MainValve, 0x01)));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Flag(MainValve, 0x01));
         ZWaveEncoding.WriteByte(buffer, ValveId);
     }
 }
@@ -830,7 +830,7 @@ public sealed partial record IrrigationValveConfigSet : IZWaveCommand<Irrigation
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(IrrigationValveConfigSet));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(MainValve, 0x01)));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Flag(MainValve, 0x01));
         ZWaveEncoding.WriteByte(buffer, ValveId);
         ZWaveEncoding.WriteByte(buffer, NominalCurrentHighThreshold);
         ZWaveEncoding.WriteByte(buffer, NominalCurrentLowThreshold);
@@ -897,7 +897,7 @@ public sealed partial record IrrigationValveConfigGet : IZWaveCommand<Irrigation
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(IrrigationValveConfigGet));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(MainValve, 0x01)));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Flag(MainValve, 0x01));
         ZWaveEncoding.WriteByte(buffer, ValveId);
     }
 }
@@ -1036,7 +1036,7 @@ public sealed partial record IrrigationValveConfigReport : IZWaveCommand<Irrigat
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(IrrigationValveConfigReport));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(MainValve, 0x01)));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Flag(MainValve, 0x01));
         ZWaveEncoding.WriteByte(buffer, ValveId);
         ZWaveEncoding.WriteByte(buffer, NominalCurrentHighThreshold);
         ZWaveEncoding.WriteByte(buffer, NominalCurrentLowThreshold);
@@ -1110,7 +1110,7 @@ public sealed partial record IrrigationValveRun : IZWaveCommand<IrrigationValveR
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(IrrigationValveRun));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(MainValve, 0x01)));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Flag(MainValve, 0x01));
         ZWaveEncoding.WriteByte(buffer, ValveId);
         ZWaveEncoding.WriteUInt16(buffer, Duration);
     }

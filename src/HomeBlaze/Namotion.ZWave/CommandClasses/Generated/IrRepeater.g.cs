@@ -315,7 +315,7 @@ public sealed partial record IrRepeaterIrCodeLearningStart : IZWaveCommand<IrRep
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(IrRepeaterIrCodeLearningStart));
         ZWaveEncoding.WriteByte(buffer, IrCodeIdentifier);
         ZWaveEncoding.WriteByte(buffer, Timeout);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(Properties1PulseTimeUnit, 0x0F, 0, nameof(Properties1PulseTimeUnit))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(Properties1PulseTimeUnit, 0x0F, 0, nameof(Properties1PulseTimeUnit)));
         ZWaveEncoding.WriteByte(buffer, PulseTimeUnit);
     }
 }
@@ -551,7 +551,7 @@ public sealed partial record IrRepeaterLearntIrCodeReport : IZWaveCommand<IrRepe
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(IrRepeaterLearntIrCodeReport));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(IrCodeIdentifierStatusBitmask.Length, 0x1F, 0, "IR Code idenfier status length")));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(IrCodeIdentifierStatusBitmask.Length, 0x1F, 0, "IR Code idenfier status length"));
         ZWaveEncoding.WriteBytes(buffer, IrCodeIdentifierStatusBitmask.Span);
     }
 }
@@ -617,7 +617,7 @@ public sealed partial record IrRepeaterLearntIrCodeReadbackGet : IZWaveCommand<I
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(IrRepeaterLearntIrCodeReadbackGet));
         ZWaveEncoding.WriteByte(buffer, IrCodeIdentifier);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(Properties1ReportNumber, 0x7F, 0, nameof(Properties1ReportNumber))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(Properties1ReportNumber, 0x7F, 0, nameof(Properties1ReportNumber)));
         ZWaveEncoding.WriteByte(buffer, ReportNumber);
     }
 }

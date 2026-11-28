@@ -70,7 +70,7 @@ public sealed partial record NetworkManagementBasicLearnModeSet : IZWaveCommand<
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(NetworkManagementBasicLearnModeSet));
         ZWaveEncoding.WriteByte(buffer, SeqNo);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(ReturnInterviewStatus, 0x01)));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Flag(ReturnInterviewStatus, 0x01));
         ZWaveEncoding.WriteByte(buffer, Mode);
     }
 }
@@ -187,10 +187,7 @@ public sealed partial record NetworkManagementBasicLearnModeSetStatus : IZWaveCo
             return;
         }
         ZWaveEncoding.WriteByte(buffer, KexFailType.GetValueOrDefault());
-        if (Dsk is null)
-        {
-            return;
-        }
+        if (Dsk is null) return;
         ZWaveEncoding.WriteFixed(buffer, Dsk.GetValueOrDefault().Span, 16, nameof(Dsk));
     }
 }
@@ -533,7 +530,7 @@ public sealed partial record NetworkManagementBasicDskGet : IZWaveCommand<Networ
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(NetworkManagementBasicDskGet));
         ZWaveEncoding.WriteByte(buffer, SeqNo);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(AddMode, 0x01)));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Flag(AddMode, 0x01));
     }
 }
 
@@ -598,7 +595,7 @@ public sealed partial record NetworkManagementBasicDskReport : IZWaveCommand<Net
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(NetworkManagementBasicDskReport));
         ZWaveEncoding.WriteByte(buffer, SeqNo);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(AddMode, 0x01)));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Flag(AddMode, 0x01));
         ZWaveEncoding.WriteFixed(buffer, Dsk.Span, 16, nameof(Dsk));
     }
 }

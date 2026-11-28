@@ -81,7 +81,7 @@ public sealed partial record ThermostatSetbackSet : IZWaveCommand<ThermostatSetb
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ThermostatSetbackSet));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field((int)SetbackType, 0x03, 0, nameof(SetbackType))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field((int)SetbackType, 0x03, 0, nameof(SetbackType)));
         ZWaveEncoding.WriteByte(buffer, SetbackState);
     }
 }
@@ -177,7 +177,7 @@ public sealed partial record ThermostatSetbackReport : IZWaveCommand<ThermostatS
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ThermostatSetbackReport));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field((int)SetbackType, 0x03, 0, nameof(SetbackType))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field((int)SetbackType, 0x03, 0, nameof(SetbackType)));
         ZWaveEncoding.WriteByte(buffer, SetbackState);
     }
 }

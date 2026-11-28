@@ -429,10 +429,7 @@ public sealed partial record SoundSwitchTonePlaySet : IZWaveCommand<SoundSwitchT
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(SoundSwitchTonePlaySet));
         ZWaveEncoding.WriteByte(buffer, ToneIdentifier);
         if (version < 2) return;
-        if (PlayCommandToneVolume is null)
-        {
-            return;
-        }
+        if (PlayCommandToneVolume is null) return;
         ZWaveEncoding.WriteByte(buffer, PlayCommandToneVolume.GetValueOrDefault());
     }
 }
@@ -535,10 +532,7 @@ public sealed partial record SoundSwitchTonePlayReport : IZWaveCommand<SoundSwit
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(SoundSwitchTonePlayReport));
         ZWaveEncoding.WriteByte(buffer, ToneIdentifier);
         if (version < 2) return;
-        if (PlayCommandToneVolume is null)
-        {
-            return;
-        }
+        if (PlayCommandToneVolume is null) return;
         ZWaveEncoding.WriteByte(buffer, PlayCommandToneVolume.GetValueOrDefault());
     }
 }

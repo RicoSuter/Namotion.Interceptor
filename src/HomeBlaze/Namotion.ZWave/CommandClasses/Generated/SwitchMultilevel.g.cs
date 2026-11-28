@@ -107,10 +107,7 @@ public sealed partial record SwitchMultilevelSet : IZWaveCommand<SwitchMultileve
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(SwitchMultilevelSet));
         ZWaveEncoding.WriteByte(buffer, Value);
         if (version < 2) return;
-        if (Duration is null)
-        {
-            return;
-        }
+        if (Duration is null) return;
         ZWaveEncoding.WriteByte(buffer, Duration.GetValueOrDefault());
     }
 }
@@ -230,10 +227,7 @@ public sealed partial record SwitchMultilevelReport : IZWaveCommand<SwitchMultil
             return;
         }
         ZWaveEncoding.WriteByte(buffer, TargetValue.GetValueOrDefault());
-        if (Duration is null)
-        {
-            return;
-        }
+        if (Duration is null) return;
         ZWaveEncoding.WriteByte(buffer, Duration.GetValueOrDefault());
     }
 }
@@ -336,10 +330,7 @@ public sealed partial record SwitchMultilevelStartLevelChange : IZWaveCommand<Sw
         }
         ZWaveEncoding.WriteByte(buffer, DimmingDuration.GetValueOrDefault());
         if (version < 3) return;
-        if (StepSize is null)
-        {
-            return;
-        }
+        if (StepSize is null) return;
         ZWaveEncoding.WriteByte(buffer, StepSize.GetValueOrDefault());
     }
 }
@@ -473,7 +464,7 @@ public sealed partial record SwitchMultilevelSupportedReport : IZWaveCommand<Swi
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(SwitchMultilevelSupportedReport));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(PrimarySwitchType, 0x1F, 0, nameof(PrimarySwitchType))));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(SecondarySwitchType, 0x1F, 0, nameof(SecondarySwitchType))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(PrimarySwitchType, 0x1F, 0, nameof(PrimarySwitchType)));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(SecondarySwitchType, 0x1F, 0, nameof(SecondarySwitchType)));
     }
 }

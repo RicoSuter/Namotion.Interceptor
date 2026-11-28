@@ -355,10 +355,7 @@ public sealed partial record DoorLockOperationReport : IZWaveCommand<DoorLockOpe
             return;
         }
         ZWaveEncoding.WriteByte(buffer, (byte)TargetDoorLockMode.GetValueOrDefault());
-        if (Duration is null)
-        {
-            return;
-        }
+        if (Duration is null) return;
         ZWaveEncoding.WriteByte(buffer, (byte)Duration.GetValueOrDefault());
     }
 }
@@ -493,10 +490,7 @@ public sealed partial record DoorLockConfigurationSet : IZWaveCommand<DoorLockCo
             return;
         }
         ZWaveEncoding.WriteUInt16(buffer, HoldAndReleaseTime.GetValueOrDefault());
-        if (Ta is null && Btb is null)
-        {
-            return;
-        }
+        if (Ta is null && Btb is null) return;
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(Ta.GetValueOrDefault(), 0x01) | ZWaveEncoding.Flag(Btb.GetValueOrDefault(), 0x02)));
     }
 }
@@ -669,10 +663,7 @@ public sealed partial record DoorLockConfigurationReport : IZWaveCommand<DoorLoc
             return;
         }
         ZWaveEncoding.WriteUInt16(buffer, HoldAndReleaseTime.GetValueOrDefault());
-        if (Ta is null && Btb is null)
-        {
-            return;
-        }
+        if (Ta is null && Btb is null) return;
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(Ta.GetValueOrDefault(), 0x01) | ZWaveEncoding.Flag(Btb.GetValueOrDefault(), 0x02)));
     }
 }
@@ -815,7 +806,7 @@ public sealed partial record DoorLockCapabilitiesReport : IZWaveCommand<DoorLock
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(DoorLockCapabilitiesReport));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(SupportedOperationTypeBitMask.Length, 0x1F, 0, "Supported Operation type Bit Mask Length")));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(SupportedOperationTypeBitMask.Length, 0x1F, 0, "Supported Operation type Bit Mask Length"));
         ZWaveEncoding.WriteBytes(buffer, SupportedOperationTypeBitMask.Span);
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(SupportedDoorLockMode.Length, 0xFF, 0, "Supported Door Lock Mode List Length"));
         ZWaveEncoding.WriteBytes(buffer, SupportedDoorLockMode.Span);

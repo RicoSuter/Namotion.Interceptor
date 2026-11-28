@@ -206,7 +206,7 @@ public sealed partial record RateTblConfigRateTblRemove : IZWaveCommand<RateTblC
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(RateTblConfigRateTblRemove));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(RateParameterSetId.Length, 0x3F, 0, "Rate Parameter Set IDs")));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(RateParameterSetId.Length, 0x3F, 0, "Rate Parameter Set IDs"));
         ZWaveEncoding.WriteBytes(buffer, RateParameterSetId.Span);
     }
 }

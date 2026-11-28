@@ -69,7 +69,7 @@ public sealed partial record ApplicationCapabilityCommandCommandClassNotSupporte
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ApplicationCapabilityCommandCommandClassNotSupported));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(Dynamic, 0x80)));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Flag(Dynamic, 0x80));
         ZWaveEncoding.WriteByte(buffer, (byte)OffendingCommandClass);
         ZWaveEncoding.WriteByte(buffer, OffendingCommand);
     }

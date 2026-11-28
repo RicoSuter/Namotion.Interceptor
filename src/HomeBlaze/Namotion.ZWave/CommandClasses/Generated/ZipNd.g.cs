@@ -118,10 +118,7 @@ public sealed partial record ZipNdZipNodeAdvertisement : IZWaveCommand<ZipNdZipN
         ZWaveEncoding.WriteFixed(buffer, IPv6Address.Span, 16, nameof(IPv6Address));
         ZWaveEncoding.WriteFixed(buffer, HomeId.Span, 4, nameof(HomeId));
         if (version < 2) return;
-        if (ExtendedNodeId is null)
-        {
-            return;
-        }
+        if (ExtendedNodeId is null) return;
         ZWaveEncoding.WriteUInt16(buffer, ExtendedNodeId.GetValueOrDefault());
     }
 }
@@ -251,13 +248,10 @@ public sealed partial record ZipNdZipInvNodeSolicitation : IZWaveCommand<ZipNdZi
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ZipNdZipInvNodeSolicitation));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(Local, 0x04)));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Flag(Local, 0x04));
         ZWaveEncoding.WriteByte(buffer, NodeId);
         if (version < 2) return;
-        if (ExtendedNodeId is null)
-        {
-            return;
-        }
+        if (ExtendedNodeId is null) return;
         ZWaveEncoding.WriteUInt16(buffer, ExtendedNodeId.GetValueOrDefault());
     }
 }

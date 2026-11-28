@@ -56,7 +56,7 @@ public sealed partial record MeterTblConfigMeterTblTablePointAdmNoSet : IZWaveCo
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(MeterTblConfigMeterTblTablePointAdmNoSet));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(MeterPointAdmNumberCharacter.Length, 0x1F, 0, "Number of Characters")));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(MeterPointAdmNumberCharacter.Length, 0x1F, 0, "Number of Characters"));
         ZWaveEncoding.WriteBytes(buffer, MeterPointAdmNumberCharacter.Span);
     }
 }

@@ -181,7 +181,7 @@ public sealed partial record ManufacturerSpecificDeviceSpecificGet : IZWaveComma
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ManufacturerSpecificDeviceSpecificGet));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field((int)DeviceIdType, 0x07, 0, nameof(DeviceIdType))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field((int)DeviceIdType, 0x07, 0, nameof(DeviceIdType)));
     }
 }
 
@@ -245,7 +245,7 @@ public sealed partial record ManufacturerSpecificDeviceSpecificReport : IZWaveCo
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ManufacturerSpecificDeviceSpecificReport));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field((int)DeviceIdType, 0x07, 0, nameof(DeviceIdType))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field((int)DeviceIdType, 0x07, 0, nameof(DeviceIdType)));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(DeviceIdData.Length, 0x1F, 0, "Device ID Data Length Indicator") | ZWaveEncoding.Field((int)DeviceIdDataFormat, 0xE0, 5, nameof(DeviceIdDataFormat))));
         ZWaveEncoding.WriteBytes(buffer, DeviceIdData.Span);
     }

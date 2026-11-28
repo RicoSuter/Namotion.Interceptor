@@ -176,7 +176,7 @@ public sealed partial record MailboxConfigurationSet : IZWaveCommand<MailboxConf
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(MailboxConfigurationSet));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field((int)Mode, 0x07, 0, nameof(Mode))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field((int)Mode, 0x07, 0, nameof(Mode)));
         ZWaveEncoding.WriteFixed(buffer, ForwardingDestinationIPv6Address.Span, 16, nameof(ForwardingDestinationIPv6Address));
         ZWaveEncoding.WriteUInt16(buffer, UdpPortNumber);
     }

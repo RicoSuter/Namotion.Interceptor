@@ -113,7 +113,7 @@ public sealed partial record MultiChannelMultiInstanceReport : IZWaveCommand<Mul
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(MultiChannelMultiInstanceReport));
         ZWaveEncoding.WriteByte(buffer, (byte)CommandClass);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(Instances, 0x7F, 0, nameof(Instances))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(Instances, 0x7F, 0, nameof(Instances)));
     }
 }
 
@@ -184,7 +184,7 @@ public sealed partial record MultiChannelMultiInstanceCmdEncap : IZWaveCommand<M
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(MultiChannelMultiInstanceCmdEncap));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(Instance, 0x7F, 0, nameof(Instance))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(Instance, 0x7F, 0, nameof(Instance)));
         ZWaveEncoding.WriteByte(buffer, (byte)CommandClass);
         ZWaveEncoding.WriteByte(buffer, Command);
         ZWaveEncoding.WriteBytes(buffer, Parameter.Span);
@@ -301,13 +301,10 @@ public sealed partial record MultiChannelEndPointReport : IZWaveCommand<MultiCha
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(MultiChannelEndPointReport));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(Identical, 0x40) | ZWaveEncoding.Flag(Dynamic, 0x80)));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(IndividualEndPoints, 0x7F, 0, nameof(IndividualEndPoints))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(IndividualEndPoints, 0x7F, 0, nameof(IndividualEndPoints)));
         if (version < 4) return;
-        if (AggregatedEndPoints is null)
-        {
-            return;
-        }
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(AggregatedEndPoints.GetValueOrDefault(), 0x7F, 0, nameof(AggregatedEndPoints))));
+        if (AggregatedEndPoints is null) return;
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(AggregatedEndPoints.GetValueOrDefault(), 0x7F, 0, nameof(AggregatedEndPoints)));
     }
 }
 
@@ -357,7 +354,7 @@ public sealed partial record MultiChannelCapabilityGet : IZWaveCommand<MultiChan
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(MultiChannelCapabilityGet));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(EndPoint, 0x7F, 0, nameof(EndPoint))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(EndPoint, 0x7F, 0, nameof(EndPoint)));
     }
 }
 
@@ -618,7 +615,7 @@ public sealed partial record MultiChannelEndPointFindReportEntry
 
     internal void Encode(IBufferWriter<byte> buffer)
     {
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(EndPoint, 0x7F, 0, nameof(EndPoint))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(EndPoint, 0x7F, 0, nameof(EndPoint)));
     }
 }
 
@@ -702,7 +699,7 @@ public sealed partial record MultiChannelCmdEncap : IZWaveCommand<MultiChannelCm
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(MultiChannelCmdEncap));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(SourceEndPoint, 0x7F, 0, nameof(SourceEndPoint))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(SourceEndPoint, 0x7F, 0, nameof(SourceEndPoint)));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(DestinationEndPoint, 0x7F, 0, nameof(DestinationEndPoint)) | ZWaveEncoding.Flag(BitAddress, 0x80)));
         ZWaveEncoding.WriteByte(buffer, (byte)CommandClass);
         ZWaveEncoding.WriteByte(buffer, Command);
@@ -756,7 +753,7 @@ public sealed partial record MultiChannelAggregatedMembersGet : IZWaveCommand<Mu
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(MultiChannelAggregatedMembersGet));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(AggregatedEndPoint, 0x7F, 0, nameof(AggregatedEndPoint))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(AggregatedEndPoint, 0x7F, 0, nameof(AggregatedEndPoint)));
     }
 }
 
@@ -814,7 +811,7 @@ public sealed partial record MultiChannelAggregatedMembersReport : IZWaveCommand
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(MultiChannelAggregatedMembersReport));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(AggregatedEndPoint, 0x7F, 0, nameof(AggregatedEndPoint))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(AggregatedEndPoint, 0x7F, 0, nameof(AggregatedEndPoint)));
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(AggregatedMembersBitMask.Length, 0xFF, 0, "Number of Bit Masks"));
         ZWaveEncoding.WriteBytes(buffer, AggregatedMembersBitMask.Span);
     }

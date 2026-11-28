@@ -71,7 +71,7 @@ public sealed partial record SimpleAvControlSet : IZWaveCommand<SimpleAvControlS
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(SimpleAvControlSet));
         ZWaveEncoding.WriteByte(buffer, SequenceNumber);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(KeyAttributes, 0x07, 0, nameof(KeyAttributes))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(KeyAttributes, 0x07, 0, nameof(KeyAttributes)));
         ZWaveEncoding.WriteUInt16(buffer, (ushort)0);
         foreach (var entry in ZWaveEncoding.OrEmpty(Entries))
         {

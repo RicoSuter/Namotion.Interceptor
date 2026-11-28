@@ -136,7 +136,7 @@ public sealed partial record AuthenticationMediaWriteAuthenticationMediaCapabili
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(AuthenticationMediaWriteAuthenticationMediaCapabilityReport));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(Dgs, 0x01)));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Flag(Dgs, 0x01));
     }
 }
 
@@ -210,7 +210,7 @@ public sealed partial record AuthenticationMediaWriteStart : IZWaveCommand<Authe
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(AuthenticationMediaWriteStart));
         ZWaveEncoding.WriteByte(buffer, SequenceNumber);
         ZWaveEncoding.WriteByte(buffer, Timeout);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(GenerateData, 0x80)));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Flag(GenerateData, 0x80));
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(Data.Length, 0xFF, 0, "Data Length"));
         ZWaveEncoding.WriteBytes(buffer, Data.Span);
     }

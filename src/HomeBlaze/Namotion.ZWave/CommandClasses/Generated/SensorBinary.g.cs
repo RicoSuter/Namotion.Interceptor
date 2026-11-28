@@ -114,10 +114,7 @@ public sealed partial record SensorBinaryGet : IZWaveCommand<SensorBinaryGet>
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(SensorBinaryGet));
         if (version < 2) return;
-        if (SensorType is null)
-        {
-            return;
-        }
+        if (SensorType is null) return;
         ZWaveEncoding.WriteByte(buffer, SensorType.GetValueOrDefault());
     }
 }
@@ -182,10 +179,7 @@ public sealed partial record SensorBinaryReport : IZWaveCommand<SensorBinaryRepo
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(SensorBinaryReport));
         ZWaveEncoding.WriteByte(buffer, (byte)SensorValue);
         if (version < 2) return;
-        if (SensorType is null)
-        {
-            return;
-        }
+        if (SensorType is null) return;
         ZWaveEncoding.WriteByte(buffer, SensorType.GetValueOrDefault());
     }
 }

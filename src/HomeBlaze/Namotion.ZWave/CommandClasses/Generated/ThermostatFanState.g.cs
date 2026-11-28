@@ -136,6 +136,6 @@ public sealed partial record ThermostatFanStateReport : IZWaveCommand<Thermostat
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ThermostatFanStateReport));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field((int)FanOperatingState, 0x0F, 0, nameof(FanOperatingState))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field((int)FanOperatingState, 0x0F, 0, nameof(FanOperatingState)));
     }
 }

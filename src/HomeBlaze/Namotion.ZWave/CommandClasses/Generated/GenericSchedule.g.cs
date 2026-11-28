@@ -134,7 +134,7 @@ public sealed partial record GenericScheduleCapabilitiesReport : IZWaveCommand<G
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(GenericScheduleCapabilitiesReport));
         ZWaveEncoding.WriteUInt16(buffer, NumberOfSupportedScheduleIDs);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(NumberOfSupportedTimeRangeIDs1, 0x7F, 0, nameof(NumberOfSupportedTimeRangeIDs1))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(NumberOfSupportedTimeRangeIDs1, 0x7F, 0, nameof(NumberOfSupportedTimeRangeIDs1)));
         ZWaveEncoding.WriteByte(buffer, NumberOfSupportedTimeRangeIDs2);
         ZWaveEncoding.WriteByte(buffer, NumberOfSupportedTimeRangesPerSchedule);
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(HourMinute, 0x01) | ZWaveEncoding.Flag(Date, 0x02) | ZWaveEncoding.Flag(Weekdays, 0x04)));
@@ -403,7 +403,7 @@ public sealed partial record GenericScheduleTimeRangeSet : IZWaveCommand<Generic
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(GenericScheduleTimeRangeSet));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(TimeRangeId1, 0x7F, 0, nameof(TimeRangeId1))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(TimeRangeId1, 0x7F, 0, nameof(TimeRangeId1)));
         ZWaveEncoding.WriteByte(buffer, TimeRangeId2);
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(WeekdayBitmask, 0x7F, 0, nameof(WeekdayBitmask)) | ZWaveEncoding.Flag(InUse1, 0x80)));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(StartYear1, 0x7F, 0, nameof(StartYear1)) | ZWaveEncoding.Flag(InUse2, 0x80)));
@@ -478,7 +478,7 @@ public sealed partial record GenericScheduleTimeRangeGet : IZWaveCommand<Generic
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(GenericScheduleTimeRangeGet));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(TimeRangeId1, 0x7F, 0, nameof(TimeRangeId1))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(TimeRangeId1, 0x7F, 0, nameof(TimeRangeId1)));
         ZWaveEncoding.WriteByte(buffer, TimeRangeId2);
     }
 }
@@ -759,7 +759,7 @@ public sealed partial record GenericScheduleTimeRangeReport : IZWaveCommand<Gene
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(GenericScheduleTimeRangeReport));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(TimeRangeId1, 0x7F, 0, nameof(TimeRangeId1))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(TimeRangeId1, 0x7F, 0, nameof(TimeRangeId1)));
         ZWaveEncoding.WriteByte(buffer, TimeRangeId2);
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(WeekdayBitmask, 0x7F, 0, nameof(WeekdayBitmask)) | ZWaveEncoding.Flag(InUse1, 0x80)));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(StartYear1, 0x7F, 0, nameof(StartYear1)) | ZWaveEncoding.Flag(InUse2, 0x80)));
@@ -778,7 +778,7 @@ public sealed partial record GenericScheduleTimeRangeReport : IZWaveCommand<Gene
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(DailyStopHour, 0x1F, 0, nameof(DailyStopHour)) | ZWaveEncoding.Flag(InUse13, 0x80)));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(DailyStartMinute, 0x3F, 0, nameof(DailyStartMinute)) | ZWaveEncoding.Flag(InUse14, 0x80)));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(DailyStopMinute, 0x3F, 0, nameof(DailyStopMinute)) | ZWaveEncoding.Flag(InUse15, 0x80)));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(NextTimeRangeId1, 0x7F, 0, nameof(NextTimeRangeId1))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(NextTimeRangeId1, 0x7F, 0, nameof(NextTimeRangeId1)));
         ZWaveEncoding.WriteByte(buffer, NextTimeRangeId2);
     }
 }

@@ -479,11 +479,8 @@ public sealed partial record IndicatorSet : IZWaveCommand<IndicatorSet>
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(IndicatorSet));
         ZWaveEncoding.WriteByte(buffer, Indicator0Value);
         if (version < 2) return;
-        if (Entries is null)
-        {
-            return;
-        }
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(ZWaveEncoding.SharedLength(nameof(IndicatorSet), "Indicator Object Count", ZWaveEncoding.Count(Entries)), 0x1F, 0, "Indicator Object Count")));
+        if (Entries is null) return;
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(ZWaveEncoding.SharedLength(nameof(IndicatorSet), "Indicator Object Count", ZWaveEncoding.Count(Entries)), 0x1F, 0, "Indicator Object Count"));
         foreach (var entry in ZWaveEncoding.OrEmpty(Entries))
         {
             entry.Encode(buffer);
@@ -605,10 +602,7 @@ public sealed partial record IndicatorGet : IZWaveCommand<IndicatorGet>
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(IndicatorGet));
         if (version < 2) return;
-        if (IndicatorId is null)
-        {
-            return;
-        }
+        if (IndicatorId is null) return;
         ZWaveEncoding.WriteByte(buffer, (byte)IndicatorId.GetValueOrDefault());
     }
 }
@@ -678,11 +672,8 @@ public sealed partial record IndicatorReport : IZWaveCommand<IndicatorReport>
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(IndicatorReport));
         ZWaveEncoding.WriteByte(buffer, Indicator0Value);
         if (version < 2) return;
-        if (Entries is null)
-        {
-            return;
-        }
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(ZWaveEncoding.SharedLength(nameof(IndicatorReport), "Indicator Object Count", ZWaveEncoding.Count(Entries)), 0x1F, 0, "Indicator Object Count")));
+        if (Entries is null) return;
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(ZWaveEncoding.SharedLength(nameof(IndicatorReport), "Indicator Object Count", ZWaveEncoding.Count(Entries)), 0x1F, 0, "Indicator Object Count"));
         foreach (var entry in ZWaveEncoding.OrEmpty(Entries))
         {
             entry.Encode(buffer);
@@ -865,7 +856,7 @@ public sealed partial record IndicatorSupportedReport : IZWaveCommand<IndicatorS
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(IndicatorSupportedReport));
         ZWaveEncoding.WriteByte(buffer, (byte)IndicatorId);
         ZWaveEncoding.WriteByte(buffer, (byte)NextIndicatorId);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(PropertySupportedBitMask.Length, 0x1F, 0, "Property Supported Bit Mask Length")));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(PropertySupportedBitMask.Length, 0x1F, 0, "Property Supported Bit Mask Length"));
         ZWaveEncoding.WriteBytes(buffer, PropertySupportedBitMask.Span);
     }
 }

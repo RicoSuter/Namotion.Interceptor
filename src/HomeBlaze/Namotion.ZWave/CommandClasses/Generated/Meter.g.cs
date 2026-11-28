@@ -169,10 +169,7 @@ public sealed partial record MeterGet : IZWaveCommand<MeterGet>
         }
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(Scale.GetValueOrDefault(), 0x38, 3, nameof(Scale)) | ZWaveEncoding.Field((int)RateType.GetValueOrDefault(), 0xC0, 6, nameof(RateType))));
         if (version < 4) return;
-        if (Scale2 is null)
-        {
-            return;
-        }
+        if (Scale2 is null) return;
         ZWaveEncoding.WriteByte(buffer, Scale2.GetValueOrDefault());
     }
 }
@@ -311,10 +308,7 @@ public sealed partial record MeterReport : IZWaveCommand<MeterReport>
         }
         else if (PreviousMeterValue is not null) throw ZWaveEncoding.UnexpectedParameter(nameof(MeterReport), "PreviousMeterValue");
         if (version < 4) return;
-        if (Scale2 is null)
-        {
-            return;
-        }
+        if (Scale2 is null) return;
         ZWaveEncoding.WriteByte(buffer, Scale2.GetValueOrDefault());
     }
 }
@@ -448,10 +442,7 @@ public sealed partial record MeterSupportedReport : IZWaveCommand<MeterSupported
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field((int)MeterType, 0x1F, 0, nameof(MeterType)) | ZWaveEncoding.Field((int)RateType, 0x60, 5, nameof(RateType)) | ZWaveEncoding.Flag(MeterReset, 0x80)));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(ScaleSupported0, 0x7F, 0, nameof(ScaleSupported0)) | ZWaveEncoding.Flag(MST, 0x80)));
         if (version < 4) return;
-        if (ScaleSupported is null)
-        {
-            return;
-        }
+        if (ScaleSupported is null) return;
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(ZWaveEncoding.SharedLength(nameof(MeterSupportedReport), "Number of Scale Supported Bytes to Follow", ScaleSupported?.Length ?? -1), 0xFF, 0, "Number of Scale Supported Bytes to Follow"));
         ZWaveEncoding.WriteBytes(buffer, ScaleSupported.GetValueOrDefault().Span);
     }
@@ -578,10 +569,7 @@ public sealed partial record MeterReset : IZWaveCommand<MeterReset>
             return;
         }
         ZWaveEncoding.WriteBytes(buffer, MeterValue.GetValueOrDefault().Span);
-        if (Scale2 is null)
-        {
-            return;
-        }
+        if (Scale2 is null) return;
         ZWaveEncoding.WriteByte(buffer, Scale2.GetValueOrDefault());
     }
 }

@@ -67,13 +67,10 @@ public sealed partial record ProtectionSet : IZWaveCommand<ProtectionSet>
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ProtectionSet));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(LocalProtectionState, 0x0F, 0, nameof(LocalProtectionState))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(LocalProtectionState, 0x0F, 0, nameof(LocalProtectionState)));
         if (version < 2) return;
-        if (RfProtectionState is null)
-        {
-            return;
-        }
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(RfProtectionState.GetValueOrDefault(), 0x0F, 0, nameof(RfProtectionState))));
+        if (RfProtectionState is null) return;
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(RfProtectionState.GetValueOrDefault(), 0x0F, 0, nameof(RfProtectionState)));
     }
 }
 
@@ -173,13 +170,10 @@ public sealed partial record ProtectionReport : IZWaveCommand<ProtectionReport>
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ProtectionReport));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(LocalProtectionState, 0x0F, 0, nameof(LocalProtectionState))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(LocalProtectionState, 0x0F, 0, nameof(LocalProtectionState)));
         if (version < 2) return;
-        if (RfProtectionState is null)
-        {
-            return;
-        }
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(RfProtectionState.GetValueOrDefault(), 0x0F, 0, nameof(RfProtectionState))));
+        if (RfProtectionState is null) return;
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(RfProtectionState.GetValueOrDefault(), 0x0F, 0, nameof(RfProtectionState)));
     }
 }
 

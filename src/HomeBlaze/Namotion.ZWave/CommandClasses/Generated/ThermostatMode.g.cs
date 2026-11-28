@@ -160,10 +160,7 @@ public sealed partial record ThermostatModeSet : IZWaveCommand<ThermostatModeSet
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ThermostatModeSet));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field((int)Mode, 0x1F, 0, nameof(Mode)) | ZWaveEncoding.Field(ZWaveEncoding.SharedLength(nameof(ThermostatModeSet), "No of Manufacturer Data fields", (version < 3 ? -1 : ManufacturerData?.Length ?? -1)), 0xE0, 5, "No of Manufacturer Data fields")));
         if (version < 3) return;
-        if (ManufacturerData is null)
-        {
-            return;
-        }
+        if (ManufacturerData is null) return;
         ZWaveEncoding.WriteBytes(buffer, ManufacturerData.GetValueOrDefault().Span);
     }
 }
@@ -266,10 +263,7 @@ public sealed partial record ThermostatModeReport : IZWaveCommand<ThermostatMode
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ThermostatModeReport));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field((int)Mode, 0x1F, 0, nameof(Mode)) | ZWaveEncoding.Field(ZWaveEncoding.SharedLength(nameof(ThermostatModeReport), "No of Manufacturer Data fields", (version < 3 ? -1 : ManufacturerData?.Length ?? -1)), 0xE0, 5, "No of Manufacturer Data fields")));
         if (version < 3) return;
-        if (ManufacturerData is null)
-        {
-            return;
-        }
+        if (ManufacturerData is null) return;
         ZWaveEncoding.WriteBytes(buffer, ManufacturerData.GetValueOrDefault().Span);
     }
 }

@@ -241,7 +241,7 @@ public sealed partial record ConfigurationReport : IZWaveCommand<ConfigurationRe
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ConfigurationReport));
         ZWaveEncoding.WriteByte(buffer, ParameterNumber);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(ConfigurationValue.Length, 0x07, 0, "Size")));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(ConfigurationValue.Length, 0x07, 0, "Size"));
         ZWaveEncoding.WriteBytes(buffer, ConfigurationValue.Span);
     }
 }
@@ -794,10 +794,7 @@ public sealed partial record ConfigurationPropertiesReport : IZWaveCommand<Confi
         ZWaveEncoding.WriteBytes(buffer, DefaultValue.Span);
         ZWaveEncoding.WriteUInt16(buffer, NextParameterNumber);
         if (version < 4) return;
-        if (Advanced is null && NoBulkSupport is null)
-        {
-            return;
-        }
+        if (Advanced is null && NoBulkSupport is null) return;
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(Advanced.GetValueOrDefault(), 0x01) | ZWaveEncoding.Flag(NoBulkSupport.GetValueOrDefault(), 0x02)));
     }
 }

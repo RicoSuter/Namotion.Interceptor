@@ -366,7 +366,7 @@ public sealed partial record ActiveScheduleEnableSet : IZWaveCommand<ActiveSched
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ActiveScheduleEnableSet));
         ZWaveEncoding.WriteByte(buffer, (byte)TargetCc);
         ZWaveEncoding.WriteUInt16(buffer, TargetId);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(Enabled, 0x01)));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Flag(Enabled, 0x01));
     }
 }
 
@@ -645,7 +645,7 @@ public sealed partial record ActiveScheduleYearDayScheduleSet : IZWaveCommand<Ac
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ActiveScheduleYearDayScheduleSet));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field((int)SetAction, 0x03, 0, nameof(SetAction))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field((int)SetAction, 0x03, 0, nameof(SetAction)));
         ZWaveEncoding.WriteByte(buffer, (byte)TargetCc);
         ZWaveEncoding.WriteUInt16(buffer, TargetId);
         ZWaveEncoding.WriteUInt16(buffer, ScheduleSlotId);
@@ -659,7 +659,7 @@ public sealed partial record ActiveScheduleYearDayScheduleSet : IZWaveCommand<Ac
         ZWaveEncoding.WriteByte(buffer, StopDay);
         ZWaveEncoding.WriteByte(buffer, StopHour);
         ZWaveEncoding.WriteByte(buffer, StopMinute);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(Metadata.Length, 0x07, 0, "Metadata Length")));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(Metadata.Length, 0x07, 0, "Metadata Length"));
         ZWaveEncoding.WriteBytes(buffer, Metadata.Span);
     }
 }
@@ -882,7 +882,7 @@ public sealed partial record ActiveScheduleYearDayScheduleReport : IZWaveCommand
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ActiveScheduleYearDayScheduleReport));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field((int)ReportCode, 0x07, 0, nameof(ReportCode))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field((int)ReportCode, 0x07, 0, nameof(ReportCode)));
         ZWaveEncoding.WriteByte(buffer, (byte)TargetCc);
         ZWaveEncoding.WriteUInt16(buffer, TargetId);
         ZWaveEncoding.WriteUInt16(buffer, ScheduleSlotId);
@@ -897,7 +897,7 @@ public sealed partial record ActiveScheduleYearDayScheduleReport : IZWaveCommand
         ZWaveEncoding.WriteByte(buffer, StopDay);
         ZWaveEncoding.WriteByte(buffer, StopHour);
         ZWaveEncoding.WriteByte(buffer, StopMinute);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(Metadata.Length, 0x07, 0, "Metadata Length")));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(Metadata.Length, 0x07, 0, "Metadata Length"));
         ZWaveEncoding.WriteBytes(buffer, Metadata.Span);
     }
 }
@@ -1012,7 +1012,7 @@ public sealed partial record ActiveScheduleDailyRepeatingScheduleSet : IZWaveCom
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ActiveScheduleDailyRepeatingScheduleSet));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field((int)SetAction, 0x03, 0, nameof(SetAction))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field((int)SetAction, 0x03, 0, nameof(SetAction)));
         ZWaveEncoding.WriteByte(buffer, (byte)TargetCc);
         ZWaveEncoding.WriteUInt16(buffer, TargetId);
         ZWaveEncoding.WriteUInt16(buffer, ScheduleSlotId);
@@ -1021,7 +1021,7 @@ public sealed partial record ActiveScheduleDailyRepeatingScheduleSet : IZWaveCom
         ZWaveEncoding.WriteByte(buffer, StartMinute);
         ZWaveEncoding.WriteByte(buffer, DurationHour);
         ZWaveEncoding.WriteByte(buffer, DurationMinute);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(Metadata.Length, 0x07, 0, "Metadata Length")));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(Metadata.Length, 0x07, 0, "Metadata Length"));
         ZWaveEncoding.WriteBytes(buffer, Metadata.Span);
     }
 }
@@ -1209,7 +1209,7 @@ public sealed partial record ActiveScheduleDailyRepeatingScheduleReport : IZWave
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ActiveScheduleDailyRepeatingScheduleReport));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field((int)ReportCode, 0x07, 0, nameof(ReportCode))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field((int)ReportCode, 0x07, 0, nameof(ReportCode)));
         ZWaveEncoding.WriteByte(buffer, (byte)TargetCc);
         ZWaveEncoding.WriteUInt16(buffer, TargetId);
         ZWaveEncoding.WriteUInt16(buffer, ScheduleSlotId);
@@ -1219,7 +1219,7 @@ public sealed partial record ActiveScheduleDailyRepeatingScheduleReport : IZWave
         ZWaveEncoding.WriteByte(buffer, StartMinute);
         ZWaveEncoding.WriteByte(buffer, DurationHour);
         ZWaveEncoding.WriteByte(buffer, DurationMinute);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(Metadata.Length, 0x07, 0, "Metadata Length")));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(Metadata.Length, 0x07, 0, "Metadata Length"));
         ZWaveEncoding.WriteBytes(buffer, Metadata.Span);
     }
 }

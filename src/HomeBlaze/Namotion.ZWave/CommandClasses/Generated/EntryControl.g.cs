@@ -212,7 +212,7 @@ public sealed partial record EntryControlNotification : IZWaveCommand<EntryContr
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(EntryControlNotification));
         ZWaveEncoding.WriteByte(buffer, SequenceNumber);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field((int)DataType, 0x03, 0, nameof(DataType))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field((int)DataType, 0x03, 0, nameof(DataType)));
         ZWaveEncoding.WriteByte(buffer, (byte)EventType);
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(EventData.Length, 0xFF, 0, "Event Data Length"));
         ZWaveEncoding.WriteBytes(buffer, EventData.Span);
@@ -430,9 +430,9 @@ public sealed partial record EntryControlEventSupportedReport : IZWaveCommand<En
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(EntryControlEventSupportedReport));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(DataTypeSupportedBitMask.Length, 0x03, 0, "Data Type Supported Bit Mask Length")));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(DataTypeSupportedBitMask.Length, 0x03, 0, "Data Type Supported Bit Mask Length"));
         ZWaveEncoding.WriteBytes(buffer, DataTypeSupportedBitMask.Span);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(EventTypeSupportedBitMask.Length, 0x1F, 0, "Event Supported Bit Mask Length")));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(EventTypeSupportedBitMask.Length, 0x1F, 0, "Event Supported Bit Mask Length"));
         ZWaveEncoding.WriteBytes(buffer, EventTypeSupportedBitMask.Span);
         ZWaveEncoding.WriteByte(buffer, KeyCachedSizeSupportedMinimum);
         ZWaveEncoding.WriteByte(buffer, KeyCachedSizeSupportedMaximum);

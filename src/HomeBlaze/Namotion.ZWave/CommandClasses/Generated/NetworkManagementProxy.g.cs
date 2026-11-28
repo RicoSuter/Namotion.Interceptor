@@ -196,13 +196,10 @@ public sealed partial record NetworkManagementProxyNodeInfoCachedGet : IZWaveCom
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(NetworkManagementProxyNodeInfoCachedGet));
         ZWaveEncoding.WriteByte(buffer, SeqNo);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(MaxAge, 0x0F, 0, nameof(MaxAge))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(MaxAge, 0x0F, 0, nameof(MaxAge)));
         ZWaveEncoding.WriteByte(buffer, NodeId);
         if (version < 4) return;
-        if (ExtendedNodeId is null)
-        {
-            return;
-        }
+        if (ExtendedNodeId is null) return;
         ZWaveEncoding.WriteUInt16(buffer, ExtendedNodeId.GetValueOrDefault());
     }
 }
@@ -407,10 +404,7 @@ public sealed partial record NetworkManagementProxyNmMultiChannelEndPointGet : I
         ZWaveEncoding.WriteByte(buffer, SeqNo);
         ZWaveEncoding.WriteByte(buffer, NodeId);
         if (version < 4) return;
-        if (ExtendedNodeId is null)
-        {
-            return;
-        }
+        if (ExtendedNodeId is null) return;
         ZWaveEncoding.WriteUInt16(buffer, ExtendedNodeId.GetValueOrDefault());
     }
 }
@@ -498,13 +492,10 @@ public sealed partial record NetworkManagementProxyNmMultiChannelEndPointReport 
         ZWaveEncoding.WriteByte(buffer, SeqNo);
         ZWaveEncoding.WriteByte(buffer, NodeId);
         ZWaveEncoding.WriteByte(buffer, (byte)0);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(IndividualEndPoints, 0x7F, 0, nameof(IndividualEndPoints))));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(AggregatedEndPoints, 0x7F, 0, nameof(AggregatedEndPoints))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(IndividualEndPoints, 0x7F, 0, nameof(IndividualEndPoints)));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(AggregatedEndPoints, 0x7F, 0, nameof(AggregatedEndPoints)));
         if (version < 4) return;
-        if (ExtendedNodeId is null)
-        {
-            return;
-        }
+        if (ExtendedNodeId is null) return;
         ZWaveEncoding.WriteUInt16(buffer, ExtendedNodeId.GetValueOrDefault());
     }
 }
@@ -583,12 +574,9 @@ public sealed partial record NetworkManagementProxyNmMultiChannelCapabilityGet :
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(NetworkManagementProxyNmMultiChannelCapabilityGet));
         ZWaveEncoding.WriteByte(buffer, SeqNo);
         ZWaveEncoding.WriteByte(buffer, NodeId);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(EndPoint, 0x7F, 0, nameof(EndPoint))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(EndPoint, 0x7F, 0, nameof(EndPoint)));
         if (version < 4) return;
-        if (ExtendedNodeId is null)
-        {
-            return;
-        }
+        if (ExtendedNodeId is null) return;
         ZWaveEncoding.WriteUInt16(buffer, ExtendedNodeId.GetValueOrDefault());
     }
 }
@@ -690,15 +678,12 @@ public sealed partial record NetworkManagementProxyNmMultiChannelCapabilityRepor
         ZWaveEncoding.WriteByte(buffer, SeqNo);
         ZWaveEncoding.WriteByte(buffer, NodeId);
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(CommandClass.Length, 0xFF, 0, "Command Class Length"));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(EndPoint, 0x7F, 0, nameof(EndPoint))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(EndPoint, 0x7F, 0, nameof(EndPoint)));
         ZWaveEncoding.WriteByte(buffer, GenericDeviceClass);
         ZWaveEncoding.WriteByte(buffer, SpecificDeviceClass);
         ZWaveEncoding.WriteBytes(buffer, CommandClass.Span);
         if (version < 4) return;
-        if (ExtendedNodeId is null)
-        {
-            return;
-        }
+        if (ExtendedNodeId is null) return;
         ZWaveEncoding.WriteUInt16(buffer, ExtendedNodeId.GetValueOrDefault());
     }
 }
@@ -777,12 +762,9 @@ public sealed partial record NetworkManagementProxyNmMultiChannelAggregatedMembe
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(NetworkManagementProxyNmMultiChannelAggregatedMembersGet));
         ZWaveEncoding.WriteByte(buffer, SeqNo);
         ZWaveEncoding.WriteByte(buffer, NodeId);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(AggregatedEndPoint, 0x7F, 0, nameof(AggregatedEndPoint))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(AggregatedEndPoint, 0x7F, 0, nameof(AggregatedEndPoint)));
         if (version < 4) return;
-        if (ExtendedNodeId is null)
-        {
-            return;
-        }
+        if (ExtendedNodeId is null) return;
         ZWaveEncoding.WriteUInt16(buffer, ExtendedNodeId.GetValueOrDefault());
     }
 }
@@ -869,17 +851,14 @@ public sealed partial record NetworkManagementProxyNmMultiChannelAggregatedMembe
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(NetworkManagementProxyNmMultiChannelAggregatedMembersReport));
         ZWaveEncoding.WriteByte(buffer, SeqNo);
         ZWaveEncoding.WriteByte(buffer, NodeId);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(AggregatedEndPoint, 0x7F, 0, nameof(AggregatedEndPoint))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(AggregatedEndPoint, 0x7F, 0, nameof(AggregatedEndPoint)));
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(ZWaveEncoding.Count(Entries), 0xFF, 0, "Number of Members"));
         foreach (var entry in ZWaveEncoding.OrEmpty(Entries))
         {
             entry.Encode(buffer);
         }
         if (version < 4) return;
-        if (ExtendedNodeId is null)
-        {
-            return;
-        }
+        if (ExtendedNodeId is null) return;
         ZWaveEncoding.WriteUInt16(buffer, ExtendedNodeId.GetValueOrDefault());
     }
 }
@@ -926,7 +905,7 @@ public sealed partial record NetworkManagementProxyNmMultiChannelAggregatedMembe
 
     internal void Encode(IBufferWriter<byte> buffer)
     {
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(MemberEndpoint, 0x7F, 0, nameof(MemberEndpoint))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(MemberEndpoint, 0x7F, 0, nameof(MemberEndpoint)));
     }
 }
 

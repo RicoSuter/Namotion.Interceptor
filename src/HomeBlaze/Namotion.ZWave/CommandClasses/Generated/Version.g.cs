@@ -203,10 +203,7 @@ public sealed partial record VersionReport : IZWaveCommand<VersionReport>
             return;
         }
         ZWaveEncoding.WriteByte(buffer, HardwareVersion.GetValueOrDefault());
-        if (Entries is null)
-        {
-            return;
-        }
+        if (Entries is null) return;
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(ZWaveEncoding.SharedLength(nameof(VersionReport), "Number of firmware targets", ZWaveEncoding.Count(Entries)), 0xFF, 0, "Number of firmware targets"));
         foreach (var entry in ZWaveEncoding.OrEmpty(Entries))
         {

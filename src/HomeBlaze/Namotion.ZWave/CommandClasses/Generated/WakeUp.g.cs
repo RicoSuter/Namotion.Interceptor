@@ -361,10 +361,7 @@ public sealed partial record WakeUpIntervalCapabilitiesReport : IZWaveCommand<Wa
         ZWaveEncoding.WriteUInt24(buffer, DefaultWakeUpIntervalSeconds);
         ZWaveEncoding.WriteUInt24(buffer, WakeUpIntervalStepSeconds);
         if (version < 3) return;
-        if (WakeUpOnDemand is null)
-        {
-            return;
-        }
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(WakeUpOnDemand.GetValueOrDefault(), 0x01)));
+        if (WakeUpOnDemand is null) return;
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Flag(WakeUpOnDemand.GetValueOrDefault(), 0x01));
     }
 }

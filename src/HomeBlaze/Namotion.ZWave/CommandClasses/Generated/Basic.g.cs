@@ -174,10 +174,7 @@ public sealed partial record BasicReport : IZWaveCommand<BasicReport>
             return;
         }
         ZWaveEncoding.WriteByte(buffer, TargetValue.GetValueOrDefault());
-        if (Duration is null)
-        {
-            return;
-        }
+        if (Duration is null) return;
         ZWaveEncoding.WriteByte(buffer, Duration.GetValueOrDefault());
     }
 }

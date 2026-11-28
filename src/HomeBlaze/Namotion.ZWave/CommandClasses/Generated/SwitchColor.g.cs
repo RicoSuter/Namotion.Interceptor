@@ -232,10 +232,7 @@ public sealed partial record SwitchColorReport : IZWaveCommand<SwitchColorReport
             return;
         }
         ZWaveEncoding.WriteByte(buffer, TargetValue.GetValueOrDefault());
-        if (Duration is null)
-        {
-            return;
-        }
+        if (Duration is null) return;
         ZWaveEncoding.WriteByte(buffer, Duration.GetValueOrDefault());
     }
 }
@@ -299,16 +296,13 @@ public sealed partial record SwitchColorSet : IZWaveCommand<SwitchColorSet>
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(SwitchColorSet));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(ZWaveEncoding.Count(Entries), 0x1F, 0, "Color Component Count")));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(ZWaveEncoding.Count(Entries), 0x1F, 0, "Color Component Count"));
         foreach (var entry in ZWaveEncoding.OrEmpty(Entries))
         {
             entry.Encode(buffer);
         }
         if (version < 2) return;
-        if (Duration is null)
-        {
-            return;
-        }
+        if (Duration is null) return;
         ZWaveEncoding.WriteByte(buffer, Duration.GetValueOrDefault());
     }
 }
@@ -449,10 +443,7 @@ public sealed partial record SwitchColorStartLevelChange : IZWaveCommand<SwitchC
         ZWaveEncoding.WriteByte(buffer, ColorComponentId);
         ZWaveEncoding.WriteByte(buffer, StartLevel);
         if (version < 3) return;
-        if (Duration is null)
-        {
-            return;
-        }
+        if (Duration is null) return;
         ZWaveEncoding.WriteByte(buffer, Duration.GetValueOrDefault());
     }
 }

@@ -197,7 +197,7 @@ public sealed partial record WindowCoveringSupportedReport : IZWaveCommand<Windo
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(WindowCoveringSupportedReport));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(ParameterMask.Length, 0x0F, 0, "Number of Parameter Mask bytes")));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(ParameterMask.Length, 0x0F, 0, "Number of Parameter Mask bytes"));
         ZWaveEncoding.WriteBytes(buffer, ParameterMask.Span);
     }
 }
@@ -380,7 +380,7 @@ public sealed partial record WindowCoveringSet : IZWaveCommand<WindowCoveringSet
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(WindowCoveringSet));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(ZWaveEncoding.Count(Entries), 0x1F, 0, "Parameter Count")));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(ZWaveEncoding.Count(Entries), 0x1F, 0, "Parameter Count"));
         foreach (var entry in ZWaveEncoding.OrEmpty(Entries))
         {
             entry.Encode(buffer);
@@ -503,7 +503,7 @@ public sealed partial record WindowCoveringStartLevelChange : IZWaveCommand<Wind
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(WindowCoveringStartLevelChange));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(UpDown, 0x40)));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Flag(UpDown, 0x40));
         ZWaveEncoding.WriteByte(buffer, (byte)ParameterId);
         ZWaveEncoding.WriteByte(buffer, Duration);
     }

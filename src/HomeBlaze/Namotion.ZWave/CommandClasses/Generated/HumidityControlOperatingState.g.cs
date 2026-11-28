@@ -112,6 +112,6 @@ public sealed partial record HumidityControlOperatingStateReport : IZWaveCommand
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(HumidityControlOperatingStateReport));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field((int)OperatingState, 0x0F, 0, nameof(OperatingState))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field((int)OperatingState, 0x0F, 0, nameof(OperatingState)));
     }
 }

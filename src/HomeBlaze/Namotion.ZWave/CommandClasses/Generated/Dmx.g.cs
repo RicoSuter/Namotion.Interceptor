@@ -62,7 +62,7 @@ public sealed partial record DmxAddressSet : IZWaveCommand<DmxAddressSet>
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(DmxAddressSet));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(PageId, 0x0F, 0, nameof(PageId))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(PageId, 0x0F, 0, nameof(PageId)));
         ZWaveEncoding.WriteByte(buffer, ChannelId);
     }
 }
@@ -158,7 +158,7 @@ public sealed partial record DmxAddressReport : IZWaveCommand<DmxAddressReport>
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(DmxAddressReport));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(PageId, 0x0F, 0, nameof(PageId))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(PageId, 0x0F, 0, nameof(PageId)));
         ZWaveEncoding.WriteByte(buffer, ChannelId);
     }
 }

@@ -156,7 +156,7 @@ public sealed partial record ClimateControlScheduleScheduleSet : IZWaveCommand<C
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ClimateControlScheduleScheduleSet));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(Weekday, 0x07, 0, nameof(Weekday))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(Weekday, 0x07, 0, nameof(Weekday)));
         ZWaveEncoding.WriteUInt24(buffer, Switchpoint0);
         ZWaveEncoding.WriteUInt24(buffer, Switchpoint1);
         ZWaveEncoding.WriteUInt24(buffer, Switchpoint2);
@@ -215,7 +215,7 @@ public sealed partial record ClimateControlScheduleScheduleGet : IZWaveCommand<C
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ClimateControlScheduleScheduleGet));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(Weekday, 0x07, 0, nameof(Weekday))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(Weekday, 0x07, 0, nameof(Weekday)));
     }
 }
 
@@ -328,7 +328,7 @@ public sealed partial record ClimateControlScheduleScheduleReport : IZWaveComman
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ClimateControlScheduleScheduleReport));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(Weekday, 0x07, 0, nameof(Weekday))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(Weekday, 0x07, 0, nameof(Weekday)));
         ZWaveEncoding.WriteUInt24(buffer, Switchpoint0);
         ZWaveEncoding.WriteUInt24(buffer, Switchpoint1);
         ZWaveEncoding.WriteUInt24(buffer, Switchpoint2);
@@ -482,7 +482,7 @@ public sealed partial record ClimateControlScheduleScheduleOverrideSet : IZWaveC
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ClimateControlScheduleScheduleOverrideSet));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field((int)OverrideType, 0x03, 0, nameof(OverrideType))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field((int)OverrideType, 0x03, 0, nameof(OverrideType)));
         ZWaveEncoding.WriteByte(buffer, (byte)OverrideState);
     }
 }
@@ -578,7 +578,7 @@ public sealed partial record ClimateControlScheduleScheduleOverrideReport : IZWa
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ClimateControlScheduleScheduleOverrideReport));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field((int)OverrideType, 0x03, 0, nameof(OverrideType))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field((int)OverrideType, 0x03, 0, nameof(OverrideType)));
         ZWaveEncoding.WriteByte(buffer, (byte)OverrideState);
     }
 }

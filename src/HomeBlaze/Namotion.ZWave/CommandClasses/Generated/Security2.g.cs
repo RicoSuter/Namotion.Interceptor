@@ -178,10 +178,7 @@ public sealed partial record Security2NonceReport : IZWaveCommand<Security2Nonce
         ZWaveEncoding.WriteByte(buffer, p1);
         if ((p1 & 0x01) != 0)
         {
-            if (ReceiversEntropyInput is null)
-            {
-                return;
-            }
+            if (ReceiversEntropyInput is null) return;
             ZWaveEncoding.WriteFixed(buffer, ReceiversEntropyInput.GetValueOrDefault().Span, 16, nameof(ReceiversEntropyInput));
         }
         else if (ReceiversEntropyInput is not null) throw ZWaveEncoding.UnexpectedParameter(nameof(Security2NonceReport), "ReceiversEntropyInput");
@@ -546,7 +543,7 @@ public sealed partial record Security2PublicKeyReport : IZWaveCommand<Security2P
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(Security2PublicKeyReport));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(IncludingNode, 0x01)));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Flag(IncludingNode, 0x01));
         ZWaveEncoding.WriteBytes(buffer, EcdhPublicKey.Span);
     }
 }
@@ -894,7 +891,7 @@ public sealed partial record Security2NlsNodeListGet : IZWaveCommand<Security2Nl
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(Security2NlsNodeListGet));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(Properties1StartNodeId, 0x0F, 0, nameof(Properties1StartNodeId))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(Properties1StartNodeId, 0x0F, 0, nameof(Properties1StartNodeId)));
         ZWaveEncoding.WriteByte(buffer, StartNodeId);
     }
 }
@@ -965,7 +962,7 @@ public sealed partial record Security2NlsNodeListReport : IZWaveCommand<Security
         {
             entry.Encode(buffer);
         }
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(Properties2NextNlsNodeId, 0x0F, 0, nameof(Properties2NextNlsNodeId))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(Properties2NextNlsNodeId, 0x0F, 0, nameof(Properties2NextNlsNodeId)));
         ZWaveEncoding.WriteByte(buffer, NextNlsNodeId);
     }
 }

@@ -146,7 +146,7 @@ public sealed partial record ThermostatSetpointSet : IZWaveCommand<ThermostatSet
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ThermostatSetpointSet));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field((int)SetpointType, 0x0F, 0, nameof(SetpointType))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field((int)SetpointType, 0x0F, 0, nameof(SetpointType)));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(Value.Length, 0x07, 0, "Size") | ZWaveEncoding.Field(Scale, 0x18, 3, nameof(Scale)) | ZWaveEncoding.Field(Precision, 0xE0, 5, nameof(Precision))));
         ZWaveEncoding.WriteBytes(buffer, Value.Span);
     }
@@ -198,7 +198,7 @@ public sealed partial record ThermostatSetpointGet : IZWaveCommand<ThermostatSet
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ThermostatSetpointGet));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field((int)SetpointType, 0x0F, 0, nameof(SetpointType))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field((int)SetpointType, 0x0F, 0, nameof(SetpointType)));
     }
 }
 
@@ -268,7 +268,7 @@ public sealed partial record ThermostatSetpointReport : IZWaveCommand<Thermostat
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ThermostatSetpointReport));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field((int)SetpointType, 0x0F, 0, nameof(SetpointType))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field((int)SetpointType, 0x0F, 0, nameof(SetpointType)));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(Value.Length, 0x07, 0, "Size") | ZWaveEncoding.Field(Scale, 0x18, 3, nameof(Scale)) | ZWaveEncoding.Field(Precision, 0xE0, 5, nameof(Precision))));
         ZWaveEncoding.WriteBytes(buffer, Value.Span);
     }
@@ -408,7 +408,7 @@ public sealed partial record ThermostatSetpointCapabilitiesGet : IZWaveCommand<T
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ThermostatSetpointCapabilitiesGet));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field((int)SetpointType, 0x0F, 0, nameof(SetpointType))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field((int)SetpointType, 0x0F, 0, nameof(SetpointType)));
     }
 }
 
@@ -498,7 +498,7 @@ public sealed partial record ThermostatSetpointCapabilitiesReport : IZWaveComman
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ThermostatSetpointCapabilitiesReport));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field((int)SetpointType, 0x0F, 0, nameof(SetpointType))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field((int)SetpointType, 0x0F, 0, nameof(SetpointType)));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(MinValue.Length, 0x07, 0, "Size1") | ZWaveEncoding.Field(Scale1, 0x18, 3, nameof(Scale1)) | ZWaveEncoding.Field(Precision1, 0xE0, 5, nameof(Precision1))));
         ZWaveEncoding.WriteBytes(buffer, MinValue.Span);
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(MaxValue.Length, 0x07, 0, "Size2") | ZWaveEncoding.Field(Scale2, 0x18, 3, nameof(Scale2)) | ZWaveEncoding.Field(Precision2, 0xE0, 5, nameof(Precision2))));

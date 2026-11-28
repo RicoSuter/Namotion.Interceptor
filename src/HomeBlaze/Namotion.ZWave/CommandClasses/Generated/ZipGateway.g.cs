@@ -233,7 +233,7 @@ public sealed partial record ZipGatewayGatewayPeerSet : IZWaveCommand<ZipGateway
         ZWaveEncoding.WriteByte(buffer, PeerProfile);
         ZWaveEncoding.WriteFixed(buffer, IPv6Address.Span, 16, nameof(IPv6Address));
         ZWaveEncoding.WriteUInt16(buffer, Port);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(PeerName.Length, 0x3F, 0, "Peer Name Length")));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(PeerName.Length, 0x3F, 0, "Peer Name Length"));
         ZWaveEncoding.WriteBytes(buffer, PeerName.Span);
     }
 }
@@ -367,7 +367,7 @@ public sealed partial record ZipGatewayGatewayPeerReport : IZWaveCommand<ZipGate
         ZWaveEncoding.WriteByte(buffer, PeerCount);
         ZWaveEncoding.WriteFixed(buffer, IPv6Address.Span, 16, nameof(IPv6Address));
         ZWaveEncoding.WriteUInt16(buffer, Port);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(PeerName.Length, 0x3F, 0, "Peer Name Length")));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(PeerName.Length, 0x3F, 0, "Peer Name Length"));
         ZWaveEncoding.WriteBytes(buffer, PeerName.Span);
     }
 }

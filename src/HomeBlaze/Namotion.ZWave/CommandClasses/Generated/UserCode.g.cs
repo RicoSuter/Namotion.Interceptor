@@ -343,10 +343,7 @@ public sealed partial record UserCodeUsersNumberReport : IZWaveCommand<UserCodeU
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(UserCodeUsersNumberReport));
         ZWaveEncoding.WriteByte(buffer, SupportedUsers);
         if (version < 2) return;
-        if (ExtendedSupportedUsers is null)
-        {
-            return;
-        }
+        if (ExtendedSupportedUsers is null) return;
         ZWaveEncoding.WriteUInt16(buffer, ExtendedSupportedUsers.GetValueOrDefault());
     }
 }
@@ -486,7 +483,7 @@ public sealed partial record UserCodeCapabilitiesReport : IZWaveCommand<UserCode
         ZWaveEncoding.WriteBytes(buffer, SupportedUserIdStatusBitMask.Span);
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(SupportedKeypadModesBitMask.Length, 0x1F, 0, "Supported Keypad Modes Bit Mask Length") | ZWaveEncoding.Flag(MucsSupport, 0x20) | ZWaveEncoding.Flag(MucrSupport, 0x40) | ZWaveEncoding.Flag(UccSupport, 0x80)));
         ZWaveEncoding.WriteBytes(buffer, SupportedKeypadModesBitMask.Span);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(SupportedKeysBitMask.Length, 0x1F, 0, "Supported Keys Bit Mask Length")));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(SupportedKeysBitMask.Length, 0x1F, 0, "Supported Keys Bit Mask Length"));
         ZWaveEncoding.WriteBytes(buffer, SupportedKeysBitMask.Span);
     }
 }
@@ -743,7 +740,7 @@ public sealed partial record UserCodeExtendedUserCodeSetEntry
     {
         ZWaveEncoding.WriteUInt16(buffer, UserIdentifier);
         ZWaveEncoding.WriteByte(buffer, (byte)UserIdStatus);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(UserCode.Length, 0x0F, 0, "User Code Length")));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(UserCode.Length, 0x0F, 0, "User Code Length"));
         ZWaveEncoding.WriteBytes(buffer, UserCode.Span);
     }
 }
@@ -802,7 +799,7 @@ public sealed partial record UserCodeExtendedUserCodeGet : IZWaveCommand<UserCod
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(UserCodeExtendedUserCodeGet));
         ZWaveEncoding.WriteUInt16(buffer, UserIdentifier);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(ReportMore, 0x01)));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Flag(ReportMore, 0x01));
     }
 }
 
@@ -898,7 +895,7 @@ public sealed partial record UserCodeAdminCodeSet : IZWaveCommand<UserCodeAdminC
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(UserCodeAdminCodeSet));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(AdminCode.Length, 0x0F, 0, "Admin Code Length")));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(AdminCode.Length, 0x0F, 0, "Admin Code Length"));
         ZWaveEncoding.WriteBytes(buffer, AdminCode.Span);
     }
 }
@@ -988,7 +985,7 @@ public sealed partial record UserCodeAdminCodeReport : IZWaveCommand<UserCodeAdm
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(UserCodeAdminCodeReport));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(AdminCode.Length, 0x0F, 0, "Admin Code Length")));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(AdminCode.Length, 0x0F, 0, "Admin Code Length"));
         ZWaveEncoding.WriteBytes(buffer, AdminCode.Span);
     }
 }

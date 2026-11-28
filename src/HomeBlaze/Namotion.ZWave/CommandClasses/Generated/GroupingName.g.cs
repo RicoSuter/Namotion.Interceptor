@@ -70,7 +70,7 @@ public sealed partial record GroupingNameSet : IZWaveCommand<GroupingNameSet>
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(GroupingNameSet));
         ZWaveEncoding.WriteByte(buffer, GroupingIdentifier);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(CharPresentation, 0x07, 0, nameof(CharPresentation))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(CharPresentation, 0x07, 0, nameof(CharPresentation)));
         ZWaveEncoding.WriteFixed(buffer, GroupingName.Span, 16, nameof(GroupingName));
     }
 }
@@ -186,7 +186,7 @@ public sealed partial record GroupingNameReport : IZWaveCommand<GroupingNameRepo
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(GroupingNameReport));
         ZWaveEncoding.WriteByte(buffer, GroupingIdentifier);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(CharPresentation, 0x07, 0, nameof(CharPresentation))));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(CharPresentation, 0x07, 0, nameof(CharPresentation)));
         ZWaveEncoding.WriteFixed(buffer, GroupingName.Span, 16, nameof(GroupingName));
     }
 }

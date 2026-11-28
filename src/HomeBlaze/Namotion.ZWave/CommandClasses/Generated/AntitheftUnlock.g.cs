@@ -174,7 +174,7 @@ public sealed partial record AntitheftUnlockSet : IZWaveCommand<AntitheftUnlockS
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(AntitheftUnlockSet));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(MagicCode.Length, 0x0F, 0, "Magic code length")));
+        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(MagicCode.Length, 0x0F, 0, "Magic code length"));
         ZWaveEncoding.WriteBytes(buffer, MagicCode.Span);
     }
 }
