@@ -737,12 +737,12 @@ public sealed partial record ConfigurationPropertiesReport : IZWaveCommand<Confi
     public required ConfigurationFormat Format { get; init; }
 
     /// <summary>
-    /// Readonly (Properties1).
+    /// Readonly (Properties1). Available from version 4.
     /// </summary>
     public required bool Readonly { get; init; }
 
     /// <summary>
-    /// Altering capabilities (Properties1).
+    /// Altering capabilities (Properties1). Available from version 4.
     /// </summary>
     public required bool AlteringCapabilities { get; init; }
 
@@ -811,7 +811,7 @@ public sealed partial record ConfigurationPropertiesReport : IZWaveCommand<Confi
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ConfigurationPropertiesReport));
         ZWaveEncoding.WriteUInt16(buffer, ParameterNumber);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(ZWaveEncoding.SharedLength(nameof(ConfigurationPropertiesReport), "Size", MinValue.Length, MaxValue.Length, DefaultValue.Length), 0x07, 0, "Size") | ZWaveEncoding.Field((int)Format, 0x38, 3, nameof(Format)) | ZWaveEncoding.Flag(Readonly, 0x40) | ZWaveEncoding.Flag(AlteringCapabilities, 0x80)));
+        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(ZWaveEncoding.SharedLength(nameof(ConfigurationPropertiesReport), "Size", MinValue.Length, MaxValue.Length, DefaultValue.Length), 0x07, 0, "Size") | ZWaveEncoding.Field((int)Format, 0x38, 3, nameof(Format)) | (version < 4 ? (byte)0 : ZWaveEncoding.Flag(Readonly, 0x40)) | (version < 4 ? (byte)0 : ZWaveEncoding.Flag(AlteringCapabilities, 0x80))));
         ZWaveEncoding.WriteBytes(buffer, MinValue.Span);
         ZWaveEncoding.WriteBytes(buffer, MaxValue.Span);
         ZWaveEncoding.WriteBytes(buffer, DefaultValue.Span);

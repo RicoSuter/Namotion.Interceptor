@@ -280,17 +280,17 @@ public sealed partial record FirmwareUpdateMdFirmwareMdReport : IZWaveCommand<Fi
     public bool? Cc { get; init; }
 
     /// <summary>
-    /// Activation (Properties1). Available from version 6.
+    /// Activation (Properties1). Available from version 7.
     /// </summary>
     public bool? Activation { get; init; }
 
     /// <summary>
-    /// Non-secure (Properties1). Available from version 6.
+    /// Non-secure (Properties1). Available from version 8.
     /// </summary>
     public bool? NonSecure { get; init; }
 
     /// <summary>
-    /// Resume (Properties1). Available from version 6.
+    /// Resume (Properties1). Available from version 8.
     /// </summary>
     public bool? Resume { get; init; }
 
@@ -372,7 +372,7 @@ public sealed partial record FirmwareUpdateMdFirmwareMdReport : IZWaveCommand<Fi
         ZWaveEncoding.WriteByte(buffer, HardwareVersion.GetValueOrDefault());
         if (version < 6) return;
         if (Cc is null && Activation is null && NonSecure is null && Resume is null) return;
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(Cc.GetValueOrDefault(), 0x01) | ZWaveEncoding.Flag(Activation.GetValueOrDefault(), 0x02) | ZWaveEncoding.Flag(NonSecure.GetValueOrDefault(), 0x04) | ZWaveEncoding.Flag(Resume.GetValueOrDefault(), 0x08)));
+        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(Cc.GetValueOrDefault(), 0x01) | (version < 7 ? (byte)0 : ZWaveEncoding.Flag(Activation.GetValueOrDefault(), 0x02)) | (version < 8 ? (byte)0 : ZWaveEncoding.Flag(NonSecure.GetValueOrDefault(), 0x04)) | (version < 8 ? (byte)0 : ZWaveEncoding.Flag(Resume.GetValueOrDefault(), 0x08))));
     }
 
     /// <summary>
@@ -506,12 +506,12 @@ public sealed partial record FirmwareUpdateMdRequestGet : IZWaveCommand<Firmware
     public bool? Activation { get; init; }
 
     /// <summary>
-    /// Non-secure (Properties1). Available from version 4.
+    /// Non-secure (Properties1). Available from version 8.
     /// </summary>
     public bool? NonSecure { get; init; }
 
     /// <summary>
-    /// Resume (Properties1). Available from version 4.
+    /// Resume (Properties1). Available from version 8.
     /// </summary>
     public bool? Resume { get; init; }
 
@@ -578,7 +578,7 @@ public sealed partial record FirmwareUpdateMdRequestGet : IZWaveCommand<Firmware
             if (HardwareVersion is not null) throw ZWaveEncoding.MissingParameter(nameof(FirmwareUpdateMdRequestGet), "Activation");
             return;
         }
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(Activation.GetValueOrDefault(), 0x01) | ZWaveEncoding.Flag(NonSecure.GetValueOrDefault(), 0x02) | ZWaveEncoding.Flag(Resume.GetValueOrDefault(), 0x04)));
+        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(Activation.GetValueOrDefault(), 0x01) | (version < 8 ? (byte)0 : ZWaveEncoding.Flag(NonSecure.GetValueOrDefault(), 0x02)) | (version < 8 ? (byte)0 : ZWaveEncoding.Flag(Resume.GetValueOrDefault(), 0x04))));
         if (version < 5) return;
         if (HardwareVersion is null) return;
         ZWaveEncoding.WriteByte(buffer, HardwareVersion.GetValueOrDefault());

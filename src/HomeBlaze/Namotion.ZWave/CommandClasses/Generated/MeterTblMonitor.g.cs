@@ -838,7 +838,7 @@ public sealed partial record MeterTblMonitorMeterTblCurrentDataReport : IZWaveCo
     public required byte RateType { get; init; }
 
     /// <summary>
-    /// Operating Status Indication (Properties1).
+    /// Operating Status Indication (Properties1). Available from version 2.
     /// </summary>
     public required bool OperatingStatusIndication { get; init; }
 
@@ -918,7 +918,7 @@ public sealed partial record MeterTblMonitorMeterTblCurrentDataReport : IZWaveCo
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(MeterTblMonitorMeterTblCurrentDataReport));
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(ZWaveEncoding.Count(Entries), 0xFF, 0, "Reports to Follow"));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(RateType, 0x03, 0, nameof(RateType)) | ZWaveEncoding.Flag(OperatingStatusIndication, 0x80)));
+        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(RateType, 0x03, 0, nameof(RateType)) | (version < 2 ? (byte)0 : ZWaveEncoding.Flag(OperatingStatusIndication, 0x80))));
         ZWaveEncoding.WriteUInt24(buffer, Dataset, nameof(Dataset));
         ZWaveEncoding.WriteUInt16(buffer, Year);
         ZWaveEncoding.WriteByte(buffer, Month);
@@ -1198,7 +1198,7 @@ public sealed partial record MeterTblMonitorMeterTblHistoricalDataReport : IZWav
     public required byte RateType { get; init; }
 
     /// <summary>
-    /// Operating Status Indication (Properties1).
+    /// Operating Status Indication (Properties1). Available from version 2.
     /// </summary>
     public required bool OperatingStatusIndication { get; init; }
 
@@ -1278,7 +1278,7 @@ public sealed partial record MeterTblMonitorMeterTblHistoricalDataReport : IZWav
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(MeterTblMonitorMeterTblHistoricalDataReport));
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(ZWaveEncoding.Count(Entries), 0xFF, 0, "Reports to Follow"));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(RateType, 0x03, 0, nameof(RateType)) | ZWaveEncoding.Flag(OperatingStatusIndication, 0x80)));
+        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(RateType, 0x03, 0, nameof(RateType)) | (version < 2 ? (byte)0 : ZWaveEncoding.Flag(OperatingStatusIndication, 0x80))));
         ZWaveEncoding.WriteUInt24(buffer, Dataset, nameof(Dataset));
         ZWaveEncoding.WriteUInt16(buffer, Year);
         ZWaveEncoding.WriteByte(buffer, Month);

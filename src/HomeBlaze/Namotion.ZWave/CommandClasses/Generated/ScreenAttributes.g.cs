@@ -65,7 +65,7 @@ public sealed partial record ScreenAttributesReport : IZWaveCommand<ScreenAttrib
     public required byte NumberOfLines { get; init; }
 
     /// <summary>
-    /// Escape Sequence (Properties1).
+    /// Escape Sequence (Properties1). Available from version 2.
     /// </summary>
     public required bool EscapeSequence { get; init; }
 
@@ -117,7 +117,7 @@ public sealed partial record ScreenAttributesReport : IZWaveCommand<ScreenAttrib
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ScreenAttributesReport));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(NumberOfLines, 0x1F, 0, nameof(NumberOfLines)) | ZWaveEncoding.Flag(EscapeSequence, 0x20)));
+        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(NumberOfLines, 0x1F, 0, nameof(NumberOfLines)) | (version < 2 ? (byte)0 : ZWaveEncoding.Flag(EscapeSequence, 0x20))));
         ZWaveEncoding.WriteByte(buffer, NumberOfCharactersPerLine);
         ZWaveEncoding.WriteByte(buffer, SizeOfLineBuffer);
         ZWaveEncoding.WriteByte(buffer, NumericalPresentationOfACharacter);

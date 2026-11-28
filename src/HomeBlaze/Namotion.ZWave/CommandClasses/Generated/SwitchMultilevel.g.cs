@@ -224,7 +224,7 @@ public sealed partial record SwitchMultilevelStartLevelChange : IZWaveCommand<Sw
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Inc Dec (Properties1).
+    /// Inc Dec (Properties1). Available from version 3.
     /// </summary>
     public required SwitchMultilevelIncDec IncDec { get; init; }
 
@@ -234,7 +234,7 @@ public sealed partial record SwitchMultilevelStartLevelChange : IZWaveCommand<Sw
     public required bool IgnoreStartLevel { get; init; }
 
     /// <summary>
-    /// Up Down (Properties1).
+    /// Up Down (Properties1). At most 1 before version 3.
     /// </summary>
     public required SwitchMultilevelUpDown UpDown { get; init; }
 
@@ -281,7 +281,7 @@ public sealed partial record SwitchMultilevelStartLevelChange : IZWaveCommand<Sw
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(SwitchMultilevelStartLevelChange));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field((int)IncDec, 0x18, 3, nameof(IncDec)) | ZWaveEncoding.Flag(IgnoreStartLevel, 0x20) | ZWaveEncoding.Field((int)UpDown, 0xC0, 6, nameof(UpDown))));
+        ZWaveEncoding.WriteByte(buffer, (byte)((version < 3 ? (byte)0 : ZWaveEncoding.Field((int)IncDec, 0x18, 3, nameof(IncDec))) | ZWaveEncoding.Flag(IgnoreStartLevel, 0x20) | ZWaveEncoding.Field((int)UpDown, version < 3 ? 0x40 : 0xC0, 6, nameof(UpDown))));
         ZWaveEncoding.WriteByte(buffer, StartLevel);
         if (version < 2) return;
         if (DimmingDuration is null)

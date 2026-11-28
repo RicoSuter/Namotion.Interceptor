@@ -139,7 +139,7 @@ public sealed partial record SupervisionReport : IZWaveCommand<SupervisionReport
     public required byte SessionId { get; init; }
 
     /// <summary>
-    /// Wake Up Request (Properties1).
+    /// Wake Up Request (Properties1). Available from version 2.
     /// </summary>
     public required bool WakeUpRequest { get; init; }
 
@@ -181,7 +181,7 @@ public sealed partial record SupervisionReport : IZWaveCommand<SupervisionReport
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(SupervisionReport));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(SessionId, 0x3F, 0, nameof(SessionId)) | ZWaveEncoding.Flag(WakeUpRequest, 0x40) | ZWaveEncoding.Flag(MoreStatusUpdates, 0x80)));
+        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(SessionId, 0x3F, 0, nameof(SessionId)) | (version < 2 ? (byte)0 : ZWaveEncoding.Flag(WakeUpRequest, 0x40)) | ZWaveEncoding.Flag(MoreStatusUpdates, 0x80)));
         ZWaveEncoding.WriteByte(buffer, (byte)Status);
         ZWaveEncoding.WriteByte(buffer, Duration);
     }

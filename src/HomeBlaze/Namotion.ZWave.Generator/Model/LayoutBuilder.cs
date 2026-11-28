@@ -25,6 +25,71 @@ internal static class LayoutBuilder
     /// </summary>
     public static IReadOnlyList<string> GetShape(XElement command) => ParameterElements(command).Select(GetParameterShape).ToList();
 
+    /// <summary>
+    /// Gets the parameters of a command by their path (the indexes of the parameter and of its group, separated by dots).
+    /// </summary>
+    public static IReadOnlyDictionary<string, XElement> GetParameterElements(XElement command)
+    {
+        var result = new Dictionary<string, XElement>(StringComparer.Ordinal);
+        AddParameterElements(command, "", result);
+        return result;
+    }
+
+    /// <summary>Gets the fields of a STRUCT_BYTE parameter element.</summary>
+    /// <exception cref="InvalidDataException">Two fields share a bit.</exception>
+    public static List<FieldModel> BuildFields(XElement element)
+    {
+        var fields = element.Elements().Select(BuildField).ToList();
+        if (fields.Sum(field => BitOperations.PopCount(field.Mask)) != BitOperations.PopCount((uint)fields.Aggregate(0, (bits, field) => bits | field.Mask)))
+        {
+            throw new InvalidDataException($"The fields of '{XmlValues.Text(element, "name")}' overlap.");
+        }
+
+        return fields;
+    }
+
+    /// <summary>
+    /// Gets the offset of the parameter that holds a parameter's size or count and the mask of the size, or null when the
+    /// size does not come from another parameter.
+    /// </summary>
+    public static (int Offset, int Mask)? GetSizeReference(XElement element)
+    {
+        var (size, offsetAttribute, maskAttribute) = element.Name == "variant_group"
+            ? (element, "paramOffs", "sizemask")
+            : XmlValues.OptionalText(element, "type") switch
+            {
+                "VARIANT" => (element.Element("variant"), "paramoffs", "sizemask"),
+                "BITMASK" => (element.Element("bitmask"), "paramoffs", "lenmask"),
+                _ => (null, "", "")
+            };
+        if (size is null || XmlValues.OptionalNumber(size, "len") is not null)
+        {
+            return null;
+        }
+
+        return (XmlValues.OptionalNumber(size, offsetAttribute), XmlValues.OptionalNumber(size, maskAttribute)) switch
+        {
+            ({ } offset, { } mask) when offset != RestOfPayload => (offset, mask),
+            _ => null
+        };
+    }
+
+    private static void AddParameterElements(XElement parent, string prefix, Dictionary<string, XElement> result)
+    {
+        var index = 0;
+        foreach (var element in ParameterElements(parent))
+        {
+            var path = prefix + index.ToString(CultureInfo.InvariantCulture);
+            result[path] = element;
+            if (element.Name == "variant_group")
+            {
+                AddParameterElements(element, path + ".", result);
+            }
+
+            index++;
+        }
+    }
+
     public static bool TryBuild(XElement command, out IReadOnlyList<ParameterModel> parameters, [NotNullWhen(false)] out string? reason)
     {
         parameters = [];
@@ -185,8 +250,6 @@ internal static class LayoutBuilder
         reason = size.Reason;
         return parameter is not null;
     }
-
-    private static List<FieldModel> BuildFields(XElement element) => element.Elements().Select(BuildField).ToList();
 
     private static FieldModel BuildField(XElement field)
     {

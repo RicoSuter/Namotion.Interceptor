@@ -309,12 +309,12 @@ public sealed partial record Security2KexReport : IZWaveCommand<Security2KexRepo
     public required bool RequestCsa { get; init; }
 
     /// <summary>
-    /// NLS Alpha (Properties1).
+    /// NLS Alpha (Properties1). Available from version 2.
     /// </summary>
     public required bool NlsAlpha { get; init; }
 
     /// <summary>
-    /// NLS Support (Properties1).
+    /// NLS Support (Properties1). Available from version 2.
     /// </summary>
     public required bool NlsSupport { get; init; }
 
@@ -359,7 +359,7 @@ public sealed partial record Security2KexReport : IZWaveCommand<Security2KexRepo
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(Security2KexReport));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(Echo, 0x01) | ZWaveEncoding.Flag(RequestCsa, 0x02) | ZWaveEncoding.Flag(NlsAlpha, 0x04) | ZWaveEncoding.Flag(NlsSupport, 0x08)));
+        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(Echo, 0x01) | ZWaveEncoding.Flag(RequestCsa, 0x02) | (version < 2 ? (byte)0 : ZWaveEncoding.Flag(NlsAlpha, 0x04)) | (version < 2 ? (byte)0 : ZWaveEncoding.Flag(NlsSupport, 0x08))));
         ZWaveEncoding.WriteByte(buffer, SupportedKexSchemes);
         ZWaveEncoding.WriteByte(buffer, SupportedEcdhProfiles);
         ZWaveEncoding.WriteFixed(buffer, RequestedKeys.Span, 1, nameof(RequestedKeys));

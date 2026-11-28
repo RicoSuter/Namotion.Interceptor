@@ -208,11 +208,7 @@ internal static class EncodeWriter
         {
             if (scope.FindMember(structByte.Key, field.Mask) is { } member)
             {
-                var value = Unwrapped(member);
-                var cast = member.IsInteger ? "" : "(int)";
-                terms.Add(field.Kind == FieldKind.Flag
-                    ? $"ZWaveEncoding.Flag({value}, {CSharpText.Hex(field.Mask)})"
-                    : $"ZWaveEncoding.Field({cast}{value}, {CSharpText.Hex(field.Mask)}, {field.Shift}, nameof({member.Name}))");
+                terms.Add(GetFieldTerm(scope, structByte, field, member));
             }
             else if (field.Kind == FieldKind.Bits && scope.GetSizedBy(structByte.Key, field.Mask).Count > 0)
             {
@@ -221,6 +217,33 @@ internal static class EncodeWriter
         }
 
         return Combine(terms);
+    }
+
+    // Below the version that added a field its bits stay 0, as for a parameter the version lacks, and a version with a
+    // narrower mask rejects a value that does not fit it. A group entry is encoded without a version, so its fields never change.
+    private static string GetFieldTerm(ScopePlan scope, StructByteParameter structByte, FieldModel field, MemberPlan member)
+    {
+        var value = Unwrapped(member);
+        var lowestVersion = Math.Max(scope.BaseVersion, structByte.MinimumVersion);
+        string term;
+        if (field.Kind == FieldKind.Flag)
+        {
+            term = $"ZWaveEncoding.Flag({value}, {CSharpText.Hex(field.Mask)})";
+        }
+        else
+        {
+            var runs = field.GetMaskRuns();
+            var mask = CSharpText.Hex(field.Mask);
+            for (var index = runs.Count - 2; index >= 0 && runs[index + 1].Version > lowestVersion; index--)
+            {
+                mask = $"version < {runs[index + 1].Version} ? {CSharpText.Hex(runs[index].Mask)} : {mask}";
+            }
+
+            var cast = member.IsInteger ? "" : "(int)";
+            term = $"ZWaveEncoding.Field({cast}{value}, {mask}, {field.Shift}, nameof({member.Name}))";
+        }
+
+        return field.MinimumVersion > lowestVersion ? $"(version < {field.MinimumVersion} ? (byte)0 : {term})" : term;
     }
 
     // Field and Flag return a byte, so a single term needs no cast.

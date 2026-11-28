@@ -66,8 +66,24 @@ internal enum FieldKind
     Enum
 }
 
-/// <summary>A field of a STRUCT_BYTE: value = (byte &amp; Mask) &gt;&gt; Shift.</summary>
-internal sealed record FieldModel(string XmlName, FieldKind Kind, byte Mask, int Shift, IReadOnlyList<string> EnumValues);
+/// <summary>A field of a STRUCT_BYTE: value = (byte &amp; Mask) &gt;&gt; Shift, with the mask of the latest version.</summary>
+internal sealed record FieldModel(string XmlName, FieldKind Kind, byte Mask, int Shift, IReadOnlyList<string> EnumValues)
+{
+    /// <summary>Gets the first command class version whose parameter has this field.</summary>
+    public byte MinimumVersion { get; init; } = 1;
+
+    /// <summary>
+    /// Gets the masks of the field from <see cref="MinimumVersion"/> on, each from its version until the next entry, the
+    /// last one being <see cref="Mask"/>; empty when the mask never changed.
+    /// </summary>
+    public IReadOnlyList<FieldVersionMask> VersionMasks { get; init; } = [];
+
+    /// <summary>Gets <see cref="VersionMasks"/>, or the latest mask from <see cref="MinimumVersion"/> on when it is empty.</summary>
+    public IReadOnlyList<FieldVersionMask> GetMaskRuns() => VersionMasks.Count > 0 ? VersionMasks : [new FieldVersionMask(MinimumVersion, Mask)];
+}
+
+/// <summary>The mask of a field from <see cref="Version"/> on.</summary>
+internal sealed record FieldVersionMask(byte Version, byte Mask);
 
 internal sealed record NamedValue(string Name, byte Value);
 

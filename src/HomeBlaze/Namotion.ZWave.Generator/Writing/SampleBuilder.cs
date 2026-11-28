@@ -69,7 +69,8 @@ internal static class SampleBuilder
         {
             if (scope.FindMember(structByte.Key, field.Mask) is not null)
             {
-                value |= field.Mask;
+                // The narrowest mask of the field fits every version, so the sample encodes for each of them.
+                value |= field.GetMaskRuns()[0].Mask;
             }
             else if (sizes.TryGetValue((structByte.Key, field.Mask), out var stored))
             {

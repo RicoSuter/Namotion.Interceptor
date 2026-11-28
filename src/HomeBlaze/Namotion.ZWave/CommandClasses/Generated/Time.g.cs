@@ -84,7 +84,7 @@ public sealed partial record TimeReport : IZWaveCommand<TimeReport>
     public required byte HourLocalTime { get; init; }
 
     /// <summary>
-    /// Time Source (Properties1).
+    /// Time Source (Properties1). Available from version 3.
     /// </summary>
     public required TimeSource TimeSource { get; init; }
 
@@ -126,7 +126,7 @@ public sealed partial record TimeReport : IZWaveCommand<TimeReport>
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(TimeReport));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(HourLocalTime, 0x1F, 0, nameof(HourLocalTime)) | ZWaveEncoding.Field((int)TimeSource, 0x60, 5, nameof(TimeSource)) | ZWaveEncoding.Flag(RtcFailure, 0x80)));
+        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(HourLocalTime, 0x1F, 0, nameof(HourLocalTime)) | (version < 3 ? (byte)0 : ZWaveEncoding.Field((int)TimeSource, 0x60, 5, nameof(TimeSource))) | ZWaveEncoding.Flag(RtcFailure, 0x80)));
         ZWaveEncoding.WriteByte(buffer, MinuteLocalTime);
         ZWaveEncoding.WriteByte(buffer, SecondLocalTime);
     }

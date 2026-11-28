@@ -155,7 +155,7 @@ public class ZWaveXmlReaderTests
               <param key="0x00" name="Properties1" type="STRUCT_BYTE">
                 <bitfield key="0x00" fieldname="Reserved" fieldmask="0x07" />
                 <bitfield key="0x01" fieldname="Scale" fieldmask="0x38" shifter="3" />
-                <fieldenum key="0x02" fieldname="Rate Type" fieldmask="0xC0" shifter="6"><fieldenum value="Reserved" /><fieldenum value="Import" /></fieldenum>
+                <fieldenum key="0x02" fieldname="Rate Type" fieldmask="0x40" shifter="6"><fieldenum value="Reserved" /><fieldenum value="Import" /></fieldenum>
                 <bitflag key="0x03" flagname="Flag" flagmask="0x80" />
               </param>
             </cmd></cmd_class>
@@ -170,10 +170,110 @@ public class ZWaveXmlReaderTests
             field => Assert.Equal((FieldKind.Bits, (byte)0x38, 3), (field.Kind, field.Mask, field.Shift)),
             field =>
             {
-                Assert.Equal((FieldKind.Enum, (byte)0xC0, 6), (field.Kind, field.Mask, field.Shift));
+                Assert.Equal((FieldKind.Enum, (byte)0x40, 6), (field.Kind, field.Mask, field.Shift));
                 Assert.Equal(["Reserved", "Import"], field.EnumValues);
             },
             field => Assert.Equal((FieldKind.Flag, (byte)0x80, 7), (field.Kind, field.Mask, field.Shift)));
+    }
+
+    [Fact]
+    public void WhenAFieldIsAddedOrWidenedInALaterVersion_ThenItKeepsItsVersionAndMasks()
+    {
+        // Arrange
+        const string xml = """
+            <cmd_class key="0x32" version="2" name="COMMAND_CLASS_METER"><cmd key="0x01" name="METER_GET">
+              <param key="0x00" name="Properties1" type="STRUCT_BYTE">
+                <bitfield key="0x00" fieldname="Reserved" fieldmask="0x07" />
+                <bitfield key="0x01" fieldname="Scale" fieldmask="0x18" shifter="3" />
+                <bitfield key="0x02" fieldname="Reserved2" fieldmask="0xE0" shifter="5" />
+              </param>
+            </cmd></cmd_class>
+            <cmd_class key="0x32" version="3" name="COMMAND_CLASS_METER"><cmd key="0x01" name="METER_GET">
+              <param key="0x00" name="Properties1" type="STRUCT_BYTE">
+                <bitfield key="0x00" fieldname="Reserved" fieldmask="0x07" />
+                <bitfield key="0x01" fieldname="Scale" fieldmask="0x38" shifter="3" />
+                <bitfield key="0x02" fieldname="Reserved2" fieldmask="0xC0" shifter="6" />
+              </param>
+            </cmd></cmd_class>
+            <cmd_class key="0x32" version="4" name="COMMAND_CLASS_METER"><cmd key="0x01" name="METER_GET">
+              <param key="0x00" name="Properties1" type="STRUCT_BYTE">
+                <bitfield key="0x00" fieldname="Reserved" fieldmask="0x07" />
+                <bitfield key="0x01" fieldname="Scale" fieldmask="0x38" shifter="3" />
+                <bitfield key="0x02" fieldname="Rate Type" fieldmask="0xC0" shifter="6" />
+              </param>
+            </cmd></cmd_class>
+            """;
+
+        // Act
+        var parameter = Assert.IsType<StructByteParameter>(Read(xml).Single().Commands.Single().Parameters.Single());
+
+        // Assert
+        var scale = parameter.Fields.Single(field => field.XmlName == "Scale");
+        var rateType = parameter.Fields.Single(field => field.XmlName == "Rate Type");
+        Assert.Equal(2, scale.MinimumVersion);
+        Assert.Equal([new FieldVersionMask(2, 0x18), new FieldVersionMask(3, 0x38)], scale.VersionMasks);
+        Assert.Equal(4, rateType.MinimumVersion);
+        Assert.Equal([new FieldVersionMask(4, 0xC0)], rateType.VersionMasks);
+    }
+
+    [Fact]
+    public void WhenAFieldMovesToOtherBitsInALaterVersion_ThenTheCommandIsOpaque()
+    {
+        // Arrange
+        const string xml = """
+            <cmd_class key="0x70" version="1" name="COMMAND_CLASS_TEST"><cmd key="0x01" name="TEST_SET">
+              <param key="0x00" name="Properties1" type="STRUCT_BYTE"><bitfield key="0x00" fieldname="Level" fieldmask="0x0F" /></param>
+            </cmd></cmd_class>
+            <cmd_class key="0x70" version="2" name="COMMAND_CLASS_TEST"><cmd key="0x01" name="TEST_SET">
+              <param key="0x00" name="Properties1" type="STRUCT_BYTE"><bitfield key="0x00" fieldname="Level" fieldmask="0x1C" shifter="2" /></param>
+            </cmd></cmd_class>
+            """;
+
+        // Act
+        var command = Read(xml).Single().Commands.Single();
+
+        // Assert
+        Assert.Equal("The field 'Level' of 'Properties1' in version 1 does not fit the fields of version 2.", command.OpaqueReason);
+    }
+
+    [Fact]
+    public void WhenASizeMaskIsWiderInAnOlderVersion_ThenTheCommandIsOpaque()
+    {
+        // Arrange
+        const string xml = """
+            <cmd_class key="0x70" version="1" name="COMMAND_CLASS_TEST"><cmd key="0x01" name="TEST_REPORT">
+              <param key="0x00" name="Properties1" type="STRUCT_BYTE"><bitfield key="0x00" fieldname="Size" fieldmask="0x0F" /></param>
+              <param key="0x01" name="Value" type="VARIANT"><variant paramoffs="0" sizemask="0x0F" /></param>
+            </cmd></cmd_class>
+            <cmd_class key="0x70" version="2" name="COMMAND_CLASS_TEST"><cmd key="0x01" name="TEST_REPORT">
+              <param key="0x00" name="Properties1" type="STRUCT_BYTE"><bitfield key="0x00" fieldname="Size" fieldmask="0x07" /></param>
+              <param key="0x01" name="Value" type="VARIANT"><variant paramoffs="0" sizemask="0x07" /></param>
+            </cmd></cmd_class>
+            """;
+
+        // Act
+        var command = Read(xml).Single().Commands.Single();
+
+        // Assert
+        Assert.Equal("The size mask of 'Value' in version 1 is not contained in the one of version 2.", command.OpaqueReason);
+    }
+
+    [Fact]
+    public void WhenTheFieldsOfAStructByteOverlap_ThenReadingFails()
+    {
+        // Arrange
+        const string xml = """
+            <cmd_class key="0x70" version="1" name="COMMAND_CLASS_TEST"><cmd key="0x01" name="TEST_SET">
+              <param key="0x00" name="Properties1" type="STRUCT_BYTE">
+                <bitfield key="0x00" fieldname="Level" fieldmask="0x0F" />
+                <bitflag key="0x01" flagname="Flag" flagmask="0x08" />
+              </param>
+            </cmd></cmd_class>
+            """;
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidDataException>(() => Read(xml));
+        Assert.Equal("The fields of 'Properties1' overlap.", exception.Message);
     }
 
     [Fact]

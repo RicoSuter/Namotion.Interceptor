@@ -159,7 +159,7 @@ public sealed partial record CentralSceneNotification : IZWaveCommand<CentralSce
     public required CentralSceneKeyAttributes KeyAttributes { get; init; }
 
     /// <summary>
-    /// Slow Refresh (Properties1).
+    /// Slow Refresh (Properties1). Available from version 3.
     /// </summary>
     public required bool SlowRefresh { get; init; }
 
@@ -191,7 +191,7 @@ public sealed partial record CentralSceneNotification : IZWaveCommand<CentralSce
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(CentralSceneNotification));
         ZWaveEncoding.WriteByte(buffer, SequenceNumber);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field((int)KeyAttributes, 0x07, 0, nameof(KeyAttributes)) | ZWaveEncoding.Flag(SlowRefresh, 0x80)));
+        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field((int)KeyAttributes, 0x07, 0, nameof(KeyAttributes)) | (version < 3 ? (byte)0 : ZWaveEncoding.Flag(SlowRefresh, 0x80))));
         ZWaveEncoding.WriteByte(buffer, SceneNumber);
     }
 }

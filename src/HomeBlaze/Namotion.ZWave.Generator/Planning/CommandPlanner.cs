@@ -163,9 +163,16 @@ internal static class CommandPlanner
     {
         var parameter = candidate.Parameter;
         var text = candidate.Field is null ? parameter.XmlName : $"{candidate.Field.XmlName} ({parameter.XmlName})";
-        if (parameter.MinimumVersion > baseVersion && baseVersion != LayoutValidator.GroupBaseVersion)
+        var minimumVersion = Math.Max(parameter.MinimumVersion, candidate.Field?.MinimumVersion ?? 0);
+        if (minimumVersion > baseVersion && baseVersion != LayoutValidator.GroupBaseVersion)
         {
-            text += $". Available from version {parameter.MinimumVersion}";
+            text += $". Available from version {minimumVersion}";
+        }
+
+        if (candidate.Field is { Kind: not FieldKind.Flag } field)
+        {
+            var runs = field.GetMaskRuns();
+            text += string.Concat(runs.Zip(runs.Skip(1), (run, next) => $". At most {run.Mask >> field.Shift} before version {next.Version}"));
         }
 
         if (parameter.Condition is { } condition)

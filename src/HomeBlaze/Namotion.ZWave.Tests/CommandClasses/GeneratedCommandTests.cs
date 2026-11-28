@@ -270,6 +270,86 @@ public class GeneratedCommandTests
         Assert.Equal(new byte[] { 0x70, 0x04, 0x03, 0x02, 0x00, 0x10 }, bytes);
     }
 
+    [Theory]
+    [InlineData(3, new byte[] { 0x32, 0x01, 0x00 })]
+    [InlineData(4, new byte[] { 0x32, 0x01, 0x80 })]
+    public void WhenAFieldIsNewerThanTheVersion_ThenItsBitsStayZero(byte version, byte[] expected)
+    {
+        // Arrange
+        var get = new MeterGet { Scale = 0, RateType = MeterGetRateType.Export };
+
+        // Act
+        var bytes = get.Encode(version);
+
+        // Assert
+        Assert.Equal(expected, bytes);
+    }
+
+    [Fact]
+    public void WhenAFieldValueDoesNotFitTheNarrowerMaskOfAnOlderVersion_ThenEncodingFails()
+    {
+        // Arrange
+        var get = new MeterGet { Scale = 5 };
+
+        // Act & Assert
+        var exception = Assert.Throws<ArgumentOutOfRangeException>(() => get.Encode(2));
+        Assert.Equal("Scale", exception.ParamName);
+    }
+
+    [Fact]
+    public void WhenAFieldValueFitsTheWiderMaskOfItsVersion_ThenItIsWritten()
+    {
+        // Arrange
+        var get = new MeterGet { Scale = 5 };
+
+        // Act
+        var bytes = get.Encode(3);
+
+        // Assert
+        Assert.Equal(new byte[] { 0x32, 0x01, 0x28 }, bytes);
+    }
+
+    [Theory]
+    [InlineData(1, new byte[] { 0x26, 0x04, 0x60, 0x32 })]
+    [InlineData(2, new byte[] { 0x26, 0x04, 0x60, 0x32 })]
+    [InlineData(3, new byte[] { 0x26, 0x04, 0x78, 0x32 })]
+    public void WhenEncodingAStartLevelChange_ThenTheFieldsFollowTheVersion(byte version, byte[] expected)
+    {
+        // Arrange
+        var change = new SwitchMultilevelStartLevelChange
+        {
+            UpDown = SwitchMultilevelUpDown.Down,
+            IgnoreStartLevel = true,
+            IncDec = SwitchMultilevelIncDec.None,
+            StartLevel = 0x32
+        };
+
+        // Act
+        var bytes = change.Encode(version);
+
+        // Assert
+        Assert.Equal(expected, bytes);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void WhenAStartLevelChangeHasNoDirectionForAnOlderVersion_ThenEncodingFails(byte version)
+    {
+        // Arrange
+        var change = new SwitchMultilevelStartLevelChange
+        {
+            UpDown = SwitchMultilevelUpDown.None,
+            IgnoreStartLevel = true,
+            IncDec = SwitchMultilevelIncDec.None,
+            StartLevel = 0
+        };
+
+        // Act & Assert
+        var exception = Assert.Throws<ArgumentOutOfRangeException>(() => change.Encode(version));
+        Assert.Equal("UpDown", exception.ParamName);
+    }
+
     private static MeterReport CreateMeterReport() => new()
     {
         MeterType = MeterType.ElectricMeter,

@@ -104,7 +104,7 @@ public sealed partial record ThermostatFanModeSet : IZWaveCommand<ThermostatFanM
     public required ThermostatFanModeFanMode FanMode { get; init; }
 
     /// <summary>
-    /// Off (Properties1).
+    /// Off (Properties1). Available from version 2.
     /// </summary>
     public required bool Off { get; init; }
 
@@ -126,7 +126,7 @@ public sealed partial record ThermostatFanModeSet : IZWaveCommand<ThermostatFanM
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ThermostatFanModeSet));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field((int)FanMode, 0x0F, 0, nameof(FanMode)) | ZWaveEncoding.Flag(Off, 0x80)));
+        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field((int)FanMode, 0x0F, 0, nameof(FanMode)) | (version < 2 ? (byte)0 : ZWaveEncoding.Flag(Off, 0x80))));
     }
 }
 
@@ -186,7 +186,7 @@ public sealed partial record ThermostatFanModeReport : IZWaveCommand<ThermostatF
     public required ThermostatFanModeFanMode FanMode { get; init; }
 
     /// <summary>
-    /// Off (Properties1).
+    /// Off (Properties1). Available from version 3.
     /// </summary>
     public required bool Off { get; init; }
 
@@ -208,7 +208,7 @@ public sealed partial record ThermostatFanModeReport : IZWaveCommand<ThermostatF
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ThermostatFanModeReport));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field((int)FanMode, 0x0F, 0, nameof(FanMode)) | ZWaveEncoding.Flag(Off, 0x80)));
+        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field((int)FanMode, 0x0F, 0, nameof(FanMode)) | (version < 3 ? (byte)0 : ZWaveEncoding.Flag(Off, 0x80))));
     }
 }
 

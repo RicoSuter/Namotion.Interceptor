@@ -119,7 +119,7 @@ public sealed partial record BatteryReport : IZWaveCommand<BatteryReport>
     public bool? Disconnected { get; init; }
 
     /// <summary>
-    /// Low Temperature Status (Properties2). Available from version 2.
+    /// Low Temperature Status (Properties2). Available from version 3.
     /// </summary>
     public bool? LowTemperatureStatus { get; init; }
 
@@ -162,7 +162,7 @@ public sealed partial record BatteryReport : IZWaveCommand<BatteryReport>
         }
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(ReplaceRecharge.GetValueOrDefault(), 0x03, 0, nameof(ReplaceRecharge)) | ZWaveEncoding.Flag(LowFluid.GetValueOrDefault(), 0x04) | ZWaveEncoding.Flag(Overheating.GetValueOrDefault(), 0x08) | ZWaveEncoding.Flag(BackupBattery.GetValueOrDefault(), 0x10) | ZWaveEncoding.Flag(Rechargeable.GetValueOrDefault(), 0x20) | ZWaveEncoding.Field((int)ChargingStatus.GetValueOrDefault(), 0xC0, 6, nameof(ChargingStatus))));
         if (Disconnected is null && LowTemperatureStatus is null) return;
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(Disconnected.GetValueOrDefault(), 0x01) | ZWaveEncoding.Flag(LowTemperatureStatus.GetValueOrDefault(), 0x02)));
+        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(Disconnected.GetValueOrDefault(), 0x01) | (version < 3 ? (byte)0 : ZWaveEncoding.Flag(LowTemperatureStatus.GetValueOrDefault(), 0x02))));
     }
 }
 

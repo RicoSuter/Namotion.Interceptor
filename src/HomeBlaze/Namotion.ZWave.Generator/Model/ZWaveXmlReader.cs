@@ -95,6 +95,11 @@ internal static class ZWaveXmlReader
         parameters = parameters
             .Select((parameter, index) => parameter with { MinimumVersion = shapes.First(entry => entry.Shape.Count > index).Version })
             .ToList();
+        if (!VersionHistory.TryApply(parameters, history, out parameters, out var historyReason))
+        {
+            return Opaque(historyReason);
+        }
+
         parameters = usage.ApplyConditions(commandClassName, name, parameters);
         return LayoutValidator.TryValidate(parameters, minimumVersion, out var validationReason)
             ? new CommandModel(id, name, help, minimumVersion, parameters, null)
