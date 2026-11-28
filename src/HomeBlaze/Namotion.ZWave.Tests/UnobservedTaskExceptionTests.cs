@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using Namotion.Interceptor.Testing;
+using Namotion.ZWave.SerialApi;
 using Namotion.ZWave.Tests.Testing;
 
 namespace Namotion.ZWave.Tests;
@@ -29,6 +30,26 @@ public class UnobservedTaskExceptionTests
     {
         // Act
         var unobserved = await CollectUnobservedExceptionsAsync(ConnectToUnresponsiveControllerAsync);
+
+        // Assert
+        Assert.Empty(unobserved);
+    }
+
+    [Fact]
+    public async Task WhenTheConnectionFailsWhileSendDataWaitsForItsCallback_ThenNoTaskExceptionIsUnobserved()
+    {
+        // Act
+        var unobserved = await CollectUnobservedExceptionsAsync(FailWhileWaitingForTheCallbackAsync);
+
+        // Assert
+        Assert.Empty(unobserved);
+    }
+
+    [Fact]
+    public async Task WhenSendDataIsCanceledAndTheDriverDisposedWhileWaitingForTheCallback_ThenNoTaskExceptionIsUnobserved()
+    {
+        // Act
+        var unobserved = await CollectUnobservedExceptionsAsync(CancelAndDisposeWhileWaitingForTheCallbackAsync);
 
         // Assert
         Assert.Empty(unobserved);
@@ -90,6 +111,40 @@ public class UnobservedTaskExceptionTests
 
         await Assert.ThrowsAsync<ZWaveConnectionException>(() => connect.WaitAsync(TestTimeouts.Default));
         Assert.True(stick.IsDisposed);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static async Task FailWhileWaitingForTheCallbackAsync()
+    {
+        var time = new TimerRecordingTimeProvider();
+        var stick = new FakeZWaveStick();
+        stick.SetResponse(FunctionId.SendData, 0x01);
+        await using var driver = await stick.StartDriverAsync(time);
+
+        var send = driver.SendDataAsync(0x14, new byte[] { 0x25, 0x02 }, 0x25, CancellationToken.None);
+        await time.WaitForTimerAsync(TimeSpan.FromSeconds(30));
+        stick.Disconnect();
+
+        await Assert.ThrowsAsync<ZWaveConnectionException>(() => send.WaitAsync(TestTimeouts.Default));
+        await Assert.ThrowsAsync<ZWaveConnectionException>(() => driver.Completion.WaitAsync(TestTimeouts.Default));
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static async Task CancelAndDisposeWhileWaitingForTheCallbackAsync()
+    {
+        var time = new TimerRecordingTimeProvider();
+        var stick = new FakeZWaveStick();
+        stick.SetResponse(FunctionId.SendData, 0x01);
+        var driver = await stick.StartDriverAsync(time);
+        using var cancellation = new CancellationTokenSource();
+
+        var send = driver.SendDataAsync(0x14, new byte[] { 0x25, 0x02 }, 0x25, cancellation.Token);
+        await time.WaitForTimerAsync(TimeSpan.FromSeconds(30));
+        await cancellation.CancelAsync();
+        await AsyncTestHelpers.WaitUntilAsync(() => stick.ReceivedDataFrames.Any(frame => frame.Function == FunctionId.SendDataAbort));
+        await driver.DisposeAsync().AsTask().WaitAsync(TestTimeouts.Default);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => send.WaitAsync(TestTimeouts.Default));
     }
 
     private static void CollectGarbage()

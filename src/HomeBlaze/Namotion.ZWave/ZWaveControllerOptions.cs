@@ -34,6 +34,28 @@ public sealed record ZWaveControllerOptions
     public int MaximumSendAttempts { get; init; } = 3;
 
     /// <summary>
+    /// How long to wait for the callback of a request after its response, such as the transmit report of SendData.
+    /// Default: 30 s. A slow 500-series controller may need up to 65 s.
+    /// </summary>
+    public TimeSpan CallbackTimeout { get; init; } = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// How long after its response a SendData waits for its callback before SendDataAbort is written; the callback is still
+    /// awaited until <see cref="CallbackTimeout"/>. Must be below <see cref="CallbackTimeout"/>. Default: 20 s.
+    /// </summary>
+    public TimeSpan SendDataAbortTimeout { get; init; } = TimeSpan.FromSeconds(20);
+
+    /// <summary>
+    /// How long a Get waits for the node's report after the node acknowledged the Get. Default: 1 s.
+    /// </summary>
+    public TimeSpan ReportTimeout { get; init; } = TimeSpan.FromSeconds(1);
+
+    /// <summary>
+    /// How often a command is sent to a node that does not acknowledge it, 1 to 5. Pings are sent once. Default: 3.
+    /// </summary>
+    public int SendDataAttempts { get; init; } = 3;
+
+    /// <summary>
     /// The time provider of every timeout and delay.
     /// </summary>
     public TimeProvider TimeProvider { get; init; } = TimeProvider.System;
@@ -45,6 +67,12 @@ public sealed record ZWaveControllerOptions
         ValidateTimeout(FrameDeliveryTimeout);
         ArgumentOutOfRangeException.ThrowIfLessThan(MaximumSendAttempts, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(MaximumSendAttempts, 10);
+        ValidateTimeout(CallbackTimeout);
+        ValidateTimeout(SendDataAbortTimeout);
+        ValidateTimeout(ReportTimeout);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(SendDataAbortTimeout, CallbackTimeout);
+        ArgumentOutOfRangeException.ThrowIfLessThan(SendDataAttempts, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(SendDataAttempts, 5);
         ArgumentNullException.ThrowIfNull(TimeProvider);
     }
 

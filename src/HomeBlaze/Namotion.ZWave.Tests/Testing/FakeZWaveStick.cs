@@ -51,6 +51,13 @@ internal sealed class FakeZWaveStick : IZWaveTransport
     /// </summary>
     public bool ThrowsOnDispose { get; init; }
 
+    /// <summary>
+    /// Answers each acknowledged request frame: the returned frames are sent to the host in order after the ACK, in place
+    /// of the fixed response of the function. Returning null falls back to the fixed response. Called under the stick's
+    /// lock, so it must not call members of the stick that take it.
+    /// </summary>
+    public Func<DataFrame, IReadOnlyList<byte[]>?>? RequestHandler { get; set; }
+
     public bool IsDisposed => _stream?.IsDisposed == true;
 
     /// <summary>
@@ -162,44 +169,55 @@ internal sealed class FakeZWaveStick : IZWaveTransport
     internal void OnHostWrite(ReadOnlySpan<byte> bytes)
     {
         var replies = new List<byte[]>();
+
+        // The replies are pushed under the lock, so that a test that sees a received frame also knows its ACK and response
+        // are on the line before anything the test sends itself, such as a callback.
         lock (_lock)
         {
             _parser.Append(bytes);
             while (_parser.TryRead(out var frame))
             {
                 _receivedFrames.Add(frame);
-                if (frame.Kind != FrameKind.Data || frame.Data.Type != FrameType.Request)
+                if (frame.Kind == FrameKind.Data && frame.Data.Type == FrameType.Request)
                 {
-                    continue;
-                }
-
-                if (_acknowledgements.TryDequeue(out var header))
-                {
-                    replies.Add([header]);
-                    if (header != FrameHeader.Ack)
-                    {
-                        continue;
-                    }
-                }
-                else if (AcknowledgesFrames)
-                {
-                    replies.Add([FrameHeader.Ack]);
-                }
-                else
-                {
-                    continue;
-                }
-
-                if (_responses.TryGetValue(frame.Data.Function, out var payload))
-                {
-                    replies.Add(FrameEncoder.Encode(FrameType.Response, frame.Data.Function, payload));
+                    AddReplies(frame.Data, replies);
                 }
             }
+
+            foreach (var reply in replies)
+            {
+                GetStream().Push(reply);
+            }
+        }
+    }
+
+    // Called under the lock.
+    private void AddReplies(DataFrame request, List<byte[]> replies)
+    {
+        if (_acknowledgements.TryDequeue(out var header))
+        {
+            replies.Add([header]);
+            if (header != FrameHeader.Ack)
+            {
+                return;
+            }
+        }
+        else if (AcknowledgesFrames)
+        {
+            replies.Add([FrameHeader.Ack]);
+        }
+        else
+        {
+            return;
         }
 
-        foreach (var reply in replies)
+        if (RequestHandler?.Invoke(request) is { } handled)
         {
-            GetStream().Push(reply);
+            replies.AddRange(handled);
+        }
+        else if (_responses.TryGetValue(request.Function, out var payload))
+        {
+            replies.Add(FrameEncoder.Encode(FrameType.Response, request.Function, payload));
         }
     }
 

@@ -25,6 +25,11 @@ public class ZWaveControllerTests
         ["FrameDeliveryTimeout exceeds the timer limit"] = (new() { FrameDeliveryTimeout = TooLongTimeout }, nameof(ZWaveControllerOptions.FrameDeliveryTimeout), typeof(ArgumentOutOfRangeException)),
         ["MaximumSendAttempts is 0"] = (new() { MaximumSendAttempts = 0 }, nameof(ZWaveControllerOptions.MaximumSendAttempts), typeof(ArgumentOutOfRangeException)),
         ["MaximumSendAttempts is 11"] = (new() { MaximumSendAttempts = 11 }, nameof(ZWaveControllerOptions.MaximumSendAttempts), typeof(ArgumentOutOfRangeException)),
+        ["CallbackTimeout exceeds the timer limit"] = (new() { CallbackTimeout = TooLongTimeout }, nameof(ZWaveControllerOptions.CallbackTimeout), typeof(ArgumentOutOfRangeException)),
+        ["ReportTimeout exceeds the timer limit"] = (new() { ReportTimeout = TooLongTimeout }, nameof(ZWaveControllerOptions.ReportTimeout), typeof(ArgumentOutOfRangeException)),
+        ["SendDataAbortTimeout is not below CallbackTimeout"] = (new() { CallbackTimeout = TimeSpan.FromSeconds(20), SendDataAbortTimeout = TimeSpan.FromSeconds(20) }, nameof(ZWaveControllerOptions.SendDataAbortTimeout), typeof(ArgumentOutOfRangeException)),
+        ["SendDataAttempts is 0"] = (new() { SendDataAttempts = 0 }, nameof(ZWaveControllerOptions.SendDataAttempts), typeof(ArgumentOutOfRangeException)),
+        ["SendDataAttempts is 6"] = (new() { SendDataAttempts = 6 }, nameof(ZWaveControllerOptions.SendDataAttempts), typeof(ArgumentOutOfRangeException)),
         ["TimeProvider is null"] = (new() { TimeProvider = null! }, nameof(ZWaveControllerOptions.TimeProvider), typeof(ArgumentNullException))
     };
 

@@ -12515,9 +12515,13 @@ namespace Namotion.ZWave
     {
         public ZWaveControllerOptions() { }
         public System.TimeSpan AcknowledgementTimeout { get; init; }
+        public System.TimeSpan CallbackTimeout { get; init; }
         public System.TimeSpan FrameDeliveryTimeout { get; init; }
         public int MaximumSendAttempts { get; init; }
+        public System.TimeSpan ReportTimeout { get; init; }
         public System.TimeSpan ResponseTimeout { get; init; }
+        public System.TimeSpan SendDataAbortTimeout { get; init; }
+        public int SendDataAttempts { get; init; }
         public System.TimeProvider TimeProvider { get; init; }
     }
     public class ZWaveException : System.Exception
@@ -12546,5 +12550,18 @@ namespace Namotion.ZWave
         public ZWaveTimeoutException() { }
         public ZWaveTimeoutException(string message) { }
         public ZWaveTimeoutException(string message, System.Exception innerException) { }
+    }
+    public sealed class ZWaveTransmitException : Namotion.ZWave.ZWaveException
+    {
+        public ZWaveTransmitException(Namotion.ZWave.ZWaveTransmitStatus transmitStatus, string message) { }
+        public Namotion.ZWave.ZWaveTransmitStatus TransmitStatus { get; }
+    }
+    public enum ZWaveTransmitStatus : byte
+    {
+        Ok = 0,
+        NoAck = 1,
+        Fail = 2,
+        NotIdle = 3,
+        NoRoute = 4,
     }
 }
