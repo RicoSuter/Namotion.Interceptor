@@ -1,5 +1,6 @@
 using Namotion.ZWave.Generator.Model;
 using Namotion.ZWave.Generator.Planning;
+using Namotion.ZWave.Generator.Registries;
 using Namotion.ZWave.Generator.Writing;
 
 namespace Namotion.ZWave.Generator;
@@ -19,9 +20,9 @@ internal static class ZWaveCodeGenerator
     /// Generates every file, keyed by its path relative to src/HomeBlaze with "/" separators, with "\n" line endings.
     /// </summary>
     /// <exception cref="InvalidDataException">The definitions or overrides cannot be generated.</exception>
-    public static IReadOnlyDictionary<string, string> Generate() => Generate(ZWaveDefinitions.LoadCommandClasses());
+    public static IReadOnlyDictionary<string, string> Generate() => Generate(ZWaveDefinitions.LoadCommandClasses(), ZWaveRegistries.Load());
 
-    internal static IReadOnlyDictionary<string, string> Generate(IReadOnlyList<CommandClassModel> commandClasses)
+    internal static IReadOnlyDictionary<string, string> Generate(IReadOnlyList<CommandClassModel> commandClasses, ZWaveRegistries registries)
     {
         var files = new SortedDictionary<string, string>(StringComparer.Ordinal)
         {
@@ -35,6 +36,9 @@ internal static class ZWaveCodeGenerator
         }
 
         files[$"{LibraryDirectory}/ZWaveCommandDecoder.g.cs"] = DecoderWriter.Write(plans);
+        files[$"{LibraryDirectory}/ZWaveSensorTypes.g.cs"] = RegistryWriter.WriteSensorTypes(registries.SensorTypes);
+        files[$"{LibraryDirectory}/ZWaveMeterTypes.g.cs"] = RegistryWriter.WriteMeterTypes(registries.MeterTypes);
+        files[$"{LibraryDirectory}/ZWaveNotificationTypes.g.cs"] = RegistryWriter.WriteNotificationTypes(registries.NotificationTypes);
         files[$"{TestDirectory}/ZWaveCommandSamples.g.cs"] = SampleWriter.Write(plans);
 
         return files;

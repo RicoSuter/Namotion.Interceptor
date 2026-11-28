@@ -11257,6 +11257,53 @@ namespace Namotion.ZWave.CommandClasses
         public void EncodePayload(System.Buffers.IBufferWriter<byte> buffer, byte version) { }
         public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.ZWaveLongRangeZWaveLrCmdSmartstartPrime? command) { }
     }
+    public sealed class ZWaveMeterTypeDefinition : System.IEquatable<Namotion.ZWave.CommandClasses.ZWaveMeterTypeDefinition>
+    {
+        public ZWaveMeterTypeDefinition(byte Key, string Name, System.Collections.Immutable.ImmutableArray<Namotion.ZWave.CommandClasses.ZWaveScale> Scales) { }
+        public byte Key { get; init; }
+        public string Name { get; init; }
+        public System.Collections.Immutable.ImmutableArray<Namotion.ZWave.CommandClasses.ZWaveScale> Scales { get; init; }
+        public Namotion.ZWave.CommandClasses.ZWaveScale? GetScale(int key) { }
+    }
+    public static class ZWaveMeterTypes
+    {
+        public static System.Collections.Immutable.ImmutableArray<Namotion.ZWave.CommandClasses.ZWaveMeterTypeDefinition> All { get; }
+        public static Namotion.ZWave.CommandClasses.ZWaveMeterTypeDefinition? Get(byte key) { }
+    }
+    public sealed class ZWaveNotificationEvent : System.IEquatable<Namotion.ZWave.CommandClasses.ZWaveNotificationEvent>
+    {
+        public ZWaveNotificationEvent(byte Value, string Label) { }
+        public string Label { get; init; }
+        public byte Value { get; init; }
+    }
+    public sealed class ZWaveNotificationState : System.IEquatable<Namotion.ZWave.CommandClasses.ZWaveNotificationState>
+    {
+        public ZWaveNotificationState(byte Value, string Label) { }
+        public string Label { get; init; }
+        public byte Value { get; init; }
+    }
+    public sealed class ZWaveNotificationTypeDefinition : System.IEquatable<Namotion.ZWave.CommandClasses.ZWaveNotificationTypeDefinition>
+    {
+        public ZWaveNotificationTypeDefinition(byte Key, string Name, System.Collections.Immutable.ImmutableArray<Namotion.ZWave.CommandClasses.ZWaveNotificationVariable> Variables, System.Collections.Immutable.ImmutableArray<Namotion.ZWave.CommandClasses.ZWaveNotificationEvent> Events) { }
+        public System.Collections.Immutable.ImmutableArray<Namotion.ZWave.CommandClasses.ZWaveNotificationEvent> Events { get; init; }
+        public byte Key { get; init; }
+        public string Name { get; init; }
+        public System.Collections.Immutable.ImmutableArray<Namotion.ZWave.CommandClasses.ZWaveNotificationVariable> Variables { get; init; }
+        public Namotion.ZWave.CommandClasses.ZWaveNotificationEvent? GetEvent(byte value) { }
+        public bool TryGetState(byte value, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.ZWaveNotificationVariable? variable, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.ZWaveNotificationState? state) { }
+    }
+    public static class ZWaveNotificationTypes
+    {
+        public static System.Collections.Immutable.ImmutableArray<Namotion.ZWave.CommandClasses.ZWaveNotificationTypeDefinition> All { get; }
+        public static Namotion.ZWave.CommandClasses.ZWaveNotificationTypeDefinition? Get(byte key) { }
+    }
+    public sealed class ZWaveNotificationVariable : System.IEquatable<Namotion.ZWave.CommandClasses.ZWaveNotificationVariable>
+    {
+        public ZWaveNotificationVariable(string Name, bool CanBeIdle, System.Collections.Immutable.ImmutableArray<Namotion.ZWave.CommandClasses.ZWaveNotificationState> States) { }
+        public bool CanBeIdle { get; init; }
+        public string Name { get; init; }
+        public System.Collections.Immutable.ImmutableArray<Namotion.ZWave.CommandClasses.ZWaveNotificationState> States { get; init; }
+    }
     public sealed class ZWavePlusInfoGet : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.ZWavePlusInfoGet>, System.IEquatable<Namotion.ZWave.CommandClasses.ZWavePlusInfoGet>
     {
         public ZWavePlusInfoGet() { }
@@ -11297,6 +11344,26 @@ namespace Namotion.ZWave.CommandClasses
         RoleTypeEndNodeSleepingListening = 7,
         RoleTypeEndNodeNetworkAware = 8,
         RoleTypeEndNodeWakeOnEvent = 9,
+    }
+    public sealed class ZWaveScale : System.IEquatable<Namotion.ZWave.CommandClasses.ZWaveScale>
+    {
+        public ZWaveScale(byte Key, string Label, string? Unit) { }
+        public byte Key { get; init; }
+        public string Label { get; init; }
+        public string? Unit { get; init; }
+    }
+    public sealed class ZWaveSensorTypeDefinition : System.IEquatable<Namotion.ZWave.CommandClasses.ZWaveSensorTypeDefinition>
+    {
+        public ZWaveSensorTypeDefinition(byte Key, string Label, System.Collections.Immutable.ImmutableArray<Namotion.ZWave.CommandClasses.ZWaveScale> Scales) { }
+        public byte Key { get; init; }
+        public string Label { get; init; }
+        public System.Collections.Immutable.ImmutableArray<Namotion.ZWave.CommandClasses.ZWaveScale> Scales { get; init; }
+        public Namotion.ZWave.CommandClasses.ZWaveScale? GetScale(int key) { }
+    }
+    public static class ZWaveSensorTypes
+    {
+        public static System.Collections.Immutable.ImmutableArray<Namotion.ZWave.CommandClasses.ZWaveSensorTypeDefinition> All { get; }
+        public static Namotion.ZWave.CommandClasses.ZWaveSensorTypeDefinition? Get(byte key) { }
     }
     public sealed class ZensorNetBindAccept : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.ZensorNetBindAccept>, System.IEquatable<Namotion.ZWave.CommandClasses.ZensorNetBindAccept>
     {
