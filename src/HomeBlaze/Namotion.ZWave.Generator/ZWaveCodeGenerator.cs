@@ -28,10 +28,14 @@ internal static class ZWaveCodeGenerator
             [$"{LibraryDirectory}/ZWaveCommandClassId.g.cs"] = CommandClassIdWriter.Write(commandClasses)
         };
 
-        foreach (var plan in CommandPlanner.Plan(commandClasses))
+        var plans = CommandPlanner.Plan(commandClasses);
+        foreach (var plan in plans)
         {
             files[$"{LibraryDirectory}/{plan.Name}.g.cs"] = CommandClassFileWriter.Write(plan);
         }
+
+        files[$"{LibraryDirectory}/ZWaveCommandDecoder.g.cs"] = DecoderWriter.Write(plans);
+        files[$"{TestDirectory}/ZWaveCommandSamples.g.cs"] = SampleWriter.Write(plans);
 
         return files;
     }

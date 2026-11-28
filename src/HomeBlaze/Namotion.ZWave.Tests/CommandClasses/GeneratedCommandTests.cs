@@ -171,6 +171,21 @@ public class GeneratedCommandTests
     }
 
     [Fact]
+    public void WhenAVersionLacksTheSizedParameter_ThenItsSizeFieldIsZero()
+    {
+        // Arrange
+        var set = new ThermostatModeSet { Mode = ThermostatModeMode.Heat, ManufacturerData = new byte[] { 0xA0, 0xA1 } };
+
+        // Act
+        var version2 = set.Encode(2);
+        var version3 = set.Encode(3);
+
+        // Assert
+        Assert.Equal(new byte[] { 0x40, 0x01, 0x01 }, version2);
+        Assert.Equal(new byte[] { 0x40, 0x01, 0x41, 0xA0, 0xA1 }, version3);
+    }
+
+    [Fact]
     public void WhenTheSequenceFlagIsSet_ThenTheSequenceNumberIsRead()
     {
         // Act

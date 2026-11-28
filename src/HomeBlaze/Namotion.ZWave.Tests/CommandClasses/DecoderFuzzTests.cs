@@ -1,66 +1,127 @@
-using System.Reflection;
 using Namotion.ZWave.CommandClasses;
+using Namotion.ZWave.Tests.CommandClasses.Generated;
 
 namespace Namotion.ZWave.Tests.CommandClasses;
 
 public class DecoderFuzzTests
 {
+    private const int Seed = 20261128;
     private const int PayloadsPerCommand = 200;
+    private const int UnknownFrameCount = 20_000;
     private const int MaximumPayloadLength = 40;
 
     [Fact]
-    public void WhenDecodingRandomPayloads_ThenDecodingNeverThrowsAndEveryDecodedCommandEncodesStably()
+    public void WhenDecodingRandomPayloadsOfKnownCommands_ThenDecodingNeverThrowsAndEveryDecodedCommandEncodesStably()
     {
         // Arrange
-        var random = new Random(20261128);
-        var decoders = GetDecoders();
+        var random = new Random(Seed);
+        var commands = ZWaveCommandSamples.All;
         var failures = new Dictionary<string, List<string>>(StringComparer.Ordinal);
 
         // Act
-        foreach (var (name, decode) in decoders)
+        foreach (var sample in commands)
         {
             for (var index = 0; index < PayloadsPerCommand; index++)
             {
-                var payload = new byte[random.Next(MaximumPayloadLength + 1)];
-                random.NextBytes(payload);
-                if (Check(decode, payload) is { } failure)
+                var frame = CreateFrame(random, sample.CommandClass, sample.Command);
+                if (Check(frame, sample.TypeName) is { } failure)
                 {
-                    failures.TryAdd(name, []);
-                    failures[name].Add($"{Convert.ToHexString(payload)}: {failure}");
+                    failures.TryAdd(sample.TypeName, []);
+                    failures[sample.TypeName].Add($"{Convert.ToHexString(frame)}: {failure}");
                 }
             }
         }
 
         // Assert
-        Assert.True(decoders.Count > 800, $"Only {decoders.Count} command types were found.");
-        Assert.True(failures.Count == 0, $"{failures.Count} command types failed, with the first failure of each:\n{string.Join("\n", failures.Select(entry => $"{entry.Key} ({entry.Value.Count} payloads) {entry.Value[0]}"))}");
+        Assert.True(commands.Count > 800, $"Only {commands.Count} commands were found.");
+        Assert.True(failures.Count == 0, $"{failures.Count} commands failed, with the first failure of each:\n{string.Join("\n", failures.Select(entry => $"{entry.Key} ({entry.Value.Count} frames) {entry.Value[0]}"))}");
     }
 
-    private static string? Check(Func<byte[], IZWaveCommand?> decode, byte[] payload)
+    [Fact]
+    public void WhenDecodingRandomFramesWithoutADefinition_ThenEachIsAnUnknownCommandThatEncodesBackToTheFrame()
     {
-        IZWaveCommand? command;
+        // Arrange
+        var random = new Random(Seed);
+        var known = ZWaveCommandSamples.All.Select(sample => (sample.CommandClass, sample.Command)).ToHashSet();
+        var failures = new List<string>();
+
+        // Act
+        for (var index = 0; index < UnknownFrameCount; index++)
+        {
+            var commandClass = (byte)random.Next(256);
+            var command = (byte)random.Next(256);
+            if (known.Contains((commandClass, command)))
+            {
+                continue;
+            }
+
+            var frame = CreateFrame(random, commandClass, command);
+            if (CheckUnknown(frame, UnknownCommandReason.Unknown) is { } failure)
+            {
+                failures.Add($"{Convert.ToHexString(frame)}: {failure}");
+            }
+        }
+
+        // Assert
+        Assert.True(failures.Count == 0, $"{failures.Count} frames failed:\n{string.Join("\n", failures.Take(20))}");
+    }
+
+    [Fact]
+    public void WhenDecodingFramesShorterThanTwoBytes_ThenEachIsAMalformedUnknownCommand()
+    {
+        // Arrange
+        var frames = Enumerable.Range(0, 256).Select(value => new[] { (byte)value }).Prepend([]);
+
+        // Act
+        var failures = frames
+            .Select(frame => (Frame: frame, Failure: CheckShort(frame)))
+            .Where(result => result.Failure is not null)
+            .Select(result => $"{Convert.ToHexString(result.Frame)}: {result.Failure}")
+            .ToList();
+
+        // Assert
+        Assert.True(failures.Count == 0, string.Join("\n", failures));
+    }
+
+    private static byte[] CreateFrame(Random random, byte commandClass, byte command)
+    {
+        var frame = new byte[2 + random.Next(MaximumPayloadLength + 1)];
+        random.NextBytes(frame);
+        frame[0] = commandClass;
+        frame[1] = command;
+        return frame;
+    }
+
+    private static string? Check(byte[] frame, string typeName)
+    {
+        IZWaveCommand command;
         try
         {
-            command = decode(payload);
+            command = ZWaveCommandDecoder.Decode(frame);
         }
         catch (Exception exception)
         {
             return $"decoding threw {exception.GetType().Name}: {exception.Message}";
         }
 
-        if (command is null)
+        if (command is UnknownCommand)
         {
-            return null;
+            return CheckUnknown(frame, UnknownCommandReason.Malformed);
+        }
+
+        if (command.GetType().Name != typeName || (byte)command.CommandClass != frame[0] || command.Command != frame[1])
+        {
+            return $"decoded as {command.GetType().Name} ({command.CommandClass}, 0x{command.Command:X2})";
         }
 
         var version = ZWaveCommandClasses.GetLatestVersion(command.CommandClass);
         try
         {
             var encoded = command.Encode(version);
-            var decodedAgain = decode(encoded[2..]);
-            if (decodedAgain is null)
+            var decodedAgain = ZWaveCommandDecoder.Decode(encoded);
+            if (decodedAgain.GetType() != command.GetType())
             {
-                return $"the encoded bytes {Convert.ToHexString(encoded)} do not decode";
+                return $"the encoded bytes {Convert.ToHexString(encoded)} decode as {decodedAgain.GetType().Name} ({(decodedAgain as UnknownCommand)?.Reason})";
             }
 
             var encodedAgain = decodedAgain.Encode(version);
@@ -74,18 +135,44 @@ public class DecoderFuzzTests
         }
     }
 
-    // The decoder that maps a command class and command to its record type does not exist yet, so the records are found by reflection.
-    private static List<(string Name, Func<byte[], IZWaveCommand?> Decode)> GetDecoders()
+    // An undecoded command keeps its bytes, so it is forwarded unchanged.
+    private static string? CheckUnknown(byte[] frame, UnknownCommandReason expectedReason)
     {
-        var decodeMethod = typeof(DecoderFuzzTests).GetMethod(nameof(Decode), BindingFlags.NonPublic | BindingFlags.Static)!;
-        return typeof(IZWaveCommand).Assembly.GetTypes()
-            .Where(type => type.GetInterfaces().Any(contract => contract.IsGenericType && contract.GetGenericTypeDefinition() == typeof(IZWaveCommand<>) && contract.GetGenericArguments()[0] == type))
-            .OrderBy(type => type.FullName, StringComparer.Ordinal)
-            .Select(type => (type.Name, decodeMethod.MakeGenericMethod(type).CreateDelegate<Func<byte[], IZWaveCommand?>>()))
-            .ToList();
+        try
+        {
+            if (ZWaveCommandDecoder.Decode(frame) is not UnknownCommand unknown)
+            {
+                return "decoded as a record";
+            }
+
+            if (unknown.Reason != expectedReason)
+            {
+                return $"the reason is {unknown.Reason}, expected {expectedReason}";
+            }
+
+            var encoded = unknown.Encode(1);
+            return encoded.AsSpan().SequenceEqual(frame) ? null : $"encodes as {Convert.ToHexString(encoded)}";
+        }
+        catch (Exception exception)
+        {
+            return $"threw {exception.GetType().Name}: {exception.Message}";
+        }
     }
 
-    private static IZWaveCommand? Decode<TCommand>(byte[] payload)
-        where TCommand : class, IZWaveCommand<TCommand>
-        => TCommand.TryDecode(payload, out var command) ? command : null;
+    private static string? CheckShort(byte[] frame)
+    {
+        try
+        {
+            return ZWaveCommandDecoder.Decode(frame) switch
+            {
+                UnknownCommand { Reason: UnknownCommandReason.Malformed, Command: 0 } unknown
+                    when unknown.Payload.IsEmpty && (byte)unknown.CommandClass == (frame.Length == 0 ? 0 : frame[0]) => null,
+                var command => $"decoded as {command}"
+            };
+        }
+        catch (Exception exception)
+        {
+            return $"threw {exception.GetType().Name}: {exception.Message}";
+        }
+    }
 }

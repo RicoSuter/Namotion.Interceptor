@@ -291,7 +291,7 @@ public sealed partial record MeterReport : IZWaveCommand<MeterReport>
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(MeterReport));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field((int)MeterType, 0x1F, 0, nameof(MeterType)) | ZWaveEncoding.Field((int)RateType, 0x60, 5, nameof(RateType)) | ZWaveEncoding.Flag(ScaleBit2, 0x80)));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(ZWaveEncoding.SharedLength(nameof(MeterReport), "Size", MeterValue.Length, PreviousMeterValue?.Length ?? -1), 0x07, 0, "Size") | ZWaveEncoding.Field(ScaleBits10, 0x18, 3, nameof(ScaleBits10)) | ZWaveEncoding.Field(Precision, 0xE0, 5, nameof(Precision))));
+        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(ZWaveEncoding.SharedLength(nameof(MeterReport), "Size", MeterValue.Length, (version < 2 ? -1 : PreviousMeterValue?.Length ?? -1)), 0x07, 0, "Size") | ZWaveEncoding.Field(ScaleBits10, 0x18, 3, nameof(ScaleBits10)) | ZWaveEncoding.Field(Precision, 0xE0, 5, nameof(Precision))));
         ZWaveEncoding.WriteBytes(buffer, MeterValue.Span);
         if (version < 2) return;
         if (DeltaTime is null)

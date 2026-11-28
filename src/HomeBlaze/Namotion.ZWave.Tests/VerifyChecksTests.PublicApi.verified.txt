@@ -11128,6 +11128,10 @@ namespace Namotion.ZWave.CommandClasses
     {
         public static byte GetLatestVersion(Namotion.ZWave.CommandClasses.ZWaveCommandClassId commandClass) { }
     }
+    public static class ZWaveCommandDecoder
+    {
+        public static Namotion.ZWave.CommandClasses.IZWaveCommand Decode(System.ReadOnlySpan<byte> command) { }
+    }
     public static class ZWaveCommandExtensions
     {
         public static byte[] Encode(this Namotion.ZWave.CommandClasses.IZWaveCommand command, byte version) { }

@@ -241,17 +241,26 @@ internal static class EncodeWriter
         return terms.Count == 0 ? "(byte)0" : $"(byte)({string.Join(" | ", terms)})";
     }
 
-    /// <summary>The value a size field stores: the length (or count) of the parameters it sizes, minus their size change.</summary>
+    /// <summary>
+    /// The value a size field stores: the length (or count) of the parameters it sizes, minus their size change. A sized
+    /// parameter that a version lacks counts as absent, as the field held other bits (mostly reserved) in that version.
+    /// </summary>
     private static string GetSizeValue(ScopePlan scope, int parameterKey, byte mask, string sizeFieldName)
     {
         var sized = scope.GetSizedBy(parameterKey, mask);
         var change = LayoutValidator.GetReferencedSize(sized[0])!.Change;
+        var fieldVersion = Math.Max(scope.GetParameter(parameterKey).MinimumVersion, scope.BaseVersion);
         var members = sized.Select(parameter => scope.FindMember(parameter.Key)!).ToList();
         var length = members is [{ IsNullable: false } single]
             ? GetLength(single)
-            : $"ZWaveEncoding.SharedLength(nameof({scope.TypeName}), {CSharpText.Literal(sizeFieldName)}, {string.Join(", ", members.Select(GetLength))})";
+            : $"ZWaveEncoding.SharedLength(nameof({scope.TypeName}), {CSharpText.Literal(sizeFieldName)}, {string.Join(", ", members.Select(member => GetLength(member, fieldVersion)))})";
         return length + Change(-change);
     }
+
+    private static string GetLength(MemberPlan member, byte fieldVersion)
+        => member.Parameter.MinimumVersion > fieldVersion
+            ? $"(version < {member.Parameter.MinimumVersion} ? -1 : {GetLength(member)})"
+            : GetLength(member);
 
     private static string GetLength(MemberPlan member) => member.Parameter switch
     {
