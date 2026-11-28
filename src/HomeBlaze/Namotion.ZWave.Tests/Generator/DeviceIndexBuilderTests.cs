@@ -122,6 +122,20 @@ public sealed class DeviceIndexBuilderTests : IDisposable
         Assert.Equal("Switch", index.Devices.Single(device => device.File == "0x0086/switch.json").Label.Single().Value);
     }
 
+    [Fact]
+    public void WhenTheDevicesFolderHoldsTheIndexesOfZWaveJs_ThenTheyAreSkipped()
+    {
+        // Arrange: zwave-js writes these into a checkout it ran in.
+        Write("devices/index.json", """[{ "manufacturerId": "0x0086", "filename": "0x0086/stick.json" }]""");
+        Write("devices/fulltext_index.json", """[{ "label": "ZW090" }]""");
+
+        // Act
+        var index = DeviceIndexBuilder.Build(_root, "test");
+
+        // Assert
+        Assert.Equal(["0x0086/stick.json", "0x027a/sensor.json"], index.Devices.Select(device => device.File));
+    }
+
     [Theory]
     [InlineData(""" "label": [{ "$if": "color === 1", "value": "X" }, "Y"] """, "color")]
     [InlineData(""" "metadata": { "$import": "templates/missing.json#metadata" } """, "missing.json")]

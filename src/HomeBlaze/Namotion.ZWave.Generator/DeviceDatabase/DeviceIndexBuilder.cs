@@ -18,6 +18,9 @@ internal static class DeviceIndexBuilder
 
     private const string ManufacturersFile = "manufacturers.json";
 
+    // zwave-js writes devices/index.json and fulltext_index.json into a checkout it ran in; they are no device files.
+    private const string GeneratedIndexSuffix = "index.json";
+
     private static readonly FrozenSet<string> DeviceProperties = FrozenSet.Create(
         StringComparer.Ordinal, "manufacturer", "manufacturerId", "label", "description", "devices", "firmwareVersion", "preferred", "metadata");
 
@@ -28,7 +31,7 @@ internal static class DeviceIndexBuilder
         var devicesDirectory = Path.Combine(fullConfigDirectory, "devices");
         var reader = new DeviceFileReader(devicesDirectory);
         var entries = Directory.EnumerateFiles(devicesDirectory, "*.json", SearchOption.AllDirectories)
-            .Where(path => !reader.Relative(path).Split('/').Contains("templates"))
+            .Where(path => !reader.Relative(path).Split('/').Contains("templates") && !path.EndsWith(GeneratedIndexSuffix, StringComparison.Ordinal))
             .Select(path => CreateEntry(reader, path))
             .OrderBy(entry => entry.ManufacturerId)
             .ThenBy(entry => entry.File, StringComparer.Ordinal)
