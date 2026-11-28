@@ -30,7 +30,7 @@ await Console.Out.WriteLineAsync($"Generated {files.Count} files into {root}.");
 
 if (options is { ZWaveJsConfigDirectory: { } configDirectory, ZWaveJsCommit: { } commit })
 {
-    var index = DeviceIndexBuilder.Build(Path.GetFullPath(configDirectory), "zwave-js " + commit);
+    var index = DeviceIndexBuilder.Build(configDirectory, "zwave-js " + commit);
     var bytes = DeviceIndexBuilder.Serialize(index);
     var indexPath = Path.Combine(root, "Namotion.ZWave", "DeviceDatabase", "devices.json.gz");
     await File.WriteAllBytesAsync(indexPath, bytes);

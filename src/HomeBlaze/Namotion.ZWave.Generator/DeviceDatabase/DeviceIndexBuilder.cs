@@ -12,11 +12,9 @@ namespace Namotion.ZWave.Generator.DeviceDatabase;
 /// </summary>
 internal static class DeviceIndexBuilder
 {
-    /// <summary>The offset of the OS field in the gzip header (RFC 1952).</summary>
-    public const int GzipOperatingSystemOffset = 9;
-
-    /// <summary>The OS value "unknown" (RFC 1952), which <see cref="Serialize"/> writes on every platform.</summary>
-    public const byte GzipUnknownOperatingSystem = 0xFF;
+    // The OS field of the gzip header and its value "unknown" (RFC 1952).
+    private const int GzipOperatingSystemOffset = 9;
+    private const byte GzipUnknownOperatingSystem = 0xFF;
 
     private const string ManufacturersFile = "manufacturers.json";
 
