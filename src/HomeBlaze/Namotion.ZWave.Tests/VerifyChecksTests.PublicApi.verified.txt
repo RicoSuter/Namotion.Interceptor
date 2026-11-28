@@ -12393,6 +12393,23 @@ namespace Namotion.ZWave.CommandClasses
         public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.ZipPortalGatewayUnregister? command) { }
     }
 }
+namespace Namotion.ZWave.DeviceDatabase
+{
+    public readonly struct ZWaveFirmwareVersion : System.IComparable<Namotion.ZWave.DeviceDatabase.ZWaveFirmwareVersion>, System.IEquatable<Namotion.ZWave.DeviceDatabase.ZWaveFirmwareVersion>
+    {
+        public ZWaveFirmwareVersion(byte Major, byte Minor, byte Patch = 0) { }
+        public byte Major { get; init; }
+        public byte Minor { get; init; }
+        public byte Patch { get; init; }
+        public int CompareTo(Namotion.ZWave.DeviceDatabase.ZWaveFirmwareVersion other) { }
+        public override string ToString() { }
+        public static bool TryParse([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] string? text, out Namotion.ZWave.DeviceDatabase.ZWaveFirmwareVersion version) { }
+        public static bool operator <(Namotion.ZWave.DeviceDatabase.ZWaveFirmwareVersion left, Namotion.ZWave.DeviceDatabase.ZWaveFirmwareVersion right) { }
+        public static bool operator <=(Namotion.ZWave.DeviceDatabase.ZWaveFirmwareVersion left, Namotion.ZWave.DeviceDatabase.ZWaveFirmwareVersion right) { }
+        public static bool operator >(Namotion.ZWave.DeviceDatabase.ZWaveFirmwareVersion left, Namotion.ZWave.DeviceDatabase.ZWaveFirmwareVersion right) { }
+        public static bool operator >=(Namotion.ZWave.DeviceDatabase.ZWaveFirmwareVersion left, Namotion.ZWave.DeviceDatabase.ZWaveFirmwareVersion right) { }
+    }
+}
 namespace Namotion.ZWave.Transport
 {
     public interface IZWaveTransport
