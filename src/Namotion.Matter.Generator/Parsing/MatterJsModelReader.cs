@@ -49,7 +49,7 @@ internal sealed class MatterJsModelReader
             element.GetProperty("revision").GetInt32(),
             OptionalString(element, "base"),
             Array(element, "features").Select(feature => new RawFeature(
-                feature.GetProperty("bit").GetInt32(), feature.GetProperty("code").GetString()!, Name(feature), null, ReadConformance(feature))).ToArray(),
+                feature.GetProperty("bit").GetInt32(), feature.GetProperty("code").GetString()!, Name(feature), ReadConformance(feature))).ToArray(),
             Array(element, "datatypes").Select(ReadDataType).ToArray(),
             Array(element, "attributes").Select(ReadAttribute).ToArray(),
             Array(element, "commands").Select(ReadCommand).ToArray(),
@@ -63,9 +63,9 @@ internal sealed class MatterJsModelReader
         return element.GetProperty("kind").GetString() switch
         {
             "enum" => new RawEnum(name, Array(element, "items")
-                .Select(item => new RawEnumItem(item.GetProperty("value").GetUInt64(), Name(item), null, ReadConformance(item))).ToArray()),
+                .Select(item => new RawEnumItem(item.GetProperty("value").GetUInt64(), Name(item), ReadConformance(item))).ToArray()),
             "bitmap" => new RawBitmap(name, Array(element, "bits")
-                .Select(bit => new RawBitfield(bit.GetProperty("from").GetInt32(), bit.GetProperty("to").GetInt32(), Name(bit), null, ReadConformance(bit))).ToArray()),
+                .Select(bit => new RawBitfield(bit.GetProperty("from").GetInt32(), bit.GetProperty("to").GetInt32(), Name(bit), ReadConformance(bit))).ToArray()),
             "struct" => new RawStruct(name, Flag(element, "fabricScoped"), ReadFields(element)),
             "alias" => new RawNumber(name, element.GetProperty("base").GetString()!),
             var kind => throw new InvalidDataException($"{name}: unknown datatype kind '{kind}'.")
@@ -82,7 +82,6 @@ internal sealed class MatterJsModelReader
         element.GetProperty("direction").GetString() == "request",
         OptionalString(element, "response"),
         Flag(element, "timed"),
-        Flag(element, "fabricScoped"),
         ReadFields(element),
         ReadConformance(element));
 
@@ -91,7 +90,7 @@ internal sealed class MatterJsModelReader
         .ToArray();
 
     private RawDeviceType ReadDeviceType(JsonElement element)
-        => new(UInt(element, "id"), Name(element), element.GetProperty("revision").GetInt32(), OptionalString(element, "class"));
+        => new(UInt(element, "id"), Name(element), element.GetProperty("revision").GetInt32());
 
     private static Conformance ReadConformance(JsonElement element)
     {

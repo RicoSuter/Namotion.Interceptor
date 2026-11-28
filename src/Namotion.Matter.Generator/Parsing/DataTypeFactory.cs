@@ -15,7 +15,7 @@ internal sealed class DataTypeFactory(DefinitionFactory fields, NameResolver nam
         {
             RawEnum enumType => new EnumDefinition(name, dataType.Name, enumType.Items
                 .Where(item => DefinitionFactory.IsPresent(item.Conformance))
-                .Select(item => new EnumItemDefinition(item.Value, names.GetIdentifier($"{path}.{item.Name}", item.Name), item.Name, item.Summary, item.Conformance))
+                .Select(item => new EnumItemDefinition(item.Value, names.GetIdentifier($"{path}.{item.Name}", item.Name), item.Name))
                 .ToArray()),
             RawBitmap bitmap => CreateBitmap(path, name, bitmap),
             RawStruct structType => CreateStruct(plan, path, name, structType),
@@ -27,7 +27,7 @@ internal sealed class DataTypeFactory(DefinitionFactory fields, NameResolver nam
     {
         var bitfields = bitmap.Bitfields
             .Where(bitfield => DefinitionFactory.IsPresent(bitfield.Conformance))
-            .Select(bitfield => new BitfieldDefinition(bitfield.FromBit, bitfield.ToBit, names.GetIdentifier($"{path}.{bitfield.Name}", bitfield.Name), bitfield.Name, bitfield.Summary, bitfield.Conformance))
+            .Select(bitfield => new BitfieldDefinition(bitfield.FromBit, bitfield.ToBit, names.GetIdentifier($"{path}.{bitfield.Name}", bitfield.Name), bitfield.Name))
             .ToArray();
         return new BitmapDefinition(name, bitmap.Name, bitfields.Any(bitfield => bitfield.ToBit >= 32) ? PrimitiveType.UInt64 : PrimitiveType.UInt32, bitfields);
     }
@@ -39,6 +39,6 @@ internal sealed class DataTypeFactory(DefinitionFactory fields, NameResolver nam
         var structFields = fields.CreateFields(plan, structType.Fields, path)
             .Select(field => structType.IsFabricScoped && field.Id == FabricIndexFieldId ? field with { IsOptional = true } : field)
             .ToArray();
-        return new StructDefinition(name, structType.Name, StructKind.Struct, structType.IsFabricScoped, structFields);
+        return new StructDefinition(name, structType.Name, StructKind.Struct, structFields);
     }
 }

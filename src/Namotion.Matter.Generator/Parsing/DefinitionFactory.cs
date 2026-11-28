@@ -18,7 +18,6 @@ internal sealed class DefinitionFactory(TypeResolver types, NameResolver names, 
             plan.Id,
             plan.Revision,
             plan.Base?.Name,
-            plan.Conformance,
             isConcrete ? plan.GetFeatures().Where(feature => IsPresent(feature.Conformance)).OrderBy(feature => feature.Bit).Select(feature => CreateFeature(plan, feature)).ToArray() : [],
             isConcrete ? plan.GetAttributes().Where(attribute => IsGenerated(attribute, plan.Name)).OrderBy(attribute => attribute.Id).Select(attribute => CreateAttribute(plan, attribute)).ToArray() : [],
             isConcrete ? commands.Select(command => CreateCommand(plan, command)).ToArray() : [],
@@ -39,17 +38,17 @@ internal sealed class DefinitionFactory(TypeResolver types, NameResolver names, 
         foreach (var command in commands.Where(command => !payloads.IsShared(plan, command) && HasPayload(command.Fields) && payloads.GetOwner(plan, command) == plan))
         {
             var kind = PayloadPlanner.IsRequest(command) ? StructKind.Request : StructKind.Response;
-            yield return new StructDefinition(payloads.GetRecordName(plan, command), command.Name, kind, false, CreateFields(plan, command.Fields, $"{plan.Name}.{command.Name}"));
+            yield return new StructDefinition(payloads.GetRecordName(plan, command), command.Name, kind, CreateFields(plan, command.Fields, $"{plan.Name}.{command.Name}"));
         }
 
         foreach (var @event in events.Where(@event => HasPayload(@event.Fields) && payloads.GetOwner(plan, @event) == plan))
         {
-            yield return new StructDefinition(payloads.GetRecordName(plan, @event), @event.Name, StructKind.Event, false, CreateFields(plan, @event.Fields, $"{plan.Name}.{@event.Name}"));
+            yield return new StructDefinition(payloads.GetRecordName(plan, @event), @event.Name, StructKind.Event, CreateFields(plan, @event.Fields, $"{plan.Name}.{@event.Name}"));
         }
     }
 
     private FeatureDefinition CreateFeature(ClassPlan plan, RawFeature feature)
-        => new(feature.Bit, feature.Code, names.GetIdentifier($"{plan.Name}.{feature.Name}", feature.Name), feature.Name, feature.Summary, feature.Conformance);
+        => new(feature.Bit, feature.Code, names.GetIdentifier($"{plan.Name}.{feature.Name}", feature.Name), feature.Name, feature.Conformance);
 
     private CommandDefinition CreateCommand(ClassPlan plan, RawCommand command)
     {
@@ -64,7 +63,6 @@ internal sealed class DefinitionFactory(TypeResolver types, NameResolver names, 
             PayloadPlanner.IsRequest(command),
             command.Response is null or "Y" or "N" ? null : names.GetIdentifier($"{plan.Name}.{command.Response}", command.Response),
             command.IsTimed,
-            command.IsFabricScoped,
             CreateFields(plan, payloadCommand.Fields, $"{payloadOwner.Name}.{payloadCommand.Name}"),
             !HasPayload(payloadCommand.Fields) ? null : CreateRecordReference(payloads.GetRecordName(payloadOwner, payloadCommand), payloadOwner),
             command.Conformance);

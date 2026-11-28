@@ -119,7 +119,7 @@ public static class ClusterCodeWriter
             return $"The types of the {cluster.SpecificationName} that several clusters share.";
         }
 
-        return $"The {cluster.SpecificationName} cluster ({Hex(id)}){GetConformanceSuffix(cluster.Conformance)}.";
+        return $"The {cluster.SpecificationName} cluster ({Hex(id)}).";
     }
 
     private static void WriteFeatures(CodeWriter writer, ClusterDefinition cluster, ref bool isFirst)
@@ -136,7 +136,7 @@ public static class ClusterCodeWriter
         writer.Open();
         foreach (var feature in cluster.Features)
         {
-            writer.Summary($"{feature.Code}: {feature.Summary ?? feature.SpecificationName}{GetConformanceSuffix(feature.Conformance)}.");
+            writer.Summary($"{feature.Code}: {feature.SpecificationName}{GetConformanceSuffix(feature.Conformance)}.");
             writer.Line($"{feature.Name} = 1u << {feature.Bit.ToString(CultureInfo.InvariantCulture)},");
         }
 
@@ -228,11 +228,6 @@ public static class ClusterCodeWriter
         writer.Open();
         foreach (var item in enumType.Items)
         {
-            if (item.Summary is not null)
-            {
-                writer.Summary(item.Summary + GetConformanceSuffix(item.Conformance));
-            }
-
             writer.Line($"{item.Name} = {item.Value.ToString(CultureInfo.InvariantCulture)},");
         }
 
@@ -250,17 +245,12 @@ public static class ClusterCodeWriter
             var from = bitfield.FromBit.ToString(CultureInfo.InvariantCulture);
             if (bitfield.FromBit == bitfield.ToBit)
             {
-                if (bitfield.Summary is not null)
-                {
-                    writer.Summary(bitfield.Summary);
-                }
-
                 writer.Line($"{bitfield.Name} = 1{suffix} << {from},");
             }
             else
             {
                 var mask = (1ul << (bitfield.ToBit - bitfield.FromBit + 1)) - 1;
-                writer.Summary($"Bits {from} to {bitfield.ToBit.ToString(CultureInfo.InvariantCulture)}, a value rather than a flag: {bitfield.Summary ?? bitfield.SpecificationName}");
+                writer.Summary($"Bits {from} to {bitfield.ToBit.ToString(CultureInfo.InvariantCulture)}, a value rather than a flag: {bitfield.SpecificationName}");
                 writer.Line($"{bitfield.Name} = 0x{mask.ToString("X", CultureInfo.InvariantCulture)}{suffix} << {from},");
             }
         }

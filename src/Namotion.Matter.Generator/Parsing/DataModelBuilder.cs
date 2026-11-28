@@ -31,7 +31,7 @@ internal static class DataModelBuilder
             KeepReferenced(globals, referenced),
             raw.DeviceTypes
                 .OrderBy(deviceType => deviceType.Id)
-                .Select(deviceType => new DeviceTypeDefinition(deviceType.Id, names.GetIdentifier($"DeviceTypes.{deviceType.Name}", deviceType.Name), deviceType.Name, deviceType.Revision, deviceType.DeviceClass))
+                .Select(deviceType => new DeviceTypeDefinition(deviceType.Id, names.GetIdentifier($"DeviceTypes.{deviceType.Name}", deviceType.Name), deviceType.Name, deviceType.Revision))
                 .ToArray());
 
         ModelValidator.Validate(model);

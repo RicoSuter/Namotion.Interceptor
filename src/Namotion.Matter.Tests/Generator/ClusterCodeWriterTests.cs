@@ -22,7 +22,7 @@ public class ClusterCodeWriterTests
     public void WhenWritingDeviceTypes_ThenEachTypeHasAConstantAndAName()
     {
         // Arrange
-        const string json = """{"deviceTypes": [{"id": 256, "name": "OnOffLight", "revision": 3, "class": "simple"}]}""";
+        const string json = """{"deviceTypes": [{"id": 256, "name": "OnOffLight", "revision": 3}]}""";
         var model = DataModelLoader.Load(DataModelSource.Parse(json), new GeneratorOverrides());
 
         // Act

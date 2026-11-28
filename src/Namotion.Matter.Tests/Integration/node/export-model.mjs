@@ -129,7 +129,6 @@ function clusterOf(cluster) {
             direction: command.effectiveDirection,
             ...(command.effectiveResponse && command.effectiveResponse !== "status" ? { response: command.effectiveResponse } : {}),
             ...(command.effectiveAccess.timed ? { timed: true } : {}),
-            ...(command.fabricScoped ? { fabricScoped: true } : {}),
             ...conformanceOf(command),
             // Level Control's *WithOnOff commands take the fields of the command they name as their type.
             ...(command.type ? { payloadOf: command.type } : { fields: fieldsOf(command, inline) }),
@@ -157,7 +156,6 @@ function format(value, indent = "") {
 
 const modelPackage = JSON.parse(readFileSync(new URL("node_modules/@matter/model/package.json", import.meta.url), "utf8"));
 const model = {
-    modelPackage: modelPackage.name,
     modelVersion: modelPackage.version,
     specification: Specification.REVISION,
     globalAttributes: Matter.children
@@ -172,7 +170,7 @@ const model = {
     deviceTypes: Matter.children
         .filter(child => child.tag === "deviceType" && child.id !== undefined)
         .sort(byId)
-        .map(deviceType => ({ id: deviceType.id, ...named(deviceType), revision: deviceType.revision, class: deviceType.classification })),
+        .map(deviceType => ({ id: deviceType.id, ...named(deviceType), revision: deviceType.revision })),
 };
 
 writeFileSync(process.argv[2], format(model) + "\n");

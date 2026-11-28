@@ -6,7 +6,7 @@ namespace Namotion.Matter.Generator.Parsing;
 /// A class to generate: a concrete cluster, a base cluster holding the types its derived clusters share, or the globals.
 /// <see cref="Own"/> holds what the data model defines at this level; inherited definitions come from <see cref="Base"/>.
 /// </summary>
-internal sealed class ClassPlan(string name, string specificationName, uint? id, int revision, Conformance conformance, RawCluster own, ClassPlan? @base)
+internal sealed class ClassPlan(string name, string specificationName, uint? id, int revision, RawCluster own, ClassPlan? @base)
 {
     public string Name { get; } = name;
 
@@ -15,8 +15,6 @@ internal sealed class ClassPlan(string name, string specificationName, uint? id,
     public uint? Id { get; } = id;
 
     public int Revision { get; } = revision;
-
-    public Conformance Conformance { get; } = conformance;
 
     public RawCluster Own { get; } = own;
 

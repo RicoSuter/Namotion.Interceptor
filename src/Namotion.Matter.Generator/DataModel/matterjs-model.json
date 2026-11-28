@@ -1,5 +1,4 @@
 {
-  "modelPackage": "@matter/model",
   "modelVersion": "0.18.1",
   "specification": "1.6.1",
   "globalAttributes": [
@@ -318,7 +317,6 @@
           "name": "ReviewFabricRestrictions",
           "direction": "request",
           "response": "ReviewFabricRestrictionsResponse",
-          "fabricScoped": true,
           "conformance": "mandatory",
           "conditional": true,
           "fields": [{"id":0,"name":"Arl","type":"list","entry":"CommissioningAccessRestrictionEntryStruct","conformance":"mandatory"}]
@@ -506,7 +504,6 @@
           "direction": "request",
           "response": "GetSetupPinResponse",
           "timed": true,
-          "fabricScoped": true,
           "conformance": "mandatory",
           "fields": [{"id":0,"name":"TempAccountIdentifier","type":"string","conformance":"mandatory"}]
         },
@@ -514,7 +511,6 @@
           "id": 1,
           "name": "GetSetupPinResponse",
           "direction": "response",
-          "fabricScoped": true,
           "conformance": "mandatory",
           "fields": [{"id":0,"name":"SetupPin","type":"string","conformance":"mandatory"}]
         },
@@ -523,7 +519,6 @@
           "name": "Login",
           "direction": "request",
           "timed": true,
-          "fabricScoped": true,
           "conformance": "mandatory",
           "fields": [
             {"id":0,"name":"TempAccountIdentifier","type":"string","conformance":"mandatory"},
@@ -536,7 +531,6 @@
           "name": "Logout",
           "direction": "request",
           "timed": true,
-          "fabricScoped": true,
           "conformance": "mandatory",
           "fields": [{"id":0,"name":"Node","type":"node-id","conformance":"optional"}]
         }
@@ -6047,15 +6041,7 @@
             {"id":1,"name":"DebugText","type":"string","conformance":"mandatory"}
           ]
         },
-        {
-          "id": 4,
-          "name": "CommissioningComplete",
-          "direction": "request",
-          "response": "CommissioningCompleteResponse",
-          "fabricScoped": true,
-          "conformance": "mandatory",
-          "fields": []
-        },
+        {"id":4,"name":"CommissioningComplete","direction":"request","response":"CommissioningCompleteResponse","conformance":"mandatory","fields":[]},
         {
           "id": 5,
           "name": "CommissioningCompleteResponse",
@@ -6346,7 +6332,6 @@
           "id": 0,
           "name": "KeySetWrite",
           "direction": "request",
-          "fabricScoped": true,
           "conformance": "mandatory",
           "fields": [{"id":0,"name":"GroupKeySet","type":"GroupKeySetStruct","conformance":"mandatory"}]
         },
@@ -6355,7 +6340,6 @@
           "name": "KeySetRead",
           "direction": "request",
           "response": "KeySetReadResponse",
-          "fabricScoped": true,
           "conformance": "mandatory",
           "fields": [{"id":0,"name":"GroupKeySetId","type":"uint16","conformance":"mandatory"}]
         },
@@ -6370,7 +6354,6 @@
           "id": 3,
           "name": "KeySetRemove",
           "direction": "request",
-          "fabricScoped": true,
           "conformance": "mandatory",
           "fields": [{"id":0,"name":"GroupKeySetId","type":"uint16","conformance":"mandatory"}]
         },
@@ -6379,7 +6362,6 @@
           "name": "KeySetReadAllIndices",
           "direction": "request",
           "response": "KeySetReadAllIndicesResponse",
-          "fabricScoped": true,
           "conformance": "mandatory",
           "fields": [{"id":0,"name":"DoNotUse","conformance":"disallowed"}]
         },
@@ -6475,7 +6457,6 @@
           "id": 0,
           "name": "JoinGroup",
           "direction": "request",
-          "fabricScoped": true,
           "conformance": "mandatory",
           "fields": [
             {"id":0,"name":"GroupId","type":"group-id","conformance":"mandatory"},
@@ -6492,7 +6473,6 @@
           "name": "LeaveGroup",
           "direction": "request",
           "response": "LeaveGroupResponse",
-          "fabricScoped": true,
           "conformance": "mandatory",
           "fields": [
             {"id":0,"name":"GroupId","type":"group-id","conformance":"mandatory"},
@@ -6513,7 +6493,6 @@
           "id": 3,
           "name": "UpdateGroupKey",
           "direction": "request",
-          "fabricScoped": true,
           "conformance": "mandatory",
           "fields": [
             {"id":0,"name":"GroupId","type":"group-id","conformance":"mandatory"},
@@ -6525,7 +6504,6 @@
           "id": 4,
           "name": "ConfigureAuxiliaryAcl",
           "direction": "request",
-          "fabricScoped": true,
           "conformance": "mandatory",
           "conditional": true,
           "fields": [{"id":0,"name":"GroupId","type":"group-id","conformance":"mandatory"},{"id":1,"name":"UseAuxiliaryAcl","type":"bool","conformance":"mandatory"}]
@@ -6534,7 +6512,6 @@
           "id": 5,
           "name": "GroupcastTesting",
           "direction": "request",
-          "fabricScoped": true,
           "conformance": "mandatory",
           "fields": [
             {"id":0,"name":"TestOperation","type":"GroupcastTestingEnum","conformance":"mandatory"},
@@ -6618,7 +6595,6 @@
           "name": "AddGroup",
           "direction": "request",
           "response": "AddGroupResponse",
-          "fabricScoped": true,
           "conformance": "mandatory",
           "fields": [{"id":0,"name":"GroupId","type":"group-id","conformance":"mandatory"},{"id":1,"name":"GroupName","type":"string","conformance":"mandatory"}]
         },
@@ -6634,7 +6610,6 @@
           "name": "ViewGroup",
           "direction": "request",
           "response": "ViewGroupResponse",
-          "fabricScoped": true,
           "conformance": "mandatory",
           "fields": [{"id":0,"name":"GroupId","type":"group-id","conformance":"mandatory"}]
         },
@@ -6654,7 +6629,6 @@
           "name": "GetGroupMembership",
           "direction": "request",
           "response": "GetGroupMembershipResponse",
-          "fabricScoped": true,
           "conformance": "mandatory",
           "fields": [{"id":0,"name":"GroupList","type":"list","entry":"group-id","conformance":"mandatory"}]
         },
@@ -6673,7 +6647,6 @@
           "name": "RemoveGroup",
           "direction": "request",
           "response": "RemoveGroupResponse",
-          "fabricScoped": true,
           "conformance": "mandatory",
           "fields": [{"id":0,"name":"GroupId","type":"group-id","conformance":"mandatory"}]
         },
@@ -6684,12 +6657,11 @@
           "conformance": "mandatory",
           "fields": [{"id":0,"name":"Status","type":"status","conformance":"mandatory"},{"id":1,"name":"GroupId","type":"group-id","conformance":"mandatory"}]
         },
-        {"id":4,"name":"RemoveAllGroups","direction":"request","fabricScoped":true,"conformance":"mandatory","fields":[]},
+        {"id":4,"name":"RemoveAllGroups","direction":"request","conformance":"mandatory","fields":[]},
         {
           "id": 5,
           "name": "AddGroupIfIdentifying",
           "direction": "request",
-          "fabricScoped": true,
           "conformance": "mandatory",
           "fields": [{"id":0,"name":"GroupId","type":"group-id","conformance":"mandatory"},{"id":1,"name":"GroupName","type":"string","conformance":"mandatory"}]
         }
@@ -6726,7 +6698,6 @@
           "name": "RegisterClient",
           "direction": "request",
           "response": "RegisterClientResponse",
-          "fabricScoped": true,
           "conformance": "mandatory",
           "conditional": true,
           "fields": [
@@ -6749,7 +6720,6 @@
           "id": 2,
           "name": "UnregisterClient",
           "direction": "request",
-          "fabricScoped": true,
           "conformance": "mandatory",
           "conditional": true,
           "fields": [
@@ -8057,7 +8027,6 @@
           "id": 0,
           "name": "PresentMessagesRequest",
           "direction": "request",
-          "fabricScoped": true,
           "conformance": "mandatory",
           "fields": [
             {"id":0,"name":"MessageId","type":"MessageID","conformance":"mandatory"},
@@ -8073,7 +8042,6 @@
           "id": 1,
           "name": "CancelMessagesRequest",
           "direction": "request",
-          "fabricScoped": true,
           "conformance": "mandatory",
           "fields": [{"id":0,"name":"MessageIds","type":"list","entry":"MessageID","conformance":"mandatory"}]
         }
@@ -8881,7 +8849,6 @@
           "name": "UpdateNoc",
           "direction": "request",
           "response": "NocResponse",
-          "fabricScoped": true,
           "conformance": "mandatory",
           "fields": [{"id":0,"name":"NocValue","type":"octstr","conformance":"mandatory"},{"id":1,"name":"IcacValue","type":"octstr","conformance":"optional"}]
         },
@@ -8901,7 +8868,6 @@
           "name": "UpdateFabricLabel",
           "direction": "request",
           "response": "NocResponse",
-          "fabricScoped": true,
           "conformance": "mandatory",
           "fields": [{"id":0,"name":"Label","type":"string","conformance":"mandatory"}]
         },
@@ -8924,7 +8890,6 @@
           "id": 12,
           "name": "SetVidVerificationStatement",
           "direction": "request",
-          "fabricScoped": true,
           "conformance": "mandatory",
           "fields": [
             {"id":0,"name":"VendorId","type":"vendor-id","conformance":"optional"},
@@ -9215,7 +9180,6 @@
           "id": 0,
           "name": "AnnounceOtaProvider",
           "direction": "request",
-          "fabricScoped": true,
           "conformance": "optional",
           "fields": [
             {"id":0,"name":"ProviderNodeId","type":"node-id","conformance":"mandatory"},
@@ -9900,7 +9864,6 @@
           "name": "AllocatePushTransport",
           "direction": "request",
           "response": "AllocatePushTransportResponse",
-          "fabricScoped": true,
           "conformance": "mandatory",
           "fields": [{"id":0,"name":"TransportOptions","type":"TransportOptionsStruct","conformance":"mandatory"}]
         },
@@ -9915,7 +9878,6 @@
           "id": 2,
           "name": "DeallocatePushTransport",
           "direction": "request",
-          "fabricScoped": true,
           "conformance": "mandatory",
           "fields": [{"id":0,"name":"ConnectionId","type":"PushTransportConnectionID","conformance":"mandatory"}]
         },
@@ -9923,7 +9885,6 @@
           "id": 3,
           "name": "ModifyPushTransport",
           "direction": "request",
-          "fabricScoped": true,
           "conformance": "mandatory",
           "fields": [
             {"id":0,"name":"ConnectionId","type":"PushTransportConnectionID","conformance":"mandatory"},
@@ -9934,7 +9895,6 @@
           "id": 4,
           "name": "SetTransportStatus",
           "direction": "request",
-          "fabricScoped": true,
           "conformance": "mandatory",
           "fields": [
             {"id":0,"name":"ConnectionId","type":"PushTransportConnectionID","nullable":true,"conformance":"mandatory"},
@@ -9945,7 +9905,6 @@
           "id": 5,
           "name": "ManuallyTriggerTransport",
           "direction": "request",
-          "fabricScoped": true,
           "conformance": "mandatory",
           "fields": [
             {"id":0,"name":"ConnectionId","type":"PushTransportConnectionID","conformance":"mandatory"},
@@ -9959,7 +9918,6 @@
           "name": "FindTransport",
           "direction": "request",
           "response": "FindTransportResponse",
-          "fabricScoped": true,
           "conformance": "mandatory",
           "fields": [{"id":0,"name":"ConnectionId","type":"PushTransportConnectionID","nullable":true,"conformance":"mandatory"}]
         },
@@ -10525,7 +10483,6 @@
           "name": "AddScene",
           "direction": "request",
           "response": "AddSceneResponse",
-          "fabricScoped": true,
           "conformance": "mandatory",
           "fields": [
             {"id":0,"name":"GroupId","type":"group-id","conformance":"mandatory"},
@@ -10551,7 +10508,6 @@
           "name": "ViewScene",
           "direction": "request",
           "response": "ViewSceneResponse",
-          "fabricScoped": true,
           "conformance": "mandatory",
           "fields": [{"id":0,"name":"GroupId","type":"group-id","conformance":"mandatory"},{"id":1,"name":"SceneId","type":"uint8","conformance":"mandatory"}]
         },
@@ -10574,7 +10530,6 @@
           "name": "RemoveScene",
           "direction": "request",
           "response": "RemoveSceneResponse",
-          "fabricScoped": true,
           "conformance": "mandatory",
           "fields": [{"id":0,"name":"GroupId","type":"group-id","conformance":"mandatory"},{"id":1,"name":"SceneId","type":"uint8","conformance":"mandatory"}]
         },
@@ -10594,7 +10549,6 @@
           "name": "RemoveAllScenes",
           "direction": "request",
           "response": "RemoveAllScenesResponse",
-          "fabricScoped": true,
           "conformance": "mandatory",
           "fields": [{"id":0,"name":"GroupId","type":"group-id","conformance":"mandatory"}]
         },
@@ -10610,7 +10564,6 @@
           "name": "StoreScene",
           "direction": "request",
           "response": "StoreSceneResponse",
-          "fabricScoped": true,
           "conformance": "mandatory",
           "fields": [{"id":0,"name":"GroupId","type":"group-id","conformance":"mandatory"},{"id":1,"name":"SceneId","type":"uint8","conformance":"mandatory"}]
         },
@@ -10629,7 +10582,6 @@
           "id": 5,
           "name": "RecallScene",
           "direction": "request",
-          "fabricScoped": true,
           "conformance": "mandatory",
           "fields": [
             {"id":0,"name":"GroupId","type":"group-id","conformance":"mandatory"},
@@ -10642,7 +10594,6 @@
           "name": "GetSceneMembership",
           "direction": "request",
           "response": "GetSceneMembershipResponse",
-          "fabricScoped": true,
           "conformance": "mandatory",
           "fields": [{"id":0,"name":"GroupId","type":"group-id","conformance":"mandatory"}]
         },
@@ -10663,7 +10614,6 @@
           "name": "CopyScene",
           "direction": "request",
           "response": "CopySceneResponse",
-          "fabricScoped": true,
           "conformance": "optional",
           "fields": [
             {"id":0,"name":"Mode","type":"CopyModeBitmap","conformance":"mandatory"},
@@ -12327,7 +12277,6 @@
           "id": 1,
           "name": "SetTrustedTimeSource",
           "direction": "request",
-          "fabricScoped": true,
           "conformance": "mandatory",
           "conditional": true,
           "fields": [{"id":0,"name":"TrustedTimeSource","type":"FabricScopedTrustedTimeSourceStruct","nullable":true,"conformance":"mandatory"}]
@@ -12487,7 +12436,6 @@
           "name": "ProvisionRootCertificate",
           "direction": "request",
           "response": "ProvisionRootCertificateResponse",
-          "fabricScoped": true,
           "conformance": "mandatory",
           "fields": [
             {"id":0,"name":"Certificate","type":"octstr","conformance":"mandatory"},
@@ -12506,7 +12454,6 @@
           "name": "FindRootCertificate",
           "direction": "request",
           "response": "FindRootCertificateResponse",
-          "fabricScoped": true,
           "conformance": "mandatory",
           "fields": [{"id":0,"name":"Caid","type":"TLSCAID","nullable":true,"conformance":"mandatory"}]
         },
@@ -12522,7 +12469,6 @@
           "name": "LookupRootCertificate",
           "direction": "request",
           "response": "LookupRootCertificateResponse",
-          "fabricScoped": true,
           "conformance": "mandatory",
           "fields": [{"id":0,"name":"Fingerprint","type":"octstr","conformance":"mandatory"}]
         },
@@ -12537,7 +12483,6 @@
           "id": 6,
           "name": "RemoveRootCertificate",
           "direction": "request",
-          "fabricScoped": true,
           "conformance": "mandatory",
           "fields": [{"id":0,"name":"Caid","type":"TLSCAID","conformance":"mandatory"}]
         },
@@ -12546,7 +12491,6 @@
           "name": "ClientCsr",
           "direction": "request",
           "response": "ClientCsrResponse",
-          "fabricScoped": true,
           "conformance": "mandatory",
           "fields": [
             {"id":0,"name":"Nonce","type":"octstr","conformance":"mandatory"},
@@ -12568,7 +12512,6 @@
           "id": 9,
           "name": "ProvisionClientCertificate",
           "direction": "request",
-          "fabricScoped": true,
           "conformance": "mandatory",
           "fields": [
             {"id":0,"name":"Ccdid","type":"TLSCCDID","conformance":"mandatory"},
@@ -12581,7 +12524,6 @@
           "name": "FindClientCertificate",
           "direction": "request",
           "response": "FindClientCertificateResponse",
-          "fabricScoped": true,
           "conformance": "mandatory",
           "fields": [{"id":0,"name":"Ccdid","type":"TLSCCDID","nullable":true,"conformance":"mandatory"}]
         },
@@ -12597,7 +12539,6 @@
           "name": "LookupClientCertificate",
           "direction": "request",
           "response": "LookupClientCertificateResponse",
-          "fabricScoped": true,
           "conformance": "mandatory",
           "fields": [{"id":0,"name":"Fingerprint","type":"octstr","conformance":"mandatory"}]
         },
@@ -12612,7 +12553,6 @@
           "id": 14,
           "name": "RemoveClientCertificate",
           "direction": "request",
-          "fabricScoped": true,
           "conformance": "mandatory",
           "fields": [{"id":0,"name":"Ccdid","type":"TLSCCDID","conformance":"mandatory"}]
         }
@@ -12661,7 +12601,6 @@
           "name": "ProvisionEndpoint",
           "direction": "request",
           "response": "ProvisionEndpointResponse",
-          "fabricScoped": true,
           "conformance": "mandatory",
           "fields": [
             {"id":0,"name":"Hostname","type":"octstr","conformance":"mandatory"},
@@ -12683,7 +12622,6 @@
           "name": "FindEndpoint",
           "direction": "request",
           "response": "FindEndpointResponse",
-          "fabricScoped": true,
           "conformance": "mandatory",
           "fields": [{"id":0,"name":"EndpointId","type":"TLSEndpointID","conformance":"mandatory"}]
         },
@@ -12698,7 +12636,6 @@
           "id": 4,
           "name": "RemoveEndpoint",
           "direction": "request",
-          "fabricScoped": true,
           "conformance": "mandatory",
           "fields": [{"id":0,"name":"EndpointId","type":"TLSEndpointID","conformance":"mandatory"}]
         }
@@ -13064,7 +13001,6 @@
           "name": "SolicitOffer",
           "direction": "request",
           "response": "SolicitOfferResponse",
-          "fabricScoped": true,
           "conformance": "mandatory",
           "fields": [
             {"id":0,"name":"StreamUsage","type":"StreamUsageEnum","conformance":"mandatory"},
@@ -13095,7 +13031,6 @@
           "name": "ProvideOffer",
           "direction": "request",
           "response": "ProvideOfferResponse",
-          "fabricScoped": true,
           "conformance": "mandatory",
           "fields": [
             {"id":0,"name":"WebRtcSessionId","type":"WebRtcTransportDefinitions.WebRTCSessionID","nullable":true,"conformance":"mandatory"},
@@ -13126,7 +13061,6 @@
           "id": 4,
           "name": "ProvideAnswer",
           "direction": "request",
-          "fabricScoped": true,
           "conformance": "mandatory",
           "fields": [
             {"id":0,"name":"WebRtcSessionId","type":"WebRtcTransportDefinitions.WebRTCSessionID","conformance":"mandatory"},
@@ -13137,7 +13071,6 @@
           "id": 5,
           "name": "ProvideIceCandidates",
           "direction": "request",
-          "fabricScoped": true,
           "conformance": "mandatory",
           "fields": [
             {"id":0,"name":"WebRtcSessionId","type":"WebRtcTransportDefinitions.WebRTCSessionID","conformance":"mandatory"},
@@ -13148,7 +13081,6 @@
           "id": 6,
           "name": "EndSession",
           "direction": "request",
-          "fabricScoped": true,
           "conformance": "mandatory",
           "fields": [
             {"id":0,"name":"WebRtcSessionId","type":"WebRtcTransportDefinitions.WebRTCSessionID","conformance":"mandatory"},
@@ -13650,96 +13582,96 @@
     }
   ],
   "deviceTypes": [
-    {"id":10,"name":"DoorLock","revision":4,"class":"simple"},
-    {"id":11,"name":"DoorLockController","revision":4,"class":"simple"},
-    {"id":14,"name":"Aggregator","revision":2,"class":"simple"},
-    {"id":15,"name":"GenericSwitch","revision":3,"class":"simple"},
-    {"id":17,"name":"PowerSource","revision":1,"class":"utility"},
-    {"id":18,"name":"OtaRequestor","revision":1,"class":"utility"},
-    {"id":19,"name":"BridgedNode","revision":3,"class":"utility"},
-    {"id":20,"name":"OtaProvider","revision":1,"class":"utility"},
-    {"id":21,"name":"ContactSensor","revision":2,"class":"simple"},
-    {"id":22,"name":"RootNode","revision":5,"class":"node"},
-    {"id":23,"name":"SolarPower","revision":1,"class":"simple"},
-    {"id":24,"name":"BatteryStorage","revision":2,"class":"simple"},
-    {"id":25,"name":"SecondaryNetworkInterface","revision":1,"class":"utility"},
-    {"id":34,"name":"Speaker","revision":1,"class":"simple"},
-    {"id":35,"name":"CastingVideoPlayer","revision":2,"class":"simple"},
-    {"id":36,"name":"ContentApp","revision":2,"class":"simple"},
-    {"id":39,"name":"ModeSelect","revision":1,"class":"simple"},
-    {"id":40,"name":"BasicVideoPlayer","revision":2,"class":"simple"},
-    {"id":41,"name":"CastingVideoClient","revision":2,"class":"simple"},
-    {"id":42,"name":"VideoRemoteControl","revision":2,"class":"simple"},
-    {"id":43,"name":"Fan","revision":5,"class":"simple"},
-    {"id":44,"name":"AirQualitySensor","revision":1,"class":"simple"},
-    {"id":45,"name":"AirPurifier","revision":3,"class":"simple"},
-    {"id":64,"name":"IrrigationSystem","revision":1,"class":"simple"},
-    {"id":65,"name":"WaterFreezeDetector","revision":2,"class":"simple"},
-    {"id":66,"name":"WaterValve","revision":1,"class":"simple"},
-    {"id":67,"name":"WaterLeakDetector","revision":2,"class":"simple"},
-    {"id":68,"name":"RainSensor","revision":2,"class":"simple"},
-    {"id":69,"name":"SoilSensor","revision":1,"class":"simple"},
-    {"id":112,"name":"Refrigerator","revision":3,"class":"simple"},
-    {"id":113,"name":"TemperatureControlledCabinet","revision":6,"class":"simple"},
-    {"id":114,"name":"RoomAirConditioner","revision":4,"class":"simple"},
-    {"id":115,"name":"LaundryWasher","revision":2,"class":"simple"},
-    {"id":116,"name":"RoboticVacuumCleaner","revision":4,"class":"simple"},
-    {"id":117,"name":"Dishwasher","revision":2,"class":"simple"},
-    {"id":118,"name":"SmokeCoAlarm","revision":2,"class":"simple"},
-    {"id":119,"name":"CookSurface","revision":2,"class":"simple"},
-    {"id":120,"name":"Cooktop","revision":1,"class":"simple"},
-    {"id":121,"name":"MicrowaveOven","revision":2,"class":"simple"},
-    {"id":122,"name":"ExtractorHood","revision":1,"class":"simple"},
-    {"id":123,"name":"Oven","revision":2,"class":"simple"},
-    {"id":124,"name":"LaundryDryer","revision":2,"class":"simple"},
-    {"id":144,"name":"NetworkInfrastructureManager","revision":2,"class":"simple"},
-    {"id":145,"name":"ThreadBorderRouter","revision":2,"class":"simple"},
-    {"id":256,"name":"OnOffLight","revision":4,"class":"simple"},
-    {"id":257,"name":"DimmableLight","revision":4,"class":"simple"},
-    {"id":259,"name":"OnOffLightSwitch","revision":4,"class":"simple"},
-    {"id":260,"name":"DimmerSwitch","revision":4,"class":"simple"},
-    {"id":261,"name":"ColorDimmerSwitch","revision":4,"class":"simple"},
-    {"id":262,"name":"LightSensor","revision":4,"class":"simple"},
-    {"id":263,"name":"OccupancySensor","revision":4,"class":"simple"},
-    {"id":266,"name":"OnOffPlugInUnit","revision":5,"class":"simple"},
-    {"id":267,"name":"DimmablePlugInUnit","revision":6,"class":"simple"},
-    {"id":268,"name":"ColorTemperatureLight","revision":5,"class":"simple"},
-    {"id":269,"name":"ExtendedColorLight","revision":5,"class":"simple"},
-    {"id":271,"name":"MountedOnOffControl","revision":3,"class":"simple"},
-    {"id":272,"name":"MountedDimmableLoadControl","revision":3,"class":"simple"},
-    {"id":304,"name":"JointFabricAdministrator","revision":1,"class":"utility"},
-    {"id":320,"name":"Intercom","revision":2,"class":"simple"},
-    {"id":321,"name":"AudioDoorbell","revision":2,"class":"simple"},
-    {"id":322,"name":"Camera","revision":1,"class":"simple"},
-    {"id":323,"name":"VideoDoorbell","revision":1,"class":"simple"},
-    {"id":324,"name":"FloodlightCamera","revision":1,"class":"simple"},
-    {"id":325,"name":"SnapshotCamera","revision":1,"class":"simple"},
-    {"id":326,"name":"Chime","revision":2,"class":"simple"},
-    {"id":327,"name":"CameraController","revision":1,"class":"simple"},
-    {"id":328,"name":"Doorbell","revision":2,"class":"simple"},
-    {"id":514,"name":"WindowCovering","revision":7,"class":"simple"},
-    {"id":515,"name":"WindowCoveringController","revision":5,"class":"simple"},
-    {"id":560,"name":"Closure","revision":1,"class":"simple"},
-    {"id":561,"name":"ClosurePanel","revision":1,"class":"simple"},
-    {"id":574,"name":"ClosureController","revision":2,"class":"simple"},
-    {"id":769,"name":"Thermostat","revision":7,"class":"simple"},
-    {"id":770,"name":"TemperatureSensor","revision":3,"class":"simple"},
-    {"id":771,"name":"Pump","revision":4,"class":"simple"},
-    {"id":772,"name":"PumpController","revision":5,"class":"simple"},
-    {"id":773,"name":"PressureSensor","revision":3,"class":"simple"},
-    {"id":774,"name":"FlowSensor","revision":3,"class":"simple"},
-    {"id":775,"name":"HumiditySensor","revision":3,"class":"simple"},
-    {"id":777,"name":"HeatPump","revision":1,"class":"simple"},
-    {"id":778,"name":"ThermostatController","revision":2,"class":"simple"},
-    {"id":1292,"name":"EnergyEvse","revision":2,"class":"simple"},
-    {"id":1293,"name":"DeviceEnergyManagement","revision":3,"class":"utility"},
-    {"id":1295,"name":"WaterHeater","revision":1,"class":"simple"},
-    {"id":1296,"name":"ElectricalSensor","revision":1,"class":"utility"},
-    {"id":1297,"name":"ElectricalUtilityMeter","revision":1,"class":"simple"},
-    {"id":1298,"name":"MeterReferencePoint","revision":1,"class":"simple"},
-    {"id":1299,"name":"ElectricalEnergyTariff","revision":1,"class":"simple"},
-    {"id":1300,"name":"ElectricalMeter","revision":1,"class":"simple"},
-    {"id":2112,"name":"ControlBridge","revision":4,"class":"simple"},
-    {"id":2128,"name":"OnOffSensor","revision":4,"class":"simple"}
+    {"id":10,"name":"DoorLock","revision":4},
+    {"id":11,"name":"DoorLockController","revision":4},
+    {"id":14,"name":"Aggregator","revision":2},
+    {"id":15,"name":"GenericSwitch","revision":3},
+    {"id":17,"name":"PowerSource","revision":1},
+    {"id":18,"name":"OtaRequestor","revision":1},
+    {"id":19,"name":"BridgedNode","revision":3},
+    {"id":20,"name":"OtaProvider","revision":1},
+    {"id":21,"name":"ContactSensor","revision":2},
+    {"id":22,"name":"RootNode","revision":5},
+    {"id":23,"name":"SolarPower","revision":1},
+    {"id":24,"name":"BatteryStorage","revision":2},
+    {"id":25,"name":"SecondaryNetworkInterface","revision":1},
+    {"id":34,"name":"Speaker","revision":1},
+    {"id":35,"name":"CastingVideoPlayer","revision":2},
+    {"id":36,"name":"ContentApp","revision":2},
+    {"id":39,"name":"ModeSelect","revision":1},
+    {"id":40,"name":"BasicVideoPlayer","revision":2},
+    {"id":41,"name":"CastingVideoClient","revision":2},
+    {"id":42,"name":"VideoRemoteControl","revision":2},
+    {"id":43,"name":"Fan","revision":5},
+    {"id":44,"name":"AirQualitySensor","revision":1},
+    {"id":45,"name":"AirPurifier","revision":3},
+    {"id":64,"name":"IrrigationSystem","revision":1},
+    {"id":65,"name":"WaterFreezeDetector","revision":2},
+    {"id":66,"name":"WaterValve","revision":1},
+    {"id":67,"name":"WaterLeakDetector","revision":2},
+    {"id":68,"name":"RainSensor","revision":2},
+    {"id":69,"name":"SoilSensor","revision":1},
+    {"id":112,"name":"Refrigerator","revision":3},
+    {"id":113,"name":"TemperatureControlledCabinet","revision":6},
+    {"id":114,"name":"RoomAirConditioner","revision":4},
+    {"id":115,"name":"LaundryWasher","revision":2},
+    {"id":116,"name":"RoboticVacuumCleaner","revision":4},
+    {"id":117,"name":"Dishwasher","revision":2},
+    {"id":118,"name":"SmokeCoAlarm","revision":2},
+    {"id":119,"name":"CookSurface","revision":2},
+    {"id":120,"name":"Cooktop","revision":1},
+    {"id":121,"name":"MicrowaveOven","revision":2},
+    {"id":122,"name":"ExtractorHood","revision":1},
+    {"id":123,"name":"Oven","revision":2},
+    {"id":124,"name":"LaundryDryer","revision":2},
+    {"id":144,"name":"NetworkInfrastructureManager","revision":2},
+    {"id":145,"name":"ThreadBorderRouter","revision":2},
+    {"id":256,"name":"OnOffLight","revision":4},
+    {"id":257,"name":"DimmableLight","revision":4},
+    {"id":259,"name":"OnOffLightSwitch","revision":4},
+    {"id":260,"name":"DimmerSwitch","revision":4},
+    {"id":261,"name":"ColorDimmerSwitch","revision":4},
+    {"id":262,"name":"LightSensor","revision":4},
+    {"id":263,"name":"OccupancySensor","revision":4},
+    {"id":266,"name":"OnOffPlugInUnit","revision":5},
+    {"id":267,"name":"DimmablePlugInUnit","revision":6},
+    {"id":268,"name":"ColorTemperatureLight","revision":5},
+    {"id":269,"name":"ExtendedColorLight","revision":5},
+    {"id":271,"name":"MountedOnOffControl","revision":3},
+    {"id":272,"name":"MountedDimmableLoadControl","revision":3},
+    {"id":304,"name":"JointFabricAdministrator","revision":1},
+    {"id":320,"name":"Intercom","revision":2},
+    {"id":321,"name":"AudioDoorbell","revision":2},
+    {"id":322,"name":"Camera","revision":1},
+    {"id":323,"name":"VideoDoorbell","revision":1},
+    {"id":324,"name":"FloodlightCamera","revision":1},
+    {"id":325,"name":"SnapshotCamera","revision":1},
+    {"id":326,"name":"Chime","revision":2},
+    {"id":327,"name":"CameraController","revision":1},
+    {"id":328,"name":"Doorbell","revision":2},
+    {"id":514,"name":"WindowCovering","revision":7},
+    {"id":515,"name":"WindowCoveringController","revision":5},
+    {"id":560,"name":"Closure","revision":1},
+    {"id":561,"name":"ClosurePanel","revision":1},
+    {"id":574,"name":"ClosureController","revision":2},
+    {"id":769,"name":"Thermostat","revision":7},
+    {"id":770,"name":"TemperatureSensor","revision":3},
+    {"id":771,"name":"Pump","revision":4},
+    {"id":772,"name":"PumpController","revision":5},
+    {"id":773,"name":"PressureSensor","revision":3},
+    {"id":774,"name":"FlowSensor","revision":3},
+    {"id":775,"name":"HumiditySensor","revision":3},
+    {"id":777,"name":"HeatPump","revision":1},
+    {"id":778,"name":"ThermostatController","revision":2},
+    {"id":1292,"name":"EnergyEvse","revision":2},
+    {"id":1293,"name":"DeviceEnergyManagement","revision":3},
+    {"id":1295,"name":"WaterHeater","revision":1},
+    {"id":1296,"name":"ElectricalSensor","revision":1},
+    {"id":1297,"name":"ElectricalUtilityMeter","revision":1},
+    {"id":1298,"name":"MeterReferencePoint","revision":1},
+    {"id":1299,"name":"ElectricalEnergyTariff","revision":1},
+    {"id":1300,"name":"ElectricalMeter","revision":1},
+    {"id":2112,"name":"ControlBridge","revision":4},
+    {"id":2128,"name":"OnOffSensor","revision":4}
   ]
 }

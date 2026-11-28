@@ -20,7 +20,6 @@ public sealed record DataModelDefinition(
 /// <param name="Id">The cluster ID, or null for a class of shared types.</param>
 /// <param name="Revision">The cluster revision.</param>
 /// <param name="BaseName">The class whose types this class inherits, or null.</param>
-/// <param name="Conformance">The conformance of the cluster ID, such as provisional.</param>
 /// <param name="Features">The features by bit.</param>
 /// <param name="Attributes">The attributes by ID.</param>
 /// <param name="Commands">The commands by ID.</param>
@@ -32,7 +31,6 @@ public sealed record ClusterDefinition(
     uint? Id,
     int Revision,
     string? BaseName,
-    Conformance Conformance,
     IReadOnlyList<FeatureDefinition> Features,
     IReadOnlyList<AttributeDefinition> Attributes,
     IReadOnlyList<CommandDefinition> Commands,
@@ -40,7 +38,7 @@ public sealed record ClusterDefinition(
     IReadOnlyList<DataTypeDefinition> DataTypes);
 
 /// <summary>A feature of a cluster, a bit of its FeatureMap attribute.</summary>
-public sealed record FeatureDefinition(int Bit, string Code, string Name, string SpecificationName, string? Summary, Conformance Conformance);
+public sealed record FeatureDefinition(int Bit, string Code, string Name, string SpecificationName, Conformance Conformance);
 
 /// <summary>An attribute.</summary>
 public sealed record AttributeDefinition(
@@ -60,7 +58,6 @@ public sealed record AttributeDefinition(
 /// <param name="IsRequest">Whether a client sends the command to a node.</param>
 /// <param name="ResponseName">The C# name of the response command, or null when the node answers with a status only.</param>
 /// <param name="IsTimed">Whether the command requires a timed invoke.</param>
-/// <param name="IsFabricScoped">Whether the command is fabric scoped.</param>
 /// <param name="Fields">The fields.</param>
 /// <param name="Payload">The payload record, or null for a command without fields.</param>
 /// <param name="Conformance">The conformance.</param>
@@ -72,7 +69,6 @@ public sealed record CommandDefinition(
     bool IsRequest,
     string? ResponseName,
     bool IsTimed,
-    bool IsFabricScoped,
     IReadOnlyList<FieldDefinition> Fields,
     TypeReference? Payload,
     Conformance Conformance);
@@ -125,14 +121,14 @@ public sealed record EnumDefinition(string Name, string SpecificationName, IRead
     : DataTypeDefinition(Name, SpecificationName);
 
 /// <summary>An enum item.</summary>
-public sealed record EnumItemDefinition(ulong Value, string Name, string SpecificationName, string? Summary, Conformance Conformance);
+public sealed record EnumItemDefinition(ulong Value, string Name, string SpecificationName);
 
 /// <summary>A bitmap, generated as a <c>[Flags]</c> enum of <see cref="Underlying"/>.</summary>
 public sealed record BitmapDefinition(string Name, string SpecificationName, PrimitiveType Underlying, IReadOnlyList<BitfieldDefinition> Bitfields)
     : DataTypeDefinition(Name, SpecificationName);
 
 /// <summary>A bit, or a range of bits from <see cref="FromBit"/> to <see cref="ToBit"/>, of a bitmap.</summary>
-public sealed record BitfieldDefinition(int FromBit, int ToBit, string Name, string SpecificationName, string? Summary, Conformance Conformance);
+public sealed record BitfieldDefinition(int FromBit, int ToBit, string Name, string SpecificationName);
 
 /// <summary>What a <see cref="StructDefinition"/> is generated for, which decides its Read and Write methods.</summary>
 public enum StructKind
@@ -151,8 +147,8 @@ public enum StructKind
 }
 
 /// <summary>A struct, or the payload record of a command or event.</summary>
-public sealed record StructDefinition(string Name, string SpecificationName, StructKind Kind, bool IsFabricScoped, IReadOnlyList<FieldDefinition> Fields)
+public sealed record StructDefinition(string Name, string SpecificationName, StructKind Kind, IReadOnlyList<FieldDefinition> Fields)
     : DataTypeDefinition(Name, SpecificationName);
 
 /// <summary>A device type.</summary>
-public sealed record DeviceTypeDefinition(uint Id, string Name, string SpecificationName, int Revision, string? DeviceClass);
+public sealed record DeviceTypeDefinition(uint Id, string Name, string SpecificationName, int Revision);

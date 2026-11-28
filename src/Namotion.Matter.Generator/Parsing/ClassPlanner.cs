@@ -16,7 +16,7 @@ internal sealed class ClassPlanner
     {
         _names = names;
         _clustersByName = clusters.ToDictionary(cluster => cluster.Name, StringComparer.Ordinal);
-        Globals = new ClassPlan("Globals", "Globals", null, 0, Conformance.None, RawCluster.Empty("Globals", 0) with { DataTypes = globals }, null);
+        Globals = new ClassPlan("Globals", "Globals", null, 0, RawCluster.Empty("Globals", 0) with { DataTypes = globals }, null);
         foreach (var cluster in clusters)
         {
             GetTypePlan(cluster);
@@ -43,7 +43,7 @@ internal sealed class ClassPlanner
         }
 
         var basePlan = cluster.BaseName is null ? null : GetTypePlan(FindBase(cluster));
-        var plan = new ClassPlan(_names.GetIdentifier(cluster.Name), cluster.Name, cluster.Id, cluster.Revision, Conformance.None, cluster, basePlan);
+        var plan = new ClassPlan(_names.GetIdentifier(cluster.Name), cluster.Name, cluster.Id, cluster.Revision, cluster, basePlan);
         Plans.Add(plan);
         _typePlans[cluster] = plan;
         return plan;
