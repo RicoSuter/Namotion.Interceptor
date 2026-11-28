@@ -19,6 +19,7 @@
     <Project Path="Namotion.Interceptor.ConnectorTester/Namotion.Interceptor.ConnectorTester.csproj" />
     <Project Path="Namotion.Interceptor.Modbus/Namotion.Interceptor.Modbus.csproj" />
     <Project Path="Namotion.Matter/Namotion.Matter.csproj" />
+    <Project Path="Namotion.Matter.Generator/Namotion.Matter.Generator.csproj" />
     <Project Path="Namotion.Interceptor.Mqtt.SampleClient/Namotion.Interceptor.Mqtt.SampleClient.csproj" />
     <Project Path="Namotion.Interceptor.Mqtt.SampleServer/Namotion.Interceptor.Mqtt.SampleServer.csproj" />
     <Project Path="Namotion.Interceptor.Mqtt/Namotion.Interceptor.Mqtt.csproj" />
