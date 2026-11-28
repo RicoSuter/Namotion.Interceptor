@@ -20,7 +20,7 @@ public interface IZWaveCommand
     /// parameter whose condition holds, so every command that <c>TryDecode</c> returns can be encoded in the latest version.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="version"/> is below the version that introduced the command, or a value does not fit its field.</exception>
-    /// <exception cref="InvalidOperationException">A parameter is set while an earlier optional or conditional parameter is not, only some fields of an optional byte of fields are set, or a conditional parameter is set although its condition excludes it.</exception>
+    /// <exception cref="InvalidOperationException">A parameter is set while an earlier optional or conditional parameter is not, only some fields of an optional byte of fields are set, a conditional parameter is set although its condition excludes it, or parameters that share a size field have different lengths.</exception>
     void EncodePayload(IBufferWriter<byte> buffer, byte version);
 }
 
@@ -44,5 +44,9 @@ public interface IZWaveCommand<TSelf> : IZWaveCommand
     /// Decodes a payload. A payload shorter than the layout of the newest version is accepted: the parameters it lacks
     /// are null. Returns false when a parameter of the command's first version is missing or a size does not fit.
     /// </summary>
+    /// <remarks>
+    /// An optional parameter whose size field promises more bytes than the payload has is null, like a missing one. Encoding
+    /// such a command writes 0 to the size field, so decoding those bytes gives an empty parameter instead of null.
+    /// </remarks>
     static abstract bool TryDecode(ReadOnlySpan<byte> payload, [NotNullWhen(true)] out TSelf? command);
 }

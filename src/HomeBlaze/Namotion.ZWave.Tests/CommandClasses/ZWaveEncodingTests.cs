@@ -81,5 +81,6 @@ public class ZWaveEncodingTests
         Assert.Equal((ZWaveCommandClassId)0x20, command.CommandClass);
         Assert.Equal(UnknownCommandReason.Malformed, command.Reason);
         Assert.True(command.Payload.IsEmpty);
+        Assert.Equal(new byte[] { 0x20, 0x00 }, command.Encode(1));
     }
 }

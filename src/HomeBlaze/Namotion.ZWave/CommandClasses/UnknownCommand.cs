@@ -12,7 +12,8 @@ namespace Namotion.ZWave.CommandClasses;
 public sealed record UnknownCommand(ZWaveCommandClassId CommandClass, byte Command, ReadOnlyMemory<byte> Payload, UnknownCommandReason Reason) : IZWaveCommand
 {
     /// <summary>
-    /// Writes the payload unchanged, whatever the version.
+    /// Writes the payload unchanged, whatever the version, so the command encodes back to the frame it was decoded from,
+    /// except a frame shorter than two bytes, which encodes as its command class (0 for an empty frame) and the command 0.
     /// </summary>
     public void EncodePayload(IBufferWriter<byte> buffer, byte version) => ZWaveEncoding.WriteBytes(buffer, Payload.Span);
 

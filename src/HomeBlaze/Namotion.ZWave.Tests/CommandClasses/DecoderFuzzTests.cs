@@ -200,6 +200,8 @@ public class DecoderFuzzTests
             return $"decoded as {command.GetType().Name} ({command.CommandClass}, 0x{command.Command:X2})";
         }
 
+        // The encoded bytes, not the frame, must survive another round trip: a truncated sized parameter decodes as null
+        // and encodes with size 0, so the frame itself may encode differently (IZWaveCommand<TSelf>.TryDecode).
         var version = ZWaveCommandClasses.GetLatestVersion(command.CommandClass);
         try
         {

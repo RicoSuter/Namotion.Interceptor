@@ -186,6 +186,24 @@ public class GeneratedCommandTests
     }
 
     [Fact]
+    public void WhenASizedParameterIsTruncated_ThenItIsNullAndEncodesWithSizeZero()
+    {
+        // Arrange
+        byte[] frame = [0x40, 0x01, 0x41];
+
+        // Act
+        var decoded = Assert.IsType<ThermostatModeSet>(ZWaveCommandDecoder.Decode(frame));
+        var encoded = decoded.Encode(3);
+        var decodedAgain = Assert.IsType<ThermostatModeSet>(ZWaveCommandDecoder.Decode(encoded));
+
+        // Assert
+        Assert.Null(decoded.ManufacturerData);
+        Assert.Equal(new byte[] { 0x40, 0x01, 0x01 }, encoded);
+        Assert.True(decodedAgain.ManufacturerData!.Value.IsEmpty);
+        Assert.Equal(encoded, decodedAgain.Encode(3));
+    }
+
+    [Fact]
     public void WhenTheSequenceFlagIsSet_ThenTheSequenceNumberIsRead()
     {
         // Act
