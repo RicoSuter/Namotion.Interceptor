@@ -1,0 +1,254 @@
+using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
+using System.Numerics;
+using System.Xml.Linq;
+
+namespace Namotion.ZWave.Generator.Model;
+
+/// <summary>
+/// Builds the parameters of one &lt;cmd&gt; element, or the reason why the generator cannot model them.
+/// </summary>
+internal static class LayoutBuilder
+{
+    private const int RestOfPayload = 255;
+
+    // Inside a group, an offset of 128 or more references a parameter of the enclosing command.
+    private const int OuterReferenceOffset = 128;
+
+    private static readonly Dictionary<string, int> IntegerWidths = new(StringComparer.Ordinal)
+    {
+        ["BYTE"] = 1, ["WORD"] = 2, ["BIT_24"] = 3, ["DWORD"] = 4
+    };
+
+    /// <summary>
+    /// Gets the width or kind of each top-level parameter, to compare the layouts of two versions.
+    /// </summary>
+    public static IReadOnlyList<string> GetShape(XElement command) => ParameterElements(command).Select(GetParameterShape).ToList();
+
+    public static bool TryBuild(XElement command, out IReadOnlyList<ParameterModel> parameters, [NotNullWhen(false)] out string? reason)
+    {
+        parameters = [];
+        if (command.Attribute("cmd_mask") is not null)
+        {
+            reason = "The command byte carries data (cmd_mask).";
+            return false;
+        }
+
+        if (command.Descendants("paramdescloc").Any())
+        {
+            reason = "Parameter descriptions are located in other parameters (paramdescloc).";
+            return false;
+        }
+
+        return TryBuildParameters(command, isGroup: false, out parameters, out reason);
+    }
+
+    private static IEnumerable<XElement> ParameterElements(XElement parent)
+        => parent.Elements().Where(element => element.Name == "param" || element.Name == "variant_group");
+
+    private static string GetParameterShape(XElement element)
+    {
+        if (element.Name == "variant_group")
+        {
+            return "GROUP";
+        }
+
+        var type = XmlValues.Text(element, "type");
+        if (IntegerWidths.TryGetValue(type, out var width))
+        {
+            return width.ToString(CultureInfo.InvariantCulture);
+        }
+
+        return type switch
+        {
+            "CONST" or "STRUCT_BYTE" => "1",
+            "ARRAY" => "ARRAY:" + (element.Element("arrayattrib")?.Attribute("len")?.Value ?? "?"),
+            _ => type
+        };
+    }
+
+    private static bool TryBuildParameters(XElement parent, bool isGroup, out IReadOnlyList<ParameterModel> parameters, [NotNullWhen(false)] out string? reason)
+    {
+        var result = new List<ParameterModel>();
+        parameters = result;
+        foreach (var element in ParameterElements(parent))
+        {
+            if (!TryBuildParameter(element, isGroup, out var parameter, out reason))
+            {
+                return false;
+            }
+
+            result.Add(parameter);
+        }
+
+        reason = null;
+        return true;
+    }
+
+    private static bool TryBuildParameter(XElement element, bool isGroup, [NotNullWhen(true)] out ParameterModel? parameter, [NotNullWhen(false)] out string? reason)
+    {
+        var key = XmlValues.Number(element, "key");
+        var name = XmlValues.Text(element, "name");
+        if (element.Name == "variant_group")
+        {
+            return TryBuildGroup(element, key, name, isGroup, out parameter, out reason);
+        }
+
+        if (!TryBuildTypedParameter(element, key, name, out parameter, out reason))
+        {
+            return false;
+        }
+
+        if (XmlValues.OptionalNumber(element, "optionaloffs") is { } conditionKey)
+        {
+            parameter = parameter with { Condition = new PresenceCondition(conditionKey, XmlValues.Byte(element, "optionalmask")) };
+        }
+
+        return true;
+    }
+
+    private static bool TryBuildTypedParameter(XElement element, int key, string name, [NotNullWhen(true)] out ParameterModel? parameter, [NotNullWhen(false)] out string? reason)
+    {
+        parameter = null;
+        reason = null;
+        var type = XmlValues.Text(element, "type");
+        if (IntegerWidths.TryGetValue(type, out var width))
+        {
+            var isCommandClassReference = width == 1 && XmlValues.OptionalText(element, "encaptype") == "CMD_CLASS_REF";
+            parameter = new IntegerParameter(key, name, width, [], isCommandClassReference);
+            return true;
+        }
+
+        switch (type)
+        {
+            case "CONST":
+                var values = element.Elements("const").Select(value => new NamedValue(XmlValues.Text(value, "flagname"), XmlValues.Byte(value, "flagmask"))).ToList();
+                parameter = new IntegerParameter(key, name, 1, values, IsCommandClassReference: false);
+                return true;
+            case "STRUCT_BYTE":
+                parameter = new StructByteParameter(key, name, BuildFields(element));
+                return true;
+            case "VARIANT":
+                return TryBuildBytes(key, name, TryGetVariantSize(element, name), out parameter, out reason);
+            case "ARRAY":
+                return TryBuildBytes(key, name, GetArraySize(element, name), out parameter, out reason);
+            case "BITMASK":
+                return TryBuildBytes(key, name, TryGetBitMaskSize(element, name), out parameter, out reason);
+            case "MARKER" or "MULTI_ARRAY":
+                reason = $"Parameter '{name}' has the unsupported type {type}.";
+                return false;
+            default:
+                throw new InvalidDataException($"Parameter '{name}' has the unknown type {type}.");
+        }
+    }
+
+    private static bool TryBuildBytes(int key, string name, (SizeSource? Size, string? Reason) size, [NotNullWhen(true)] out ParameterModel? parameter, [NotNullWhen(false)] out string? reason)
+    {
+        parameter = size.Size is { } source ? new BytesParameter(key, name, source) : null;
+        reason = size.Reason;
+        return parameter is not null;
+    }
+
+    private static List<FieldModel> BuildFields(XElement element) => element.Elements().Select(BuildField).ToList();
+
+    private static FieldModel BuildField(XElement field)
+    {
+        var isFlag = field.Name == "bitflag";
+        var mask = XmlValues.Byte(field, isFlag ? "flagmask" : "fieldmask");
+        var name = XmlValues.Text(field, isFlag ? "flagname" : "fieldname");
+        if (mask == 0 || (isFlag && BitOperations.PopCount(mask) != 1))
+        {
+            throw new InvalidDataException($"Field '{name}' has the invalid mask 0x{mask:X2}.");
+        }
+
+        var shift = GetShift(field, name, mask);
+        return field.Name.LocalName switch
+        {
+            "bitflag" => new FieldModel(name, FieldKind.Flag, mask, shift, []),
+            "bitfield" => new FieldModel(name, FieldKind.Bits, mask, shift, []),
+            "fieldenum" => new FieldModel(name, FieldKind.Enum, mask, shift, field.Elements("fieldenum").Select(value => XmlValues.Text(value, "value")).ToList()),
+            var other => throw new InvalidDataException($"Field '{name}' is an unknown <{other}>.")
+        };
+    }
+
+    private static int GetShift(XElement field, string name, byte mask)
+    {
+        var shift = BitOperations.TrailingZeroCount(mask);
+        if (XmlValues.OptionalNumber(field, "shifter") is { } shifter && shifter != shift)
+        {
+            throw new InvalidDataException($"Field '{name}' has the shifter {shifter}, but its mask 0x{mask:X2} starts at bit {shift}.");
+        }
+
+        return shift;
+    }
+
+    private static (SizeSource?, string?) TryGetVariantSize(XElement element, string name)
+    {
+        var variant = element.Element("variant") ?? throw new InvalidDataException($"VARIANT parameter '{name}' has no <variant>.");
+        return CreateSize(
+            XmlValues.Number(variant, "paramoffs"), XmlValues.Number(variant, "sizemask"), XmlValues.OptionalNumber(variant, "sizeoffs") ?? 0,
+            XmlValues.OptionalNumber(variant, "sizechange") ?? 0, name);
+    }
+
+    private static (SizeSource?, string?) GetArraySize(XElement element, string name)
+        => element.Element("arrayattrib") is { } attribute ? (new FixedSize(XmlValues.Number(attribute, "len")), null) : (null, $"ARRAY parameter '{name}' has no length.");
+
+    private static (SizeSource?, string?) TryGetBitMaskSize(XElement element, string name)
+    {
+        var bitMask = element.Element("bitmask") ?? throw new InvalidDataException($"BITMASK parameter '{name}' has no <bitmask>.");
+        if (XmlValues.OptionalNumber(bitMask, "len") is { } length)
+        {
+            return (new FixedSize(length), null);
+        }
+
+        return CreateSize(XmlValues.Number(bitMask, "paramoffs"), XmlValues.Number(bitMask, "lenmask"), XmlValues.OptionalNumber(bitMask, "lenoffs") ?? 0, 0, name);
+    }
+
+    private static (SizeSource?, string?) CreateSize(int offset, int mask, int shift, int change, string name)
+    {
+        if (offset == RestOfPayload)
+        {
+            return (new RestSize(change), null);
+        }
+
+        if (offset >= OuterReferenceOffset)
+        {
+            return (null, $"The size of '{name}' references a parameter outside its group.");
+        }
+
+        return mask is > 0 and <= byte.MaxValue
+            ? (new ReferencedSize(offset, (byte)mask, shift, change), null)
+            : (null, $"The size of '{name}' has no mask.");
+    }
+
+    private static bool TryBuildGroup(XElement element, int key, string name, bool isGroup, [NotNullWhen(true)] out ParameterModel? parameter, [NotNullWhen(false)] out string? reason)
+    {
+        parameter = null;
+        if (isGroup)
+        {
+            reason = $"Group '{name}' is nested in another group.";
+            return false;
+        }
+
+        if (element.Attribute("optionalmask") is not null || element.Attribute("moretofollowmask") is not null)
+        {
+            reason = $"Group '{name}' is optional or chained (optionalmask, moretofollowmask).";
+            return false;
+        }
+
+        var (count, countReason) = CreateSize(XmlValues.Number(element, "paramOffs"), XmlValues.Number(element, "sizemask"), XmlValues.OptionalNumber(element, "sizeoffs") ?? 0, 0, name);
+        if (count is null)
+        {
+            reason = countReason!;
+            return false;
+        }
+
+        if (!TryBuildParameters(element, isGroup: true, out var inner, out reason))
+        {
+            return false;
+        }
+
+        parameter = new GroupParameter(key, name, count, inner);
+        return true;
+    }
+}

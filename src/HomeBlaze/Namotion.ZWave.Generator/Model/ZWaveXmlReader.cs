@@ -1,0 +1,92 @@
+using System.Xml.Linq;
+
+namespace Namotion.ZWave.Generator.Model;
+
+/// <summary>
+/// Reads zwave.xml into one model per command class with the commands of its latest version.
+/// </summary>
+internal static class ZWaveXmlReader
+{
+    /// <exception cref="InvalidDataException">The XML has data the generator does not understand, or an override matches nothing.</exception>
+    public static IReadOnlyList<CommandClassModel> Read(XDocument document, ZWaveGeneratorOverrides overrides)
+    {
+        var root = document.Root ?? throw new InvalidDataException("zwave.xml has no root element.");
+        var usage = new OverrideUsage(overrides);
+        var commandClasses = new List<CommandClassModel>();
+        foreach (var versions in root.Elements("cmd_class")
+                     .GroupBy(element => XmlValues.Byte(element, "key"))
+                     .Select(group => group.OrderBy(element => XmlValues.Byte(element, "version")).ToArray()))
+        {
+            if (!usage.IsExcluded(XmlValues.Text(versions[^1], "name")))
+            {
+                commandClasses.Add(ReadCommandClass(versions, usage));
+            }
+        }
+
+        usage.ThrowIfUnused();
+        return commandClasses.OrderBy(commandClass => commandClass.Id).ToList();
+    }
+
+    private static CommandClassModel ReadCommandClass(XElement[] versions, OverrideUsage usage)
+    {
+        var latest = versions[^1];
+        var name = XmlValues.Text(latest, "name");
+        var latestKeys = latest.Elements("cmd").Select(command => XmlValues.Byte(command, "key")).ToHashSet();
+        foreach (var older in versions[..^1])
+        {
+            var removed = older.Elements("cmd").FirstOrDefault(command => !latestKeys.Contains(XmlValues.Byte(command, "key")));
+            if (removed is not null)
+            {
+                throw new InvalidDataException($"{name} version {XmlValues.Byte(older, "version")} has {XmlValues.Text(removed, "name")}, which the latest version lacks.");
+            }
+        }
+
+        var commands = latest.Elements("cmd")
+            .Select(command => ReadCommand(name, versions, command, usage))
+            .OrderBy(command => command.Id)
+            .ToList();
+        return new CommandClassModel(XmlValues.Byte(latest, "key"), name, XmlValues.OptionalText(latest, "help") ?? name, XmlValues.Byte(latest, "version"), commands);
+    }
+
+    private static CommandModel ReadCommand(string commandClassName, XElement[] versions, XElement command, OverrideUsage usage)
+    {
+        var id = XmlValues.Byte(command, "key");
+        var name = XmlValues.Text(command, "name");
+        var help = XmlValues.OptionalText(command, "help") ?? name;
+        var history = versions
+            .Select(version => (Version: XmlValues.Byte(version, "version"), Command: version.Elements("cmd").FirstOrDefault(candidate => XmlValues.Byte(candidate, "key") == id)))
+            .Where(entry => entry.Command is not null)
+            .Select(entry => (entry.Version, Command: entry.Command!))
+            .ToArray();
+        var minimumVersion = history[0].Version;
+        CommandModel Opaque(string reason) => new(id, name, help, minimumVersion, [], reason);
+
+        if (usage.FindOpaqueReason(commandClassName, name) is { } overrideReason)
+        {
+            return Opaque(overrideReason);
+        }
+
+        if (!LayoutBuilder.TryBuild(command, out var parameters, out var reason))
+        {
+            return Opaque(reason);
+        }
+
+        var latestShape = LayoutBuilder.GetShape(command);
+        var shapes = history.Select(entry => (entry.Version, Shape: LayoutBuilder.GetShape(entry.Command))).ToArray();
+        foreach (var (version, shape) in shapes[..^1])
+        {
+            if (shape.Count > latestShape.Count || !shape.SequenceEqual(latestShape.Take(shape.Count)))
+            {
+                return Opaque($"The layout of version {version} is not a prefix of the layout of version {history[^1].Version}.");
+            }
+        }
+
+        parameters = parameters
+            .Select((parameter, index) => parameter with { MinimumVersion = shapes.First(entry => entry.Shape.Count > index).Version })
+            .ToList();
+        parameters = usage.ApplyConditions(commandClassName, name, parameters);
+        return LayoutValidator.TryValidate(parameters, minimumVersion, out var validationReason)
+            ? new CommandModel(id, name, help, minimumVersion, parameters, null)
+            : Opaque(validationReason);
+    }
+}

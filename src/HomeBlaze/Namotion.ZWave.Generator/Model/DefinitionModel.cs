@@ -1,0 +1,64 @@
+namespace Namotion.ZWave.Generator.Model;
+
+/// <summary>
+/// A command class in its latest version, with every command merged across its versions.
+/// </summary>
+internal sealed record CommandClassModel(byte Id, string XmlName, string Help, byte LatestVersion, IReadOnlyList<CommandModel> Commands);
+
+/// <summary>
+/// A command with the layout of the latest version, or with an <see cref="OpaqueReason"/> and no parameters when the layout cannot be modeled.
+/// </summary>
+internal sealed record CommandModel(byte Id, string XmlName, string Help, byte MinimumVersion, IReadOnlyList<ParameterModel> Parameters, string? OpaqueReason)
+{
+    public bool IsOpaque => OpaqueReason is not null;
+}
+
+/// <summary>
+/// A parameter. <see cref="Key"/> identifies it within its command or group; sizes and conditions reference parameters by key.
+/// </summary>
+internal abstract record ParameterModel(int Key, string XmlName)
+{
+    /// <summary>Gets the first command class version whose command has this parameter.</summary>
+    public byte MinimumVersion { get; init; } = 1;
+
+    /// <summary>Gets the condition under which the parameter is present, or null when its version alone decides.</summary>
+    public PresenceCondition? Condition { get; init; }
+}
+
+/// <summary>An unsigned big-endian integer of <see cref="Width"/> bytes, with named values for a CONST parameter.</summary>
+internal sealed record IntegerParameter(int Key, string XmlName, int Width, IReadOnlyList<NamedValue> Values, bool IsCommandClassReference) : ParameterModel(Key, XmlName);
+
+/// <summary>One byte split into fields.</summary>
+internal sealed record StructByteParameter(int Key, string XmlName, IReadOnlyList<FieldModel> Fields) : ParameterModel(Key, XmlName);
+
+/// <summary>Bytes whose length <see cref="Size"/> gives.</summary>
+internal sealed record BytesParameter(int Key, string XmlName, SizeSource Size) : ParameterModel(Key, XmlName);
+
+/// <summary>A group of parameters repeated <see cref="Count"/> times.</summary>
+internal sealed record GroupParameter(int Key, string XmlName, SizeSource Count, IReadOnlyList<ParameterModel> Parameters) : ParameterModel(Key, XmlName);
+
+internal enum FieldKind
+{
+    Bits,
+    Flag,
+    Enum
+}
+
+/// <summary>A field of a STRUCT_BYTE: value = (byte &amp; Mask) &gt;&gt; Shift.</summary>
+internal sealed record FieldModel(string XmlName, FieldKind Kind, byte Mask, int Shift, IReadOnlyList<string> EnumValues);
+
+internal sealed record NamedValue(string Name, byte Value);
+
+internal abstract record SizeSource;
+
+/// <summary>A fixed number of bytes.</summary>
+internal sealed record FixedSize(int Length) : SizeSource;
+
+/// <summary>The rest of the payload plus <see cref="Change"/> (zero or negative: the bytes of the parameters after it).</summary>
+internal sealed record RestSize(int Change) : SizeSource;
+
+/// <summary>((value of parameter <see cref="ParameterKey"/>) &amp; Mask) &gt;&gt; Shift, plus <see cref="Change"/>.</summary>
+internal sealed record ReferencedSize(int ParameterKey, byte Mask, int Shift, int Change) : SizeSource;
+
+/// <summary>Present when (value of parameter <see cref="ParameterKey"/>) &amp; Mask is not 0; for an integer wider than a byte, Mask is 0xFF and means the whole value.</summary>
+internal sealed record PresenceCondition(int ParameterKey, byte Mask);

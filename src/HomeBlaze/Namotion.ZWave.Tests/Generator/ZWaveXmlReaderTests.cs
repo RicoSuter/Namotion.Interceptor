@@ -1,0 +1,216 @@
+extern alias ZWaveGenerator;
+
+using System.Xml.Linq;
+using ZWaveGenerator::Namotion.ZWave.Generator;
+using ZWaveGenerator::Namotion.ZWave.Generator.Model;
+
+namespace Namotion.ZWave.Tests.Generator;
+
+public class ZWaveXmlReaderTests
+{
+    private const string SwitchBinary = """
+        <cmd_class key="0x25" version="1" name="COMMAND_CLASS_SWITCH_BINARY" help="Command Class Binary Switch">
+          <cmd key="0x01" name="SWITCH_BINARY_SET"><param key="0x00" name="Switch Value" type="BYTE" /></cmd>
+          <cmd key="0x03" name="SWITCH_BINARY_REPORT"><param key="0x00" name="Value" type="BYTE" /></cmd>
+        </cmd_class>
+        <cmd_class key="0x25" version="2" name="COMMAND_CLASS_SWITCH_BINARY" help="Command Class Binary Switch">
+          <cmd key="0x01" name="SWITCH_BINARY_SET">
+            <param key="0x00" name="Target Value" type="CONST"><const key="0x00" flagname="Off (0%)" flagmask="0x00" /><const key="0x01" flagname="On (100%)" flagmask="0xFF" /></param>
+            <param key="0x01" name="Duration" type="BYTE" />
+          </cmd>
+          <cmd key="0x03" name="SWITCH_BINARY_REPORT"><param key="0x00" name="Current Value" type="BYTE" /></cmd>
+          <cmd key="0x04" name="SWITCH_BINARY_EXTRA_GET" />
+        </cmd_class>
+        """;
+
+    [Fact]
+    public void WhenALaterVersionAppendsAParameter_ThenItGetsThatVersionAsItsMinimumVersion()
+    {
+        // Act
+        var commandClass = Read(SwitchBinary).Single();
+        var set = commandClass.Commands.Single(command => command.XmlName == "SWITCH_BINARY_SET");
+
+        // Assert
+        Assert.Equal(0x25, commandClass.Id);
+        Assert.Equal(2, commandClass.LatestVersion);
+        Assert.Equal(1, set.MinimumVersion);
+        Assert.False(set.IsOpaque);
+        Assert.Collection(set.Parameters,
+            parameter =>
+            {
+                var integer = Assert.IsType<IntegerParameter>(parameter);
+                Assert.Equal(1, integer.MinimumVersion);
+                Assert.Equal([new NamedValue("Off (0%)", 0x00), new NamedValue("On (100%)", 0xFF)], integer.Values);
+            },
+            parameter => Assert.Equal(2, parameter.MinimumVersion));
+    }
+
+    [Fact]
+    public void WhenACommandAppearsInALaterVersion_ThenItsMinimumVersionIsThatVersion()
+    {
+        // Act
+        var command = Read(SwitchBinary).Single().Commands.Single(command => command.XmlName == "SWITCH_BINARY_EXTRA_GET");
+
+        // Assert
+        Assert.Equal(2, command.MinimumVersion);
+        Assert.Empty(command.Parameters);
+    }
+
+    [Fact]
+    public void WhenAnOlderLayoutIsNoPrefixOfTheLatest_ThenTheCommandIsOpaque()
+    {
+        // Arrange
+        const string xml = """
+            <cmd_class key="0x8C" version="1" name="COMMAND_CLASS_GEOGRAPHIC_LOCATION"><cmd key="0x01" name="GEOGRAPHIC_LOCATION_SET"><param key="0x00" name="A" type="WORD" /></cmd></cmd_class>
+            <cmd_class key="0x8C" version="2" name="COMMAND_CLASS_GEOGRAPHIC_LOCATION"><cmd key="0x01" name="GEOGRAPHIC_LOCATION_SET"><param key="0x00" name="A" type="BYTE" /><param key="0x01" name="B" type="BYTE" /></cmd></cmd_class>
+            """;
+
+        // Act
+        var command = Read(xml).Single().Commands.Single();
+
+        // Assert
+        Assert.True(command.IsOpaque);
+        Assert.Equal("The layout of version 1 is not a prefix of the layout of version 2.", command.OpaqueReason);
+    }
+
+    [Fact]
+    public void WhenAStructByteHasFields_ThenTheyKeepTheirKindMaskShiftAndEnumValues()
+    {
+        // Arrange
+        const string xml = """
+            <cmd_class key="0x32" version="1" name="COMMAND_CLASS_METER"><cmd key="0x01" name="METER_GET">
+              <param key="0x00" name="Properties1" type="STRUCT_BYTE">
+                <bitfield key="0x00" fieldname="Reserved" fieldmask="0x07" />
+                <bitfield key="0x01" fieldname="Scale" fieldmask="0x38" shifter="3" />
+                <fieldenum key="0x02" fieldname="Rate Type" fieldmask="0xC0" shifter="6"><fieldenum value="Reserved" /><fieldenum value="Import" /></fieldenum>
+                <bitflag key="0x03" flagname="Flag" flagmask="0x80" />
+              </param>
+            </cmd></cmd_class>
+            """;
+
+        // Act
+        var parameter = Assert.IsType<StructByteParameter>(Read(xml).Single().Commands.Single().Parameters.Single());
+
+        // Assert
+        Assert.Collection(parameter.Fields,
+            field => Assert.Equal((FieldKind.Bits, (byte)0x07, 0), (field.Kind, field.Mask, field.Shift)),
+            field => Assert.Equal((FieldKind.Bits, (byte)0x38, 3), (field.Kind, field.Mask, field.Shift)),
+            field =>
+            {
+                Assert.Equal((FieldKind.Enum, (byte)0xC0, 6), (field.Kind, field.Mask, field.Shift));
+                Assert.Equal(["Reserved", "Import"], field.EnumValues);
+            },
+            field => Assert.Equal((FieldKind.Flag, (byte)0x80, 7), (field.Kind, field.Mask, field.Shift)));
+    }
+
+    [Fact]
+    public void WhenVariablesTakeTheirSizeFromAFieldOrTheRest_ThenTheSizesSayHow()
+    {
+        // Arrange
+        const string xml = """
+            <cmd_class key="0x56" version="1" name="COMMAND_CLASS_CRC_16_ENCAP"><cmd key="0x01" name="CRC_16_ENCAP">
+              <param key="0x00" name="Properties" type="STRUCT_BYTE"><bitfield key="0x00" fieldname="Size" fieldmask="0x07" /></param>
+              <param key="0x01" name="Value" type="VARIANT"><variant paramoffs="0" sizemask="0x07" /></param>
+              <param key="0x02" name="Data" type="VARIANT"><variant paramoffs="255" sizemask="0x00" sizechange="-2" /></param>
+              <param key="0x03" name="Checksum" type="WORD" />
+            </cmd></cmd_class>
+            """;
+
+        // Act
+        var parameters = Read(xml).Single().Commands.Single().Parameters;
+
+        // Assert
+        Assert.Equal(new ReferencedSize(0, 0x07, 0, 0), Assert.IsType<BytesParameter>(parameters[1]).Size);
+        Assert.Equal(new RestSize(-2), Assert.IsType<BytesParameter>(parameters[2]).Size);
+    }
+
+    [Fact]
+    public void WhenAGroupCountsFromAParameter_ThenItIsAGroupWithItsParameters()
+    {
+        // Arrange
+        const string xml = """
+            <cmd_class key="0x86" version="1" name="COMMAND_CLASS_VERSION"><cmd key="0x12" name="VERSION_REPORT">
+              <param key="0x00" name="Number of firmware targets" type="BYTE" />
+              <variant_group key="0x01" name="vg" paramOffs="0x00" sizemask="0xFF" sizeoffs="0x00">
+                <param key="0x00" name="Firmware Version" type="BYTE" />
+                <param key="0x01" name="Firmware Sub Version" type="BYTE" />
+              </variant_group>
+            </cmd></cmd_class>
+            """;
+
+        // Act
+        var group = Assert.IsType<GroupParameter>(Read(xml).Single().Commands.Single().Parameters[1]);
+
+        // Assert
+        Assert.Equal(new ReferencedSize(0, 0xFF, 0, 0), group.Count);
+        Assert.Equal(2, group.Parameters.Count);
+    }
+
+    [Theory]
+    [InlineData("""<param key="0x00" name="Marker" type="MARKER" />""", "Parameter 'Marker' has the unsupported type MARKER.")]
+    [InlineData("""<param key="0x00" name="A" type="BYTE" /><param key="0x01" name="B" type="BYTE" optionaloffs="0x00" optionalmask="0x01" /><param key="0x02" name="C" type="BYTE" />""", "Required parameter 'C' follows an optional parameter.")]
+    [InlineData("""<param key="0x00" name="Data" type="VARIANT"><variant paramoffs="255" sizemask="0x00" /></param><param key="0x01" name="After" type="BYTE" />""", "'Data' leaves 0 bytes for the parameters after it, which take 1.")]
+    [InlineData("""<param key="0x00" name="Value" type="VARIANT"><variant paramoffs="1" sizemask="0x07" /></param><param key="0x01" name="Size" type="BYTE" />""", "The size of 'Value' references parameter 1, which does not precede it.")]
+    public void WhenALayoutCannotBeModeled_ThenTheCommandIsOpaqueWithTheReason(string parameters, string reason)
+    {
+        // Arrange
+        var xml = $"""<cmd_class key="0x70" version="1" name="COMMAND_CLASS_TEST"><cmd key="0x01" name="TEST_SET">{parameters}</cmd></cmd_class>""";
+
+        // Act
+        var command = Read(xml).Single().Commands.Single();
+
+        // Assert
+        Assert.Equal(reason, command.OpaqueReason);
+    }
+
+    [Fact]
+    public void WhenAConditionalParameterOverrideMatches_ThenTheParameterGetsTheCondition()
+    {
+        // Arrange
+        const string xml = """
+            <cmd_class key="0x71" version="1" name="COMMAND_CLASS_NOTIFICATION"><cmd key="0x05" name="NOTIFICATION_REPORT">
+              <param key="0x00" name="Properties1" type="STRUCT_BYTE"><bitflag key="0x00" flagname="Sequence" flagmask="0x80" /></param>
+              <param key="0x01" name="Sequence Number" type="BYTE" />
+            </cmd></cmd_class>
+            """;
+        var overrides = new ZWaveGeneratorOverrides
+        {
+            ConditionalParameters = [new ConditionalParameterOverride { CommandClass = "COMMAND_CLASS_NOTIFICATION", Command = "NOTIFICATION_REPORT", Parameter = "Sequence Number", WhenParameter = "Properties1", Mask = "0x80" }]
+        };
+
+        // Act
+        var parameter = Read(xml, overrides).Single().Commands.Single().Parameters[1];
+
+        // Assert
+        Assert.Equal(new PresenceCondition(0, 0x80), parameter.Condition);
+    }
+
+    [Fact]
+    public void WhenAnOverrideMatchesNothing_ThenReadingFails()
+    {
+        // Arrange
+        var overrides = new ZWaveGeneratorOverrides { ExcludedCommandClasses = ["COMMAND_CLASS_DOES_NOT_EXIST"] };
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidDataException>(() => Read(SwitchBinary, overrides));
+        Assert.Contains("COMMAND_CLASS_DOES_NOT_EXIST", exception.Message);
+    }
+
+    [Fact]
+    public void WhenReadingTheEmbeddedDefinitions_ThenEveryCommandClassButTheProtocolIsRead()
+    {
+        // Act
+        var commandClasses = ZWaveDefinitions.LoadCommandClasses();
+        var meter = commandClasses.Single(commandClass => commandClass.XmlName == "COMMAND_CLASS_METER");
+
+        // Assert
+        Assert.Equal(138, commandClasses.Count);
+        Assert.DoesNotContain(commandClasses, commandClass => commandClass.XmlName == "ZWAVE_CMD_CLASS");
+        Assert.Equal(6, meter.LatestVersion);
+        Assert.Equal(["METER_GET", "METER_REPORT", "METER_SUPPORTED_GET", "METER_SUPPORTED_REPORT", "METER_RESET"], meter.Commands.Select(command => command.XmlName));
+        Assert.All(meter.Commands, command => Assert.False(command.IsOpaque));
+    }
+
+    private static IReadOnlyList<CommandClassModel> Read(string commandClasses, ZWaveGeneratorOverrides? overrides = null)
+        => ZWaveXmlReader.Read(XDocument.Parse($"<zw_classes>{commandClasses}</zw_classes>"), overrides ?? new ZWaveGeneratorOverrides());
+}
