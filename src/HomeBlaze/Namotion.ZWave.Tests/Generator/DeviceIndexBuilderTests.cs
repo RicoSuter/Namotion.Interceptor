@@ -165,6 +165,8 @@ public sealed class DeviceIndexBuilderTests : IDisposable
     [InlineData(""" "metadata": { "$import": "templates/missing.json#metadata" } """, "missing.json")]
     [InlineData(""" "label": [{ "$if": "firmwareVersion >= 1.0", "value": "X" }, "Y", "Z"] """, "label")]
     [InlineData(""" "description": "Again" """, "description")]
+    [InlineData(""" "metadata": { "$import": "templates/\u0000.json#metadata" } """, "no valid path")]
+    [InlineData(""" "metadata": { "$import": 5 } """, "import")]
     public void WhenADeviceFileIsInvalid_ThenBuildingFailsNamingTheProblem(string property, string expected)
     {
         // Arrange
@@ -201,6 +203,18 @@ public sealed class DeviceIndexBuilderTests : IDisposable
         var exception = Assert.Throws<InvalidDataException>(() => DeviceIndexBuilder.Build(_root, "test"));
         Assert.Contains("broken.json", exception.Message);
         Assert.Contains(expected, exception.Message);
+    }
+
+    [Fact]
+    public void WhenTwoManufacturerKeysNameTheSameId_ThenBuildingFails()
+    {
+        // Arrange
+        Write("manufacturers.json", """{ "0x1": "One", "0x0001": "Again" }""");
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidDataException>(() => DeviceIndexBuilder.Build(_root, "test"));
+        Assert.Contains("manufacturers.json", exception.Message);
+        Assert.Contains("0x0001", exception.Message);
     }
 
     [Fact]

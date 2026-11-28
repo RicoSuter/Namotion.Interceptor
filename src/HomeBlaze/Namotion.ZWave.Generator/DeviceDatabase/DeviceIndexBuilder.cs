@@ -63,10 +63,19 @@ internal static class DeviceIndexBuilder
         {
             var manufacturers = JsonNode.Parse(File.ReadAllText(Path.Combine(configDirectory, ManufacturersFile)), documentOptions: DeviceFileReader.Options) as JsonObject
                 ?? throw new InvalidDataException("is not a JSON object");
-            return manufacturers
+            var result = manufacturers
                 .Select(pair => new ZWaveDeviceIndexManufacturer(ParseId(pair.Key), pair.Value?.GetValue<string>() ?? throw new InvalidDataException($"lacks the name of {pair.Key}")))
                 .OrderBy(manufacturer => manufacturer.Id)
                 .ToList();
+            for (var index = 1; index < result.Count; index++)
+            {
+                if (result[index].Id == result[index - 1].Id)
+                {
+                    throw new InvalidDataException($"has the manufacturer ID 0x{result[index].Id:x4} twice");
+                }
+            }
+
+            return result;
         }
         catch (Exception exception) when (exception is JsonException or InvalidDataException or InvalidOperationException)
         {

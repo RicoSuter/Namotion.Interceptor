@@ -20,7 +20,7 @@ internal sealed class DeviceFileReader(string devicesDirectory)
     /// Reads a file with only the given top-level properties and resolves every import in them, recursively. Imports
     /// in other properties are not resolved, so their selectors (such as "#paramInformation/10") need no support.
     /// </summary>
-    /// <exception cref="InvalidDataException">The file is not valid JSON, or an import is missing or cyclic.</exception>
+    /// <exception cref="InvalidDataException">The file is not valid JSON, or an import is no string, no valid path, missing or cyclic.</exception>
     public JsonObject ReadResolved(string path, IReadOnlySet<string> properties)
         => Read(path) is JsonObject file
             ? ResolveObject(file, path, depth: 0, properties)
@@ -110,7 +110,16 @@ internal sealed class DeviceFileReader(string devicesDirectory)
         var separator = reference.IndexOf('#');
         var filePart = separator < 0 ? reference : reference[..separator];
         var key = separator < 0 ? null : reference[(separator + 1)..];
-        var targetPath = ResolvePath(filePart, importingPath);
+        string targetPath;
+        try
+        {
+            targetPath = ResolvePath(filePart, importingPath);
+        }
+        catch (ArgumentException exception)
+        {
+            throw new InvalidDataException($"{Relative(importingPath)} imports '{reference}', which is no valid path.", exception);
+        }
+
         if (!File.Exists(targetPath))
         {
             throw new InvalidDataException($"{Relative(importingPath)} imports '{reference}', but {Relative(targetPath)} does not exist.");
