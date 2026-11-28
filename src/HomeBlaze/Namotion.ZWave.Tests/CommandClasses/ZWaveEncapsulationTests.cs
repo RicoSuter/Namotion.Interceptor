@@ -46,23 +46,91 @@ public class ZWaveEncapsulationTests
     public void WhenASupervisedCommandIsReceived_ThenTheSessionIsKeptAndTheReportSaysSuccess()
     {
         // Act
-        var received = ZWaveEncapsulation.Decode([0x6C, 0x01, 0x85, 0x03, 0x25, 0x01, 0xFF]).Single();
-        var report = ZWaveEncapsulation.CreateSupervisionReport(received);
+        var received = ZWaveEncapsulation.Decode([0x6C, 0x01, 0x85, 0x03, 0x25, 0x01, 0xFF]);
+        var answer = ZWaveEncapsulation.CreateSupervisionReports(received).Single();
 
         // Assert
-        Assert.IsType<SwitchBinarySet>(received.Command);
-        Assert.Equal((byte)5, received.SupervisionSessionId);
-        Assert.Equal(new byte[] { 0x6C, 0x02, 0x05, 0xFF, 0x00 }, report.Encode(1));
+        Assert.IsType<SwitchBinarySet>(received.Single().Command);
+        Assert.Equal((byte)5, received.Single().SupervisionSessionId);
+        Assert.Equal(0, answer.Endpoint);
+        Assert.Equal(new byte[] { 0x6C, 0x02, 0x05, 0xFF, 0x00 }, answer.Report.Encode(1));
     }
 
     [Fact]
     public void WhenASupervisedCommandIsUnknown_ThenTheReportSaysNoSupport()
     {
         // Act
-        var received = ZWaveEncapsulation.Decode([0x6C, 0x01, 0x05, 0x02, 0xEE, 0x01]).Single();
+        var received = ZWaveEncapsulation.Decode([0x6C, 0x01, 0x05, 0x02, 0xEE, 0x01]);
 
         // Assert
-        Assert.Equal(SupervisionStatus.NoSupport, ZWaveEncapsulation.CreateSupervisionReport(received).Status);
+        Assert.Equal(SupervisionStatus.NoSupport, ZWaveEncapsulation.CreateSupervisionReports(received).Single().Report.Status);
+    }
+
+    [Fact]
+    public void WhenASupervisedMultiCommandIsReceived_ThenItsSessionGetsOneAnswer()
+    {
+        // Act
+        var received = ZWaveEncapsulation.Decode([0x6C, 0x01, 0x05, 0x0B, 0x8F, 0x01, 0x02, 0x03, 0x25, 0x03, 0xFF, 0x03, 0x80, 0x03, 0x64]);
+        var answers = ZWaveEncapsulation.CreateSupervisionReports(received);
+
+        // Assert
+        Assert.Equal(2, received.Length);
+        Assert.All(received, command => Assert.Equal((byte)5, command.SupervisionSessionId));
+        var answer = Assert.Single(answers);
+        Assert.Equal((byte)5, answer.Report.SessionId);
+        Assert.Equal(SupervisionStatus.Success, answer.Report.Status);
+    }
+
+    [Fact]
+    public void WhenASupervisedMultiCommandHasAnUnknownCommand_ThenItsAnswerSaysNoSupport()
+    {
+        // Act
+        var received = ZWaveEncapsulation.Decode([0x6C, 0x01, 0x05, 0x0B, 0x8F, 0x01, 0x02, 0x03, 0x25, 0x03, 0xFF, 0x03, 0xEE, 0x01, 0x00]);
+        var answers = ZWaveEncapsulation.CreateSupervisionReports(received);
+
+        // Assert
+        Assert.Equal(SupervisionStatus.NoSupport, Assert.Single(answers).Report.Status);
+    }
+
+    [Fact]
+    public void WhenSupervisedCommandsComeFromTwoEndpoints_ThenEachSessionIsAnsweredToItsEndpoint()
+    {
+        // Arrange
+        byte[] first = [0x60, 0x0D, 0x01, 0x00, 0x6C, 0x01, 0x05, 0x03, 0x25, 0x01, 0xFF];
+        byte[] second = [0x60, 0x0D, 0x02, 0x00, 0x6C, 0x01, 0x06, 0x02, 0xEE, 0x01];
+
+        // Act
+        var answers = ZWaveEncapsulation.CreateSupervisionReports(ZWaveEncapsulation.Decode([0x8F, 0x01, 0x02, (byte)first.Length, .. first, (byte)second.Length, .. second]));
+
+        // Assert
+        Assert.Collection(answers,
+            answer => Assert.Equal((1, (byte)5, SupervisionStatus.Success), (answer.Endpoint, answer.Report.SessionId, answer.Report.Status)),
+            answer => Assert.Equal((2, (byte)6, SupervisionStatus.NoSupport), (answer.Endpoint, answer.Report.SessionId, answer.Report.Status)));
+    }
+
+    [Fact]
+    public void WhenNoCommandIsSupervised_ThenThereIsNoAnswer()
+    {
+        // Act
+        var answers = ZWaveEncapsulation.CreateSupervisionReports(ZWaveEncapsulation.Decode([0x25, 0x03, 0xFF]));
+
+        // Assert
+        Assert.Empty(answers);
+    }
+
+    [Theory]
+    [InlineData(new byte[] { 0x8F, 0x01, 0x00 }, ZWaveEncapsulationLayers.None, null)]
+    [InlineData(new byte[] { 0x6C, 0x01, 0x05, 0x03, 0x8F, 0x01, 0x00 }, ZWaveEncapsulationLayers.Supervision, (byte)5)]
+    [InlineData(new byte[] { 0x56, 0x01, 0x8F, 0x01, 0x00, 0x7B, 0x97 }, ZWaveEncapsulationLayers.Crc16, null)]
+    public void WhenAMultiCommandIsEmpty_ThenOneMalformedCommandKeepsTheContext(byte[] frame, ZWaveEncapsulationLayers layers, byte? sessionId)
+    {
+        // Act
+        var received = ZWaveEncapsulation.Decode(frame).Single();
+
+        // Assert
+        Assert.Equal(UnknownCommandReason.Malformed, Assert.IsType<UnknownCommand>(received.Command).Reason);
+        Assert.Equal(layers, received.Encapsulation);
+        Assert.Equal(sessionId, received.SupervisionSessionId);
     }
 
     [Fact]

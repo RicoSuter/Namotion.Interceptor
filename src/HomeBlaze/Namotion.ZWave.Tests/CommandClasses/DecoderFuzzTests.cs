@@ -134,12 +134,18 @@ public class DecoderFuzzTests
             case 1:
                 return [0x60, 0x0D, (byte)random.Next(256), (byte)random.Next(256), .. inner];
             case 2:
-                var second = CreateEncapsulatedFrame(random, depth - 1);
-                return [0x8F, 0x01, 2, (byte)inner.Length, .. inner, (byte)second.Length, .. second];
+                return random.Next(3) switch
+                {
+                    0 => [0x8F, 0x01, 0],
+                    1 => [0x8F, 0x01, 1, (byte)inner.Length, .. inner],
+                    _ => [0x8F, 0x01, 2, (byte)inner.Length, .. inner, .. CreateLengthPrefixed(CreateEncapsulatedFrame(random, depth - 1))]
+                };
             default:
                 return [0x6C, 0x01, (byte)random.Next(256), (byte)inner.Length, .. inner];
         }
     }
+
+    private static byte[] CreateLengthPrefixed(byte[] command) => [(byte)command.Length, .. command];
 
     private static void Mutate(Random random, byte[] frame)
     {

@@ -11183,7 +11183,7 @@ namespace Namotion.ZWave.CommandClasses
     }
     public static class ZWaveEncapsulation
     {
-        public static Namotion.ZWave.CommandClasses.SupervisionReport CreateSupervisionReport(Namotion.ZWave.CommandClasses.ZWaveReceivedCommand received) { }
+        public static System.Collections.Immutable.ImmutableArray<Namotion.ZWave.CommandClasses.ZWaveSupervisionAnswer> CreateSupervisionReports(System.Collections.Generic.IReadOnlyList<Namotion.ZWave.CommandClasses.ZWaveReceivedCommand> received) { }
         public static System.Collections.Immutable.ImmutableArray<Namotion.ZWave.CommandClasses.ZWaveReceivedCommand> Decode(System.ReadOnlySpan<byte> command) { }
         public static byte[] Encode(Namotion.ZWave.CommandClasses.IZWaveCommand command, byte version, byte endpoint) { }
     }
@@ -11442,6 +11442,12 @@ namespace Namotion.ZWave.CommandClasses
     {
         public static System.Collections.Immutable.ImmutableArray<Namotion.ZWave.CommandClasses.ZWaveSensorTypeDefinition> All { get; }
         public static Namotion.ZWave.CommandClasses.ZWaveSensorTypeDefinition? Get(byte key) { }
+    }
+    public sealed class ZWaveSupervisionAnswer : System.IEquatable<Namotion.ZWave.CommandClasses.ZWaveSupervisionAnswer>
+    {
+        public ZWaveSupervisionAnswer(byte Endpoint, Namotion.ZWave.CommandClasses.SupervisionReport Report) { }
+        public byte Endpoint { get; init; }
+        public Namotion.ZWave.CommandClasses.SupervisionReport Report { get; init; }
     }
     public sealed class ZensorNetBindAccept : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.ZensorNetBindAccept>, System.IEquatable<Namotion.ZWave.CommandClasses.ZensorNetBindAccept>
     {
