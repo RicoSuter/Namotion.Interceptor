@@ -10,6 +10,8 @@ public class ZWaveVersionTests
     [InlineData("255.255", 255, 255, 0)]
     [InlineData("7.18.3", 7, 18, 3)]
     [InlineData("4", 4, 0, 0)]
+    [InlineData("0.0", 0, 0, 0)]
+    [InlineData("10.200.0", 10, 200, 0)]
     public void WhenParsingAVersion_ThenMissingPartsAreZero(string text, int major, int minor, int patch)
     {
         // Act
@@ -27,6 +29,14 @@ public class ZWaveVersionTests
     [InlineData("256.0")]
     [InlineData("a.b")]
     [InlineData("-1.0")]
+    [InlineData("1.08")]
+    [InlineData("01.0")]
+    [InlineData("1.00")]
+    [InlineData("1.2\0")]
+    [InlineData("1.2 ")]
+    [InlineData(" 1.2")]
+    [InlineData("+1.2")]
+    [InlineData("1.0001")]
     public void WhenAVersionIsInvalid_ThenParsingFails(string text)
     {
         // Act

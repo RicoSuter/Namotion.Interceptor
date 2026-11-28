@@ -143,8 +143,9 @@ internal abstract class ZWaveDeviceCondition
             throw Error("a comparison operator");
         }
 
+        // A literal without a dot is a number for zwave-js, which never equals a version, so it is rejected.
         private readonly ZWaveVersion ParseVersion(string literal)
-            => ZWaveVersion.TryParse(literal, out var version) ? version : throw Error("a version");
+            => literal.Contains('.') && ZWaveVersion.TryParse(literal, out var version) ? version : throw Error("a version with major and minor");
 
         private readonly ushort ParseNumber(string literal)
         {

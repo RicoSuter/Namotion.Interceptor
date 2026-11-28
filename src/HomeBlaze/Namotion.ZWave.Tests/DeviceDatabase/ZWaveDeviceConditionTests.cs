@@ -113,6 +113,11 @@ public class ZWaveDeviceConditionTests
     [InlineData("productId >= 1.31")]
     [InlineData("productId === 0x10000")]
     [InlineData("productId === 0x")]
+    [InlineData("firmwareVersion === 1")]
+    [InlineData("sdkVersion >= 7")]
+    [InlineData("firmwareVersion >= 1.08")]
+    [InlineData("firmwareVersion < 01.10")]
+    [InlineData("firmwareVersion < 1.2\0")]
     public void WhenAConditionIsInvalid_ThenParsingFails(string condition)
     {
         // Act & Assert

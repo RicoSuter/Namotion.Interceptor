@@ -20,7 +20,8 @@ public readonly record struct ZWaveVersion(byte Major, byte Minor, byte Patch = 
     }
 
     /// <summary>
-    /// Parses "major", "major.minor" or "major.minor.patch" with each part from 0 to 255; missing parts are 0.
+    /// Parses "major", "major.minor" or "major.minor.patch"; missing parts are 0. Each part is 0 to 255 in ASCII digits
+    /// without a leading zero, as in the zwave-js device files, so "1.08" is no version.
     /// </summary>
     public static bool TryParse([NotNullWhen(true)] string? text, out ZWaveVersion version)
     {
@@ -41,7 +42,7 @@ public readonly record struct ZWaveVersion(byte Major, byte Minor, byte Patch = 
         Span<byte> values = stackalloc byte[3];
         for (var index = 0; index < count; index++)
         {
-            if (!byte.TryParse(text.AsSpan(parts[index]), NumberStyles.None, CultureInfo.InvariantCulture, out values[index]))
+            if (!TryParsePart(text.AsSpan(parts[index]), out values[index]))
             {
                 return false;
             }
@@ -54,6 +55,35 @@ public readonly record struct ZWaveVersion(byte Major, byte Minor, byte Patch = 
     static ZWaveVersion IParsable<ZWaveVersion>.Parse(string s, IFormatProvider? provider) => Parse(s);
 
     static bool IParsable<ZWaveVersion>.TryParse([NotNullWhen(true)] string? s, IFormatProvider? provider, out ZWaveVersion result) => TryParse(s, out result);
+
+    // Digits only: byte.TryParse also accepts trailing NUL characters.
+    private static bool TryParsePart(ReadOnlySpan<char> part, out byte value)
+    {
+        value = 0;
+        if (part.IsEmpty || part.Length > 3 || (part.Length > 1 && part[0] == '0'))
+        {
+            return false;
+        }
+
+        var number = 0;
+        foreach (var character in part)
+        {
+            if (!char.IsAsciiDigit(character))
+            {
+                return false;
+            }
+
+            number = number * 10 + (character - '0');
+        }
+
+        if (number > byte.MaxValue)
+        {
+            return false;
+        }
+
+        value = (byte)number;
+        return true;
+    }
 
     /// <inheritdoc />
     public int CompareTo(ZWaveVersion other)
