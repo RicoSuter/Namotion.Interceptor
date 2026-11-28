@@ -40,7 +40,7 @@ internal sealed class OverrideUsage(ZWaveGeneratorOverrides overrides)
             var target = result.FirstOrDefault(parameter => parameter.XmlName == entry.WhenParameter);
             if (index < 0 || target is null)
             {
-                throw new InvalidDataException($"The conditional parameter override for {commandClass} {command} names a parameter that does not exist.");
+                throw new InvalidDataException($"The conditional parameter override for {commandClass} {command} names a parameter that does not exist: '{entry.Parameter}' when '{entry.WhenParameter}'.");
             }
 
             if (result[index].Condition is not null)
@@ -53,6 +53,18 @@ internal sealed class OverrideUsage(ZWaveGeneratorOverrides overrides)
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// Fails when a conditional parameter override targets a command that is generated opaque, by an override, its layout or its validation.
+    /// </summary>
+    public void ThrowIfConditionalParameters(string commandClass, string command, string opaqueReason)
+    {
+        var entry = overrides.ConditionalParameters.FirstOrDefault(candidate => candidate.CommandClass == commandClass && candidate.Command == command);
+        if (entry is not null)
+        {
+            throw new InvalidDataException($"The conditional parameter override for {commandClass} {command} '{entry.Parameter}' applies to an opaque command: {opaqueReason}");
+        }
     }
 
     public void ThrowIfUnused()

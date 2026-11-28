@@ -50,6 +50,17 @@ internal static class ZWaveXmlReader
 
     private static CommandModel ReadCommand(string commandClassName, XElement[] versions, XElement command, OverrideUsage usage)
     {
+        var model = BuildCommand(commandClassName, versions, command, usage);
+        if (model.OpaqueReason is { } opaqueReason)
+        {
+            usage.ThrowIfConditionalParameters(commandClassName, model.XmlName, opaqueReason);
+        }
+
+        return model;
+    }
+
+    private static CommandModel BuildCommand(string commandClassName, XElement[] versions, XElement command, OverrideUsage usage)
+    {
         var id = XmlValues.Byte(command, "key");
         var name = XmlValues.Text(command, "name");
         var help = XmlValues.OptionalText(command, "help") ?? name;

@@ -23,6 +23,13 @@ public class ZWaveXmlReaderTests
         </cmd_class>
         """;
 
+    private const string NotificationReport = """
+        <cmd_class key="0x71" version="1" name="COMMAND_CLASS_NOTIFICATION"><cmd key="0x05" name="NOTIFICATION_REPORT">
+          <param key="0x00" name="Properties1" type="STRUCT_BYTE"><bitflag key="0x00" flagname="Sequence" flagmask="0x80" /></param>
+          <param key="0x01" name="Sequence Number" type="BYTE" />
+        </cmd></cmd_class>
+        """;
+
     [Fact]
     public void WhenALaterVersionAppendsAParameter_ThenItGetsThatVersionAsItsMinimumVersion()
     {
@@ -245,23 +252,71 @@ public class ZWaveXmlReaderTests
     [Fact]
     public void WhenAConditionalParameterOverrideMatches_ThenTheParameterGetsTheCondition()
     {
+        // Act
+        var parameter = Read(NotificationReport, CreateConditionalOverride("Sequence Number", "Properties1")).Single().Commands.Single().Parameters[1];
+
+        // Assert
+        Assert.Equal(new PresenceCondition(0, 0x80), parameter.Condition);
+    }
+
+    [Fact]
+    public void WhenAConditionalParameterOverrideNamesAMissingParameter_ThenReadingFailsWithBothNames()
+    {
+        // Arrange
+        var overrides = CreateConditionalOverride("Sequence Number", "Properties9");
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidDataException>(() => Read(NotificationReport, overrides));
+        Assert.Equal("The conditional parameter override for COMMAND_CLASS_NOTIFICATION NOTIFICATION_REPORT names a parameter that does not exist: 'Sequence Number' when 'Properties9'.", exception.Message);
+    }
+
+    [Fact]
+    public void WhenAConditionalParameterOverrideTargetsACommandMadeOpaqueByAnOverride_ThenReadingFails()
+    {
+        // Arrange
+        var overrides = new ZWaveGeneratorOverrides
+        {
+            OpaqueCommands = [new OpaqueCommandOverride { CommandClass = "COMMAND_CLASS_NOTIFICATION", Command = "NOTIFICATION_REPORT", Reason = "Test." }],
+            ConditionalParameters = CreateConditionalOverride("Sequence Number", "Properties1").ConditionalParameters
+        };
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidDataException>(() => Read(NotificationReport, overrides));
+        Assert.Equal("The conditional parameter override for COMMAND_CLASS_NOTIFICATION NOTIFICATION_REPORT 'Sequence Number' applies to an opaque command: Test.", exception.Message);
+    }
+
+    [Fact]
+    public void WhenAConditionalParameterOverrideTargetsACommandWithAnUnsupportedLayout_ThenReadingFails()
+    {
         // Arrange
         const string xml = """
             <cmd_class key="0x71" version="1" name="COMMAND_CLASS_NOTIFICATION"><cmd key="0x05" name="NOTIFICATION_REPORT">
               <param key="0x00" name="Properties1" type="STRUCT_BYTE"><bitflag key="0x00" flagname="Sequence" flagmask="0x80" /></param>
               <param key="0x01" name="Sequence Number" type="BYTE" />
+              <param key="0x02" name="Marker" type="MARKER" />
             </cmd></cmd_class>
             """;
-        var overrides = new ZWaveGeneratorOverrides
-        {
-            ConditionalParameters = [new ConditionalParameterOverride { CommandClass = "COMMAND_CLASS_NOTIFICATION", Command = "NOTIFICATION_REPORT", Parameter = "Sequence Number", WhenParameter = "Properties1", Mask = "0x80" }]
-        };
 
-        // Act
-        var parameter = Read(xml, overrides).Single().Commands.Single().Parameters[1];
+        // Act & Assert
+        var exception = Assert.Throws<InvalidDataException>(() => Read(xml, CreateConditionalOverride("Sequence Number", "Properties1")));
+        Assert.Contains("applies to an opaque command: Parameter 'Marker' has the unsupported type MARKER.", exception.Message);
+    }
 
-        // Assert
-        Assert.Equal(new PresenceCondition(0, 0x80), parameter.Condition);
+    [Fact]
+    public void WhenAConditionMakesTheLayoutInvalid_ThenReadingFails()
+    {
+        // Arrange
+        const string xml = """
+            <cmd_class key="0x71" version="1" name="COMMAND_CLASS_NOTIFICATION"><cmd key="0x05" name="NOTIFICATION_REPORT">
+              <param key="0x00" name="Properties1" type="STRUCT_BYTE"><bitflag key="0x00" flagname="Sequence" flagmask="0x80" /></param>
+              <param key="0x01" name="Sequence Number" type="BYTE" />
+              <param key="0x02" name="Event" type="BYTE" />
+            </cmd></cmd_class>
+            """;
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidDataException>(() => Read(xml, CreateConditionalOverride("Sequence Number", "Properties1")));
+        Assert.Contains("applies to an opaque command: Required parameter 'Event' follows an optional parameter.", exception.Message);
     }
 
     [Fact]
@@ -289,6 +344,11 @@ public class ZWaveXmlReaderTests
         Assert.Equal(["METER_GET", "METER_REPORT", "METER_SUPPORTED_GET", "METER_SUPPORTED_REPORT", "METER_RESET"], meter.Commands.Select(command => command.XmlName));
         Assert.All(meter.Commands, command => Assert.False(command.IsOpaque));
     }
+
+    private static ZWaveGeneratorOverrides CreateConditionalOverride(string parameter, string whenParameter) => new()
+    {
+        ConditionalParameters = [new ConditionalParameterOverride { CommandClass = "COMMAND_CLASS_NOTIFICATION", Command = "NOTIFICATION_REPORT", Parameter = parameter, WhenParameter = whenParameter, Mask = "0x80" }]
+    };
 
     private static IReadOnlyList<CommandClassModel> Read(string commandClasses, ZWaveGeneratorOverrides? overrides = null)
         => ZWaveXmlReader.Read(XDocument.Parse($"<zw_classes>{commandClasses}</zw_classes>"), overrides ?? new ZWaveGeneratorOverrides());
