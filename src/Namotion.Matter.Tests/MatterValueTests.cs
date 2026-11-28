@@ -223,11 +223,22 @@ public class MatterValueTests
     }
 
     [Fact]
-    public void WhenEpochTimeIsOutsideDateTimeOffset_ThenGetterThrowsFormatException()
+    public void WhenReadingPosixMilliseconds_ThenTheyCountFromTheUnixEpoch()
+    {
+        // Act
+        var time = Parse("1795867200001").GetPosixMilliseconds();
+
+        // Assert
+        Assert.Equal(new DateTimeOffset(2026, 11, 28, 12, 0, 0, 1, TimeSpan.Zero), time);
+    }
+
+    [Fact]
+    public void WhenTimeIsOutsideDateTimeOffset_ThenGetterThrowsFormatException()
     {
         // Act & Assert
         Assert.Throws<FormatException>(() => Parse("9223372036854775807").GetEpochSeconds());
         Assert.Throws<FormatException>(() => Parse("9223372036854775807").GetEpochMicroseconds());
+        Assert.Throws<FormatException>(() => Parse("9223372036854775807").GetPosixMilliseconds());
     }
 
     [Fact]

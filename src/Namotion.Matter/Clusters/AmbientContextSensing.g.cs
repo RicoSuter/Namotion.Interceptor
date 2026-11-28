@@ -266,7 +266,7 @@ public static class AmbientContextSensing
         /// <summary>Reads the value; a missing mandatory field throws FormatException.</summary>
         public static AmbientContextDetectEndedEvent Read(MatterValue value) => new()
         {
-            EventStartTimePos = MatterFields.Optional(value, 0, "eventStartTimePos") is { IsNull: false } field0 ? DateTimeOffset.FromUnixTimeMilliseconds(field0.GetInt64()) : null,
+            EventStartTimePos = MatterFields.Optional(value, 0, "eventStartTimePos") is { IsNull: false } field0 ? field0.GetPosixMilliseconds() : null,
             EventStartTimeSys = MatterFields.Optional(value, 1, "eventStartTimeSys") is { IsNull: false } field1 ? field1.GetUInt64() : null,
         };
     }

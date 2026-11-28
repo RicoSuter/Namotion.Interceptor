@@ -291,7 +291,7 @@ public static class GeneralDiagnostics
         public static TimeSnapshotResponse Read(MatterValue value) => new()
         {
             SystemTimeMs = MatterFields.Required(value, 0, "systemTimeMs").GetUInt64(),
-            PosixTimeMs = MatterFields.Optional(value, 1, "posixTimeMs") is { IsNull: false } field1 ? DateTimeOffset.FromUnixTimeMilliseconds(field1.GetInt64()) : null,
+            PosixTimeMs = MatterFields.Optional(value, 1, "posixTimeMs") is { IsNull: false } field1 ? field1.GetPosixMilliseconds() : null,
         };
     }
 

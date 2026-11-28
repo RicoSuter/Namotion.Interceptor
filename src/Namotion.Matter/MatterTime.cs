@@ -1,8 +1,8 @@
 namespace Namotion.Matter;
 
 /// <summary>
-/// Converts the Matter epoch types. matterjs-server sends and takes <c>epoch-s</c> and <c>epoch-us</c> as counted from
-/// the Matter epoch, 2000-01-01T00:00:00Z.
+/// Converts the Matter time types. matterjs-server sends and takes <c>epoch-s</c> and <c>epoch-us</c> as counted from
+/// the Matter epoch, 2000-01-01T00:00:00Z, and <c>posix-ms</c> as counted from the Unix epoch.
 /// </summary>
 internal static class MatterTime
 {
@@ -15,6 +15,8 @@ internal static class MatterTime
     private const long MaxEpochSeconds = MaxUnixSeconds - MatterEpochUnixSeconds;
     private const long MinEpochMicroseconds = MinEpochSeconds * 1_000_000;
     private const long MaxEpochMicroseconds = MaxEpochSeconds * 1_000_000 + 999_999;
+    private const long MinUnixMilliseconds = MinUnixSeconds * 1_000;
+    private const long MaxUnixMilliseconds = MaxUnixSeconds * 1_000 + 999;
 
     private static readonly DateTimeOffset MatterEpoch = new(2000, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
@@ -29,6 +31,12 @@ internal static class MatterTime
         => microseconds is >= MinEpochMicroseconds and <= MaxEpochMicroseconds
             ? MatterEpoch.AddTicks(microseconds * TimeSpan.TicksPerMicrosecond)
             : throw new FormatException($"{microseconds} microseconds is outside the supported time range.");
+
+    /// <exception cref="FormatException">The time is outside <see cref="DateTimeOffset"/>.</exception>
+    public static DateTimeOffset FromPosixMilliseconds(long milliseconds)
+        => milliseconds is >= MinUnixMilliseconds and <= MaxUnixMilliseconds
+            ? DateTimeOffset.FromUnixTimeMilliseconds(milliseconds)
+            : throw new FormatException($"{milliseconds} milliseconds is outside the supported time range.");
 
     public static long ToEpochSeconds(DateTimeOffset value) => value.ToUnixTimeSeconds() - MatterEpochUnixSeconds;
 

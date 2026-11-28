@@ -238,6 +238,7 @@ namespace Namotion.Matter
         public long GetInt64() { }
         public System.Collections.Generic.IReadOnlyList<T> GetList<T>(System.Func<Namotion.Matter.MatterValue, T> readItem) { }
         public int GetListLength() { }
+        public System.DateTimeOffset GetPosixMilliseconds() { }
         public sbyte GetSByte() { }
         public float GetSingle() { }
         public string GetString() { }

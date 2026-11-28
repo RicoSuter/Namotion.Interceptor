@@ -99,7 +99,7 @@ public static class MatterTypes
         [PrimitiveType.Bytes] = ("byte[]", "{0}.GetBytes()", "writer.WriteBytes({0});"),
         [PrimitiveType.EpochSeconds] = ("DateTimeOffset", "{0}.GetEpochSeconds()", "writer.WriteEpochSeconds({0});"),
         [PrimitiveType.EpochMicroseconds] = ("DateTimeOffset", "{0}.GetEpochMicroseconds()", "writer.WriteEpochMicroseconds({0});"),
-        [PrimitiveType.PosixMilliseconds] = ("DateTimeOffset", "DateTimeOffset.FromUnixTimeMilliseconds({0}.GetInt64())", "writer.WriteInt64({0}.ToUnixTimeMilliseconds());")
+        [PrimitiveType.PosixMilliseconds] = ("DateTimeOffset", "{0}.GetPosixMilliseconds()", "writer.WriteInt64({0}.ToUnixTimeMilliseconds());")
     };
 
     /// <summary>Gets the primitive of a base data type name, or <see cref="PrimitiveType.None"/> for any other name.</summary>
