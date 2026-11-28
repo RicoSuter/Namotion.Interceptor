@@ -1,0 +1,238 @@
+using Namotion.ZWave.Generator.Model;
+using Namotion.ZWave.Generator.Planning;
+using static Namotion.ZWave.Generator.Writing.Expressions;
+
+namespace Namotion.ZWave.Generator.Writing;
+
+internal static class EncodeWriter
+{
+    public static void WriteEncodePayload(CodeWriter writer, ScopePlan scope)
+    {
+        writer.Line("/// <inheritdoc />");
+        writer.Line("public void EncodePayload(IBufferWriter<byte> buffer, byte version)");
+        writer.Open();
+        writer.Line($"ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof({scope.TypeName}));");
+        WriteBody(writer, scope, writeVersionChecks: true);
+        writer.Close();
+    }
+
+    public static void WriteGroupEncode(CodeWriter writer, ScopePlan scope)
+    {
+        writer.Line("internal void Encode(IBufferWriter<byte> buffer)");
+        writer.Open();
+        WriteBody(writer, scope, writeVersionChecks: false);
+        writer.Close();
+    }
+
+    private static void WriteBody(CodeWriter writer, ScopePlan scope, bool writeVersionChecks)
+    {
+        var versionThreshold = scope.BaseVersion;
+        var knownPresent = new HashSet<string>(StringComparer.Ordinal);
+        for (var index = 0; index < scope.Parameters.Count; index++)
+        {
+            var parameter = scope.Parameters[index];
+            if (writeVersionChecks && parameter.MinimumVersion > versionThreshold)
+            {
+                writer.Line($"if (version < {parameter.MinimumVersion}) return;");
+                versionThreshold = parameter.MinimumVersion;
+            }
+
+            if (parameter.Condition is { } condition)
+            {
+                WriteConditional(writer, scope, index, condition);
+            }
+            else if (scope.IsOptional(parameter))
+            {
+                if (!WriteStopIfMissing(writer, scope, index, knownPresent))
+                {
+                    return;
+                }
+
+                WriteValue(writer, scope, parameter);
+            }
+            else
+            {
+                WriteValue(writer, scope, parameter);
+            }
+        }
+    }
+
+    private static void WriteConditional(CodeWriter writer, ScopePlan scope, int index, PresenceCondition condition)
+    {
+        var parameter = scope.Parameters[index];
+        var members = GetOwnMembers(scope, parameter);
+        if (members.Count == 0 || members.Any(member => !member.IsNullable))
+        {
+            throw new InvalidDataException($"The conditional parameter '{parameter.XmlName}' of {scope.TypeName} has no nullable member that says whether it is present.");
+        }
+
+        var name = CSharpText.Literal(DisplayName(scope, parameter));
+        writer.Line($"if ({Expressions.Condition(scope, condition, Local(condition.ParameterKey))})");
+        writer.Open();
+        writer.Line($"if ({AllNull(members)}) throw ZWaveEncoding.MissingParameter(nameof({scope.TypeName}), {name});");
+        WriteValue(writer, scope, parameter);
+        writer.Close();
+        writer.Line($"else if ({AnySet(members)}) throw ZWaveEncoding.UnexpectedParameter(nameof({scope.TypeName}), {name});");
+    }
+
+    // Returns false when the parameter can never be present, so nothing after it is written.
+    private static bool WriteStopIfMissing(CodeWriter writer, ScopePlan scope, int index, HashSet<string> knownPresent)
+    {
+        var parameter = scope.Parameters[index];
+        var later = GetLaterMembers(scope, index);
+        var own = GetOwnMembers(scope, parameter);
+
+        // A parameter without members of its own (reserved) is written when a later parameter is.
+        var present = own.Count > 0 ? own : later;
+        if (present.Count == 0)
+        {
+            writer.Line("return;");
+            return false;
+        }
+
+        if (present.Any(member => !member.IsNullable || knownPresent.Contains(member.Name)))
+        {
+            return true;
+        }
+
+        var laterOnly = later.Except(present).ToList();
+        var name = CSharpText.Literal(DisplayName(scope, parameter));
+        writer.Line($"if ({AllNull(present)})");
+        writer.Open();
+        if (laterOnly.Any(member => !member.IsNullable))
+        {
+            writer.Line($"throw ZWaveEncoding.MissingParameter(nameof({scope.TypeName}), {name});");
+        }
+        else
+        {
+            if (laterOnly.Count > 0)
+            {
+                writer.Line($"if ({AnySet(laterOnly)}) throw ZWaveEncoding.MissingParameter(nameof({scope.TypeName}), {name});");
+            }
+
+            writer.Line("return;");
+        }
+
+        writer.Close();
+        if (present.Count == 1)
+        {
+            knownPresent.Add(present[0].Name);
+        }
+
+        return true;
+    }
+
+    /// <summary>The members that give a parameter its value: its own members, or the members of the parameters it sizes.</summary>
+    private static List<MemberPlan> GetOwnMembers(ScopePlan scope, ParameterModel parameter)
+        => scope.GetMembers(parameter.Key).Concat(GetSizedMembers(scope, parameter)).Distinct().ToList();
+
+    private static List<MemberPlan> GetLaterMembers(ScopePlan scope, int index)
+        => scope.Parameters.Skip(index + 1).SelectMany(parameter => scope.GetMembers(parameter.Key)).ToList();
+
+    private static string AllNull(IEnumerable<MemberPlan> members) => string.Join(" && ", members.Select(member => $"{member.Name} is null"));
+
+    private static string AnySet(IEnumerable<MemberPlan> members) => string.Join(" || ", members.Select(member => $"{member.Name} is not null"));
+
+    private static void WriteValue(CodeWriter writer, ScopePlan scope, ParameterModel parameter)
+    {
+        var local = scope.IsConditionTarget(parameter.Key) ? Local(parameter.Key) : null;
+        switch (parameter)
+        {
+            case IntegerParameter integer:
+                Write(writer, WriteMethod(integer.Width), GetIntegerValue(scope, integer), local);
+                break;
+            case StructByteParameter structByte:
+                Write(writer, "WriteByte", GetStructValue(scope, structByte), local);
+                break;
+            case BytesParameter bytes:
+                var member = scope.FindMember(bytes.Key)!;
+                var value = Unwrapped(member);
+                writer.Line(bytes.Size is FixedSize fixedSize
+                    ? $"ZWaveEncoding.WriteFixed(buffer, {value}.Span, {fixedSize.Length}, nameof({member.Name}));"
+                    : $"ZWaveEncoding.WriteBytes(buffer, {value}.Span);");
+                break;
+            case GroupParameter group:
+                writer.Line($"foreach (var entry in ZWaveEncoding.OrEmpty({scope.FindMember(group.Key)!.Name}))");
+                writer.Open();
+                writer.Line("entry.Encode(buffer);");
+                writer.Close();
+                break;
+        }
+    }
+
+    private static void Write(CodeWriter writer, string method, string value, string? local)
+    {
+        if (local is null)
+        {
+            writer.Line($"ZWaveEncoding.{method}(buffer, {value});");
+            return;
+        }
+
+        writer.Line($"var {local} = {value};");
+        writer.Line($"ZWaveEncoding.{method}(buffer, {local});");
+    }
+
+    private static string Unwrapped(MemberPlan member) => member.IsNullable ? member.Name + ".GetValueOrDefault()" : member.Name;
+
+    private static string GetIntegerValue(ScopePlan scope, IntegerParameter integer)
+    {
+        if (scope.FindMember(integer.Key) is { } member)
+        {
+            var value = Unwrapped(member);
+            return member.TypeName is "byte" or "ushort" or "uint" ? value : $"(byte){value}";
+        }
+
+        if (scope.GetSizedBy(integer.Key, 0xFF).Count > 0)
+        {
+            return $"ZWaveEncoding.Field({GetSizeValue(scope, integer.Key, 0xFF, integer.XmlName)}, 0xFF, 0, {CSharpText.Literal(integer.XmlName)})";
+        }
+
+        return integer.Width switch
+        {
+            1 => "(byte)0",
+            2 => "(ushort)0",
+            _ => "0u"
+        };
+    }
+
+    private static string GetStructValue(ScopePlan scope, StructByteParameter structByte)
+    {
+        var terms = new List<string>();
+        foreach (var field in structByte.Fields)
+        {
+            if (scope.FindMember(structByte.Key, field.Mask) is { } member)
+            {
+                var value = Unwrapped(member);
+                var cast = field.Kind == FieldKind.Enum && member.TypeName != "byte" ? "(int)" : "";
+                terms.Add(field.Kind == FieldKind.Flag
+                    ? $"ZWaveEncoding.Flag({value}, {CSharpText.Hex(field.Mask)})"
+                    : $"ZWaveEncoding.Field({cast}{value}, {CSharpText.Hex(field.Mask)}, {field.Shift}, nameof({member.Name}))");
+            }
+            else if (field.Kind == FieldKind.Bits && scope.GetSizedBy(structByte.Key, field.Mask).Count > 0)
+            {
+                terms.Add($"ZWaveEncoding.Field({GetSizeValue(scope, structByte.Key, field.Mask, field.XmlName)}, {CSharpText.Hex(field.Mask)}, {field.Shift}, {CSharpText.Literal(field.XmlName)})");
+            }
+        }
+
+        return terms.Count == 0 ? "(byte)0" : $"(byte)({string.Join(" | ", terms)})";
+    }
+
+    /// <summary>The value a size field stores: the length (or count) of the parameters it sizes, minus their size change.</summary>
+    private static string GetSizeValue(ScopePlan scope, int parameterKey, byte mask, string sizeFieldName)
+    {
+        var sized = scope.GetSizedBy(parameterKey, mask);
+        var change = LayoutValidator.GetReferencedSize(sized[0])!.Change;
+        var members = sized.Select(parameter => scope.FindMember(parameter.Key)!).ToList();
+        var length = members is [{ IsNullable: false } single]
+            ? GetLength(single)
+            : $"ZWaveEncoding.SharedLength(nameof({scope.TypeName}), {CSharpText.Literal(sizeFieldName)}, {string.Join(", ", members.Select(GetLength))})";
+        return length + Change(-change);
+    }
+
+    private static string GetLength(MemberPlan member) => member.Parameter switch
+    {
+        GroupParameter => $"ZWaveEncoding.Count({member.Name})",
+        _ when member.IsNullable => $"{member.Name}?.Length ?? -1",
+        _ => $"{member.Name}.Length"
+    };
+}

@@ -1,4 +1,5 @@
 using Namotion.ZWave.Generator.Model;
+using Namotion.ZWave.Generator.Planning;
 using Namotion.ZWave.Generator.Writing;
 
 namespace Namotion.ZWave.Generator;
@@ -26,6 +27,11 @@ internal static class ZWaveCodeGenerator
         {
             [$"{LibraryDirectory}/ZWaveCommandClassId.g.cs"] = CommandClassIdWriter.Write(commandClasses)
         };
+
+        foreach (var plan in CommandPlanner.Plan(commandClasses))
+        {
+            files[$"{LibraryDirectory}/{plan.Name}.g.cs"] = CommandClassFileWriter.Write(plan);
+        }
 
         return files;
     }

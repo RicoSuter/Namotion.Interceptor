@@ -1,0 +1,213 @@
+using Namotion.ZWave.CommandClasses;
+
+namespace Namotion.ZWave.Tests.CommandClasses;
+
+public class GeneratedCommandTests
+{
+    [Fact]
+    public void WhenDecodingAVersion6MeterReport_ThenEveryParameterIsRead()
+    {
+        // Arrange
+        byte[] payload = [0x21, 0x34, 0x00, 0x00, 0x03, 0xE8, 0x00, 0x3C, 0x00, 0x00, 0x03, 0x84, 0x00];
+
+        // Act
+        var decoded = MeterReport.TryDecode(payload, out var report);
+
+        // Assert
+        Assert.True(decoded);
+        Assert.Equal(MeterType.ElectricMeter, report!.MeterType);
+        Assert.Equal(MeterReportRateType.Import, report.RateType);
+        Assert.False(report.ScaleBit2);
+        Assert.Equal(2, report.ScaleBits10);
+        Assert.Equal(1, report.Precision);
+        Assert.Equal(new byte[] { 0x00, 0x00, 0x03, 0xE8 }, report.MeterValue.ToArray());
+        Assert.Equal((ushort)60, report.DeltaTime);
+        Assert.Equal(new byte[] { 0x00, 0x00, 0x03, 0x84 }, report.PreviousMeterValue!.Value.ToArray());
+        Assert.Equal((byte)0, report.Scale2);
+    }
+
+    [Fact]
+    public void WhenDecodingAVersion1MeterReport_ThenTheLaterParametersAreNull()
+    {
+        // Act
+        var decoded = MeterReport.TryDecode([0x01, 0x09, 0x05], out var report);
+
+        // Assert
+        Assert.True(decoded);
+        Assert.Equal(new byte[] { 0x05 }, report!.MeterValue.ToArray());
+        Assert.Null(report.DeltaTime);
+        Assert.Null(report.PreviousMeterValue);
+        Assert.Null(report.Scale2);
+    }
+
+    [Fact]
+    public void WhenDeltaTimeIsZero_ThenThePreviousValueIsAbsent()
+    {
+        // Act
+        var decoded = MeterReport.TryDecode([0x21, 0x31, 0x64, 0x00, 0x00, 0x00], out var report);
+
+        // Assert
+        Assert.True(decoded);
+        Assert.Equal((ushort)0, report!.DeltaTime);
+        Assert.Null(report.PreviousMeterValue);
+        Assert.Equal((byte)0, report.Scale2);
+    }
+
+    [Fact]
+    public void WhenARequiredParameterIsMissing_ThenDecodingFails()
+    {
+        // Act & Assert
+        Assert.False(MeterReport.TryDecode([0x21], out _));
+        Assert.False(MeterReport.TryDecode([0x21, 0x34, 0x00], out _));
+    }
+
+    [Fact]
+    public void WhenEncodingAMeterReport_ThenTheLayoutFollowsTheVersion()
+    {
+        // Arrange
+        var report = CreateMeterReport() with { DeltaTime = 0, Scale2 = 0 };
+
+        // Act
+        var version1 = report.Encode(1);
+        var version6 = report.Encode(6);
+
+        // Assert
+        Assert.Equal(new byte[] { 0x32, 0x02, 0x21, 0x31, 0x64 }, version1);
+        Assert.Equal(new byte[] { 0x32, 0x02, 0x21, 0x31, 0x64, 0x00, 0x00, 0x00 }, version6);
+    }
+
+    [Fact]
+    public void WhenAnOptionalParameterIsMissing_ThenEncodingStopsBeforeIt()
+    {
+        // Act
+        var bytes = CreateMeterReport().Encode(6);
+
+        // Assert
+        Assert.Equal(new byte[] { 0x32, 0x02, 0x21, 0x31, 0x64 }, bytes);
+    }
+
+    [Fact]
+    public void WhenALaterParameterIsSetWithoutAnEarlierOne_ThenEncodingFails()
+    {
+        // Act & Assert
+        Assert.Throws<InvalidOperationException>(() => (CreateMeterReport() with { Scale2 = 1 }).Encode(6));
+    }
+
+    [Fact]
+    public void WhenAConditionalParameterDoesNotMatchItsCondition_ThenEncodingFails()
+    {
+        // Act & Assert
+        Assert.Throws<InvalidOperationException>(() => (CreateMeterReport() with { DeltaTime = 0, PreviousMeterValue = new byte[] { 0x01 } }).Encode(6));
+        Assert.Throws<InvalidOperationException>(() => (CreateMeterReport() with { DeltaTime = 5 }).Encode(6));
+    }
+
+    [Fact]
+    public void WhenParametersSharingASizeFieldDifferInLength_ThenEncodingFails()
+    {
+        // Act & Assert
+        Assert.Throws<InvalidOperationException>(() => (CreateMeterReport() with { DeltaTime = 5, PreviousMeterValue = new byte[] { 0x01, 0x02 } }).Encode(6));
+    }
+
+    [Fact]
+    public void WhenAFieldValueDoesNotFit_ThenEncodingFails()
+    {
+        // Act & Assert
+        Assert.Throws<ArgumentOutOfRangeException>(() => (CreateMeterReport() with { ScaleBits10 = 4 }).Encode(6));
+    }
+
+    [Fact]
+    public void WhenTheVersionIsBelowTheCommand_ThenEncodingFails()
+    {
+        // Act & Assert
+        Assert.Throws<ArgumentOutOfRangeException>(() => new MeterSupportedGet().Encode(1));
+    }
+
+    [Fact]
+    public void WhenAVersion1NodeGetsANewerParameter_ThenItIsNotSent()
+    {
+        // Arrange
+        var set = new SwitchBinarySet { TargetValue = SwitchBinaryTargetValue.On, Duration = SwitchBinarySetDuration.Default };
+
+        // Act
+        var version1 = set.Encode(1);
+        var version2 = set.Encode(2);
+
+        // Assert
+        Assert.Equal(new byte[] { 0x25, 0x01, 0xFF }, version1);
+        Assert.Equal(new byte[] { 0x25, 0x01, 0xFF, 0xFF }, version2);
+    }
+
+    [Fact]
+    public void WhenTheSequenceFlagIsSet_ThenTheSequenceNumberIsRead()
+    {
+        // Act
+        var withSequence = NotificationReport.TryDecode([0x00, 0x00, 0x00, 0xFF, 0x06, 0x16, 0x80, 0x07], out var sequenced);
+        var withoutSequence = NotificationReport.TryDecode([0x00, 0x00, 0x00, 0xFF, 0x06, 0x16, 0x00], out var plain);
+
+        // Assert
+        Assert.True(withSequence && withoutSequence);
+        Assert.Equal((byte)7, sequenced!.SequenceNumber);
+        Assert.Equal(NotificationType.AccessControl, sequenced.NotificationType);
+        Assert.Equal((byte)0x16, sequenced.Event);
+        Assert.Null(plain!.SequenceNumber);
+        Assert.True(plain.EventParameter!.Value.IsEmpty);
+    }
+
+    [Fact]
+    public void WhenDecodingAVersionReportWithFirmwareTargets_ThenTheEntriesAreReadAndEncodedBack()
+    {
+        // Arrange
+        byte[] payload = [0x03, 0x04, 0x36, 0x01, 0x02, 0x00, 0x02, 0x05, 0x06, 0x07, 0x08];
+
+        // Act
+        var decoded = VersionReport.TryDecode(payload, out var report);
+        var encoded = report!.Encode(ZWaveCommandClasses.GetLatestVersion(ZWaveCommandClassId.Version));
+
+        // Assert
+        Assert.True(decoded);
+        Assert.Equal((byte)0x36, report!.ZWaveProtocolSubVersion);
+        Assert.Equal([(5, 6), (7, 8)], report.Entries!.Value.Select(entry => ((int)entry.FirmwareVersion, (int)entry.FirmwareSubVersion)));
+        Assert.Equal([0x86, 0x12, .. payload], encoded);
+    }
+
+    [Fact]
+    public void WhenDecodingAMultiCommandEncapsulation_ThenEveryInnerCommandIsAnEntry()
+    {
+        // Arrange
+        byte[] payload = [0x02, 0x03, 0x25, 0x03, 0xFF, 0x03, 0x80, 0x03, 0x64];
+
+        // Act
+        var decoded = MultiCmdEncap.TryDecode(payload, out var encapsulation);
+        var encoded = encapsulation!.Encode(1);
+
+        // Assert
+        Assert.True(decoded);
+        Assert.Collection(encapsulation!.EncapsulatedCommands,
+            entry => Assert.Equal((ZWaveCommandClassId.SwitchBinary, (byte)0x03, "FF"), (entry.CommandClass, entry.Command, Convert.ToHexString(entry.Data.Span))),
+            entry => Assert.Equal((ZWaveCommandClassId.Battery, (byte)0x03, "64"), (entry.CommandClass, entry.Command, Convert.ToHexString(entry.Data.Span))));
+        Assert.Equal([0x8F, 0x01, .. payload], encoded);
+    }
+
+    [Fact]
+    public void WhenEncodingAConfigurationSet_ThenTheSizeFieldIsComputed()
+    {
+        // Arrange
+        var set = new ConfigurationSet { ParameterNumber = 3, Default = false, ConfigurationValue = new byte[] { 0x00, 0x10 } };
+
+        // Act
+        var bytes = set.Encode(1);
+
+        // Assert
+        Assert.Equal(new byte[] { 0x70, 0x04, 0x03, 0x02, 0x00, 0x10 }, bytes);
+    }
+
+    private static MeterReport CreateMeterReport() => new()
+    {
+        MeterType = MeterType.ElectricMeter,
+        RateType = MeterReportRateType.Import,
+        ScaleBit2 = false,
+        ScaleBits10 = 2,
+        Precision = 1,
+        MeterValue = new byte[] { 0x64 }
+    };
+}
