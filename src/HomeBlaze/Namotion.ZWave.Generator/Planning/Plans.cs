@@ -9,6 +9,9 @@ internal readonly record struct MemberKey(int ParameterKey, byte FieldMask);
 internal sealed record MemberPlan(MemberKey Key, ParameterModel Parameter, FieldModel? Field, string Name, string TypeName, bool IsNullable, string Summary)
 {
     public string DeclaredType => IsNullable ? TypeName + "?" : TypeName;
+
+    /// <summary>Gets whether the type is a plain integer rather than an enum or ZWaveCommandClassId.</summary>
+    public bool IsInteger => TypeName is "byte" or "ushort" or "uint";
 }
 
 internal sealed record EnumMemberPlan(string Name, byte Value, string Summary);

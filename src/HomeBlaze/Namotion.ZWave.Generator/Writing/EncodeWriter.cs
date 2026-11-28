@@ -116,11 +116,9 @@ internal static class EncodeWriter
         writer.Close();
     }
 
-    private static string NameLiteral(ScopePlan scope, ParameterModel parameter) => CSharpText.Literal(DisplayName(scope, parameter));
-
-    /// <summary>The members that give a parameter its value: its own members, or the members of the parameters it sizes.</summary>
-    private static List<MemberPlan> GetOwnMembers(ScopePlan scope, ParameterModel parameter)
-        => scope.GetMembers(parameter.Key).Concat(GetSizedMembers(scope, parameter)).Distinct().ToList();
+    // The name used in exceptions about a parameter: its first own member, else its XML name.
+    private static string NameLiteral(ScopePlan scope, ParameterModel parameter)
+        => CSharpText.Literal(GetOwnMembers(scope, parameter).FirstOrDefault()?.Name ?? parameter.XmlName);
 
     private static List<MemberPlan> GetLaterMembers(ScopePlan scope, int index)
         => scope.Parameters.Skip(index + 1).SelectMany(parameter => scope.GetMembers(parameter.Key)).ToList();
@@ -156,6 +154,14 @@ internal static class EncodeWriter
         }
     }
 
+    private static string WriteMethod(int width) => width switch
+    {
+        1 => "WriteByte",
+        2 => "WriteUInt16",
+        3 => "WriteUInt24",
+        _ => "WriteUInt32"
+    };
+
     private static void Write(CodeWriter writer, string method, string value, string? local)
     {
         if (local is null)
@@ -175,7 +181,7 @@ internal static class EncodeWriter
         if (scope.FindMember(integer.Key) is { } member)
         {
             var value = Unwrapped(member);
-            return member.TypeName is "byte" or "ushort" or "uint" ? value : $"(byte){value}";
+            return member.IsInteger ? value : $"(byte){value}";
         }
 
         if (scope.GetSizedBy(integer.Key, 0xFF).Count > 0)
@@ -199,7 +205,7 @@ internal static class EncodeWriter
             if (scope.FindMember(structByte.Key, field.Mask) is { } member)
             {
                 var value = Unwrapped(member);
-                var cast = field.Kind == FieldKind.Enum && member.TypeName != "byte" ? "(int)" : "";
+                var cast = member.IsInteger ? "" : "(int)";
                 terms.Add(field.Kind == FieldKind.Flag
                     ? $"ZWaveEncoding.Flag({value}, {CSharpText.Hex(field.Mask)})"
                     : $"ZWaveEncoding.Field({cast}{value}, {CSharpText.Hex(field.Mask)}, {field.Shift}, nameof({member.Name}))");

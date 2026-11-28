@@ -104,7 +104,7 @@ internal static class DecodeWriter
     private static bool IsNeeded(ScopePlan scope, ParameterModel parameter) => parameter switch
     {
         BytesParameter or GroupParameter => true,
-        _ => scope.GetMembers(parameter.Key).Any() || GetSizedMembers(scope, parameter).Any() || scope.IsConditionTarget(parameter.Key)
+        _ => GetOwnMembers(scope, parameter).Count > 0 || scope.IsConditionTarget(parameter.Key)
     };
 
     private static string ReadCall(ScopePlan scope, ParameterModel parameter, string target) => parameter switch
@@ -144,6 +144,26 @@ internal static class DecodeWriter
         _ => throw new InvalidOperationException("Unknown size.")
     };
 
+    /// <summary>The value of a decoded parameter's local: unwrapped when the parameter is optional.</summary>
+    private static string LocalValue(ScopePlan scope, int parameterKey)
+        => scope.IsOptional(scope.GetParameter(parameterKey)) ? Local(parameterKey) + ".GetValueOrDefault()" : Local(parameterKey);
+
+    /// <summary>(value &amp; mask) &gt;&gt; shift, for a byte value.</summary>
+    private static string Masked(string value, byte mask, int shift) => (mask, shift) switch
+    {
+        (0xFF, 0) => value,
+        (_, 0) => $"({value} & {CSharpText.Hex(mask)})",
+        _ => $"(({value} & {CSharpText.Hex(mask)}) >> {CSharpText.Integer(shift)})"
+    };
+
+    private static string ReadMethod(int width) => width switch
+    {
+        1 => "TryReadByte",
+        2 => "TryReadUInt16",
+        3 => "TryReadUInt24",
+        _ => "TryReadUInt32"
+    };
+
     private static string GetLocalType(ScopePlan scope, ParameterModel parameter) => parameter switch
     {
         IntegerParameter integer => CommandPlanner.GetIntegerType(integer.Width),
@@ -165,7 +185,7 @@ internal static class DecodeWriter
 
         return member.Parameter switch
         {
-            IntegerParameter when member.TypeName is "byte" or "ushort" or "uint" => local,
+            IntegerParameter when member.IsInteger => local,
             IntegerParameter => $"({member.DeclaredType}){local}",
             BytesParameter when !member.IsNullable => local + ".ToArray()",
             _ => local

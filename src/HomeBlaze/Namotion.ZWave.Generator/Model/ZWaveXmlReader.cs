@@ -82,8 +82,8 @@ internal static class ZWaveXmlReader
             return Opaque(reason);
         }
 
-        var latestShape = LayoutBuilder.GetShape(command);
         var shapes = history.Select(entry => (entry.Version, Shape: LayoutBuilder.GetShape(entry.Command))).ToArray();
+        var latestShape = shapes[^1].Shape;
         foreach (var (version, shape) in shapes[..^1])
         {
             if (shape.Count > latestShape.Count || !shape.SequenceEqual(latestShape.Take(shape.Count)))
