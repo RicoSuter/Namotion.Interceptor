@@ -27,18 +27,35 @@ public static class ZWaveEncapsulation
     }
 
     /// <summary>
-    /// Encodes a command for an endpoint: as is for the root device (0), wrapped in a Multi Channel encapsulation otherwise.
+    /// Encodes a command for an endpoint: as is for the root device (0), otherwise wrapped in the Multi Channel
+    /// encapsulation for a node with Multi Channel version 2 or later, or in the Multi Instance encapsulation for version 1.
     /// </summary>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="endpoint"/> is above 127, or see <see cref="IZWaveCommand.EncodePayload"/>.</exception>
+    /// <param name="command">The command to encode.</param>
+    /// <param name="version">The version of the command's command class on the node.</param>
+    /// <param name="endpoint">The endpoint, 0 for the root device.</param>
+    /// <param name="multiChannelVersion">The version of the Multi Channel command class on the node, ignored for the root device.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="endpoint"/> is above 127 or, for an endpoint above 0, <paramref name="multiChannelVersion"/> is 0; or see <see cref="IZWaveCommand.EncodePayload"/>.</exception>
     /// <exception cref="InvalidOperationException">See <see cref="IZWaveCommand.EncodePayload"/>.</exception>
-    public static byte[] Encode(IZWaveCommand command, byte version, byte endpoint)
+    public static byte[] Encode(IZWaveCommand command, byte version, byte endpoint, byte multiChannelVersion)
     {
         ArgumentNullException.ThrowIfNull(command);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(endpoint, MaximumEndpoint);
-        var inner = command.Encode(version);
         if (endpoint == 0)
         {
-            return inner;
+            return command.Encode(version);
+        }
+
+        ArgumentOutOfRangeException.ThrowIfZero(multiChannelVersion);
+        var inner = command.Encode(version);
+        if (multiChannelVersion < MultiChannelCmdEncap.MinimumVersion)
+        {
+            return new MultiChannelMultiInstanceCmdEncap
+            {
+                Instance = endpoint,
+                EncapsulatedCommandClass = (ZWaveCommandClassId)inner[0],
+                EncapsulatedCommand = inner[1],
+                Parameter = inner.AsMemory(2)
+            }.Encode(MultiChannelMultiInstanceCmdEncap.MinimumVersion);
         }
 
         return new MultiChannelCmdEncap
@@ -161,7 +178,7 @@ public static class ZWaveEncapsulation
                 return;
             case MultiChannelMultiInstanceCmdEncap multiInstance when !context.Flags.HasFlag(ZWaveEncapsulationLayers.MultiChannel):
                 Decode(Inner(multiInstance.EncapsulatedCommandClass, multiInstance.EncapsulatedCommand, multiInstance.Parameter.Span),
-                    context with { Endpoint = multiInstance.Instance, Flags = context.Flags | ZWaveEncapsulationLayers.MultiChannel }, results);
+                    context with { Endpoint = multiInstance.Instance, Flags = context.Flags | ZWaveEncapsulationLayers.MultiChannel | ZWaveEncapsulationLayers.MultiInstance }, results);
                 return;
             case MultiCmdEncap { EncapsulatedCommands.IsEmpty: true }:
                 // Every encapsulation yields a command, so a Supervision session is always answered.

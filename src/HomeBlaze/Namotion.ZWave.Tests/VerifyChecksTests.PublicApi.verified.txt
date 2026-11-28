@@ -11690,7 +11690,7 @@ namespace Namotion.ZWave.CommandClasses
     {
         public static System.Collections.Immutable.ImmutableArray<Namotion.ZWave.CommandClasses.ZWaveSupervisionAnswer> CreateSupervisionAnswers(System.Collections.Immutable.ImmutableArray<Namotion.ZWave.CommandClasses.ZWaveReceivedCommand> received) { }
         public static System.Collections.Immutable.ImmutableArray<Namotion.ZWave.CommandClasses.ZWaveReceivedCommand> Decode(System.ReadOnlySpan<byte> command) { }
-        public static byte[] Encode(Namotion.ZWave.CommandClasses.IZWaveCommand command, byte version, byte endpoint) { }
+        public static byte[] Encode(Namotion.ZWave.CommandClasses.IZWaveCommand command, byte version, byte endpoint, byte multiChannelVersion) { }
     }
     [System.Flags]
     public enum ZWaveEncapsulationLayers
@@ -11700,6 +11700,7 @@ namespace Namotion.ZWave.CommandClasses
         MultiChannel = 2,
         MultiCommand = 4,
         Supervision = 8,
+        MultiInstance = 16,
     }
     public static class ZWaveLevel
     {

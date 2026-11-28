@@ -19,5 +19,8 @@ public enum ZWaveEncapsulationLayers
     MultiCommand = 4,
 
     /// <summary>Supervision Get; the sender expects a Supervision Report.</summary>
-    Supervision = 8
+    Supervision = 8,
+
+    /// <summary>Set together with <see cref="MultiChannel"/> when that layer was the Multi Instance encapsulation of Multi Channel version 1.</summary>
+    MultiInstance = 16
 }

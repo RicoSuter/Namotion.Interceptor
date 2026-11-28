@@ -38,7 +38,7 @@ public class ZWaveEncapsulationTests
         // Assert
         Assert.Equal(true, Assert.IsType<SwitchBinaryReport>(received.Command).IsOn);
         Assert.Equal(3, received.Endpoint);
-        Assert.Equal(ZWaveEncapsulationLayers.MultiChannel, received.Encapsulation);
+        Assert.Equal(ZWaveEncapsulationLayers.MultiChannel | ZWaveEncapsulationLayers.MultiInstance, received.Encapsulation);
     }
 
     [Fact]
@@ -169,6 +169,7 @@ public class ZWaveEncapsulationTests
     [Theory]
     [InlineData(new byte[] { 0x56, 0x01, 0x6C, 0x01, 0x05, 0x03, 0x25, 0x01, 0xFF, 0x99, 0xDE }, 0, ZWaveEncapsulationLayers.Crc16)]
     [InlineData(new byte[] { 0x60, 0x0D, 0x02, 0x00, 0x6C, 0x01, 0x05, 0x03, 0x25, 0x01, 0xFF }, 2, ZWaveEncapsulationLayers.MultiChannel)]
+    [InlineData(new byte[] { 0x60, 0x06, 0x02, 0x6C, 0x01, 0x05, 0x03, 0x25, 0x01, 0xFF }, 2, ZWaveEncapsulationLayers.MultiChannel | ZWaveEncapsulationLayers.MultiInstance)]
     public void WhenEncapsulationsAreOutsideTheSupervisionGet_ThenTheAnswerKeepsThem(byte[] frame, byte expectedEndpoint, ZWaveEncapsulationLayers expectedLayers)
     {
         // Act
@@ -245,19 +246,33 @@ public class ZWaveEncapsulationTests
         Assert.Equal(UnknownCommandReason.Unsupported, Assert.IsType<UnknownCommand>(received.Command).Reason);
     }
 
-    [Fact]
-    public void WhenEncodingForAnEndpoint_ThenTheCommandIsWrappedInMultiChannel()
+    [Theory]
+    [InlineData(0, 2, new byte[] { 0x25, 0x01, 0xFF })]
+    [InlineData(0, 0, new byte[] { 0x25, 0x01, 0xFF })]
+    [InlineData(2, 2, new byte[] { 0x60, 0x0D, 0x00, 0x02, 0x25, 0x01, 0xFF })]
+    [InlineData(2, 4, new byte[] { 0x60, 0x0D, 0x00, 0x02, 0x25, 0x01, 0xFF })]
+    [InlineData(2, 1, new byte[] { 0x60, 0x06, 0x02, 0x25, 0x01, 0xFF })]
+    public void WhenEncodingForAnEndpoint_ThenTheEncapsulationFollowsTheMultiChannelVersion(byte endpoint, byte multiChannelVersion, byte[] expected)
     {
         // Arrange
         var set = new SwitchBinarySet { TargetValue = SwitchBinaryTargetValue.On };
 
         // Act
-        var root = ZWaveEncapsulation.Encode(set, version: 1, endpoint: 0);
-        var endpoint = ZWaveEncapsulation.Encode(set, version: 1, endpoint: 2);
+        var bytes = ZWaveEncapsulation.Encode(set, version: 1, endpoint, multiChannelVersion);
 
         // Assert
-        Assert.Equal(new byte[] { 0x25, 0x01, 0xFF }, root);
-        Assert.Equal(new byte[] { 0x60, 0x0D, 0x00, 0x02, 0x25, 0x01, 0xFF }, endpoint);
-        Assert.Throws<ArgumentOutOfRangeException>(() => ZWaveEncapsulation.Encode(set, version: 1, endpoint: 128));
+        Assert.Equal(expected, bytes);
+    }
+
+    [Theory]
+    [InlineData(128, 2)]
+    [InlineData(2, 0)]
+    public void WhenTheEndpointCannotBeAddressed_ThenEncodingFails(byte endpoint, byte multiChannelVersion)
+    {
+        // Arrange
+        var set = new SwitchBinarySet { TargetValue = SwitchBinaryTargetValue.On };
+
+        // Act & Assert
+        Assert.Throws<ArgumentOutOfRangeException>(() => ZWaveEncapsulation.Encode(set, version: 1, endpoint, multiChannelVersion));
     }
 }
