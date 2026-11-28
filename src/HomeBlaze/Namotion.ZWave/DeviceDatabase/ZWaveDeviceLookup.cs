@@ -25,7 +25,10 @@ internal sealed class ZWaveDeviceLookup
     /// <summary>The entries in index order.</summary>
     public ImmutableArray<ZWaveDeviceLookupEntry> Entries { get; }
 
-    /// <exception cref="InvalidOperationException">The index has another format version or invalid content.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// The index has another format version or invalid content: a null element, a missing name, label or text, a duplicate
+    /// manufacturer ID, or an invalid firmware version or condition.
+    /// </exception>
     public static ZWaveDeviceLookup Create(ZWaveDeviceIndex index)
     {
         if (index.FormatVersion != ZWaveDeviceIndex.CurrentFormatVersion)
@@ -33,9 +36,24 @@ internal sealed class ZWaveDeviceLookup
             throw new InvalidOperationException($"The device index has format version {index.FormatVersion}, but {ZWaveDeviceIndex.CurrentFormatVersion} is required.");
         }
 
-        var manufacturerNames = OrEmpty(index.Manufacturers).ToFrozenDictionary(manufacturer => manufacturer.Id, manufacturer => manufacturer.Name);
-        var entries = OrEmpty(index.Devices).Select(entry => new ZWaveDeviceLookupEntry(entry)).ToImmutableArray();
-        return new ZWaveDeviceLookup(entries, manufacturerNames);
+        var manufacturerNames = new Dictionary<ushort, string>();
+        foreach (var manufacturer in OrEmpty(index.Manufacturers))
+        {
+            if (manufacturer?.Name is not { } name)
+            {
+                throw new InvalidOperationException("The device index has a manufacturer without a name.");
+            }
+
+            if (!manufacturerNames.TryAdd(manufacturer.Id, name))
+            {
+                throw new InvalidOperationException($"The device index has the manufacturer ID 0x{manufacturer.Id:x4} twice.");
+            }
+        }
+
+        var entries = OrEmpty(index.Devices)
+            .Select(entry => new ZWaveDeviceLookupEntry(entry ?? throw new InvalidOperationException("The device index has a device that is null.")))
+            .ToImmutableArray();
+        return new ZWaveDeviceLookup(entries, manufacturerNames.ToFrozenDictionary());
     }
 
     public string? GetManufacturerName(ushort manufacturerId) => _manufacturerNames.GetValueOrDefault(manufacturerId);
@@ -95,13 +113,17 @@ internal sealed class ZWaveDeviceLookupEntry
     // The comments of an entry without conditional comments, built once instead of on every lookup.
     private readonly ImmutableArray<ZWaveDeviceComment> _fixedComments;
 
-    /// <exception cref="InvalidOperationException">The entry has no or an empty label, or an invalid firmware version or condition.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// The entry has no manufacturer, no or an empty label, a null element or text, or an invalid firmware version or condition.
+    /// </exception>
     public ZWaveDeviceLookupEntry(ZWaveDeviceIndexEntry entry)
     {
         File = entry.File;
         ManufacturerId = entry.ManufacturerId;
-        Manufacturer = entry.Manufacturer;
-        Products = ZWaveDeviceLookup.OrEmpty(entry.Products).Select(product => (product.ProductType, product.ProductId)).ToImmutableArray();
+        Manufacturer = entry.Manufacturer ?? throw Invalid("no manufacturer");
+        Products = ZWaveDeviceLookup.OrEmpty(entry.Products)
+            .Select(product => product is null ? throw Invalid("a product that is null") : (product.ProductType, product.ProductId))
+            .ToImmutableArray();
         FirmwareMin = ParseVersion(entry.FirmwareMin);
         FirmwareMax = ParseVersion(entry.FirmwareMax);
         Preferred = entry.Preferred;
@@ -113,14 +135,16 @@ internal sealed class ZWaveDeviceLookupEntry
         _wakeUp = Variants(entry.WakeUp, EmptyAsNull);
         _manual = Variants(entry.Manual, ParseManualUrl);
         _comments = ZWaveDeviceLookup.OrEmpty(entry.Comments)
-            .Select(comment => new ZWaveDeviceLookupVariant<ZWaveDeviceComment>(ParseCondition(comment.If), new ZWaveDeviceComment(ParseLevel(comment.Level), comment.Text)))
+            .Select(comment => comment?.Text is { } text
+                ? new ZWaveDeviceLookupVariant<ZWaveDeviceComment>(ParseCondition(comment.If), new ZWaveDeviceComment(ParseLevel(comment.Level), text))
+                : throw Invalid("a comment without text"))
             .ToArray();
         _fixedComments = _comments.Any(comment => comment.Condition is not null)
             ? default
             : _comments.Select(comment => comment.Value).ToImmutableArray();
         if (_label.Length == 0)
         {
-            throw new InvalidOperationException($"The device index entry {File} has no label.");
+            throw Invalid("no label");
         }
     }
 
@@ -185,8 +209,12 @@ internal sealed class ZWaveDeviceLookupEntry
 
     private ZWaveDeviceLookupVariant<T>[] Variants<T>(IReadOnlyList<ZWaveDeviceIndexVariant>? variants, Func<string, T> convert)
         => ZWaveDeviceLookup.OrEmpty(variants)
-            .Select(variant => new ZWaveDeviceLookupVariant<T>(ParseCondition(variant.If), convert(variant.Value)))
+            .Select(variant => variant?.Value is { } value
+                ? new ZWaveDeviceLookupVariant<T>(ParseCondition(variant.If), convert(value))
+                : throw Invalid("a text variant without value"))
             .ToArray();
+
+    private InvalidOperationException Invalid(string problem) => new($"The device index entry {File} has {problem}.");
 
     private ZWaveDeviceCondition? ParseCondition(string? condition)
     {
@@ -209,7 +237,7 @@ internal sealed class ZWaveDeviceLookupEntry
     private static string? EmptyAsNull(string text) => text.Length == 0 ? null : text;
 
     private string NonEmptyLabel(string label)
-        => label.Length > 0 ? label : throw new InvalidOperationException($"The device index entry {File} has an empty label.");
+        => label.Length > 0 ? label : throw Invalid("an empty label");
 
     // Only web links: Uri also takes a rooted path as an absolute file URI on Unix, which no manual link is.
     private static Uri? ParseManualUrl(string text)

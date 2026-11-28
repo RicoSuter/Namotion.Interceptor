@@ -146,6 +146,27 @@ public class ZWaveDeviceLookupTests
         Assert.Throws<InvalidOperationException>(() => ZWaveDeviceDatabase.Load(Compress(json)));
     }
 
+    [Theory]
+    [InlineData("""{"formatVersion":1,"devices":[null]}""")]
+    [InlineData("""{"formatVersion":1,"manufacturers":[null]}""")]
+    [InlineData("""{"formatVersion":1,"manufacturers":[{"id":1,"name":"A"},{"id":1,"name":"B"}]}""")]
+    [InlineData("""{"formatVersion":1,"manufacturers":[{"id":1}]}""")]
+    [InlineData("""{"formatVersion":1,"devices":[{"file":"x.json","manufacturer":"M","firmwareMin":"0.0","firmwareMax":"255.255","label":[{}]}]}""")]
+    [InlineData("""{"formatVersion":1,"devices":[{"file":"x.json","manufacturer":"M","firmwareMin":"0.0","firmwareMax":"255.255","label":[null]}]}""")]
+    [InlineData("""{"formatVersion":1,"devices":[{"file":"x.json","manufacturer":"M","firmwareMin":"0.0","firmwareMax":"255.255"}]}""")]
+    [InlineData("""{"formatVersion":1,"devices":[{"file":"x.json","firmwareMin":"0.0","firmwareMax":"255.255","label":[{"value":"L"}]}]}""")]
+    [InlineData("""{"formatVersion":1,"devices":[{"file":"x.json","manufacturer":"M","products":[null],"firmwareMin":"0.0","firmwareMax":"255.255","label":[{"value":"L"}]}]}""")]
+    [InlineData("""{"formatVersion":1,"devices":[{"file":"x.json","manufacturer":"M","firmwareMin":"0.0","firmwareMax":"255.255","label":[{"value":"L"}],"description":[null]}]}""")]
+    [InlineData("""{"formatVersion":1,"devices":[{"file":"x.json","manufacturer":"M","firmwareMin":"0.0","firmwareMax":"255.255","label":[{"value":"L"}],"wakeUp":[{"if":"firmwareVersion >= 1.0"}]}]}""")]
+    [InlineData("""{"formatVersion":1,"devices":[{"file":"x.json","manufacturer":"M","firmwareMin":"0.0","firmwareMax":"255.255","label":[{"value":"L"}],"manual":[null]}]}""")]
+    [InlineData("""{"formatVersion":1,"devices":[{"file":"x.json","manufacturer":"M","firmwareMin":"0.0","firmwareMax":"255.255","label":[{"value":"L"}],"comments":[null]}]}""")]
+    [InlineData("""{"formatVersion":1,"devices":[{"file":"x.json","manufacturer":"M","firmwareMin":"0.0","firmwareMax":"255.255","label":[{"value":"L"}],"comments":[{"level":"info"}]}]}""")]
+    public void WhenTheIndexHasMissingOrDuplicateValues_ThenLoadingFails(string json)
+    {
+        // Act & Assert
+        Assert.Throws<InvalidOperationException>(() => ZWaveDeviceDatabase.Load(Compress(json)));
+    }
+
     [Fact]
     public void WhenTheStreamIsNoGzip_ThenLoadingFails()
     {
