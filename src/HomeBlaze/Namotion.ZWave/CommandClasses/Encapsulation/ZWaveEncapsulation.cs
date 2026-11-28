@@ -3,7 +3,8 @@ using System.Collections.Immutable;
 namespace Namotion.ZWave.CommandClasses;
 
 /// <summary>
-/// Unwraps and wraps the CRC-16, Multi Channel, Multi Command and Supervision encapsulations.
+/// Unwraps the CRC-16, Multi Channel (and its version 1 Multi Instance), Multi Command and Supervision encapsulations,
+/// and wraps a command for an endpoint.
 /// </summary>
 public static class ZWaveEncapsulation
 {
@@ -118,6 +119,10 @@ public static class ZWaveEncapsulation
                 Decode(Inner(multiChannel.EncapsulatedCommandClass, multiChannel.EncapsulatedCommand, multiChannel.Parameter.Span),
                     context with { Endpoint = multiChannel.SourceEndPoint, Flags = context.Flags | ZWaveEncapsulationLayers.MultiChannel }, results);
                 return;
+            case MultiChannelMultiInstanceCmdEncap multiInstance when !context.Flags.HasFlag(ZWaveEncapsulationLayers.MultiChannel):
+                Decode(Inner(multiInstance.EncapsulatedCommandClass, multiInstance.EncapsulatedCommand, multiInstance.Parameter.Span),
+                    context with { Endpoint = multiInstance.Instance, Flags = context.Flags | ZWaveEncapsulationLayers.MultiChannel }, results);
+                return;
             case MultiCmdEncap { EncapsulatedCommands.IsEmpty: true }:
                 // Every encapsulation yields a command, so a Supervision session is always answered.
                 Add(results, UnknownCommand.Create(command, UnknownCommandReason.Malformed), context);
@@ -133,7 +138,8 @@ public static class ZWaveEncapsulation
                 Decode(supervision.EncapsulatedCommand.Span,
                     context with { Flags = context.Flags | ZWaveEncapsulationLayers.Supervision, SupervisionSessionId = supervision.SessionId }, results);
                 return;
-            case Crc16Encap or MultiChannelCmdEncap or MultiCmdEncap or SupervisionGet:
+            case Crc16Encap or MultiChannelCmdEncap:
+            case MultiChannelMultiInstanceCmdEncap or MultiCmdEncap or SupervisionGet:
                 Add(results, UnknownCommand.Create(command, UnknownCommandReason.Malformed), context);
                 return;
             case var decoded:

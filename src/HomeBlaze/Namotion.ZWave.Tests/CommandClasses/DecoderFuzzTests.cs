@@ -119,7 +119,7 @@ public class DecoderFuzzTests
 
         var inner = CreateEncapsulatedFrame(random, depth - 1);
         byte[] frame;
-        switch (random.Next(4))
+        switch (random.Next(5))
         {
             case 0:
                 frame = [0x56, 0x01, .. inner, 0, 0];
@@ -140,6 +140,8 @@ public class DecoderFuzzTests
                     1 => [0x8F, 0x01, 1, (byte)inner.Length, .. inner],
                     _ => [0x8F, 0x01, 2, (byte)inner.Length, .. inner, .. CreateLengthPrefixed(CreateEncapsulatedFrame(random, depth - 1))]
                 };
+            case 3:
+                return [0x60, 0x06, (byte)random.Next(256), .. inner];
             default:
                 return [0x6C, 0x01, (byte)random.Next(256), (byte)inner.Length, .. inner];
         }

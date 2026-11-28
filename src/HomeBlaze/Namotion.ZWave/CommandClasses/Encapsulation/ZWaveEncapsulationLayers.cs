@@ -12,7 +12,7 @@ public enum ZWaveEncapsulationLayers
     /// <summary>CRC-16 encapsulation with a verified checksum.</summary>
     Crc16 = 1,
 
-    /// <summary>Multi Channel encapsulation; the endpoint is the source endpoint.</summary>
+    /// <summary>Multi Channel encapsulation, whose source endpoint is the endpoint, or Multi Instance encapsulation (Multi Channel version 1), whose instance is the endpoint.</summary>
     MultiChannel = 2,
 
     /// <summary>One of several commands of a Multi Command encapsulation.</summary>

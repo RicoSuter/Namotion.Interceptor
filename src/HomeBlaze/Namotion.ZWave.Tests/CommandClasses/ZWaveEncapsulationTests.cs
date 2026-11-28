@@ -30,6 +30,18 @@ public class ZWaveEncapsulationTests
     }
 
     [Fact]
+    public void WhenAMultiInstanceCommandIsReceived_ThenTheInstanceIsTheEndpoint()
+    {
+        // Act
+        var received = ZWaveEncapsulation.Decode([0x60, 0x06, 0x03, 0x25, 0x03, 0xFF]).Single();
+
+        // Assert
+        Assert.Equal(true, Assert.IsType<SwitchBinaryReport>(received.Command).IsOn);
+        Assert.Equal(3, received.Endpoint);
+        Assert.Equal(ZWaveEncapsulationLayers.MultiChannel, received.Encapsulation);
+    }
+
+    [Fact]
     public void WhenAMultiCommandIsReceived_ThenEveryInnerCommandIsReturnedInOrder()
     {
         // Act
@@ -148,6 +160,8 @@ public class ZWaveEncapsulationTests
     [InlineData(new byte[] { 0x56, 0x01, 0x20, 0x03, 0xFF, 0x92, 0xA9 })]
     [InlineData(new byte[] { 0x60, 0x0D, 0x01, 0x00, 0x60, 0x0D, 0x02, 0x00, 0x25, 0x03, 0xFF })]
     [InlineData(new byte[] { 0x8F, 0x01, 0x01, 0x05, 0x25, 0x03 })]
+    [InlineData(new byte[] { 0x60, 0x06, 0x01, 0x60, 0x0D, 0x02, 0x00, 0x25, 0x03, 0xFF })]
+    [InlineData(new byte[] { 0x60, 0x0D, 0x01, 0x00, 0x60, 0x06, 0x02, 0x25, 0x03, 0xFF })]
     public void WhenAnEncapsulationIsInvalid_ThenOneMalformedCommandIsReturned(byte[] frame)
     {
         // Act
