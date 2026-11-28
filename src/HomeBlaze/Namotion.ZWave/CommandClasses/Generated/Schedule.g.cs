@@ -10,25 +10,6 @@ using System.Diagnostics.CodeAnalysis;
 namespace Namotion.ZWave.CommandClasses;
 
 /// <summary>
-/// The values of Recurrence Mode.
-/// </summary>
-public enum ScheduleRecurrenceMode : byte
-{
-    /// <summary>
-    /// Repeat every n hours
-    /// </summary>
-    RepeatEveryNHours = 0x00,
-    /// <summary>
-    /// Repeat every n days
-    /// </summary>
-    RepeatEveryNDays = 0x01,
-    /// <summary>
-    /// Repeat every n weeks
-    /// </summary>
-    RepeatEveryNWeeks = 0x02,
-}
-
-/// <summary>
 /// Schedule Support Get (SCHEDULE_SUPPORTED_GET, command class version 1 and later).
 /// </summary>
 public sealed partial record ScheduleSupportedGet : IZWaveCommand<ScheduleSupportedGet>
@@ -277,6 +258,7 @@ public sealed partial record ScheduleSupportedReportEntry
 /// <summary>
 /// Schedule Set (COMMAND_SCHEDULE_SET, command class version 1 and later).
 /// </summary>
+/// <remarks>The payload is not decoded: The second byte is the user identifier in version 1 and the schedule ID block in version 2 and later.</remarks>
 public sealed partial record ScheduleCommandScheduleSet : IZWaveCommand<ScheduleCommandScheduleSet>
 {
     /// <summary>
@@ -299,115 +281,14 @@ public sealed partial record ScheduleCommandScheduleSet : IZWaveCommand<Schedule
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Schedule ID.
+    /// Gets the payload, not decoded.
     /// </summary>
-    public required byte ScheduleId { get; init; }
-
-    /// <summary>
-    /// Schedule ID Block.
-    /// </summary>
-    public required byte ScheduleIdBlock { get; init; }
-
-    /// <summary>
-    /// Start Year.
-    /// </summary>
-    public required byte StartYear { get; init; }
-
-    /// <summary>
-    /// Start Month (Properties1).
-    /// </summary>
-    public required byte StartMonth { get; init; }
-
-    /// <summary>
-    /// Recurrence Offset (Properties1).
-    /// </summary>
-    public required byte RecurrenceOffset { get; init; }
-
-    /// <summary>
-    /// Start Day of Month (Properties2).
-    /// </summary>
-    public required byte StartDayOfMonth { get; init; }
-
-    /// <summary>
-    /// Recurrence Mode (Properties2).
-    /// </summary>
-    public required ScheduleRecurrenceMode RecurrenceMode { get; init; }
-
-    /// <summary>
-    /// Start Weekday (Properties3).
-    /// </summary>
-    public required byte StartWeekday { get; init; }
-
-    /// <summary>
-    /// Start Hour (Properties4).
-    /// </summary>
-    public required byte StartHour { get; init; }
-
-    /// <summary>
-    /// Duration Type (Properties4).
-    /// </summary>
-    public required byte DurationType { get; init; }
-
-    /// <summary>
-    /// Start Minute (Properties5).
-    /// </summary>
-    public required byte StartMinute { get; init; }
-
-    /// <summary>
-    /// Relative (Properties5).
-    /// </summary>
-    public required bool Relative { get; init; }
-
-    /// <summary>
-    /// Duration Byte.
-    /// </summary>
-    public required ushort DurationByte { get; init; }
-
-    /// <summary>
-    /// Reports to Follow.
-    /// </summary>
-    public required byte ReportsToFollow { get; init; }
-
-    /// <summary>
-    /// vg1.
-    /// </summary>
-    public required ImmutableArray<ScheduleCommandScheduleSetEntry> Entries { get; init; }
+    public required ReadOnlyMemory<byte> Payload { get; init; }
 
     /// <inheritdoc />
     public static bool TryDecode(ReadOnlySpan<byte> payload, [NotNullWhen(true)] out ScheduleCommandScheduleSet? command)
     {
-        command = null;
-        var reader = new ZWaveReader(payload);
-        if (!reader.TryReadByte(out var p0)) return false;
-        if (!reader.TryReadByte(out var p1)) return false;
-        if (!reader.TryReadByte(out var p2)) return false;
-        if (!reader.TryReadByte(out var p3)) return false;
-        if (!reader.TryReadByte(out var p4)) return false;
-        if (!reader.TryReadByte(out var p5)) return false;
-        if (!reader.TryReadByte(out var p6)) return false;
-        if (!reader.TryReadByte(out var p7)) return false;
-        if (!reader.TryReadUInt16(out var p8)) return false;
-        if (!reader.TryReadByte(out var p9)) return false;
-        if (!reader.TryReadByte(out var p10)) return false;
-        if (!ScheduleCommandScheduleSetEntry.TryDecodeList(ref reader, (p10 & 0xFF), out var p11)) return false;
-        command = new ScheduleCommandScheduleSet
-        {
-            ScheduleId = p0,
-            ScheduleIdBlock = p1,
-            StartYear = p2,
-            StartMonth = (byte)(p3 & 0x0F),
-            RecurrenceOffset = (byte)((p3 & 0xF0) >> 4),
-            StartDayOfMonth = (byte)(p4 & 0x1F),
-            RecurrenceMode = (ScheduleRecurrenceMode)((p4 & 0x60) >> 5),
-            StartWeekday = (byte)(p5 & 0x7F),
-            StartHour = (byte)(p6 & 0x1F),
-            DurationType = (byte)((p6 & 0xE0) >> 5),
-            StartMinute = (byte)(p7 & 0x3F),
-            Relative = (p7 & 0x40) != 0,
-            DurationByte = p8,
-            ReportsToFollow = p9,
-            Entries = p11,
-        };
+        command = new ScheduleCommandScheduleSet { Payload = payload.ToArray() };
         return true;
     }
 
@@ -415,70 +296,7 @@ public sealed partial record ScheduleCommandScheduleSet : IZWaveCommand<Schedule
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ScheduleCommandScheduleSet));
-        ZWaveEncoding.WriteByte(buffer, ScheduleId);
-        ZWaveEncoding.WriteByte(buffer, ScheduleIdBlock);
-        ZWaveEncoding.WriteByte(buffer, StartYear);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(StartMonth, 0x0F, 0, nameof(StartMonth)) | ZWaveEncoding.Field(RecurrenceOffset, 0xF0, 4, nameof(RecurrenceOffset))));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(StartDayOfMonth, 0x1F, 0, nameof(StartDayOfMonth)) | ZWaveEncoding.Field((int)RecurrenceMode, 0x60, 5, nameof(RecurrenceMode))));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(StartWeekday, 0x7F, 0, nameof(StartWeekday))));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(StartHour, 0x1F, 0, nameof(StartHour)) | ZWaveEncoding.Field(DurationType, 0xE0, 5, nameof(DurationType))));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(StartMinute, 0x3F, 0, nameof(StartMinute)) | ZWaveEncoding.Flag(Relative, 0x40)));
-        ZWaveEncoding.WriteUInt16(buffer, DurationByte);
-        ZWaveEncoding.WriteByte(buffer, ReportsToFollow);
-        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(ZWaveEncoding.Count(Entries), 0xFF, 0, "Number of Cmd to Follow"));
-        foreach (var entry in ZWaveEncoding.OrEmpty(Entries))
-        {
-            entry.Encode(buffer);
-        }
-    }
-}
-
-/// <summary>
-/// An entry of vg1 in Schedule Set.
-/// </summary>
-public sealed partial record ScheduleCommandScheduleSetEntry
-{
-
-    /// <summary>
-    /// Cmd Byte.
-    /// </summary>
-    public required ReadOnlyMemory<byte> CmdByte { get; init; }
-
-    internal static bool TryDecodeList(ref ZWaveReader reader, int count, out ImmutableArray<ScheduleCommandScheduleSetEntry> entries)
-    {
-        var builder = ImmutableArray.CreateBuilder<ScheduleCommandScheduleSetEntry>(Math.Min(Math.Max(count, 0), reader.Remaining));
-        while (count < 0 ? !reader.IsEnd : builder.Count < count)
-        {
-            if (!TryDecode(ref reader, out var entry))
-            {
-                entries = default;
-                return false;
-            }
-
-            builder.Add(entry);
-        }
-
-        entries = builder.DrainToImmutable();
-        return true;
-    }
-
-    private static bool TryDecode(ref ZWaveReader reader, [NotNullWhen(true)] out ScheduleCommandScheduleSetEntry? entry)
-    {
-        entry = null;
-        if (!reader.TryReadByte(out var p0)) return false;
-        if (!reader.TryReadBytes((p0 & 0xFF), out var p1Span)) return false;
-        var p1 = p1Span.ToArray();
-        entry = new ScheduleCommandScheduleSetEntry
-        {
-            CmdByte = p1,
-        };
-        return true;
-    }
-
-    internal void Encode(IBufferWriter<byte> buffer)
-    {
-        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(CmdByte.Length, 0xFF, 0, "Cmd Length"));
-        ZWaveEncoding.WriteBytes(buffer, CmdByte.Span);
+        ZWaveEncoding.WriteBytes(buffer, Payload.Span);
     }
 }
 
@@ -571,6 +389,7 @@ public sealed partial record ScheduleCommandScheduleGet : IZWaveCommand<Schedule
 /// <summary>
 /// Schedule Report (COMMAND_SCHEDULE_REPORT, command class version 1 and later).
 /// </summary>
+/// <remarks>The payload is not decoded: The second byte is the user identifier in version 1 and the schedule ID block in version 2 and later.</remarks>
 public sealed partial record ScheduleCommandScheduleReport : IZWaveCommand<ScheduleCommandScheduleReport>
 {
     /// <summary>
@@ -593,121 +412,14 @@ public sealed partial record ScheduleCommandScheduleReport : IZWaveCommand<Sched
     byte IZWaveCommand.Command => CommandId;
 
     /// <summary>
-    /// Schedule ID.
+    /// Gets the payload, not decoded.
     /// </summary>
-    public required byte ScheduleId { get; init; }
-
-    /// <summary>
-    /// Schedule ID Block.
-    /// </summary>
-    public required byte ScheduleIdBlock { get; init; }
-
-    /// <summary>
-    /// Start Year.
-    /// </summary>
-    public required byte StartYear { get; init; }
-
-    /// <summary>
-    /// Start Month (Properties1).
-    /// </summary>
-    public required byte StartMonth { get; init; }
-
-    /// <summary>
-    /// AID_RO (Properties1).
-    /// </summary>
-    public required byte AidRo { get; init; }
-
-    /// <summary>
-    /// Start Day of Month (Properties2).
-    /// </summary>
-    public required byte StartDayOfMonth { get; init; }
-
-    /// <summary>
-    /// Recurrence Mode (Properties2).
-    /// </summary>
-    public required ScheduleRecurrenceMode RecurrenceMode { get; init; }
-
-    /// <summary>
-    /// AID_RO_CTL (Properties2).
-    /// </summary>
-    public required bool AidRoCtl { get; init; }
-
-    /// <summary>
-    /// Start Weekday (Properties3).
-    /// </summary>
-    public required byte StartWeekday { get; init; }
-
-    /// <summary>
-    /// Start Hour (Properties4).
-    /// </summary>
-    public required byte StartHour { get; init; }
-
-    /// <summary>
-    /// Duration Type (Properties4).
-    /// </summary>
-    public required byte DurationType { get; init; }
-
-    /// <summary>
-    /// Start Minute (Properties5).
-    /// </summary>
-    public required byte StartMinute { get; init; }
-
-    /// <summary>
-    /// Relative (Properties5).
-    /// </summary>
-    public required bool Relative { get; init; }
-
-    /// <summary>
-    /// Duration Byte.
-    /// </summary>
-    public required ushort DurationByte { get; init; }
-
-    /// <summary>
-    /// Reports to Follow.
-    /// </summary>
-    public required byte ReportsToFollow { get; init; }
-
-    /// <summary>
-    /// vg1.
-    /// </summary>
-    public required ImmutableArray<ScheduleCommandScheduleReportEntry> Entries { get; init; }
+    public required ReadOnlyMemory<byte> Payload { get; init; }
 
     /// <inheritdoc />
     public static bool TryDecode(ReadOnlySpan<byte> payload, [NotNullWhen(true)] out ScheduleCommandScheduleReport? command)
     {
-        command = null;
-        var reader = new ZWaveReader(payload);
-        if (!reader.TryReadByte(out var p0)) return false;
-        if (!reader.TryReadByte(out var p1)) return false;
-        if (!reader.TryReadByte(out var p2)) return false;
-        if (!reader.TryReadByte(out var p3)) return false;
-        if (!reader.TryReadByte(out var p4)) return false;
-        if (!reader.TryReadByte(out var p5)) return false;
-        if (!reader.TryReadByte(out var p6)) return false;
-        if (!reader.TryReadByte(out var p7)) return false;
-        if (!reader.TryReadUInt16(out var p8)) return false;
-        if (!reader.TryReadByte(out var p9)) return false;
-        if (!reader.TryReadByte(out var p10)) return false;
-        if (!ScheduleCommandScheduleReportEntry.TryDecodeList(ref reader, (p10 & 0xFF), out var p11)) return false;
-        command = new ScheduleCommandScheduleReport
-        {
-            ScheduleId = p0,
-            ScheduleIdBlock = p1,
-            StartYear = p2,
-            StartMonth = (byte)(p3 & 0x0F),
-            AidRo = (byte)((p3 & 0xF0) >> 4),
-            StartDayOfMonth = (byte)(p4 & 0x1F),
-            RecurrenceMode = (ScheduleRecurrenceMode)((p4 & 0x60) >> 5),
-            AidRoCtl = (p4 & 0x80) != 0,
-            StartWeekday = (byte)(p5 & 0x7F),
-            StartHour = (byte)(p6 & 0x1F),
-            DurationType = (byte)((p6 & 0xE0) >> 5),
-            StartMinute = (byte)(p7 & 0x3F),
-            Relative = (p7 & 0x40) != 0,
-            DurationByte = p8,
-            ReportsToFollow = p9,
-            Entries = p11,
-        };
+        command = new ScheduleCommandScheduleReport { Payload = payload.ToArray() };
         return true;
     }
 
@@ -715,70 +427,7 @@ public sealed partial record ScheduleCommandScheduleReport : IZWaveCommand<Sched
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ScheduleCommandScheduleReport));
-        ZWaveEncoding.WriteByte(buffer, ScheduleId);
-        ZWaveEncoding.WriteByte(buffer, ScheduleIdBlock);
-        ZWaveEncoding.WriteByte(buffer, StartYear);
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(StartMonth, 0x0F, 0, nameof(StartMonth)) | ZWaveEncoding.Field(AidRo, 0xF0, 4, nameof(AidRo))));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(StartDayOfMonth, 0x1F, 0, nameof(StartDayOfMonth)) | ZWaveEncoding.Field((int)RecurrenceMode, 0x60, 5, nameof(RecurrenceMode)) | ZWaveEncoding.Flag(AidRoCtl, 0x80)));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(StartWeekday, 0x7F, 0, nameof(StartWeekday))));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(StartHour, 0x1F, 0, nameof(StartHour)) | ZWaveEncoding.Field(DurationType, 0xE0, 5, nameof(DurationType))));
-        ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(StartMinute, 0x3F, 0, nameof(StartMinute)) | ZWaveEncoding.Flag(Relative, 0x40)));
-        ZWaveEncoding.WriteUInt16(buffer, DurationByte);
-        ZWaveEncoding.WriteByte(buffer, ReportsToFollow);
-        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(ZWaveEncoding.Count(Entries), 0xFF, 0, "Number of Cmd to Follow"));
-        foreach (var entry in ZWaveEncoding.OrEmpty(Entries))
-        {
-            entry.Encode(buffer);
-        }
-    }
-}
-
-/// <summary>
-/// An entry of vg1 in Schedule Report.
-/// </summary>
-public sealed partial record ScheduleCommandScheduleReportEntry
-{
-
-    /// <summary>
-    /// Cmd Byte.
-    /// </summary>
-    public required ReadOnlyMemory<byte> CmdByte { get; init; }
-
-    internal static bool TryDecodeList(ref ZWaveReader reader, int count, out ImmutableArray<ScheduleCommandScheduleReportEntry> entries)
-    {
-        var builder = ImmutableArray.CreateBuilder<ScheduleCommandScheduleReportEntry>(Math.Min(Math.Max(count, 0), reader.Remaining));
-        while (count < 0 ? !reader.IsEnd : builder.Count < count)
-        {
-            if (!TryDecode(ref reader, out var entry))
-            {
-                entries = default;
-                return false;
-            }
-
-            builder.Add(entry);
-        }
-
-        entries = builder.DrainToImmutable();
-        return true;
-    }
-
-    private static bool TryDecode(ref ZWaveReader reader, [NotNullWhen(true)] out ScheduleCommandScheduleReportEntry? entry)
-    {
-        entry = null;
-        if (!reader.TryReadByte(out var p0)) return false;
-        if (!reader.TryReadBytes((p0 & 0xFF), out var p1Span)) return false;
-        var p1 = p1Span.ToArray();
-        entry = new ScheduleCommandScheduleReportEntry
-        {
-            CmdByte = p1,
-        };
-        return true;
-    }
-
-    internal void Encode(IBufferWriter<byte> buffer)
-    {
-        ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(CmdByte.Length, 0xFF, 0, "Cmd Length"));
-        ZWaveEncoding.WriteBytes(buffer, CmdByte.Span);
+        ZWaveEncoding.WriteBytes(buffer, Payload.Span);
     }
 }
 

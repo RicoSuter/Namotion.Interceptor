@@ -3091,23 +3091,7 @@ namespace Namotion.ZWave.CommandClasses
     public sealed class GeographicLocationReport : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.GeographicLocationReport>, System.IEquatable<Namotion.ZWave.CommandClasses.GeographicLocationReport>
     {
         public GeographicLocationReport() { }
-        public byte? Altitude158 { get; init; }
-        public byte? Altitude2316 { get; init; }
-        public byte? Altitude70 { get; init; }
-        public byte? LatitudeFraction158 { get; init; }
-        public byte? LatitudeFraction2216 { get; init; }
-        public byte? LatitudeFraction70 { get; init; }
-        public bool? LatitudeInteger0 { get; init; }
-        public byte? LatitudeInteger71 { get; init; }
-        public bool? LatitudeSign { get; init; }
-        public required byte LongitudeFraction158 { get; init; }
-        public required byte LongitudeFraction2216 { get; init; }
-        public required byte LongitudeFraction70 { get; init; }
-        public required bool LongitudeInteger0 { get; init; }
-        public required byte LongitudeInteger71 { get; init; }
-        public required bool LongitudeSign { get; init; }
-        public byte? Quality { get; init; }
-        public bool? ReadOnly { get; init; }
+        public required System.ReadOnlyMemory<byte> Payload { get; init; }
         public static Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
         public static byte CommandId { get; }
         public static byte MinimumVersion { get; }
@@ -3117,21 +3101,7 @@ namespace Namotion.ZWave.CommandClasses
     public sealed class GeographicLocationSet : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.GeographicLocationSet>, System.IEquatable<Namotion.ZWave.CommandClasses.GeographicLocationSet>
     {
         public GeographicLocationSet() { }
-        public byte? Altitude158 { get; init; }
-        public byte? Altitude2316 { get; init; }
-        public byte? Altitude70 { get; init; }
-        public byte? LatitudeFraction158 { get; init; }
-        public byte? LatitudeFraction2216 { get; init; }
-        public byte? LatitudeFraction70 { get; init; }
-        public bool? LatitudeInteger0 { get; init; }
-        public byte? LatitudeInteger71 { get; init; }
-        public bool? LatitudeSign { get; init; }
-        public required byte LongitudeFraction158 { get; init; }
-        public required byte LongitudeFraction2216 { get; init; }
-        public required byte LongitudeFraction70 { get; init; }
-        public required bool LongitudeInteger0 { get; init; }
-        public required byte LongitudeInteger71 { get; init; }
-        public required bool LongitudeSign { get; init; }
+        public required System.ReadOnlyMemory<byte> Payload { get; init; }
         public static Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
         public static byte CommandId { get; }
         public static byte MinimumVersion { get; }
@@ -6888,61 +6858,22 @@ namespace Namotion.ZWave.CommandClasses
     public sealed class ScheduleCommandScheduleReport : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.ScheduleCommandScheduleReport>, System.IEquatable<Namotion.ZWave.CommandClasses.ScheduleCommandScheduleReport>
     {
         public ScheduleCommandScheduleReport() { }
-        public required byte AidRo { get; init; }
-        public required bool AidRoCtl { get; init; }
-        public required ushort DurationByte { get; init; }
-        public required byte DurationType { get; init; }
-        public required System.Collections.Immutable.ImmutableArray<Namotion.ZWave.CommandClasses.ScheduleCommandScheduleReportEntry> Entries { get; init; }
-        public required Namotion.ZWave.CommandClasses.ScheduleRecurrenceMode RecurrenceMode { get; init; }
-        public required bool Relative { get; init; }
-        public required byte ReportsToFollow { get; init; }
-        public required byte ScheduleId { get; init; }
-        public required byte ScheduleIdBlock { get; init; }
-        public required byte StartDayOfMonth { get; init; }
-        public required byte StartHour { get; init; }
-        public required byte StartMinute { get; init; }
-        public required byte StartMonth { get; init; }
-        public required byte StartWeekday { get; init; }
-        public required byte StartYear { get; init; }
+        public required System.ReadOnlyMemory<byte> Payload { get; init; }
         public static Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
         public static byte CommandId { get; }
         public static byte MinimumVersion { get; }
         public void EncodePayload(System.Buffers.IBufferWriter<byte> buffer, byte version) { }
         public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.ScheduleCommandScheduleReport? command) { }
     }
-    public sealed class ScheduleCommandScheduleReportEntry : System.IEquatable<Namotion.ZWave.CommandClasses.ScheduleCommandScheduleReportEntry>
-    {
-        public ScheduleCommandScheduleReportEntry() { }
-        public required System.ReadOnlyMemory<byte> CmdByte { get; init; }
-    }
     public sealed class ScheduleCommandScheduleSet : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.ScheduleCommandScheduleSet>, System.IEquatable<Namotion.ZWave.CommandClasses.ScheduleCommandScheduleSet>
     {
         public ScheduleCommandScheduleSet() { }
-        public required ushort DurationByte { get; init; }
-        public required byte DurationType { get; init; }
-        public required System.Collections.Immutable.ImmutableArray<Namotion.ZWave.CommandClasses.ScheduleCommandScheduleSetEntry> Entries { get; init; }
-        public required Namotion.ZWave.CommandClasses.ScheduleRecurrenceMode RecurrenceMode { get; init; }
-        public required byte RecurrenceOffset { get; init; }
-        public required bool Relative { get; init; }
-        public required byte ReportsToFollow { get; init; }
-        public required byte ScheduleId { get; init; }
-        public required byte ScheduleIdBlock { get; init; }
-        public required byte StartDayOfMonth { get; init; }
-        public required byte StartHour { get; init; }
-        public required byte StartMinute { get; init; }
-        public required byte StartMonth { get; init; }
-        public required byte StartWeekday { get; init; }
-        public required byte StartYear { get; init; }
+        public required System.ReadOnlyMemory<byte> Payload { get; init; }
         public static Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
         public static byte CommandId { get; }
         public static byte MinimumVersion { get; }
         public void EncodePayload(System.Buffers.IBufferWriter<byte> buffer, byte version) { }
         public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.ScheduleCommandScheduleSet? command) { }
-    }
-    public sealed class ScheduleCommandScheduleSetEntry : System.IEquatable<Namotion.ZWave.CommandClasses.ScheduleCommandScheduleSetEntry>
-    {
-        public ScheduleCommandScheduleSetEntry() { }
-        public required System.ReadOnlyMemory<byte> CmdByte { get; init; }
     }
     public sealed class ScheduleEntryLockDailyRepeatingGet : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.ScheduleEntryLockDailyRepeatingGet>, System.IEquatable<Namotion.ZWave.CommandClasses.ScheduleEntryLockDailyRepeatingGet>
     {
@@ -7327,12 +7258,6 @@ namespace Namotion.ZWave.CommandClasses
         public static byte MinimumVersion { get; }
         public void EncodePayload(System.Buffers.IBufferWriter<byte> buffer, byte version) { }
         public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.ScheduleEntryLockYearDaySet? command) { }
-    }
-    public enum ScheduleRecurrenceMode : byte
-    {
-        RepeatEveryNHours = 0,
-        RepeatEveryNDays = 1,
-        RepeatEveryNWeeks = 2,
     }
     public sealed class ScheduleRemove : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.ScheduleRemove>, System.IEquatable<Namotion.ZWave.CommandClasses.ScheduleRemove>
     {
