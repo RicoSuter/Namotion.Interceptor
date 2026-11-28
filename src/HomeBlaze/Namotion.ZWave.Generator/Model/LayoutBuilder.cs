@@ -157,11 +157,11 @@ internal static class LayoutBuilder
                 parameter = new StructByteParameter(key, name, BuildFields(element));
                 return true;
             case "VARIANT":
-                return TryBuildBytes(key, name, TryGetVariantSize(element, name), out parameter, out reason);
+                return TryBuildBytes(key, name, GetVariantSize(element, name), out parameter, out reason);
             case "ARRAY":
                 return TryBuildBytes(key, name, GetArraySize(element, name), out parameter, out reason);
             case "BITMASK":
-                return TryBuildBytes(key, name, TryGetBitMaskSize(element, name), out parameter, out reason);
+                return TryBuildBytes(key, name, GetBitMaskSize(element, name), out parameter, out reason);
             case "MARKER" or "MULTI_ARRAY":
                 reason = $"Parameter '{name}' has the unsupported type {type}.";
                 return false;
@@ -210,7 +210,7 @@ internal static class LayoutBuilder
         return shift;
     }
 
-    private static (SizeSource?, string?) TryGetVariantSize(XElement element, string name)
+    private static (SizeSource?, string?) GetVariantSize(XElement element, string name)
     {
         var variant = element.Element("variant") ?? throw new InvalidDataException($"VARIANT parameter '{name}' has no <variant>.");
         return CreateSize(
@@ -221,7 +221,7 @@ internal static class LayoutBuilder
     private static (SizeSource?, string?) GetArraySize(XElement element, string name)
         => element.Element("arrayattrib") is { } attribute ? (new FixedSize(XmlValues.Number(attribute, "len")), null) : (null, $"ARRAY parameter '{name}' has no length.");
 
-    private static (SizeSource?, string?) TryGetBitMaskSize(XElement element, string name)
+    private static (SizeSource?, string?) GetBitMaskSize(XElement element, string name)
     {
         var bitMask = element.Element("bitmask") ?? throw new InvalidDataException($"BITMASK parameter '{name}' has no <bitmask>.");
         if (XmlValues.OptionalNumber(bitMask, "len") is { } length)
