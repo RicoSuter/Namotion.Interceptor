@@ -12395,6 +12395,43 @@ namespace Namotion.ZWave.CommandClasses
 }
 namespace Namotion.ZWave.DeviceDatabase
 {
+    public sealed class ZWaveDeviceComment : System.IEquatable<Namotion.ZWave.DeviceDatabase.ZWaveDeviceComment>
+    {
+        public ZWaveDeviceComment(Namotion.ZWave.DeviceDatabase.ZWaveDeviceCommentLevel Level, string Text) { }
+        public Namotion.ZWave.DeviceDatabase.ZWaveDeviceCommentLevel Level { get; init; }
+        public string Text { get; init; }
+    }
+    public enum ZWaveDeviceCommentLevel
+    {
+        Info = 0,
+        Warning = 1,
+        Error = 2,
+    }
+    public static class ZWaveDeviceDatabase
+    {
+        public static string? GetManufacturerName(ushort manufacturerId) { }
+        public static bool TryFind(ushort manufacturerId, ushort productType, ushort productId, Namotion.ZWave.DeviceDatabase.ZWaveFirmwareVersion? firmwareVersion, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.DeviceDatabase.ZWaveDeviceDescription? description, Namotion.ZWave.DeviceDatabase.ZWaveFirmwareVersion? sdkVersion = default) { }
+    }
+    public sealed class ZWaveDeviceDescription : System.IEquatable<Namotion.ZWave.DeviceDatabase.ZWaveDeviceDescription>
+    {
+        public ZWaveDeviceDescription(ushort ManufacturerId, ushort ProductType, ushort ProductId, string Manufacturer, string Label, string? Description, Namotion.ZWave.DeviceDatabase.ZWaveFirmwareVersion FirmwareMin, Namotion.ZWave.DeviceDatabase.ZWaveFirmwareVersion FirmwareMax, string? Inclusion, string? Exclusion, string? Reset, string? WakeUp, System.Uri? ManualUrl, System.Collections.Immutable.ImmutableArray<Namotion.ZWave.DeviceDatabase.ZWaveDeviceComment> Comments) { }
+        public System.Collections.Immutable.ImmutableArray<Namotion.ZWave.DeviceDatabase.ZWaveDeviceComment> Comments { get; init; }
+        public string? Description { get; init; }
+        public string? Exclusion { get; init; }
+        public Namotion.ZWave.DeviceDatabase.ZWaveFirmwareVersion FirmwareMax { get; init; }
+        public Namotion.ZWave.DeviceDatabase.ZWaveFirmwareVersion FirmwareMin { get; init; }
+        public string? Inclusion { get; init; }
+        public string Label { get; init; }
+        public System.Uri? ManualUrl { get; init; }
+        public string Manufacturer { get; init; }
+        public ushort ManufacturerId { get; init; }
+        public ushort ProductId { get; init; }
+        public ushort ProductType { get; init; }
+        public string? Reset { get; init; }
+        public string? WakeUp { get; init; }
+        public bool Equals(Namotion.ZWave.DeviceDatabase.ZWaveDeviceDescription? other) { }
+        public override int GetHashCode() { }
+    }
     public readonly struct ZWaveFirmwareVersion : System.IComparable<Namotion.ZWave.DeviceDatabase.ZWaveFirmwareVersion>, System.IEquatable<Namotion.ZWave.DeviceDatabase.ZWaveFirmwareVersion>
     {
         public ZWaveFirmwareVersion(byte Major, byte Minor, byte Patch = 0) { }
