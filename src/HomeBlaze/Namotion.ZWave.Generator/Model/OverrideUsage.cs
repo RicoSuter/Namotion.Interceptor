@@ -48,11 +48,28 @@ internal sealed class OverrideUsage(ZWaveGeneratorOverrides overrides)
                 throw new InvalidDataException($"{commandClass} {command} '{entry.Parameter}' already has a condition in zwave.xml; remove the override.");
             }
 
-            result[index] = result[index] with { Condition = new PresenceCondition(target.Key, entry.ParseMask()) };
+            var mask = entry.ParseMask();
+            ThrowIfNoFlag(commandClass, command, entry.Parameter, target, mask);
+            result[index] = result[index] with { Condition = new PresenceCondition(target.Key, mask) };
             _usedEntries.Add(entry);
         }
 
         return result;
+    }
+
+    // The encoder sets the condition through the member of the flag, or of the whole integer.
+    private static void ThrowIfNoFlag(string commandClass, string command, string parameter, ParameterModel target, byte mask)
+    {
+        var prefix = $"The conditional parameter override for {commandClass} {command} '{parameter}' has the mask 0x{mask:X2}";
+        switch (target)
+        {
+            case IntegerParameter when mask != byte.MaxValue:
+                throw new InvalidDataException($"{prefix}, but an integer condition needs 0xFF.");
+            case StructByteParameter structByte when !structByte.Fields.Any(field => field.Kind == FieldKind.Flag && field.Mask == mask):
+                throw new InvalidDataException($"{prefix}, which is no flag of '{target.XmlName}'.");
+            case BytesParameter or GroupParameter:
+                throw new InvalidDataException($"{prefix}, but '{target.XmlName}' is no integer or byte of fields.");
+        }
     }
 
     /// <summary>

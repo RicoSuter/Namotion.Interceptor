@@ -381,6 +381,25 @@ public class ZWaveXmlReaderTests
         Assert.Equal(new PresenceCondition(0, 0x80), parameter.Condition);
     }
 
+    [Theory]
+    [InlineData("Properties1", "0x40", "The conditional parameter override for COMMAND_CLASS_NOTIFICATION NOTIFICATION_REPORT 'Sequence Number' has the mask 0x40, which is no flag of 'Properties1'.")]
+    [InlineData("Event", "0x80", "The conditional parameter override for COMMAND_CLASS_NOTIFICATION NOTIFICATION_REPORT 'Sequence Number' has the mask 0x80, but an integer condition needs 0xFF.")]
+    public void WhenAConditionalParameterOverrideMaskIsNoFlagOfItsTarget_ThenReadingFails(string whenParameter, string mask, string message)
+    {
+        // Arrange
+        const string xml = """
+            <cmd_class key="0x71" version="1" name="COMMAND_CLASS_NOTIFICATION"><cmd key="0x05" name="NOTIFICATION_REPORT">
+              <param key="0x00" name="Event" type="BYTE" />
+              <param key="0x01" name="Properties1" type="STRUCT_BYTE"><bitfield key="0x00" fieldname="Length" fieldmask="0x1F" /><bitflag key="0x01" flagname="Sequence" flagmask="0x80" /></param>
+              <param key="0x02" name="Sequence Number" type="BYTE" />
+            </cmd></cmd_class>
+            """;
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidDataException>(() => Read(xml, CreateConditionalOverride("Sequence Number", whenParameter, mask)));
+        Assert.Equal(message, exception.Message);
+    }
+
     [Fact]
     public void WhenAConditionalParameterOverrideNamesAMissingParameter_ThenReadingFailsWithBothNames()
     {
@@ -467,9 +486,9 @@ public class ZWaveXmlReaderTests
         Assert.All(meter.Commands, command => Assert.False(command.IsOpaque));
     }
 
-    private static ZWaveGeneratorOverrides CreateConditionalOverride(string parameter, string whenParameter) => new()
+    private static ZWaveGeneratorOverrides CreateConditionalOverride(string parameter, string whenParameter, string mask = "0x80") => new()
     {
-        ConditionalParameters = [new ConditionalParameterOverride { CommandClass = "COMMAND_CLASS_NOTIFICATION", Command = "NOTIFICATION_REPORT", Parameter = parameter, WhenParameter = whenParameter, Mask = "0x80" }]
+        ConditionalParameters = [new ConditionalParameterOverride { CommandClass = "COMMAND_CLASS_NOTIFICATION", Command = "NOTIFICATION_REPORT", Parameter = parameter, WhenParameter = whenParameter, Mask = mask }]
     };
 
     private static IReadOnlyList<CommandClassModel> Read(string commandClasses, ZWaveGeneratorOverrides? overrides = null)

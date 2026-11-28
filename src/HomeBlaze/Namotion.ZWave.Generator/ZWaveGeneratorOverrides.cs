@@ -76,7 +76,8 @@ internal sealed class OpaqueCommandOverride
 }
 
 /// <summary>
-/// A parameter that is present only when <c>(WhenParameter &amp; Mask) != 0</c>, which zwave.xml does not mark.
+/// A parameter that is present only when <c>(WhenParameter &amp; Mask) != 0</c>, which zwave.xml does not mark. The mask is
+/// the mask of a flag of <c>WhenParameter</c>, or 0xFF when <c>WhenParameter</c> is an integer.
 /// </summary>
 internal sealed class ConditionalParameterOverride
 {
