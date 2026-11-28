@@ -977,6 +977,7 @@ namespace Namotion.ZWave.CommandClasses
     public sealed class BasicReport : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.BasicReport>, System.IEquatable<Namotion.ZWave.CommandClasses.BasicReport>
     {
         public BasicReport() { }
+        public byte? CurrentLevel { get; }
         public required byte CurrentValue { get; init; }
         public byte? Duration { get; init; }
         public byte? TargetValue { get; init; }
@@ -1086,6 +1087,8 @@ namespace Namotion.ZWave.CommandClasses
         public required byte BatteryLevel { get; init; }
         public Namotion.ZWave.CommandClasses.BatteryChargingStatus? ChargingStatus { get; init; }
         public bool? Disconnected { get; init; }
+        public bool IsLow { get; }
+        public byte? Level { get; }
         public bool? LowFluid { get; init; }
         public bool? LowTemperatureStatus { get; init; }
         public bool? Overheating { get; init; }
@@ -1140,6 +1143,7 @@ namespace Namotion.ZWave.CommandClasses
     {
         public CentralSceneNotification() { }
         public required Namotion.ZWave.CommandClasses.CentralSceneKeyAttributes KeyAttributes { get; init; }
+        public int? PressCount { get; }
         public required byte SceneNumber { get; init; }
         public required byte SequenceNumber { get; init; }
         public required bool SlowRefresh { get; init; }
@@ -1161,11 +1165,15 @@ namespace Namotion.ZWave.CommandClasses
     public sealed class CentralSceneSupportedReport : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.CentralSceneSupportedReport>, System.IEquatable<Namotion.ZWave.CommandClasses.CentralSceneSupportedReport>
     {
         public CentralSceneSupportedReport() { }
+        public bool AreKeyAttributesIdentical { get; }
+        public bool IsSlowRefreshSupported { get; }
         public required System.ReadOnlyMemory<byte> Payload { get; init; }
+        public byte? SupportedScenes { get; }
         public static Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
         public static byte CommandId { get; }
         public static byte MinimumVersion { get; }
         public void EncodePayload(System.Buffers.IBufferWriter<byte> buffer, byte version) { }
+        public System.Collections.Immutable.ImmutableArray<Namotion.ZWave.CommandClasses.CentralSceneKeyAttributes> GetSupportedKeyAttributes(int scene) { }
         public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.CentralSceneSupportedReport? command) { }
     }
     public sealed class ChimneyFanAlarmLogGet : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.ChimneyFanAlarmLogGet>, System.IEquatable<Namotion.ZWave.CommandClasses.ChimneyFanAlarmLogGet>
@@ -1949,6 +1957,7 @@ namespace Namotion.ZWave.CommandClasses
         public ConfigurationReport() { }
         public required System.ReadOnlyMemory<byte> ConfigurationValue { get; init; }
         public required byte ParameterNumber { get; init; }
+        public int? Value { get; }
         public static Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
         public static byte CommandId { get; }
         public static byte MinimumVersion { get; }
@@ -1965,6 +1974,8 @@ namespace Namotion.ZWave.CommandClasses
         public static byte CommandId { get; }
         public static byte MinimumVersion { get; }
         public void EncodePayload(System.Buffers.IBufferWriter<byte> buffer, byte version) { }
+        public static Namotion.ZWave.CommandClasses.ConfigurationSet Create(byte parameterNumber, int value, byte size) { }
+        public static Namotion.ZWave.CommandClasses.ConfigurationSet CreateDefault(byte parameterNumber) { }
         public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.ConfigurationSet? command) { }
     }
     public sealed class ControllerReplicationCtrlReplicationTransferGroup : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.ControllerReplicationCtrlReplicationTransferGroup>, System.IEquatable<Namotion.ZWave.CommandClasses.ControllerReplicationCtrlReplicationTransferGroup>
@@ -4602,10 +4613,14 @@ namespace Namotion.ZWave.CommandClasses
         public required System.ReadOnlyMemory<byte> MeterValue { get; init; }
         public required byte Precision { get; init; }
         public System.ReadOnlyMemory<byte>? PreviousMeterValue { get; init; }
+        public decimal? PreviousValue { get; }
         public required Namotion.ZWave.CommandClasses.MeterReportRateType RateType { get; init; }
+        public int Scale { get; }
         public byte? Scale2 { get; init; }
         public required bool ScaleBit2 { get; init; }
         public required byte ScaleBits10 { get; init; }
+        public Namotion.ZWave.CommandClasses.ZWaveScale? ScaleDefinition { get; }
+        public decimal? Value { get; }
         public static Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
         public static byte CommandId { get; }
         public static byte MinimumVersion { get; }
@@ -4656,6 +4671,7 @@ namespace Namotion.ZWave.CommandClasses
         public static byte CommandId { get; }
         public static byte MinimumVersion { get; }
         public void EncodePayload(System.Buffers.IBufferWriter<byte> buffer, byte version) { }
+        public System.Collections.Immutable.ImmutableArray<int> GetSupportedScales() { }
         public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.MeterSupportedReport? command) { }
     }
     public enum MeterSupportedReportRateType : byte
@@ -5076,6 +5092,7 @@ namespace Namotion.ZWave.CommandClasses
     {
         public MultiChannelCapabilityReport() { }
         public required System.ReadOnlyMemory<byte> CommandClass { get; init; }
+        public Namotion.ZWave.CommandClasses.ZWaveCommandClassList CommandClasses { get; }
         public required bool Dynamic { get; init; }
         public required byte EndPoint { get; init; }
         public required byte GenericDeviceClass { get; init; }
@@ -6143,6 +6160,7 @@ namespace Namotion.ZWave.CommandClasses
         public static byte CommandId { get; }
         public static byte MinimumVersion { get; }
         public void EncodePayload(System.Buffers.IBufferWriter<byte> buffer, byte version) { }
+        public System.Collections.Immutable.ImmutableArray<byte> GetSupportedEvents() { }
         public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.NotificationEventSupportedReport? command) { }
     }
     public sealed class NotificationGet : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.NotificationGet>, System.IEquatable<Namotion.ZWave.CommandClasses.NotificationGet>
@@ -6161,13 +6179,18 @@ namespace Namotion.ZWave.CommandClasses
     {
         public NotificationReport() { }
         public byte? Event { get; init; }
+        public Namotion.ZWave.CommandClasses.ZWaveNotificationEvent? EventDefinition { get; }
         public System.ReadOnlyMemory<byte>? EventParameter { get; init; }
+        public bool IsIdle { get; }
         public Namotion.ZWave.CommandClasses.NotificationStatus? NotificationStatus { get; init; }
         public Namotion.ZWave.CommandClasses.NotificationType? NotificationType { get; init; }
         public bool? Sequence { get; init; }
         public byte? SequenceNumber { get; init; }
+        public Namotion.ZWave.CommandClasses.ZWaveNotificationState? State { get; }
+        public Namotion.ZWave.CommandClasses.ZWaveNotificationTypeDefinition? TypeDefinition { get; }
         public required byte V1AlarmLevel { get; init; }
         public required byte V1AlarmType { get; init; }
+        public Namotion.ZWave.CommandClasses.ZWaveNotificationVariable? Variable { get; }
         public static Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
         public static byte CommandId { get; }
         public static byte MinimumVersion { get; }
@@ -6209,6 +6232,7 @@ namespace Namotion.ZWave.CommandClasses
         public static byte CommandId { get; }
         public static byte MinimumVersion { get; }
         public void EncodePayload(System.Buffers.IBufferWriter<byte> buffer, byte version) { }
+        public System.Collections.Immutable.ImmutableArray<Namotion.ZWave.CommandClasses.NotificationType> GetSupportedNotificationTypes() { }
         public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.NotificationSupportedReport? command) { }
     }
     public enum NotificationType : byte
@@ -7970,6 +7994,7 @@ namespace Namotion.ZWave.CommandClasses
     public sealed class SensorAlarmReport : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.SensorAlarmReport>, System.IEquatable<Namotion.ZWave.CommandClasses.SensorAlarmReport>
     {
         public SensorAlarmReport() { }
+        public bool IsAlarm { get; }
         public required ushort Seconds { get; init; }
         public required byte SensorState { get; init; }
         public required byte SensorType { get; init; }
@@ -8012,6 +8037,7 @@ namespace Namotion.ZWave.CommandClasses
     public sealed class SensorBinaryReport : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.SensorBinaryReport>, System.IEquatable<Namotion.ZWave.CommandClasses.SensorBinaryReport>
     {
         public SensorBinaryReport() { }
+        public bool? IsDetected { get; }
         public byte? SensorType { get; init; }
         public required Namotion.ZWave.CommandClasses.SensorBinarySensorValue SensorValue { get; init; }
         public static Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
@@ -8097,8 +8123,10 @@ namespace Namotion.ZWave.CommandClasses
         public SensorMultilevelReport() { }
         public required byte Precision { get; init; }
         public required byte Scale { get; init; }
+        public Namotion.ZWave.CommandClasses.ZWaveScale? ScaleDefinition { get; }
         public required Namotion.ZWave.CommandClasses.SensorMultilevelSensorType SensorType { get; init; }
         public required System.ReadOnlyMemory<byte> SensorValue { get; init; }
+        public decimal? Value { get; }
         public static Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
         public static byte CommandId { get; }
         public static byte MinimumVersion { get; }
@@ -8216,6 +8244,7 @@ namespace Namotion.ZWave.CommandClasses
         public static byte CommandId { get; }
         public static byte MinimumVersion { get; }
         public void EncodePayload(System.Buffers.IBufferWriter<byte> buffer, byte version) { }
+        public System.Collections.Immutable.ImmutableArray<byte> GetSupportedScales() { }
         public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.SensorMultilevelSupportedScaleReport? command) { }
     }
     public sealed class SensorMultilevelSupportedSensorReport : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.SensorMultilevelSupportedSensorReport>, System.IEquatable<Namotion.ZWave.CommandClasses.SensorMultilevelSupportedSensorReport>
@@ -8226,6 +8255,7 @@ namespace Namotion.ZWave.CommandClasses
         public static byte CommandId { get; }
         public static byte MinimumVersion { get; }
         public void EncodePayload(System.Buffers.IBufferWriter<byte> buffer, byte version) { }
+        public System.Collections.Immutable.ImmutableArray<Namotion.ZWave.CommandClasses.SensorMultilevelSensorType> GetSupportedSensorTypes() { }
         public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.SensorMultilevelSupportedSensorReport? command) { }
     }
     public sealed class SilenceAlarmSensorAlarmSet : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.SilenceAlarmSensorAlarmSet>, System.IEquatable<Namotion.ZWave.CommandClasses.SilenceAlarmSensorAlarmSet>
@@ -8508,6 +8538,7 @@ namespace Namotion.ZWave.CommandClasses
         public SwitchBinaryReport() { }
         public required Namotion.ZWave.CommandClasses.SwitchBinaryCurrentValue CurrentValue { get; init; }
         public Namotion.ZWave.CommandClasses.SwitchBinaryReportDuration? Duration { get; init; }
+        public bool? IsOn { get; }
         public Namotion.ZWave.CommandClasses.SwitchBinaryTargetValue? TargetValue { get; init; }
         public static Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
         public static byte CommandId { get; }
@@ -8642,6 +8673,7 @@ namespace Namotion.ZWave.CommandClasses
     public sealed class SwitchMultilevelReport : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.SwitchMultilevelReport>, System.IEquatable<Namotion.ZWave.CommandClasses.SwitchMultilevelReport>
     {
         public SwitchMultilevelReport() { }
+        public byte? CurrentLevel { get; }
         public required byte CurrentValue { get; init; }
         public byte? Duration { get; init; }
         public byte? TargetValue { get; init; }
@@ -9407,6 +9439,7 @@ namespace Namotion.ZWave.CommandClasses
         public required byte Precision { get; init; }
         public required byte Scale { get; init; }
         public required Namotion.ZWave.CommandClasses.ThermostatSetpointSetpointType SetpointType { get; init; }
+        public decimal? SetpointValue { get; }
         public required System.ReadOnlyMemory<byte> Value { get; init; }
         public static Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
         public static byte CommandId { get; }
@@ -9425,6 +9458,7 @@ namespace Namotion.ZWave.CommandClasses
         public static byte CommandId { get; }
         public static byte MinimumVersion { get; }
         public void EncodePayload(System.Buffers.IBufferWriter<byte> buffer, byte version) { }
+        public static Namotion.ZWave.CommandClasses.ThermostatSetpointSet Create(Namotion.ZWave.CommandClasses.ThermostatSetpointSetpointType setpointType, decimal value, byte scale) { }
         public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.ThermostatSetpointSet? command) { }
     }
     public enum ThermostatSetpointSetpointType : byte
@@ -10983,6 +11017,10 @@ namespace Namotion.ZWave.CommandClasses
         public void EncodePayload(System.Buffers.IBufferWriter<byte> buffer, byte version) { }
         public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.WindowCoveringSupportedReport? command) { }
     }
+    public static class ZWaveBitMask
+    {
+        public static System.Collections.Immutable.ImmutableArray<int> GetSetBits(System.ReadOnlySpan<byte> mask, int startValue) { }
+    }
     public enum ZWaveCommandClassId : byte
     {
         NoOperation = 0,
@@ -11124,6 +11162,13 @@ namespace Namotion.ZWave.CommandClasses
         Mark = 239,
         NonInteroperable = 240,
     }
+    public sealed class ZWaveCommandClassList : System.IEquatable<Namotion.ZWave.CommandClasses.ZWaveCommandClassList>
+    {
+        public ZWaveCommandClassList(System.Collections.Immutable.ImmutableArray<Namotion.ZWave.CommandClasses.ZWaveCommandClassId> Supported, System.Collections.Immutable.ImmutableArray<Namotion.ZWave.CommandClasses.ZWaveCommandClassId> Controlled) { }
+        public System.Collections.Immutable.ImmutableArray<Namotion.ZWave.CommandClasses.ZWaveCommandClassId> Controlled { get; init; }
+        public System.Collections.Immutable.ImmutableArray<Namotion.ZWave.CommandClasses.ZWaveCommandClassId> Supported { get; init; }
+        public static Namotion.ZWave.CommandClasses.ZWaveCommandClassList Parse(System.ReadOnlySpan<byte> list) { }
+    }
     public static class ZWaveCommandClasses
     {
         public static byte GetLatestVersion(Namotion.ZWave.CommandClasses.ZWaveCommandClassId commandClass) { }
@@ -11135,6 +11180,11 @@ namespace Namotion.ZWave.CommandClasses
     public static class ZWaveCommandExtensions
     {
         public static byte[] Encode(this Namotion.ZWave.CommandClasses.IZWaveCommand command, byte version) { }
+    }
+    public static class ZWaveLevel
+    {
+        public static byte? ToLevel(byte value) { }
+        public static bool? ToOnOff(byte value) { }
     }
     public sealed class ZWaveLongRangeZWaveLrCmdAssignIds : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.ZWaveLongRangeZWaveLrCmdAssignIds>, System.IEquatable<Namotion.ZWave.CommandClasses.ZWaveLongRangeZWaveLrCmdAssignIds>
     {
@@ -11303,6 +11353,11 @@ namespace Namotion.ZWave.CommandClasses
         public bool CanBeIdle { get; init; }
         public string Name { get; init; }
         public System.Collections.Immutable.ImmutableArray<Namotion.ZWave.CommandClasses.ZWaveNotificationState> States { get; init; }
+    }
+    public static class ZWaveNumber
+    {
+        public static decimal? Decode(System.ReadOnlySpan<byte> value, int precision) { }
+        public static byte[] Encode(decimal value, out byte precision) { }
     }
     public sealed class ZWavePlusInfoGet : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.ZWavePlusInfoGet>, System.IEquatable<Namotion.ZWave.CommandClasses.ZWavePlusInfoGet>
     {
