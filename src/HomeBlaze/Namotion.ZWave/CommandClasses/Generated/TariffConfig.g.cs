@@ -103,8 +103,7 @@ public sealed partial record TariffConfigTariffTblSupplierSet : IZWaveCommand<Ta
         if (!reader.TryReadByte(out var p7)) return false;
         if (!reader.TryReadUInt32(out var p8)) return false;
         if (!reader.TryReadByte(out var p9)) return false;
-        if (!reader.TryReadBytes((p9 & 0x1F), out var p10Span)) return false;
-        var p10 = p10Span.ToArray();
+        if (!reader.TryReadBytes((p9 & 0x1F), out var p10)) return false;
         command = new TariffConfigTariffTblSupplierSet
         {
             Year = p0,
@@ -117,7 +116,7 @@ public sealed partial record TariffConfigTariffTblSupplierSet : IZWaveCommand<Ta
             StandingChargePeriod = (byte)(p7 & 0x1F),
             StandingChargePrecision = (byte)((p7 & 0xE0) >> 5),
             StandingChargeValue = p8,
-            SupplierCharacter = p10,
+            SupplierCharacter = p10.ToArray(),
         };
         return true;
     }
@@ -241,11 +240,10 @@ public sealed partial record TariffConfigTariffTblRemove : IZWaveCommand<TariffC
         command = null;
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
-        if (!reader.TryReadBytes((p0 & 0x3F), out var p1Span)) return false;
-        var p1 = p1Span.ToArray();
+        if (!reader.TryReadBytes((p0 & 0x3F), out var p1)) return false;
         command = new TariffConfigTariffTblRemove
         {
-            RateParameterSetId = p1,
+            RateParameterSetId = p1.ToArray(),
         };
         return true;
     }

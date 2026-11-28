@@ -189,8 +189,7 @@ public sealed partial record AssociationCommandConfigurationCommandConfiguration
         if (!reader.TryReadByte(out var p2)) return false;
         if (!reader.TryReadByte(out var p3)) return false;
         if (!reader.TryReadByte(out var p4)) return false;
-        if (!reader.TryReadBytes(reader.Remaining, out var p5Span)) return false;
-        var p5 = p5Span.ToArray();
+        if (!reader.TryReadBytes(reader.Remaining, out var p5)) return false;
         command = new AssociationCommandConfigurationCommandConfigurationSet
         {
             GroupingIdentifier = p0,
@@ -198,7 +197,7 @@ public sealed partial record AssociationCommandConfigurationCommandConfiguration
             CommandLength = p2,
             CommandClassIdentifier = (ZWaveCommandClassId)p3,
             CommandIdentifier = p4,
-            CommandByte = p5,
+            CommandByte = p5.ToArray(),
         };
         return true;
     }
@@ -349,8 +348,7 @@ public sealed partial record AssociationCommandConfigurationCommandConfiguration
         if (!reader.TryReadByte(out var p3)) return false;
         if (!reader.TryReadByte(out var p4)) return false;
         if (!reader.TryReadByte(out var p5)) return false;
-        if (!reader.TryReadBytes(reader.Remaining, out var p6Span)) return false;
-        var p6 = p6Span.ToArray();
+        if (!reader.TryReadBytes(reader.Remaining, out var p6)) return false;
         command = new AssociationCommandConfigurationCommandConfigurationReport
         {
             GroupingIdentifier = p0,
@@ -360,7 +358,7 @@ public sealed partial record AssociationCommandConfigurationCommandConfiguration
             CommandLength = p3,
             CommandClassIdentifier = (ZWaveCommandClassId)p4,
             CommandIdentifier = p5,
-            CommandByte = p6,
+            CommandByte = p6.ToArray(),
         };
         return true;
     }

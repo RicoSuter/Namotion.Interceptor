@@ -44,7 +44,7 @@ public sealed partial record MultiCmdEncap : IZWaveCommand<MultiCmdEncap>
         command = null;
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
-        if (!MultiCmdEncapEncapsulatedCommand.TryDecodeList(ref reader, (p0 & 0xFF), out var p1)) return false;
+        if (!MultiCmdEncapEncapsulatedCommand.TryDecodeList(ref reader, p0, out var p1)) return false;
         command = new MultiCmdEncap
         {
             EncapsulatedCommands = p1,
@@ -109,13 +109,12 @@ public sealed partial record MultiCmdEncapEncapsulatedCommand
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
         if (!reader.TryReadByte(out var p2)) return false;
-        if (!reader.TryReadBytes((p0 & 0xFF) - 2, out var p3Span)) return false;
-        var p3 = p3Span.ToArray();
+        if (!reader.TryReadBytes(p0 - 2, out var p3)) return false;
         entry = new MultiCmdEncapEncapsulatedCommand
         {
             CommandClass = (ZWaveCommandClassId)p1,
             Command = p2,
-            Data = p3,
+            Data = p3.ToArray(),
         };
         return true;
     }

@@ -55,13 +55,12 @@ public sealed partial record NodeProvisioningSet : IZWaveCommand<NodeProvisionin
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
-        if (!reader.TryReadBytes((p1 & 0x1F), out var p2Span)) return false;
-        var p2 = p2Span.ToArray();
+        if (!reader.TryReadBytes((p1 & 0x1F), out var p2)) return false;
         if (!NodeProvisioningSetEntry.TryDecodeList(ref reader, -1, out var p3)) return false;
         command = new NodeProvisioningSet
         {
             SeqNo = p0,
-            Dsk = p2,
+            Dsk = p2.ToArray(),
             Entries = p3,
         };
         return true;
@@ -125,13 +124,12 @@ public sealed partial record NodeProvisioningSetEntry
         entry = null;
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
-        if (!reader.TryReadBytes((p1 & 0xFF), out var p2Span)) return false;
-        var p2 = p2Span.ToArray();
+        if (!reader.TryReadBytes(p1, out var p2)) return false;
         entry = new NodeProvisioningSetEntry
         {
             Critical = (p0 & 0x01) != 0,
             MetaDataType = (byte)((p0 & 0xFE) >> 1),
-            Value = p2,
+            Value = p2.ToArray(),
         };
         return true;
     }
@@ -185,12 +183,11 @@ public sealed partial record NodeProvisioningDelete : IZWaveCommand<NodeProvisio
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
-        if (!reader.TryReadBytes((p1 & 0x1F), out var p2Span)) return false;
-        var p2 = p2Span.ToArray();
+        if (!reader.TryReadBytes((p1 & 0x1F), out var p2)) return false;
         command = new NodeProvisioningDelete
         {
             SeqNo = p0,
-            Dsk = p2,
+            Dsk = p2.ToArray(),
         };
         return true;
     }
@@ -315,14 +312,13 @@ public sealed partial record NodeProvisioningListIterationReport : IZWaveCommand
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
         if (!reader.TryReadByte(out var p2)) return false;
-        if (!reader.TryReadBytes((p2 & 0x1F), out var p3Span)) return false;
-        var p3 = p3Span.ToArray();
+        if (!reader.TryReadBytes((p2 & 0x1F), out var p3)) return false;
         if (!NodeProvisioningListIterationReportEntry.TryDecodeList(ref reader, -1, out var p4)) return false;
         command = new NodeProvisioningListIterationReport
         {
             SeqNo = p0,
             RemainingCount = p1,
-            Dsk = p3,
+            Dsk = p3.ToArray(),
             Entries = p4,
         };
         return true;
@@ -387,13 +383,12 @@ public sealed partial record NodeProvisioningListIterationReportEntry
         entry = null;
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
-        if (!reader.TryReadBytes((p1 & 0xFF), out var p2Span)) return false;
-        var p2 = p2Span.ToArray();
+        if (!reader.TryReadBytes(p1, out var p2)) return false;
         entry = new NodeProvisioningListIterationReportEntry
         {
             Critical = (p0 & 0x01) != 0,
             MetaDataType = (byte)((p0 & 0xFE) >> 1),
-            Value = p2,
+            Value = p2.ToArray(),
         };
         return true;
     }
@@ -447,12 +442,11 @@ public sealed partial record NodeProvisioningGet : IZWaveCommand<NodeProvisionin
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
-        if (!reader.TryReadBytes((p1 & 0x1F), out var p2Span)) return false;
-        var p2 = p2Span.ToArray();
+        if (!reader.TryReadBytes((p1 & 0x1F), out var p2)) return false;
         command = new NodeProvisioningGet
         {
             SeqNo = p0,
-            Dsk = p2,
+            Dsk = p2.ToArray(),
         };
         return true;
     }
@@ -513,13 +507,12 @@ public sealed partial record NodeProvisioningReport : IZWaveCommand<NodeProvisio
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
-        if (!reader.TryReadBytes((p1 & 0x1F), out var p2Span)) return false;
-        var p2 = p2Span.ToArray();
+        if (!reader.TryReadBytes((p1 & 0x1F), out var p2)) return false;
         if (!NodeProvisioningReportEntry.TryDecodeList(ref reader, -1, out var p3)) return false;
         command = new NodeProvisioningReport
         {
             SeqNo = p0,
-            Dsk = p2,
+            Dsk = p2.ToArray(),
             Entries = p3,
         };
         return true;
@@ -583,13 +576,12 @@ public sealed partial record NodeProvisioningReportEntry
         entry = null;
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
-        if (!reader.TryReadBytes((p1 & 0xFF), out var p2Span)) return false;
-        var p2 = p2Span.ToArray();
+        if (!reader.TryReadBytes(p1, out var p2)) return false;
         entry = new NodeProvisioningReportEntry
         {
             Critical = (p0 & 0x01) != 0,
             MetaDataType = (byte)((p0 & 0xFE) >> 1),
-            Value = p2,
+            Value = p2.ToArray(),
         };
         return true;
     }

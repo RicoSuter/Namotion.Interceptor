@@ -218,12 +218,11 @@ public sealed partial record NotificationEventSupportedReport : IZWaveCommand<No
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
-        if (!reader.TryReadBytes((p1 & 0x1F), out var p2Span)) return false;
-        var p2 = p2Span.ToArray();
+        if (!reader.TryReadBytes((p1 & 0x1F), out var p2)) return false;
         command = new NotificationEventSupportedReport
         {
             NotificationType = (NotificationType)p0,
-            BitMask = p2,
+            BitMask = p2.ToArray(),
         };
         return true;
     }
@@ -417,7 +416,7 @@ public sealed partial record NotificationReport : IZWaveCommand<NotificationRepo
         {
             if (reader.TryReadByte(out var p6Value)) { p6 = p6Value; } else { truncated = true; }
         }
-        byte[]? p7 = null;
+        ReadOnlyMemory<byte>? p7 = null;
         if (!truncated)
         {
             if (reader.TryReadBytes((p6.GetValueOrDefault() & 0x1F), out var p7Value)) { p7 = p7Value.ToArray(); } else { truncated = true; }
@@ -435,7 +434,7 @@ public sealed partial record NotificationReport : IZWaveCommand<NotificationRepo
             NotificationType = (NotificationType?)p4,
             Event = p5,
             Sequence = p6.HasValue ? (bool?)((p6.GetValueOrDefault() & 0x80) != 0) : null,
-            EventParameter = p7 is { } p7Array ? new ReadOnlyMemory<byte>(p7Array) : default(ReadOnlyMemory<byte>?),
+            EventParameter = p7,
             SequenceNumber = p8,
         };
         return true;
@@ -633,12 +632,11 @@ public sealed partial record NotificationSupportedReport : IZWaveCommand<Notific
         command = null;
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
-        if (!reader.TryReadBytes((p0 & 0x1F), out var p1Span)) return false;
-        var p1 = p1Span.ToArray();
+        if (!reader.TryReadBytes((p0 & 0x1F), out var p1)) return false;
         command = new NotificationSupportedReport
         {
             V1Alarm = (p0 & 0x80) != 0,
-            BitMask = p1,
+            BitMask = p1.ToArray(),
         };
         return true;
     }

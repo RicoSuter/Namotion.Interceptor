@@ -127,8 +127,7 @@ public sealed partial record ZWaveLongRangeZWaveLrCmdNodeInfoFrame : IZWaveComma
         if (!reader.TryReadByte(out var p3)) return false;
         if (!reader.TryReadByte(out var p4)) return false;
         if (!reader.TryReadByte(out var p5)) return false;
-        if (!reader.TryReadBytes((p5 & 0xFF), out var p6Span)) return false;
-        var p6 = p6Span.ToArray();
+        if (!reader.TryReadBytes(p5, out var p6)) return false;
         command = new ZWaveLongRangeZWaveLrCmdNodeInfoFrame
         {
             Listening = (p0 & 0x80) != 0,
@@ -139,7 +138,7 @@ public sealed partial record ZWaveLongRangeZWaveLrCmdNodeInfoFrame : IZWaveComma
             SupportedSpeedReserved2 = (p2 & 0x04) != 0,
             GenericDeviceClass = p3,
             SpecificDeviceClass = p4,
-            CommandClasses = p6,
+            CommandClasses = p6.ToArray(),
         };
         return true;
     }
@@ -417,8 +416,7 @@ public sealed partial record ZWaveLongRangeZWaveLrCmdSmartstartPrime : IZWaveCom
         if (!reader.TryReadByte(out var p3)) return false;
         if (!reader.TryReadByte(out var p4)) return false;
         if (!reader.TryReadByte(out var p5)) return false;
-        if (!reader.TryReadBytes((p5 & 0xFF), out var p6Span)) return false;
-        var p6 = p6Span.ToArray();
+        if (!reader.TryReadBytes(p5, out var p6)) return false;
         command = new ZWaveLongRangeZWaveLrCmdSmartstartPrime
         {
             Listening = (p0 & 0x80) != 0,
@@ -428,7 +426,7 @@ public sealed partial record ZWaveLongRangeZWaveLrCmdSmartstartPrime : IZWaveCom
             Sensor1000ms = (p1 & 0x40) != 0,
             GenericDeviceClass = p3,
             SpecificDeviceClass = p4,
-            CommandClasses = p6,
+            CommandClasses = p6.ToArray(),
         };
         return true;
     }
@@ -522,8 +520,7 @@ public sealed partial record ZWaveLongRangeZWaveLrCmdSmartstartInclude : IZWaveC
         if (!reader.TryReadByte(out var p3)) return false;
         if (!reader.TryReadByte(out var p4)) return false;
         if (!reader.TryReadByte(out var p5)) return false;
-        if (!reader.TryReadBytes((p5 & 0xFF), out var p6Span)) return false;
-        var p6 = p6Span.ToArray();
+        if (!reader.TryReadBytes(p5, out var p6)) return false;
         command = new ZWaveLongRangeZWaveLrCmdSmartstartInclude
         {
             Listening = (p0 & 0x80) != 0,
@@ -533,7 +530,7 @@ public sealed partial record ZWaveLongRangeZWaveLrCmdSmartstartInclude : IZWaveC
             Sensor1000ms = (p1 & 0x40) != 0,
             GenericDeviceClass = p3,
             SpecificDeviceClass = p4,
-            CommandClasses = p6,
+            CommandClasses = p6.ToArray(),
         };
         return true;
     }

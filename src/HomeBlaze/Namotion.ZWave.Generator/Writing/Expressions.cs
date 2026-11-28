@@ -14,8 +14,13 @@ internal static class Expressions
     public static string LocalValue(ScopePlan scope, int parameterKey)
         => scope.IsOptional(scope.GetParameter(parameterKey)) ? Local(parameterKey) + ".GetValueOrDefault()" : Local(parameterKey);
 
-    public static string Masked(string value, byte mask, int shift)
-        => shift == 0 ? $"({value} & {CSharpText.Hex(mask)})" : $"(({value} & {CSharpText.Hex(mask)}) >> {CSharpText.Integer(shift)})";
+    /// <summary>(value &amp; mask) &gt;&gt; shift, for a byte value.</summary>
+    public static string Masked(string value, byte mask, int shift) => (mask, shift) switch
+    {
+        (0xFF, 0) => value,
+        (_, 0) => $"({value} & {CSharpText.Hex(mask)})",
+        _ => $"(({value} & {CSharpText.Hex(mask)}) >> {CSharpText.Integer(shift)})"
+    };
 
     public static string Change(int change) => change switch
     {

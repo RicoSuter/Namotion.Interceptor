@@ -200,7 +200,7 @@ public sealed partial record DcpMonitorDcpListReport : IZWaveCommand<DcpMonitorD
         if (!reader.TryReadByte(out var p6)) return false;
         if (!reader.TryReadByte(out var p7)) return false;
         if (!reader.TryReadByte(out var p8)) return false;
-        if (!DcpMonitorDcpListReportEntry.TryDecodeList(ref reader, (p0 & 0xFF), out var p9)) return false;
+        if (!DcpMonitorDcpListReportEntry.TryDecodeList(ref reader, p0, out var p9)) return false;
         if (!reader.TryReadUInt16(out var p10)) return false;
         if (!reader.TryReadByte(out var p11)) return false;
         if (!reader.TryReadByte(out var p12)) return false;

@@ -193,14 +193,13 @@ public sealed partial record AuthenticationMediaWriteStart : IZWaveCommand<Authe
         if (!reader.TryReadByte(out var p1)) return false;
         if (!reader.TryReadByte(out var p2)) return false;
         if (!reader.TryReadByte(out var p3)) return false;
-        if (!reader.TryReadBytes((p3 & 0xFF), out var p4Span)) return false;
-        var p4 = p4Span.ToArray();
+        if (!reader.TryReadBytes(p3, out var p4)) return false;
         command = new AuthenticationMediaWriteStart
         {
             SequenceNumber = p0,
             Timeout = p1,
             GenerateData = (p2 & 0x80) != 0,
-            Data = p4,
+            Data = p4.ToArray(),
         };
         return true;
     }
@@ -302,13 +301,12 @@ public sealed partial record AuthenticationMediaWriteStatus : IZWaveCommand<Auth
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
         if (!reader.TryReadByte(out var p2)) return false;
-        if (!reader.TryReadBytes((p2 & 0xFF), out var p3Span)) return false;
-        var p3 = p3Span.ToArray();
+        if (!reader.TryReadBytes(p2, out var p3)) return false;
         command = new AuthenticationMediaWriteStatus
         {
             SequenceNumber = p0,
             Status = (AuthenticationMediaWriteStatusValue)p1,
-            Data = p3,
+            Data = p3.ToArray(),
         };
         return true;
     }

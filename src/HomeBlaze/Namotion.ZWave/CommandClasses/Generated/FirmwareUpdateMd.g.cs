@@ -333,7 +333,7 @@ public sealed partial record FirmwareUpdateMdFirmwareMdReport : IZWaveCommand<Fi
         ImmutableArray<FirmwareUpdateMdFirmwareMdReportEntry>? p6 = null;
         if (!truncated)
         {
-            if (FirmwareUpdateMdFirmwareMdReportEntry.TryDecodeList(ref reader, (p4.GetValueOrDefault() & 0xFF), out var p6Value)) { p6 = p6Value; } else { truncated = true; }
+            if (FirmwareUpdateMdFirmwareMdReportEntry.TryDecodeList(ref reader, p4.GetValueOrDefault(), out var p6Value)) { p6 = p6Value; } else { truncated = true; }
         }
         byte? p7 = null;
         if (!truncated)

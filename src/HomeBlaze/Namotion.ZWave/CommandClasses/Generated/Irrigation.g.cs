@@ -274,14 +274,11 @@ public sealed partial record IrrigationSystemStatusReport : IZWaveCommand<Irriga
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
         if (!reader.TryReadByte(out var p2)) return false;
-        if (!reader.TryReadBytes((p2 & 0x07), out var p3Span)) return false;
-        var p3 = p3Span.ToArray();
+        if (!reader.TryReadBytes((p2 & 0x07), out var p3)) return false;
         if (!reader.TryReadByte(out var p4)) return false;
-        if (!reader.TryReadBytes((p4 & 0x07), out var p5Span)) return false;
-        var p5 = p5Span.ToArray();
+        if (!reader.TryReadBytes((p4 & 0x07), out var p5)) return false;
         if (!reader.TryReadByte(out var p6)) return false;
-        if (!reader.TryReadBytes(1, out var p7Span)) return false;
-        var p7 = p7Span.ToArray();
+        if (!reader.TryReadBytes(1, out var p7)) return false;
         if (!reader.TryReadByte(out var p8)) return false;
         if (!reader.TryReadByte(out var p9)) return false;
         command = new IrrigationSystemStatusReport
@@ -290,12 +287,12 @@ public sealed partial record IrrigationSystemStatusReport : IZWaveCommand<Irriga
             SensorStatus = (IrrigationSensorStatus)p1,
             FlowScale = (byte)((p2 & 0x18) >> 3),
             FlowPrecision = (byte)((p2 & 0xE0) >> 5),
-            FlowValue = p3,
+            FlowValue = p3.ToArray(),
             PressureScale = (byte)((p4 & 0x18) >> 3),
             PressurePrecision = (byte)((p4 & 0xE0) >> 5),
-            PressureValue = p5,
+            PressureValue = p5.ToArray(),
             ShutoffDuration = p6,
-            SystemErrorStatus = p7,
+            SystemErrorStatus = p7.ToArray(),
             MainValve = (p8 & 0x01) != 0,
             ValveId = p9,
         };
@@ -390,23 +387,20 @@ public sealed partial record IrrigationSystemConfigSet : IZWaveCommand<Irrigatio
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
-        if (!reader.TryReadBytes((p1 & 0x07), out var p2Span)) return false;
-        var p2 = p2Span.ToArray();
+        if (!reader.TryReadBytes((p1 & 0x07), out var p2)) return false;
         if (!reader.TryReadByte(out var p3)) return false;
-        if (!reader.TryReadBytes((p3 & 0x07), out var p4Span)) return false;
-        var p4 = p4Span.ToArray();
-        if (!reader.TryReadBytes(1, out var p5Span)) return false;
-        var p5 = p5Span.ToArray();
+        if (!reader.TryReadBytes((p3 & 0x07), out var p4)) return false;
+        if (!reader.TryReadBytes(1, out var p5)) return false;
         command = new IrrigationSystemConfigSet
         {
             MainValveDelay = p0,
             HighPressureThresholdScale = (byte)((p1 & 0x18) >> 3),
             HighPressureThresholdPrecision = (byte)((p1 & 0xE0) >> 5),
-            HighPressureThresholdValue = p2,
+            HighPressureThresholdValue = p2.ToArray(),
             LowPressureThresholdScale = (byte)((p3 & 0x18) >> 3),
             LowPressureThresholdPrecision = (byte)((p3 & 0xE0) >> 5),
-            LowPressureThresholdValue = p4,
-            SensorPolarity = p5,
+            LowPressureThresholdValue = p4.ToArray(),
+            SensorPolarity = p5.ToArray(),
         };
         return true;
     }
@@ -533,23 +527,20 @@ public sealed partial record IrrigationSystemConfigReport : IZWaveCommand<Irriga
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
-        if (!reader.TryReadBytes((p1 & 0x07), out var p2Span)) return false;
-        var p2 = p2Span.ToArray();
+        if (!reader.TryReadBytes((p1 & 0x07), out var p2)) return false;
         if (!reader.TryReadByte(out var p3)) return false;
-        if (!reader.TryReadBytes((p3 & 0x07), out var p4Span)) return false;
-        var p4 = p4Span.ToArray();
-        if (!reader.TryReadBytes(1, out var p5Span)) return false;
-        var p5 = p5Span.ToArray();
+        if (!reader.TryReadBytes((p3 & 0x07), out var p4)) return false;
+        if (!reader.TryReadBytes(1, out var p5)) return false;
         command = new IrrigationSystemConfigReport
         {
             MainValveDelay = p0,
             HighPressureThresholdScale = (byte)((p1 & 0x18) >> 3),
             HighPressureThresholdPrecision = (byte)((p1 & 0xE0) >> 5),
-            HighPressureThresholdValue = p2,
+            HighPressureThresholdValue = p2.ToArray(),
             LowPressureThresholdScale = (byte)((p3 & 0x18) >> 3),
             LowPressureThresholdPrecision = (byte)((p3 & 0xE0) >> 5),
-            LowPressureThresholdValue = p4,
-            SensorPolarity = p5,
+            LowPressureThresholdValue = p4.ToArray(),
+            SensorPolarity = p5.ToArray(),
         };
         return true;
     }
@@ -682,15 +673,14 @@ public sealed partial record IrrigationValveInfoReport : IZWaveCommand<Irrigatio
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
         if (!reader.TryReadByte(out var p2)) return false;
-        if (!reader.TryReadBytes(1, out var p3Span)) return false;
-        var p3 = p3Span.ToArray();
+        if (!reader.TryReadBytes(1, out var p3)) return false;
         command = new IrrigationValveInfoReport
         {
             Main = (p0 & 0x01) != 0,
             Connected = (p0 & 0x02) != 0,
             ValveId = p1,
             NominalCurrent = p2,
-            ValveErrorStatus = p3,
+            ValveErrorStatus = p3.ToArray(),
         };
         return true;
     }
@@ -810,16 +800,12 @@ public sealed partial record IrrigationValveConfigSet : IZWaveCommand<Irrigation
         if (!reader.TryReadByte(out var p2)) return false;
         if (!reader.TryReadByte(out var p3)) return false;
         if (!reader.TryReadByte(out var p4)) return false;
-        if (!reader.TryReadBytes((p4 & 0x07), out var p5Span)) return false;
-        var p5 = p5Span.ToArray();
+        if (!reader.TryReadBytes((p4 & 0x07), out var p5)) return false;
         if (!reader.TryReadByte(out var p6)) return false;
-        if (!reader.TryReadBytes((p6 & 0x07), out var p7Span)) return false;
-        var p7 = p7Span.ToArray();
+        if (!reader.TryReadBytes((p6 & 0x07), out var p7)) return false;
         if (!reader.TryReadByte(out var p8)) return false;
-        if (!reader.TryReadBytes((p8 & 0x07), out var p9Span)) return false;
-        var p9 = p9Span.ToArray();
-        if (!reader.TryReadBytes(1, out var p10Span)) return false;
-        var p10 = p10Span.ToArray();
+        if (!reader.TryReadBytes((p8 & 0x07), out var p9)) return false;
+        if (!reader.TryReadBytes(1, out var p10)) return false;
         command = new IrrigationValveConfigSet
         {
             MainValve = (p0 & 0x01) != 0,
@@ -828,14 +814,14 @@ public sealed partial record IrrigationValveConfigSet : IZWaveCommand<Irrigation
             NominalCurrentLowThreshold = p3,
             MaximumFlowScale = (byte)((p4 & 0x18) >> 3),
             MaximumFlowPrecision = (byte)((p4 & 0xE0) >> 5),
-            MaximumFlowValue = p5,
+            MaximumFlowValue = p5.ToArray(),
             FlowHighThresholdScale = (byte)((p6 & 0x18) >> 3),
             FlowHighThresholdPrecision = (byte)((p6 & 0xE0) >> 5),
-            FlowHighThresholdValue = p7,
+            FlowHighThresholdValue = p7.ToArray(),
             FlowLowThresholdScale = (byte)((p8 & 0x18) >> 3),
             FlowLowThresholdPrecision = (byte)((p8 & 0xE0) >> 5),
-            FlowLowThresholdValue = p9,
-            SensorUsage = p10,
+            FlowLowThresholdValue = p9.ToArray(),
+            SensorUsage = p10.ToArray(),
         };
         return true;
     }
@@ -1020,16 +1006,12 @@ public sealed partial record IrrigationValveConfigReport : IZWaveCommand<Irrigat
         if (!reader.TryReadByte(out var p2)) return false;
         if (!reader.TryReadByte(out var p3)) return false;
         if (!reader.TryReadByte(out var p4)) return false;
-        if (!reader.TryReadBytes((p4 & 0x07), out var p5Span)) return false;
-        var p5 = p5Span.ToArray();
+        if (!reader.TryReadBytes((p4 & 0x07), out var p5)) return false;
         if (!reader.TryReadByte(out var p6)) return false;
-        if (!reader.TryReadBytes((p6 & 0x07), out var p7Span)) return false;
-        var p7 = p7Span.ToArray();
+        if (!reader.TryReadBytes((p6 & 0x07), out var p7)) return false;
         if (!reader.TryReadByte(out var p8)) return false;
-        if (!reader.TryReadBytes((p8 & 0x07), out var p9Span)) return false;
-        var p9 = p9Span.ToArray();
-        if (!reader.TryReadBytes(1, out var p10Span)) return false;
-        var p10 = p10Span.ToArray();
+        if (!reader.TryReadBytes((p8 & 0x07), out var p9)) return false;
+        if (!reader.TryReadBytes(1, out var p10)) return false;
         command = new IrrigationValveConfigReport
         {
             MainValve = (p0 & 0x01) != 0,
@@ -1038,14 +1020,14 @@ public sealed partial record IrrigationValveConfigReport : IZWaveCommand<Irrigat
             NominalCurrentLowThreshold = p3,
             MaximumFlowScale = (byte)((p4 & 0x18) >> 3),
             MaximumFlowPrecision = (byte)((p4 & 0xE0) >> 5),
-            MaximumFlowValue = p5,
+            MaximumFlowValue = p5.ToArray(),
             FlowHighThresholdScale = (byte)((p6 & 0x18) >> 3),
             FlowHighThresholdPrecision = (byte)((p6 & 0xE0) >> 5),
-            FlowHighThresholdValue = p7,
+            FlowHighThresholdValue = p7.ToArray(),
             FlowLowThresholdScale = (byte)((p8 & 0x18) >> 3),
             FlowLowThresholdPrecision = (byte)((p8 & 0xE0) >> 5),
-            FlowLowThresholdValue = p9,
-            SensorUsage = p10,
+            FlowLowThresholdValue = p9.ToArray(),
+            SensorUsage = p10.ToArray(),
         };
         return true;
     }
@@ -1448,11 +1430,10 @@ public sealed partial record IrrigationValveTableRun : IZWaveCommand<IrrigationV
     {
         command = null;
         var reader = new ZWaveReader(payload);
-        if (!reader.TryReadBytes(reader.Remaining, out var p0Span)) return false;
-        var p0 = p0Span.ToArray();
+        if (!reader.TryReadBytes(reader.Remaining, out var p0)) return false;
         command = new IrrigationValveTableRun
         {
-            ValveTableId = p0,
+            ValveTableId = p0.ToArray(),
         };
         return true;
     }

@@ -149,7 +149,7 @@ public sealed partial record NetworkManagementBasicLearnModeSetStatus : IZWaveCo
         {
             if (reader.TryReadByte(out var p5Value)) { p5 = p5Value; } else { truncated = true; }
         }
-        byte[]? p6 = null;
+        ReadOnlyMemory<byte>? p6 = null;
         if (!truncated)
         {
             if (reader.TryReadBytes(16, out var p6Value)) { p6 = p6Value.ToArray(); } else { truncated = true; }
@@ -161,7 +161,7 @@ public sealed partial record NetworkManagementBasicLearnModeSetStatus : IZWaveCo
             NewNodeId = p3,
             GrantedKeys = p4,
             KexFailType = p5,
-            Dsk = p6 is { } p6Array ? new ReadOnlyMemory<byte>(p6Array) : default(ReadOnlyMemory<byte>?),
+            Dsk = p6,
         };
         return true;
     }
@@ -350,13 +350,12 @@ public sealed partial record NetworkManagementBasicNodeInformationSend : IZWaveC
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out _)) return false;
         if (!reader.TryReadByte(out var p2)) return false;
-        if (!reader.TryReadBytes(1, out var p3Span)) return false;
-        var p3 = p3Span.ToArray();
+        if (!reader.TryReadBytes(1, out var p3)) return false;
         command = new NetworkManagementBasicNodeInformationSend
         {
             SeqNo = p0,
             DestinationNodeId = p2,
-            TxOptions = p3,
+            TxOptions = p3.ToArray(),
         };
         return true;
     }
@@ -584,13 +583,12 @@ public sealed partial record NetworkManagementBasicDskReport : IZWaveCommand<Net
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
-        if (!reader.TryReadBytes(16, out var p2Span)) return false;
-        var p2 = p2Span.ToArray();
+        if (!reader.TryReadBytes(16, out var p2)) return false;
         command = new NetworkManagementBasicDskReport
         {
             SeqNo = p0,
             AddMode = (p1 & 0x01) != 0,
-            Dsk = p2,
+            Dsk = p2.ToArray(),
         };
         return true;
     }

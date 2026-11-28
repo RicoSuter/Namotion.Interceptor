@@ -172,7 +172,7 @@ public sealed partial record VersionReport : IZWaveCommand<VersionReport>
         ImmutableArray<VersionReportEntry>? p7 = null;
         if (!truncated)
         {
-            if (VersionReportEntry.TryDecodeList(ref reader, (p6.GetValueOrDefault() & 0xFF), out var p7Value)) { p7 = p7Value; } else { truncated = true; }
+            if (VersionReportEntry.TryDecodeList(ref reader, p6.GetValueOrDefault(), out var p7Value)) { p7 = p7Value; } else { truncated = true; }
         }
         command = new VersionReport
         {
@@ -708,11 +708,10 @@ public sealed partial record VersionMigrationCapabilitiesReport : IZWaveCommand<
         command = null;
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
-        if (!reader.TryReadBytes((p0 & 0xFF), out var p1Span)) return false;
-        var p1 = p1Span.ToArray();
+        if (!reader.TryReadBytes(p0, out var p1)) return false;
         command = new VersionMigrationCapabilitiesReport
         {
-            MigrationOperationId = p1,
+            MigrationOperationId = p1.ToArray(),
         };
         return true;
     }

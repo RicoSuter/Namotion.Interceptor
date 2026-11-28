@@ -49,12 +49,11 @@ public sealed partial record NodeNamingNodeNameSet : IZWaveCommand<NodeNamingNod
         command = null;
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
-        if (!reader.TryReadBytes(16, out var p1Span)) return false;
-        var p1 = p1Span.ToArray();
+        if (!reader.TryReadBytes(16, out var p1)) return false;
         command = new NodeNamingNodeNameSet
         {
             CharPresentation = (byte)(p0 & 0x07),
-            NodeNameChar = p1,
+            NodeNameChar = p1.ToArray(),
         };
         return true;
     }
@@ -146,12 +145,11 @@ public sealed partial record NodeNamingNodeNameReport : IZWaveCommand<NodeNaming
         command = null;
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
-        if (!reader.TryReadBytes(16, out var p1Span)) return false;
-        var p1 = p1Span.ToArray();
+        if (!reader.TryReadBytes(16, out var p1)) return false;
         command = new NodeNamingNodeNameReport
         {
             CharPresentation = (byte)(p0 & 0x07),
-            NodeNameChar = p1,
+            NodeNameChar = p1.ToArray(),
         };
         return true;
     }
@@ -205,12 +203,11 @@ public sealed partial record NodeNamingNodeLocationSet : IZWaveCommand<NodeNamin
         command = null;
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
-        if (!reader.TryReadBytes(16, out var p1Span)) return false;
-        var p1 = p1Span.ToArray();
+        if (!reader.TryReadBytes(16, out var p1)) return false;
         command = new NodeNamingNodeLocationSet
         {
             CharPresentation = (byte)(p0 & 0x07),
-            NodeLocationChar = p1,
+            NodeLocationChar = p1.ToArray(),
         };
         return true;
     }
@@ -302,12 +299,11 @@ public sealed partial record NodeNamingNodeLocationReport : IZWaveCommand<NodeNa
         command = null;
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
-        if (!reader.TryReadBytes(16, out var p1Span)) return false;
-        var p1 = p1Span.ToArray();
+        if (!reader.TryReadBytes(16, out var p1)) return false;
         command = new NodeNamingNodeLocationReport
         {
             CharPresentation = (byte)(p0 & 0x07),
-            NodeLocationChar = p1,
+            NodeLocationChar = p1.ToArray(),
         };
         return true;
     }

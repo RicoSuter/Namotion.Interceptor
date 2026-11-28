@@ -49,12 +49,11 @@ public sealed partial record AssociationSet : IZWaveCommand<AssociationSet>
         command = null;
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
-        if (!reader.TryReadBytes(reader.Remaining, out var p1Span)) return false;
-        var p1 = p1Span.ToArray();
+        if (!reader.TryReadBytes(reader.Remaining, out var p1)) return false;
         command = new AssociationSet
         {
             GroupingIdentifier = p0,
-            NodeId = p1,
+            NodeId = p1.ToArray(),
         };
         return true;
     }
@@ -170,14 +169,13 @@ public sealed partial record AssociationReport : IZWaveCommand<AssociationReport
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
         if (!reader.TryReadByte(out var p2)) return false;
-        if (!reader.TryReadBytes(reader.Remaining, out var p3Span)) return false;
-        var p3 = p3Span.ToArray();
+        if (!reader.TryReadBytes(reader.Remaining, out var p3)) return false;
         command = new AssociationReport
         {
             GroupingIdentifier = p0,
             MaxNodesSupported = p1,
             ReportsToFollow = p2,
-            NodeId = p3,
+            NodeId = p3.ToArray(),
         };
         return true;
     }
@@ -233,12 +231,11 @@ public sealed partial record AssociationRemove : IZWaveCommand<AssociationRemove
         command = null;
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
-        if (!reader.TryReadBytes(reader.Remaining, out var p1Span)) return false;
-        var p1 = p1Span.ToArray();
+        if (!reader.TryReadBytes(reader.Remaining, out var p1)) return false;
         command = new AssociationRemove
         {
             GroupingIdentifier = p0,
-            NodeId = p1,
+            NodeId = p1.ToArray(),
         };
         return true;
     }

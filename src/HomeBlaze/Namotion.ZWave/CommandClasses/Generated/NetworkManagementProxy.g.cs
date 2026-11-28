@@ -304,8 +304,7 @@ public sealed partial record NetworkManagementProxyNodeInfoCachedReport : IZWave
         if (!reader.TryReadByte(out var p5)) return false;
         if (!reader.TryReadByte(out var p6)) return false;
         if (!reader.TryReadByte(out var p7)) return false;
-        if (!reader.TryReadBytes(reader.Remaining, out var p8Span)) return false;
-        var p8 = p8Span.ToArray();
+        if (!reader.TryReadBytes(reader.Remaining, out var p8)) return false;
         command = new NetworkManagementProxyNodeInfoCachedReport
         {
             SeqNo = p0,
@@ -319,7 +318,7 @@ public sealed partial record NetworkManagementProxyNodeInfoCachedReport : IZWave
             BasicDeviceClass = p5,
             GenericDeviceClass = p6,
             SpecificDeviceClass = p7,
-            CommandClass = p8,
+            CommandClass = p8.ToArray(),
         };
         return true;
     }
@@ -665,8 +664,7 @@ public sealed partial record NetworkManagementProxyNmMultiChannelCapabilityRepor
         if (!reader.TryReadByte(out var p3)) return false;
         if (!reader.TryReadByte(out var p4)) return false;
         if (!reader.TryReadByte(out var p5)) return false;
-        if (!reader.TryReadBytes((p2 & 0xFF), out var p6Span)) return false;
-        var p6 = p6Span.ToArray();
+        if (!reader.TryReadBytes(p2, out var p6)) return false;
         ushort? p7 = null;
         if (!truncated)
         {
@@ -679,7 +677,7 @@ public sealed partial record NetworkManagementProxyNmMultiChannelCapabilityRepor
             EndPoint = (byte)(p3 & 0x7F),
             GenericDeviceClass = p4,
             SpecificDeviceClass = p5,
-            CommandClass = p6,
+            CommandClass = p6.ToArray(),
             ExtendedNodeId = p7,
         };
         return true;
@@ -848,7 +846,7 @@ public sealed partial record NetworkManagementProxyNmMultiChannelAggregatedMembe
         if (!reader.TryReadByte(out var p1)) return false;
         if (!reader.TryReadByte(out var p2)) return false;
         if (!reader.TryReadByte(out var p3)) return false;
-        if (!NetworkManagementProxyNmMultiChannelAggregatedMembersReportEntry.TryDecodeList(ref reader, (p3 & 0xFF), out var p4)) return false;
+        if (!NetworkManagementProxyNmMultiChannelAggregatedMembersReportEntry.TryDecodeList(ref reader, p3, out var p4)) return false;
         ushort? p5 = null;
         if (!truncated)
         {

@@ -256,8 +256,7 @@ public sealed partial record RateTblMonitorRateTblReport : IZWaveCommand<RateTbl
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
-        if (!reader.TryReadBytes((p1 & 0x1F), out var p2Span)) return false;
-        var p2 = p2Span.ToArray();
+        if (!reader.TryReadBytes((p1 & 0x1F), out var p2)) return false;
         if (!reader.TryReadByte(out var p3)) return false;
         if (!reader.TryReadByte(out var p4)) return false;
         if (!reader.TryReadUInt16(out var p5)) return false;
@@ -271,7 +270,7 @@ public sealed partial record RateTblMonitorRateTblReport : IZWaveCommand<RateTbl
         {
             RateParameterSetId = p0,
             RateType = (byte)((p1 & 0x60) >> 5),
-            RateCharacter = p2,
+            RateCharacter = p2.ToArray(),
             StartHourLocalTime = p3,
             StartMinuteLocalTime = p4,
             DurationMinute = p5,
@@ -535,7 +534,7 @@ public sealed partial record RateTblMonitorRateTblCurrentDataReport : IZWaveComm
         if (!reader.TryReadByte(out var p6)) return false;
         if (!reader.TryReadByte(out var p7)) return false;
         if (!reader.TryReadByte(out var p8)) return false;
-        if (!RateTblMonitorRateTblCurrentDataReportEntry.TryDecodeList(ref reader, (p0 & 0xFF), out var p9)) return false;
+        if (!RateTblMonitorRateTblCurrentDataReportEntry.TryDecodeList(ref reader, p0, out var p9)) return false;
         command = new RateTblMonitorRateTblCurrentDataReport
         {
             RateParameterSetId = p1,
@@ -876,7 +875,7 @@ public sealed partial record RateTblMonitorRateTblHistoricalDataReport : IZWaveC
         if (!reader.TryReadByte(out var p6)) return false;
         if (!reader.TryReadByte(out var p7)) return false;
         if (!reader.TryReadByte(out var p8)) return false;
-        if (!RateTblMonitorRateTblHistoricalDataReportEntry.TryDecodeList(ref reader, (p0 & 0xFF), out var p9)) return false;
+        if (!RateTblMonitorRateTblHistoricalDataReportEntry.TryDecodeList(ref reader, p0, out var p9)) return false;
         command = new RateTblMonitorRateTblHistoricalDataReport
         {
             RateParameterSetId = p1,

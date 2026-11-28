@@ -185,11 +185,10 @@ public sealed partial record WindowCoveringSupportedReport : IZWaveCommand<Windo
         command = null;
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
-        if (!reader.TryReadBytes((p0 & 0x0F), out var p1Span)) return false;
-        var p1 = p1Span.ToArray();
+        if (!reader.TryReadBytes((p0 & 0x0F), out var p1)) return false;
         command = new WindowCoveringSupportedReport
         {
-            ParameterMask = p1,
+            ParameterMask = p1.ToArray(),
         };
         return true;
     }

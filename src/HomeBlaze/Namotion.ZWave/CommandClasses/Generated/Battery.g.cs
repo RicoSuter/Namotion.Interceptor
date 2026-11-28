@@ -276,14 +276,13 @@ public sealed partial record BatteryHealthReport : IZWaveCommand<BatteryHealthRe
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
-        if (!reader.TryReadBytes((p1 & 0x07), out var p2Span)) return false;
-        var p2 = p2Span.ToArray();
+        if (!reader.TryReadBytes((p1 & 0x07), out var p2)) return false;
         command = new BatteryHealthReport
         {
             MaximumCapacity = p0,
             Scale = (byte)((p1 & 0x18) >> 3),
             Precision = (byte)((p1 & 0xE0) >> 5),
-            BatteryTemperature = p2,
+            BatteryTemperature = p2.ToArray(),
         };
         return true;
     }

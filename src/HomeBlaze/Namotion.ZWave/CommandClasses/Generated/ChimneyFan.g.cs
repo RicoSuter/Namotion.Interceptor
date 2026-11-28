@@ -469,13 +469,12 @@ public sealed partial record ChimneyFanStartTempSet : IZWaveCommand<ChimneyFanSt
         command = null;
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
-        if (!reader.TryReadBytes((p0 & 0x07), out var p1Span)) return false;
-        var p1 = p1Span.ToArray();
+        if (!reader.TryReadBytes((p0 & 0x07), out var p1)) return false;
         command = new ChimneyFanStartTempSet
         {
             Scale = (byte)((p0 & 0x18) >> 3),
             Precision = (byte)((p0 & 0xE0) >> 5),
-            Value = p1,
+            Value = p1.ToArray(),
         };
         return true;
     }
@@ -572,13 +571,12 @@ public sealed partial record ChimneyFanStartTempReport : IZWaveCommand<ChimneyFa
         command = null;
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
-        if (!reader.TryReadBytes((p0 & 0x07), out var p1Span)) return false;
-        var p1 = p1Span.ToArray();
+        if (!reader.TryReadBytes((p0 & 0x07), out var p1)) return false;
         command = new ChimneyFanStartTempReport
         {
             Scale = (byte)((p0 & 0x18) >> 3),
             Precision = (byte)((p0 & 0xE0) >> 5),
-            Value = p1,
+            Value = p1.ToArray(),
         };
         return true;
     }
@@ -637,13 +635,12 @@ public sealed partial record ChimneyFanStopTempSet : IZWaveCommand<ChimneyFanSto
         command = null;
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
-        if (!reader.TryReadBytes((p0 & 0x07), out var p1Span)) return false;
-        var p1 = p1Span.ToArray();
+        if (!reader.TryReadBytes((p0 & 0x07), out var p1)) return false;
         command = new ChimneyFanStopTempSet
         {
             Scale = (byte)((p0 & 0x18) >> 3),
             Precision = (byte)((p0 & 0xE0) >> 5),
-            Value = p1,
+            Value = p1.ToArray(),
         };
         return true;
     }
@@ -740,13 +737,12 @@ public sealed partial record ChimneyFanStopTempReport : IZWaveCommand<ChimneyFan
         command = null;
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
-        if (!reader.TryReadBytes((p0 & 0x07), out var p1Span)) return false;
-        var p1 = p1Span.ToArray();
+        if (!reader.TryReadBytes((p0 & 0x07), out var p1)) return false;
         command = new ChimneyFanStopTempReport
         {
             Scale = (byte)((p0 & 0x18) >> 3),
             Precision = (byte)((p0 & 0xE0) >> 5),
-            Value = p1,
+            Value = p1.ToArray(),
         };
         return true;
     }
@@ -805,13 +801,12 @@ public sealed partial record ChimneyFanAlarmTempSet : IZWaveCommand<ChimneyFanAl
         command = null;
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
-        if (!reader.TryReadBytes((p0 & 0x07), out var p1Span)) return false;
-        var p1 = p1Span.ToArray();
+        if (!reader.TryReadBytes((p0 & 0x07), out var p1)) return false;
         command = new ChimneyFanAlarmTempSet
         {
             Scale = (byte)((p0 & 0x18) >> 3),
             Precision = (byte)((p0 & 0xE0) >> 5),
-            Value = p1,
+            Value = p1.ToArray(),
         };
         return true;
     }
@@ -908,13 +903,12 @@ public sealed partial record ChimneyFanAlarmTempReport : IZWaveCommand<ChimneyFa
         command = null;
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
-        if (!reader.TryReadBytes((p0 & 0x07), out var p1Span)) return false;
-        var p1 = p1Span.ToArray();
+        if (!reader.TryReadBytes((p0 & 0x07), out var p1)) return false;
         command = new ChimneyFanAlarmTempReport
         {
             Scale = (byte)((p0 & 0x18) >> 3),
             Precision = (byte)((p0 & 0xE0) >> 5),
-            Value = p1,
+            Value = p1.ToArray(),
         };
         return true;
     }
@@ -1441,14 +1435,11 @@ public sealed partial record ChimneyFanSetupSet : IZWaveCommand<ChimneyFanSetupS
         if (!reader.TryReadByte(out var p2)) return false;
         if (!reader.TryReadByte(out var p3)) return false;
         if (!reader.TryReadByte(out var p4)) return false;
-        if (!reader.TryReadBytes((p4 & 0x07), out var p5Span)) return false;
-        var p5 = p5Span.ToArray();
+        if (!reader.TryReadBytes((p4 & 0x07), out var p5)) return false;
         if (!reader.TryReadByte(out var p6)) return false;
-        if (!reader.TryReadBytes((p6 & 0x07), out var p7Span)) return false;
-        var p7 = p7Span.ToArray();
+        if (!reader.TryReadBytes((p6 & 0x07), out var p7)) return false;
         if (!reader.TryReadByte(out var p8)) return false;
-        if (!reader.TryReadBytes((p8 & 0x07), out var p9Span)) return false;
-        var p9 = p9Span.ToArray();
+        if (!reader.TryReadBytes((p8 & 0x07), out var p9)) return false;
         command = new ChimneyFanSetupSet
         {
             Mode = (ChimneyFanMode)p0,
@@ -1457,13 +1448,13 @@ public sealed partial record ChimneyFanSetupSet : IZWaveCommand<ChimneyFanSetupS
             MinSpeed = p3,
             Scale1 = (byte)((p4 & 0x18) >> 3),
             Precision1 = (byte)((p4 & 0xE0) >> 5),
-            StartTemperature = p5,
+            StartTemperature = p5.ToArray(),
             Scale2 = (byte)((p6 & 0x18) >> 3),
             Precision2 = (byte)((p6 & 0xE0) >> 5),
-            StopTemperature = p7,
+            StopTemperature = p7.ToArray(),
             Scale3 = (byte)((p8 & 0x18) >> 3),
             Precision3 = (byte)((p8 & 0xE0) >> 5),
-            AlarmTemperatureValue = p9,
+            AlarmTemperatureValue = p9.ToArray(),
         };
         return true;
     }
@@ -1622,14 +1613,11 @@ public sealed partial record ChimneyFanSetupReport : IZWaveCommand<ChimneyFanSet
         if (!reader.TryReadByte(out var p2)) return false;
         if (!reader.TryReadByte(out var p3)) return false;
         if (!reader.TryReadByte(out var p4)) return false;
-        if (!reader.TryReadBytes((p4 & 0x07), out var p5Span)) return false;
-        var p5 = p5Span.ToArray();
+        if (!reader.TryReadBytes((p4 & 0x07), out var p5)) return false;
         if (!reader.TryReadByte(out var p6)) return false;
-        if (!reader.TryReadBytes((p6 & 0x07), out var p7Span)) return false;
-        var p7 = p7Span.ToArray();
+        if (!reader.TryReadBytes((p6 & 0x07), out var p7)) return false;
         if (!reader.TryReadByte(out var p8)) return false;
-        if (!reader.TryReadBytes((p8 & 0x07), out var p9Span)) return false;
-        var p9 = p9Span.ToArray();
+        if (!reader.TryReadBytes((p8 & 0x07), out var p9)) return false;
         command = new ChimneyFanSetupReport
         {
             Mode = (ChimneyFanMode)p0,
@@ -1638,13 +1626,13 @@ public sealed partial record ChimneyFanSetupReport : IZWaveCommand<ChimneyFanSet
             MinSpeed = p3,
             Scale1 = (byte)((p4 & 0x18) >> 3),
             Precision1 = (byte)((p4 & 0xE0) >> 5),
-            StartTemperature = p5,
+            StartTemperature = p5.ToArray(),
             Scale2 = (byte)((p6 & 0x18) >> 3),
             Precision2 = (byte)((p6 & 0xE0) >> 5),
-            StopTemperature = p7,
+            StopTemperature = p7.ToArray(),
             Scale3 = (byte)((p8 & 0x18) >> 3),
             Precision3 = (byte)((p8 & 0xE0) >> 5),
-            AlarmTemperatureValue = p9,
+            AlarmTemperatureValue = p9.ToArray(),
         };
         return true;
     }
@@ -1797,8 +1785,7 @@ public sealed partial record ChimneyFanStatusReport : IZWaveCommand<ChimneyFanSt
         if (!reader.TryReadByte(out var p1)) return false;
         if (!reader.TryReadByte(out var p2)) return false;
         if (!reader.TryReadByte(out var p3)) return false;
-        if (!reader.TryReadBytes((p3 & 0x07), out var p4Span)) return false;
-        var p4 = p4Span.ToArray();
+        if (!reader.TryReadBytes((p3 & 0x07), out var p4)) return false;
         command = new ChimneyFanStatusReport
         {
             State = (ChimneyFanStatusReportState)p0,
@@ -1812,7 +1799,7 @@ public sealed partial record ChimneyFanStatusReport : IZWaveCommand<ChimneyFanSt
             StartTemperatureExceeded = (p2 & 0x80) != 0,
             Scale = (byte)((p3 & 0x18) >> 3),
             Precision = (byte)((p3 & 0xE0) >> 5),
-            Value = p4,
+            Value = p4.ToArray(),
         };
         return true;
     }

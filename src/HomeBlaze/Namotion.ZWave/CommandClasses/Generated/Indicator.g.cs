@@ -849,13 +849,12 @@ public sealed partial record IndicatorSupportedReport : IZWaveCommand<IndicatorS
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
         if (!reader.TryReadByte(out var p2)) return false;
-        if (!reader.TryReadBytes((p2 & 0x1F), out var p3Span)) return false;
-        var p3 = p3Span.ToArray();
+        if (!reader.TryReadBytes((p2 & 0x1F), out var p3)) return false;
         command = new IndicatorSupportedReport
         {
             IndicatorId = (IndicatorId)p0,
             NextIndicatorId = (IndicatorNextIndicatorId)p1,
-            PropertySupportedBitMask = p3,
+            PropertySupportedBitMask = p3.ToArray(),
         };
         return true;
     }
@@ -962,12 +961,11 @@ public sealed partial record IndicatorDescriptionReport : IZWaveCommand<Indicato
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
-        if (!reader.TryReadBytes((p1 & 0xFF), out var p2Span)) return false;
-        var p2 = p2Span.ToArray();
+        if (!reader.TryReadBytes(p1, out var p2)) return false;
         command = new IndicatorDescriptionReport
         {
             IndicatorId = p0,
-            Description = p2,
+            Description = p2.ToArray(),
         };
         return true;
     }

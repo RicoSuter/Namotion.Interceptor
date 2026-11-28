@@ -150,15 +150,14 @@ public sealed partial record HrvStatusReport : IZWaveCommand<HrvStatusReport>
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
-        if (!reader.TryReadBytes(reader.Remaining, out var p2Span)) return false;
-        var p2 = p2Span.ToArray();
+        if (!reader.TryReadBytes(reader.Remaining, out var p2)) return false;
         command = new HrvStatusReport
         {
             StatusParameter = (HrvStatusStatusParameter)p0,
             Size = (byte)(p1 & 0x07),
             Scale = (byte)((p1 & 0x18) >> 3),
             Precision = (byte)((p1 & 0xE0) >> 5),
-            Value = p2,
+            Value = p2.ToArray(),
         };
         return true;
     }
@@ -245,11 +244,10 @@ public sealed partial record HrvStatusSupportedReport : IZWaveCommand<HrvStatusS
     {
         command = null;
         var reader = new ZWaveReader(payload);
-        if (!reader.TryReadBytes(reader.Remaining, out var p0Span)) return false;
-        var p0 = p0Span.ToArray();
+        if (!reader.TryReadBytes(reader.Remaining, out var p0)) return false;
         command = new HrvStatusSupportedReport
         {
-            BitMask = p0,
+            BitMask = p0.ToArray(),
         };
         return true;
     }

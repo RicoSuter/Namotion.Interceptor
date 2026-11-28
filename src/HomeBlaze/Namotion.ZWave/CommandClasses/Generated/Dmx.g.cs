@@ -338,14 +338,13 @@ public sealed partial record DmxData : IZWaveCommand<DmxData>
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
-        if (!reader.TryReadBytes(reader.Remaining, out var p2Span)) return false;
-        var p2 = p2Span.ToArray();
+        if (!reader.TryReadBytes(reader.Remaining, out var p2)) return false;
         command = new DmxData
         {
             Source = p0,
             Page = (byte)(p1 & 0x0F),
             SequenceNo = (byte)((p1 & 0x30) >> 4),
-            DmxChannel = p2,
+            DmxChannel = p2.ToArray(),
         };
         return true;
     }

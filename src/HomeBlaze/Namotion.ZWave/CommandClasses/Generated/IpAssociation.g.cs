@@ -54,13 +54,12 @@ public sealed partial record IpAssociationSet : IZWaveCommand<IpAssociationSet>
         command = null;
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
-        if (!reader.TryReadBytes(16, out var p1Span)) return false;
-        var p1 = p1Span.ToArray();
+        if (!reader.TryReadBytes(16, out var p1)) return false;
         if (!reader.TryReadByte(out var p2)) return false;
         command = new IpAssociationSet
         {
             GroupingIdentifier = p0,
-            IPv6Address = p1,
+            IPv6Address = p1.ToArray(),
             EndPoint = p2,
         };
         return true;
@@ -191,15 +190,14 @@ public sealed partial record IpAssociationReport : IZWaveCommand<IpAssociationRe
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
         if (!reader.TryReadByte(out var p2)) return false;
-        if (!reader.TryReadBytes(16, out var p3Span)) return false;
-        var p3 = p3Span.ToArray();
+        if (!reader.TryReadBytes(16, out var p3)) return false;
         if (!reader.TryReadByte(out var p4)) return false;
         command = new IpAssociationReport
         {
             GroupingIdentifier = p0,
             Index = p1,
             ActualNodes = p2,
-            IPv6Address = p3,
+            IPv6Address = p3.ToArray(),
             EndPoint = p4,
         };
         return true;
@@ -262,13 +260,12 @@ public sealed partial record IpAssociationRemove : IZWaveCommand<IpAssociationRe
         command = null;
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
-        if (!reader.TryReadBytes(16, out var p1Span)) return false;
-        var p1 = p1Span.ToArray();
+        if (!reader.TryReadBytes(16, out var p1)) return false;
         if (!reader.TryReadByte(out var p2)) return false;
         command = new IpAssociationRemove
         {
             GroupingIdentifier = p0,
-            IPv6Address = p1,
+            IPv6Address = p1.ToArray(),
             EndPoint = p2,
         };
         return true;

@@ -206,11 +206,10 @@ public sealed partial record SensorAlarmSupportedReport : IZWaveCommand<SensorAl
         command = null;
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
-        if (!reader.TryReadBytes((p0 & 0xFF), out var p1Span)) return false;
-        var p1 = p1Span.ToArray();
+        if (!reader.TryReadBytes(p0, out var p1)) return false;
         command = new SensorAlarmSupportedReport
         {
-            BitMask = p1,
+            BitMask = p1.ToArray(),
         };
         return true;
     }

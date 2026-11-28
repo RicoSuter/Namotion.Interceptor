@@ -82,18 +82,7 @@ internal static class DecodeWriter
         var isNeeded = IsNeeded(scope, parameter);
         if (!scope.IsOptional(parameter))
         {
-            var target = "out _";
-            if (isNeeded)
-            {
-                target = parameter is BytesParameter ? $"out var {local}Span" : $"out var {local}";
-            }
-
-            writer.Line($"if (!{ReadCall(scope, parameter, target)}) return false;");
-            if (parameter is BytesParameter)
-            {
-                writer.Line($"var {local} = {local}Span.ToArray();");
-            }
-
+            writer.Line($"if (!{ReadCall(scope, parameter, isNeeded ? $"out var {local}" : "out _")}) return false;");
             return;
         }
 
@@ -159,7 +148,7 @@ internal static class DecodeWriter
     {
         IntegerParameter integer => CommandPlanner.GetIntegerType(integer.Width),
         StructByteParameter => "byte",
-        BytesParameter => "byte[]",
+        BytesParameter => "ReadOnlyMemory<byte>",
         GroupParameter group => $"ImmutableArray<{scope.Groups[group.Key].TypeName}>",
         _ => throw new InvalidOperationException($"Unknown parameter {parameter.XmlName}.")
     };
@@ -178,7 +167,7 @@ internal static class DecodeWriter
         {
             IntegerParameter when member.TypeName is "byte" or "ushort" or "uint" => local,
             IntegerParameter => $"({member.DeclaredType}){local}",
-            BytesParameter when member.IsNullable => $"{local} is {{ }} {local}Array ? new ReadOnlyMemory<byte>({local}Array) : default(ReadOnlyMemory<byte>?)",
+            BytesParameter when !member.IsNullable => local + ".ToArray()",
             _ => local
         };
     }

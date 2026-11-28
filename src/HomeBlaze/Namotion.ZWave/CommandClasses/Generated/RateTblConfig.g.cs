@@ -110,8 +110,7 @@ public sealed partial record RateTblConfigRateTblSet : IZWaveCommand<RateTblConf
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
-        if (!reader.TryReadBytes((p1 & 0x1F), out var p2Span)) return false;
-        var p2 = p2Span.ToArray();
+        if (!reader.TryReadBytes((p1 & 0x1F), out var p2)) return false;
         if (!reader.TryReadByte(out var p3)) return false;
         if (!reader.TryReadByte(out var p4)) return false;
         if (!reader.TryReadUInt16(out var p5)) return false;
@@ -125,7 +124,7 @@ public sealed partial record RateTblConfigRateTblSet : IZWaveCommand<RateTblConf
         {
             RateParameterSetId = p0,
             RateType = (byte)((p1 & 0x60) >> 5),
-            RateCharacter = p2,
+            RateCharacter = p2.ToArray(),
             StartHourLocalTime = p3,
             StartMinuteLocalTime = p4,
             DurationMinute = p5,
@@ -195,11 +194,10 @@ public sealed partial record RateTblConfigRateTblRemove : IZWaveCommand<RateTblC
         command = null;
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
-        if (!reader.TryReadBytes((p0 & 0x3F), out var p1Span)) return false;
-        var p1 = p1Span.ToArray();
+        if (!reader.TryReadBytes((p0 & 0x3F), out var p1)) return false;
         command = new RateTblConfigRateTblRemove
         {
-            RateParameterSetId = p1,
+            RateParameterSetId = p1.ToArray(),
         };
         return true;
     }

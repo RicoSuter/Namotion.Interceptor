@@ -116,13 +116,12 @@ public sealed partial record ConfigurationSet : IZWaveCommand<ConfigurationSet>
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
-        if (!reader.TryReadBytes((p1 & 0x07), out var p2Span)) return false;
-        var p2 = p2Span.ToArray();
+        if (!reader.TryReadBytes((p1 & 0x07), out var p2)) return false;
         command = new ConfigurationSet
         {
             ParameterNumber = p0,
             Default = (p1 & 0x80) != 0,
-            ConfigurationValue = p2,
+            ConfigurationValue = p2.ToArray(),
         };
         return true;
     }
@@ -228,12 +227,11 @@ public sealed partial record ConfigurationReport : IZWaveCommand<ConfigurationRe
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
-        if (!reader.TryReadBytes((p1 & 0x07), out var p2Span)) return false;
-        var p2 = p2Span.ToArray();
+        if (!reader.TryReadBytes((p1 & 0x07), out var p2)) return false;
         command = new ConfigurationReport
         {
             ParameterNumber = p0,
-            ConfigurationValue = p2,
+            ConfigurationValue = p2.ToArray(),
         };
         return true;
     }
@@ -492,13 +490,12 @@ public sealed partial record ConfigurationNameReport : IZWaveCommand<Configurati
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadUInt16(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
-        if (!reader.TryReadBytes(reader.Remaining, out var p2Span)) return false;
-        var p2 = p2Span.ToArray();
+        if (!reader.TryReadBytes(reader.Remaining, out var p2)) return false;
         command = new ConfigurationNameReport
         {
             ParameterNumber = p0,
             ReportsToFollow = p1,
-            Name = p2,
+            Name = p2.ToArray(),
         };
         return true;
     }
@@ -609,13 +606,12 @@ public sealed partial record ConfigurationInfoReport : IZWaveCommand<Configurati
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadUInt16(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
-        if (!reader.TryReadBytes(reader.Remaining, out var p2Span)) return false;
-        var p2 = p2Span.ToArray();
+        if (!reader.TryReadBytes(reader.Remaining, out var p2)) return false;
         command = new ConfigurationInfoReport
         {
             ParameterNumber = p0,
             ReportsToFollow = p1,
-            Info = p2,
+            Info = p2.ToArray(),
         };
         return true;
     }
@@ -762,12 +758,9 @@ public sealed partial record ConfigurationPropertiesReport : IZWaveCommand<Confi
         var truncated = false;
         if (!reader.TryReadUInt16(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
-        if (!reader.TryReadBytes((p1 & 0x07), out var p2Span)) return false;
-        var p2 = p2Span.ToArray();
-        if (!reader.TryReadBytes((p1 & 0x07), out var p3Span)) return false;
-        var p3 = p3Span.ToArray();
-        if (!reader.TryReadBytes((p1 & 0x07), out var p4Span)) return false;
-        var p4 = p4Span.ToArray();
+        if (!reader.TryReadBytes((p1 & 0x07), out var p2)) return false;
+        if (!reader.TryReadBytes((p1 & 0x07), out var p3)) return false;
+        if (!reader.TryReadBytes((p1 & 0x07), out var p4)) return false;
         if (!reader.TryReadUInt16(out var p5)) return false;
         byte? p6 = null;
         if (!truncated)
@@ -780,9 +773,9 @@ public sealed partial record ConfigurationPropertiesReport : IZWaveCommand<Confi
             Format = (ConfigurationFormat)((p1 & 0x38) >> 3),
             Readonly = (p1 & 0x40) != 0,
             AlteringCapabilities = (p1 & 0x80) != 0,
-            MinValue = p2,
-            MaxValue = p3,
-            DefaultValue = p4,
+            MinValue = p2.ToArray(),
+            MaxValue = p3.ToArray(),
+            DefaultValue = p4.ToArray(),
             NextParameterNumber = p5,
             Advanced = p6.HasValue ? (bool?)((p6.GetValueOrDefault() & 0x01) != 0) : null,
             NoBulkSupport = p6.HasValue ? (bool?)((p6.GetValueOrDefault() & 0x02) != 0) : null,

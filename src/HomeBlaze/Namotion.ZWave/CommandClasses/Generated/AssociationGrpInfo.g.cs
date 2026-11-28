@@ -100,12 +100,11 @@ public sealed partial record AssociationGrpInfoAssociationGroupNameReport : IZWa
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
-        if (!reader.TryReadBytes((p1 & 0xFF), out var p2Span)) return false;
-        var p2 = p2Span.ToArray();
+        if (!reader.TryReadBytes(p1, out var p2)) return false;
         command = new AssociationGrpInfoAssociationGroupNameReport
         {
             GroupingIdentifier = p0,
-            Name = p2,
+            Name = p2.ToArray(),
         };
         return true;
     }
@@ -328,12 +327,11 @@ public sealed partial record AssociationGrpInfoAssociationGroupCommandListReport
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
-        if (!reader.TryReadBytes((p1 & 0xFF), out var p2Span)) return false;
-        var p2 = p2Span.ToArray();
+        if (!reader.TryReadBytes(p1, out var p2)) return false;
         command = new AssociationGrpInfoAssociationGroupCommandListReport
         {
             GroupingIdentifier = p0,
-            Command = p2,
+            Command = p2.ToArray(),
         };
         return true;
     }

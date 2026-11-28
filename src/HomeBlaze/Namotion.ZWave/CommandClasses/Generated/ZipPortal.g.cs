@@ -68,24 +68,20 @@ public sealed partial record ZipPortalGatewayConfigurationSet : IZWaveCommand<Zi
     {
         command = null;
         var reader = new ZWaveReader(payload);
-        if (!reader.TryReadBytes(16, out var p0Span)) return false;
-        var p0 = p0Span.ToArray();
+        if (!reader.TryReadBytes(16, out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
-        if (!reader.TryReadBytes(16, out var p2Span)) return false;
-        var p2 = p2Span.ToArray();
+        if (!reader.TryReadBytes(16, out var p2)) return false;
         if (!reader.TryReadByte(out var p3)) return false;
-        if (!reader.TryReadBytes(16, out var p4Span)) return false;
-        var p4 = p4Span.ToArray();
-        if (!reader.TryReadBytes(16, out var p5Span)) return false;
-        var p5 = p5Span.ToArray();
+        if (!reader.TryReadBytes(16, out var p4)) return false;
+        if (!reader.TryReadBytes(16, out var p5)) return false;
         command = new ZipPortalGatewayConfigurationSet
         {
-            LanIPv6Address = p0,
+            LanIPv6Address = p0.ToArray(),
             LanIPv6PrefixLength = p1,
-            PortalIPv6Prefix = p2,
+            PortalIPv6Prefix = p2.ToArray(),
             PortalIPv6PrefixLength = p3,
-            DefaultGatewayIPv6Address = p4,
-            PanIPv6Prefix = p5,
+            DefaultGatewayIPv6Address = p4.ToArray(),
+            PanIPv6Prefix = p5.ToArray(),
         };
         return true;
     }
@@ -250,24 +246,20 @@ public sealed partial record ZipPortalGatewayConfigurationReport : IZWaveCommand
     {
         command = null;
         var reader = new ZWaveReader(payload);
-        if (!reader.TryReadBytes(16, out var p0Span)) return false;
-        var p0 = p0Span.ToArray();
+        if (!reader.TryReadBytes(16, out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
-        if (!reader.TryReadBytes(16, out var p2Span)) return false;
-        var p2 = p2Span.ToArray();
+        if (!reader.TryReadBytes(16, out var p2)) return false;
         if (!reader.TryReadByte(out var p3)) return false;
-        if (!reader.TryReadBytes(16, out var p4Span)) return false;
-        var p4 = p4Span.ToArray();
-        if (!reader.TryReadBytes(16, out var p5Span)) return false;
-        var p5 = p5Span.ToArray();
+        if (!reader.TryReadBytes(16, out var p4)) return false;
+        if (!reader.TryReadBytes(16, out var p5)) return false;
         command = new ZipPortalGatewayConfigurationReport
         {
-            LanIPv6Address = p0,
+            LanIPv6Address = p0.ToArray(),
             LanIPv6PrefixLength = p1,
-            PortalIPv6Prefix = p2,
+            PortalIPv6Prefix = p2.ToArray(),
             PortalIPv6PrefixLength = p3,
-            DefaultGatewayIPv6Address = p4,
-            PanIPv6Prefix = p5,
+            DefaultGatewayIPv6Address = p4.ToArray(),
+            PanIPv6Prefix = p5.ToArray(),
         };
         return true;
     }

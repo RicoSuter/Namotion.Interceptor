@@ -109,13 +109,12 @@ public sealed partial record UserCodeSet : IZWaveCommand<UserCodeSet>
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
-        if (!reader.TryReadBytes(reader.Remaining, out var p2Span)) return false;
-        var p2 = p2Span.ToArray();
+        if (!reader.TryReadBytes(reader.Remaining, out var p2)) return false;
         command = new UserCodeSet
         {
             UserIdentifier = p0,
             UserIdStatus = (UserCodeUserIdStatus)p1,
-            UserCode = p2,
+            UserCode = p2.ToArray(),
         };
         return true;
     }
@@ -226,13 +225,12 @@ public sealed partial record UserCodeReport : IZWaveCommand<UserCodeReport>
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
-        if (!reader.TryReadBytes(reader.Remaining, out var p2Span)) return false;
-        var p2 = p2Span.ToArray();
+        if (!reader.TryReadBytes(reader.Remaining, out var p2)) return false;
         command = new UserCodeReport
         {
             UserIdentifier = p0,
             UserIdStatus = (UserCodeUserIdStatus)p1,
-            UserCode = p2,
+            UserCode = p2.ToArray(),
         };
         return true;
     }
@@ -461,24 +459,21 @@ public sealed partial record UserCodeCapabilitiesReport : IZWaveCommand<UserCode
         command = null;
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
-        if (!reader.TryReadBytes((p0 & 0x1F), out var p1Span)) return false;
-        var p1 = p1Span.ToArray();
+        if (!reader.TryReadBytes((p0 & 0x1F), out var p1)) return false;
         if (!reader.TryReadByte(out var p2)) return false;
-        if (!reader.TryReadBytes((p2 & 0x1F), out var p3Span)) return false;
-        var p3 = p3Span.ToArray();
+        if (!reader.TryReadBytes((p2 & 0x1F), out var p3)) return false;
         if (!reader.TryReadByte(out var p4)) return false;
-        if (!reader.TryReadBytes((p4 & 0x1F), out var p5Span)) return false;
-        var p5 = p5Span.ToArray();
+        if (!reader.TryReadBytes((p4 & 0x1F), out var p5)) return false;
         command = new UserCodeCapabilitiesReport
         {
             AcdSupport = (p0 & 0x40) != 0,
             AcSupport = (p0 & 0x80) != 0,
-            SupportedUserIdStatusBitMask = p1,
+            SupportedUserIdStatusBitMask = p1.ToArray(),
             MucsSupport = (p2 & 0x20) != 0,
             MucrSupport = (p2 & 0x40) != 0,
             UccSupport = (p2 & 0x80) != 0,
-            SupportedKeypadModesBitMask = p3,
-            SupportedKeysBitMask = p5,
+            SupportedKeypadModesBitMask = p3.ToArray(),
+            SupportedKeysBitMask = p5.ToArray(),
         };
         return true;
     }
@@ -669,7 +664,7 @@ public sealed partial record UserCodeExtendedUserCodeSet : IZWaveCommand<UserCod
         command = null;
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
-        if (!UserCodeExtendedUserCodeSetEntry.TryDecodeList(ref reader, (p0 & 0xFF), out var p1)) return false;
+        if (!UserCodeExtendedUserCodeSetEntry.TryDecodeList(ref reader, p0, out var p1)) return false;
         command = new UserCodeExtendedUserCodeSet
         {
             Entries = p1,
@@ -734,13 +729,12 @@ public sealed partial record UserCodeExtendedUserCodeSetEntry
         if (!reader.TryReadUInt16(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
         if (!reader.TryReadByte(out var p2)) return false;
-        if (!reader.TryReadBytes((p2 & 0x0F), out var p3Span)) return false;
-        var p3 = p3Span.ToArray();
+        if (!reader.TryReadBytes((p2 & 0x0F), out var p3)) return false;
         entry = new UserCodeExtendedUserCodeSetEntry
         {
             UserIdentifier = p0,
             UserIdStatus = (UserCodeUserIdStatus)p1,
-            UserCode = p3,
+            UserCode = p3.ToArray(),
         };
         return true;
     }
@@ -892,11 +886,10 @@ public sealed partial record UserCodeAdminCodeSet : IZWaveCommand<UserCodeAdminC
         command = null;
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
-        if (!reader.TryReadBytes((p0 & 0x0F), out var p1Span)) return false;
-        var p1 = p1Span.ToArray();
+        if (!reader.TryReadBytes((p0 & 0x0F), out var p1)) return false;
         command = new UserCodeAdminCodeSet
         {
-            AdminCode = p1,
+            AdminCode = p1.ToArray(),
         };
         return true;
     }
@@ -983,11 +976,10 @@ public sealed partial record UserCodeAdminCodeReport : IZWaveCommand<UserCodeAdm
         command = null;
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
-        if (!reader.TryReadBytes((p0 & 0x0F), out var p1Span)) return false;
-        var p1 = p1Span.ToArray();
+        if (!reader.TryReadBytes((p0 & 0x0F), out var p1)) return false;
         command = new UserCodeAdminCodeReport
         {
-            AdminCode = p1,
+            AdminCode = p1.ToArray(),
         };
         return true;
     }

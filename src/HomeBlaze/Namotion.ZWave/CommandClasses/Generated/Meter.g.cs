@@ -254,14 +254,13 @@ public sealed partial record MeterReport : IZWaveCommand<MeterReport>
         var truncated = false;
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
-        if (!reader.TryReadBytes((p1 & 0x07), out var p2Span)) return false;
-        var p2 = p2Span.ToArray();
+        if (!reader.TryReadBytes((p1 & 0x07), out var p2)) return false;
         ushort? p3 = null;
         if (!truncated)
         {
             if (reader.TryReadUInt16(out var p3Value)) { p3 = p3Value; } else { truncated = true; }
         }
-        byte[]? p4 = null;
+        ReadOnlyMemory<byte>? p4 = null;
         if (!truncated && p3.GetValueOrDefault() != 0)
         {
             if (reader.TryReadBytes((p1 & 0x07), out var p4Value)) { p4 = p4Value.ToArray(); } else { truncated = true; }
@@ -278,9 +277,9 @@ public sealed partial record MeterReport : IZWaveCommand<MeterReport>
             ScaleBit2 = (p0 & 0x80) != 0,
             ScaleBits10 = (byte)((p1 & 0x18) >> 3),
             Precision = (byte)((p1 & 0xE0) >> 5),
-            MeterValue = p2,
+            MeterValue = p2.ToArray(),
             DeltaTime = p3,
-            PreviousMeterValue = p4 is { } p4Array ? new ReadOnlyMemory<byte>(p4Array) : default(ReadOnlyMemory<byte>?),
+            PreviousMeterValue = p4,
             Scale2 = p5,
         };
         return true;
@@ -425,10 +424,10 @@ public sealed partial record MeterSupportedReport : IZWaveCommand<MeterSupported
         {
             if (reader.TryReadByte(out var p2Value)) { p2 = p2Value; } else { truncated = true; }
         }
-        byte[]? p3 = null;
+        ReadOnlyMemory<byte>? p3 = null;
         if (!truncated)
         {
-            if (reader.TryReadBytes((p2.GetValueOrDefault() & 0xFF), out var p3Value)) { p3 = p3Value.ToArray(); } else { truncated = true; }
+            if (reader.TryReadBytes(p2.GetValueOrDefault(), out var p3Value)) { p3 = p3Value.ToArray(); } else { truncated = true; }
         }
         command = new MeterSupportedReport
         {
@@ -437,7 +436,7 @@ public sealed partial record MeterSupportedReport : IZWaveCommand<MeterSupported
             MeterReset = (p0 & 0x80) != 0,
             ScaleSupported0 = (byte)(p1 & 0x7F),
             MST = (p1 & 0x80) != 0,
-            ScaleSupported = p3 is { } p3Array ? new ReadOnlyMemory<byte>(p3Array) : default(ReadOnlyMemory<byte>?),
+            ScaleSupported = p3,
         };
         return true;
     }
@@ -533,7 +532,7 @@ public sealed partial record MeterReset : IZWaveCommand<MeterReset>
         {
             if (reader.TryReadByte(out var p1Value)) { p1 = p1Value; } else { truncated = true; }
         }
-        byte[]? p2 = null;
+        ReadOnlyMemory<byte>? p2 = null;
         if (!truncated)
         {
             if (reader.TryReadBytes((p1.GetValueOrDefault() & 0x07), out var p2Value)) { p2 = p2Value.ToArray(); } else { truncated = true; }
@@ -550,7 +549,7 @@ public sealed partial record MeterReset : IZWaveCommand<MeterReset>
             ScaleBit2 = p0.HasValue ? (bool?)((p0.GetValueOrDefault() & 0x80) != 0) : null,
             ScaleBits10 = p1.HasValue ? (byte?)((byte)((p1.GetValueOrDefault() & 0x18) >> 3)) : null,
             Precision = p1.HasValue ? (byte?)((byte)((p1.GetValueOrDefault() & 0xE0) >> 5)) : null,
-            MeterValue = p2 is { } p2Array ? new ReadOnlyMemory<byte>(p2Array) : default(ReadOnlyMemory<byte>?),
+            MeterValue = p2,
             Scale2 = p3,
         };
         return true;

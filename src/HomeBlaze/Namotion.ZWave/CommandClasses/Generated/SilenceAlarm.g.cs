@@ -56,13 +56,12 @@ public sealed partial record SilenceAlarmSensorAlarmSet : IZWaveCommand<SilenceA
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadUInt16(out var p1)) return false;
         if (!reader.TryReadByte(out var p2)) return false;
-        if (!reader.TryReadBytes((p2 & 0xFF), out var p3Span)) return false;
-        var p3 = p3Span.ToArray();
+        if (!reader.TryReadBytes(p2, out var p3)) return false;
         command = new SilenceAlarmSensorAlarmSet
         {
             Mode = p0,
             Seconds = p1,
-            BitMask = p3,
+            BitMask = p3.ToArray(),
         };
         return true;
     }

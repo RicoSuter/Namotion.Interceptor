@@ -824,7 +824,7 @@ public sealed partial record GenericScheduleSet : IZWaveCommand<GenericScheduleS
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadUInt16(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
-        if (!GenericScheduleSetEntry.TryDecodeList(ref reader, (p1 & 0xFF), out var p2)) return false;
+        if (!GenericScheduleSetEntry.TryDecodeList(ref reader, p1, out var p2)) return false;
         command = new GenericScheduleSet
         {
             ScheduleId = p0,
@@ -1002,7 +1002,7 @@ public sealed partial record GenericScheduleReport : IZWaveCommand<GenericSchedu
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadUInt16(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
-        if (!GenericScheduleReportEntry.TryDecodeList(ref reader, (p1 & 0xFF), out var p2)) return false;
+        if (!GenericScheduleReportEntry.TryDecodeList(ref reader, p1, out var p2)) return false;
         if (!reader.TryReadUInt16(out var p3)) return false;
         command = new GenericScheduleReport
         {

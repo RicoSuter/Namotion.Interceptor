@@ -224,11 +224,10 @@ public sealed partial record ThermostatOperatingStateThermostatOperatingLoggingS
     {
         command = null;
         var reader = new ZWaveReader(payload);
-        if (!reader.TryReadBytes(reader.Remaining, out var p0Span)) return false;
-        var p0 = p0Span.ToArray();
+        if (!reader.TryReadBytes(reader.Remaining, out var p0)) return false;
         command = new ThermostatOperatingStateThermostatOperatingLoggingSupportedReport
         {
-            BitMask = p0,
+            BitMask = p0.ToArray(),
         };
         return true;
     }
@@ -275,11 +274,10 @@ public sealed partial record ThermostatOperatingStateLoggingGet : IZWaveCommand<
     {
         command = null;
         var reader = new ZWaveReader(payload);
-        if (!reader.TryReadBytes(reader.Remaining, out var p0Span)) return false;
-        var p0 = p0Span.ToArray();
+        if (!reader.TryReadBytes(reader.Remaining, out var p0)) return false;
         command = new ThermostatOperatingStateLoggingGet
         {
-            BitMask = p0,
+            BitMask = p0.ToArray(),
         };
         return true;
     }

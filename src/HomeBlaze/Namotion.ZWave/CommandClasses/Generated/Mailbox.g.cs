@@ -161,13 +161,12 @@ public sealed partial record MailboxConfigurationSet : IZWaveCommand<MailboxConf
         command = null;
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
-        if (!reader.TryReadBytes(16, out var p1Span)) return false;
-        var p1 = p1Span.ToArray();
+        if (!reader.TryReadBytes(16, out var p1)) return false;
         if (!reader.TryReadUInt16(out var p2)) return false;
         command = new MailboxConfigurationSet
         {
             Mode = (MailboxMode)(p0 & 0x07),
-            ForwardingDestinationIPv6Address = p1,
+            ForwardingDestinationIPv6Address = p1.ToArray(),
             UdpPortNumber = p2,
         };
         return true;
@@ -239,15 +238,14 @@ public sealed partial record MailboxConfigurationReport : IZWaveCommand<MailboxC
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadUInt16(out var p1)) return false;
-        if (!reader.TryReadBytes(16, out var p2Span)) return false;
-        var p2 = p2Span.ToArray();
+        if (!reader.TryReadBytes(16, out var p2)) return false;
         if (!reader.TryReadUInt16(out var p3)) return false;
         command = new MailboxConfigurationReport
         {
             Mode = (MailboxMode)(p0 & 0x07),
             SupportedModes = (MailboxSupportedModes)((p0 & 0x18) >> 3),
             MailboxCapacity = p1,
-            ForwardingDestinationIPv6Address = p2,
+            ForwardingDestinationIPv6Address = p2.ToArray(),
             UdpPortNumber = p3,
         };
         return true;
@@ -321,15 +319,14 @@ public sealed partial record MailboxQueue : IZWaveCommand<MailboxQueue>
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
         if (!reader.TryReadByte(out var p2)) return false;
-        if (!reader.TryReadBytes(reader.Remaining, out var p3Span)) return false;
-        var p3 = p3Span.ToArray();
+        if (!reader.TryReadBytes(reader.Remaining, out var p3)) return false;
         command = new MailboxQueue
         {
             SequenceNumber = p0,
             Operation = (MailboxOperation)(p1 & 0x07),
             Last = (p1 & 0x08) != 0,
             QueueHandle = p2,
-            MailboxEntry = p3,
+            MailboxEntry = p3.ToArray(),
         };
         return true;
     }

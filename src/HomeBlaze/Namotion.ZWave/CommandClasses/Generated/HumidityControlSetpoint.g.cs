@@ -139,14 +139,13 @@ public sealed partial record HumidityControlSetpointSet : IZWaveCommand<Humidity
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
-        if (!reader.TryReadBytes((p1 & 0x07), out var p2Span)) return false;
-        var p2 = p2Span.ToArray();
+        if (!reader.TryReadBytes((p1 & 0x07), out var p2)) return false;
         command = new HumidityControlSetpointSet
         {
             SetpointType = (HumidityControlSetpointSetpointType)(p0 & 0x0F),
             Scale = (HumidityControlSetpointScale)((p1 & 0x18) >> 3),
             Precision = (byte)((p1 & 0xE0) >> 5),
-            Value = p2,
+            Value = p2.ToArray(),
         };
         return true;
     }
@@ -262,14 +261,13 @@ public sealed partial record HumidityControlSetpointReport : IZWaveCommand<Humid
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
-        if (!reader.TryReadBytes((p1 & 0x07), out var p2Span)) return false;
-        var p2 = p2Span.ToArray();
+        if (!reader.TryReadBytes((p1 & 0x07), out var p2)) return false;
         command = new HumidityControlSetpointReport
         {
             SetpointType = (HumidityControlSetpointSetpointType)(p0 & 0x0F),
             Scale = (HumidityControlSetpointScale)((p1 & 0x18) >> 3),
             Precision = (byte)((p1 & 0xE0) >> 5),
-            Value = p2,
+            Value = p2.ToArray(),
         };
         return true;
     }
@@ -356,11 +354,10 @@ public sealed partial record HumidityControlSetpointSupportedReport : IZWaveComm
     {
         command = null;
         var reader = new ZWaveReader(payload);
-        if (!reader.TryReadBytes(1, out var p0Span)) return false;
-        var p0 = p0Span.ToArray();
+        if (!reader.TryReadBytes(1, out var p0)) return false;
         command = new HumidityControlSetpointSupportedReport
         {
-            BitMask = p0,
+            BitMask = p0.ToArray(),
         };
         return true;
     }
@@ -589,20 +586,18 @@ public sealed partial record HumidityControlSetpointCapabilitiesReport : IZWaveC
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
-        if (!reader.TryReadBytes((p1 & 0x07), out var p2Span)) return false;
-        var p2 = p2Span.ToArray();
+        if (!reader.TryReadBytes((p1 & 0x07), out var p2)) return false;
         if (!reader.TryReadByte(out var p3)) return false;
-        if (!reader.TryReadBytes((p3 & 0x07), out var p4Span)) return false;
-        var p4 = p4Span.ToArray();
+        if (!reader.TryReadBytes((p3 & 0x07), out var p4)) return false;
         command = new HumidityControlSetpointCapabilitiesReport
         {
             SetpointType = (HumidityControlSetpointSetpointType)(p0 & 0x0F),
             Scale1 = (HumidityControlSetpointScale1)((p1 & 0x18) >> 3),
             Precision1 = (byte)((p1 & 0xE0) >> 5),
-            MinimumValue = p2,
+            MinimumValue = p2.ToArray(),
             Scale2 = (HumidityControlSetpointScale2)((p3 & 0x18) >> 3),
             Precision2 = (byte)((p3 & 0xE0) >> 5),
-            MaximumValue = p4,
+            MaximumValue = p4.ToArray(),
         };
         return true;
     }

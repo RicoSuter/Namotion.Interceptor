@@ -141,7 +141,7 @@ public sealed partial record ThermostatModeSet : IZWaveCommand<ThermostatModeSet
         var reader = new ZWaveReader(payload);
         var truncated = false;
         if (!reader.TryReadByte(out var p0)) return false;
-        byte[]? p1 = null;
+        ReadOnlyMemory<byte>? p1 = null;
         if (!truncated)
         {
             if (reader.TryReadBytes(((p0 & 0xE0) >> 5), out var p1Value)) { p1 = p1Value.ToArray(); } else { truncated = true; }
@@ -149,7 +149,7 @@ public sealed partial record ThermostatModeSet : IZWaveCommand<ThermostatModeSet
         command = new ThermostatModeSet
         {
             Mode = (ThermostatModeMode)(p0 & 0x1F),
-            ManufacturerData = p1 is { } p1Array ? new ReadOnlyMemory<byte>(p1Array) : default(ReadOnlyMemory<byte>?),
+            ManufacturerData = p1,
         };
         return true;
     }
@@ -247,7 +247,7 @@ public sealed partial record ThermostatModeReport : IZWaveCommand<ThermostatMode
         var reader = new ZWaveReader(payload);
         var truncated = false;
         if (!reader.TryReadByte(out var p0)) return false;
-        byte[]? p1 = null;
+        ReadOnlyMemory<byte>? p1 = null;
         if (!truncated)
         {
             if (reader.TryReadBytes(((p0 & 0xE0) >> 5), out var p1Value)) { p1 = p1Value.ToArray(); } else { truncated = true; }
@@ -255,7 +255,7 @@ public sealed partial record ThermostatModeReport : IZWaveCommand<ThermostatMode
         command = new ThermostatModeReport
         {
             Mode = (ThermostatModeMode)(p0 & 0x1F),
-            ManufacturerData = p1 is { } p1Array ? new ReadOnlyMemory<byte>(p1Array) : default(ReadOnlyMemory<byte>?),
+            ManufacturerData = p1,
         };
         return true;
     }
@@ -346,11 +346,10 @@ public sealed partial record ThermostatModeSupportedReport : IZWaveCommand<Therm
     {
         command = null;
         var reader = new ZWaveReader(payload);
-        if (!reader.TryReadBytes(reader.Remaining, out var p0Span)) return false;
-        var p0 = p0Span.ToArray();
+        if (!reader.TryReadBytes(reader.Remaining, out var p0)) return false;
         command = new ThermostatModeSupportedReport
         {
-            BitMask = p0,
+            BitMask = p0.ToArray(),
         };
         return true;
     }

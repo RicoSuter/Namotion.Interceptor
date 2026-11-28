@@ -121,13 +121,12 @@ public sealed partial record ControllerReplicationCtrlReplicationTransferGroupNa
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
-        if (!reader.TryReadBytes(reader.Remaining, out var p2Span)) return false;
-        var p2 = p2Span.ToArray();
+        if (!reader.TryReadBytes(reader.Remaining, out var p2)) return false;
         command = new ControllerReplicationCtrlReplicationTransferGroupName
         {
             SequenceNumber = p0,
             GroupId = p1,
-            GroupName = p2,
+            GroupName = p2.ToArray(),
         };
         return true;
     }
@@ -262,13 +261,12 @@ public sealed partial record ControllerReplicationCtrlReplicationTransferSceneNa
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
-        if (!reader.TryReadBytes(reader.Remaining, out var p2Span)) return false;
-        var p2 = p2Span.ToArray();
+        if (!reader.TryReadBytes(reader.Remaining, out var p2)) return false;
         command = new ControllerReplicationCtrlReplicationTransferSceneName
         {
             SequenceNumber = p0,
             SceneId = p1,
-            SceneName = p2,
+            SceneName = p2.ToArray(),
         };
         return true;
     }

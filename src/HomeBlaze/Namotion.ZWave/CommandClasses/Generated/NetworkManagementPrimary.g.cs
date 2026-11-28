@@ -56,13 +56,12 @@ public sealed partial record NetworkManagementPrimaryControllerChange : IZWaveCo
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out _)) return false;
         if (!reader.TryReadByte(out var p2)) return false;
-        if (!reader.TryReadBytes(1, out var p3Span)) return false;
-        var p3 = p3Span.ToArray();
+        if (!reader.TryReadBytes(1, out var p3)) return false;
         command = new NetworkManagementPrimaryControllerChange
         {
             SeqNo = p0,
             Mode = p2,
-            TxOptions = p3,
+            TxOptions = p3.ToArray(),
         };
         return true;
     }
@@ -177,8 +176,7 @@ public sealed partial record NetworkManagementPrimaryControllerChangeStatus : IZ
         if (!reader.TryReadByte(out var p7)) return false;
         if (!reader.TryReadByte(out var p8)) return false;
         if (!reader.TryReadByte(out var p9)) return false;
-        if (!reader.TryReadBytes(reader.Remaining, out var p10Span)) return false;
-        var p10 = p10Span.ToArray();
+        if (!reader.TryReadBytes(reader.Remaining, out var p10)) return false;
         command = new NetworkManagementPrimaryControllerChangeStatus
         {
             SeqNo = p0,
@@ -192,7 +190,7 @@ public sealed partial record NetworkManagementPrimaryControllerChangeStatus : IZ
             BasicDeviceClass = p7,
             GenericDeviceClass = p8,
             SpecificDeviceClass = p9,
-            CommandClass = p10,
+            CommandClass = p10.ToArray(),
         };
         return true;
     }

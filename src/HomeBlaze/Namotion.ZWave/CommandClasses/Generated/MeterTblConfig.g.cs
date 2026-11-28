@@ -44,11 +44,10 @@ public sealed partial record MeterTblConfigMeterTblTablePointAdmNoSet : IZWaveCo
         command = null;
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
-        if (!reader.TryReadBytes((p0 & 0x1F), out var p1Span)) return false;
-        var p1 = p1Span.ToArray();
+        if (!reader.TryReadBytes((p0 & 0x1F), out var p1)) return false;
         command = new MeterTblConfigMeterTblTablePointAdmNoSet
         {
-            MeterPointAdmNumberCharacter = p1,
+            MeterPointAdmNumberCharacter = p1.ToArray(),
         };
         return true;
     }

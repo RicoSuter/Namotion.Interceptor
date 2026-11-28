@@ -56,13 +56,12 @@ public sealed partial record NetworkManagementInclusionNodeAdd : IZWaveCommand<N
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out _)) return false;
         if (!reader.TryReadByte(out var p2)) return false;
-        if (!reader.TryReadBytes(1, out var p3Span)) return false;
-        var p3 = p3Span.ToArray();
+        if (!reader.TryReadBytes(1, out var p3)) return false;
         command = new NetworkManagementInclusionNodeAdd
         {
             SeqNo = p0,
             Mode = p2,
-            TxOptions = p3,
+            TxOptions = p3.ToArray(),
         };
         return true;
     }
@@ -188,8 +187,7 @@ public sealed partial record NetworkManagementInclusionNodeAddStatus : IZWaveCom
         if (!reader.TryReadByte(out var p7)) return false;
         if (!reader.TryReadByte(out var p8)) return false;
         if (!reader.TryReadByte(out var p9)) return false;
-        if (!reader.TryReadBytes((p4 & 0xFF) - 6, out var p10Span)) return false;
-        var p10 = p10Span.ToArray();
+        if (!reader.TryReadBytes(p4 - 6, out var p10)) return false;
         byte? p11 = null;
         if (!truncated)
         {
@@ -205,7 +203,7 @@ public sealed partial record NetworkManagementInclusionNodeAddStatus : IZWaveCom
         {
             if (reader.TryReadByte(out var p13Value)) { p13 = p13Value; } else { truncated = true; }
         }
-        byte[]? p14 = null;
+        ReadOnlyMemory<byte>? p14 = null;
         if (!truncated)
         {
             if (reader.TryReadBytes((p13.GetValueOrDefault() & 0x1F), out var p14Value)) { p14 = p14Value.ToArray(); } else { truncated = true; }
@@ -222,10 +220,10 @@ public sealed partial record NetworkManagementInclusionNodeAddStatus : IZWaveCom
             BasicDeviceClass = p7,
             GenericDeviceClass = p8,
             SpecificDeviceClass = p9,
-            CommandClass = p10,
+            CommandClass = p10.ToArray(),
             GrantedKeys = p11,
             KexFailType = p12,
-            Dsk = p14 is { } p14Array ? new ReadOnlyMemory<byte>(p14Array) : default(ReadOnlyMemory<byte>?),
+            Dsk = p14,
         };
         return true;
     }
@@ -623,14 +621,13 @@ public sealed partial record NetworkManagementInclusionFailedNodeReplace : IZWav
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
-        if (!reader.TryReadBytes(1, out var p2Span)) return false;
-        var p2 = p2Span.ToArray();
+        if (!reader.TryReadBytes(1, out var p2)) return false;
         if (!reader.TryReadByte(out var p3)) return false;
         command = new NetworkManagementInclusionFailedNodeReplace
         {
             SeqNo = p0,
             NodeId = p1,
-            TxOptions = p2,
+            TxOptions = p2.ToArray(),
             Mode = p3,
         };
         return true;
@@ -1288,13 +1285,12 @@ public sealed partial record NetworkManagementInclusionNodeAddDskReport : IZWave
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
-        if (!reader.TryReadBytes(16, out var p2Span)) return false;
-        var p2 = p2Span.ToArray();
+        if (!reader.TryReadBytes(16, out var p2)) return false;
         command = new NetworkManagementInclusionNodeAddDskReport
         {
             SeqNo = p0,
             InputDskLength = (byte)(p1 & 0x0F),
-            Dsk = p2,
+            Dsk = p2.ToArray(),
         };
         return true;
     }
@@ -1355,13 +1351,12 @@ public sealed partial record NetworkManagementInclusionNodeAddDskSet : IZWaveCom
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
-        if (!reader.TryReadBytes((p1 & 0x0F), out var p2Span)) return false;
-        var p2 = p2Span.ToArray();
+        if (!reader.TryReadBytes((p1 & 0x0F), out var p2)) return false;
         command = new NetworkManagementInclusionNodeAddDskSet
         {
             SeqNo = p0,
             Accept = (p1 & 0x80) != 0,
-            InputDsk = p2,
+            InputDsk = p2.ToArray(),
         };
         return true;
     }
@@ -1417,12 +1412,11 @@ public sealed partial record NetworkManagementInclusionSmartStartJoinStartedRepo
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
-        if (!reader.TryReadBytes((p1 & 0x1F), out var p2Span)) return false;
-        var p2 = p2Span.ToArray();
+        if (!reader.TryReadBytes((p1 & 0x1F), out var p2)) return false;
         command = new NetworkManagementInclusionSmartStartJoinStartedReport
         {
             SeqNo = p0,
-            Dsk = p2,
+            Dsk = p2.ToArray(),
         };
         return true;
     }
@@ -1545,8 +1539,7 @@ public sealed partial record NetworkManagementInclusionExtendedNodeAddStatus : I
         if (!reader.TryReadByte(out var p6)) return false;
         if (!reader.TryReadByte(out var p7)) return false;
         if (!reader.TryReadByte(out var p8)) return false;
-        if (!reader.TryReadBytes(reader.Remaining - 2, out var p9Span)) return false;
-        var p9 = p9Span.ToArray();
+        if (!reader.TryReadBytes(reader.Remaining - 2, out var p9)) return false;
         if (!reader.TryReadByte(out var p10)) return false;
         if (!reader.TryReadByte(out var p11)) return false;
         command = new NetworkManagementInclusionExtendedNodeAddStatus
@@ -1562,7 +1555,7 @@ public sealed partial record NetworkManagementInclusionExtendedNodeAddStatus : I
             BasicDeviceClass = p6,
             GenericDeviceClass = p7,
             SpecificDeviceClass = p8,
-            CommandClass = p9,
+            CommandClass = p9.ToArray(),
             GrantedKeys = p10,
             KexFailType = p11,
         };
@@ -1629,12 +1622,11 @@ public sealed partial record NetworkManagementInclusionIncludedNifReport : IZWav
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
-        if (!reader.TryReadBytes((p1 & 0x1F), out var p2Span)) return false;
-        var p2 = p2Span.ToArray();
+        if (!reader.TryReadBytes((p1 & 0x1F), out var p2)) return false;
         command = new NetworkManagementInclusionIncludedNifReport
         {
             SeqNo = p0,
-            Dsk = p2,
+            Dsk = p2.ToArray(),
         };
         return true;
     }

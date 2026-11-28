@@ -43,11 +43,10 @@ public sealed partial record PrepaymentEncapsulationCmdEncapsulation : IZWaveCom
     {
         command = null;
         var reader = new ZWaveReader(payload);
-        if (!reader.TryReadBytes(reader.Remaining, out var p0Span)) return false;
-        var p0 = p0Span.ToArray();
+        if (!reader.TryReadBytes(reader.Remaining, out var p0)) return false;
         command = new PrepaymentEncapsulationCmdEncapsulation
         {
-            Data = p0,
+            Data = p0.ToArray(),
         };
         return true;
     }

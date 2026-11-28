@@ -43,11 +43,10 @@ public sealed partial record ProprietarySet : IZWaveCommand<ProprietarySet>
     {
         command = null;
         var reader = new ZWaveReader(payload);
-        if (!reader.TryReadBytes(reader.Remaining, out var p0Span)) return false;
-        var p0 = p0Span.ToArray();
+        if (!reader.TryReadBytes(reader.Remaining, out var p0)) return false;
         command = new ProprietarySet
         {
-            Data = p0,
+            Data = p0.ToArray(),
         };
         return true;
     }
@@ -94,11 +93,10 @@ public sealed partial record ProprietaryGet : IZWaveCommand<ProprietaryGet>
     {
         command = null;
         var reader = new ZWaveReader(payload);
-        if (!reader.TryReadBytes(reader.Remaining, out var p0Span)) return false;
-        var p0 = p0Span.ToArray();
+        if (!reader.TryReadBytes(reader.Remaining, out var p0)) return false;
         command = new ProprietaryGet
         {
-            Data = p0,
+            Data = p0.ToArray(),
         };
         return true;
     }
@@ -145,11 +143,10 @@ public sealed partial record ProprietaryReport : IZWaveCommand<ProprietaryReport
     {
         command = null;
         var reader = new ZWaveReader(payload);
-        if (!reader.TryReadBytes(reader.Remaining, out var p0Span)) return false;
-        var p0 = p0Span.ToArray();
+        if (!reader.TryReadBytes(reader.Remaining, out var p0)) return false;
         command = new ProprietaryReport
         {
-            Data = p0,
+            Data = p0.ToArray(),
         };
         return true;
     }

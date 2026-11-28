@@ -176,12 +176,10 @@ public sealed partial record AuthenticationCapabilityReport : IZWaveCommand<Auth
         if (!reader.TryReadUInt16(out var p0)) return false;
         if (!reader.TryReadUInt16(out var p1)) return false;
         if (!reader.TryReadByte(out var p2)) return false;
-        if (!reader.TryReadBytes((p2 & 0x0F), out var p3Span)) return false;
-        var p3 = p3Span.ToArray();
+        if (!reader.TryReadBytes((p2 & 0x0F), out var p3)) return false;
         if (!reader.TryReadByte(out var p4)) return false;
         if (!reader.TryReadByte(out var p5)) return false;
-        if (!reader.TryReadBytes((p5 & 0x1F), out var p6Span)) return false;
-        var p6 = p6Span.ToArray();
+        if (!reader.TryReadBytes((p5 & 0x1F), out var p6)) return false;
         command = new AuthenticationCapabilityReport
         {
             SupportedDataIdEntries = p0,
@@ -189,9 +187,9 @@ public sealed partial record AuthenticationCapabilityReport : IZWaveCommand<Auth
             Or = (p2 & 0x20) != 0,
             Madr = (p2 & 0x40) != 0,
             Mar = (p2 & 0x80) != 0,
-            SupportedAuthenticationTechnologyTypeBitMask = p3,
+            SupportedAuthenticationTechnologyTypeBitMask = p3.ToArray(),
             SupportedChecksumTypeBitMask = p4,
-            SupportedFallbackStatusBitMask = p6,
+            SupportedFallbackStatusBitMask = p6.ToArray(),
         };
         return true;
     }
@@ -257,13 +255,12 @@ public sealed partial record AuthenticationDataSet : IZWaveCommand<Authenticatio
         if (!reader.TryReadUInt16(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
         if (!reader.TryReadByte(out var p2)) return false;
-        if (!reader.TryReadBytes((p2 & 0xFF), out var p3Span)) return false;
-        var p3 = p3Span.ToArray();
+        if (!reader.TryReadBytes(p2, out var p3)) return false;
         command = new AuthenticationDataSet
         {
             AuthenticationDataId = p0,
             AuthenticationTechnologyType = (AuthenticationTechnologyType)(p1 & 0x0F),
-            AuthenticationData = p3,
+            AuthenticationData = p3.ToArray(),
         };
         return true;
     }
@@ -377,7 +374,7 @@ public sealed partial record AuthenticationDataReport : IZWaveCommand<Authentica
         command = null;
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
-        if (!AuthenticationDataReportEntry.TryDecodeList(ref reader, (p0 & 0xFF), out var p1)) return false;
+        if (!AuthenticationDataReportEntry.TryDecodeList(ref reader, p0, out var p1)) return false;
         if (!reader.TryReadUInt16(out var p2)) return false;
         command = new AuthenticationDataReport
         {
@@ -445,13 +442,12 @@ public sealed partial record AuthenticationDataReportEntry
         if (!reader.TryReadUInt16(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
         if (!reader.TryReadByte(out var p2)) return false;
-        if (!reader.TryReadBytes((p2 & 0xFF), out var p3Span)) return false;
-        var p3 = p3Span.ToArray();
+        if (!reader.TryReadBytes(p2, out var p3)) return false;
         entry = new AuthenticationDataReportEntry
         {
             AuthenticationDataId = p0,
             AuthenticationTechnologyType = (byte)(p1 & 0x0F),
-            AuthenticationData = p3,
+            AuthenticationData = p3.ToArray(),
         };
         return true;
     }

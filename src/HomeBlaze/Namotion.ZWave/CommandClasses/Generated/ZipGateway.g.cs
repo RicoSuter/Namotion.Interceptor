@@ -212,18 +212,16 @@ public sealed partial record ZipGatewayGatewayPeerSet : IZWaveCommand<ZipGateway
         command = null;
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
-        if (!reader.TryReadBytes(16, out var p1Span)) return false;
-        var p1 = p1Span.ToArray();
+        if (!reader.TryReadBytes(16, out var p1)) return false;
         if (!reader.TryReadUInt16(out var p2)) return false;
         if (!reader.TryReadByte(out var p3)) return false;
-        if (!reader.TryReadBytes((p3 & 0x3F), out var p4Span)) return false;
-        var p4 = p4Span.ToArray();
+        if (!reader.TryReadBytes((p3 & 0x3F), out var p4)) return false;
         command = new ZipGatewayGatewayPeerSet
         {
             PeerProfile = p0,
-            IPv6Address = p1,
+            IPv6Address = p1.ToArray(),
             Port = p2,
-            PeerName = p4,
+            PeerName = p4.ToArray(),
         };
         return true;
     }
@@ -346,19 +344,17 @@ public sealed partial record ZipGatewayGatewayPeerReport : IZWaveCommand<ZipGate
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
-        if (!reader.TryReadBytes(16, out var p2Span)) return false;
-        var p2 = p2Span.ToArray();
+        if (!reader.TryReadBytes(16, out var p2)) return false;
         if (!reader.TryReadUInt16(out var p3)) return false;
         if (!reader.TryReadByte(out var p4)) return false;
-        if (!reader.TryReadBytes((p4 & 0x3F), out var p5Span)) return false;
-        var p5 = p5Span.ToArray();
+        if (!reader.TryReadBytes((p4 & 0x3F), out var p5)) return false;
         command = new ZipGatewayGatewayPeerReport
         {
             PeerProfile = p0,
             PeerCount = p1,
-            IPv6Address = p2,
+            IPv6Address = p2.ToArray(),
             Port = p3,
-            PeerName = p5,
+            PeerName = p5.ToArray(),
         };
         return true;
     }
@@ -471,12 +467,11 @@ public sealed partial record ZipGatewayUnsolicitedDestinationSet : IZWaveCommand
     {
         command = null;
         var reader = new ZWaveReader(payload);
-        if (!reader.TryReadBytes(16, out var p0Span)) return false;
-        var p0 = p0Span.ToArray();
+        if (!reader.TryReadBytes(16, out var p0)) return false;
         if (!reader.TryReadUInt16(out var p1)) return false;
         command = new ZipGatewayUnsolicitedDestinationSet
         {
-            UnsolicitedIPv6Destination = p0,
+            UnsolicitedIPv6Destination = p0.ToArray(),
             UnsolicitedDestinationPort = p1,
         };
         return true;
@@ -568,12 +563,11 @@ public sealed partial record ZipGatewayUnsolicitedDestinationReport : IZWaveComm
     {
         command = null;
         var reader = new ZWaveReader(payload);
-        if (!reader.TryReadBytes(16, out var p0Span)) return false;
-        var p0 = p0Span.ToArray();
+        if (!reader.TryReadBytes(16, out var p0)) return false;
         if (!reader.TryReadUInt16(out var p1)) return false;
         command = new ZipGatewayUnsolicitedDestinationReport
         {
-            UnsolicitedIPv6Destination = p0,
+            UnsolicitedIPv6Destination = p0.ToArray(),
             UnsolicitedDestinationPort = p1,
         };
         return true;

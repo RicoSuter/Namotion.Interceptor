@@ -790,18 +790,16 @@ public sealed partial record DoorLockCapabilitiesReport : IZWaveCommand<DoorLock
         command = null;
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
-        if (!reader.TryReadBytes((p0 & 0x1F), out var p1Span)) return false;
-        var p1 = p1Span.ToArray();
+        if (!reader.TryReadBytes((p0 & 0x1F), out var p1)) return false;
         if (!reader.TryReadByte(out var p2)) return false;
-        if (!reader.TryReadBytes((p2 & 0xFF), out var p3Span)) return false;
-        var p3 = p3Span.ToArray();
+        if (!reader.TryReadBytes(p2, out var p3)) return false;
         if (!reader.TryReadByte(out var p4)) return false;
         if (!reader.TryReadByte(out var p5)) return false;
         if (!reader.TryReadByte(out var p6)) return false;
         command = new DoorLockCapabilitiesReport
         {
-            SupportedOperationTypeBitMask = p1,
-            SupportedDoorLockMode = p3,
+            SupportedOperationTypeBitMask = p1.ToArray(),
+            SupportedDoorLockMode = p3.ToArray(),
             SupportedInsideHandleModesBitmask = (byte)(p4 & 0x0F),
             SupportedOutsideHandleModesBitmask = (byte)((p4 & 0xF0) >> 4),
             SupportedDoorComponents = p5,

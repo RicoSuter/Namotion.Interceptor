@@ -55,13 +55,12 @@ public sealed partial record GroupingNameSet : IZWaveCommand<GroupingNameSet>
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
-        if (!reader.TryReadBytes(16, out var p2Span)) return false;
-        var p2 = p2Span.ToArray();
+        if (!reader.TryReadBytes(16, out var p2)) return false;
         command = new GroupingNameSet
         {
             GroupingIdentifier = p0,
             CharPresentation = (byte)(p1 & 0x07),
-            GroupingName = p2,
+            GroupingName = p2.ToArray(),
         };
         return true;
     }
@@ -172,13 +171,12 @@ public sealed partial record GroupingNameReport : IZWaveCommand<GroupingNameRepo
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
-        if (!reader.TryReadBytes(16, out var p2Span)) return false;
-        var p2 = p2Span.ToArray();
+        if (!reader.TryReadBytes(16, out var p2)) return false;
         command = new GroupingNameReport
         {
             GroupingIdentifier = p0,
             CharPresentation = (byte)(p1 & 0x07),
-            GroupingName = p2,
+            GroupingName = p2.ToArray(),
         };
         return true;
     }

@@ -226,11 +226,10 @@ public sealed partial record SecurityNetworkKeySet : IZWaveCommand<SecurityNetwo
     {
         command = null;
         var reader = new ZWaveReader(payload);
-        if (!reader.TryReadBytes(reader.Remaining, out var p0Span)) return false;
-        var p0 = p0Span.ToArray();
+        if (!reader.TryReadBytes(reader.Remaining, out var p0)) return false;
         command = new SecurityNetworkKeySet
         {
-            NetworkKeyByte = p0,
+            NetworkKeyByte = p0.ToArray(),
         };
         return true;
     }
@@ -403,11 +402,10 @@ public sealed partial record SecurityNonceReport : IZWaveCommand<SecurityNonceRe
     {
         command = null;
         var reader = new ZWaveReader(payload);
-        if (!reader.TryReadBytes(8, out var p0Span)) return false;
-        var p0 = p0Span.ToArray();
+        if (!reader.TryReadBytes(8, out var p0)) return false;
         command = new SecurityNonceReport
         {
-            NonceByte = p0,
+            NonceByte = p0.ToArray(),
         };
         return true;
     }
@@ -484,23 +482,20 @@ public sealed partial record SecurityMessageEncapsulation : IZWaveCommand<Securi
     {
         command = null;
         var reader = new ZWaveReader(payload);
-        if (!reader.TryReadBytes(8, out var p0Span)) return false;
-        var p0 = p0Span.ToArray();
+        if (!reader.TryReadBytes(8, out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
-        if (!reader.TryReadBytes(reader.Remaining - 9, out var p2Span)) return false;
-        var p2 = p2Span.ToArray();
+        if (!reader.TryReadBytes(reader.Remaining - 9, out var p2)) return false;
         if (!reader.TryReadByte(out var p3)) return false;
-        if (!reader.TryReadBytes(8, out var p4Span)) return false;
-        var p4 = p4Span.ToArray();
+        if (!reader.TryReadBytes(8, out var p4)) return false;
         command = new SecurityMessageEncapsulation
         {
-            InitializationVectorByte = p0,
+            InitializationVectorByte = p0.ToArray(),
             SequenceCounter = (byte)(p1 & 0x0F),
             Sequenced = (p1 & 0x10) != 0,
             SecondFrame = (p1 & 0x20) != 0,
-            CommandByte = p2,
+            CommandByte = p2.ToArray(),
             ReceiversNonceIdentifier = p3,
-            MessageAuthenticationCodeByte = p4,
+            MessageAuthenticationCodeByte = p4.ToArray(),
         };
         return true;
     }
@@ -581,23 +576,20 @@ public sealed partial record SecurityMessageEncapsulationNonceGet : IZWaveComman
     {
         command = null;
         var reader = new ZWaveReader(payload);
-        if (!reader.TryReadBytes(8, out var p0Span)) return false;
-        var p0 = p0Span.ToArray();
+        if (!reader.TryReadBytes(8, out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
-        if (!reader.TryReadBytes(reader.Remaining - 9, out var p2Span)) return false;
-        var p2 = p2Span.ToArray();
+        if (!reader.TryReadBytes(reader.Remaining - 9, out var p2)) return false;
         if (!reader.TryReadByte(out var p3)) return false;
-        if (!reader.TryReadBytes(8, out var p4Span)) return false;
-        var p4 = p4Span.ToArray();
+        if (!reader.TryReadBytes(8, out var p4)) return false;
         command = new SecurityMessageEncapsulationNonceGet
         {
-            InitializationVectorByte = p0,
+            InitializationVectorByte = p0.ToArray(),
             SequenceCounter = (byte)(p1 & 0x0F),
             Sequenced = (p1 & 0x10) != 0,
             SecondFrame = (p1 & 0x20) != 0,
-            CommandByte = p2,
+            CommandByte = p2.ToArray(),
             ReceiversNonceIdentifier = p3,
-            MessageAuthenticationCodeByte = p4,
+            MessageAuthenticationCodeByte = p4.ToArray(),
         };
         return true;
     }

@@ -169,14 +169,13 @@ public sealed partial record MultiChannelMultiInstanceCmdEncap : IZWaveCommand<M
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
         if (!reader.TryReadByte(out var p2)) return false;
-        if (!reader.TryReadBytes(reader.Remaining, out var p3Span)) return false;
-        var p3 = p3Span.ToArray();
+        if (!reader.TryReadBytes(reader.Remaining, out var p3)) return false;
         command = new MultiChannelMultiInstanceCmdEncap
         {
             Instance = (byte)(p0 & 0x7F),
             CommandClass = (ZWaveCommandClassId)p1,
             Command = p2,
-            Parameter = p3,
+            Parameter = p3.ToArray(),
         };
         return true;
     }
@@ -419,15 +418,14 @@ public sealed partial record MultiChannelCapabilityReport : IZWaveCommand<MultiC
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
         if (!reader.TryReadByte(out var p2)) return false;
-        if (!reader.TryReadBytes(reader.Remaining, out var p3Span)) return false;
-        var p3 = p3Span.ToArray();
+        if (!reader.TryReadBytes(reader.Remaining, out var p3)) return false;
         command = new MultiChannelCapabilityReport
         {
             EndPoint = (byte)(p0 & 0x7F),
             Dynamic = (p0 & 0x80) != 0,
             GenericDeviceClass = p1,
             SpecificDeviceClass = p2,
-            CommandClass = p3,
+            CommandClass = p3.ToArray(),
         };
         return true;
     }
@@ -687,8 +685,7 @@ public sealed partial record MultiChannelCmdEncap : IZWaveCommand<MultiChannelCm
         if (!reader.TryReadByte(out var p1)) return false;
         if (!reader.TryReadByte(out var p2)) return false;
         if (!reader.TryReadByte(out var p3)) return false;
-        if (!reader.TryReadBytes(reader.Remaining, out var p4Span)) return false;
-        var p4 = p4Span.ToArray();
+        if (!reader.TryReadBytes(reader.Remaining, out var p4)) return false;
         command = new MultiChannelCmdEncap
         {
             SourceEndPoint = (byte)(p0 & 0x7F),
@@ -696,7 +693,7 @@ public sealed partial record MultiChannelCmdEncap : IZWaveCommand<MultiChannelCm
             BitAddress = (p1 & 0x80) != 0,
             CommandClass = (ZWaveCommandClassId)p2,
             Command = p3,
-            Parameter = p4,
+            Parameter = p4.ToArray(),
         };
         return true;
     }
@@ -804,12 +801,11 @@ public sealed partial record MultiChannelAggregatedMembersReport : IZWaveCommand
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
-        if (!reader.TryReadBytes((p1 & 0xFF), out var p2Span)) return false;
-        var p2 = p2Span.ToArray();
+        if (!reader.TryReadBytes(p1, out var p2)) return false;
         command = new MultiChannelAggregatedMembersReport
         {
             AggregatedEndPoint = (byte)(p0 & 0x7F),
-            AggregatedMembersBitMask = p2,
+            AggregatedMembersBitMask = p2.ToArray(),
         };
         return true;
     }

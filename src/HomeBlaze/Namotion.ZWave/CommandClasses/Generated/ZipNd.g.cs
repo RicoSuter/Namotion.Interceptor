@@ -90,10 +90,8 @@ public sealed partial record ZipNdZipNodeAdvertisement : IZWaveCommand<ZipNdZipN
         var truncated = false;
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
-        if (!reader.TryReadBytes(16, out var p2Span)) return false;
-        var p2 = p2Span.ToArray();
-        if (!reader.TryReadBytes(4, out var p3Span)) return false;
-        var p3 = p3Span.ToArray();
+        if (!reader.TryReadBytes(16, out var p2)) return false;
+        if (!reader.TryReadBytes(4, out var p3)) return false;
         ushort? p4 = null;
         if (!truncated)
         {
@@ -104,8 +102,8 @@ public sealed partial record ZipNdZipNodeAdvertisement : IZWaveCommand<ZipNdZipN
             Validity = (ZipNdValidity)(p0 & 0x03),
             Local = (p0 & 0x04) != 0,
             NodeId = p1,
-            IPv6Address = p2,
-            HomeId = p3,
+            IPv6Address = p2.ToArray(),
+            HomeId = p3.ToArray(),
             ExtendedNodeId = p4,
         };
         return true;
@@ -169,12 +167,11 @@ public sealed partial record ZipNdZipNodeSolicitation : IZWaveCommand<ZipNdZipNo
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out _)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
-        if (!reader.TryReadBytes(16, out var p2Span)) return false;
-        var p2 = p2Span.ToArray();
+        if (!reader.TryReadBytes(16, out var p2)) return false;
         command = new ZipNdZipNodeSolicitation
         {
             NodeId = p1,
-            IPv6Address = p2,
+            IPv6Address = p2.ToArray(),
         };
         return true;
     }

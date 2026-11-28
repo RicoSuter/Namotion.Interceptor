@@ -101,11 +101,10 @@ public sealed partial record MeterTblMonitorMeterTblTablePointAdmNoReport : IZWa
         command = null;
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
-        if (!reader.TryReadBytes((p0 & 0x1F), out var p1Span)) return false;
-        var p1 = p1Span.ToArray();
+        if (!reader.TryReadBytes((p0 & 0x1F), out var p1)) return false;
         command = new MeterTblMonitorMeterTblTablePointAdmNoReport
         {
-            MeterPointAdmNumberCharacter = p1,
+            MeterPointAdmNumberCharacter = p1.ToArray(),
         };
         return true;
     }
@@ -192,11 +191,10 @@ public sealed partial record MeterTblMonitorMeterTblTableIdReport : IZWaveComman
         command = null;
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
-        if (!reader.TryReadBytes((p0 & 0x1F), out var p1Span)) return false;
-        var p1 = p1Span.ToArray();
+        if (!reader.TryReadBytes((p0 & 0x1F), out var p1)) return false;
         command = new MeterTblMonitorMeterTblTableIdReport
         {
-            MeterIdCharacter = p1,
+            MeterIdCharacter = p1.ToArray(),
         };
         return true;
     }
@@ -669,7 +667,7 @@ public sealed partial record MeterTblMonitorMeterTblStatusReport : IZWaveCommand
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadUInt24(out var p1)) return false;
-        if (!MeterTblMonitorMeterTblStatusReportEntry.TryDecodeList(ref reader, (p0 & 0xFF), out var p2)) return false;
+        if (!MeterTblMonitorMeterTblStatusReportEntry.TryDecodeList(ref reader, p0, out var p2)) return false;
         command = new MeterTblMonitorMeterTblStatusReport
         {
             CurrentOperatingStatus = p1,
@@ -929,7 +927,7 @@ public sealed partial record MeterTblMonitorMeterTblCurrentDataReport : IZWaveCo
         if (!reader.TryReadByte(out var p6)) return false;
         if (!reader.TryReadByte(out var p7)) return false;
         if (!reader.TryReadByte(out var p8)) return false;
-        if (!MeterTblMonitorMeterTblCurrentDataReportEntry.TryDecodeList(ref reader, (p0 & 0xFF), out var p9)) return false;
+        if (!MeterTblMonitorMeterTblCurrentDataReportEntry.TryDecodeList(ref reader, p0, out var p9)) return false;
         command = new MeterTblMonitorMeterTblCurrentDataReport
         {
             RateType = (byte)(p1 & 0x03),
@@ -1268,7 +1266,7 @@ public sealed partial record MeterTblMonitorMeterTblHistoricalDataReport : IZWav
         if (!reader.TryReadByte(out var p6)) return false;
         if (!reader.TryReadByte(out var p7)) return false;
         if (!reader.TryReadByte(out var p8)) return false;
-        if (!MeterTblMonitorMeterTblHistoricalDataReportEntry.TryDecodeList(ref reader, (p0 & 0xFF), out var p9)) return false;
+        if (!MeterTblMonitorMeterTblHistoricalDataReportEntry.TryDecodeList(ref reader, p0, out var p9)) return false;
         command = new MeterTblMonitorMeterTblHistoricalDataReport
         {
             RateType = (byte)(p1 & 0x03),

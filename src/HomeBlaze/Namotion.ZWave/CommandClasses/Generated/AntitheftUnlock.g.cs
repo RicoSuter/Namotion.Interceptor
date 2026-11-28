@@ -102,15 +102,14 @@ public sealed partial record AntitheftUnlockStateReport : IZWaveCommand<Antithef
         command = null;
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
-        if (!reader.TryReadBytes(((p0 & 0x3C) >> 2), out var p1Span)) return false;
-        var p1 = p1Span.ToArray();
+        if (!reader.TryReadBytes(((p0 & 0x3C) >> 2), out var p1)) return false;
         if (!reader.TryReadUInt16(out var p2)) return false;
         if (!reader.TryReadUInt16(out var p3)) return false;
         command = new AntitheftUnlockStateReport
         {
             State = (p0 & 0x01) != 0,
             Restricted = (p0 & 0x02) != 0,
-            AntiTheftHint = p1,
+            AntiTheftHint = p1.ToArray(),
             ManufacturerId = p2,
             ZWaveAllianceLockingEntityId = p3,
         };
@@ -163,11 +162,10 @@ public sealed partial record AntitheftUnlockSet : IZWaveCommand<AntitheftUnlockS
         command = null;
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
-        if (!reader.TryReadBytes((p0 & 0x0F), out var p1Span)) return false;
-        var p1 = p1Span.ToArray();
+        if (!reader.TryReadBytes((p0 & 0x0F), out var p1)) return false;
         command = new AntitheftUnlockSet
         {
-            MagicCode = p1,
+            MagicCode = p1.ToArray(),
         };
         return true;
     }

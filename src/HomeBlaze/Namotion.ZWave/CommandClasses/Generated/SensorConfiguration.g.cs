@@ -71,8 +71,7 @@ public sealed partial record SensorConfigurationSensorTriggerLevelSet : IZWaveCo
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
         if (!reader.TryReadByte(out var p2)) return false;
-        if (!reader.TryReadBytes((p2 & 0x07), out var p3Span)) return false;
-        var p3 = p3Span.ToArray();
+        if (!reader.TryReadBytes((p2 & 0x07), out var p3)) return false;
         command = new SensorConfigurationSensorTriggerLevelSet
         {
             Current = (p0 & 0x40) != 0,
@@ -80,7 +79,7 @@ public sealed partial record SensorConfigurationSensorTriggerLevelSet : IZWaveCo
             SensorType = p1,
             Scale = (byte)((p2 & 0x18) >> 3),
             Precision = (byte)((p2 & 0xE0) >> 5),
-            TriggerValue = p3,
+            TriggerValue = p3.ToArray(),
         };
         return true;
     }
@@ -185,14 +184,13 @@ public sealed partial record SensorConfigurationSensorTriggerLevelReport : IZWav
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
-        if (!reader.TryReadBytes((p1 & 0x07), out var p2Span)) return false;
-        var p2 = p2Span.ToArray();
+        if (!reader.TryReadBytes((p1 & 0x07), out var p2)) return false;
         command = new SensorConfigurationSensorTriggerLevelReport
         {
             SensorType = p0,
             Scale = (byte)((p1 & 0x18) >> 3),
             Precision = (byte)((p1 & 0xE0) >> 5),
-            TriggerValue = p2,
+            TriggerValue = p2.ToArray(),
         };
         return true;
     }

@@ -865,17 +865,15 @@ public sealed partial record UserCredentialUserCapabilitiesReport : IZWaveComman
         command = null;
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadUInt16(out var p0)) return false;
-        if (!reader.TryReadBytes(1, out var p1Span)) return false;
-        var p1 = p1Span.ToArray();
+        if (!reader.TryReadBytes(1, out var p1)) return false;
         if (!reader.TryReadByte(out var p2)) return false;
         if (!reader.TryReadByte(out var p3)) return false;
         if (!reader.TryReadByte(out var p4)) return false;
-        if (!reader.TryReadBytes((p4 & 0xFF), out var p5Span)) return false;
-        var p5 = p5Span.ToArray();
+        if (!reader.TryReadBytes(p4, out var p5)) return false;
         command = new UserCredentialUserCapabilitiesReport
         {
             NumberOfSupportedUserUniqueIdentifiers = p0,
-            SupportedCredentialRulesBitMask = p1,
+            SupportedCredentialRulesBitMask = p1.ToArray(),
             MaxLengthOfUserName = p2,
             AsciiEncodingSupport = (p3 & 0x04) != 0,
             ExtendedAsciiEncodingSupport = (p3 & 0x08) != 0,
@@ -883,7 +881,7 @@ public sealed partial record UserCredentialUserCapabilitiesReport : IZWaveComman
             UserChecksumSupport = (p3 & 0x20) != 0,
             AllUsersChecksumSupport = (p3 & 0x40) != 0,
             UserScheduleSupport = (p3 & 0x80) != 0,
-            SupportedUserTypesBitMask = p5,
+            SupportedUserTypesBitMask = p5.ToArray(),
         };
         return true;
     }
@@ -1031,18 +1029,18 @@ public sealed partial record UserCredentialCredentialCapabilitiesReport : IZWave
         var truncated = false;
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
-        if (!UserCredentialCredentialCapabilitiesReportVg1CredentialType.TryDecodeList(ref reader, (p1 & 0xFF), out var p2)) return false;
-        if (!UserCredentialCredentialCapabilitiesReportVg2Properties2PerCredentialType.TryDecodeList(ref reader, (p1 & 0xFF), out var p3)) return false;
-        if (!UserCredentialCredentialCapabilitiesReportVg3NumberOfSupportedCredentialSlotsPerCredentialType.TryDecodeList(ref reader, (p1 & 0xFF), out var p4)) return false;
-        if (!UserCredentialCredentialCapabilitiesReportVg4MinLengthOfCredentialDataPerCredentialType.TryDecodeList(ref reader, (p1 & 0xFF), out var p5)) return false;
-        if (!UserCredentialCredentialCapabilitiesReportVg5MaxLengthOfCredentialDataPerCredentialType.TryDecodeList(ref reader, (p1 & 0xFF), out var p6)) return false;
-        if (!UserCredentialCredentialCapabilitiesReportVg6ClRecommendedTimeoutPerCredentialType.TryDecodeList(ref reader, (p1 & 0xFF), out var p7)) return false;
-        if (!UserCredentialCredentialCapabilitiesReportVg7ClNumberOfStepsPerCredentialType.TryDecodeList(ref reader, (p1 & 0xFF), out var p8)) return false;
-        if (!UserCredentialCredentialCapabilitiesReportVg8MaximumCredentialHashLengthPerCredentialType.TryDecodeList(ref reader, (p1 & 0xFF), out var p9)) return false;
+        if (!UserCredentialCredentialCapabilitiesReportVg1CredentialType.TryDecodeList(ref reader, p1, out var p2)) return false;
+        if (!UserCredentialCredentialCapabilitiesReportVg2Properties2PerCredentialType.TryDecodeList(ref reader, p1, out var p3)) return false;
+        if (!UserCredentialCredentialCapabilitiesReportVg3NumberOfSupportedCredentialSlotsPerCredentialType.TryDecodeList(ref reader, p1, out var p4)) return false;
+        if (!UserCredentialCredentialCapabilitiesReportVg4MinLengthOfCredentialDataPerCredentialType.TryDecodeList(ref reader, p1, out var p5)) return false;
+        if (!UserCredentialCredentialCapabilitiesReportVg5MaxLengthOfCredentialDataPerCredentialType.TryDecodeList(ref reader, p1, out var p6)) return false;
+        if (!UserCredentialCredentialCapabilitiesReportVg6ClRecommendedTimeoutPerCredentialType.TryDecodeList(ref reader, p1, out var p7)) return false;
+        if (!UserCredentialCredentialCapabilitiesReportVg7ClNumberOfStepsPerCredentialType.TryDecodeList(ref reader, p1, out var p8)) return false;
+        if (!UserCredentialCredentialCapabilitiesReportVg8MaximumCredentialHashLengthPerCredentialType.TryDecodeList(ref reader, p1, out var p9)) return false;
         ImmutableArray<UserCredentialCredentialCapabilitiesReportVg9NumberOfCredentialSlotsPerUser>? p10 = null;
         if (!truncated)
         {
-            if (UserCredentialCredentialCapabilitiesReportVg9NumberOfCredentialSlotsPerUser.TryDecodeList(ref reader, (p1 & 0xFF), out var p10Value)) { p10 = p10Value; } else { truncated = true; }
+            if (UserCredentialCredentialCapabilitiesReportVg9NumberOfCredentialSlotsPerUser.TryDecodeList(ref reader, p1, out var p10Value)) { p10 = p10Value; } else { truncated = true; }
         }
         command = new UserCredentialCredentialCapabilitiesReport
         {
@@ -1603,8 +1601,7 @@ public sealed partial record UserCredentialUserSet : IZWaveCommand<UserCredentia
         if (!reader.TryReadUInt16(out var p5)) return false;
         if (!reader.TryReadByte(out var p6)) return false;
         if (!reader.TryReadByte(out var p7)) return false;
-        if (!reader.TryReadBytes((p7 & 0xFF), out var p8Span)) return false;
-        var p8 = p8Span.ToArray();
+        if (!reader.TryReadBytes(p7, out var p8)) return false;
         command = new UserCredentialUserSet
         {
             OperationType = (UserCredentialUserSetOperationType)(p0 & 0x03),
@@ -1614,7 +1611,7 @@ public sealed partial record UserCredentialUserSet : IZWaveCommand<UserCredentia
             CredentialRule = (UserCredentialCredentialRule)p4,
             ExpiringTimeoutMinutes = p5,
             UserNameEncoding = (UserCredentialUserNameEncoding)(p6 & 0x07),
-            UserName = p8,
+            UserName = p8.ToArray(),
         };
         return true;
     }
@@ -1780,8 +1777,7 @@ public sealed partial record UserCredentialUserReport : IZWaveCommand<UserCreden
         if (!reader.TryReadUInt16(out var p8)) return false;
         if (!reader.TryReadByte(out var p9)) return false;
         if (!reader.TryReadByte(out var p10)) return false;
-        if (!reader.TryReadBytes((p10 & 0xFF), out var p11Span)) return false;
-        var p11 = p11Span.ToArray();
+        if (!reader.TryReadBytes(p10, out var p11)) return false;
         command = new UserCredentialUserReport
         {
             UserReportType = (UserCredentialUserReportType)p0,
@@ -1794,7 +1790,7 @@ public sealed partial record UserCredentialUserReport : IZWaveCommand<UserCreden
             CredentialRule = (UserCredentialCredentialRule)p7,
             ExpiringTimeoutMinutes = p8,
             UserNameEncoding = (UserCredentialUserNameEncoding)(p9 & 0x07),
-            UserName = p11,
+            UserName = p11.ToArray(),
         };
         return true;
     }
@@ -1877,15 +1873,14 @@ public sealed partial record UserCredentialCredentialSet : IZWaveCommand<UserCre
         if (!reader.TryReadUInt16(out var p2)) return false;
         if (!reader.TryReadByte(out var p3)) return false;
         if (!reader.TryReadByte(out var p4)) return false;
-        if (!reader.TryReadBytes((p4 & 0xFF), out var p5Span)) return false;
-        var p5 = p5Span.ToArray();
+        if (!reader.TryReadBytes(p4, out var p5)) return false;
         command = new UserCredentialCredentialSet
         {
             UserUniqueIdentifier = p0,
             CredentialType = (UserCredentialCredentialType)p1,
             CredentialSlot = p2,
             OperationType = (UserCredentialCredentialSetOperationType)(p3 & 0x03),
-            CredentialData = p5,
+            CredentialData = p5.ToArray(),
         };
         return true;
     }
@@ -2054,8 +2049,7 @@ public sealed partial record UserCredentialCredentialReport : IZWaveCommand<User
         if (!reader.TryReadUInt16(out var p3)) return false;
         if (!reader.TryReadByte(out var p4)) return false;
         if (!reader.TryReadByte(out var p5)) return false;
-        if (!reader.TryReadBytes((p5 & 0xFF), out var p6Span)) return false;
-        var p6 = p6Span.ToArray();
+        if (!reader.TryReadBytes(p5, out var p6)) return false;
         if (!reader.TryReadByte(out var p7)) return false;
         if (!reader.TryReadUInt16(out var p8)) return false;
         if (!reader.TryReadByte(out var p9)) return false;
@@ -2067,7 +2061,7 @@ public sealed partial record UserCredentialCredentialReport : IZWaveCommand<User
             CredentialType = (UserCredentialCredentialType)p2,
             CredentialSlot = p3,
             Crb = (p4 & 0x80) != 0,
-            CredentialData = p6,
+            CredentialData = p6.ToArray(),
             CredentialModifierType = (UserCredentialCredentialModifierType)p7,
             CredentialModifierNodeId = p8,
             NextCredentialType = (UserCredentialNextCredentialType)p9,
@@ -2775,11 +2769,10 @@ public sealed partial record UserCredentialAdminPinCodeSet : IZWaveCommand<UserC
         command = null;
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
-        if (!reader.TryReadBytes((p0 & 0x0F), out var p1Span)) return false;
-        var p1 = p1Span.ToArray();
+        if (!reader.TryReadBytes((p0 & 0x0F), out var p1)) return false;
         command = new UserCredentialAdminPinCodeSet
         {
-            AdminCode = p1,
+            AdminCode = p1.ToArray(),
         };
         return true;
     }
@@ -2871,12 +2864,11 @@ public sealed partial record UserCredentialAdminPinCodeReport : IZWaveCommand<Us
         command = null;
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
-        if (!reader.TryReadBytes((p0 & 0x0F), out var p1Span)) return false;
-        var p1 = p1Span.ToArray();
+        if (!reader.TryReadBytes((p0 & 0x0F), out var p1)) return false;
         command = new UserCredentialAdminPinCodeReport
         {
             AdminPinCodeOperationResult = (byte)((p0 & 0xF0) >> 4),
-            AdminCode = p1,
+            AdminCode = p1.ToArray(),
         };
         return true;
     }
@@ -2978,10 +2970,10 @@ public sealed partial record UserCredentialKeyLockerCapabilitiesReport : IZWaveC
         command = null;
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
-        if (!UserCredentialKeyLockerCapabilitiesReportVg1SupportedEntryType.TryDecodeList(ref reader, (p0 & 0xFF), out var p1)) return false;
-        if (!UserCredentialKeyLockerCapabilitiesReportVg2NumberOfEntrySlotsPerEntryType.TryDecodeList(ref reader, (p0 & 0xFF), out var p2)) return false;
-        if (!UserCredentialKeyLockerCapabilitiesReportVg3MinLengthOfEntryDataPerEntryType.TryDecodeList(ref reader, (p0 & 0xFF), out var p3)) return false;
-        if (!UserCredentialKeyLockerCapabilitiesReportVg4MaxLengthOfEntryDataPerEntryType.TryDecodeList(ref reader, (p0 & 0xFF), out var p4)) return false;
+        if (!UserCredentialKeyLockerCapabilitiesReportVg1SupportedEntryType.TryDecodeList(ref reader, p0, out var p1)) return false;
+        if (!UserCredentialKeyLockerCapabilitiesReportVg2NumberOfEntrySlotsPerEntryType.TryDecodeList(ref reader, p0, out var p2)) return false;
+        if (!UserCredentialKeyLockerCapabilitiesReportVg3MinLengthOfEntryDataPerEntryType.TryDecodeList(ref reader, p0, out var p3)) return false;
+        if (!UserCredentialKeyLockerCapabilitiesReportVg4MaxLengthOfEntryDataPerEntryType.TryDecodeList(ref reader, p0, out var p4)) return false;
         command = new UserCredentialKeyLockerCapabilitiesReport
         {
             Vg1SupportedEntryTypes = p1,
@@ -3421,7 +3413,7 @@ public sealed partial record UserCredentialConfigurationCapabilitiesReport : IZW
         command = null;
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
-        if (!UserCredentialConfigurationCapabilitiesReportVg1SupportedConfigurations.TryDecodeList(ref reader, (p0 & 0xFF), out var p1)) return false;
+        if (!UserCredentialConfigurationCapabilitiesReportVg1SupportedConfigurations.TryDecodeList(ref reader, p0, out var p1)) return false;
         command = new UserCredentialConfigurationCapabilitiesReport
         {
             Vg1SupportedConfigurations = p1,
@@ -3528,12 +3520,11 @@ public sealed partial record UserCredentialConfigurationSet : IZWaveCommand<User
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
-        if (!reader.TryReadBytes((p1 & 0xFF), out var p2Span)) return false;
-        var p2 = p2Span.ToArray();
+        if (!reader.TryReadBytes(p1, out var p2)) return false;
         command = new UserCredentialConfigurationSet
         {
             ConfigurationParameter = (UserCredentialConfigurationParameter)p0,
-            ConfigurationParameterData = p2,
+            ConfigurationParameterData = p2.ToArray(),
         };
         return true;
     }
@@ -3583,7 +3574,7 @@ public sealed partial record UserCredentialConfigurationGet : IZWaveCommand<User
         command = null;
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
-        if (!UserCredentialConfigurationGetVg1ConfigurationParameters.TryDecodeList(ref reader, (p0 & 0xFF), out var p1)) return false;
+        if (!UserCredentialConfigurationGetVg1ConfigurationParameters.TryDecodeList(ref reader, p0, out var p1)) return false;
         command = new UserCredentialConfigurationGet
         {
             Vg1ConfigurationParameters = p1,
@@ -3684,7 +3675,7 @@ public sealed partial record UserCredentialConfigurationReport : IZWaveCommand<U
         command = null;
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
-        if (!UserCredentialConfigurationReportVg1ConfigurationParameters.TryDecodeList(ref reader, (p0 & 0xFF), out var p1)) return false;
+        if (!UserCredentialConfigurationReportVg1ConfigurationParameters.TryDecodeList(ref reader, p0, out var p1)) return false;
         command = new UserCredentialConfigurationReport
         {
             Vg1ConfigurationParameters = p1,
@@ -3743,12 +3734,11 @@ public sealed partial record UserCredentialConfigurationReportVg1ConfigurationPa
         entry = null;
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
-        if (!reader.TryReadBytes((p1 & 0xFF), out var p2Span)) return false;
-        var p2 = p2Span.ToArray();
+        if (!reader.TryReadBytes(p1, out var p2)) return false;
         entry = new UserCredentialConfigurationReportVg1ConfigurationParameters
         {
             ConfigurationParameter = (UserCredentialConfigurationParameter)p0,
-            ConfigurationParameterData = p2,
+            ConfigurationParameterData = p2.ToArray(),
         };
         return true;
     }

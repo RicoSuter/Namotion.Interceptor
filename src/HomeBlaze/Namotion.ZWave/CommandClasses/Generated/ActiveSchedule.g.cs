@@ -131,14 +131,13 @@ public sealed partial record ActiveScheduleCapabilitiesReport : IZWaveCommand<Ac
         command = null;
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
-        if (!reader.TryReadBytes((p0 & 0xFF), out var p1Span)) return false;
-        var p1 = p1Span.ToArray();
-        if (!ActiveScheduleCapabilitiesReportVg1NumberOfSupportedTargets.TryDecodeList(ref reader, (p0 & 0xFF), out var p2)) return false;
-        if (!ActiveScheduleCapabilitiesReportVg2NumberOfSupportedYearDaySchedulesPerTarget.TryDecodeList(ref reader, (p0 & 0xFF), out var p3)) return false;
-        if (!ActiveScheduleCapabilitiesReportVg3NumberOfSupportedDailyRepeatingSchedulesPerTarget.TryDecodeList(ref reader, (p0 & 0xFF), out var p4)) return false;
+        if (!reader.TryReadBytes(p0, out var p1)) return false;
+        if (!ActiveScheduleCapabilitiesReportVg1NumberOfSupportedTargets.TryDecodeList(ref reader, p0, out var p2)) return false;
+        if (!ActiveScheduleCapabilitiesReportVg2NumberOfSupportedYearDaySchedulesPerTarget.TryDecodeList(ref reader, p0, out var p3)) return false;
+        if (!ActiveScheduleCapabilitiesReportVg3NumberOfSupportedDailyRepeatingSchedulesPerTarget.TryDecodeList(ref reader, p0, out var p4)) return false;
         command = new ActiveScheduleCapabilitiesReport
         {
-            SupportedTargetCc = p1,
+            SupportedTargetCc = p1.ToArray(),
             Vg1NumberOfSupportedTargets = p2,
             Vg2NumberOfSupportedYearDaySchedulesPerTargets = p3,
             Vg3NumberOfSupportedDailyRepeatingSchedulesPerTargets = p4,
@@ -620,8 +619,7 @@ public sealed partial record ActiveScheduleYearDayScheduleSet : IZWaveCommand<Ac
         if (!reader.TryReadByte(out var p12)) return false;
         if (!reader.TryReadByte(out var p13)) return false;
         if (!reader.TryReadByte(out var p14)) return false;
-        if (!reader.TryReadBytes((p14 & 0x07), out var p15Span)) return false;
-        var p15 = p15Span.ToArray();
+        if (!reader.TryReadBytes((p14 & 0x07), out var p15)) return false;
         command = new ActiveScheduleYearDayScheduleSet
         {
             SetAction = (ActiveScheduleSetAction)(p0 & 0x03),
@@ -638,7 +636,7 @@ public sealed partial record ActiveScheduleYearDayScheduleSet : IZWaveCommand<Ac
             StopDay = p11,
             StopHour = p12,
             StopMinute = p13,
-            Metadata = p15,
+            Metadata = p15.ToArray(),
         };
         return true;
     }
@@ -857,8 +855,7 @@ public sealed partial record ActiveScheduleYearDayScheduleReport : IZWaveCommand
         if (!reader.TryReadByte(out var p13)) return false;
         if (!reader.TryReadByte(out var p14)) return false;
         if (!reader.TryReadByte(out var p15)) return false;
-        if (!reader.TryReadBytes((p15 & 0x07), out var p16Span)) return false;
-        var p16 = p16Span.ToArray();
+        if (!reader.TryReadBytes((p15 & 0x07), out var p16)) return false;
         command = new ActiveScheduleYearDayScheduleReport
         {
             ReportCode = (ActiveScheduleReportCode)(p0 & 0x07),
@@ -876,7 +873,7 @@ public sealed partial record ActiveScheduleYearDayScheduleReport : IZWaveCommand
             StopDay = p12,
             StopHour = p13,
             StopMinute = p14,
-            Metadata = p16,
+            Metadata = p16.ToArray(),
         };
         return true;
     }
@@ -988,27 +985,25 @@ public sealed partial record ActiveScheduleDailyRepeatingScheduleSet : IZWaveCom
         if (!reader.TryReadByte(out var p1)) return false;
         if (!reader.TryReadUInt16(out var p2)) return false;
         if (!reader.TryReadUInt16(out var p3)) return false;
-        if (!reader.TryReadBytes(1, out var p4Span)) return false;
-        var p4 = p4Span.ToArray();
+        if (!reader.TryReadBytes(1, out var p4)) return false;
         if (!reader.TryReadByte(out var p5)) return false;
         if (!reader.TryReadByte(out var p6)) return false;
         if (!reader.TryReadByte(out var p7)) return false;
         if (!reader.TryReadByte(out var p8)) return false;
         if (!reader.TryReadByte(out var p9)) return false;
-        if (!reader.TryReadBytes((p9 & 0x07), out var p10Span)) return false;
-        var p10 = p10Span.ToArray();
+        if (!reader.TryReadBytes((p9 & 0x07), out var p10)) return false;
         command = new ActiveScheduleDailyRepeatingScheduleSet
         {
             SetAction = (ActiveScheduleSetAction)(p0 & 0x03),
             TargetCc = (ZWaveCommandClassId)p1,
             TargetId = p2,
             ScheduleSlotId = p3,
-            WeekDayBitmask = p4,
+            WeekDayBitmask = p4.ToArray(),
             StartHour = p5,
             StartMinute = p6,
             DurationHour = p7,
             DurationMinute = p8,
-            Metadata = p10,
+            Metadata = p10.ToArray(),
         };
         return true;
     }
@@ -1186,15 +1181,13 @@ public sealed partial record ActiveScheduleDailyRepeatingScheduleReport : IZWave
         if (!reader.TryReadUInt16(out var p2)) return false;
         if (!reader.TryReadUInt16(out var p3)) return false;
         if (!reader.TryReadUInt16(out var p4)) return false;
-        if (!reader.TryReadBytes(1, out var p5Span)) return false;
-        var p5 = p5Span.ToArray();
+        if (!reader.TryReadBytes(1, out var p5)) return false;
         if (!reader.TryReadByte(out var p6)) return false;
         if (!reader.TryReadByte(out var p7)) return false;
         if (!reader.TryReadByte(out var p8)) return false;
         if (!reader.TryReadByte(out var p9)) return false;
         if (!reader.TryReadByte(out var p10)) return false;
-        if (!reader.TryReadBytes((p10 & 0x07), out var p11Span)) return false;
-        var p11 = p11Span.ToArray();
+        if (!reader.TryReadBytes((p10 & 0x07), out var p11)) return false;
         command = new ActiveScheduleDailyRepeatingScheduleReport
         {
             ReportCode = (ActiveScheduleReportCode)(p0 & 0x07),
@@ -1202,12 +1195,12 @@ public sealed partial record ActiveScheduleDailyRepeatingScheduleReport : IZWave
             TargetId = p2,
             ScheduleSlotId = p3,
             NextScheduleSlotId = p4,
-            WeekDayBitmask = p5,
+            WeekDayBitmask = p5.ToArray(),
             StartHour = p6,
             StartMinute = p7,
             DurationHour = p8,
             DurationMinute = p9,
-            Metadata = p11,
+            Metadata = p11.ToArray(),
         };
         return true;
     }

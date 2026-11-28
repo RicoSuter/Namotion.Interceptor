@@ -84,12 +84,10 @@ public sealed partial record AntitheftSet : IZWaveCommand<AntitheftSet>
         var reader = new ZWaveReader(payload);
         var truncated = false;
         if (!reader.TryReadByte(out var p0)) return false;
-        if (!reader.TryReadBytes((p0 & 0x7F), out var p1Span)) return false;
-        var p1 = p1Span.ToArray();
+        if (!reader.TryReadBytes((p0 & 0x7F), out var p1)) return false;
         if (!reader.TryReadUInt16(out var p2)) return false;
         if (!reader.TryReadByte(out var p3)) return false;
-        if (!reader.TryReadBytes((p3 & 0xFF), out var p4Span)) return false;
-        var p4 = p4Span.ToArray();
+        if (!reader.TryReadBytes(p3, out var p4)) return false;
         ushort? p5 = null;
         if (!truncated)
         {
@@ -98,9 +96,9 @@ public sealed partial record AntitheftSet : IZWaveCommand<AntitheftSet>
         command = new AntitheftSet
         {
             Enable = (p0 & 0x80) != 0,
-            MagicCode = p1,
+            MagicCode = p1.ToArray(),
             ManufacturerId = p2,
-            AntiTheftHintByte = p4,
+            AntiTheftHintByte = p4.ToArray(),
             ZWaveAllianceLockingEntityId = p5,
         };
         return true;
@@ -215,8 +213,7 @@ public sealed partial record AntitheftReport : IZWaveCommand<AntitheftReport>
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadUInt16(out var p1)) return false;
         if (!reader.TryReadByte(out var p2)) return false;
-        if (!reader.TryReadBytes((p2 & 0xFF), out var p3Span)) return false;
-        var p3 = p3Span.ToArray();
+        if (!reader.TryReadBytes(p2, out var p3)) return false;
         ushort? p4 = null;
         if (!truncated)
         {
@@ -226,7 +223,7 @@ public sealed partial record AntitheftReport : IZWaveCommand<AntitheftReport>
         {
             AntiTheftProtectionStatus = (AntitheftAntiTheftProtectionStatus)p0,
             ManufacturerId = p1,
-            AntiTheftHintByte = p3,
+            AntiTheftHintByte = p3.ToArray(),
             ZWaveAllianceLockingEntityId = p4,
         };
         return true;

@@ -154,7 +154,7 @@ public sealed partial record Security2NonceReport : IZWaveCommand<Security2Nonce
         var truncated = false;
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
-        byte[]? p2 = null;
+        ReadOnlyMemory<byte>? p2 = null;
         if (!truncated && (p1 & 0x01) != 0)
         {
             if (reader.TryReadBytes(16, out var p2Value)) { p2 = p2Value.ToArray(); } else { truncated = true; }
@@ -164,7 +164,7 @@ public sealed partial record Security2NonceReport : IZWaveCommand<Security2Nonce
             SequenceNumber = p0,
             Sos = (p1 & 0x01) != 0,
             Mos = (p1 & 0x02) != 0,
-            ReceiversEntropyInput = p2 is { } p2Array ? new ReadOnlyMemory<byte>(p2Array) : default(ReadOnlyMemory<byte>?),
+            ReceiversEntropyInput = p2,
         };
         return true;
     }
@@ -338,8 +338,7 @@ public sealed partial record Security2KexReport : IZWaveCommand<Security2KexRepo
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
         if (!reader.TryReadByte(out var p2)) return false;
-        if (!reader.TryReadBytes(1, out var p3Span)) return false;
-        var p3 = p3Span.ToArray();
+        if (!reader.TryReadBytes(1, out var p3)) return false;
         command = new Security2KexReport
         {
             Echo = (p0 & 0x01) != 0,
@@ -348,7 +347,7 @@ public sealed partial record Security2KexReport : IZWaveCommand<Security2KexRepo
             NlsSupport = (p0 & 0x08) != 0,
             SupportedKexSchemes = p1,
             SupportedEcdhProfiles = p2,
-            RequestedKeys = p3,
+            RequestedKeys = p3.ToArray(),
         };
         return true;
     }
@@ -421,15 +420,14 @@ public sealed partial record Security2KexSet : IZWaveCommand<Security2KexSet>
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
         if (!reader.TryReadByte(out var p2)) return false;
-        if (!reader.TryReadBytes(1, out var p3Span)) return false;
-        var p3 = p3Span.ToArray();
+        if (!reader.TryReadBytes(1, out var p3)) return false;
         command = new Security2KexSet
         {
             Echo = (p0 & 0x01) != 0,
             RequestCsa = (p0 & 0x02) != 0,
             SelectedKexScheme = p1,
             SelectedEcdhProfile = p2,
-            GrantedKeys = p3,
+            GrantedKeys = p3.ToArray(),
         };
         return true;
     }
@@ -535,12 +533,11 @@ public sealed partial record Security2PublicKeyReport : IZWaveCommand<Security2P
         command = null;
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
-        if (!reader.TryReadBytes(reader.Remaining, out var p1Span)) return false;
-        var p1 = p1Span.ToArray();
+        if (!reader.TryReadBytes(reader.Remaining, out var p1)) return false;
         command = new Security2PublicKeyReport
         {
             IncludingNode = (p0 & 0x01) != 0,
-            EcdhPublicKey = p1,
+            EcdhPublicKey = p1.ToArray(),
         };
         return true;
     }
@@ -644,12 +641,11 @@ public sealed partial record Security2NetworkKeyReport : IZWaveCommand<Security2
         command = null;
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
-        if (!reader.TryReadBytes(16, out var p1Span)) return false;
-        var p1 = p1Span.ToArray();
+        if (!reader.TryReadBytes(16, out var p1)) return false;
         command = new Security2NetworkKeyReport
         {
             GrantedKey = p0,
-            NetworkKey = p1,
+            NetworkKey = p1.ToArray(),
         };
         return true;
     }
@@ -829,11 +825,10 @@ public sealed partial record Security2CommandsSupportedReport : IZWaveCommand<Se
     {
         command = null;
         var reader = new ZWaveReader(payload);
-        if (!reader.TryReadBytes(reader.Remaining, out var p0Span)) return false;
-        var p0 = p0Span.ToArray();
+        if (!reader.TryReadBytes(reader.Remaining, out var p0)) return false;
         command = new Security2CommandsSupportedReport
         {
-            CommandClass = p0,
+            CommandClass = p0.ToArray(),
         };
         return true;
     }
@@ -949,7 +944,7 @@ public sealed partial record Security2NlsNodeListReport : IZWaveCommand<Security
         command = null;
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
-        if (!Security2NlsNodeListReportEntry.TryDecodeList(ref reader, (p0 & 0xFF), out var p1)) return false;
+        if (!Security2NlsNodeListReportEntry.TryDecodeList(ref reader, p0, out var p1)) return false;
         if (!reader.TryReadByte(out var p2)) return false;
         if (!reader.TryReadByte(out var p3)) return false;
         command = new Security2NlsNodeListReport
@@ -1024,14 +1019,13 @@ public sealed partial record Security2NlsNodeListReportEntry
         entry = null;
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
-        if (!reader.TryReadBytes(1, out var p2Span)) return false;
-        var p2 = p2Span.ToArray();
+        if (!reader.TryReadBytes(1, out var p2)) return false;
         entry = new Security2NlsNodeListReportEntry
         {
             Properties1NodeId = (byte)(p0 & 0x0F),
             NlsState = (p0 & 0x80) != 0,
             NodeId = p1,
-            GrantedKeys = p2,
+            GrantedKeys = p2.ToArray(),
         };
         return true;
     }

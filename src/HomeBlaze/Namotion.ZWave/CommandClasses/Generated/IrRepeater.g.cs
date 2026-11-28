@@ -539,11 +539,10 @@ public sealed partial record IrRepeaterLearntIrCodeReport : IZWaveCommand<IrRepe
         command = null;
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
-        if (!reader.TryReadBytes((p0 & 0x1F), out var p1Span)) return false;
-        var p1 = p1Span.ToArray();
+        if (!reader.TryReadBytes((p0 & 0x1F), out var p1)) return false;
         command = new IrRepeaterLearntIrCodeReport
         {
-            IrCodeIdentifierStatusBitmask = p1,
+            IrCodeIdentifierStatusBitmask = p1.ToArray(),
         };
         return true;
     }
@@ -774,12 +773,11 @@ public sealed partial record IrRepeaterLearntIrCodeReadbackReportEntry
     {
         entry = null;
         if (!reader.TryReadByte(out var p0)) return false;
-        if (!reader.TryReadBytes((p0 & 0x3F), out var p1Span)) return false;
-        var p1 = p1Span.ToArray();
+        if (!reader.TryReadBytes((p0 & 0x3F), out var p1)) return false;
         entry = new IrRepeaterLearntIrCodeReadbackReportEntry
         {
             DataBlockType = (IrRepeaterDataBlockType)((p0 & 0xC0) >> 6),
-            DataBlockValue = p1,
+            DataBlockValue = p1.ToArray(),
         };
         return true;
     }
@@ -1120,12 +1118,11 @@ public sealed partial record IrRepeaterRepeatEntry
     {
         entry = null;
         if (!reader.TryReadByte(out var p0)) return false;
-        if (!reader.TryReadBytes((p0 & 0x3F), out var p1Span)) return false;
-        var p1 = p1Span.ToArray();
+        if (!reader.TryReadBytes((p0 & 0x3F), out var p1)) return false;
         entry = new IrRepeaterRepeatEntry
         {
             DataBlockType = (IrRepeaterDataBlockType)((p0 & 0xC0) >> 6),
-            DataBlockValue = p1,
+            DataBlockValue = p1.ToArray(),
         };
         return true;
     }

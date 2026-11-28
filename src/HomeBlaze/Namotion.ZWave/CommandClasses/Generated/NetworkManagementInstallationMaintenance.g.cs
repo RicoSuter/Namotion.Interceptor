@@ -481,12 +481,11 @@ public sealed partial record NetworkManagementInstallationMaintenanceStatisticsR
         entry = null;
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
-        if (!reader.TryReadBytes((p1 & 0xFF), out var p2Span)) return false;
-        var p2 = p2Span.ToArray();
+        if (!reader.TryReadBytes(p1, out var p2)) return false;
         entry = new NetworkManagementInstallationMaintenanceStatisticsReportStatistics
         {
             Type = (NetworkManagementInstallationMaintenanceStatisticsReportType)p0,
-            Value = p2,
+            Value = p2.ToArray(),
         };
         return true;
     }
@@ -907,12 +906,11 @@ public sealed partial record NetworkManagementInstallationMaintenanceExtendedSta
         entry = null;
         if (!reader.TryReadByte(out var p0)) return false;
         if (!reader.TryReadByte(out var p1)) return false;
-        if (!reader.TryReadBytes((p1 & 0xFF), out var p2Span)) return false;
-        var p2 = p2Span.ToArray();
+        if (!reader.TryReadBytes(p1, out var p2)) return false;
         entry = new NetworkManagementInstallationMaintenanceExtendedStatisticsReportStatistics
         {
             Type = p0,
-            Value = p2,
+            Value = p2.ToArray(),
         };
         return true;
     }

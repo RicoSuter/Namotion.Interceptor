@@ -246,8 +246,7 @@ public sealed partial record DoorLockLoggingRecordReport : IZWaveCommand<DoorLoc
         if (!reader.TryReadByte(out var p7)) return false;
         if (!reader.TryReadByte(out var p8)) return false;
         if (!reader.TryReadByte(out var p9)) return false;
-        if (!reader.TryReadBytes(reader.Remaining, out var p10Span)) return false;
-        var p10 = p10Span.ToArray();
+        if (!reader.TryReadBytes(reader.Remaining, out var p10)) return false;
         command = new DoorLockLoggingRecordReport
         {
             RecordNumber = p0,
@@ -261,7 +260,7 @@ public sealed partial record DoorLockLoggingRecordReport : IZWaveCommand<DoorLoc
             EventType = p7,
             UserIdentifier = p8,
             UserCodeLength = p9,
-            UserCode = p10,
+            UserCode = p10.ToArray(),
         };
         return true;
     }

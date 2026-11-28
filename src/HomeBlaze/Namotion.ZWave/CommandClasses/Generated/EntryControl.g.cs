@@ -196,14 +196,13 @@ public sealed partial record EntryControlNotification : IZWaveCommand<EntryContr
         if (!reader.TryReadByte(out var p1)) return false;
         if (!reader.TryReadByte(out var p2)) return false;
         if (!reader.TryReadByte(out var p3)) return false;
-        if (!reader.TryReadBytes((p3 & 0xFF), out var p4Span)) return false;
-        var p4 = p4Span.ToArray();
+        if (!reader.TryReadBytes(p3, out var p4)) return false;
         command = new EntryControlNotification
         {
             SequenceNumber = p0,
             DataType = (EntryControlDataType)(p1 & 0x03),
             EventType = (EntryControlEventType)p2,
-            EventData = p4,
+            EventData = p4.ToArray(),
         };
         return true;
     }
@@ -293,11 +292,10 @@ public sealed partial record EntryControlKeySupportedReport : IZWaveCommand<Entr
         command = null;
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
-        if (!reader.TryReadBytes((p0 & 0xFF), out var p1Span)) return false;
-        var p1 = p1Span.ToArray();
+        if (!reader.TryReadBytes(p0, out var p1)) return false;
         command = new EntryControlKeySupportedReport
         {
-            KeySupportedBitMask = p1,
+            KeySupportedBitMask = p1.ToArray(),
         };
         return true;
     }
@@ -409,19 +407,17 @@ public sealed partial record EntryControlEventSupportedReport : IZWaveCommand<En
         command = null;
         var reader = new ZWaveReader(payload);
         if (!reader.TryReadByte(out var p0)) return false;
-        if (!reader.TryReadBytes((p0 & 0x03), out var p1Span)) return false;
-        var p1 = p1Span.ToArray();
+        if (!reader.TryReadBytes((p0 & 0x03), out var p1)) return false;
         if (!reader.TryReadByte(out var p2)) return false;
-        if (!reader.TryReadBytes((p2 & 0x1F), out var p3Span)) return false;
-        var p3 = p3Span.ToArray();
+        if (!reader.TryReadBytes((p2 & 0x1F), out var p3)) return false;
         if (!reader.TryReadByte(out var p4)) return false;
         if (!reader.TryReadByte(out var p5)) return false;
         if (!reader.TryReadByte(out var p6)) return false;
         if (!reader.TryReadByte(out var p7)) return false;
         command = new EntryControlEventSupportedReport
         {
-            DataTypeSupportedBitMask = p1,
-            EventTypeSupportedBitMask = p3,
+            DataTypeSupportedBitMask = p1.ToArray(),
+            EventTypeSupportedBitMask = p3.ToArray(),
             KeyCachedSizeSupportedMinimum = p4,
             KeyCachedSizeSupportedMaximum = p5,
             KeyCachedTimeoutSupportedMinimum = p6,

@@ -43,11 +43,10 @@ public sealed partial record ZipNamingNameSet : IZWaveCommand<ZipNamingNameSet>
     {
         command = null;
         var reader = new ZWaveReader(payload);
-        if (!reader.TryReadBytes(reader.Remaining, out var p0Span)) return false;
-        var p0 = p0Span.ToArray();
+        if (!reader.TryReadBytes(reader.Remaining, out var p0)) return false;
         command = new ZipNamingNameSet
         {
-            Name = p0,
+            Name = p0.ToArray(),
         };
         return true;
     }
@@ -132,11 +131,10 @@ public sealed partial record ZipNamingNameReport : IZWaveCommand<ZipNamingNameRe
     {
         command = null;
         var reader = new ZWaveReader(payload);
-        if (!reader.TryReadBytes(reader.Remaining, out var p0Span)) return false;
-        var p0 = p0Span.ToArray();
+        if (!reader.TryReadBytes(reader.Remaining, out var p0)) return false;
         command = new ZipNamingNameReport
         {
-            Name = p0,
+            Name = p0.ToArray(),
         };
         return true;
     }
@@ -183,11 +181,10 @@ public sealed partial record ZipNamingLocationSet : IZWaveCommand<ZipNamingLocat
     {
         command = null;
         var reader = new ZWaveReader(payload);
-        if (!reader.TryReadBytes(reader.Remaining, out var p0Span)) return false;
-        var p0 = p0Span.ToArray();
+        if (!reader.TryReadBytes(reader.Remaining, out var p0)) return false;
         command = new ZipNamingLocationSet
         {
-            Location = p0,
+            Location = p0.ToArray(),
         };
         return true;
     }
@@ -272,11 +269,10 @@ public sealed partial record ZipNamingLocationReport : IZWaveCommand<ZipNamingLo
     {
         command = null;
         var reader = new ZWaveReader(payload);
-        if (!reader.TryReadBytes(reader.Remaining, out var p0Span)) return false;
-        var p0 = p0Span.ToArray();
+        if (!reader.TryReadBytes(reader.Remaining, out var p0)) return false;
         command = new ZipNamingLocationReport
         {
-            Location = p0,
+            Location = p0.ToArray(),
         };
         return true;
     }
