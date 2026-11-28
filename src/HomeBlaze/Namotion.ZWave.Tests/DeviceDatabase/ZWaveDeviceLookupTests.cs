@@ -15,7 +15,7 @@ public class ZWaveDeviceLookupTests
             description: [new ZWaveDeviceIndexVariant("firmwareVersion >= 2.0", "New device")])));
 
         // Act
-        var found = lookup.TryFind(Context(new ZWaveFirmwareVersion(1, 0)), out var description);
+        var found = lookup.TryFind(Context(new ZWaveVersion(1, 0)), out var description);
 
         // Assert
         Assert.True(found);
@@ -52,7 +52,7 @@ public class ZWaveDeviceLookupTests
         ])));
 
         // Act
-        lookup.TryFind(Context(new ZWaveFirmwareVersion(1, 0)), out var description);
+        lookup.TryFind(Context(new ZWaveVersion(1, 0)), out var description);
 
         // Assert
         Assert.Equal(
@@ -136,7 +136,7 @@ public class ZWaveDeviceLookupTests
         Assert.Throws<InvalidOperationException>(() => ZWaveDeviceDatabase.Load(new MemoryStream(Encoding.UTF8.GetBytes("plain text"))));
     }
 
-    private static ZWaveDeviceConditionContext Context(ZWaveFirmwareVersion? firmwareVersion, ushort productId = 1)
+    private static ZWaveDeviceConditionContext Context(ZWaveVersion? firmwareVersion, ushort productId = 1)
         => new(0x0001, 1, productId, firmwareVersion, null);
 
     private static ZWaveDeviceIndex Index(params ZWaveDeviceIndexEntry[] entries)

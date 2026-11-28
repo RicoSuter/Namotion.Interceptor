@@ -6,7 +6,7 @@ namespace Namotion.ZWave.DeviceDatabase;
 /// The values a device database condition can compare. Null marks an unknown value; a comparison with it is false.
 /// </summary>
 internal readonly record struct ZWaveDeviceConditionContext(
-    ushort ManufacturerId, ushort ProductType, ushort ProductId, ZWaveFirmwareVersion? FirmwareVersion, ZWaveFirmwareVersion? SdkVersion);
+    ushort ManufacturerId, ushort ProductType, ushort ProductId, ZWaveVersion? FirmwareVersion, ZWaveVersion? SdkVersion);
 
 /// <summary>
 /// A parsed condition of the zwave-js device database: comparisons of firmwareVersion, sdkVersion (versions) and
@@ -46,7 +46,7 @@ internal abstract class ZWaveDeviceCondition
         public override bool Evaluate(in ZWaveDeviceConditionContext context) => left.Evaluate(context) && right.Evaluate(context);
     }
 
-    private sealed class VersionComparison(bool isSdkVersion, Operator comparison, ZWaveFirmwareVersion value) : ZWaveDeviceCondition
+    private sealed class VersionComparison(bool isSdkVersion, Operator comparison, ZWaveVersion value) : ZWaveDeviceCondition
     {
         public override bool Evaluate(in ZWaveDeviceConditionContext context)
             => (isSdkVersion ? context.SdkVersion : context.FirmwareVersion) is { } actual && Compare(actual.CompareTo(value), comparison);
@@ -143,8 +143,8 @@ internal abstract class ZWaveDeviceCondition
             throw Error("a comparison operator");
         }
 
-        private readonly ZWaveFirmwareVersion ParseVersion(string literal)
-            => ZWaveFirmwareVersion.TryParse(literal, out var version) ? version : throw Error("a version");
+        private readonly ZWaveVersion ParseVersion(string literal)
+            => ZWaveVersion.TryParse(literal, out var version) ? version : throw Error("a version");
 
         private readonly ushort ParseNumber(string literal)
         {

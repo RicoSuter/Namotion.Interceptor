@@ -27,15 +27,19 @@ public static class ZWaveDeviceDatabase
     /// <param name="productType">The product type from the Manufacturer Specific report.</param>
     /// <param name="productId">The product ID from the Manufacturer Specific report.</param>
     /// <param name="firmwareVersion">The firmware version of the device, or null when it is unknown.</param>
-    /// <param name="description">The description, or null when the database does not know the product.</param>
     /// <param name="sdkVersion">The Z-Wave SDK version of the device, or null when it is unknown.</param>
+    /// <param name="description">
+    /// The description, or null when the database does not know the product or no firmware range of the product
+    /// contains <paramref name="firmwareVersion"/>.
+    /// </param>
+    /// <returns>Whether a description was found.</returns>
     public static bool TryFind(
         ushort manufacturerId,
         ushort productType,
         ushort productId,
-        ZWaveFirmwareVersion? firmwareVersion,
-        [NotNullWhen(true)] out ZWaveDeviceDescription? description,
-        ZWaveFirmwareVersion? sdkVersion = null)
+        ZWaveVersion? firmwareVersion,
+        ZWaveVersion? sdkVersion,
+        [NotNullWhen(true)] out ZWaveDeviceDescription? description)
         => Index.Value.TryFind(new ZWaveDeviceConditionContext(manufacturerId, productType, productId, firmwareVersion, sdkVersion), out description);
 
     /// <summary>

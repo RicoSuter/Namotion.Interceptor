@@ -17,7 +17,7 @@ public class ZWaveDeviceConditionTests
     public void WhenEvaluatingAFirmwareCondition_ThenVersionsCompareNumerically(string condition, string firmware, bool expected)
     {
         // Arrange
-        ZWaveFirmwareVersion.TryParse(firmware, out var version);
+        ZWaveVersion.TryParse(firmware, out var version);
         var context = new ZWaveDeviceConditionContext(0x0086, 0x0001, 0x005A, version, SdkVersion: null);
 
         // Act
@@ -75,8 +75,8 @@ public class ZWaveDeviceConditionTests
     public void WhenEvaluatingAShapeOfTheDatabase_ThenItHasTheExpectedResult(string condition, string firmware, string sdk, bool expected)
     {
         // Arrange
-        ZWaveFirmwareVersion.TryParse(firmware, out var firmwareVersion);
-        ZWaveFirmwareVersion.TryParse(sdk, out var sdkVersion);
+        ZWaveVersion.TryParse(firmware, out var firmwareVersion);
+        ZWaveVersion.TryParse(sdk, out var sdkVersion);
         var context = new ZWaveDeviceConditionContext(0x0086, 0x0002, 0x005F, firmwareVersion, sdkVersion);
 
         // Act

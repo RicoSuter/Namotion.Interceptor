@@ -132,9 +132,9 @@ internal sealed class ZWaveDeviceLookupEntry
 
     public ImmutableArray<(ushort ProductType, ushort ProductId)> Products { get; }
 
-    public ZWaveFirmwareVersion FirmwareMin { get; }
+    public ZWaveVersion FirmwareMin { get; }
 
-    public ZWaveFirmwareVersion FirmwareMax { get; }
+    public ZWaveVersion FirmwareMax { get; }
 
     public bool Preferred { get; }
 
@@ -200,8 +200,8 @@ internal sealed class ZWaveDeviceLookupEntry
         }
     }
 
-    private ZWaveFirmwareVersion ParseVersion(string? version)
-        => ZWaveFirmwareVersion.TryParse(version, out var parsed)
+    private ZWaveVersion ParseVersion(string? version)
+        => ZWaveVersion.TryParse(version, out var parsed)
             ? parsed
             : throw new InvalidOperationException($"The device index entry {File} has the invalid firmware version '{version}'.");
 

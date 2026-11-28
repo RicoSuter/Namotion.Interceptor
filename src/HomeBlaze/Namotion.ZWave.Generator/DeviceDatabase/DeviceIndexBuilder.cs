@@ -168,5 +168,5 @@ internal static class DeviceIndexBuilder
             : throw new InvalidDataException($"'{text}' is no hexadecimal ID");
 
     private static string ParseVersion(string text)
-        => ZWaveFirmwareVersion.TryParse(text, out _) ? text : throw new InvalidDataException($"'{text}' is no firmware version");
+        => ZWaveVersion.TryParse(text, out _) ? text : throw new InvalidDataException($"'{text}' is no firmware version");
 }

@@ -12410,16 +12410,16 @@ namespace Namotion.ZWave.DeviceDatabase
     public static class ZWaveDeviceDatabase
     {
         public static string? GetManufacturerName(ushort manufacturerId) { }
-        public static bool TryFind(ushort manufacturerId, ushort productType, ushort productId, Namotion.ZWave.DeviceDatabase.ZWaveFirmwareVersion? firmwareVersion, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.DeviceDatabase.ZWaveDeviceDescription? description, Namotion.ZWave.DeviceDatabase.ZWaveFirmwareVersion? sdkVersion = default) { }
+        public static bool TryFind(ushort manufacturerId, ushort productType, ushort productId, Namotion.ZWave.DeviceDatabase.ZWaveVersion? firmwareVersion, Namotion.ZWave.DeviceDatabase.ZWaveVersion? sdkVersion, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.DeviceDatabase.ZWaveDeviceDescription? description) { }
     }
     public sealed class ZWaveDeviceDescription : System.IEquatable<Namotion.ZWave.DeviceDatabase.ZWaveDeviceDescription>
     {
-        public ZWaveDeviceDescription(ushort ManufacturerId, ushort ProductType, ushort ProductId, string Manufacturer, string Label, string? Description, Namotion.ZWave.DeviceDatabase.ZWaveFirmwareVersion FirmwareMin, Namotion.ZWave.DeviceDatabase.ZWaveFirmwareVersion FirmwareMax, string? Inclusion, string? Exclusion, string? Reset, string? WakeUp, System.Uri? ManualUrl, System.Collections.Immutable.ImmutableArray<Namotion.ZWave.DeviceDatabase.ZWaveDeviceComment> Comments) { }
+        public ZWaveDeviceDescription(ushort ManufacturerId, ushort ProductType, ushort ProductId, string Manufacturer, string Label, string? Description, Namotion.ZWave.DeviceDatabase.ZWaveVersion FirmwareMin, Namotion.ZWave.DeviceDatabase.ZWaveVersion FirmwareMax, string? Inclusion, string? Exclusion, string? Reset, string? WakeUp, System.Uri? ManualUrl, System.Collections.Immutable.ImmutableArray<Namotion.ZWave.DeviceDatabase.ZWaveDeviceComment> Comments) { }
         public System.Collections.Immutable.ImmutableArray<Namotion.ZWave.DeviceDatabase.ZWaveDeviceComment> Comments { get; init; }
         public string? Description { get; init; }
         public string? Exclusion { get; init; }
-        public Namotion.ZWave.DeviceDatabase.ZWaveFirmwareVersion FirmwareMax { get; init; }
-        public Namotion.ZWave.DeviceDatabase.ZWaveFirmwareVersion FirmwareMin { get; init; }
+        public Namotion.ZWave.DeviceDatabase.ZWaveVersion FirmwareMax { get; init; }
+        public Namotion.ZWave.DeviceDatabase.ZWaveVersion FirmwareMin { get; init; }
         public string? Inclusion { get; init; }
         public string Label { get; init; }
         public System.Uri? ManualUrl { get; init; }
@@ -12432,19 +12432,20 @@ namespace Namotion.ZWave.DeviceDatabase
         public bool Equals(Namotion.ZWave.DeviceDatabase.ZWaveDeviceDescription? other) { }
         public override int GetHashCode() { }
     }
-    public readonly struct ZWaveFirmwareVersion : System.IComparable<Namotion.ZWave.DeviceDatabase.ZWaveFirmwareVersion>, System.IEquatable<Namotion.ZWave.DeviceDatabase.ZWaveFirmwareVersion>
+    public readonly struct ZWaveVersion : System.IComparable<Namotion.ZWave.DeviceDatabase.ZWaveVersion>, System.IEquatable<Namotion.ZWave.DeviceDatabase.ZWaveVersion>, System.IParsable<Namotion.ZWave.DeviceDatabase.ZWaveVersion>
     {
-        public ZWaveFirmwareVersion(byte Major, byte Minor, byte Patch = 0) { }
+        public ZWaveVersion(byte Major, byte Minor, byte Patch = 0) { }
         public byte Major { get; init; }
         public byte Minor { get; init; }
         public byte Patch { get; init; }
-        public int CompareTo(Namotion.ZWave.DeviceDatabase.ZWaveFirmwareVersion other) { }
+        public int CompareTo(Namotion.ZWave.DeviceDatabase.ZWaveVersion other) { }
         public override string ToString() { }
-        public static bool TryParse([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] string? text, out Namotion.ZWave.DeviceDatabase.ZWaveFirmwareVersion version) { }
-        public static bool operator <(Namotion.ZWave.DeviceDatabase.ZWaveFirmwareVersion left, Namotion.ZWave.DeviceDatabase.ZWaveFirmwareVersion right) { }
-        public static bool operator <=(Namotion.ZWave.DeviceDatabase.ZWaveFirmwareVersion left, Namotion.ZWave.DeviceDatabase.ZWaveFirmwareVersion right) { }
-        public static bool operator >(Namotion.ZWave.DeviceDatabase.ZWaveFirmwareVersion left, Namotion.ZWave.DeviceDatabase.ZWaveFirmwareVersion right) { }
-        public static bool operator >=(Namotion.ZWave.DeviceDatabase.ZWaveFirmwareVersion left, Namotion.ZWave.DeviceDatabase.ZWaveFirmwareVersion right) { }
+        public static Namotion.ZWave.DeviceDatabase.ZWaveVersion Parse(string text) { }
+        public static bool TryParse([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] string? text, out Namotion.ZWave.DeviceDatabase.ZWaveVersion version) { }
+        public static bool operator <(Namotion.ZWave.DeviceDatabase.ZWaveVersion left, Namotion.ZWave.DeviceDatabase.ZWaveVersion right) { }
+        public static bool operator <=(Namotion.ZWave.DeviceDatabase.ZWaveVersion left, Namotion.ZWave.DeviceDatabase.ZWaveVersion right) { }
+        public static bool operator >(Namotion.ZWave.DeviceDatabase.ZWaveVersion left, Namotion.ZWave.DeviceDatabase.ZWaveVersion right) { }
+        public static bool operator >=(Namotion.ZWave.DeviceDatabase.ZWaveVersion left, Namotion.ZWave.DeviceDatabase.ZWaveVersion right) { }
     }
 }
 namespace Namotion.ZWave.Transport

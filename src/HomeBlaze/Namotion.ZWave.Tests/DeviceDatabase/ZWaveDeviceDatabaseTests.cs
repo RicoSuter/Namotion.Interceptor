@@ -8,7 +8,7 @@ public class ZWaveDeviceDatabaseTests
     public void WhenLookingUpTheAeotecZStickGen5_ThenItsDescriptionIsFound()
     {
         // Act
-        var found = ZWaveDeviceDatabase.TryFind(0x0086, 0x0001, 0x005A, new ZWaveFirmwareVersion(1, 2), out var description);
+        var found = ZWaveDeviceDatabase.TryFind(0x0086, 0x0001, 0x005A, new ZWaveVersion(1, 2), null, out var description);
 
         // Assert
         Assert.True(found);
@@ -16,7 +16,7 @@ public class ZWaveDeviceDatabaseTests
         Assert.Equal("Z‐Stick Gen5 USB Controller", description.Description);
         Assert.Equal("AEON Labs", description.Manufacturer);
         Assert.Equal((0x0086, 0x0001, 0x005A), (description.ManufacturerId, description.ProductType, description.ProductId));
-        Assert.Equal((new ZWaveFirmwareVersion(0, 0), new ZWaveFirmwareVersion(255, 255)), (description.FirmwareMin, description.FirmwareMax));
+        Assert.Equal((new ZWaveVersion(0, 0), new ZWaveVersion(255, 255)), (description.FirmwareMin, description.FirmwareMax));
         Assert.StartsWith("Press and hold the Action Button", description.Reset);
         Assert.Equal(Uri.UriSchemeHttps, description.ManualUrl!.Scheme);
     }
@@ -25,8 +25,8 @@ public class ZWaveDeviceDatabaseTests
     public void WhenLookingUpTheSameProductTwice_ThenTheDescriptionsAreEqual()
     {
         // Act
-        ZWaveDeviceDatabase.TryFind(0x0086, 0x0001, 0x005A, null, out var first);
-        ZWaveDeviceDatabase.TryFind(0x0086, 0x0001, 0x005A, null, out var second);
+        ZWaveDeviceDatabase.TryFind(0x0086, 0x0001, 0x005A, null, null, out var first);
+        ZWaveDeviceDatabase.TryFind(0x0086, 0x0001, 0x005A, null, null, out var second);
 
         // Assert
         Assert.NotSame(first, second);
@@ -45,7 +45,7 @@ public class ZWaveDeviceDatabaseTests
         const ushort productId = 0x2101;
 
         // Act
-        var found = ZWaveDeviceDatabase.TryFind(0x027A, productType, productId, new ZWaveFirmwareVersion(major, minor), out var description);
+        var found = ZWaveDeviceDatabase.TryFind(0x027A, productType, productId, new ZWaveVersion(major, minor), null, out var description);
 
         // Assert
         Assert.True(found);
@@ -61,20 +61,20 @@ public class ZWaveDeviceDatabaseTests
         const ushort productId = 0xA305;
 
         // Act
-        var found = ZWaveDeviceDatabase.TryFind(0x0330, productType, productId, new ZWaveFirmwareVersion(1, 28), out var description);
+        var found = ZWaveDeviceDatabase.TryFind(0x0330, productType, productId, new ZWaveVersion(1, 28), null, out var description);
 
         // Assert
         Assert.True(found);
         Assert.Equal("VES-ZW-WAL-009", description!.Label);
         Assert.Equal("Wall Controller - 8 Button", description.Description);
-        Assert.Equal((new ZWaveFirmwareVersion(1, 27), new ZWaveFirmwareVersion(1, 29)), (description.FirmwareMin, description.FirmwareMax));
+        Assert.Equal((new ZWaveVersion(1, 27), new ZWaveVersion(1, 29)), (description.FirmwareMin, description.FirmwareMax));
     }
 
     [Fact]
     public void WhenThePreferredFileDoesNotCoverTheFirmware_ThenTheOtherFileMatches()
     {
         // Act
-        var found = ZWaveDeviceDatabase.TryFind(0x0330, 0x0300, 0xA305, new ZWaveFirmwareVersion(2, 0), out var description);
+        var found = ZWaveDeviceDatabase.TryFind(0x0330, 0x0300, 0xA305, new ZWaveVersion(2, 0), null, out var description);
 
         // Assert
         Assert.True(found);
@@ -85,7 +85,7 @@ public class ZWaveDeviceDatabaseTests
     public void WhenTheFirmwareIsUnknownAndSeveralFilesMatch_ThenThePreferredOneWins()
     {
         // Act
-        var found = ZWaveDeviceDatabase.TryFind(0x0330, 0x0300, 0xA305, null, out var description);
+        var found = ZWaveDeviceDatabase.TryFind(0x0330, 0x0300, 0xA305, null, null, out var description);
 
         // Assert
         Assert.True(found);
@@ -96,7 +96,7 @@ public class ZWaveDeviceDatabaseTests
     public void WhenTheProductIsUnknown_ThenNothingIsFound()
     {
         // Act
-        var found = ZWaveDeviceDatabase.TryFind(0xFFFE, 0xFFFE, 0xFFFE, new ZWaveFirmwareVersion(1, 0), out var description);
+        var found = ZWaveDeviceDatabase.TryFind(0xFFFE, 0xFFFE, 0xFFFE, new ZWaveVersion(1, 0), null, out var description);
 
         // Assert
         Assert.False(found);
@@ -115,7 +115,7 @@ public class ZWaveDeviceDatabaseTests
         const ushort productId = 0xD00F;
 
         // Act
-        var found = ZWaveDeviceDatabase.TryFind(0x0330, productType, productId, new ZWaveFirmwareVersion(major, minor), out var description);
+        var found = ZWaveDeviceDatabase.TryFind(0x0330, productType, productId, new ZWaveVersion(major, minor), null, out var description);
 
         // Assert
         Assert.Equal(expected, found);
@@ -128,9 +128,9 @@ public class ZWaveDeviceDatabaseTests
         // Arrange: 0x0000/700_800_series_controller.json warns about SDK versions before 7.17.2, from 7.19.1 to 7.21.3 and 7.22.0.
 
         // Act
-        ZWaveDeviceDatabase.TryFind(0x0000, 0x0004, 0x0004, null, out var unknown);
-        ZWaveDeviceDatabase.TryFind(0x0000, 0x0004, 0x0004, null, out var old, new ZWaveFirmwareVersion(7, 17, 1));
-        ZWaveDeviceDatabase.TryFind(0x0000, 0x0004, 0x0004, null, out var fixedVersion, new ZWaveFirmwareVersion(7, 22, 1));
+        ZWaveDeviceDatabase.TryFind(0x0000, 0x0004, 0x0004, null, null, out var unknown);
+        ZWaveDeviceDatabase.TryFind(0x0000, 0x0004, 0x0004, null, new ZWaveVersion(7, 17, 1), out var old);
+        ZWaveDeviceDatabase.TryFind(0x0000, 0x0004, 0x0004, null, new ZWaveVersion(7, 22, 1), out var fixedVersion);
 
         // Assert
         Assert.Equal("700/800 Series", unknown!.Label);
@@ -153,7 +153,7 @@ public class ZWaveDeviceDatabaseTests
     {
         // Act
         var results = Enumerable.Range(0, 64).AsParallel().WithDegreeOfParallelism(16)
-            .Select(_ => ZWaveDeviceDatabase.TryFind(0x0086, 0x0001, 0x005A, null, out var description) && description.Label == "ZW090")
+            .Select(_ => ZWaveDeviceDatabase.TryFind(0x0086, 0x0001, 0x005A, null, null, out var description) && description.Label == "ZW090")
             .ToList();
 
         // Assert
@@ -170,8 +170,8 @@ public class ZWaveDeviceDatabaseTests
         var missing = entries
             .SelectMany(entry => entry.Products.Select(product => (entry, product.ProductType, product.ProductId)))
             .Where(item =>
-                !ZWaveDeviceDatabase.TryFind(item.entry.ManufacturerId, item.ProductType, item.ProductId, null, out _) ||
-                !ZWaveDeviceDatabase.TryFind(item.entry.ManufacturerId, item.ProductType, item.ProductId, item.entry.FirmwareMin, out _))
+                !ZWaveDeviceDatabase.TryFind(item.entry.ManufacturerId, item.ProductType, item.ProductId, null, null, out _) ||
+                !ZWaveDeviceDatabase.TryFind(item.entry.ManufacturerId, item.ProductType, item.ProductId, item.entry.FirmwareMin, null, out _))
             .Select(item => item.entry.File)
             .ToList();
 
