@@ -21,6 +21,8 @@ internal static class DeviceIndexBuilder
     // zwave-js writes devices/index.json and fulltext_index.json into a checkout it ran in; they are no device files.
     private const string GeneratedIndexSuffix = "index.json";
 
+    private static readonly FrozenSet<string> CommentLevels = FrozenSet.Create(StringComparer.Ordinal, "info", "warning", "error");
+
     private static readonly FrozenSet<string> DeviceProperties = FrozenSet.Create(
         StringComparer.Ordinal, "manufacturer", "manufacturerId", "label", "description", "devices", "firmwareVersion", "preferred", "metadata");
 
@@ -156,7 +158,10 @@ internal static class DeviceIndexBuilder
     };
 
     private static ZWaveDeviceIndexComment Comment(JsonObject comment)
-        => new(Condition(comment), RequiredString(comment, "level"), RequiredString(comment, "text"));
+        => new(Condition(comment), CommentLevel(RequiredString(comment, "level")), RequiredString(comment, "text"));
+
+    private static string CommentLevel(string level)
+        => CommentLevels.Contains(level) ? level : throw new InvalidDataException($"has the comment level '{level}', which is not info, warning or error");
 
     // Every condition is parsed here, so the runtime never meets one it cannot parse.
     private static string? Condition(JsonObject item)

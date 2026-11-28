@@ -167,6 +167,7 @@ public sealed class DeviceIndexBuilderTests : IDisposable
     [InlineData(""" "description": "Again" """, "description")]
     [InlineData(""" "metadata": { "$import": "templates/\u0000.json#metadata" } """, "no valid path")]
     [InlineData(""" "metadata": { "$import": 5 } """, "import")]
+    [InlineData(""" "label": "L", "metadata": { "comments": { "level": "critical", "text": "T" } } """, "critical")]
     public void WhenADeviceFileIsInvalid_ThenBuildingFailsNamingTheProblem(string property, string expected)
     {
         // Arrange
