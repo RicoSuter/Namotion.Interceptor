@@ -12545,6 +12545,21 @@ namespace Namotion.ZWave
         AvRemote = 10,
         AvDevice = 11,
     }
+    public sealed class ZWaveProtocolInfo : System.IEquatable<Namotion.ZWave.ZWaveProtocolInfo>
+    {
+        public ZWaveProtocolInfo(bool IsListening, bool IsFrequentListening, bool IsRouting, byte ProtocolVersion, bool SupportsSecurity, bool SupportsBeaming, bool IsController, byte BasicDeviceClass, byte GenericDeviceClass, byte SpecificDeviceClass) { }
+        public byte BasicDeviceClass { get; init; }
+        public bool CanSleep { get; }
+        public byte GenericDeviceClass { get; init; }
+        public bool IsController { get; init; }
+        public bool IsFrequentListening { get; init; }
+        public bool IsListening { get; init; }
+        public bool IsRouting { get; init; }
+        public byte ProtocolVersion { get; init; }
+        public byte SpecificDeviceClass { get; init; }
+        public bool SupportsBeaming { get; init; }
+        public bool SupportsSecurity { get; init; }
+    }
     public sealed class ZWaveTimeoutException : Namotion.ZWave.ZWaveException
     {
         public ZWaveTimeoutException() { }

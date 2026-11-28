@@ -25,6 +25,15 @@ internal sealed class SerialApiCallback
         static (frame, callbackId) => frame.Function == FunctionId.SendData && frame.Payload.Length >= 2 && frame.Payload[0] == callbackId);
 
     /// <summary>
+    /// The answer to RequestNodeInfo: ApplicationUpdate with the node information of the requested node, or the update
+    /// that the request failed, which names no node.
+    /// </summary>
+    public static SerialApiCallback NodeInfo(byte nodeId) => new(
+        usesCallbackId: false,
+        abortsSendData: false,
+        (frame, _) => frame.Function == FunctionId.ApplicationUpdate && AnswersNodeInfoRequest(frame.Payload, nodeId));
+
+    /// <summary>
     /// The SendDataAbort request frame, written for a callback that <see cref="AbortsSendData"/>; it has no response
     /// and no callback.
     /// </summary>
@@ -45,6 +54,13 @@ internal sealed class SerialApiCallback
     /// Whether the request frame is this callback of the request with the given callback ID (0 when it has none).
     /// </summary>
     public bool Matches(DataFrame frame, byte callbackId) => _matches(frame, callbackId);
+
+    private static bool AnswersNodeInfoRequest(byte[] payload, byte nodeId) => payload switch
+    {
+        [ApplicationUpdateType.NodeInfoRequestFailed, ..] => true,
+        [ApplicationUpdateType.NodeInfoReceived, var updatedNodeId, ..] => updatedNodeId == nodeId,
+        _ => false
+    };
 
     /// <summary>
     /// Whether the response says the controller accepted the request, so that its callback follows: a first payload byte
