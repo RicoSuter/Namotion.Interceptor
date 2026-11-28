@@ -8,7 +8,7 @@ internal static class ModelValidator
     private static readonly string[] ConcreteMemberNames = ["Id", "Revision", "Feature", "Attributes", "Commands", "CommandNames", "Events"];
 
     private static readonly string[] ReservedPropertyNames =
-        ["Read", "Write", "Equals", "GetHashCode", "ToString", "GetType", "EqualityContract", "Deconstruct", "PrintMembers", "MemberwiseClone"];
+        ["Read", "Write", "Equals", "GetHashCode", "ToString", "GetType", "MemberwiseClone"];
 
     public static void Validate(DataModelDefinition model)
     {

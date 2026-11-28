@@ -8,7 +8,7 @@ internal sealed class DefinitionFactory(TypeResolver types, NameResolver names, 
     public ClusterDefinition CreateClass(ClassPlan plan)
     {
         var isConcrete = plan.Id is not null;
-        var commands = plan.GetCommands().Where(command => IsPresent(command.Conformance)).OrderBy(command => command.Id).ThenBy(command => PayloadPlanner.IsRequest(command) ? 0 : 1).ToArray();
+        var commands = plan.GetCommands().Where(command => IsPresent(command.Conformance)).OrderBy(command => command.Id).ThenBy(command => command.IsRequest ? 0 : 1).ToArray();
         var events = plan.GetEvents().Where(@event => IsPresent(@event.Conformance)).OrderBy(@event => @event.Id).ToArray();
         var dataTypeFactory = new DataTypeFactory(this, names);
         var dataTypes = plan.Declared.Values.Select(dataType => dataTypeFactory.Create(plan, dataType)).Concat(CreateRecords(plan, commands, events)).ToArray();
@@ -19,7 +19,7 @@ internal sealed class DefinitionFactory(TypeResolver types, NameResolver names, 
             plan.Revision,
             plan.Base?.Name,
             isConcrete ? plan.GetFeatures().Where(feature => IsPresent(feature.Conformance)).OrderBy(feature => feature.Bit).Select(feature => CreateFeature(plan, feature)).ToArray() : [],
-            isConcrete ? plan.GetAttributes().Where(attribute => IsGenerated(attribute, plan.Name)).OrderBy(attribute => attribute.Id).Select(attribute => CreateAttribute(plan, attribute)).ToArray() : [],
+            isConcrete ? plan.GetAttributes().Where(attribute => IsGenerated(attribute.Conformance, attribute.Type)).OrderBy(attribute => attribute.Id).Select(attribute => CreateAttribute(plan, attribute)).ToArray() : [],
             isConcrete ? commands.Select(command => CreateCommand(plan, command)).ToArray() : [],
             isConcrete ? events.Select(@event => CreateEvent(plan, @event)).ToArray() : [],
             dataTypes);
@@ -37,7 +37,7 @@ internal sealed class DefinitionFactory(TypeResolver types, NameResolver names, 
     {
         foreach (var command in commands.Where(command => !payloads.IsShared(plan, command) && HasPayload(command.Fields) && payloads.GetOwner(plan, command) == plan))
         {
-            var kind = PayloadPlanner.IsRequest(command) ? StructKind.Request : StructKind.Response;
+            var kind = command.IsRequest ? StructKind.Request : StructKind.Response;
             yield return new StructDefinition(payloads.GetRecordName(plan, command), command.Name, kind, CreateFields(plan, command.Fields, $"{plan.Name}.{command.Name}"));
         }
 
@@ -60,7 +60,7 @@ internal sealed class DefinitionFactory(TypeResolver types, NameResolver names, 
             names.GetIdentifier(path, command.Name),
             command.Name,
             names.GetWireName(command.Name),
-            PayloadPlanner.IsRequest(command),
+            command.IsRequest,
             command.Response is null or "Y" or "N" ? null : names.GetIdentifier($"{plan.Name}.{command.Response}", command.Response),
             command.IsTimed,
             CreateFields(plan, payloadCommand.Fields, $"{payloadOwner.Name}.{payloadCommand.Name}"),
@@ -83,10 +83,10 @@ internal sealed class DefinitionFactory(TypeResolver types, NameResolver names, 
             @event.Conformance);
     }
 
-    private static TypeReference CreateRecordReference(string name, ClassPlan owner) => new(TypeKind.Struct, name, owner.Name, PrimitiveType.None, null);
+    private static TypeReference CreateRecordReference(string name, ClassPlan owner) => TypeReference.ForDeclared(TypeKind.Struct, name, owner.Name);
 
     public FieldDefinition[] CreateFields(ClassPlan scope, IReadOnlyList<RawField> fields, string path)
-        => fields.Where(field => IsPresent(field.Conformance) && !IsReservedTag(field, path))
+        => fields.Where(field => IsGenerated(field.Conformance, field.Type))
             .Select(field =>
             {
                 var fieldPath = $"{path}.{field.Name}";
@@ -95,39 +95,13 @@ internal sealed class DefinitionFactory(TypeResolver types, NameResolver names, 
             })
             .ToArray();
 
-    // A deprecated element without type only reserves its ID; any other element without type is an error.
-    private static bool IsReservedTag(RawField field, string path)
-    {
-        if (field.Type is not null)
-        {
-            return false;
-        }
-
-        if (field.Conformance.Kind != ConformanceKind.Deprecated)
-        {
-            throw new InvalidDataException($"{path}.{field.Name} has no type.");
-        }
-
-        return true;
-    }
-
     // A command or event gets a payload record when it has a field that is generated.
-    private static bool HasPayload(IReadOnlyList<RawField> fields) => fields.Any(field => IsPresent(field.Conformance) && field.Type is not null);
+    private static bool HasPayload(IReadOnlyList<RawField> fields) => fields.Any(field => IsGenerated(field.Conformance, field.Type));
 
-    private static bool IsGenerated(RawAttribute attribute, string className)
-    {
-        if (!IsPresent(attribute.Conformance))
-        {
-            return false;
-        }
-
-        if (attribute.Type is null && attribute.Conformance.Kind != ConformanceKind.Deprecated)
-        {
-            throw new InvalidDataException($"{className}.{attribute.Name} has no type.");
-        }
-
-        return attribute.Type is not null;
-    }
+    // A deprecated element without type only reserves its ID; any other element without type is generated and fails
+    // in TypeResolver.Resolve.
+    private static bool IsGenerated(Conformance conformance, string? type)
+        => IsPresent(conformance) && (type is not null || conformance.Kind != ConformanceKind.Deprecated);
 
     public static bool IsPresent(Conformance conformance) => conformance.Kind != ConformanceKind.Disallowed;
 }

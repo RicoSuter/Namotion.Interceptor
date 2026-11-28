@@ -59,7 +59,7 @@ internal sealed class TypeResolver(ClassPlanner planner, NameResolver names)
             _ => TypeKind.Struct
         };
 
-        return new TypeReference(kind, names.GetIdentifier($"{owner.Name}.{dataType.Name}", dataType.Name), owner.Name, PrimitiveType.None, null);
+        return TypeReference.ForDeclared(kind, names.GetIdentifier($"{owner.Name}.{dataType.Name}", dataType.Name), owner.Name);
     }
 
     private ClassPlan FindQualifier(string clusterName, string typeName, string path)

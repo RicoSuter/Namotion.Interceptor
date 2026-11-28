@@ -89,6 +89,9 @@ public sealed record TypeReference(TypeKind Kind, string Name, string? Owner, Pr
     public static TypeReference ForPrimitive(string specificationName, PrimitiveType primitive)
         => new(TypeKind.Primitive, specificationName, null, primitive, null);
 
+    /// <summary>Creates a reference to an enum, bitmap or struct declared in the generated class <paramref name="owner"/>.</summary>
+    public static TypeReference ForDeclared(TypeKind kind, string name, string owner) => new(kind, name, owner, PrimitiveType.None, null);
+
     /// <summary>Creates a list reference.</summary>
     public static TypeReference ForList(TypeReference entryType) => new(TypeKind.List, "list", null, PrimitiveType.None, entryType);
 }

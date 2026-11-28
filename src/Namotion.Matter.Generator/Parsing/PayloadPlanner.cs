@@ -8,7 +8,7 @@ namespace Namotion.Matter.Generator.Parsing;
 /// </summary>
 internal sealed class PayloadPlanner(TypeResolver types, NameResolver names, IReadOnlyDictionary<(string Cluster, string Command), string> sharedPayloads)
 {
-    public IReadOnlyList<RawField> GetFields(ClassPlan plan, RawCommand command)
+    private IReadOnlyList<RawField> GetFields(ClassPlan plan, RawCommand command)
         => IsShared(plan, command) ? GetSharedSource(plan, command).Fields : command.Fields;
 
     /// <summary>Gets whether the command's fields are those of another command, whose record it reuses.</summary>
@@ -36,13 +36,11 @@ internal sealed class PayloadPlanner(TypeResolver types, NameResolver names, IRe
     public string GetRecordName(ClassPlan owner, RawCommand command)
     {
         var name = names.GetIdentifier($"{owner.Name}.{command.Name}", command.Name);
-        var suffix = IsRequest(command) ? "Request" : "Response";
+        var suffix = command.IsRequest ? "Request" : "Response";
         return name.EndsWith(suffix, StringComparison.Ordinal) ? name : name + suffix;
     }
 
     public string GetRecordName(ClassPlan owner, RawEvent @event) => names.GetIdentifier($"{owner.Name}.{@event.Name}", @event.Name) + "Event";
-
-    public static bool IsRequest(RawCommand command) => command.IsRequest;
 
     private RawCommand GetSharedSource(ClassPlan plan, RawCommand command)
     {

@@ -116,8 +116,8 @@ public class DataModelLoaderTests
         var mode = cluster.Attributes[0];
         Assert.True(mode.IsNullable);
         Assert.True(mode.IsWritable);
-        Assert.Equal(new TypeReference(TypeKind.Enum, "ModeEnum", "Test", PrimitiveType.None, null), mode.Type);
-        Assert.Equal(new TypeReference(TypeKind.Struct, "TargetStruct", "Test", PrimitiveType.None, null), cluster.Attributes[1].Type.EntryType);
+        Assert.Equal(TypeReference.ForDeclared(TypeKind.Enum, "ModeEnum", "Test"), mode.Type);
+        Assert.Equal(TypeReference.ForDeclared(TypeKind.Struct, "TargetStruct", "Test"), cluster.Attributes[1].Type.EntryType);
 
         var modeEnum = Assert.IsType<EnumDefinition>(cluster.DataTypes.Single(dataType => dataType.Name == "ModeEnum"));
         Assert.Equal([(0ul, "Auto"), (1ul, "Manual")], modeEnum.Items.Select(item => (item.Value, item.Name)));
@@ -213,7 +213,7 @@ public class DataModelLoaderTests
         Assert.Empty(dishwasher.Features);
         Assert.Equal(["SupportedModes", "CurrentMode"], dishwasher.Attributes.Select(attribute => attribute.Name));
         Assert.Equal("ModeBase", dishwasher.Attributes[0].Type.EntryType?.Owner);
-        Assert.Equal(new TypeReference(TypeKind.Struct, "ChangeToModeRequest", "ModeBase", PrimitiveType.None, null), Assert.Single(dishwasher.Commands).Payload);
+        Assert.Equal(TypeReference.ForDeclared(TypeKind.Struct, "ChangeToModeRequest", "ModeBase"), Assert.Single(dishwasher.Commands).Payload);
         Assert.Equal(["ModeTag"], dishwasher.DataTypes.Select(dataType => dataType.Name));
 
         var modeBase = model.Clusters.Single(cluster => cluster.Name == "ModeBase");
@@ -348,6 +348,17 @@ public class DataModelLoaderTests
         // Act & Assert
         var exception = Assert.Throws<InvalidDataException>(() => Load([cluster]));
         Assert.Contains("Test.Mode: the type 'MissingEnum' does not exist", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WhenElementWithoutTypeIsNotDeprecated_ThenLoadingThrowsWithThePath()
+    {
+        // Arrange
+        var cluster = TestCluster.Replace("\"name\": \"Reserved\", \"conformance\": \"deprecated\"", "\"name\": \"Reserved\", \"conformance\": \"optional\"", StringComparison.Ordinal);
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidDataException>(() => Load([cluster]));
+        Assert.Contains("Test.Reserved has no type", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]

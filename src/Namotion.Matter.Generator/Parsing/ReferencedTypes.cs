@@ -34,7 +34,7 @@ internal sealed class ReferencedTypes
             .Concat(cluster.Events.SelectMany(@event => @event.Fields).Select(field => field.Type))
             .Concat(cluster.Commands.Select(command => command.Payload).OfType<TypeReference>())
             .Concat(cluster.Events.Select(@event => @event.Payload).OfType<TypeReference>())
-            .Concat(cluster.DataTypes.Select(dataType => new TypeReference(TypeKind.Struct, dataType.Name, cluster.Name, PrimitiveType.None, null)));
+            .Concat(cluster.DataTypes.Select(dataType => TypeReference.ForDeclared(TypeKind.Struct, dataType.Name, cluster.Name)));
         foreach (var type in types)
         {
             Visit(type);

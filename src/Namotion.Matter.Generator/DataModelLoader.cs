@@ -21,6 +21,13 @@ public sealed record DataModelSource(JsonElement Model)
         return new DataModelSource(document.RootElement.Clone());
     }
 
+    /// <summary>Parses an export.</summary>
+    public static DataModelSource Parse(Stream json)
+    {
+        using var document = JsonDocument.Parse(json);
+        return new DataModelSource(document.RootElement.Clone());
+    }
+
     private string GetText(string name) => Model.TryGetProperty(name, out var value) ? value.GetString()! : "unknown";
 }
 
@@ -35,8 +42,7 @@ public static class DataModelLoader
     {
         using var stream = typeof(DataModelLoader).Assembly.GetManifestResourceStream("DataModel/matterjs-model.json")
             ?? throw new InvalidOperationException("The embedded matterjs-model.json is missing.");
-        using var document = JsonDocument.Parse(stream);
-        return new DataModelSource(document.RootElement.Clone());
+        return DataModelSource.Parse(stream);
     }
 
     /// <summary>Resolves the data model into the generated classes.</summary>
