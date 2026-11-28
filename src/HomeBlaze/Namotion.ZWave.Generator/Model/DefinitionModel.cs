@@ -11,6 +11,11 @@ internal sealed record CommandClassModel(byte Id, string XmlName, string Help, b
 internal sealed record CommandModel(byte Id, string XmlName, string Help, byte MinimumVersion, IReadOnlyList<ParameterModel> Parameters, string? OpaqueReason)
 {
     public bool IsOpaque => OpaqueReason is not null;
+
+    /// <summary>
+    /// Gets the bits of the command byte that hold the command ID (cmd_mask); the other bits carry data. 0xFF for most commands.
+    /// </summary>
+    public byte CommandMask { get; init; } = byte.MaxValue;
 }
 
 /// <summary>

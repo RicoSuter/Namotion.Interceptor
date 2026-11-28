@@ -26,7 +26,12 @@ public sealed partial record Zip6lowpanLowpanFirstFragment : IZWaveCommand<Zip6l
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
 
-    byte IZWaveCommand.Command => CommandId;
+    byte IZWaveCommand.Command => (byte)(CommandId | (CommandData & 0x07));
+
+    /// <summary>
+    /// Gets the data in the bits 0x07 of the command byte, which TryDecode does not see; ZWaveCommandDecoder sets it.
+    /// </summary>
+    public byte CommandData { get; init; }
 
     /// <summary>
     /// Gets the payload, not decoded.
@@ -44,6 +49,7 @@ public sealed partial record Zip6lowpanLowpanFirstFragment : IZWaveCommand<Zip6l
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(Zip6lowpanLowpanFirstFragment));
+        _ = ZWaveEncoding.Field(CommandData, 0x07, 0, nameof(CommandData));
         ZWaveEncoding.WriteBytes(buffer, Payload.Span);
     }
 
@@ -52,12 +58,14 @@ public sealed partial record Zip6lowpanLowpanFirstFragment : IZWaveCommand<Zip6l
     /// </summary>
     public bool Equals(Zip6lowpanLowpanFirstFragment? other)
         => other is not null
+           && CommandData == other.CommandData
            && ZWaveEquality.BytesEqual(Payload, other.Payload);
 
     /// <inheritdoc />
     public override int GetHashCode()
     {
         var hash = new HashCode();
+        hash.Add(CommandData);
         ZWaveEquality.AddBytes(ref hash, Payload);
         return hash.ToHashCode();
     }
@@ -80,7 +88,12 @@ public sealed partial record Zip6lowpanLowpanSubsequentFragment : IZWaveCommand<
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
 
-    byte IZWaveCommand.Command => CommandId;
+    byte IZWaveCommand.Command => (byte)(CommandId | (CommandData & 0x07));
+
+    /// <summary>
+    /// Gets the data in the bits 0x07 of the command byte, which TryDecode does not see; ZWaveCommandDecoder sets it.
+    /// </summary>
+    public byte CommandData { get; init; }
 
     /// <summary>
     /// Gets the payload, not decoded.
@@ -98,6 +111,7 @@ public sealed partial record Zip6lowpanLowpanSubsequentFragment : IZWaveCommand<
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(Zip6lowpanLowpanSubsequentFragment));
+        _ = ZWaveEncoding.Field(CommandData, 0x07, 0, nameof(CommandData));
         ZWaveEncoding.WriteBytes(buffer, Payload.Span);
     }
 
@@ -106,12 +120,14 @@ public sealed partial record Zip6lowpanLowpanSubsequentFragment : IZWaveCommand<
     /// </summary>
     public bool Equals(Zip6lowpanLowpanSubsequentFragment? other)
         => other is not null
+           && CommandData == other.CommandData
            && ZWaveEquality.BytesEqual(Payload, other.Payload);
 
     /// <inheritdoc />
     public override int GetHashCode()
     {
         var hash = new HashCode();
+        hash.Add(CommandData);
         ZWaveEquality.AddBytes(ref hash, Payload);
         return hash.ToHashCode();
     }

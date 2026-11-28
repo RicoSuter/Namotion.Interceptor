@@ -24,7 +24,7 @@ public class DecoderFuzzTests
         {
             for (var index = 0; index < PayloadsPerCommand; index++)
             {
-                var frame = CreateFrame(random, sample.CommandClass, sample.Command);
+                var frame = CreateFrame(random, sample.CommandClass, (byte)(sample.Command | (random.Next(256) & ~sample.CommandMask)));
                 if (Check(frame, sample.TypeName) is { } failure)
                 {
                     failures.TryAdd(sample.TypeName, []);
@@ -43,7 +43,6 @@ public class DecoderFuzzTests
     {
         // Arrange
         var random = new Random(Seed);
-        var known = ZWaveCommandSamples.All.Select(sample => (sample.CommandClass, sample.Command)).ToHashSet();
         var failures = new List<string>();
 
         // Act
@@ -51,7 +50,7 @@ public class DecoderFuzzTests
         {
             var commandClass = (byte)random.Next(256);
             var command = (byte)random.Next(256);
-            if (known.Contains((commandClass, command)))
+            if (ZWaveCommandSamples.All.Any(sample => sample.Matches(commandClass, command)))
             {
                 continue;
             }

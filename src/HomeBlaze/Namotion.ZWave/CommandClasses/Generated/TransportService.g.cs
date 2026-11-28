@@ -26,7 +26,12 @@ public sealed partial record TransportServiceCommandFirstSegment : IZWaveCommand
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
 
-    byte IZWaveCommand.Command => CommandId;
+    byte IZWaveCommand.Command => (byte)(CommandId | (CommandData & 0x07));
+
+    /// <summary>
+    /// Gets the data in the bits 0x07 of the command byte, which TryDecode does not see; ZWaveCommandDecoder sets it.
+    /// </summary>
+    public byte CommandData { get; init; }
 
     /// <summary>
     /// Gets the payload, not decoded.
@@ -44,6 +49,7 @@ public sealed partial record TransportServiceCommandFirstSegment : IZWaveCommand
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(TransportServiceCommandFirstSegment));
+        _ = ZWaveEncoding.Field(CommandData, 0x07, 0, nameof(CommandData));
         ZWaveEncoding.WriteBytes(buffer, Payload.Span);
     }
 
@@ -52,12 +58,14 @@ public sealed partial record TransportServiceCommandFirstSegment : IZWaveCommand
     /// </summary>
     public bool Equals(TransportServiceCommandFirstSegment? other)
         => other is not null
+           && CommandData == other.CommandData
            && ZWaveEquality.BytesEqual(Payload, other.Payload);
 
     /// <inheritdoc />
     public override int GetHashCode()
     {
         var hash = new HashCode();
+        hash.Add(CommandData);
         ZWaveEquality.AddBytes(ref hash, Payload);
         return hash.ToHashCode();
     }
@@ -80,7 +88,12 @@ public sealed partial record TransportServiceCommandSegmentRequest : IZWaveComma
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
 
-    byte IZWaveCommand.Command => CommandId;
+    byte IZWaveCommand.Command => (byte)(CommandId | (CommandData & 0x07));
+
+    /// <summary>
+    /// Gets the data in the bits 0x07 of the command byte, which TryDecode does not see; ZWaveCommandDecoder sets it.
+    /// </summary>
+    public byte CommandData { get; init; }
 
     /// <summary>
     /// Gets the payload, not decoded.
@@ -98,6 +111,7 @@ public sealed partial record TransportServiceCommandSegmentRequest : IZWaveComma
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(TransportServiceCommandSegmentRequest));
+        _ = ZWaveEncoding.Field(CommandData, 0x07, 0, nameof(CommandData));
         ZWaveEncoding.WriteBytes(buffer, Payload.Span);
     }
 
@@ -106,12 +120,14 @@ public sealed partial record TransportServiceCommandSegmentRequest : IZWaveComma
     /// </summary>
     public bool Equals(TransportServiceCommandSegmentRequest? other)
         => other is not null
+           && CommandData == other.CommandData
            && ZWaveEquality.BytesEqual(Payload, other.Payload);
 
     /// <inheritdoc />
     public override int GetHashCode()
     {
         var hash = new HashCode();
+        hash.Add(CommandData);
         ZWaveEquality.AddBytes(ref hash, Payload);
         return hash.ToHashCode();
     }
@@ -134,7 +150,12 @@ public sealed partial record TransportServiceCommandSubsequentSegment : IZWaveCo
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
 
-    byte IZWaveCommand.Command => CommandId;
+    byte IZWaveCommand.Command => (byte)(CommandId | (CommandData & 0x07));
+
+    /// <summary>
+    /// Gets the data in the bits 0x07 of the command byte, which TryDecode does not see; ZWaveCommandDecoder sets it.
+    /// </summary>
+    public byte CommandData { get; init; }
 
     /// <summary>
     /// Gets the payload, not decoded.
@@ -152,6 +173,7 @@ public sealed partial record TransportServiceCommandSubsequentSegment : IZWaveCo
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(TransportServiceCommandSubsequentSegment));
+        _ = ZWaveEncoding.Field(CommandData, 0x07, 0, nameof(CommandData));
         ZWaveEncoding.WriteBytes(buffer, Payload.Span);
     }
 
@@ -160,12 +182,14 @@ public sealed partial record TransportServiceCommandSubsequentSegment : IZWaveCo
     /// </summary>
     public bool Equals(TransportServiceCommandSubsequentSegment? other)
         => other is not null
+           && CommandData == other.CommandData
            && ZWaveEquality.BytesEqual(Payload, other.Payload);
 
     /// <inheritdoc />
     public override int GetHashCode()
     {
         var hash = new HashCode();
+        hash.Add(CommandData);
         ZWaveEquality.AddBytes(ref hash, Payload);
         return hash.ToHashCode();
     }
@@ -188,7 +212,12 @@ public sealed partial record TransportServiceCommandSegmentComplete : IZWaveComm
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
 
-    byte IZWaveCommand.Command => CommandId;
+    byte IZWaveCommand.Command => (byte)(CommandId | (CommandData & 0x07));
+
+    /// <summary>
+    /// Gets the data in the bits 0x07 of the command byte, which TryDecode does not see; ZWaveCommandDecoder sets it.
+    /// </summary>
+    public byte CommandData { get; init; }
 
     /// <summary>
     /// Gets the payload, not decoded.
@@ -206,6 +235,7 @@ public sealed partial record TransportServiceCommandSegmentComplete : IZWaveComm
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(TransportServiceCommandSegmentComplete));
+        _ = ZWaveEncoding.Field(CommandData, 0x07, 0, nameof(CommandData));
         ZWaveEncoding.WriteBytes(buffer, Payload.Span);
     }
 
@@ -214,12 +244,14 @@ public sealed partial record TransportServiceCommandSegmentComplete : IZWaveComm
     /// </summary>
     public bool Equals(TransportServiceCommandSegmentComplete? other)
         => other is not null
+           && CommandData == other.CommandData
            && ZWaveEquality.BytesEqual(Payload, other.Payload);
 
     /// <inheritdoc />
     public override int GetHashCode()
     {
         var hash = new HashCode();
+        hash.Add(CommandData);
         ZWaveEquality.AddBytes(ref hash, Payload);
         return hash.ToHashCode();
     }
@@ -242,7 +274,12 @@ public sealed partial record TransportServiceCommandSegmentWait : IZWaveCommand<
 
     ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;
 
-    byte IZWaveCommand.Command => CommandId;
+    byte IZWaveCommand.Command => (byte)(CommandId | (CommandData & 0x07));
+
+    /// <summary>
+    /// Gets the data in the bits 0x07 of the command byte, which TryDecode does not see; ZWaveCommandDecoder sets it.
+    /// </summary>
+    public byte CommandData { get; init; }
 
     /// <summary>
     /// Gets the payload, not decoded.
@@ -260,6 +297,7 @@ public sealed partial record TransportServiceCommandSegmentWait : IZWaveCommand<
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(TransportServiceCommandSegmentWait));
+        _ = ZWaveEncoding.Field(CommandData, 0x07, 0, nameof(CommandData));
         ZWaveEncoding.WriteBytes(buffer, Payload.Span);
     }
 
@@ -268,12 +306,14 @@ public sealed partial record TransportServiceCommandSegmentWait : IZWaveCommand<
     /// </summary>
     public bool Equals(TransportServiceCommandSegmentWait? other)
         => other is not null
+           && CommandData == other.CommandData
            && ZWaveEquality.BytesEqual(Payload, other.Payload);
 
     /// <inheritdoc />
     public override int GetHashCode()
     {
         var hash = new HashCode();
+        hash.Add(CommandData);
         ZWaveEquality.AddBytes(ref hash, Payload);
         return hash.ToHashCode();
     }

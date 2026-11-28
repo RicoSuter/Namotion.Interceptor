@@ -26,7 +26,8 @@ internal static class RecordWriter
         writer.Line();
         writer.Line("ZWaveCommandClassId IZWaveCommand.CommandClass => CommandClassId;");
         writer.Line();
-        writer.Line("byte IZWaveCommand.Command => CommandId;");
+        var dataMask = (byte)~model.CommandMask;
+        writer.Line(dataMask == 0 ? "byte IZWaveCommand.Command => CommandId;" : $"byte IZWaveCommand.Command => (byte)(CommandId | (CommandData & {CSharpText.Hex(dataMask)}));");
         if (command.Scope is { } scope)
         {
             WriteMembers(writer, scope);
@@ -38,8 +39,8 @@ internal static class RecordWriter
         }
         else
         {
-            WriteOpaqueBody(writer, command.TypeName);
-            WriteEquality(writer, command.TypeName, [("Payload", "ReadOnlyMemory<byte>")]);
+            WriteOpaqueBody(writer, command.TypeName, dataMask);
+            WriteEquality(writer, command.TypeName, dataMask == 0 ? [("Payload", "ReadOnlyMemory<byte>")] : [("CommandData", "byte"), ("Payload", "ReadOnlyMemory<byte>")]);
         }
 
         writer.Close();
@@ -134,8 +135,15 @@ internal static class RecordWriter
         _ => MemberEquality.Scalar
     };
 
-    private static void WriteOpaqueBody(CodeWriter writer, string typeName)
+    private static void WriteOpaqueBody(CodeWriter writer, string typeName, byte dataMask)
     {
+        if (dataMask != 0)
+        {
+            writer.Line();
+            writer.Summary($"Gets the data in the bits {CSharpText.Hex(dataMask)} of the command byte, which TryDecode does not see; ZWaveCommandDecoder sets it.");
+            writer.Line("public byte CommandData { get; init; }");
+        }
+
         writer.Line();
         writer.Summary("Gets the payload, not decoded.");
         writer.Line("public required ReadOnlyMemory<byte> Payload { get; init; }");
@@ -151,6 +159,11 @@ internal static class RecordWriter
         writer.Line("public void EncodePayload(IBufferWriter<byte> buffer, byte version)");
         writer.Open();
         writer.Line($"ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof({typeName}));");
+        if (dataMask != 0)
+        {
+            writer.Line($"_ = ZWaveEncoding.Field(CommandData, {CSharpText.Hex(dataMask)}, 0, nameof(CommandData));");
+        }
+
         writer.Line("ZWaveEncoding.WriteBytes(buffer, Payload.Span);");
         writer.Close();
     }

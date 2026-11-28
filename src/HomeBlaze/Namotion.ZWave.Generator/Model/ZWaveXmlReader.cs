@@ -50,13 +50,27 @@ internal static class ZWaveXmlReader
 
     private static CommandModel ReadCommand(string commandClassName, XElement[] versions, XElement command, OverrideUsage usage)
     {
-        var model = BuildCommand(commandClassName, versions, command, usage);
+        var model = BuildCommand(commandClassName, versions, command, usage) with { CommandMask = GetCommandMask(command) };
         if (model.OpaqueReason is { } opaqueReason)
         {
             usage.ThrowIfConditionalParameters(commandClassName, model.XmlName, opaqueReason);
         }
 
         return model;
+    }
+
+    private static byte GetCommandMask(XElement command)
+    {
+        if (command.Attribute("cmd_mask") is null)
+        {
+            return byte.MaxValue;
+        }
+
+        var mask = XmlValues.Byte(command, "cmd_mask");
+        var id = XmlValues.Byte(command, "key");
+        return mask != 0 && (id & ~mask) == 0
+            ? mask
+            : throw new InvalidDataException($"{XmlValues.Text(command, "name")} has the command mask 0x{mask:X2}, which does not hold its key 0x{id:X2}.");
     }
 
     private static CommandModel BuildCommand(string commandClassName, XElement[] versions, XElement command, OverrideUsage usage)

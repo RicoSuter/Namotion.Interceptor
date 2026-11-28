@@ -25,7 +25,10 @@ internal static class DecoderWriter
         {
             foreach (var command in plan.Commands)
             {
-                writer.Line($"({CSharpText.Hex(plan.Model.Id)}, {CSharpText.Hex(command.Model.Id)}) => Decode<{command.TypeName}>(command, payload),");
+                var mask = command.Model.CommandMask;
+                writer.Line(mask == byte.MaxValue
+                    ? $"({CSharpText.Hex(plan.Model.Id)}, {CSharpText.Hex(command.Model.Id)}) => Decode<{command.TypeName}>(command, payload),"
+                    : $"({CSharpText.Hex(plan.Model.Id)}, var id) when (id & {CSharpText.Hex(mask)}) == {CSharpText.Hex(command.Model.Id)} => new {command.TypeName} {{ CommandData = (byte)(id & {CSharpText.Hex((byte)~mask)}), Payload = payload.ToArray() }},");
             }
         }
 

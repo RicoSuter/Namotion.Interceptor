@@ -10092,6 +10092,7 @@ namespace Namotion.ZWave.CommandClasses
     public sealed class TransportServiceCommandFirstSegment : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.TransportServiceCommandFirstSegment>, System.IEquatable<Namotion.ZWave.CommandClasses.TransportServiceCommandFirstSegment>
     {
         public TransportServiceCommandFirstSegment() { }
+        public byte CommandData { get; init; }
         public required System.ReadOnlyMemory<byte> Payload { get; init; }
         public static Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
         public static byte CommandId { get; }
@@ -10104,6 +10105,7 @@ namespace Namotion.ZWave.CommandClasses
     public sealed class TransportServiceCommandSegmentComplete : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.TransportServiceCommandSegmentComplete>, System.IEquatable<Namotion.ZWave.CommandClasses.TransportServiceCommandSegmentComplete>
     {
         public TransportServiceCommandSegmentComplete() { }
+        public byte CommandData { get; init; }
         public required System.ReadOnlyMemory<byte> Payload { get; init; }
         public static Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
         public static byte CommandId { get; }
@@ -10116,6 +10118,7 @@ namespace Namotion.ZWave.CommandClasses
     public sealed class TransportServiceCommandSegmentRequest : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.TransportServiceCommandSegmentRequest>, System.IEquatable<Namotion.ZWave.CommandClasses.TransportServiceCommandSegmentRequest>
     {
         public TransportServiceCommandSegmentRequest() { }
+        public byte CommandData { get; init; }
         public required System.ReadOnlyMemory<byte> Payload { get; init; }
         public static Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
         public static byte CommandId { get; }
@@ -10128,6 +10131,7 @@ namespace Namotion.ZWave.CommandClasses
     public sealed class TransportServiceCommandSegmentWait : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.TransportServiceCommandSegmentWait>, System.IEquatable<Namotion.ZWave.CommandClasses.TransportServiceCommandSegmentWait>
     {
         public TransportServiceCommandSegmentWait() { }
+        public byte CommandData { get; init; }
         public required System.ReadOnlyMemory<byte> Payload { get; init; }
         public static Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
         public static byte CommandId { get; }
@@ -10140,6 +10144,7 @@ namespace Namotion.ZWave.CommandClasses
     public sealed class TransportServiceCommandSubsequentSegment : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.TransportServiceCommandSubsequentSegment>, System.IEquatable<Namotion.ZWave.CommandClasses.TransportServiceCommandSubsequentSegment>
     {
         public TransportServiceCommandSubsequentSegment() { }
+        public byte CommandData { get; init; }
         public required System.ReadOnlyMemory<byte> Payload { get; init; }
         public static Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
         public static byte CommandId { get; }
@@ -12001,6 +12006,7 @@ namespace Namotion.ZWave.CommandClasses
     public sealed class Zip6lowpanLowpanFirstFragment : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.Zip6lowpanLowpanFirstFragment>, System.IEquatable<Namotion.ZWave.CommandClasses.Zip6lowpanLowpanFirstFragment>
     {
         public Zip6lowpanLowpanFirstFragment() { }
+        public byte CommandData { get; init; }
         public required System.ReadOnlyMemory<byte> Payload { get; init; }
         public static Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
         public static byte CommandId { get; }
@@ -12013,6 +12019,7 @@ namespace Namotion.ZWave.CommandClasses
     public sealed class Zip6lowpanLowpanSubsequentFragment : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.Zip6lowpanLowpanSubsequentFragment>, System.IEquatable<Namotion.ZWave.CommandClasses.Zip6lowpanLowpanSubsequentFragment>
     {
         public Zip6lowpanLowpanSubsequentFragment() { }
+        public byte CommandData { get; init; }
         public required System.ReadOnlyMemory<byte> Payload { get; init; }
         public static Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
         public static byte CommandId { get; }

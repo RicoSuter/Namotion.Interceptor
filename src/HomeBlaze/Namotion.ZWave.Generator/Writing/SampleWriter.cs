@@ -16,7 +16,8 @@ internal static class SampleWriter
             foreach (var command in plan.Commands)
             {
                 var payload = string.Join(", ", SampleBuilder.Build(command).Select(CSharpText.Hex));
-                writer.Line($"    new(\"{command.TypeName}\", {CSharpText.Hex(plan.Model.Id)}, {CSharpText.Hex(command.Model.Id)}, {command.Model.MinimumVersion}, {plan.Model.LatestVersion}, [{payload}]),");
+                var mask = command.Model.CommandMask == byte.MaxValue ? "" : $", CommandMask: {CSharpText.Hex(command.Model.CommandMask)}";
+                writer.Line($"    new(\"{command.TypeName}\", {CSharpText.Hex(plan.Model.Id)}, {CSharpText.Hex(command.Model.Id)}, {command.Model.MinimumVersion}, {plan.Model.LatestVersion}, [{payload}]{mask}),");
             }
         }
 

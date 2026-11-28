@@ -38,4 +38,33 @@ public class ZWaveCommandDecoderTests
         // Assert
         Assert.Equal(UnknownCommandReason.Malformed, Assert.IsType<UnknownCommand>(command).Reason);
     }
+
+    [Theory]
+    [InlineData(new byte[] { 0x55, 0xC0, 0x01, 0x02 }, 0x00)]
+    [InlineData(new byte[] { 0x55, 0xC2, 0x01, 0x02 }, 0x02)]
+    [InlineData(new byte[] { 0x55, 0xC7, 0x01, 0x02 }, 0x07)]
+    public void WhenTheCommandByteCarriesData_ThenTheCommandIsDecodedAndEncodesBackToTheFrame(byte[] frame, byte commandData)
+    {
+        // Act
+        var command = ZWaveCommandDecoder.Decode(frame);
+        var encoded = command.Encode(2);
+
+        // Assert
+        var segment = Assert.IsType<TransportServiceCommandFirstSegment>(command);
+        Assert.Equal(commandData, segment.CommandData);
+        Assert.Equal(new byte[] { 0x01, 0x02 }, segment.Payload.ToArray());
+        Assert.Equal(frame[1], command.Command);
+        Assert.Equal(frame, encoded);
+    }
+
+    [Fact]
+    public void WhenTheDataOfTheCommandByteOverlapsTheCommandId_ThenEncodingFails()
+    {
+        // Arrange
+        var segment = new TransportServiceCommandFirstSegment { CommandData = 0x08, Payload = new byte[] { 0x01 } };
+
+        // Act & Assert
+        var exception = Assert.Throws<ArgumentOutOfRangeException>(() => segment.Encode(2));
+        Assert.Equal("CommandData", exception.ParamName);
+    }
 }

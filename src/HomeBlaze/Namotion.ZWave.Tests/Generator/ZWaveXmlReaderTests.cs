@@ -147,6 +147,24 @@ public class ZWaveXmlReaderTests
     }
 
     [Fact]
+    public void WhenTheCommandByteCarriesData_ThenTheCommandIsOpaqueWithItsCommandMask()
+    {
+        // Arrange
+        const string xml = """
+            <cmd_class key="0x55" version="1" name="COMMAND_CLASS_TRANSPORT_SERVICE"><cmd key="0xC0" name="COMMAND_FIRST_SEGMENT" cmd_mask="0xF8">
+              <param key="0x00" name="Properties1" type="STRUCT_BYTE" cmd_mask="0x07"><bitfield key="0x00" fieldname="Datagram Size 1" fieldmask="0x07" /></param>
+            </cmd></cmd_class>
+            """;
+
+        // Act
+        var command = Read(xml).Single().Commands.Single();
+
+        // Assert
+        Assert.Equal("The command byte carries data (cmd_mask).", command.OpaqueReason);
+        Assert.Equal(0xF8, command.CommandMask);
+    }
+
+    [Fact]
     public void WhenAStructByteHasFields_ThenTheyKeepTheirKindMaskShiftAndEnumValues()
     {
         // Arrange
