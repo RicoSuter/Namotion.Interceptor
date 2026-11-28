@@ -20,7 +20,7 @@ public interface IZWaveCommand
     /// parameter whose condition holds, so every command that <c>TryDecode</c> returns can be encoded in the latest version.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="version"/> is below the version that introduced the command, or a value does not fit its field.</exception>
-    /// <exception cref="InvalidOperationException">A parameter is set while an earlier optional or conditional parameter is not, or a conditional parameter is set although its condition excludes it.</exception>
+    /// <exception cref="InvalidOperationException">A parameter is set while an earlier optional or conditional parameter is not, only some fields of an optional byte of fields are set, or a conditional parameter is set although its condition excludes it.</exception>
     void EncodePayload(IBufferWriter<byte> buffer, byte version);
 }
 

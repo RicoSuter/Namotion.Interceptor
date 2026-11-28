@@ -452,6 +452,8 @@ public sealed partial record DoorLockConfigurationSet : IZWaveCommand<DoorLockCo
         }
         ZWaveEncoding.WriteUInt16(buffer, HoldAndReleaseTime.GetValueOrDefault());
         if (Ta is null && Btb is null) return;
+        if (Ta is null) throw ZWaveEncoding.MissingParameter(nameof(DoorLockConfigurationSet), nameof(Ta));
+        if (Btb is null) throw ZWaveEncoding.MissingParameter(nameof(DoorLockConfigurationSet), nameof(Btb));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(Ta.GetValueOrDefault(), 0x01) | ZWaveEncoding.Flag(Btb.GetValueOrDefault(), 0x02)));
     }
 }
@@ -604,6 +606,8 @@ public sealed partial record DoorLockConfigurationReport : IZWaveCommand<DoorLoc
         }
         ZWaveEncoding.WriteUInt16(buffer, HoldAndReleaseTime.GetValueOrDefault());
         if (Ta is null && Btb is null) return;
+        if (Ta is null) throw ZWaveEncoding.MissingParameter(nameof(DoorLockConfigurationReport), nameof(Ta));
+        if (Btb is null) throw ZWaveEncoding.MissingParameter(nameof(DoorLockConfigurationReport), nameof(Btb));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(Ta.GetValueOrDefault(), 0x01) | ZWaveEncoding.Flag(Btb.GetValueOrDefault(), 0x02)));
     }
 }

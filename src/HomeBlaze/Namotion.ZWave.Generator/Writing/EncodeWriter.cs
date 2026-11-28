@@ -64,7 +64,8 @@ internal static class EncodeWriter
         // A decoded record of a truncated frame lacks the conditional parameter and everything after it; it encodes back to the same bytes.
         writer.Line($"if ({Expressions.Condition(scope, condition, Local(condition.ParameterKey))})");
         writer.Open();
-        WriteStop(writer, scope, index, members);
+        WriteStop(writer, scope, index, GetPresence(scope, parameter, members));
+        WriteMissingFields(writer, scope, parameter);
         WriteValue(writer, scope, parameter);
         writer.Close();
         writer.Line($"else if ({AnySet(members)}) throw ZWaveEncoding.UnexpectedParameter(nameof({scope.TypeName}), {NameLiteral(scope, parameter)});");
@@ -77,7 +78,7 @@ internal static class EncodeWriter
         var own = GetOwnMembers(scope, parameter);
 
         // A parameter without members of its own (reserved, or a size field) is written when a later parameter is; a size field without its sized parameters stores 0.
-        var present = scope.GetMembers(parameter.Key).Any() ? own : own.Concat(GetLaterMembers(scope, index)).Distinct().ToList();
+        var present = scope.GetMembers(parameter.Key).Any() ? GetPresence(scope, parameter, own) : own.Concat(GetLaterMembers(scope, index)).Distinct().ToList();
         if (present.Count == 0)
         {
             writer.Line("return;");
@@ -90,12 +91,40 @@ internal static class EncodeWriter
         }
 
         WriteStop(writer, scope, index, present);
+        WriteMissingFields(writer, scope, parameter);
         if (present.Count == 1)
         {
             knownPresent.Add(present[0].Name);
         }
 
         return true;
+    }
+
+    // The fields of a STRUCT_BYTE decide whether it is present; the parameters it sizes come after it.
+    private static List<MemberPlan> GetPresence(ScopePlan scope, ParameterModel parameter, List<MemberPlan> own)
+        => parameter is StructByteParameter && scope.GetMembers(parameter.Key).ToList() is { Count: > 0 } fields ? fields : own;
+
+    // A STRUCT_BYTE is one byte, so its fields are set together or not at all, as decoding returns them; a field that
+    // the version lacks may be missing.
+    private static void WriteMissingFields(CodeWriter writer, ScopePlan scope, ParameterModel parameter)
+    {
+        if (parameter is not StructByteParameter structByte)
+        {
+            return;
+        }
+
+        var fields = scope.GetMembers(parameter.Key).ToList();
+        if (fields.Count < 2)
+        {
+            return;
+        }
+
+        var lowestVersion = Math.Max(scope.BaseVersion, structByte.MinimumVersion);
+        foreach (var field in fields)
+        {
+            var versionCheck = field.Field!.MinimumVersion > lowestVersion ? $"version >= {field.Field.MinimumVersion} && " : "";
+            writer.Line($"if ({versionCheck}{field.Name} is null) throw ZWaveEncoding.MissingParameter(nameof({scope.TypeName}), nameof({field.Name}));");
+        }
     }
 
     // Stops when the parameter is absent, and fails when a later parameter is set. Every member here is nullable, as a

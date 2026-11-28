@@ -372,6 +372,10 @@ public sealed partial record FirmwareUpdateMdFirmwareMdReport : IZWaveCommand<Fi
         ZWaveEncoding.WriteByte(buffer, HardwareVersion.GetValueOrDefault());
         if (version < 6) return;
         if (Cc is null && Activation is null && NonSecure is null && Resume is null) return;
+        if (Cc is null) throw ZWaveEncoding.MissingParameter(nameof(FirmwareUpdateMdFirmwareMdReport), nameof(Cc));
+        if (version >= 7 && Activation is null) throw ZWaveEncoding.MissingParameter(nameof(FirmwareUpdateMdFirmwareMdReport), nameof(Activation));
+        if (version >= 8 && NonSecure is null) throw ZWaveEncoding.MissingParameter(nameof(FirmwareUpdateMdFirmwareMdReport), nameof(NonSecure));
+        if (version >= 8 && Resume is null) throw ZWaveEncoding.MissingParameter(nameof(FirmwareUpdateMdFirmwareMdReport), nameof(Resume));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(Cc.GetValueOrDefault(), 0x01) | (version < 7 ? (byte)0 : ZWaveEncoding.Flag(Activation.GetValueOrDefault(), 0x02)) | (version < 8 ? (byte)0 : ZWaveEncoding.Flag(NonSecure.GetValueOrDefault(), 0x04)) | (version < 8 ? (byte)0 : ZWaveEncoding.Flag(Resume.GetValueOrDefault(), 0x08))));
     }
 
@@ -578,6 +582,9 @@ public sealed partial record FirmwareUpdateMdRequestGet : IZWaveCommand<Firmware
             if (HardwareVersion is not null) throw ZWaveEncoding.MissingParameter(nameof(FirmwareUpdateMdRequestGet), "Activation");
             return;
         }
+        if (Activation is null) throw ZWaveEncoding.MissingParameter(nameof(FirmwareUpdateMdRequestGet), nameof(Activation));
+        if (version >= 8 && NonSecure is null) throw ZWaveEncoding.MissingParameter(nameof(FirmwareUpdateMdRequestGet), nameof(NonSecure));
+        if (version >= 8 && Resume is null) throw ZWaveEncoding.MissingParameter(nameof(FirmwareUpdateMdRequestGet), nameof(Resume));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(Activation.GetValueOrDefault(), 0x01) | (version < 8 ? (byte)0 : ZWaveEncoding.Flag(NonSecure.GetValueOrDefault(), 0x02)) | (version < 8 ? (byte)0 : ZWaveEncoding.Flag(Resume.GetValueOrDefault(), 0x04))));
         if (version < 5) return;
         if (HardwareVersion is null) return;
@@ -643,6 +650,8 @@ public sealed partial record FirmwareUpdateMdRequestReport : IZWaveCommand<Firmw
         ZWaveEncoding.WriteByte(buffer, (byte)Status);
         if (version < 8) return;
         if (NonSecure is null && Resume is null) return;
+        if (NonSecure is null) throw ZWaveEncoding.MissingParameter(nameof(FirmwareUpdateMdRequestReport), nameof(NonSecure));
+        if (Resume is null) throw ZWaveEncoding.MissingParameter(nameof(FirmwareUpdateMdRequestReport), nameof(Resume));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(NonSecure.GetValueOrDefault(), 0x02) | ZWaveEncoding.Flag(Resume.GetValueOrDefault(), 0x04)));
     }
 }

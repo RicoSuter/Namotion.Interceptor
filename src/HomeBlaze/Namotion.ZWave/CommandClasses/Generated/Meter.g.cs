@@ -155,6 +155,8 @@ public sealed partial record MeterGet : IZWaveCommand<MeterGet>
             if (Scale2 is not null) throw ZWaveEncoding.MissingParameter(nameof(MeterGet), "Scale");
             return;
         }
+        if (Scale is null) throw ZWaveEncoding.MissingParameter(nameof(MeterGet), nameof(Scale));
+        if (version >= 4 && RateType is null) throw ZWaveEncoding.MissingParameter(nameof(MeterGet), nameof(RateType));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(Scale.GetValueOrDefault(), version < 3 ? 0x18 : 0x38, 3, nameof(Scale)) | (version < 4 ? (byte)0 : ZWaveEncoding.Field((int)RateType.GetValueOrDefault(), 0xC0, 6, nameof(RateType)))));
         if (version < 4) return;
         if (Scale2 is null) return;
@@ -552,12 +554,17 @@ public sealed partial record MeterReset : IZWaveCommand<MeterReset>
             if (ScaleBits10 is not null || Precision is not null || MeterValue is not null || Scale2 is not null) throw ZWaveEncoding.MissingParameter(nameof(MeterReset), "MeterType");
             return;
         }
+        if (MeterType is null) throw ZWaveEncoding.MissingParameter(nameof(MeterReset), nameof(MeterType));
+        if (RateType is null) throw ZWaveEncoding.MissingParameter(nameof(MeterReset), nameof(RateType));
+        if (ScaleBit2 is null) throw ZWaveEncoding.MissingParameter(nameof(MeterReset), nameof(ScaleBit2));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field((int)MeterType.GetValueOrDefault(), 0x1F, 0, nameof(MeterType)) | ZWaveEncoding.Field(RateType.GetValueOrDefault(), 0x60, 5, nameof(RateType)) | ZWaveEncoding.Flag(ScaleBit2.GetValueOrDefault(), 0x80)));
-        if (ScaleBits10 is null && Precision is null && MeterValue is null)
+        if (ScaleBits10 is null && Precision is null)
         {
-            if (Scale2 is not null) throw ZWaveEncoding.MissingParameter(nameof(MeterReset), "ScaleBits10");
+            if (MeterValue is not null || Scale2 is not null) throw ZWaveEncoding.MissingParameter(nameof(MeterReset), "ScaleBits10");
             return;
         }
+        if (ScaleBits10 is null) throw ZWaveEncoding.MissingParameter(nameof(MeterReset), nameof(ScaleBits10));
+        if (Precision is null) throw ZWaveEncoding.MissingParameter(nameof(MeterReset), nameof(Precision));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(ZWaveEncoding.SharedLength(nameof(MeterReset), "Size", MeterValue?.Length ?? -1), 0x07, 0, "Size") | ZWaveEncoding.Field(ScaleBits10.GetValueOrDefault(), 0x18, 3, nameof(ScaleBits10)) | ZWaveEncoding.Field(Precision.GetValueOrDefault(), 0xE0, 5, nameof(Precision))));
         if (MeterValue is null)
         {

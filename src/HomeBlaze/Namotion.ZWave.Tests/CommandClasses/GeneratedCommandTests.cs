@@ -350,6 +350,61 @@ public class GeneratedCommandTests
         Assert.Equal("UpDown", exception.ParamName);
     }
 
+    [Fact]
+    public void WhenOnlySomeFieldsOfAnOptionalStructByteAreSet_ThenEncodingFailsNamingTheFirstMissingField()
+    {
+        // Arrange
+        var reset = new MeterReset { MeterType = MeterType.ElectricMeter };
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidOperationException>(() => reset.Encode(6));
+        Assert.Contains("MeterReset.RateType", exception.Message);
+    }
+
+    [Fact]
+    public void WhenOneFlagOfAnOptionalStructByteIsMissing_ThenEncodingFails()
+    {
+        // Arrange
+        var report = new BatteryReport
+        {
+            BatteryLevel = 50,
+            ReplaceRecharge = 0,
+            LowFluid = false,
+            Overheating = false,
+            BackupBattery = null,
+            Rechargeable = true,
+            ChargingStatus = BatteryChargingStatus.Charging
+        };
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidOperationException>(() => report.Encode(2));
+        Assert.Contains("BatteryReport.BackupBattery", exception.Message);
+    }
+
+    [Fact]
+    public void WhenTheFieldsOfAnOptionalStructByteAreMissingButItsSizedParameterIsSet_ThenEncodingFails()
+    {
+        // Arrange
+        var reset = new MeterReset { MeterType = MeterType.ElectricMeter, RateType = 1, ScaleBit2 = false, MeterValue = new byte[] { 0x01 } };
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidOperationException>(() => reset.Encode(6));
+        Assert.Contains("MeterReset.ScaleBits10", exception.Message);
+    }
+
+    [Fact]
+    public void WhenEveryFieldOfAnOptionalStructByteIsSet_ThenItIsWritten()
+    {
+        // Arrange
+        var reset = new MeterReset { MeterType = MeterType.ElectricMeter, RateType = 1, ScaleBit2 = false };
+
+        // Act
+        var bytes = reset.Encode(6);
+
+        // Assert
+        Assert.Equal(new byte[] { 0x32, 0x05, 0x21 }, bytes);
+    }
+
     private static MeterReport CreateMeterReport() => new()
     {
         MeterType = MeterType.ElectricMeter,

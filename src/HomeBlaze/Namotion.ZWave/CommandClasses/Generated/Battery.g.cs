@@ -160,8 +160,16 @@ public sealed partial record BatteryReport : IZWaveCommand<BatteryReport>
             if (Disconnected is not null || LowTemperatureStatus is not null) throw ZWaveEncoding.MissingParameter(nameof(BatteryReport), "ReplaceRecharge");
             return;
         }
+        if (ReplaceRecharge is null) throw ZWaveEncoding.MissingParameter(nameof(BatteryReport), nameof(ReplaceRecharge));
+        if (LowFluid is null) throw ZWaveEncoding.MissingParameter(nameof(BatteryReport), nameof(LowFluid));
+        if (Overheating is null) throw ZWaveEncoding.MissingParameter(nameof(BatteryReport), nameof(Overheating));
+        if (BackupBattery is null) throw ZWaveEncoding.MissingParameter(nameof(BatteryReport), nameof(BackupBattery));
+        if (Rechargeable is null) throw ZWaveEncoding.MissingParameter(nameof(BatteryReport), nameof(Rechargeable));
+        if (ChargingStatus is null) throw ZWaveEncoding.MissingParameter(nameof(BatteryReport), nameof(ChargingStatus));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(ReplaceRecharge.GetValueOrDefault(), 0x03, 0, nameof(ReplaceRecharge)) | ZWaveEncoding.Flag(LowFluid.GetValueOrDefault(), 0x04) | ZWaveEncoding.Flag(Overheating.GetValueOrDefault(), 0x08) | ZWaveEncoding.Flag(BackupBattery.GetValueOrDefault(), 0x10) | ZWaveEncoding.Flag(Rechargeable.GetValueOrDefault(), 0x20) | ZWaveEncoding.Field((int)ChargingStatus.GetValueOrDefault(), 0xC0, 6, nameof(ChargingStatus))));
         if (Disconnected is null && LowTemperatureStatus is null) return;
+        if (Disconnected is null) throw ZWaveEncoding.MissingParameter(nameof(BatteryReport), nameof(Disconnected));
+        if (version >= 3 && LowTemperatureStatus is null) throw ZWaveEncoding.MissingParameter(nameof(BatteryReport), nameof(LowTemperatureStatus));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(Disconnected.GetValueOrDefault(), 0x01) | (version < 3 ? (byte)0 : ZWaveEncoding.Flag(LowTemperatureStatus.GetValueOrDefault(), 0x02))));
     }
 }
