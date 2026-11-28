@@ -1,0 +1,25 @@
+using System.Collections.Frozen;
+using Namotion.ZWave.CommandClasses;
+
+namespace Namotion.ZWave.Network;
+
+/// <summary>The version and interview state of a command class on an endpoint. Version 0 means not queried yet.</summary>
+internal readonly record struct CommandClassState(byte Version, bool IsSupported, bool IsControlled, bool IsInterviewed);
+
+/// <summary>An immutable snapshot of an endpoint.</summary>
+internal sealed record EndpointState(
+    FrozenDictionary<ZWaveCommandClassId, CommandClassState> CommandClasses,
+    FrozenDictionary<ZWaveCommandClassId, byte> Supported,
+    FrozenDictionary<ZWaveCommandClassId, byte> Controlled)
+{
+    public static EndpointState Empty { get; } = Create(FrozenDictionary<ZWaveCommandClassId, CommandClassState>.Empty);
+
+    public static EndpointState Create(IEnumerable<KeyValuePair<ZWaveCommandClassId, CommandClassState>> commandClasses)
+    {
+        var all = commandClasses.ToFrozenDictionary();
+        return new EndpointState(
+            all,
+            all.Where(entry => entry.Value.IsSupported).ToFrozenDictionary(entry => entry.Key, entry => entry.Value.Version),
+            all.Where(entry => entry.Value.IsControlled).ToFrozenDictionary(entry => entry.Key, entry => entry.Value.Version));
+    }
+}

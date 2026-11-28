@@ -56,7 +56,7 @@ public class ZWaveControllerTests
         Assert.Equal(
             ZWaveControllerCapabilities.SisPresent | ZWaveControllerCapabilities.WasRealPrimary | ZWaveControllerCapabilities.Suc,
             controller.Capabilities);
-        Assert.Equal(new byte[] { 1, 2, 5 }, controller.NodeIds);
+        Assert.Equal(new byte[] { 1, 2, 5 }, controller.Nodes.Keys.Order());
     }
 
     [Fact]
@@ -183,7 +183,7 @@ public class ZWaveControllerTests
     public async Task WhenLoggingAnUnsolicitedFrameThrows_ThenTheNextFramesAreStillDispatched()
     {
         // Arrange
-        var logger = new ThrowingLogger(LogLevel.Debug);
+        var logger = new ThrowingLogger(LogLevel.Trace);
         var stick = FakeZWaveStick.CreateWithController();
         var controller = await ZWaveController.ConnectAsync(stick, loggerFactory: new ControllerLoggerFactory(logger)).WaitAsync(TestTimeouts.Default);
 
@@ -192,7 +192,7 @@ public class ZWaveControllerTests
         stick.SendFrame(FrameType.Request, 0x04, 0x00, 0x02, 0x03, 0x20, 0x03, 0x00);
 
         // Assert
-        await AsyncTestHelpers.WaitUntilAsync(() => logger.Entries.Count(entry => entry.Level == LogLevel.Debug) == 2);
+        await AsyncTestHelpers.WaitUntilAsync(() => logger.Entries.Count(entry => entry.Level == LogLevel.Trace) == 2);
         Assert.Null(await Record.ExceptionAsync(() => controller.DisposeAsync().AsTask().WaitAsync(TestTimeouts.Default)));
     }
 

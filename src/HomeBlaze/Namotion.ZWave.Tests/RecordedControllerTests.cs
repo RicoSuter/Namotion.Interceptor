@@ -5,7 +5,8 @@ using Namotion.ZWave.Tests.Testing;
 namespace Namotion.ZWave.Tests;
 
 /// <summary>
-/// Replays the startup responses recorded from real controllers. The home ID is replaced, every other byte is as recorded.
+/// Replays the startup responses recorded from real controllers. The home ID is replaced, every other byte is as recorded,
+/// except the GetNodeProtocolInfo response, which the recording lacks: it is synthetic and the same for every node.
 /// </summary>
 public class RecordedControllerTests
 {
@@ -21,6 +22,7 @@ public class RecordedControllerTests
         stick.SetResponse(FunctionId.GetSerialApiInitData, Convert.FromHexString(
             "05081D" + "C1EF5E" + new string('0', 26 * 2) + "0500"));
         stick.SetResponse(FunctionId.GetControllerCapabilities, Convert.FromHexString("1C"));
+        stick.SetResponse(FunctionId.GetNodeProtocolInfo, 0xD3, 0x9C, 0x01, 0x04, 0x10, 0x01);
 
         // Act
         await using var controller = await ZWaveController.ConnectAsync(stick).WaitAsync(TestTimeouts.Default);
@@ -37,6 +39,6 @@ public class RecordedControllerTests
         Assert.Equal(
             ZWaveControllerCapabilities.SisPresent | ZWaveControllerCapabilities.WasRealPrimary | ZWaveControllerCapabilities.Suc,
             controller.Capabilities);
-        Assert.Equal(new byte[] { 1, 7, 8, 9, 10, 11, 12, 14, 15, 16, 18, 19, 20, 21, 23 }, controller.NodeIds);
+        Assert.Equal(new byte[] { 1, 7, 8, 9, 10, 11, 12, 14, 15, 16, 18, 19, 20, 21, 23 }, controller.Nodes.Keys.Order());
     }
 }

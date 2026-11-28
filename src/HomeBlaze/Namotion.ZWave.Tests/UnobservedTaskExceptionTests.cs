@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using Namotion.Interceptor.Testing;
 using Namotion.ZWave.SerialApi;
 using Namotion.ZWave.Tests.Testing;
+using Namotion.ZWave.Tests.Testing.Simulation;
 
 namespace Namotion.ZWave.Tests;
 
@@ -50,6 +51,16 @@ public class UnobservedTaskExceptionTests
     {
         // Act
         var unobserved = await CollectUnobservedExceptionsAsync(CancelAndDisposeWhileWaitingForTheCallbackAsync);
+
+        // Assert
+        Assert.Empty(unobserved);
+    }
+
+    [Fact]
+    public async Task WhenTheConnectionOfAControllerWithNodesFailsAndItIsDisposed_ThenNoTaskExceptionIsUnobserved()
+    {
+        // Act
+        var unobserved = await CollectUnobservedExceptionsAsync(FailAndDisposeControllerWithNodesAsync);
 
         // Assert
         Assert.Empty(unobserved);
@@ -145,6 +156,20 @@ public class UnobservedTaskExceptionTests
         await driver.DisposeAsync().AsTask().WaitAsync(TestTimeouts.Default);
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => send.WaitAsync(TestTimeouts.Default));
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static async Task FailAndDisposeControllerWithNodesAsync()
+    {
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20), SimulatedNodes.SleepingSensor(21));
+        var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        await controller.Network.InvokeAsync(() => { }).WaitAsync(TestTimeouts.Default);
+
+        simulator.Stick.Disconnect();
+        await Assert.ThrowsAsync<ZWaveConnectionException>(() => controller.Completion.WaitAsync(TestTimeouts.Default));
+        await controller.DisposeAsync().AsTask().WaitAsync(TestTimeouts.Default);
+
+        await Assert.ThrowsAsync<ZWaveConnectionException>(() => controller.Network.InvokeAsync(() => { }).WaitAsync(TestTimeouts.Default));
     }
 
     private static void CollectGarbage()

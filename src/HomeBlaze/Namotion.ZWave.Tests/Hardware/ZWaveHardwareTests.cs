@@ -19,9 +19,12 @@ public class ZWaveHardwareTests(ITestOutputHelper output)
         output.WriteLine($"Library: {controller.LibraryVersion} ({controller.LibraryType})");
         output.WriteLine($"Serial API: {controller.SerialApiVersion}, manufacturer 0x{controller.ManufacturerId:X4}, product type 0x{controller.ProductType:X4}, product 0x{controller.ProductId:X4}");
         output.WriteLine($"Home ID: 0x{controller.HomeId:X8}, own node ID: {controller.OwnNodeId}, capabilities: {controller.Capabilities}");
-        output.WriteLine($"Nodes: {string.Join(", ", controller.NodeIds)}");
+        foreach (var node in controller.Nodes.Values.OrderBy(node => node.Id))
+        {
+            output.WriteLine($"Node {node.Id}: generic class 0x{node.ProtocolInfo.GenericDeviceClass:X2}, listening {node.ProtocolInfo.IsListening}, status {node.Status}");
+        }
 
         Assert.NotEqual(0u, controller.HomeId);
-        Assert.Contains(controller.OwnNodeId, controller.NodeIds);
+        Assert.Contains(controller.OwnNodeId, controller.Nodes.Keys);
     }
 }

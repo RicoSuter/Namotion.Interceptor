@@ -12486,7 +12486,7 @@ namespace Namotion.ZWave
         public Namotion.ZWave.ZWaveLibraryType LibraryType { get; }
         public string LibraryVersion { get; }
         public ushort ManufacturerId { get; }
-        public System.Collections.Immutable.ImmutableArray<byte> NodeIds { get; }
+        public System.Collections.Generic.IReadOnlyDictionary<byte, Namotion.ZWave.ZWaveNode> Nodes { get; }
         public byte OwnNodeId { get; }
         public ushort ProductId { get; }
         public ushort ProductType { get; }
@@ -12524,6 +12524,14 @@ namespace Namotion.ZWave
         public int SendDataAttempts { get; init; }
         public System.TimeProvider TimeProvider { get; init; }
     }
+    public sealed class ZWaveEndpoint
+    {
+        public System.Collections.Generic.IReadOnlyDictionary<Namotion.ZWave.CommandClasses.ZWaveCommandClassId, byte> ControlledCommandClasses { get; }
+        public byte Index { get; }
+        public Namotion.ZWave.ZWaveNode Node { get; }
+        public System.Collections.Generic.IReadOnlyDictionary<Namotion.ZWave.CommandClasses.ZWaveCommandClassId, byte> SupportedCommandClasses { get; }
+        public bool Supports(Namotion.ZWave.CommandClasses.ZWaveCommandClassId commandClass) { }
+    }
     public class ZWaveException : System.Exception
     {
         public ZWaveException() { }
@@ -12544,6 +12552,21 @@ namespace Namotion.ZWave
         NotApplicable = 9,
         AvRemote = 10,
         AvDevice = 11,
+    }
+    public sealed class ZWaveNode
+    {
+        public System.Collections.Immutable.ImmutableArray<Namotion.ZWave.ZWaveEndpoint> Endpoints { get; }
+        public byte Id { get; }
+        public Namotion.ZWave.ZWaveProtocolInfo ProtocolInfo { get; }
+        public Namotion.ZWave.ZWaveNodeStatus Status { get; }
+    }
+    public enum ZWaveNodeStatus
+    {
+        Unknown = 0,
+        Alive = 1,
+        Dead = 2,
+        Asleep = 3,
+        Awake = 4,
     }
     public sealed class ZWaveProtocolInfo : System.IEquatable<Namotion.ZWave.ZWaveProtocolInfo>
     {
