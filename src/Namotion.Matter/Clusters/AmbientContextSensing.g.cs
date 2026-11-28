@@ -189,12 +189,12 @@ public static class AmbientContextSensing
             if (StartTimestamp is { } field0)
             {
                 writer.WriteFieldName(0, "startTimestamp");
-                writer.WriteEpochSeconds(field0);
+                writer.WriteInt64(MatterTime.ToEpochSeconds(field0));
             }
             if (EndTimestamp is { } field1)
             {
                 writer.WriteFieldName(1, "endTimestamp");
-                writer.WriteEpochSeconds(field1);
+                writer.WriteInt64(MatterTime.ToEpochSeconds(field1));
             }
             if (AmbientContextType is { } field2)
             {

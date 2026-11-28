@@ -741,9 +741,9 @@ public static class Thermostat
             writer.WriteFieldName(1, "presetHandle");
             writer.WriteBytes(PresetHandle);
             writer.WriteFieldName(2, "effectiveTime");
-            writer.WriteEpochSeconds(EffectiveTime);
+            writer.WriteInt64(MatterTime.ToEpochSeconds(EffectiveTime));
             writer.WriteFieldName(3, "expirationTime");
-            writer.WriteEpochSeconds(ExpirationTime);
+            writer.WriteInt64(MatterTime.ToEpochSeconds(ExpirationTime));
             writer.WriteEndStruct();
         }
     }
@@ -873,7 +873,7 @@ public static class Thermostat
             writer.WriteFieldName(1, "effectiveTime");
             if (EffectiveTime is { } field1)
             {
-                writer.WriteEpochSeconds(field1);
+                writer.WriteInt64(MatterTime.ToEpochSeconds(field1));
             }
             else
             {

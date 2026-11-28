@@ -147,6 +147,19 @@ public class GeneratedTypeTests
     }
 
     [Fact]
+    public void WhenStructHasEpochSeconds_ThenSecondsSinceTheMatterEpochAreWritten()
+    {
+        // Arrange
+        var measurement = new ElectricalEnergyMeasurement.EnergyMeasurementStruct { Energy = 1500, StartTimestamp = new DateTimeOffset(2026, 11, 28, 12, 0, 0, TimeSpan.Zero) };
+
+        // Act
+        var json = Write(measurement);
+
+        // Assert
+        Assert.Equal("""{"energy":1500,"startTimestamp":849182400}""", json);
+    }
+
+    [Fact]
     public void WhenFabricScopedStructIsWrittenWithoutFabricIndex_ThenFieldIsLeftOut()
     {
         // Arrange

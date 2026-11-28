@@ -143,7 +143,7 @@ public static class DeviceEnergyManagement
         {
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "startTime");
-            writer.WriteEpochSeconds(StartTime);
+            writer.WriteInt64(MatterTime.ToEpochSeconds(StartTime));
             writer.WriteFieldName(1, "duration");
             writer.WriteUInt64(Duration);
             if (NominalPower is { } field2)
@@ -288,18 +288,18 @@ public static class DeviceEnergyManagement
                 writer.WriteNull();
             }
             writer.WriteFieldName(2, "startTime");
-            writer.WriteEpochSeconds(StartTime);
+            writer.WriteInt64(MatterTime.ToEpochSeconds(StartTime));
             writer.WriteFieldName(3, "endTime");
-            writer.WriteEpochSeconds(EndTime);
+            writer.WriteInt64(MatterTime.ToEpochSeconds(EndTime));
             if (EarliestStartTime is { } field4)
             {
                 writer.WriteFieldName(4, "earliestStartTime");
-                writer.WriteEpochSeconds(field4);
+                writer.WriteInt64(MatterTime.ToEpochSeconds(field4));
             }
             if (LatestEndTime is { } field5)
             {
                 writer.WriteFieldName(5, "latestEndTime");
-                writer.WriteEpochSeconds(field5);
+                writer.WriteInt64(MatterTime.ToEpochSeconds(field5));
             }
             writer.WriteFieldName(6, "isPausable");
             writer.WriteBoolean(IsPausable);
@@ -606,7 +606,7 @@ public static class DeviceEnergyManagement
         {
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "requestedStartTime");
-            writer.WriteEpochSeconds(RequestedStartTime);
+            writer.WriteInt64(MatterTime.ToEpochSeconds(RequestedStartTime));
             writer.WriteFieldName(1, "cause");
             writer.WriteUInt64((ulong)Cause);
             writer.WriteEndStruct();

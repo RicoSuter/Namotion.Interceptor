@@ -54,8 +54,6 @@ namespace Namotion.Matter
         void WriteDouble(double value);
         void WriteEndList();
         void WriteEndStruct();
-        void WriteEpochMicroseconds(System.DateTimeOffset value);
-        void WriteEpochSeconds(System.DateTimeOffset value);
         void WriteFieldName(uint tag, string name);
         void WriteInt64(long value);
         void WriteNull();

@@ -97,8 +97,8 @@ public static class MatterTypes
         [PrimitiveType.Double] = ("double", "{0}.GetDouble()", "writer.WriteDouble({0});"),
         [PrimitiveType.String] = ("string", "{0}.GetString()", "writer.WriteString({0});"),
         [PrimitiveType.Bytes] = ("byte[]", "{0}.GetBytes()", "writer.WriteBytes({0});"),
-        [PrimitiveType.EpochSeconds] = ("DateTimeOffset", "{0}.GetEpochSeconds()", "writer.WriteEpochSeconds({0});"),
-        [PrimitiveType.EpochMicroseconds] = ("DateTimeOffset", "{0}.GetEpochMicroseconds()", "writer.WriteEpochMicroseconds({0});"),
+        [PrimitiveType.EpochSeconds] = ("DateTimeOffset", "{0}.GetEpochSeconds()", "writer.WriteInt64(MatterTime.ToEpochSeconds({0}));"),
+        [PrimitiveType.EpochMicroseconds] = ("DateTimeOffset", "{0}.GetEpochMicroseconds()", "writer.WriteInt64(MatterTime.ToEpochMicroseconds({0}));"),
         [PrimitiveType.PosixMilliseconds] = ("DateTimeOffset", "{0}.GetPosixMilliseconds()", "writer.WriteInt64({0}.ToUnixTimeMilliseconds());")
     };
 

@@ -157,7 +157,7 @@ public static class ClusterCodeWriter
         foreach (var attribute in cluster.Attributes)
         {
             var details = Describe(attribute.Type, cluster.Name) + (attribute.IsNullable ? ", nullable" : "") + (attribute.IsWritable ? ", writable" : "");
-            writer.Summary(Describe(attribute.SpecificationName, attribute.Name, details + GetConformanceSuffix(attribute.Conformance), attribute.Type.Kind != TypeKind.Primitive));
+            writer.Summary(SummaryText(attribute.SpecificationName, attribute.Name, details + GetConformanceSuffix(attribute.Conformance), keepCase: attribute.Type.Kind == TypeKind.Primitive));
             writer.Line($"public const uint {attribute.Name} = {Hex(attribute.Id)};");
         }
 
@@ -184,7 +184,7 @@ public static class ClusterCodeWriter
             }
 
             details += command.IsTimed ? ", requires a timed invoke" : "";
-            writer.Summary(Describe(command.SpecificationName, command.Name, details + GetConformanceSuffix(command.Conformance), capitalize: true));
+            writer.Summary(SummaryText(command.SpecificationName, command.Name, details + GetConformanceSuffix(command.Conformance)));
             writer.Line($"public const uint {command.Name} = {Hex(command.Id)};");
         }
 
@@ -215,7 +215,7 @@ public static class ClusterCodeWriter
         foreach (var @event in cluster.Events)
         {
             var details = @event.Payload is null ? "no fields" : $"payload {MatterTypes.GetTypeName(@event.Payload, cluster.Name)}";
-            writer.Summary(Describe(@event.SpecificationName, @event.Name, $"{@event.Priority} priority, {details}{GetConformanceSuffix(@event.Conformance)}", capitalize: true));
+            writer.Summary(SummaryText(@event.SpecificationName, @event.Name, $"{@event.Priority} priority, {details}{GetConformanceSuffix(@event.Conformance)}"));
             writer.Line($"public const uint {@event.Name} = {Hex(@event.Id)};");
         }
 
@@ -385,16 +385,16 @@ public static class ClusterCodeWriter
         }
     }
 
-    // The specification name leads the summary only when it differs from the C# name. A primitive type name such as
-    // uint8 keeps its spelling.
-    private static string Describe(string specificationName, string name, string details, bool capitalize)
+    // The specification name leads the summary only when it differs from the C# name. Details that start with a
+    // primitive type name such as uint8 keep its spelling.
+    private static string SummaryText(string specificationName, string name, string details, bool keepCase = false)
     {
         if (specificationName != name)
         {
             return $"{specificationName}: {details}.";
         }
 
-        return capitalize ? $"{char.ToUpperInvariant(details[0])}{details[1..]}." : $"{details}.";
+        return keepCase ? $"{details}." : $"{char.ToUpperInvariant(details[0])}{details[1..]}.";
     }
 
     private static string Describe(TypeReference type, string currentClass) => type.Kind switch

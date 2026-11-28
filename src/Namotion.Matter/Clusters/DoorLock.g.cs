@@ -697,9 +697,9 @@ public static class DoorLock
             writer.WriteFieldName(1, "userIndex");
             writer.WriteUInt64(UserIndex);
             writer.WriteFieldName(2, "localStartTime");
-            writer.WriteEpochSeconds(LocalStartTime);
+            writer.WriteInt64(MatterTime.ToEpochSeconds(LocalStartTime));
             writer.WriteFieldName(3, "localEndTime");
-            writer.WriteEpochSeconds(LocalEndTime);
+            writer.WriteInt64(MatterTime.ToEpochSeconds(LocalEndTime));
             writer.WriteEndStruct();
         }
     }
@@ -781,9 +781,9 @@ public static class DoorLock
             writer.WriteFieldName(0, "holidayIndex");
             writer.WriteUInt64(HolidayIndex);
             writer.WriteFieldName(1, "localStartTime");
-            writer.WriteEpochSeconds(LocalStartTime);
+            writer.WriteInt64(MatterTime.ToEpochSeconds(LocalStartTime));
             writer.WriteFieldName(2, "localEndTime");
-            writer.WriteEpochSeconds(LocalEndTime);
+            writer.WriteInt64(MatterTime.ToEpochSeconds(LocalEndTime));
             writer.WriteFieldName(3, "operatingMode");
             writer.WriteUInt64((ulong)OperatingMode);
             writer.WriteEndStruct();

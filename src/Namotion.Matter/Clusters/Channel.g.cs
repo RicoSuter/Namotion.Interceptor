@@ -384,9 +384,9 @@ public static class Channel
             writer.WriteFieldName(1, "channel");
             Channel.Write(writer);
             writer.WriteFieldName(2, "startTime");
-            writer.WriteEpochSeconds(StartTime);
+            writer.WriteInt64(MatterTime.ToEpochSeconds(StartTime));
             writer.WriteFieldName(3, "endTime");
-            writer.WriteEpochSeconds(EndTime);
+            writer.WriteInt64(MatterTime.ToEpochSeconds(EndTime));
             writer.WriteFieldName(4, "title");
             writer.WriteString(Title);
             if (Subtitle is { } field5)
@@ -596,9 +596,9 @@ public static class Channel
         {
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "startTime");
-            writer.WriteEpochSeconds(StartTime);
+            writer.WriteInt64(MatterTime.ToEpochSeconds(StartTime));
             writer.WriteFieldName(1, "endTime");
-            writer.WriteEpochSeconds(EndTime);
+            writer.WriteInt64(MatterTime.ToEpochSeconds(EndTime));
             if (ChannelList is { } field2)
             {
                 writer.WriteFieldName(2, "channelList");

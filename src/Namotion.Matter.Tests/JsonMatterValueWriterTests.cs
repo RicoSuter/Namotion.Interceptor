@@ -56,24 +56,4 @@ public class JsonMatterValueWriterTests
         // Assert
         Assert.Equal("{}", json);
     }
-
-    [Fact]
-    public void WhenWritingEpochTimes_ThenTheyCountFromTheMatterEpoch()
-    {
-        // Arrange
-        var payload = MatterPayload.Create(writer =>
-        {
-            writer.WriteStartList();
-            writer.WriteEpochSeconds(new DateTimeOffset(2000, 1, 1, 0, 0, 0, TimeSpan.Zero));
-            writer.WriteEpochSeconds(new DateTimeOffset(2026, 11, 28, 12, 0, 0, TimeSpan.Zero));
-            writer.WriteEpochMicroseconds(new DateTimeOffset(2026, 11, 28, 12, 0, 0, TimeSpan.Zero).AddTicks(10));
-            writer.WriteEndList();
-        });
-
-        // Act
-        var json = Write(payload);
-
-        // Assert
-        Assert.Equal("[0,849182400,849182400000001]", json);
-    }
 }

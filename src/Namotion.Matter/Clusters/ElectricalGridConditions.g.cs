@@ -69,11 +69,11 @@ public static class ElectricalGridConditions
         {
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "periodStart");
-            writer.WriteEpochSeconds(PeriodStart);
+            writer.WriteInt64(MatterTime.ToEpochSeconds(PeriodStart));
             writer.WriteFieldName(1, "periodEnd");
             if (PeriodEnd is { } field1)
             {
-                writer.WriteEpochSeconds(field1);
+                writer.WriteInt64(MatterTime.ToEpochSeconds(field1));
             }
             else
             {

@@ -173,7 +173,7 @@ public static class CommodityTariff
             writer.WriteFieldName(0, "startDate");
             if (StartDate is { } field0)
             {
-                writer.WriteEpochSeconds(field0);
+                writer.WriteInt64(MatterTime.ToEpochSeconds(field0));
             }
             else
             {
@@ -313,7 +313,7 @@ public static class CommodityTariff
         {
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "date");
-            writer.WriteEpochSeconds(Date);
+            writer.WriteInt64(MatterTime.ToEpochSeconds(Date));
             writer.WriteFieldName(1, "dayType");
             writer.WriteUInt64((ulong)DayType);
             writer.WriteFieldName(2, "dayEntryIds");

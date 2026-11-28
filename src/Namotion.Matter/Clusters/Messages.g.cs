@@ -158,7 +158,7 @@ public static class Messages
             writer.WriteFieldName(3, "startTime");
             if (StartTime is { } field3)
             {
-                writer.WriteEpochSeconds(field3);
+                writer.WriteInt64(MatterTime.ToEpochSeconds(field3));
             }
             else
             {
@@ -218,7 +218,7 @@ public static class Messages
             writer.WriteFieldName(3, "startTime");
             if (StartTime is { } field3)
             {
-                writer.WriteEpochSeconds(field3);
+                writer.WriteInt64(MatterTime.ToEpochSeconds(field3));
             }
             else
             {

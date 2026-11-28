@@ -163,22 +163,22 @@ public static class ElectricalPowerMeasurement
             if (StartTimestamp is { } field3)
             {
                 writer.WriteFieldName(3, "startTimestamp");
-                writer.WriteEpochSeconds(field3);
+                writer.WriteInt64(MatterTime.ToEpochSeconds(field3));
             }
             if (EndTimestamp is { } field4)
             {
                 writer.WriteFieldName(4, "endTimestamp");
-                writer.WriteEpochSeconds(field4);
+                writer.WriteInt64(MatterTime.ToEpochSeconds(field4));
             }
             if (MinTimestamp is { } field5)
             {
                 writer.WriteFieldName(5, "minTimestamp");
-                writer.WriteEpochSeconds(field5);
+                writer.WriteInt64(MatterTime.ToEpochSeconds(field5));
             }
             if (MaxTimestamp is { } field6)
             {
                 writer.WriteFieldName(6, "maxTimestamp");
-                writer.WriteEpochSeconds(field6);
+                writer.WriteInt64(MatterTime.ToEpochSeconds(field6));
             }
             if (StartSystime is { } field7)
             {

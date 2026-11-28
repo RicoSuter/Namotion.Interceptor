@@ -279,7 +279,7 @@ public static class EnergyEvse
             writer.WriteFieldName(0, "chargingEnabledUntil");
             if (ChargingEnabledUntil is { } field0)
             {
-                writer.WriteEpochSeconds(field0);
+                writer.WriteInt64(MatterTime.ToEpochSeconds(field0));
             }
             else
             {
@@ -306,7 +306,7 @@ public static class EnergyEvse
             writer.WriteFieldName(0, "dischargingEnabledUntil");
             if (DischargingEnabledUntil is { } field0)
             {
-                writer.WriteEpochSeconds(field0);
+                writer.WriteInt64(MatterTime.ToEpochSeconds(field0));
             }
             else
             {

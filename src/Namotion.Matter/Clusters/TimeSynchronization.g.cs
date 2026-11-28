@@ -124,11 +124,11 @@ public static class TimeSynchronization
             writer.WriteFieldName(0, "offset");
             writer.WriteInt64(Offset);
             writer.WriteFieldName(1, "validStarting");
-            writer.WriteEpochMicroseconds(ValidStarting);
+            writer.WriteInt64(MatterTime.ToEpochMicroseconds(ValidStarting));
             writer.WriteFieldName(2, "validUntil");
             if (ValidUntil is { } field2)
             {
-                writer.WriteEpochMicroseconds(field2);
+                writer.WriteInt64(MatterTime.ToEpochMicroseconds(field2));
             }
             else
             {
@@ -226,7 +226,7 @@ public static class TimeSynchronization
             writer.WriteFieldName(0, "offset");
             writer.WriteInt64(Offset);
             writer.WriteFieldName(1, "validAt");
-            writer.WriteEpochMicroseconds(ValidAt);
+            writer.WriteInt64(MatterTime.ToEpochMicroseconds(ValidAt));
             if (Name is { } field2)
             {
                 writer.WriteFieldName(2, "name");
@@ -278,7 +278,7 @@ public static class TimeSynchronization
         {
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "utcTime");
-            writer.WriteEpochMicroseconds(UtcTime);
+            writer.WriteInt64(MatterTime.ToEpochMicroseconds(UtcTime));
             writer.WriteFieldName(1, "granularity");
             writer.WriteUInt64((ulong)Granularity);
             if (TimeSource is { } field2)

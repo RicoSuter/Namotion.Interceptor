@@ -87,12 +87,12 @@ public static class ElectricalEnergyMeasurement
             if (ImportedResetTimestamp is { } field0)
             {
                 writer.WriteFieldName(0, "importedResetTimestamp");
-                writer.WriteEpochSeconds(field0);
+                writer.WriteInt64(MatterTime.ToEpochSeconds(field0));
             }
             if (ExportedResetTimestamp is { } field1)
             {
                 writer.WriteFieldName(1, "exportedResetTimestamp");
-                writer.WriteEpochSeconds(field1);
+                writer.WriteInt64(MatterTime.ToEpochSeconds(field1));
             }
             if (ImportedResetSystime is { } field2)
             {
@@ -144,12 +144,12 @@ public static class ElectricalEnergyMeasurement
             if (StartTimestamp is { } field1)
             {
                 writer.WriteFieldName(1, "startTimestamp");
-                writer.WriteEpochSeconds(field1);
+                writer.WriteInt64(MatterTime.ToEpochSeconds(field1));
             }
             if (EndTimestamp is { } field2)
             {
                 writer.WriteFieldName(2, "endTimestamp");
-                writer.WriteEpochSeconds(field2);
+                writer.WriteInt64(MatterTime.ToEpochSeconds(field2));
             }
             if (StartSystime is { } field3)
             {

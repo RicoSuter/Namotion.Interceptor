@@ -18,7 +18,7 @@ internal static class MatterTime
     private const long MinUnixMilliseconds = MinUnixSeconds * 1_000;
     private const long MaxUnixMilliseconds = MaxUnixSeconds * 1_000 + 999;
 
-    private static readonly DateTimeOffset MatterEpoch = new(2000, 1, 1, 0, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset MatterEpoch = DateTimeOffset.FromUnixTimeSeconds(MatterEpochUnixSeconds);
 
     /// <exception cref="FormatException">The time is outside <see cref="DateTimeOffset"/>.</exception>
     public static DateTimeOffset FromEpochSeconds(long seconds)

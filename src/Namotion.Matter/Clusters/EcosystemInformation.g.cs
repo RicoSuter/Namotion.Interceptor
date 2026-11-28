@@ -89,7 +89,7 @@ public static class EcosystemInformation
             if (DeviceNameLastEdit is { } field1)
             {
                 writer.WriteFieldName(1, "deviceNameLastEdit");
-                writer.WriteEpochMicroseconds(field1);
+                writer.WriteInt64(MatterTime.ToEpochMicroseconds(field1));
             }
             if (BridgedEndpoint is { } field2)
             {
@@ -111,7 +111,7 @@ public static class EcosystemInformation
             }
             writer.WriteEndList();
             writer.WriteFieldName(6, "uniqueLocationIdsLastEdit");
-            writer.WriteEpochMicroseconds(UniqueLocationIdsLastEdit);
+            writer.WriteInt64(MatterTime.ToEpochMicroseconds(UniqueLocationIdsLastEdit));
             if (FabricIndex is { } field254)
             {
                 writer.WriteFieldName(254, "fabricIndex");
@@ -148,7 +148,7 @@ public static class EcosystemInformation
             writer.WriteFieldName(1, "locationDescriptor");
             LocationDescriptor.Write(writer);
             writer.WriteFieldName(2, "locationDescriptorLastEdit");
-            writer.WriteEpochMicroseconds(LocationDescriptorLastEdit);
+            writer.WriteInt64(MatterTime.ToEpochMicroseconds(LocationDescriptorLastEdit));
             if (FabricIndex is { } field254)
             {
                 writer.WriteFieldName(254, "fabricIndex");

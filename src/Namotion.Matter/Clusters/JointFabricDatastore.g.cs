@@ -580,7 +580,7 @@ public static class JointFabricDatastore
             writer.WriteFieldName(3, "epochStartTime0");
             if (EpochStartTime0 is { } field3)
             {
-                writer.WriteEpochMicroseconds(field3);
+                writer.WriteInt64(MatterTime.ToEpochMicroseconds(field3));
             }
             else
             {
@@ -598,7 +598,7 @@ public static class JointFabricDatastore
             writer.WriteFieldName(5, "epochStartTime1");
             if (EpochStartTime1 is { } field5)
             {
-                writer.WriteEpochMicroseconds(field5);
+                writer.WriteInt64(MatterTime.ToEpochMicroseconds(field5));
             }
             else
             {
@@ -616,7 +616,7 @@ public static class JointFabricDatastore
             writer.WriteFieldName(7, "epochStartTime2");
             if (EpochStartTime2 is { } field7)
             {
-                writer.WriteEpochMicroseconds(field7);
+                writer.WriteInt64(MatterTime.ToEpochMicroseconds(field7));
             }
             else
             {
@@ -719,7 +719,7 @@ public static class JointFabricDatastore
             writer.WriteFieldName(0, "state");
             writer.WriteUInt64((ulong)State);
             writer.WriteFieldName(1, "updateTimestamp");
-            writer.WriteEpochSeconds(UpdateTimestamp);
+            writer.WriteInt64(MatterTime.ToEpochSeconds(UpdateTimestamp));
             writer.WriteFieldName(2, "failureCode");
             writer.WriteUInt64(FailureCode);
             writer.WriteEndStruct();

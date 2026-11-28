@@ -158,7 +158,7 @@ public static class MediaPlayback
         {
             writer.WriteStartStruct();
             writer.WriteFieldName(0, "updatedAt");
-            writer.WriteEpochMicroseconds(UpdatedAt);
+            writer.WriteInt64(MatterTime.ToEpochMicroseconds(UpdatedAt));
             writer.WriteFieldName(1, "position");
             if (Position is { } field1)
             {
