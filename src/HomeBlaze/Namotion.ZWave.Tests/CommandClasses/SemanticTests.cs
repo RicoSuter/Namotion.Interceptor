@@ -58,6 +58,16 @@ public class SemanticTests
         Assert.Equal(21.5m, report.SetpointValue);
     }
 
+    [Fact]
+    public void WhenAThermostatSetpointNeedsALowerPrecision_ThenTheOriginalValueIsRoundedOnce()
+    {
+        // Act
+        var set = ThermostatSetpointSet.Create(ThermostatSetpointSetpointType.Heating1, 1059.6736344614578m, scale: 1);
+
+        // Assert
+        Assert.Equal(new byte[] { 0x43, 0x01, 0x01, 0xCC, 0x3F, 0x29, 0x56, 0x22 }, set.Encode(1));
+    }
+
     [Theory]
     [InlineData(0x55, (byte)85, false)]
     [InlineData(0xFF, null, true)]

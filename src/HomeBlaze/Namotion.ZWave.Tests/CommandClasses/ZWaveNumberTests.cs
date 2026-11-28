@@ -42,6 +42,8 @@ public class ZWaveNumberTests
     [InlineData("300000000.5", new byte[] { 0x11, 0xE1, 0xA3, 0x01 }, 0)]
     [InlineData("-2147483648", new byte[] { 0x80, 0x00, 0x00, 0x00 }, 0)]
     [InlineData("2147483647.4", new byte[] { 0x7F, 0xFF, 0xFF, 0xFF }, 0)]
+    [InlineData("1059.6736344614578", new byte[] { 0x3F, 0x29, 0x56, 0x22 }, 6)]
+    [InlineData("-1059.6736344614578", new byte[] { 0xC0, 0xD6, 0xA9, 0xDE }, 6)]
     [InlineData("1.00000001", new byte[] { 0x01 }, 0)]
     [InlineData("0.00000001", new byte[] { 0x00 }, 0)]
     public void WhenEncoding_ThenTheSmallestPrecisionAndSizeAreUsed(string value, byte[] expected, byte expectedPrecision)

@@ -53,7 +53,8 @@ public static class ZWaveNumber
 
         for (; digits > 0; digits--)
         {
-            var scaled = decimal.Round(rounded * PowersOfTen[digits], MidpointRounding.AwayFromZero);
+            // Scales the original value, as rounding the already rounded one again can carry a midpoint up.
+            var scaled = decimal.Round(value * PowersOfTen[digits], MidpointRounding.AwayFromZero);
             if (scaled >= int.MinValue && scaled <= int.MaxValue)
             {
                 precision = (byte)digits;
