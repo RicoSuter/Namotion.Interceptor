@@ -124,6 +124,48 @@ public class ZWaveDeviceConditionTests
         Assert.Throws<FormatException>(() => ZWaveDeviceCondition.Parse(condition));
     }
 
+    [Fact]
+    public void WhenParenthesesNestDeeperThanTheLimit_ThenParsingFails()
+    {
+        // Arrange
+        var allowed = new string('(', 32) + "firmwareVersion >= 1.0" + new string(')', 32);
+        var tooDeep = new string('(', 33) + "firmwareVersion >= 1.0" + new string(')', 33);
+        var context = new ZWaveDeviceConditionContext(0x0086, 0x0001, 0x005A, new ZWaveVersion(1, 0), SdkVersion: null);
+
+        // Act
+        var result = ZWaveDeviceCondition.Parse(allowed).Evaluate(context);
+        var exception = Record.Exception(() => ZWaveDeviceCondition.Parse(tooDeep));
+
+        // Assert
+        Assert.True(result);
+        Assert.IsType<FormatException>(exception);
+    }
+
+    [Fact]
+    public void WhenAConditionIsLongerThanTheLimit_ThenParsingFails()
+    {
+        // Arrange
+        var condition = "firmwareVersion >= 1.0" + new string(' ', 1000);
+
+        // Act & Assert
+        Assert.Throws<FormatException>(() => ZWaveDeviceCondition.Parse(condition));
+    }
+
+    [Fact]
+    public void WhenAConditionChainsManyOperands_ThenEveryOperandIsEvaluated()
+    {
+        // Arrange
+        var condition = string.Join(" || ", Enumerable.Range(1, 16).Select(minor => $"firmwareVersion === 1.{minor} && productId === 0x005a"));
+        var context = new ZWaveDeviceConditionContext(0x0086, 0x0001, 0x005A, new ZWaveVersion(1, 16), SdkVersion: null);
+
+        // Act
+        var result = ZWaveDeviceCondition.Parse(condition).Evaluate(context);
+
+        // Assert
+        Assert.True(condition.Length <= 1000);
+        Assert.True(result);
+    }
+
     [ZWaveJsConfigFact]
     public void WhenParsingEveryConditionOfTheDeviceDatabase_ThenAllParse()
     {

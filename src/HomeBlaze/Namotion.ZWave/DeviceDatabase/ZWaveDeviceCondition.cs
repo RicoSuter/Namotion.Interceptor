@@ -11,15 +11,24 @@ internal readonly record struct ZWaveDeviceConditionContext(
 /// <summary>
 /// A parsed condition of the zwave-js device database: comparisons of firmwareVersion, sdkVersion (versions) and
 /// manufacturerId, productType, productId (numbers) with ===, !==, &lt;, &lt;=, &gt;, &gt;=, combined with &amp;&amp;
-/// (binding tighter) and ||, and parentheses.
+/// (binding tighter) and ||, and parentheses, at most <see cref="MaximumLength"/> characters long with parentheses
+/// nested at most <see cref="MaximumDepth"/> deep.
 /// </summary>
 internal abstract class ZWaveDeviceCondition
 {
+    public const int MaximumLength = 1000;
+    public const int MaximumDepth = 32;
+
     public abstract bool Evaluate(in ZWaveDeviceConditionContext context);
 
-    /// <exception cref="FormatException">The condition is not valid in the condition language.</exception>
+    /// <exception cref="FormatException">The condition is not valid in the condition language, too long or nested too deep.</exception>
     public static ZWaveDeviceCondition Parse(string condition)
     {
+        if (condition.Length > MaximumLength)
+        {
+            throw new FormatException($"Invalid device condition: it is longer than {MaximumLength} characters.");
+        }
+
         var parser = new Parser(condition);
         var result = parser.ParseOr();
         parser.ExpectEnd();
@@ -36,14 +45,36 @@ internal abstract class ZWaveDeviceCondition
         GreaterOrEqual
     }
 
-    private sealed class Or(ZWaveDeviceCondition left, ZWaveDeviceCondition right) : ZWaveDeviceCondition
+    private sealed class Or(ZWaveDeviceCondition[] operands) : ZWaveDeviceCondition
     {
-        public override bool Evaluate(in ZWaveDeviceConditionContext context) => left.Evaluate(context) || right.Evaluate(context);
+        public override bool Evaluate(in ZWaveDeviceConditionContext context)
+        {
+            foreach (var operand in operands)
+            {
+                if (operand.Evaluate(context))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
     }
 
-    private sealed class And(ZWaveDeviceCondition left, ZWaveDeviceCondition right) : ZWaveDeviceCondition
+    private sealed class And(ZWaveDeviceCondition[] operands) : ZWaveDeviceCondition
     {
-        public override bool Evaluate(in ZWaveDeviceConditionContext context) => left.Evaluate(context) && right.Evaluate(context);
+        public override bool Evaluate(in ZWaveDeviceConditionContext context)
+        {
+            foreach (var operand in operands)
+            {
+                if (!operand.Evaluate(context))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
     }
 
     private sealed class VersionComparison(bool isSdkVersion, Operator comparison, ZWaveVersion value) : ZWaveDeviceCondition
@@ -71,16 +102,24 @@ internal abstract class ZWaveDeviceCondition
     {
         private readonly string _text = text;
         private int _position;
+        private int _depth;
 
         public ZWaveDeviceCondition ParseOr()
         {
-            var left = ParseAnd();
-            while (TryConsume("||"))
+            var first = ParseAnd();
+            if (!TryConsume("||"))
             {
-                left = new Or(left, ParseAnd());
+                return first;
             }
 
-            return left;
+            var operands = new List<ZWaveDeviceCondition> { first };
+            do
+            {
+                operands.Add(ParseAnd());
+            }
+            while (TryConsume("||"));
+
+            return new Or([.. operands]);
         }
 
         public void ExpectEnd()
@@ -94,26 +133,27 @@ internal abstract class ZWaveDeviceCondition
 
         private ZWaveDeviceCondition ParseAnd()
         {
-            var left = ParsePrimary();
-            while (TryConsume("&&"))
+            var first = ParsePrimary();
+            if (!TryConsume("&&"))
             {
-                left = new And(left, ParsePrimary());
+                return first;
             }
 
-            return left;
+            var operands = new List<ZWaveDeviceCondition> { first };
+            do
+            {
+                operands.Add(ParsePrimary());
+            }
+            while (TryConsume("&&"));
+
+            return new And([.. operands]);
         }
 
         private ZWaveDeviceCondition ParsePrimary()
         {
             if (TryConsume("("))
             {
-                var inner = ParseOr();
-                if (!TryConsume(")"))
-                {
-                    throw Error("')'");
-                }
-
-                return inner;
+                return ParseGroup();
             }
 
             var identifier = ReadWhile(char.IsAsciiLetter);
@@ -128,6 +168,24 @@ internal abstract class ZWaveDeviceCondition
                 "productId" => new NumberComparison(context => context.ProductId, comparison, ParseNumber(literal)),
                 _ => throw Error("firmwareVersion, sdkVersion, manufacturerId, productType or productId")
             };
+        }
+
+        // The opening parenthesis is consumed.
+        private ZWaveDeviceCondition ParseGroup()
+        {
+            if (++_depth > MaximumDepth)
+            {
+                throw Error($"at most {MaximumDepth} nested parentheses");
+            }
+
+            var inner = ParseOr();
+            if (!TryConsume(")"))
+            {
+                throw Error("')'");
+            }
+
+            _depth--;
+            return inner;
         }
 
         private Operator ReadOperator()
