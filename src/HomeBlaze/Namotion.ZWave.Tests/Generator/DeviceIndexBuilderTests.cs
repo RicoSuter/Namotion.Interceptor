@@ -91,7 +91,7 @@ public sealed class DeviceIndexBuilderTests : IDisposable
     }
 
     [Fact]
-    public void WhenBuildingTheIndexTwice_ThenTheCompressedBytesAreIdenticalOnEveryPlatform()
+    public void WhenBuildingTheIndexTwice_ThenTheBytesAreIdenticalWithAnUnknownOperatingSystem()
     {
         // Act
         var first = DeviceIndexBuilder.Serialize(DeviceIndexBuilder.Build(_root, "test"));
@@ -280,6 +280,19 @@ public sealed class DeviceIndexBuilderTests : IDisposable
         Assert.Contains(stick.Products, product => product is { ProductType: 0x0001, ProductId: 0x005A });
         Assert.True(index.Devices.Count > 2000);
         Assert.Contains(index.Manufacturers, manufacturer => manufacturer is { Id: 0x0086, Name: "AEON Labs" });
+    }
+
+    [ZWaveJsIndexCommitFact]
+    public void WhenBuildingTheIndexFromTheZWaveJsCommitOfTheEmbeddedIndex_ThenTheJsonIsTheEmbeddedJson()
+    {
+        // Arrange: the gzip bytes depend on the zlib of the runtime, so the JSON is compared.
+        var commit = EmbeddedDeviceIndex.Commit!;
+
+        // Act
+        var bytes = DeviceIndexBuilder.Serialize(DeviceIndexBuilder.Build(ZWaveJsConfigFactAttribute.ConfigDirectory!, DeviceIndexBuilder.ZWaveJsSourcePrefix + commit));
+
+        // Assert
+        Assert.Equal(EmbeddedDeviceIndex.Json, EmbeddedDeviceIndex.Decompress(new MemoryStream(bytes)));
     }
 
     public void Dispose() => Directory.Delete(_root, recursive: true);

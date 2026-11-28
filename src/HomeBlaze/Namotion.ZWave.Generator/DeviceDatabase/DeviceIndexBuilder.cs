@@ -16,6 +16,9 @@ internal static class DeviceIndexBuilder
     private const int GzipOperatingSystemOffset = 9;
     private const byte GzipUnknownOperatingSystem = 0xFF;
 
+    /// <summary>The source of an index built from a zwave-js commit is this prefix followed by the commit.</summary>
+    public const string ZWaveJsSourcePrefix = "zwave-js ";
+
     private const string ManufacturersFile = "manufacturers.json";
 
     // zwave-js writes devices/index.json and fulltext_index.json into a checkout it ran in; they are no device files.
@@ -43,7 +46,8 @@ internal static class DeviceIndexBuilder
     }
 
     /// <summary>
-    /// Serializes the index as gzip-compressed JSON; the same index always gives the same bytes, on every platform.
+    /// Serializes the index as gzip-compressed JSON with the operating system "unknown" in the header. The same index
+    /// always gives the same JSON; the compressed bytes can differ between .NET runtimes, whose zlib versions differ.
     /// </summary>
     public static byte[] Serialize(ZWaveDeviceIndex index)
     {
@@ -53,7 +57,7 @@ internal static class DeviceIndexBuilder
             JsonSerializer.Serialize(gzip, index, ZWaveDeviceIndexJsonContext.Default.ZWaveDeviceIndex);
         }
 
-        // The compressor writes the platform into the OS field of the gzip header; "unknown" gives the same bytes everywhere.
+        // The compressor writes the platform into the OS field of the gzip header; "unknown" keeps it out of the bytes.
         var bytes = output.ToArray();
         bytes[GzipOperatingSystemOffset] = GzipUnknownOperatingSystem;
         return bytes;

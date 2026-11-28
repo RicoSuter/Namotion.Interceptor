@@ -24,7 +24,7 @@ internal static class GeneratorRunner
             var root = Path.GetFullPath(options.Root);
             var files = ZWaveCodeGenerator.Generate();
             var index = options is { ZWaveJsConfigDirectory: { } configDirectory, ZWaveJsCommit: { } commit }
-                ? DeviceIndexBuilder.Build(configDirectory, "zwave-js " + commit)
+                ? DeviceIndexBuilder.Build(configDirectory, DeviceIndexBuilder.ZWaveJsSourcePrefix + commit)
                 : null;
             var indexBytes = index is null ? null : DeviceIndexBuilder.Serialize(index);
 
