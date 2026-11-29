@@ -192,6 +192,41 @@ public class ZWaveEditTests
     }
 
     [Fact]
+    public async Task WhenTheEditDialogIsClosedUnderTheConfirmationAndTheParameterIsThenConfirmed_ThenNoMessageIsShown()
+    {
+        // Arrange
+        var (name, hub) = await _fixture.AddSubjectToRootAsync<ZWaveHub>();
+        try
+        {
+            hub.Devices = new Dictionary<int, ZWaveDevice> { [20] = new(hub, 20) };
+            hub.IsConnected = true;
+            var page = await _fixture.CreatePageAsync();
+            var dialog = await OpenEditDialogAsync(page, $"{name}/Devices/20", 3);
+            var confirmation = page.GetByRole(AriaRole.Dialog).Filter(new() { HasText = "Check the device's manual" });
+            await SetParameterUntilConfirmationAsync(dialog, confirmation, "7");
+
+            // Act: the click bypasses the confirmation's overlay, as when the dialog closes otherwise meanwhile.
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "Cancel", Exact = true }).DispatchEventAsync("click");
+            await Assertions.Expect(dialog).ToHaveCountAsync(0, new() { Timeout = Timeout });
+            await confirmation.GetByRole(AriaRole.Button, new() { Name = "Set", Exact = true }).ClickAsync();
+            await Assertions.Expect(confirmation).ToHaveCountAsync(0, new() { Timeout = Timeout });
+
+            // Assert: a second request on the same circuit fails at once, as no stick is connected; its message is the
+            // only one, so the request of the closed dialog, which ran before it, showed none.
+            var reopened = await ClickEditAsync(page);
+            await SetParameterUntilConfirmationAsync(reopened, confirmation, "8");
+            await confirmation.GetByRole(AriaRole.Button, new() { Name = "Set", Exact = true }).ClickAsync();
+            var snackbars = page.Locator(".mud-snackbar-content-message");
+            await Assertions.Expect(snackbars).ToHaveTextAsync("The Z-Wave stick is not connected.", new() { Timeout = Timeout });
+            await Assertions.Expect(snackbars).ToHaveCountAsync(1);
+        }
+        finally
+        {
+            _fixture.RemoveSubjectFromRoot(name, hub);
+        }
+    }
+
+    [Fact]
     public async Task WhenTwoTabsEditTheDevicesOfTheSameHub_ThenTheSecondSaveKeepsTheNameTheFirstSaved()
     {
         // Arrange
@@ -285,5 +320,15 @@ public class ZWaveEditTests
         var dialog = page.GetByRole(AriaRole.Dialog).Filter(new() { Has = page.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }) });
         await Assertions.Expect(dialog.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true })).ToBeVisibleAsync(new() { Timeout = Timeout });
         return dialog;
+    }
+
+    private static async Task SetParameterUntilConfirmationAsync(ILocator dialog, ILocator confirmation, string number)
+    {
+        await dialog.GetByLabel("Number", new() { Exact = true }).FillAsync(number);
+        await dialog.GetByLabel("Value", new() { Exact = true }).FillAsync("3");
+        var setButton = dialog.GetByRole(AriaRole.Button, new() { Name = "Set", Exact = true });
+        await Assertions.Expect(setButton).ToBeEnabledAsync(new() { Timeout = Timeout });
+        await setButton.ClickAsync();
+        await Assertions.Expect(confirmation).ToBeVisibleAsync(new() { Timeout = Timeout });
     }
 }

@@ -234,7 +234,8 @@
 
     private async Task RunAsync(Func<ZWaveDevice, CancellationToken, Task<string>> operation, bool waitsForWakeUp)
     {
-        if (_isBusy || Device is not { } device)
+        // Closed while its confirmation was open: the request is not sent, and the disposed source's Token would throw.
+        if (_isBusy || _disposeCancellation.IsCancellationRequested || Device is not { } device)
         {
             return;
         }
