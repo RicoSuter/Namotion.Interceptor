@@ -15,17 +15,7 @@
                     <MudText Typo="Typo.body2" Class="mud-text-secondary" Style="overflow-wrap: anywhere;" data-testid="matter-status-message">@statusMessage</MudText>
                 }
             </MudStack>
-            <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Spacing="2">
-                @if (controller.ServerVersion is { } serverVersion)
-                {
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary">@serverVersion</MudText>
-                }
-                <MatterServerCapabilities Controller="controller" />
-                @if (MatterLinks.GetDashboardUrl(controller.ServerUrl) is { } dashboardUrl)
-                {
-                    <MudLink Href="@dashboardUrl" Target="_blank" Typo="Typo.body2">Server dashboard</MudLink>
-                }
-            </MudStack>
+            <MatterServerSummary Controller="controller" />
         </MudStack>
 
         <MudPaper Class="pa-4" data-testid="matter-nodes">
@@ -33,7 +23,7 @@
             <MatterNodeTable Controller="controller" @bind-SelectedNodeId="_selectedNodeId" NewNodeId="_newNodeId" />
             @if (_selectedNodeId is { } selectedNodeId && controller.Nodes.GetValueOrDefault(selectedNodeId) is { } selectedNode)
             {
-                <MatterNodeDetail Node="selectedNode" />
+                <MatterNodeDetail @key="selectedNode" Node="selectedNode" />
             }
         </MudPaper>
 

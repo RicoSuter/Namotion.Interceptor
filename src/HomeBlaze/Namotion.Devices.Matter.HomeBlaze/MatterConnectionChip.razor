@@ -1,4 +1,3 @@
-@* The connection of the controller to the Matter server, with the reason while it is not connected. *@
 <MudTooltip Text="@(Controller.IsConnected ? null : Controller.StatusMessage)">
     <MudChip T="string" Size="Size.Small" Variant="Variant.Filled" Class="ma-0" Color="@GetColor()" data-testid="matter-connection">
         @GetText()

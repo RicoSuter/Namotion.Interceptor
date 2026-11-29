@@ -1,5 +1,8 @@
-@* What the server can commission with: Bluetooth, Wi-Fi credentials and a Thread dataset, unknown while not connected. *@
-<MudStack Row="true" Wrap="Wrap.Wrap" Spacing="1" data-testid="matter-capabilities">
+<MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Spacing="2" data-testid="matter-server-summary">
+    @if (Controller.ServerVersion is { } serverVersion)
+    {
+        <MudText Typo="Typo.body2" Class="mud-text-secondary" Style="overflow-wrap: anywhere;" data-testid="matter-server-version">@serverVersion</MudText>
+    }
     <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="ma-0" Icon="@Icons.Material.Filled.Bluetooth"
              Color="@GetColor(Controller.IsBluetoothEnabled)" data-testid="matter-capability-bluetooth">
         Bluetooth: @GetText(Controller.IsBluetoothEnabled, "on", "off")
@@ -12,6 +15,10 @@
              Color="@GetColor(Controller.IsThreadDatasetSet)" data-testid="matter-capability-thread">
         Thread dataset: @GetText(Controller.IsThreadDatasetSet, "set", "not set")
     </MudChip>
+    @if (Controller.IsConnected && MatterLinks.GetDashboardUrl(Controller.ServerUrl) is { } dashboardUrl)
+    {
+        <MudLink Href="@dashboardUrl" Target="_blank" Typo="Typo.body2" data-testid="matter-dashboard-link">Server dashboard</MudLink>
+    }
 </MudStack>
 
 @code {
