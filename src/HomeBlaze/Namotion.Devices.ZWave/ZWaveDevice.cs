@@ -35,7 +35,6 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
     // Written and read only under the hub's dispatch lock, by a handler or by the bind of a new connection.
     private ZWaveNodeFacts _facts = ZWaveNodeFacts.Empty;
     private ZWaveComponentPlan? _plan;
-    private HashSet<byte> _rainRateEndpoints = [];
     private byte? _lastSceneSequenceNumber;
 
     internal ZWaveDevice(ZWaveHub hub, byte nodeId)
@@ -343,11 +342,7 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
         InterviewOutcome = node.InterviewOutcome;
     }
 
-    internal void ApplyFacts(ZWaveNodeFacts facts)
-    {
-        _facts = facts;
-        _rainRateEndpoints = [.. facts.Endpoints.Where(HasRainRate).Select(endpoint => endpoint.Index)];
-    }
+    internal void ApplyFacts(ZWaveNodeFacts facts) => _facts = facts;
 
     /// <summary>Takes whether the node's lifeline contains the controller, null when it is unknown.</summary>
     internal void ApplyLifeline(bool? isControllerInLifeline)
@@ -398,10 +393,6 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
             _hub.Logger.LogInformation(exception, "The interview of node {NodeId} that was started again ended without an outcome.", NodeId);
         }
     }
-
-    private static bool HasRainRate(ZWaveEndpointFacts endpoint) =>
-        endpoint.GetCapabilityReport<SensorMultilevelSupportedSensorReport>() is { } report &&
-        report.GetSupportedSensorTypes().Contains(SensorMultilevelSensorType.RainRate);
 
     private static string? FormatDeviceClass(byte? deviceClass) => deviceClass is { } value ? $"0x{value:X2}" : null;
 }

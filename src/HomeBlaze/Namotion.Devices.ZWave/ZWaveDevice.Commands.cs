@@ -101,8 +101,8 @@ public partial class ZWaveDevice
         }
 
         const ZWaveCommandClassId source = ZWaveCommandClassId.SensorMultilevel;
-        var hasRainRate = _rainRateEndpoints.Contains(endpoint) || RainSensors.ContainsKey(endpoint);
-        var target = ZWaveSensorMapping.ClassifyMultilevel(report.SensorType, report.Scale, hasRainRate);
+        // A planned rain sensor has a rain rate in the facts, and a report-defined one got a rain rate report.
+        var target = ZWaveSensorMapping.ClassifyMultilevel(report.SensorType, report.Scale, hasRainRate: RainSensors.ContainsKey(endpoint));
         var value = ZWaveSensorMapping.ConvertMultilevel(target, report.Scale, rawValue);
         if (target == ZWaveSensorTarget.Humidity && value is < 0m or > 1m)
         {
