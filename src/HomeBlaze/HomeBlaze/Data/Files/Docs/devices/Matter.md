@@ -37,9 +37,7 @@ Create a **Matter controller** (group Integrations). There is one per installati
 }
 ```
 
-The controller shows its connection (`IsConnected`, `Status`, `StatusMessage`), the server version and whether the server has Bluetooth, Wi-Fi credentials and a Thread dataset.
-
-The controller has its own page, **Matter** in the navigation under the folder that holds it: the nodes with their devices and raw values, the **Add device** panel and the **Wi-Fi and Thread** section. Its widget on a page shows the connection, the number of nodes, the server version, what the server can commission with and, for a `ws://` server URL, a link to the server's own dashboard (plain HTTP on the same host and port). The dashboard is not linked for the Unix socket, which the browser cannot reach.
+The controller shows its connection (`IsConnected`, `Status`, `StatusMessage`), the server version and whether the server has Bluetooth, Wi-Fi credentials and a Thread dataset. It has its own page, **Matter** in the navigation under the folder that holds it: the nodes with their devices and raw values, the **Add device** panel and the **Wi-Fi and Thread** section. Its widget on a page shows the connection or why there is none, the number of nodes, the server version, what the server can commission with and, while connected with a `ws://` server URL, a link to the server's own dashboard (plain HTTP on the same host and port, with the WebSocket URL filled in). The dashboard is not linked for the Unix socket, which the browser cannot reach.
 
 ### Development
 
@@ -59,7 +57,7 @@ The panel and the operation report a failure in plain words, such as "The pairin
 
 ### Wi-Fi and Thread credentials
 
-A Wi-Fi or Thread device added over Bluetooth gets the network to join from the Matter server: a Wi-Fi device the Wi-Fi network name (SSID) and password, a Thread device the Thread network's active operational dataset. Set them in the **Wi-Fi and Thread** section of the Matter page before you add such a device. The dataset is the hex text a Thread border router exports, for example `ot-ctl dataset active -x` on an OpenThread Border Router; spaces and line breaks are removed. The values go to the server, which stores them; HomeBlaze stores neither, and the section shows only whether each is set. They are not offered as operations, so neither the generic operation dialog nor agents can set them.
+A Wi-Fi or Thread device added over Bluetooth gets the network to join from the Matter server: a Wi-Fi device the Wi-Fi network name (SSID) and password, a Thread device the Thread network's active operational dataset. Set them in the **Wi-Fi and Thread** section of the Matter page before you add such a device. The dataset is the hex text a Thread border router exports, for example `ot-ctl dataset active -x` on an OpenThread Border Router; spaces and line breaks are removed. The values go to the server, which stores them; HomeBlaze stores neither, and the page header shows only whether each is set.
 
 ### Philips Hue Bridge
 
@@ -69,7 +67,7 @@ A Wi-Fi or Thread device added over Bluetooth gets the network to join from the 
 
 ### Removing a device
 
-The node's Delete button runs **Remove**, which decommissions the device and removes it from the server. It asks for confirmation, and agents cannot run it.
+Select the node on the Matter page and select **Remove**, or use the node's Delete button in the subject browser. Both run **Remove**, which decommissions the device and removes it from the server, and the node leaves the list once the server reports it removed. It asks for confirmation, and agents cannot run it.
 
 ## Subjects
 
@@ -107,7 +105,7 @@ A node is connected while the server reaches it, and a bridged device while its 
 
 ### Raw Matter attributes
 
-Every attribute of every supported cluster is a property of the cluster subject under `Clusters`, in the units of the Matter specification, for example `/Devices/Matter/Nodes[1]/Devices[3]/Clusters[6]/OnOff` (cluster 6 is On/Off). These properties are readable by path in pages and automations, but they are not recorded in the history, not listed in the property panel and not offered to agents: the device classes above own the recorded values. The Matter page lists them: select a node, then a cluster of the node or of one of its devices, and its values show in the units of the specification, as they change. Lists show their items and structs their fields with the names the server uses, such as `[{deviceType: 256, revision: 1}]`, and an enum shows its name with its number, such as `Toggle (2)`, and the lists of attribute, command, event and cluster IDs (`AttributeList`, `AcceptedCommandList`, `GeneratedCommandList`, `EventList`, `ServerList`, `ClientList`) show the IDs in hex, such as `[0x0000, 0x4001]`. Clusters that a manufacturer defines itself are not shown.
+Every attribute of every supported cluster is a property of the cluster subject under `Clusters`, in the units of the Matter specification, for example `/Devices/Matter/Nodes[1]/Devices[3]/Clusters[6]/OnOff` (cluster 6 is On/Off). These properties are readable by path in pages and automations, but they are not recorded in the history, not listed in the property panel and not offered to agents: the device classes above own the recorded values. The Matter page lists them: select a node, then a cluster of the node or of one of its devices, and its values show in the units of the specification, as they change. Lists show their items and structs their fields with the names the server uses, such as `[{deviceType: 256, revision: 1}]`, an enum shows its name with its number, such as `Toggle (2)`, and the lists of attribute, command, event and cluster IDs and the vendor and product IDs show in hex, such as `[0x0000, 0x4001]` or `0xFFF1`. Clusters that a manufacturer defines itself are not shown.
 
 The commands of a cluster are operations of the cluster subject, so even a device without a HomeBlaze class can be controlled: open the cluster in the subject browser and run, for example, `Toggle` on cluster 6. Numbers are entered as plain numbers in the cluster's units. Commands that administer the device or the fabric (commissioning, certificates, network, firmware updates, door lock users and codes) are not offered as operations, and unlocking a door lock or moving a closure (a door, gate, garage door or window) asks for confirmation and cannot be run by agents.
 
@@ -170,7 +168,7 @@ The controller has a page with the nodes, their raw values, the Add device panel
 
 ### Raw values per selected cluster
 
-A node detail lists the clusters of the node and of each device as chips, and a selected cluster shows a table of its values below them. The values are read from the generated property metadata of the cluster subject, not by reflection, and the page renders again when a shown value changes.
+A node detail lists the clusters of the node and of each device as chips, and the selected cluster of each shows a table of its values below them. The values are read from the generated property metadata of the cluster subject, not by reflection, and the page renders again when a shown value changes.
 
 - Alternatives: every cluster expanded, which shows hundreds of values for a bridge and makes the page watch all of them; one dialog per cluster, which hides the node list and shows one cluster at a time; expansion panels, which the prototype showed take a full row per cluster where chips wrap into a few lines.
 
@@ -188,6 +186,6 @@ The controller keeps its **Commission device** operation, so the subject browser
 
 ### Cancel stops waiting
 
-The server has no command that stops commissioning, so Cancel, and leaving the page, stop only the wait, and the panel says that the device can still appear. The commissioned node is found by the node ID that commissioning returns, so it is marked and opened when its `node_added` event arrives, before or after the answer.
+Leaving the page stops the wait as Cancel does. The commissioned node is found by the node ID that commissioning returns, so it is marked and opened when its `node_added` event arrives, before or after the answer.
 
 - Alternatives: no Cancel, which leaves the panel waiting for up to 3 minutes; hiding the node that appears after a cancel, which would hide a device the fabric now holds.
