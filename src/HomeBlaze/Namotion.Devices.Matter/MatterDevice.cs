@@ -96,32 +96,39 @@ public partial class MatterDevice : IDeviceInfo, IConnectionState, ITitleProvide
     /// Gets the device's own name, its bridged node label, else a fallback: for a bridged device its bridged product
     /// name, for a part of a bridged device the name of that device, for any other device the node label, else the
     /// node's product name. A fallback gets the endpoint number appended when a sibling has the same name, such as an
-    /// outlet of a power strip.
+    /// outlet of a power strip; a bridged device without a bridged name takes the node's name with its endpoint number.
     /// </summary>
     private string? GetTitle()
     {
-        var (name, isOwnName) = GetName();
-        return name is not null && !isOwnName && HasSiblingNamed(name)
+        var (name, isOwnName, isNodeNameOfBridgedDevice) = GetName();
+        if (name is null || isOwnName)
+        {
+            return name;
+        }
+
+        return isNodeNameOfBridgedDevice || HasSiblingNamed(name)
             ? string.Create(CultureInfo.InvariantCulture, $"{name} {EndpointNumber}")
             : name;
     }
 
-    private (string? Name, bool IsOwnName) GetName()
+    private (string? Name, bool IsOwnName, bool IsNodeNameOfBridgedDevice) GetName()
     {
-        var ownInformation = OwnBridgedInformation;
-        if (ownInformation?.NodeLabel is { Length: > 0 } label)
+        if (OwnBridgedInformation?.NodeLabel is { Length: > 0 } label)
         {
-            return (label, true);
-        }
-
-        // A bridged device never takes the bridge's names, which name the bridge itself.
-        if ((ownInformation ?? _parent?.BridgedInformation) is { } bridged)
-        {
-            return (NullIfEmpty(bridged.NodeLabel) ?? bridged.ProductName, false);
+            return (label, true, false);
         }
 
         var basicInformation = _node.BasicInformation;
-        return (NullIfEmpty(basicInformation?.NodeLabel) ?? basicInformation?.ProductName, false);
+        var nodeName = NullIfEmpty(basicInformation?.NodeLabel) ?? NullIfEmpty(basicInformation?.ProductName);
+        if (BridgedInformation is { } bridged)
+        {
+            // The node's name names the bridge, so a bridged device takes it only with its endpoint number.
+            return (NullIfEmpty(bridged.NodeLabel) ?? NullIfEmpty(bridged.ProductName)) is { } bridgedName
+                ? (bridgedName, false, false)
+                : (nodeName, false, true);
+        }
+
+        return (nodeName, false, false);
     }
 
     private static string? NullIfEmpty(string? text) => string.IsNullOrEmpty(text) ? null : text;

@@ -297,6 +297,40 @@ public class MatterDeviceMappingTests
     }
 
     [Fact]
+    public async Task WhenBridgedDeviceHasNoNameAtAll_ThenTitleIsTheBridgeNameWithTheEndpointNumber()
+    {
+        // Arrange
+        var node = new MatterNodeBuilder(4, "Bridge")
+            .Attribute(0, BasicInformation.Id, BasicInformation.Attributes.NodeLabel, "Living Room Bridge")
+            .Endpoint(3, 0, [DeviceTypes.OnOffLight, DeviceTypes.BridgedNode], OnOff.Id, BridgedDeviceBasicInformation.Id)
+            .Attribute(3, BridgedDeviceBasicInformation.Id, BridgedDeviceBasicInformation.Attributes.NodeLabel, "")
+            .Attribute(3, BridgedDeviceBasicInformation.Id, BridgedDeviceBasicInformation.Attributes.ProductName, "")
+            .Build();
+
+        // Act
+        await using var session = await MatterTestSession.StartAsync(node);
+
+        // Assert
+        Assert.Equal("Living Room Bridge 3", session.Controller.Nodes[4].Devices[3].Title);
+    }
+
+    [Fact]
+    public async Task WhenNodeNamesAreEmpty_ThenTitleIsNullAndNotEmpty()
+    {
+        // Arrange
+        var node = new MatterNodeBuilder(4, "")
+            .Endpoint(1, 0, [DeviceTypes.OnOffPlugInUnit], OnOff.Id)
+            .Endpoint(2, 0, [DeviceTypes.OnOffPlugInUnit], OnOff.Id)
+            .Build();
+
+        // Act
+        await using var session = await MatterTestSession.StartAsync(node);
+
+        // Assert
+        Assert.All(session.Controller.Nodes[4].Devices.Values, device => Assert.Null(device.Title));
+    }
+
+    [Fact]
     public async Task WhenTopLevelDevicesShareAFallbackName_ThenTheirTitlesGetTheEndpointNumber()
     {
         // Arrange
