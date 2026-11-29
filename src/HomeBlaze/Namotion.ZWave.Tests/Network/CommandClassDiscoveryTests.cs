@@ -8,8 +8,6 @@ namespace Namotion.ZWave.Tests.Network;
 
 public class CommandClassDiscoveryTests
 {
-    private static readonly TimeSpan ReportTimeout = TimeSpan.FromSeconds(1);
-
     [Fact]
     public async Task WhenANodeIsInterviewed_ThenItsIdentityFirmwareAndCommandClassVersionsAreKnown()
     {
@@ -323,13 +321,12 @@ public class CommandClassDiscoveryTests
         // Arrange
         var node = SimulatedNodes.BinarySwitch(20);
         var simulator = new SimulatedController(node);
-        node.DroppedAnswersOf[typeof(ManufacturerSpecificGet)] = 1;
+        var dropped = DroppedAnswer.Of<ManufacturerSpecificGet>(simulator, node, _ => new ManufacturerSpecificReport { ManufacturerId = 0x0086, ProductTypeId = 0x0001, ProductId = 0x005A });
 
         // Act
         await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
         controller.StartInterview();
-        await simulator.Time.WaitForTimerAsync(ReportTimeout);
-        simulator.Time.Advance(ReportTimeout);
+        await dropped.AdvancePastReportTimeoutAsync(simulator);
         await simulator.Time.WaitForTimerAsync(TimeSpan.FromSeconds(5));
         var stageAfterFailure = controller.Nodes[20].InterviewStage;
         simulator.Time.Advance(TimeSpan.FromSeconds(5));

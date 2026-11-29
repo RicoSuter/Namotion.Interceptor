@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using Namotion.ZWave.CommandClasses;
 
@@ -72,9 +71,6 @@ internal sealed class SimulatedNode
         get { lock (_lock) { return _droppedAnswers; } }
         set { lock (_lock) { _droppedAnswers = value; } }
     }
-
-    /// <summary>The number of following answers the node does not send, per request type.</summary>
-    public ConcurrentDictionary<Type, int> DroppedAnswersOf { get; } = new();
 
     public bool IsReachable
     {
@@ -159,10 +155,6 @@ internal sealed class SimulatedNode
                 if (_droppedAnswers > 0)
                 {
                     _droppedAnswers--;
-                }
-                else if (DroppedAnswersOf.TryGetValue(command.GetType(), out var dropped) && dropped > 0)
-                {
-                    DroppedAnswersOf[command.GetType()] = dropped - 1;
                 }
                 else
                 {
