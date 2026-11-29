@@ -89,16 +89,29 @@ internal sealed class FrameHandler
     // dispatch loop never waits for the radio.
     private void SendSupervisionAnswers(ZWaveNode node, ImmutableArray<ZWaveReceivedCommand> received)
     {
-        var answers = ZWaveEncapsulation.CreateSupervisionAnswers(received);
-        if (answers.IsEmpty || !_network.IsActive(node))
+        if (!_network.IsActive(node) || !IsSupervised(received))
         {
             return;
         }
 
-        foreach (var answer in answers)
+        foreach (var answer in ZWaveEncapsulation.CreateSupervisionAnswers(received))
         {
             _ = SendAnswerAsync(node, answer);
         }
+    }
+
+    // Checked first, as creating the answers allocates also for a frame without Supervision.
+    private static bool IsSupervised(ImmutableArray<ZWaveReceivedCommand> received)
+    {
+        foreach (var item in received)
+        {
+            if (item.Supervision is not null)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     // Never faults, as nobody observes the task: an encoding error is logged like a failed transmission.
