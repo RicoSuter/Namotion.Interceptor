@@ -208,7 +208,9 @@ namespace Namotion.Devices.ZWave
     public sealed class ZWaveDeviceConfiguration : System.IEquatable<Namotion.Devices.ZWave.ZWaveDeviceConfiguration>
     {
         public ZWaveDeviceConfiguration() { }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
         public bool IsHidden { get; init; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
         public string? Name { get; init; }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
