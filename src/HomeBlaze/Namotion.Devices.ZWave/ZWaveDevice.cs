@@ -27,11 +27,11 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
 
     private readonly ZWaveHub _hub;
 
-    // Written on the dispatch loop, or by the background service while no handler is subscribed. Operations read it from
+    // Written under the hub's dispatch lock, by a handler or by the bind of a new connection. Operations read it from
     // other threads, so it is a volatile bool that is true only while the lifeline is known to contain the controller.
     private volatile bool _isControllerInLifeline;
 
-    // Written and read only on the dispatch loop, or by the background service while no handler is subscribed.
+    // Written and read only under the hub's dispatch lock, by a handler or by the bind of a new connection.
     private ZWaveNodeFacts _facts = ZWaveNodeFacts.Empty;
     private ZWaveComponentPlan? _plan;
     private HashSet<byte> _rainRateEndpoints = [];

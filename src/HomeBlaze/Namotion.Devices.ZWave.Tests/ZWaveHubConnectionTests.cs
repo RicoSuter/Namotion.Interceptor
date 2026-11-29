@@ -125,6 +125,43 @@ public class ZWaveHubConnectionTests
     }
 
     [Fact]
+    public async Task WhenAButtonIsPressedWhileTheDevicesAreBound_ThenThePressIsNotLost()
+    {
+        // Arrange
+        var dataDirectory = Directory.CreateTempSubdirectory("zwave-devices-tests-");
+        try
+        {
+            var first = new SimulatedController(TestNodes.SceneSwitch(40));
+            var firstHub = ZWaveTestHost.CreateHub(first, dataDirectory.FullName);
+            await using (await ZWaveTestHost.StartAsync(firstHub))
+            {
+                await AsyncTestHelpers.WaitUntilAsync(() => firstHub.Devices.TryGetValue(40, out var device) && device.Buttons.ContainsKey(1));
+            }
+
+            var simulator = new SimulatedController(TestNodes.SceneSwitch(40));
+            var hub = ZWaveTestHost.CreateHub(simulator, dataDirectory.FullName, hub => hub.HomeId = SimulatedController.HomeId);
+            hub.DevicesBound = controller =>
+            {
+                // The SDK marks the restored node alive from the press before it raises the press.
+                simulator.SendCommand(40, TestNodes.ScenePressedOnce(7));
+                SpinWait.SpinUntil(() => controller.Nodes[40].Status == ZWaveNodeStatus.Alive, TestTimeouts.Default);
+            };
+
+            // Act
+            await using var running = await ZWaveTestHost.StartAsync(hub);
+
+            // Assert
+            await AsyncTestHelpers.WaitUntilAsync(() =>
+                hub.Devices.TryGetValue(40, out var device) && device.Buttons.TryGetValue(1, out var button) && button.LastUpdated is not null);
+            Assert.Equal(ZWaveNodeStatus.Alive, hub.Devices[40].Status);
+        }
+        finally
+        {
+            dataDirectory.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task WhenADeviceIsHidden_ThenItHasNoSubjectAndItsNodeGetsNothing()
     {
         // Arrange

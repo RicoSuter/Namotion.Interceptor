@@ -5,8 +5,14 @@ namespace Namotion.Devices.ZWave;
 
 public partial class ZWaveHub
 {
-    // Runs before the handlers are subscribed, so nothing else changes the devices meanwhile. Keeps the device of each node
-    // that is still in the network, and disposes the devices of nodes that left it or are hidden now.
+    // Held by every SDK handler and by the background service while it subscribes and binds, so that the devices change on
+    // one thread at a time and no event raised between the subscription and the bind is lost. It is never held across an
+    // await, and nothing under it does I/O or waits for the SDK: a handler that waited for the dispatch loop it runs on, or
+    // a bind that waited for a handler, would deadlock.
+    private readonly Lock _dispatchLock = new();
+
+    // Runs under _dispatchLock. Keeps the device of each node that is still in the network, and disposes the devices of
+    // nodes that left it or are hidden now.
     private void BindDevices(ZWaveController controller, ImmutableArray<byte> hiddenNodeIds)
     {
         var existing = Devices;
@@ -55,43 +61,55 @@ public partial class ZWaveHub
     // The handlers run on the SDK's dispatch loop, one at a time; they never wait for an SDK request.
     private void OnCommandReceived(object? sender, ZWaveCommandReceivedEventArgs eventArgs)
     {
-        if (Devices.TryGetValue(eventArgs.Node.Id, out var device))
+        lock (_dispatchLock)
         {
-            device.RefreshState(eventArgs.Node);
-            device.ApplyCommand(eventArgs.Received, TimeProvider.GetUtcNow());
+            if (Devices.TryGetValue(eventArgs.Node.Id, out var device))
+            {
+                device.RefreshState(eventArgs.Node);
+                device.ApplyCommand(eventArgs.Received, TimeProvider.GetUtcNow());
+            }
         }
     }
 
     private void OnNodeStatusChanged(object? sender, ZWaveNodeStatusChangedEventArgs eventArgs)
     {
-        if (Devices.TryGetValue(eventArgs.Node.Id, out var device))
+        lock (_dispatchLock)
         {
-            device.RefreshState(eventArgs.Node);
+            if (Devices.TryGetValue(eventArgs.Node.Id, out var device))
+            {
+                device.RefreshState(eventArgs.Node);
+            }
         }
     }
 
     private void OnInterviewStageChanged(object? sender, ZWaveInterviewStageChangedEventArgs eventArgs)
     {
-        if (Devices.TryGetValue(eventArgs.Node.Id, out var device))
+        lock (_dispatchLock)
         {
-            device.RefreshState(eventArgs.Node);
+            if (Devices.TryGetValue(eventArgs.Node.Id, out var device))
+            {
+                device.RefreshState(eventArgs.Node);
+            }
         }
     }
 
     private void OnInterviewOutcomeChanged(object? sender, ZWaveInterviewOutcomeChangedEventArgs eventArgs)
     {
-        if (!Devices.TryGetValue(eventArgs.Node.Id, out var device))
+        lock (_dispatchLock)
         {
-            return;
-        }
+            if (!Devices.TryGetValue(eventArgs.Node.Id, out var device))
+            {
+                return;
+            }
 
-        if (eventArgs.Outcome == ZWaveInterviewOutcome.Complete)
-        {
-            device.Complete(eventArgs.Node);
-        }
-        else
-        {
-            device.RefreshState(eventArgs.Node);
+            if (eventArgs.Outcome == ZWaveInterviewOutcome.Complete)
+            {
+                device.Complete(eventArgs.Node);
+            }
+            else
+            {
+                device.RefreshState(eventArgs.Node);
+            }
         }
     }
 }

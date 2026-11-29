@@ -16,6 +16,9 @@ public partial class ZWaveHub
 
     private ZWaveController? _controller;
 
+    /// <summary>Gets or sets a test hook that runs under the dispatch lock once the devices of a new connection are bound.</summary>
+    internal Action<ZWaveController>? DevicesBound { get; set; }
+
     // Read and written only by the background service: the home ID of the stick at the last connect.
     private uint? _lastHomeId;
 
@@ -130,8 +133,14 @@ public partial class ZWaveHub
         }
 
         UpdateControllerState(controller);
-        BindDevices(controller, matches ? settings.HiddenNodeIds : []);
-        Subscribe(controller);
+        lock (_dispatchLock)
+        {
+            // Subscribed first, so that an event the SDK raises meanwhile waits for the lock and then finds its device bound.
+            Subscribe(controller);
+            BindDevices(controller, matches ? settings.HiddenNodeIds : []);
+            DevicesBound?.Invoke(controller);
+        }
+
         Volatile.Write(ref _controller, controller);
         IsConnected = true;
         StatusMessage = matches ? null : HomeIdMismatchMessage;
