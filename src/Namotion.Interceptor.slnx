@@ -101,6 +101,8 @@
     <Project Path="HomeBlaze/Namotion.Devices.Luxtronik.HomeBlaze/Namotion.Devices.Luxtronik.HomeBlaze.csproj" />
     <Project Path="HomeBlaze/Namotion.Devices.Matter/Namotion.Devices.Matter.csproj" />
     <Project Path="HomeBlaze/Namotion.Devices.Matter.Generator/Namotion.Devices.Matter.Generator.csproj" />
+    <Project Path="HomeBlaze/Namotion.Devices.Matter.HomeBlaze/Namotion.Devices.Matter.HomeBlaze.csproj" />
+    <Project Path="HomeBlaze/Namotion.Devices.Matter.HomeBlaze.Tests/Namotion.Devices.Matter.HomeBlaze.Tests.csproj" />
     <Project Path="HomeBlaze/Namotion.Devices.Matter.Tests/Namotion.Devices.Matter.Tests.csproj" />
     <Project Path="HomeBlaze/Namotion.Devices.SunSpec/Namotion.Devices.SunSpec.csproj" />
     <Project Path="HomeBlaze/Namotion.Devices.SunSpec.Generator/Namotion.Devices.SunSpec.Generator.csproj" />
