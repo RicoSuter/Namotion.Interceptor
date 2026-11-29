@@ -18,8 +18,7 @@ else
         </HeaderContent>
         <RowTemplate>
             @* The name cell takes the keyboard focus, which the rows of the table do not. *@
-            <MudTd DataLabel="Name" tabindex="0" @onkeydown="@(args => OnKeyDownAsync(args, context.NodeId))"
-                   aria-selected="@(context.NodeId == SelectedNodeId ? "true" : "false")" data-testid="matter-node-name">
+            <MudTd DataLabel="Name" tabindex="0" @onkeydown="@(args => OnKeyDownAsync(args, context.NodeId))" data-testid="matter-node-name">
                 @(context.Title ?? "Unnamed node")
                 @if (context.NodeId == NewNodeId)
                 {

@@ -3,7 +3,7 @@
 
 <div class="mt-4" data-testid="matter-node-detail">
     <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Spacing="2">
-        <MudText Typo="Typo.h6">@(Node.Title ?? "Unnamed node")</MudText>
+        <MudText Typo="Typo.h6">@Title</MudText>
         <MudText Typo="Typo.body2" Class="mud-text-secondary">Node @Node.NodeId</MudText>
         @if (Node.SerialNumber is { } serialNumber)
         {
@@ -32,12 +32,15 @@
     [Parameter, EditorRequired]
     public MatterNode Node { get; set; } = default!;
 
+    private string Title => Node.Title ?? "Unnamed node";
+
     private async Task RemoveAsync()
     {
         var node = Node;
+        var title = Title;
         var confirmed = await DialogService.ShowMessageBoxAsync(
             "Remove",
-            $"Remove '{node.Title ?? "Unnamed node"}' from Matter?",
+            $"Remove '{title}' from Matter?",
             yesText: "Remove",
             cancelText: "Cancel");
         if (confirmed != true)
@@ -54,7 +57,7 @@
         catch (Exception exception)
         {
             // Caught, because an exception of an event handler ends the user's connection to HomeBlaze.
-            Snackbar.Add($"'{node.Title ?? "Unnamed node"}' was not removed: {exception.Message}", Severity.Error);
+            Snackbar.Add($"'{title}' was not removed: {exception.Message}", Severity.Error);
         }
         finally
         {

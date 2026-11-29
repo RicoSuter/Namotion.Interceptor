@@ -1,8 +1,6 @@
-<MudTooltip Text="@(Controller.IsConnected ? null : Controller.StatusMessage)">
-    <MudChip T="string" Size="Size.Small" Variant="Variant.Filled" Class="ma-0" Color="@GetColor()" data-testid="matter-connection">
-        @GetText()
-    </MudChip>
-</MudTooltip>
+<MudChip T="string" Size="Size.Small" Variant="Variant.Filled" Class="ma-0" Color="@GetColor()" data-testid="matter-connection">
+    @GetText()
+</MudChip>
 
 @code {
     [Parameter, EditorRequired]
