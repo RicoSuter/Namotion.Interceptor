@@ -35,5 +35,9 @@ public sealed record ZWaveEndpointSnapshot(
     ImmutableArray<string> CapabilityReports,
     ImmutableArray<ZWaveCommandClassId> RemovedCommandClasses);
 
-/// <summary>A command class of an endpoint, with its version (0 when not queried) and whether its static part is interviewed.</summary>
-public sealed record ZWaveCommandClassSnapshot(ZWaveCommandClassId Id, byte Version, bool IsSupported, bool IsControlled, bool IsInterviewed);
+/// <summary>
+/// A command class of an endpoint, with its version (0 when not queried), whether its static part is interviewed and the
+/// revision of the library's interview of the command class it was interviewed in (0 when not interviewed). A command
+/// class whose interview revision differs from the library's is interviewed again.
+/// </summary>
+public sealed record ZWaveCommandClassSnapshot(ZWaveCommandClassId Id, byte Version, bool IsSupported, bool IsControlled, bool IsInterviewed, int InterviewRevision);

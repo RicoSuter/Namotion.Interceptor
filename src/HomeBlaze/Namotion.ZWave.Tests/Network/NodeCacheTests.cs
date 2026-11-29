@@ -308,6 +308,28 @@ public class NodeCacheTests
         Assert.Equal(ZWaveInterviewStage.Complete, reconnected.Nodes[21].InterviewStage);
     }
 
+    [Fact]
+    public async Task WhenTheStaticPartOfACommandClassChangedSinceTheCacheWasWritten_ThenOnlyThatCommandClassIsInterviewedAgain()
+    {
+        // Arrange
+        var cache = new MemoryNodeCache();
+        await InterviewAsync(cache, SimulatedNodes.BinarySwitch(20));
+        cache.Replace(snapshot => WithRootCommandClasses(snapshot, 20, commandClass => commandClass.Id == ZWaveCommandClassId.ManufacturerSpecific ? commandClass with { InterviewRevision = 0 } : commandClass));
+        var second = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+
+        // Act
+        await using var reconnected = await second.ConnectAsync(new ZWaveControllerOptions { NodeCache = cache }).WaitAsync(TestTimeouts.Default);
+        var stageAtConnect = reconnected.Nodes[20].InterviewStage;
+        reconnected.StartInterview();
+        await AsyncTestHelpers.WaitUntilAsync(() => reconnected.Nodes[20].InterviewStage == ZWaveInterviewStage.Complete);
+
+        // Assert
+        Assert.Equal(ZWaveInterviewStage.NodeInfo, stageAtConnect);
+        Assert.Single(second.Nodes[20].Received, item => item.Command is ManufacturerSpecificGet);
+        Assert.DoesNotContain(second.Nodes[20].Received, item => item.Command is VersionCommandClassGet);
+        Assert.DoesNotContain(second.Stick.ReceivedDataFrames, frame => frame.Function == FunctionId.RequestNodeInfo);
+    }
+
     private static Task InterviewAsync(MemoryNodeCache cache, params SimulatedNode[] nodes) => InterviewAsync(cache, new ZWaveControllerOptions(), nodes);
 
     private static async Task InterviewAsync(MemoryNodeCache cache, ZWaveControllerOptions options, params SimulatedNode[] nodes)
@@ -339,6 +361,15 @@ public class NodeCacheTests
             .On<SwitchBinaryGet>(_ => new SwitchBinaryReport { CurrentValue = SwitchBinaryCurrentValue.Off })
             .On<ManufacturerSpecificGet>(_ => new ManufacturerSpecificReport { ManufacturerId = 0x0086, ProductTypeId = 0x0001, ProductId = 0x005A })
             .AnswersVersions(new() { [ZWaveCommandClassId.SwitchBinary] = 1, [ZWaveCommandClassId.ManufacturerSpecific] = 2, [ZWaveCommandClassId.Version] = 2 }, firmware: (1, 2));
+
+    private static ZWaveNetworkSnapshot WithRootCommandClasses(ZWaveNetworkSnapshot snapshot, byte nodeId, Func<ZWaveCommandClassSnapshot, ZWaveCommandClassSnapshot> replace) =>
+        snapshot with
+        {
+            Nodes = [.. snapshot.Nodes.Select(node => node.NodeId != nodeId ? node : node with
+            {
+                Endpoints = [.. node.Endpoints.Select(endpoint => endpoint.Index != 0 ? endpoint : endpoint with { CommandClasses = [.. endpoint.CommandClasses.Select(replace)] })]
+            })]
+        };
 
     private static ZWaveNetworkSnapshot WithCapabilityReports(ZWaveNetworkSnapshot snapshot, byte nodeId, Func<IEnumerable<string>, ImmutableArray<string>> replace) =>
         snapshot with

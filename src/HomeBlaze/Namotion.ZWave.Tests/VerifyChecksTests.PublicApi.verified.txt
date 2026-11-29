@@ -12560,8 +12560,9 @@ namespace Namotion.ZWave.NodeCache
     }
     public sealed class ZWaveCommandClassSnapshot : System.IEquatable<Namotion.ZWave.NodeCache.ZWaveCommandClassSnapshot>
     {
-        public ZWaveCommandClassSnapshot(Namotion.ZWave.CommandClasses.ZWaveCommandClassId Id, byte Version, bool IsSupported, bool IsControlled, bool IsInterviewed) { }
+        public ZWaveCommandClassSnapshot(Namotion.ZWave.CommandClasses.ZWaveCommandClassId Id, byte Version, bool IsSupported, bool IsControlled, bool IsInterviewed, int InterviewRevision) { }
         public Namotion.ZWave.CommandClasses.ZWaveCommandClassId Id { get; init; }
+        public int InterviewRevision { get; init; }
         public bool IsControlled { get; init; }
         public bool IsInterviewed { get; init; }
         public bool IsSupported { get; init; }

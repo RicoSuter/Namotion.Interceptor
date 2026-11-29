@@ -100,12 +100,7 @@ internal static class NodeSnapshots
         hasNotEncodedReports = notEncoded is not null;
         var commandClasses = state.CommandClasses
             .OrderBy(entry => entry.Key)
-            .Select(entry => new ZWaveCommandClassSnapshot(
-                entry.Key,
-                entry.Value.Version,
-                entry.Value.IsSupported,
-                entry.Value.IsControlled,
-                entry.Value.IsInterviewed && notEncoded?.Contains(entry.Key) != true))
+            .Select(entry => CreateCommandClass(entry.Key, entry.Value, entry.Value.IsInterviewed && notEncoded?.Contains(entry.Key) != true))
             .ToImmutableArray();
         var isRoot = index == 0;
         var protocolInfo = node.State.ProtocolInfo;
@@ -118,6 +113,9 @@ internal static class NodeSnapshots
             reports.ToImmutable(),
             [.. state.RemovedCommandClasses.Order()]);
     }
+
+    private static ZWaveCommandClassSnapshot CreateCommandClass(ZWaveCommandClassId id, CommandClassState state, bool isInterviewed) =>
+        new(id, state.Version, state.IsSupported, state.IsControlled, isInterviewed, isInterviewed ? InterviewRevisions.Get(id) : 0);
 
     // The latest version can carry every decoded record, as later versions only append fields.
     private static bool TryEncode(IZWaveCommand report, out string hex)
@@ -194,10 +192,21 @@ internal static class NodeSnapshots
     // Sets needsStaticPart when a command class was marked not interviewed, so that the interview asks for its static part.
     private static EndpointState RestoreEndpointState(ZWaveNetwork network, ZWaveNode node, ZWaveEndpointSnapshot endpointSnapshot, out bool needsStaticPart)
     {
-        var state = CreateEndpointState(endpointSnapshot, out needsStaticPart);
-        if (needsStaticPart)
+        var state = CreateEndpointState(endpointSnapshot, out var hasDroppedReports);
+        if (hasDroppedReports)
         {
             network.Logger.TryLog(LogLevel.Warning, null, "The node cache holds capability reports of node {NodeId} endpoint {Endpoint} this version does not know; they are interviewed again.", node.Id, endpointSnapshot.Index);
+        }
+
+        needsStaticPart = hasDroppedReports;
+        foreach (var commandClass in endpointSnapshot.CommandClasses)
+        {
+            if (commandClass.IsInterviewed && commandClass.InterviewRevision != InterviewRevisions.Get(commandClass.Id))
+            {
+                network.Logger.TryLog(LogLevel.Debug, null, "The interview of {CommandClass} changed since the node cache entry of node {NodeId} endpoint {Endpoint} was written; it is interviewed again.", commandClass.Id, node.Id, endpointSnapshot.Index);
+                state = state.WithoutInterviewed(commandClass.Id);
+                needsStaticPart = true;
+            }
         }
 
         if (endpointSnapshot.Index == 0 && NeedsWakeUpDestination(network, node, state))

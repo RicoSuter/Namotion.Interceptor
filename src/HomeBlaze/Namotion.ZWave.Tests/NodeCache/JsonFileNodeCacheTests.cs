@@ -22,7 +22,7 @@ public sealed class JsonFileNodeCacheTests : IDisposable
         new ZWaveNodeSnapshot(20, ZWaveInterviewStage.Complete,
             new ZWaveProtocolInfo(true, false, true, 3, false, true, false, 0x04, 0x10, 0x01),
             [new ZWaveEndpointSnapshot(0, 0x04, 0x10, 0x01,
-                [new ZWaveCommandClassSnapshot(ZWaveCommandClassId.SwitchBinary, 1, true, false, true)],
+                [new ZWaveCommandClassSnapshot(ZWaveCommandClassId.SwitchBinary, 1, true, false, true, 1)],
                 ["720500860001005A"],
                 [ZWaveCommandClassId.Basic])])
     ]);
@@ -44,7 +44,7 @@ public sealed class JsonFileNodeCacheTests : IDisposable
         Assert.Equal(snapshot.Nodes[0].ProtocolInfo, node.ProtocolInfo);
         Assert.Equal(ZWaveInterviewStage.Complete, node.InterviewStage);
         var endpoint = Assert.Single(node.Endpoints);
-        Assert.Equal(new ZWaveCommandClassSnapshot(ZWaveCommandClassId.SwitchBinary, 1, true, false, true), Assert.Single(endpoint.CommandClasses));
+        Assert.Equal(new ZWaveCommandClassSnapshot(ZWaveCommandClassId.SwitchBinary, 1, true, false, true, 1), Assert.Single(endpoint.CommandClasses));
         Assert.Equal("720500860001005A", Assert.Single(endpoint.CapabilityReports));
         Assert.Equal(ZWaveCommandClassId.Basic, Assert.Single(endpoint.RemovedCommandClasses));
         Assert.True(File.Exists(Path.Combine(_directory, "C0FFEE01.json")));
@@ -52,7 +52,7 @@ public sealed class JsonFileNodeCacheTests : IDisposable
     }
 
     [Fact]
-    public async Task WhenASnapshotIsSaved_ThenTheFileHoldsTheFormatVersionAndNoDerivedProperties()
+    public async Task WhenASnapshotIsSaved_ThenTheFileHoldsTheFormatVersionTheEnumsAsNamesAndNoDerivedProperties()
     {
         // Arrange
         var cache = new JsonFileNodeCache(_directory);
@@ -63,8 +63,10 @@ public sealed class JsonFileNodeCacheTests : IDisposable
         // Assert
         var json = await File.ReadAllTextAsync(Path.Combine(_directory, "C0FFEE01.json"));
         Assert.Contains("\"formatVersion\": 1", json);
-        Assert.Contains("\"interviewStage\": 5", json);
-        Assert.Contains("\"id\": 37", json);
+        Assert.Contains("\"interviewStage\": \"Complete\"", json);
+        Assert.Contains("\"id\": \"SwitchBinary\"", json);
+        Assert.Contains("\"interviewRevision\": 1", json);
+        Assert.Contains("\"removedCommandClasses\": [\n            \"Basic\"", json.ReplaceLineEndings("\n"));
         Assert.DoesNotContain("canSleep", json);
         Assert.DoesNotContain("C0FFEE01", json, StringComparison.OrdinalIgnoreCase);
     }
