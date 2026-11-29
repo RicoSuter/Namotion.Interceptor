@@ -36,11 +36,11 @@
         </MudText>
     }
 
-    @if (_message is { } message)
+    @if (_result is { } result)
     {
-        <MudAlert Severity="@GetSeverity()" Dense="true" Class="mt-3" data-testid="matter-add-result">
-            @message
-            @if (_phase == Phase.Blocked && _needsCredentials)
+        <MudAlert Severity="@result.Severity" Dense="true" Class="mt-3" data-testid="matter-add-result">
+            @result.Message
+            @if (result.OffersCredentials)
             {
                 <MudButton Variant="Variant.Text" Size="Size.Small" Color="Color.Primary" OnClick="CredentialsRequested" data-testid="matter-add-set-credentials">Set Wi-Fi or Thread credentials</MudButton>
             }
@@ -53,20 +53,14 @@
     {
         Idle,
         Checking,
-        Adding,
-        Blocked,
-        Succeeded,
-        Canceled,
-        Failed
+        Adding
     }
 
     private string? _code;
     private Phase _phase;
     private MatterCodeSummary? _summary;
-    private string? _message;
-    private bool _needsCredentials;
+    private Result? _result;
     private CancellationTokenSource? _cancellation;
-    private bool _isDisposed;
 
     [Parameter, EditorRequired]
     public MatterController Controller { get; set; } = default!;
@@ -79,7 +73,7 @@
     [Parameter]
     public EventCallback CredentialsRequested { get; set; }
 
-    private bool IsRunning => _phase is Phase.Checking or Phase.Adding;
+    private bool IsRunning => _phase != Phase.Idle;
 
     private bool CanStart => !IsRunning && Controller.IsConnected && !string.IsNullOrWhiteSpace(_code);
 
@@ -92,7 +86,7 @@
         _cancellation = cancellation;
         _phase = Phase.Checking;
         _summary = null;
-        _message = null;
+        _result = null;
         try
         {
             var plan = await Controller.PlanCommissioningAsync(code, cancellation.Token);
@@ -100,68 +94,47 @@
             if (plan.Problem is { } problem)
             {
                 // With Bluetooth on the server, the only problem a plan reports is missing Wi-Fi credentials and Thread dataset.
-                _needsCredentials = Controller.IsBluetoothEnabled == true;
-                SetResult(Phase.Blocked, problem);
+                _result = new Result(Severity.Warning, problem, OffersCredentials: Controller.IsBluetoothEnabled == true);
                 return;
             }
 
             _phase = Phase.Adding;
-            Render();
+            StateHasChanged();
             var nodeId = await Controller.CommissionAsync(code, plan.NetworkOnly, cancellation.Token);
             _code = null;
-            SetResult(Phase.Succeeded, "The device was added.");
+            _result = new Result(Severity.Success, "The device was added.");
             await NodeAdded.InvokeAsync(nodeId);
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
-            SetResult(Phase.Canceled, _phase == Phase.Adding
+            _result = new Result(Severity.Info, _phase == Phase.Adding
                 ? "Stopped waiting. The Matter server keeps trying until it succeeds or gives up, so the device can still appear in the list."
                 : "Stopped.");
         }
         catch (InvalidOperationException exception)
         {
             // The controller explains a failed plan or commissioning in plain words.
-            SetResult(Phase.Failed, exception.Message);
+            _result = new Result(Severity.Error, exception.Message);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             // Caught, because an exception of an event handler ends the user's connection to HomeBlaze.
-            SetResult(Phase.Failed, "The Matter server did not answer: " + exception.Message);
+            _result = new Result(Severity.Error, "The Matter server did not answer: " + exception.Message);
         }
         finally
         {
+            _phase = Phase.Idle;
             _cancellation = null;
         }
     }
 
     private void Cancel() => _cancellation?.Cancel();
 
-    private void SetResult(Phase phase, string message)
-    {
-        _phase = phase;
-        _message = message;
-    }
-
-    private void Render()
-    {
-        if (!_isDisposed)
-        {
-            StateHasChanged();
-        }
-    }
-
-    private Severity GetSeverity() => _phase switch
-    {
-        Phase.Succeeded => Severity.Success,
-        Phase.Canceled => Severity.Info,
-        Phase.Blocked => Severity.Warning,
-        _ => Severity.Error
-    };
-
     public void Dispose()
     {
         // Leaving the page stops waiting; the server keeps commissioning.
-        _isDisposed = true;
         _cancellation?.Cancel();
     }
+
+    private sealed record Result(Severity Severity, string Message, bool OffersCredentials = false);
 }
