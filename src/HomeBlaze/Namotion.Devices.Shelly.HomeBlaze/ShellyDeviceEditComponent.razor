@@ -88,7 +88,7 @@
             <MudText>Phase netted energy script: @script.State</MudText>
             @if (!string.IsNullOrEmpty(script.StatusMessage))
             {
-                <MudAlert Severity="@(script.State == ShellyScriptState.Failed ? Severity.Error : Severity.Info)" Class="mt-2">@script.StatusMessage</MudAlert>
+                <MudAlert Severity="@(script.State switch { ShellyScriptState.Failed => Severity.Error, ShellyScriptState.Unsupported or ShellyScriptState.Stopped => Severity.Warning, _ => Severity.Info })" Class="mt-2">@script.StatusMessage</MudAlert>
             }
         }
     }

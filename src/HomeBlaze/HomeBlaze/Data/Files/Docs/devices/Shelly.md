@@ -55,7 +55,7 @@ The Discover page of the create dialog finds Shelly devices of the second genera
 | `SignalStrength` | WiFi RSSI in dBm (`null` on Ethernet) |
 | `Uptime` | Device uptime |
 | `Switches` / `Covers` / `Inputs` / `TemperatureSensors` / `EnergyMeter` | Child subjects of the discovered components (`EnergyMeter` is null without `em:0`) |
-| `PhaseNettedEnergyScript` | The managed phase netted energy script while `IsPhaseNettedEnergyScriptEnabled` is on, otherwise null: `State` (`Pending` until synchronized on the current connection, `Running`, `Stopped`, `Failed`, `Unsupported`), `StatusMessage` and the device's `ScriptId` |
+| `PhaseNettedEnergyScript` | The managed phase netted energy script while `IsPhaseNettedEnergyScriptEnabled` is on, otherwise null: `State` (`Pending` until synchronized on the current connection, also after a poll error, `Running`, `Stopped`, `Failed`, `Unsupported`), `StatusMessage` and the device's `ScriptId` |
 
 ## Component Types
 
@@ -159,11 +159,11 @@ A Pro 3EM in the triphase profile, with a firmware that supports scripts and vir
 
 ### Installation
 
-Turn on `IsPhaseNettedEnergyScriptEnabled` (in the edit dialog: "Manage the phase netted energy script on this device"). At the next connect HomeBlaze creates the script `HomeBlaze phase netted energy` on the device, uploads the code shipped with HomeBlaze ([phase-netted-energy.js](https://github.com/RicoSuter/Namotion.Interceptor/blob/master/src/HomeBlaze/Namotion.Devices.Shelly/Scripts/phase-netted-energy.js)), enables "Run on startup" and starts it. The two components appear within seconds, HomeBlaze picks them up after its next poll, and `IsTotalEnergyPhaseNetted` becomes `true`. `PhaseNettedEnergyScript` shows whether the script runs and any error the device reports.
+Turn on `IsPhaseNettedEnergyScriptEnabled` (in the edit dialog: "Manage the phase netted energy script on this device"). After you save, HomeBlaze reconnects at once and synchronizes after the first poll: it creates the script `HomeBlaze phase netted energy` on the device, uploads the code shipped with HomeBlaze ([phase-netted-energy.js](https://github.com/RicoSuter/Namotion.Interceptor/blob/master/src/HomeBlaze/Namotion.Devices.Shelly/Scripts/phase-netted-energy.js)), enables "Run on startup" and starts it. The two components appear within seconds, HomeBlaze picks them up after its next poll, and `IsTotalEnergyPhaseNetted` becomes `true`. `PhaseNettedEnergyScript` shows whether the script runs and any error the device reports.
 
-HomeBlaze owns a script only when it is named `HomeBlaze phase netted energy` and its first line is the comment `// Managed by HomeBlaze. ...` that HomeBlaze writes. It never changes any other script, with one exception while the setting is on: a single copy is taken over, either a script installed by hand from `phase-netted-energy.js` (recognized by its first comment line) or a HomeBlaze script renamed on the device. HomeBlaze renames the copy, uploads the current code and starts it; the counters continue from their published values. If more than one copy exists, HomeBlaze changes nothing and reports `Failed`. A hand copy whose first comment line was removed is not recognized, so delete it before turning the setting on.
+HomeBlaze owns a script only when it is named `HomeBlaze phase netted energy` and its first line is the comment `// Managed by HomeBlaze. ...` that HomeBlaze writes. It never changes any other script, with one exception while the setting is on: a single copy is taken over, either a script installed by hand from `phase-netted-energy.js` (recognized by a first line starting with `// Phase netted energy counters for the Shelly Pro 3EM`) or a HomeBlaze script renamed on the device. HomeBlaze renames the copy, uploads the current code and starts it; the counters continue from their published values. If a copy exists next to the HomeBlaze script, or more than one copy exists, HomeBlaze changes nothing and reports `Failed`. A hand copy whose first comment line was removed is not recognized, so delete it before turning the setting on.
 
-The device runs at most three scripts at a time. If three other scripts already run, starting fails and `PhaseNettedEnergyScript` shows `Failed` with the device's message. HomeBlaze starts the script before it enables "Run on startup", so the script is then left uploaded but not enabled, and it does not compete at the next reboot. HomeBlaze retries after `RetryInterval`.
+The device runs at most three scripts at a time. If three other scripts already run, starting fails and `PhaseNettedEnergyScript` shows `Failed` with the device's message. HomeBlaze starts the script before it enables "Run on startup", so a newly created script is then left uploaded and stopped, but not enabled, and does not compete at the next reboot. An existing script keeps its "Run on startup" setting. HomeBlaze retries after `RetryInterval`.
 
 To install the script by hand instead, leave the setting off:
 
@@ -175,9 +175,9 @@ The script finds the components by name and creates missing ones on a free ID. T
 
 ### Updating and Removing
 
-With the setting on, HomeBlaze compares the code on the device with the shipped code at every connect and uploads it again when it differs, so HomeBlaze updates bring script updates and edits made on the device are overwritten. A script stopped on the device, by hand or by itself, is started again at the next connect, which also happens after a transient connection error.
+With the setting on, HomeBlaze compares the code on the device with the shipped code at every connect and uploads it again when it differs, so HomeBlaze updates bring script updates and edits made on the device are overwritten. A script stopped on the device, by hand or by itself, is started again at the next connect, which also happens after a transient connection error. A script deleted on the device is created again after `RetryInterval`.
 
-Turning the setting off stops and deletes the script. The components and the stored state stay on the device: `IsTotalEnergyPhaseNetted` stays `true` and the counters stop changing. Turning it on again continues from the counters and books the time in between as one net correction.
+Turning the setting off stops and deletes the script HomeBlaze owns (named `HomeBlaze phase netted energy` with its managed first line) at once after you save; a hand-installed or renamed copy stays on the device and keeps running. The components and the stored state stay on the device: `IsTotalEnergyPhaseNetted` stays `true` and the counters stop changing. Turning it on again continues from the counters and books the time in between as one net correction.
 
 For a hand-installed script, replace its code and restart it to update it; it continues from the published values.
 
