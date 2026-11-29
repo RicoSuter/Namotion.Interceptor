@@ -428,6 +428,42 @@ public class ZWaveHubConnectionTests
     }
 
     [Fact]
+    public async Task WhenTheHubReconnectsWhileARequestWaitsForTheWakeUp_ThenTheRequestFailsWithObjectDisposedException()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.SleepingSensor(30));
+        var hub = ZWaveTestHost.CreateHub(simulator);
+        await using var running = await ZWaveTestHost.StartAsync(hub);
+        await AsyncTestHelpers.WaitUntilAsync(() => hub.IsConnected && hub.Devices.ContainsKey(30));
+        var request = hub.Devices[30].SetConfigurationParameterAsync(1, 5, 1, CancellationToken.None);
+        await simulator.Time.WaitForTimerAsync(ZWaveDevice.WakeUpTimeout);
+
+        // Act
+        await hub.ReconnectAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => request.WaitAsync(TestTimeouts.Default));
+    }
+
+    [Fact]
+    public async Task WhenTheStickDisconnectsWhileARequestWaitsForTheWakeUp_ThenTheRequestFailsWithZWaveConnectionException()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.SleepingSensor(30));
+        var hub = ZWaveTestHost.CreateHub(simulator);
+        await using var running = await ZWaveTestHost.StartAsync(hub);
+        await AsyncTestHelpers.WaitUntilAsync(() => hub.IsConnected && hub.Devices.ContainsKey(30));
+        var request = hub.Devices[30].SetConfigurationParameterAsync(1, 5, 1, CancellationToken.None);
+        await simulator.Time.WaitForTimerAsync(ZWaveDevice.WakeUpTimeout);
+
+        // Act
+        simulator.Stick.Disconnect();
+
+        // Assert
+        await Assert.ThrowsAsync<ZWaveConnectionException>(() => request.WaitAsync(TestTimeouts.Default));
+    }
+
+    [Fact]
     public async Task WhenTheReadBackGetIsNotAnswered_ThenTheOperationSucceeds()
     {
         // Arrange

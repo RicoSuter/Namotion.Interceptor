@@ -11,6 +11,7 @@ public partial class ZWaveDevice
     /// not fail the request, as the node acknowledged it.
     /// </summary>
     /// <exception cref="InvalidOperationException">The stick is not connected, the node is not in the network or presumed dead, or the endpoint is not available, as a reinterview set it aside or the node no longer has it.</exception>
+    /// <exception cref="ObjectDisposedException">The hub closed the connection while the request ran, as it reconnected or stopped.</exception>
     /// <exception cref="TimeoutException">A sleeping node did not wake up in time for the request.</exception>
     internal async Task SendAsync(byte endpointIndex, Func<ZWaveEndpoint, CancellationToken, Task> send, Func<ZWaveEndpoint, CancellationToken, Task>? readBack, CancellationToken cancellationToken)
     {

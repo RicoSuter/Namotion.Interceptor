@@ -221,12 +221,14 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
 
     /// <summary>Sends No Operation to the node once and returns whether it acknowledged it; also while the node sleeps.</summary>
     /// <exception cref="InvalidOperationException">The stick is not connected.</exception>
+    /// <exception cref="ObjectDisposedException">The hub closed the connection while the request ran, as it reconnected or stopped.</exception>
     /// <exception cref="ZWaveException">The request failed in the SDK: <see cref="ZWaveConnectionException"/>, <see cref="ZWaveTransmitException"/> or <see cref="ZWaveTimeoutException"/>.</exception>
     [Operation(Title = "Ping", Description = "Sends a No Operation frame to the device and returns whether it acknowledged it.", Icon = "NetworkPing", Position = 1)]
     public async Task<bool> PingAsync(CancellationToken cancellationToken) => await GetNode().PingAsync(cancellationToken);
 
     /// <summary>Reads the current values again; a sleeping node answers at its next wake-up, at most <see cref="WakeUpTimeout"/> later.</summary>
     /// <exception cref="InvalidOperationException">The stick is not connected, the node's interview has not completed, so the values to read are not known, or the node is presumed dead.</exception>
+    /// <exception cref="ObjectDisposedException">The hub closed the connection while the request ran, as it reconnected or stopped.</exception>
     /// <exception cref="TimeoutException">A sleeping node did not wake up within <see cref="WakeUpTimeout"/>.</exception>
     /// <exception cref="ZWaveException">The request failed in the SDK: <see cref="ZWaveConnectionException"/>, <see cref="ZWaveTransmitException"/> or <see cref="ZWaveTimeoutException"/>.</exception>
     [Operation(Title = "Refresh", Description = "Reads the current values of the device again. A sleeping device answers at its next wake-up.", Icon = "Refresh", Position = 2)]
@@ -248,6 +250,7 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
     /// </summary>
     /// <exception cref="InvalidOperationException">The stick is not connected.</exception>
     /// <exception cref="ZWaveConnectionException">The connection failed before the SDK accepted the interview.</exception>
+    /// <exception cref="ObjectDisposedException">The hub closed the connection before the SDK accepted the interview, as it reconnected or stopped.</exception>
     [Operation(Title = "Interview Again", Description = "Starts interviewing the device again, for example after a firmware update. A sleeping device is interviewed at its next wake-up.", Icon = "Replay", Position = 3)]
     public async Task ReinterviewAsync(CancellationToken cancellationToken)
     {
@@ -266,6 +269,7 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
     /// <summary>Sets a configuration parameter of the root device to a signed value of 1, 2 or 4 bytes.</summary>
     /// <exception cref="ArgumentOutOfRangeException">The number is outside 0 to 255, the size is not 1, 2 or 4, or the value does not fit the size.</exception>
     /// <exception cref="InvalidOperationException">The stick is not connected, or the node is presumed dead.</exception>
+    /// <exception cref="ObjectDisposedException">The hub closed the connection while the request ran, as it reconnected or stopped.</exception>
     /// <exception cref="TimeoutException">A sleeping node did not wake up within <see cref="WakeUpTimeout"/>.</exception>
     /// <exception cref="ZWaveException">The request failed in the SDK: <see cref="ZWaveConnectionException"/>, <see cref="ZWaveTransmitException"/> or <see cref="ZWaveTimeoutException"/>.</exception>
     [Operation(Title = "Set Configuration Parameter", Description = "Sets a configuration parameter of the device, as its manual describes, to a signed value of 1, 2 or 4 bytes.", Icon = "Tune", Position = 4, RequiresConfirmation = true)]
