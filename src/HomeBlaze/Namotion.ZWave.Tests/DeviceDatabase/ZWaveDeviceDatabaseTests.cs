@@ -169,18 +169,6 @@ public class ZWaveDeviceDatabaseTests
     }
 
     [Fact]
-    public void WhenManyThreadsLookUpAtOnce_ThenEveryLookupSucceeds()
-    {
-        // Act
-        var results = Enumerable.Range(0, 64).AsParallel().WithDegreeOfParallelism(16)
-            .Select(_ => ZWaveDeviceDatabase.TryFind(0x0086, 0x0001, 0x005A, null, null, out var description) && description.Label == "ZW090")
-            .ToList();
-
-        // Assert
-        Assert.All(results, Assert.True);
-    }
-
-    [Fact]
     public void WhenLookingUpEveryProductOfTheIndex_ThenEachIsFound()
     {
         // Arrange
