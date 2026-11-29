@@ -8,8 +8,15 @@ namespace Namotion.Devices.Matter.HomeBlaze;
 /// <summary>Formats a raw Matter attribute value as text in specification units, without reflection.</summary>
 internal static class MatterValueText
 {
-    /// <summary>Gets the text of a value, or null for a value that is not reported.</summary>
-    public static string? Format(object? value)
+    // The attributes that list attribute, command, event or cluster IDs, which Matter tools show in hex.
+    private static readonly HashSet<string> IdListAttributes =
+        ["AttributeList", "AcceptedCommandList", "GeneratedCommandList", "EventList", "ServerList", "ClientList"];
+
+    /// <summary>
+    /// Gets the text of a value, or null for a value that is not reported. The attribute name selects the hex format
+    /// of the ID lists, such as <c>[0x0000, 0x4001]</c>.
+    /// </summary>
+    public static string? Format(object? value, string? attributeName = null)
     {
         if (value is null)
         {
@@ -17,8 +24,32 @@ internal static class MatterValueText
         }
 
         var text = new StringBuilder();
-        Append(text, value);
+        if (value is IReadOnlyList<uint> ids && attributeName is not null && IdListAttributes.Contains(attributeName))
+        {
+            AppendIdList(text, ids);
+        }
+        else
+        {
+            Append(text, value);
+        }
+
         return text.ToString();
+    }
+
+    private static void AppendIdList(StringBuilder text, IReadOnlyList<uint> ids)
+    {
+        text.Append('[');
+        for (var index = 0; index < ids.Count; index++)
+        {
+            if (index > 0)
+            {
+                text.Append(", ");
+            }
+
+            text.Append("0x").Append(ids[index].ToString("X4", CultureInfo.InvariantCulture));
+        }
+
+        text.Append(']');
     }
 
     private static void Append(StringBuilder text, object value)

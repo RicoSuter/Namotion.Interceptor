@@ -61,4 +61,40 @@ public class MatterValueTextTests
         // Assert
         Assert.Equal("[6, 8, 29]", text);
     }
+
+    [Theory]
+    [InlineData("AttributeList")]
+    [InlineData("AcceptedCommandList")]
+    [InlineData("GeneratedCommandList")]
+    [InlineData("EventList")]
+    [InlineData("ServerList")]
+    [InlineData("ClientList")]
+    public void WhenValueIsAnIdListAttribute_ThenTextListsTheIdsInHex(string attributeName)
+    {
+        // Act
+        var text = MatterValueText.Format((IReadOnlyList<uint>)[0x0000, 0x4001, 0xFFFB, 0xFFF10001], attributeName);
+
+        // Assert
+        Assert.Equal("[0x0000, 0x4001, 0xFFFB, 0xFFF10001]", text);
+    }
+
+    [Fact]
+    public void WhenAnIdListIsEmpty_ThenTextIsEmptyBrackets()
+    {
+        // Act
+        var text = MatterValueText.Format((IReadOnlyList<uint>)[], "AttributeList");
+
+        // Assert
+        Assert.Equal("[]", text);
+    }
+
+    [Fact]
+    public void WhenListOfNumbersIsNoIdListAttribute_ThenTextStaysDecimal()
+    {
+        // Act
+        var text = MatterValueText.Format((IReadOnlyList<uint>)[6, 8, 29], "PartsList");
+
+        // Assert
+        Assert.Equal("[6, 8, 29]", text);
+    }
 }
