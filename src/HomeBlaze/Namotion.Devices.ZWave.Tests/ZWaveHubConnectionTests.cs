@@ -257,6 +257,34 @@ public class ZWaveHubConnectionTests
     }
 
     [Fact]
+    public async Task WhenTheStickBelongsToAnotherNetwork_ThenADeviceShowsNoConfigurationAndRefusesToSaveOne()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+        var configurations = new Dictionary<int, ZWaveDeviceConfiguration> { [20] = new() { Name = "Plug" } };
+        var host = ZWaveTestHost.Create(simulator, configure: hub =>
+        {
+            hub.HomeId = 0x12345678;
+            hub.DeviceConfigurations = configurations;
+        });
+        var hub = host.Hub!;
+        await using var running = await ZWaveTestHost.StartAsync(hub);
+        await WaitForSwitchAsync(hub, 20, 0);
+        var device = hub.Devices[20];
+
+        // Act
+        var configuration = device.Configuration;
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => device.UpdateConfigurationAsync("Other", isHidden: false, CancellationToken.None).WaitAsync(TestTimeouts.Default));
+
+        // Assert
+        Assert.True(hub.IsHomeIdMismatch);
+        Assert.Null(configuration);
+        Assert.Equal("The stick belongs to another network than the configured one, so the device configuration cannot be changed.", exception.Message);
+        Assert.Same(configurations, hub.DeviceConfigurations);
+        Assert.Equal(0, host.WriteCount);
+    }
+
+    [Fact]
     public async Task WhenTheStickBelongsToAnotherNetworkAndNoDeviceIsHidden_ThenTheHubConnectsOnce()
     {
         // Arrange

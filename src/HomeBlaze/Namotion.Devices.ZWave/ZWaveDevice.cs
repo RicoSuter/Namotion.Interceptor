@@ -198,7 +198,7 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
         }
     }
 
-    /// <summary>Gets the configuration of the device in its hub, or null when it has none.</summary>
+    /// <summary>Gets the configuration of the device in its hub, or null when it has none or the stick belongs to another network than the configured one.</summary>
     public ZWaveDeviceConfiguration? Configuration => _hub.GetDeviceConfiguration(NodeId);
 
     [Derived]
@@ -288,6 +288,7 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
     /// once, hiding or showing the device reconnects the hub.
     /// </summary>
     /// <returns>Whether the configuration was written; false when the hub is stored nowhere.</returns>
+    /// <exception cref="InvalidOperationException">The stick belongs to another network than the configured one, whose configuration this device does not belong to.</exception>
     public Task<bool> UpdateConfigurationAsync(string? name, bool isHidden, CancellationToken cancellationToken) =>
         _hub.UpdateDeviceConfigurationAsync(NodeId, new ZWaveDeviceConfiguration
         {

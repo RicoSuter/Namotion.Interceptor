@@ -103,12 +103,18 @@ public partial class ZWaveHub
     /// it. Concurrent updates are applied one at a time.
     /// </summary>
     /// <returns>Whether a configuration writer stored the configuration.</returns>
+    /// <exception cref="InvalidOperationException">The stick belongs to another network than the configured one.</exception>
     internal async Task<bool> UpdateDeviceConfigurationAsync(int nodeId, ZWaveDeviceConfiguration? configuration, CancellationToken cancellationToken)
     {
         bool isWritten;
         await _configurationLock.WaitAsync(cancellationToken);
         try
         {
+            if (IsHomeIdMismatch)
+            {
+                throw new InvalidOperationException("The stick belongs to another network than the configured one, so the device configuration cannot be changed.");
+            }
+
             var configurations = new Dictionary<int, ZWaveDeviceConfiguration>(DeviceConfigurations);
             if (configuration is null || configuration.IsEmpty)
             {
