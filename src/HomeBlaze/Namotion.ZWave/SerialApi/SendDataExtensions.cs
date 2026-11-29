@@ -22,7 +22,7 @@ internal static class SendDataExtensions
 
         var callback = await driver.SendCallbackRequestAsync(FunctionId.SendData, payload, SerialApiCallback.SendData, cancellationToken).ConfigureAwait(false);
         return callback is { } frame
-            ? new SendDataResult(true, (ZWaveTransmitStatus)frame.Payload[1], frame.Payload.AsMemory(2))
+            ? new SendDataResult(true, (ZWaveTransmitStatus)frame.Payload[1])
             : SendDataResult.NotAccepted;
     }
 }

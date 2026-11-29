@@ -34,7 +34,6 @@ public class SerialApiDriverSendDataTests
             FrameEncoder.Encode(FrameType.Request, FunctionId.SendData, stick.ReceivedDataFrames[0].Payload));
         Assert.True(result.IsAccepted);
         Assert.Equal(ZWaveTransmitStatus.Ok, result.TransmitStatus);
-        Assert.Equal(new byte[] { 0x00, 0x02 }, result.TransmitReport.ToArray());
     }
 
     [Fact]
