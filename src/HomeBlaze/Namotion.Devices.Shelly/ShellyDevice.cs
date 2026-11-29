@@ -467,31 +467,27 @@ public partial class ShellyDevice : BackgroundService,
     }
 
     /// <summary>
-    /// Installs or removes the managed scripts to match the settings; never throws except on cancellation, so a failing
-    /// synchronization does not disconnect. A failure is retried after <see cref="RetryInterval"/>.
+    /// Installs the managed scripts that have a subject and removes the others, so a setting written without
+    /// <see cref="ApplyConfigurationAsync"/> takes effect only once <see cref="UpdateScriptSubjects"/> runs at the next
+    /// apply or reconnect. Never throws except on cancellation, so a failing synchronization does not disconnect. A
+    /// failure is retried after <see cref="RetryInterval"/>.
     /// </summary>
     internal async Task SynchronizeScriptsAsync(HttpClient client, string hostAddress, CancellationToken cancellationToken)
     {
-        bool isEnabled;
         bool isSupported;
         ShellyScript? script;
         lock (_updateLock)
         {
-            isEnabled = IsPhaseNettedEnergyScriptEnabled;
             isSupported = _hasEnergyData;
             script = PhaseNettedEnergyScript;
         }
 
         var rpc = new ShellyRpcClient(client, hostAddress);
-        var definition = ShellyScriptDefinition.PhaseNettedEnergy;
         try
         {
-            if (isEnabled)
+            var definition = ShellyScriptDefinition.PhaseNettedEnergy;
+            if (script != null)
             {
-                // The subject exists whenever the setting is on (UpdateScriptSubjects); never fall through to removing.
-                if (script == null)
-                    return;
-
                 var result = await ShellyScriptSynchronizer.InstallAsync(rpc, definition, isSupported, cancellationToken);
 
                 // One lock section, so a full status parsed in between cannot have its missing-script reset overwritten.
@@ -504,7 +500,7 @@ public partial class ShellyDevice : BackgroundService,
 
                 if (result.State == ShellyScriptState.Failed)
                 {
-                    OnScriptSynchronizationFailed(null, result.Message);
+                    OnScriptSynchronizationFailed(null, result.Message, isInstalling: true);
                     return;
                 }
             }
@@ -526,22 +522,27 @@ public partial class ShellyDevice : BackgroundService,
                 script?.ApplySyncFailure(exception.Message);
             }
 
-            OnScriptSynchronizationFailed(exception, exception.Message);
+            OnScriptSynchronizationFailed(exception, exception.Message, isInstalling: script != null);
         }
     }
 
-    private void OnScriptSynchronizationFailed(Exception? exception, string? message)
+    private void OnScriptSynchronizationFailed(Exception? exception, string? message, bool isInstalling)
     {
         lock (_updateLock)
         {
             _nextScriptSynchronization = DateTimeOffset.UtcNow + RetryInterval;
         }
 
-        // Only the first failure of a streak is a warning, so a persistent failure does not log one per retry.
-        _logger.Log(_isScriptSynchronizationFailing ? LogLevel.Debug : LogLevel.Warning, exception,
+        // A failed removal is always debug, so a device that never had the feature on gets no new warnings, and it does
+        // not count for the streak. Only the first install failure of a streak is a warning, so a persistent failure
+        // does not log one per retry.
+        var logLevel = isInstalling && !_isScriptSynchronizationFailing ? LogLevel.Warning : LogLevel.Debug;
+        _logger.Log(logLevel, exception,
             "Shelly device {HostAddress} script synchronization failed ({Message}), retrying after {RetryInterval}",
             HostAddress, message, RetryInterval);
-        _isScriptSynchronizationFailing = true;
+
+        if (isInstalling)
+            _isScriptSynchronizationFailing = true;
     }
 
     private async Task<(int NextOffset, int Total, int? ConfigurationRevision)> ReadVirtualNumbersPageAsync(

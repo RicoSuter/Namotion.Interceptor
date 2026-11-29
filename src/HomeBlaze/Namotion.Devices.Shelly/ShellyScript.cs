@@ -35,6 +35,7 @@ public partial class ShellyScript :
         ShellyScriptState.Running => "Success",
         ShellyScriptState.Stopped => "Warning",
         ShellyScriptState.Failed => "Error",
+        ShellyScriptState.Unsupported => "Warning",
         _ => null
     };
 

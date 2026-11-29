@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
@@ -8,9 +9,9 @@ public class ShellyDeviceScriptTests
 {
     private const string EnergyDataStatus = """{ "emdata:0": { "id": 0, "total_act": 1000.0, "total_act_ret": 10.0 } }""";
 
-    private static ShellyDevice CreateDevice(bool isEnabled = true, bool hasEnergyData = true)
+    private static ShellyDevice CreateDevice(bool isEnabled = true, bool hasEnergyData = true, ILogger<ShellyDevice>? logger = null)
     {
-        var device = new ShellyDevice(new TestHttpClientFactory(), NullLogger<ShellyDevice>.Instance)
+        var device = new ShellyDevice(new TestHttpClientFactory(), logger ?? NullLogger<ShellyDevice>.Instance)
         {
             HostAddress = "shelly.test",
             IsPhaseNettedEnergyScriptEnabled = isEnabled
@@ -116,6 +117,98 @@ public class ShellyDeviceScriptTests
         // Assert
         Assert.Empty(fake.Scripts);
         Assert.Null(device.PhaseNettedEnergyScript);
+    }
+
+    [Fact]
+    public async Task WhenSettingTurnsOffWithoutUpdatingSubjects_ThenSyncInstallsUntilSubjectsAreUpdated()
+    {
+        // Arrange
+        var device = CreateDevice();
+        var fake = new FakeShellyScriptDevice();
+        device.IsPhaseNettedEnergyScriptEnabled = false;
+
+        // Act
+        await SynchronizeAsync(device, fake);
+        var scriptsBeforeUpdate = fake.Scripts.Count;
+        device.UpdateScriptSubjects();
+        await SynchronizeAsync(device, fake);
+
+        // Assert
+        Assert.Equal(1, scriptsBeforeUpdate);
+        Assert.Empty(fake.Scripts);
+        Assert.Null(device.PhaseNettedEnergyScript);
+    }
+
+    [Fact]
+    public async Task WhenSettingTurnsOnWithoutUpdatingSubjects_ThenSyncDoesNotInstall()
+    {
+        // Arrange
+        var device = CreateDevice(isEnabled: false);
+        var fake = new FakeShellyScriptDevice();
+        device.IsPhaseNettedEnergyScriptEnabled = true;
+
+        // Act
+        await SynchronizeAsync(device, fake);
+
+        // Assert
+        Assert.Empty(fake.Scripts);
+        Assert.Null(device.PhaseNettedEnergyScript);
+    }
+
+    [Fact]
+    public async Task WhenRemoveFails_ThenFailureIsLoggedAsDebugAndRetried()
+    {
+        // Arrange
+        var logger = new RecordingLogger();
+        var device = CreateDevice(isEnabled: false, logger: logger);
+        device.RetryInterval = TimeSpan.FromHours(1);
+        var fake = new FakeShellyScriptDevice { FailWhen = (method, _) => method == "Script.Delete" };
+        fake.Add(ShellyScriptDefinition.PhaseNettedEnergy.Name, ShellyScriptDefinition.PhaseNettedEnergy.UploadedCode, isRunning: false);
+
+        // Act
+        await SynchronizeAsync(device, fake);
+
+        // Assert
+        Assert.Equal(new[] { LogLevel.Debug }, logger.Levels);
+        Assert.False(device.IsScriptSynchronizationDue);
+    }
+
+    [Fact]
+    public async Task WhenInstallFailsAfterRemoveFailed_ThenFirstInstallFailureIsLoggedAsWarning()
+    {
+        // Arrange
+        var logger = new RecordingLogger();
+        var device = CreateDevice(isEnabled: false, logger: logger);
+        var fake = new FakeShellyScriptDevice { FailWhen = (method, _) => method is "Script.Delete" or "Script.Start" };
+        fake.Add(ShellyScriptDefinition.PhaseNettedEnergy.Name, ShellyScriptDefinition.PhaseNettedEnergy.UploadedCode, isRunning: false);
+        await SynchronizeAsync(device, fake);
+        device.IsPhaseNettedEnergyScriptEnabled = true;
+        device.UpdateScriptSubjects();
+
+        // Act
+        await SynchronizeAsync(device, fake);
+        await SynchronizeAsync(device, fake);
+
+        // Assert
+        Assert.Equal(new[] { LogLevel.Debug, LogLevel.Warning, LogLevel.Debug }, logger.Levels);
+    }
+
+    [Theory]
+    [InlineData(ShellyScriptState.Pending, null)]
+    [InlineData(ShellyScriptState.Running, "Success")]
+    [InlineData(ShellyScriptState.Stopped, "Warning")]
+    [InlineData(ShellyScriptState.Failed, "Error")]
+    [InlineData(ShellyScriptState.Unsupported, "Warning")]
+    public void WhenScriptHasState_ThenIconColorMatches(ShellyScriptState state, string? expectedColor)
+    {
+        // Arrange
+        var script = new ShellyScript("Test script");
+
+        // Act
+        script.State = state;
+
+        // Assert
+        Assert.Equal(expectedColor, script.IconColor);
     }
 
     [Fact]
@@ -331,5 +424,19 @@ public class ShellyDeviceScriptTests
     private sealed class TestHttpClientFactory : IHttpClientFactory
     {
         public HttpClient CreateClient(string name) => new();
+    }
+
+    private sealed class RecordingLogger : ILogger<ShellyDevice>
+    {
+        public List<LogLevel> Levels { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            Levels.Add(logLevel);
+        }
     }
 }
