@@ -213,6 +213,52 @@ public class ZWaveHubConnectionTests
     }
 
     [Fact]
+    public async Task WhenTheStickBelongsToAnotherNetworkAndNoDeviceIsHidden_ThenTheHubConnectsOnce()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+        var hub = ZWaveTestHost.CreateHub(simulator, configure: hub =>
+        {
+            hub.HomeId = 0x12345678;
+            hub.DeviceConfigurations = new() { [20] = new ZWaveDeviceConfiguration { Name = "Plug" } };
+        });
+
+        // Act
+        await using var running = await ZWaveTestHost.StartAsync(hub);
+        await WaitForSwitchAsync(hub, 20, 0);
+        await hub.Devices[20].PingAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.True(hub.IsHomeIdMismatch);
+        Assert.Equal("ZW090 (20)", hub.Devices[20].Title);
+        Assert.Equal(1, simulator.CountConnects());
+    }
+
+    [Fact]
+    public async Task WhenAHiddenDeviceIsShownAgain_ThenTheHubReconnectsAndCreatesItsSubject()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20), SimulatedNodes.BinarySwitch(21));
+        var hub = ZWaveTestHost.CreateHub(simulator, configure: hub =>
+        {
+            hub.HomeId = SimulatedController.HomeId;
+            hub.DeviceConfigurations = new() { [21] = new ZWaveDeviceConfiguration { IsHidden = true } };
+        });
+        await using var running = await ZWaveTestHost.StartAsync(hub);
+        await WaitForSwitchAsync(hub, 20, 0);
+        var device = hub.Devices[20];
+
+        // Act
+        await hub.UpdateDeviceConfigurationAsync(21, new ZWaveDeviceConfiguration { IsHidden = false }, CancellationToken.None).WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        await WaitForSwitchAsync(hub, 21, 0);
+        Assert.Equal(2, simulator.CountConnects());
+        Assert.Same(device, hub.Devices[20]);
+        Assert.False(hub.DeviceConfigurations.ContainsKey(21));
+    }
+
+    [Fact]
     public async Task WhenANodeHasEndpoints_ThenEachEndpointGetsItsSwitchAndOperationsAddressIt()
     {
         // Arrange
@@ -474,6 +520,30 @@ public class ZWaveHubConnectionTests
     }
 
     [Fact]
+    public async Task WhenTheInterviewStageIsLoweredByAReinterview_ThenNoComponentIsRemoved()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.MultiChannelSwitch(22));
+        var hub = ZWaveTestHost.CreateHub(simulator);
+        await using var running = await ZWaveTestHost.StartAsync(hub);
+        var first = await WaitForSwitchAsync(hub, 22, 1);
+        var second = await WaitForSwitchAsync(hub, 22, 2);
+        var device = hub.Devices[22];
+
+        // The node no longer answers its identity, so the interview stays before Complete.
+        simulator.Nodes[22].On<ManufacturerSpecificGet>(_ => null);
+
+        // Act
+        await device.ReinterviewAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
+        await AsyncTestHelpers.WaitUntilAsync(() => device.InterviewOutcome == ZWaveInterviewOutcome.InProgress && device.InterviewStage != ZWaveInterviewStage.Complete);
+
+        // Assert
+        Assert.Same(first, device.Switches[1]);
+        Assert.Same(second, device.Switches[2]);
+        Assert.Equal(2, device.Switches.Count);
+    }
+
+    [Fact]
     public async Task WhenADeviceIsRefreshed_ThenItsValuesAreReadAgain()
     {
         // Arrange
@@ -600,6 +670,25 @@ public class ZWaveHubConnectionTests
         Assert.False(hub.IsConnected);
         Assert.False(simulator.Stick.HasOpenStream);
         Assert.Equal(1, simulator.CountConnects());
+    }
+
+    [Fact]
+    public async Task WhenTheHubStopsWhileItOpensTheConnection_ThenItStopsAtOnce()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+        var transport = new PendingTransport();
+        var hub = ZWaveTestHost.CreateHub(simulator, configure: hub => hub.TransportFactory = _ => transport);
+        var running = await ZWaveTestHost.StartAsync(hub);
+        await transport.OpenStarted.Task.WaitAsync(TestTimeouts.Default);
+
+        // Act
+        await running.DisposeAsync();
+
+        // Assert
+        Assert.Equal(ServiceStatus.Stopped, hub.Status);
+        Assert.Null(hub.StatusMessage);
+        Assert.False(hub.IsConnected);
     }
 
     [Fact]
@@ -749,6 +838,18 @@ public class ZWaveHubConnectionTests
     // Each interview reads the node's identity once.
     private static int CountIdentityReads(SimulatedController simulator, byte nodeId) =>
         simulator.Nodes[nodeId].Received.Count(item => item.Command is ManufacturerSpecificGet);
+
+    private sealed class PendingTransport : IZWaveTransport
+    {
+        public TaskCompletionSource OpenStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public async ValueTask<Stream> OpenAsync(CancellationToken cancellationToken)
+        {
+            OpenStarted.TrySetResult();
+            await new TaskCompletionSource().Task.WaitAsync(cancellationToken);
+            throw new InvalidOperationException("Not reached: the open only ends by cancellation.");
+        }
+    }
 
     private sealed class FailingTransport : IZWaveTransport
     {
