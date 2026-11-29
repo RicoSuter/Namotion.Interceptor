@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Collections.Immutable;
 using Namotion.ZWave.CommandClasses;
 
@@ -12,9 +13,34 @@ internal sealed record DiscoveredEndpoint(byte Index, byte GenericDeviceClass, b
 /// </summary>
 internal static class MultiChannelDiscovery
 {
+    // The application command classes of SDS13781 as zwave-js lists them, without Central Scene, whose endpoint interview
+    // zwave-js skips. Version 1 asks only these for instances: management command classes such as Manufacturer Specific,
+    // Version, Wake Up, Association or Battery belong to the root device.
+    private static readonly FrozenSet<ZWaveCommandClassId> ApplicationCommandClasses =
+    [
+        ZWaveCommandClassId.SensorAlarm, ZWaveCommandClassId.SilenceAlarm, ZWaveCommandClassId.SwitchAll, ZWaveCommandClassId.Antitheft,
+        ZWaveCommandClassId.BarrierOperator, ZWaveCommandClassId.Basic, ZWaveCommandClassId.BasicTariffInfo, ZWaveCommandClassId.BasicWindowCovering,
+        ZWaveCommandClassId.SensorBinary, ZWaveCommandClassId.SwitchBinary, ZWaveCommandClassId.SwitchToggleBinary, ZWaveCommandClassId.ClimateControlSchedule,
+        ZWaveCommandClassId.Clock, ZWaveCommandClassId.SwitchColor, ZWaveCommandClassId.Configuration, ZWaveCommandClassId.ControllerReplication,
+        ZWaveCommandClassId.DcpConfig, ZWaveCommandClassId.DcpMonitor, ZWaveCommandClassId.DoorLock, ZWaveCommandClassId.DoorLockLogging,
+        ZWaveCommandClassId.EnergyProduction, ZWaveCommandClassId.EntryControl, ZWaveCommandClassId.GenericSchedule, ZWaveCommandClassId.GeographicLocation,
+        ZWaveCommandClassId.HrvStatus, ZWaveCommandClassId.HrvControl, ZWaveCommandClassId.HumidityControlMode, ZWaveCommandClassId.HumidityControlOperatingState,
+        ZWaveCommandClassId.HumidityControlSetpoint, ZWaveCommandClassId.IrRepeater, ZWaveCommandClassId.Irrigation, ZWaveCommandClassId.Language,
+        ZWaveCommandClassId.Lock, ZWaveCommandClassId.ManufacturerProprietary, ZWaveCommandClassId.Meter, ZWaveCommandClassId.MeterTblConfig,
+        ZWaveCommandClassId.MeterTblMonitor, ZWaveCommandClassId.MeterTblPush, ZWaveCommandClassId.MtpWindowCovering, ZWaveCommandClassId.SensorMultilevel,
+        ZWaveCommandClassId.SwitchMultilevel, ZWaveCommandClassId.SwitchToggleMultilevel, ZWaveCommandClassId.Notification, ZWaveCommandClassId.Prepayment,
+        ZWaveCommandClassId.PrepaymentEncapsulation, ZWaveCommandClassId.Proprietary, ZWaveCommandClassId.Protection, ZWaveCommandClassId.MeterPulse,
+        ZWaveCommandClassId.RateTblConfig, ZWaveCommandClassId.RateTblMonitor, ZWaveCommandClassId.SceneActivation, ZWaveCommandClassId.SceneActuatorConf,
+        ZWaveCommandClassId.SceneControllerConf, ZWaveCommandClassId.Schedule, ZWaveCommandClassId.ScheduleEntryLock, ZWaveCommandClassId.ScreenAttributes,
+        ZWaveCommandClassId.ScreenMd, ZWaveCommandClassId.SensorConfiguration, ZWaveCommandClassId.SimpleAvControl, ZWaveCommandClassId.SoundSwitch,
+        ZWaveCommandClassId.TariffConfig, ZWaveCommandClassId.TariffTblMonitor, ZWaveCommandClassId.ThermostatFanMode, ZWaveCommandClassId.ThermostatFanState,
+        ZWaveCommandClassId.ThermostatMode, ZWaveCommandClassId.ThermostatOperatingState, ZWaveCommandClassId.ThermostatSetback, ZWaveCommandClassId.ThermostatSetpoint,
+        ZWaveCommandClassId.UserCode, ZWaveCommandClassId.UserCredential, ZWaveCommandClassId.WindowCovering
+    ];
+
     /// <summary>
     /// Returns the endpoints in ascending index order. Version 2 and later reads End Point Report and a Capability Report per
-    /// endpoint, both critical; version 1 reads Multi Instance Report per supported command class of the root.
+    /// endpoint, both critical; version 1 reads Multi Instance Report per supported application command class of the root.
     /// </summary>
     /// <exception cref="ZWaveTimeoutException">A critical report did not arrive, or the controller did not answer in time.</exception>
     /// <exception cref="ZWaveTransmitException">The node did not acknowledge a Get.</exception>
@@ -54,7 +80,7 @@ internal static class MultiChannelDiscovery
     // A missing Multi Instance Report counts as no instance; endpoint n has the command classes with at least n instances.
     private static async Task<List<DiscoveredEndpoint>> DiscoverInstancesAsync(ZWaveEndpoint root, CancellationToken cancellationToken)
     {
-        var commandClasses = root.State.Supported.Keys.Where(id => id != ZWaveCommandClassId.MultiChannel).Order().ToArray();
+        var commandClasses = root.State.Supported.Keys.Where(ApplicationCommandClasses.Contains).Order().ToArray();
         var instances = new List<(ZWaveCommandClassId CommandClass, byte Count)>(commandClasses.Length);
         foreach (var commandClass in commandClasses)
         {

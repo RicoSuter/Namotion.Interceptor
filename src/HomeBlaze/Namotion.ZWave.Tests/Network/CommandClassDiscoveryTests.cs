@@ -316,6 +316,28 @@ public class CommandClassDiscoveryTests
     }
 
     [Fact]
+    public async Task WhenANodeHasMultiChannelVersionOne_ThenOnlyItsApplicationCommandClassesAreAskedForInstances()
+    {
+        // Arrange
+        var node = new SimulatedNode(30, SimulatedNodes.ListeningSwitchProtocolInfo, ZWaveCommandClassId.SwitchBinary, ZWaveCommandClassId.Configuration, ZWaveCommandClassId.Battery, ZWaveCommandClassId.CentralScene, ZWaveCommandClassId.MultiChannel, ZWaveCommandClassId.ManufacturerSpecific, ZWaveCommandClassId.Version)
+            .On<ManufacturerSpecificGet>(_ => new ManufacturerSpecificReport { ManufacturerId = 1, ProductTypeId = 2, ProductId = 3 })
+            .On<MultiChannelMultiInstanceGet>(get => new MultiChannelMultiInstanceReport { CommandClassValue = get.CommandClassValue, Instances = 2 })
+            .On<CentralSceneSupportedGet>(_ => new CentralSceneSupportedReport { Payload = new byte[] { 1 } })
+            .AnswersVersions(new() { [ZWaveCommandClassId.SwitchBinary] = 1, [ZWaveCommandClassId.Configuration] = 1, [ZWaveCommandClassId.Battery] = 1, [ZWaveCommandClassId.CentralScene] = 1, [ZWaveCommandClassId.MultiChannel] = 1, [ZWaveCommandClassId.ManufacturerSpecific] = 1, [ZWaveCommandClassId.Version] = 2 }, firmware: (1, 0));
+        var simulator = new SimulatedController(node);
+
+        // Act
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        controller.StartInterview();
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[30].InterviewStage >= ZWaveInterviewStage.CommandClasses);
+
+        // Assert
+        var asked = simulator.Nodes[30].Received.Select(item => item.Command).OfType<MultiChannelMultiInstanceGet>().Select(get => get.CommandClassValue);
+        Assert.Equal(new[] { ZWaveCommandClassId.SwitchBinary, ZWaveCommandClassId.Configuration }, asked);
+        Assert.Equal(new[] { ZWaveCommandClassId.SwitchBinary, ZWaveCommandClassId.Configuration }, controller.Nodes[30].Endpoints[2].SupportedCommandClasses.Keys.Order());
+    }
+
+    [Fact]
     public async Task WhenTheManufacturerSpecificReportIsMissing_ThenTheAttemptFailsAndTheNextResumesAtTheCommandClassStage()
     {
         // Arrange
