@@ -13,7 +13,7 @@ Connects to a Z-Wave network through a USB stick on this machine or through a st
 - A stick behind a network bridge that forwards the serial port over TCP, such as ser2net.
 - Devices without security. S0 and S2 encryption are not supported yet, so the command classes that a securely included device only accepts encrypted cannot be used.
 
-Inclusion and exclusion are not supported yet. Add a device with the stick's own button or with another controller, then restart HomeBlaze: the hub reads the network when it connects, then shows the new device and interviews it. Saving the hub without a change does not connect again.
+Inclusion and exclusion are not supported yet. Add a device with the stick's own button or with another controller, then use **Reconnect** on the hub (replugging the stick or restarting HomeBlaze also works): the hub reads the network when it connects, then shows the new device and interviews it. Saving the hub without a change does not connect again.
 
 ## Setup
 
@@ -65,7 +65,9 @@ A changed `Name` applies at once. A changed connection, option, home ID or `IsHi
 
 The edit dialog of the hub lists every node of the network with its model and status, and the entries of nodes that are no longer in the network. A name and the hidden flag can also be set in the edit dialog of a device. Both are stored in the hub's `DeviceConfigurations`, because a device has no configuration of its own.
 
-A hidden device gets no subject, and the hub sends its node nothing, not even during the interview. A node that left the network loses its subject at the next connect; its entry in `DeviceConfigurations` stays and is shown as "not in the network" until it is removed in the hub's edit dialog.
+A hidden device gets no subject, and the hub sends its node nothing, not even during the interview. A node that left the network loses its subject at the next connect; its entry in `DeviceConfigurations` stays until it is removed in the hub's edit dialog, which shows it as "not in the network" while the hub is connected to the stick of the configured network. The table shows the nodes of the last connection.
+
+Saving the hub's edit dialog changes only the rows edited there, so a name saved meanwhile in the edit dialog of a device or in another browser tab is kept. While the stick belongs to another network, the edit dialog of a device shows no name and refuses to save one, as the entries belong to the configured network.
 
 ## Home ID
 
@@ -88,6 +90,12 @@ The hub shows the home ID masked, with only its last byte, so that a screenshot 
 
 The hub widget shows the connection, the counts and the warnings.
 
+### Hub Operations
+
+| Operation | Description |
+|-----------|-------------|
+| Reconnect | Closes the connection and connects again at once, also during the wait before a reconnect, which reads the node list of the stick again; the devices that stay keep their subjects |
+
 ## Devices
 
 Each node of the network except the controller and the hidden ones is a `ZWaveDevice` in the hub's `Devices`, keyed by node ID.
@@ -109,11 +117,13 @@ Each node of the network except the controller and the hidden ones is a `ZWaveDe
 | Operation | Description |
 |-----------|-------------|
 | Ping | Sends a No Operation frame and returns whether the device acknowledged it |
-| Refresh | Reads the current values again; a sleeping device answers at its next wake-up |
+| Refresh | Reads the current values again; a sleeping device answers at its next wake-up. Available once the interview of the device is complete, as only then are its values known |
 | Interview Again | Starts the interview of the device again, for example after a firmware update, and returns once it started; `InterviewStage` and `InterviewOutcome` show its progress |
 | Set Configuration Parameter | Writes a configuration parameter as the device's manual describes it: number 0 to 255, a signed value, size 1, 2 or 4 bytes; asks for confirmation |
 
-The operations are available while the stick is connected. The edit dialog of a device also shows the device database entry (manufacturer, model, firmware, manual, inclusion, exclusion, reset and wake-up instructions), a form to set a configuration parameter, and buttons for Ping, Refresh and Interview Again.
+A configuration value is signed: 1 byte holds -128 to 127, 2 bytes -32768 to 32767 and 4 bytes -2147483648 to 2147483647. A manual that lists an unsigned value above that range, such as 200 for 1 byte, means the same bytes, which are entered minus 256 for 1 byte (200 becomes -56), minus 65536 for 2 bytes and minus 4294967296 for 4 bytes. A value that does not fit its size is refused before anything is sent.
+
+The operations are available while the stick is connected. The edit dialog of a device also shows the device database entry (manufacturer, model, firmware, manual, inclusion, exclusion, reset and wake-up instructions), a form to set a configuration parameter, which checks the number and the value for the size and asks for confirmation before it writes, and buttons for Ping, Refresh and Interview Again. While a request waits for a sleeping device, the dialog says so.
 
 A request to a sleeping device waits for its next wake-up, at most 10 minutes, and then fails. A request to a dead device is still sent, so that a device that was powered again can be reached; when it fails, the error says that the device is presumed dead.
 
