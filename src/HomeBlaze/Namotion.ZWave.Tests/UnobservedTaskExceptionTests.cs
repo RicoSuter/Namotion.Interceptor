@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using Namotion.Interceptor.Testing;
+using Namotion.ZWave.CommandClasses;
 using Namotion.ZWave.SerialApi;
 using Namotion.ZWave.Tests.Testing;
 using Namotion.ZWave.Tests.Testing.Simulation;
@@ -61,6 +62,16 @@ public class UnobservedTaskExceptionTests
     {
         // Act
         var unobserved = await CollectUnobservedExceptionsAsync(FailAndDisposeControllerWithNodesAsync);
+
+        // Assert
+        Assert.Empty(unobserved);
+    }
+
+    [Fact]
+    public async Task WhenAGetsPredicateThrowsOnAReportThatPrecedesTheNodesNoAck_ThenNoTaskExceptionIsUnobserved()
+    {
+        // Act
+        var unobserved = await CollectUnobservedExceptionsAsync(ThrowInPredicateBeforeNoAckAsync);
 
         // Assert
         Assert.Empty(unobserved);
@@ -171,6 +182,35 @@ public class UnobservedTaskExceptionTests
 
         await Assert.ThrowsAsync<ZWaveConnectionException>(() => controller.Network.InvokeAsync(() => { }).WaitAsync(TestTimeouts.Default));
     }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static async Task ThrowInPredicateBeforeNoAckAsync()
+    {
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+        simulator.Stick.RequestHandler = ReportBeforeNoAck(simulator.Stick.RequestHandler!);
+        await using var controller = await simulator.ConnectAsync(new ZWaveControllerOptions { SendDataAttempts = 1 }).WaitAsync(TestTimeouts.Default);
+
+        var get = controller.Nodes[20].Endpoints[0].GetAsync<SwitchBinaryReport>(new SwitchBinaryGet(), _ => throw new InvalidOperationException("The predicate failed."));
+
+        Assert.NotNull(await Record.ExceptionAsync(() => get.WaitAsync(TestTimeouts.Default)));
+    }
+
+    // Answers a Binary Switch Get with the report before the transmit report, which says the node did not acknowledge.
+    private static Func<DataFrame, IReadOnlyList<byte[]>?> ReportBeforeNoAck(Func<DataFrame, IReadOnlyList<byte[]>?> handler) => request =>
+    {
+        if (request.Function != FunctionId.SendData || request.Payload[2] != (byte)ZWaveCommandClassId.SwitchBinary)
+        {
+            return handler(request);
+        }
+
+        var report = new SwitchBinaryReport { CurrentValue = SwitchBinaryCurrentValue.On }.Encode(1);
+        return
+        [
+            FrameEncoder.Encode(FrameType.Response, FunctionId.SendData, [0x01]),
+            FrameEncoder.Encode(FrameType.Request, FunctionId.ApplicationCommandHandler, [0x00, request.Payload[0], (byte)report.Length, .. report]),
+            FrameEncoder.Encode(FrameType.Request, FunctionId.SendData, [request.Payload[^1], (byte)ZWaveTransmitStatus.NoAck, 0x00, 0x02])
+        ];
+    };
 
     private static void CollectGarbage()
     {

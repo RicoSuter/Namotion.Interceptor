@@ -216,6 +216,32 @@ public class ReceivingTests
     }
 
     [Fact]
+    public async Task WhenThePredicateThrowsOnAReportThatPrecedesTheNodesNoAck_ThenGetAsyncFailsWithThePredicatesException()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+        var handler = simulator.Stick.RequestHandler!;
+        // The report arrives before the transmit report, which says that the node acknowledged none of the attempts.
+        simulator.Stick.RequestHandler = request => request.Function == FunctionId.SendData && request.Payload[2] == (byte)ZWaveCommandClassId.SwitchBinary
+            ?
+            [
+                FrameEncoder.Encode(FrameType.Response, FunctionId.SendData, [0x01]),
+                FrameEncoder.Encode(FrameType.Request, FunctionId.ApplicationCommandHandler, [0x00, 20, 0x03, (byte)ZWaveCommandClassId.SwitchBinary, SwitchBinaryReport.CommandId, 0xFF]),
+                FrameEncoder.Encode(FrameType.Request, FunctionId.SendData, [request.Payload[^1], (byte)ZWaveTransmitStatus.NoAck, 0x00, 0x02])
+            ]
+            : handler(request);
+        await using var controller = await simulator.ConnectAsync(new ZWaveControllerOptions { SendDataAttempts = 1 }).WaitAsync(TestTimeouts.Default);
+
+        // Act
+        var exception = await Record.ExceptionAsync(() => controller.Nodes[20].Endpoints[0]
+            .GetAsync<SwitchBinaryReport>(new SwitchBinaryGet(), _ => throw new InvalidOperationException("The predicate failed."))
+            .WaitAsync(TestTimeouts.Default));
+
+        // Assert
+        Assert.Equal("The predicate failed.", Assert.IsType<InvalidOperationException>(exception).Message);
+    }
+
+    [Fact]
     public async Task WhenGetAsyncIsCanceledWhileWaitingForTheReport_ThenItIsCanceledAndTheNextRequestIsWritten()
     {
         // Arrange

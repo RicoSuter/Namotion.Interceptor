@@ -64,7 +64,7 @@ public sealed class ZWaveEndpoint
     /// written only after the report or the timeout. The report is raised as <see cref="ZWaveNode.CommandReceived"/> too. A Get
     /// to a node that is asleep waits for its wake-up like <see cref="SendAsync"/>.
     /// </summary>
-    /// <remarks>The predicate runs on the dispatch loop, so it must not block; when it throws, the Get fails with its exception.</remarks>
+    /// <remarks>The predicate runs on the dispatch loop, so it must not block; when it throws, the Get fails with its exception, also when the transmission fails afterwards.</remarks>
     /// <exception cref="ArgumentNullException"><paramref name="request"/> is <c>null</c>.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The Get needs a later command class version than the endpoint supports, or a value does not fit its field; thrown before anything is queued.</exception>
     /// <exception cref="InvalidOperationException">The Get's parameters are inconsistent, see <see cref="IZWaveCommand.EncodePayload"/>; thrown before anything is queued.</exception>

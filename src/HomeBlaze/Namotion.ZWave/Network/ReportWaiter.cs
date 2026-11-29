@@ -12,7 +12,9 @@ internal abstract class ReportWaiter
         Endpoint = endpoint;
     }
 
-    /// <summary>Completes with the first matching report, or faults with the exception of the predicate.</summary>
+    /// <summary>
+    /// Completes with the first matching report, or faults with the exception of the predicate, which is marked as observed.
+    /// </summary>
     public Task<IZWaveCommand> Report => _report.Task;
 
     public byte Endpoint { get; }
@@ -40,7 +42,14 @@ internal abstract class ReportWaiter
         }
         catch (Exception exception)
         {
-            return _report.TrySetException(exception);
+            if (!_report.TrySetException(exception))
+            {
+                return false;
+            }
+
+            // The Get may already have failed, such as when the node acknowledged no attempt, so nobody awaits the report.
+            _ = _report.Task.Exception;
+            return true;
         }
 
         return _report.TrySetResult(received.Command);

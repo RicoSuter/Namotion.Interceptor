@@ -249,6 +249,13 @@ internal sealed class NodeSendQueue
         }
         catch (Exception exception)
         {
+            // A predicate that threw is a fault of the caller, so it wins over a later transmission failure.
+            if (request.Waiter?.Report.Exception?.InnerException is { } predicateException)
+            {
+                request.Fail(predicateException);
+                return;
+            }
+
             // The driver throws ObjectDisposedException once disposed, and a retry delay ends when the network stops.
             request.Fail(exception is ObjectDisposedException or OperationCanceledException ? _network.CreateStoppedException() : exception);
         }
