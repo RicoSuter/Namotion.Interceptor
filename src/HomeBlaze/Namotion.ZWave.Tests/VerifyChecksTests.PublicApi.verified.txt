@@ -12545,6 +12545,54 @@ namespace Namotion.ZWave.DeviceDatabase
         public static bool operator >=(Namotion.ZWave.DeviceDatabase.ZWaveVersion left, Namotion.ZWave.DeviceDatabase.ZWaveVersion right) { }
     }
 }
+namespace Namotion.ZWave.NodeCache
+{
+    public interface IZWaveNodeCache
+    {
+        System.Threading.Tasks.ValueTask<Namotion.ZWave.NodeCache.ZWaveNetworkSnapshot?> LoadAsync(uint homeId, System.Threading.CancellationToken cancellationToken);
+        System.Threading.Tasks.ValueTask SaveAsync(uint homeId, Namotion.ZWave.NodeCache.ZWaveNetworkSnapshot snapshot, System.Threading.CancellationToken cancellationToken);
+    }
+    public sealed class JsonFileNodeCache : Namotion.ZWave.NodeCache.IZWaveNodeCache
+    {
+        public JsonFileNodeCache(string directory) { }
+        public System.Threading.Tasks.ValueTask<Namotion.ZWave.NodeCache.ZWaveNetworkSnapshot?> LoadAsync(uint homeId, System.Threading.CancellationToken cancellationToken) { }
+        public System.Threading.Tasks.ValueTask SaveAsync(uint homeId, Namotion.ZWave.NodeCache.ZWaveNetworkSnapshot snapshot, System.Threading.CancellationToken cancellationToken) { }
+    }
+    public sealed class ZWaveCommandClassSnapshot : System.IEquatable<Namotion.ZWave.NodeCache.ZWaveCommandClassSnapshot>
+    {
+        public ZWaveCommandClassSnapshot(Namotion.ZWave.CommandClasses.ZWaveCommandClassId Id, byte Version, bool IsSupported, bool IsControlled, bool IsInterviewed) { }
+        public Namotion.ZWave.CommandClasses.ZWaveCommandClassId Id { get; init; }
+        public bool IsControlled { get; init; }
+        public bool IsInterviewed { get; init; }
+        public bool IsSupported { get; init; }
+        public byte Version { get; init; }
+    }
+    public sealed class ZWaveEndpointSnapshot : System.IEquatable<Namotion.ZWave.NodeCache.ZWaveEndpointSnapshot>
+    {
+        public ZWaveEndpointSnapshot(byte Index, byte GenericDeviceClass, byte SpecificDeviceClass, System.Collections.Immutable.ImmutableArray<Namotion.ZWave.NodeCache.ZWaveCommandClassSnapshot> CommandClasses, System.Collections.Immutable.ImmutableArray<string> CapabilityReports, System.Collections.Immutable.ImmutableArray<Namotion.ZWave.CommandClasses.ZWaveCommandClassId> RemovedCommandClasses) { }
+        public System.Collections.Immutable.ImmutableArray<string> CapabilityReports { get; init; }
+        public System.Collections.Immutable.ImmutableArray<Namotion.ZWave.NodeCache.ZWaveCommandClassSnapshot> CommandClasses { get; init; }
+        public byte GenericDeviceClass { get; init; }
+        public byte Index { get; init; }
+        public System.Collections.Immutable.ImmutableArray<Namotion.ZWave.CommandClasses.ZWaveCommandClassId> RemovedCommandClasses { get; init; }
+        public byte SpecificDeviceClass { get; init; }
+    }
+    public sealed class ZWaveNetworkSnapshot : System.IEquatable<Namotion.ZWave.NodeCache.ZWaveNetworkSnapshot>
+    {
+        public const int CurrentFormatVersion = 1;
+        public ZWaveNetworkSnapshot(int FormatVersion, System.Collections.Immutable.ImmutableArray<Namotion.ZWave.NodeCache.ZWaveNodeSnapshot> Nodes) { }
+        public int FormatVersion { get; init; }
+        public System.Collections.Immutable.ImmutableArray<Namotion.ZWave.NodeCache.ZWaveNodeSnapshot> Nodes { get; init; }
+    }
+    public sealed class ZWaveNodeSnapshot : System.IEquatable<Namotion.ZWave.NodeCache.ZWaveNodeSnapshot>
+    {
+        public ZWaveNodeSnapshot(byte NodeId, Namotion.ZWave.ZWaveInterviewStage InterviewStage, Namotion.ZWave.ZWaveProtocolInfo ProtocolInfo, System.Collections.Immutable.ImmutableArray<Namotion.ZWave.NodeCache.ZWaveEndpointSnapshot> Endpoints) { }
+        public System.Collections.Immutable.ImmutableArray<Namotion.ZWave.NodeCache.ZWaveEndpointSnapshot> Endpoints { get; init; }
+        public Namotion.ZWave.ZWaveInterviewStage InterviewStage { get; init; }
+        public byte NodeId { get; init; }
+        public Namotion.ZWave.ZWaveProtocolInfo ProtocolInfo { get; init; }
+    }
+}
 namespace Namotion.ZWave.Transport
 {
     public interface IZWaveTransport
