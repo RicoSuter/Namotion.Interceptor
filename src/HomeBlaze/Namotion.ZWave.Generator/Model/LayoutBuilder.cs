@@ -15,6 +15,9 @@ internal static class LayoutBuilder
     // Inside a group, an offset of 128 or more references a parameter of the enclosing command.
     private const int OuterReferenceOffset = 128;
 
+    /// <summary>The length, or the offset of the parameter that holds the size with its mask and shift, plus the size change.</summary>
+    private readonly record struct SizeAttributes(int? Length, int? Offset, int? Mask, int Shift, int Change);
+
     private static readonly Dictionary<string, int> IntegerWidths = new(StringComparer.Ordinal)
     {
         ["BYTE"] = 1, ["WORD"] = 2, ["BIT_24"] = 3, ["DWORD"] = 4
@@ -54,25 +57,31 @@ internal static class LayoutBuilder
     /// </summary>
     public static (int Offset, int Mask)? GetSizeReference(XElement element)
     {
-        var (size, offsetAttribute, maskAttribute) = element.Name == "variant_group"
-            ? (element, "paramOffs", "sizemask")
+        var size = element.Name == "variant_group"
+            ? element
             : XmlValues.OptionalText(element, "type") switch
             {
-                "VARIANT" => (element.Element("variant"), "paramoffs", "sizemask"),
-                "BITMASK" => (element.Element("bitmask"), "paramoffs", "lenmask"),
-                _ => (null, "", "")
+                "VARIANT" => element.Element("variant"),
+                "BITMASK" => element.Element("bitmask"),
+                _ => null
             };
-        if (size is null || XmlValues.OptionalNumber(size, "len") is not null)
-        {
-            return null;
-        }
-
-        return (XmlValues.OptionalNumber(size, offsetAttribute), XmlValues.OptionalNumber(size, maskAttribute)) switch
-        {
-            ({ } offset, { } mask) when offset != RestOfPayload => (offset, mask),
-            _ => null
-        };
+        return size is not null && ReadSize(size) is { Length: null, Offset: { } offset and not RestOfPayload, Mask: { } mask }
+            ? (offset, mask)
+            : null;
     }
+
+    /// <summary>
+    /// Reads the size attributes of a &lt;variant_group&gt;, &lt;variant&gt;, &lt;bitmask&gt; or &lt;arrayattrib&gt;
+    /// element, whose names differ between the elements.
+    /// </summary>
+    private static SizeAttributes ReadSize(XElement size) => size.Name.LocalName switch
+    {
+        "variant_group" => new SizeAttributes(null, XmlValues.OptionalNumber(size, "paramOffs"), XmlValues.OptionalNumber(size, "sizemask"), XmlValues.OptionalNumber(size, "sizeoffs") ?? 0, 0),
+        "variant" => new SizeAttributes(null, XmlValues.OptionalNumber(size, "paramoffs"), XmlValues.OptionalNumber(size, "sizemask"), XmlValues.OptionalNumber(size, "sizeoffs") ?? 0, XmlValues.OptionalNumber(size, "sizechange") ?? 0),
+        "bitmask" => new SizeAttributes(XmlValues.OptionalNumber(size, "len"), XmlValues.OptionalNumber(size, "paramoffs"), XmlValues.OptionalNumber(size, "lenmask"), XmlValues.OptionalNumber(size, "lenoffs") ?? 0, 0),
+        "arrayattrib" => new SizeAttributes(XmlValues.OptionalNumber(size, "len"), null, null, 0, 0),
+        var other => throw new InvalidOperationException($"<{other}> has no size attributes.")
+    };
 
     private static void AddParameterElements(XElement parent, string prefix, Dictionary<string, XElement> result)
     {
@@ -113,7 +122,7 @@ internal static class LayoutBuilder
 
     // Two versions decode alike only when every parameter has the same width and takes its size or count the same way.
     private static string GetParameterShape(XElement element) => element.Name == "variant_group"
-        ? $"GROUP{GetSizeShape(element, "paramOffs", lengthAttribute: null)}({string.Join(",", ParameterElements(element).Select(GetParameterShape))})"
+        ? $"GROUP{GetSizeShape(element)}({string.Join(",", ParameterElements(element).Select(GetParameterShape))})"
         : GetTypedParameterShape(element);
 
     private static string GetTypedParameterShape(XElement element)
@@ -127,26 +136,27 @@ internal static class LayoutBuilder
         return type switch
         {
             "CONST" or "STRUCT_BYTE" => "1",
-            "ARRAY" => "ARRAY" + GetSizeShape(element.Element("arrayattrib"), "paramoffs", lengthAttribute: "len"),
-            "VARIANT" => "VARIANT" + GetSizeShape(element.Element("variant"), "paramoffs", lengthAttribute: null),
-            "BITMASK" => "BITMASK" + GetSizeShape(element.Element("bitmask"), "paramoffs", lengthAttribute: "len"),
+            "ARRAY" => "ARRAY" + GetSizeShape(element.Element("arrayattrib")),
+            "VARIANT" => "VARIANT" + GetSizeShape(element.Element("variant")),
+            "BITMASK" => "BITMASK" + GetSizeShape(element.Element("bitmask")),
             _ => type
         };
     }
 
-    private static string GetSizeShape(XElement? size, string offsetAttribute, string? lengthAttribute)
+    private static string GetSizeShape(XElement? element)
     {
-        if (size is null)
+        if (element is null)
         {
             return "@?";
         }
 
-        if (lengthAttribute is not null && XmlValues.OptionalNumber(size, lengthAttribute) is { } length)
+        var size = ReadSize(element);
+        if (size.Length is { } length)
         {
             return "@len" + length.ToString(CultureInfo.InvariantCulture);
         }
 
-        return XmlValues.OptionalNumber(size, offsetAttribute) switch
+        return size.Offset switch
         {
             null => "@?",
             RestOfPayload => "@rest",
@@ -286,30 +296,27 @@ internal static class LayoutBuilder
     private static (SizeSource?, string?) GetVariantSize(XElement element, string name)
     {
         var variant = element.Element("variant") ?? throw new InvalidDataException($"VARIANT parameter '{name}' has no <variant>.");
-        return CreateSize(
-            XmlValues.Number(variant, "paramoffs"), XmlValues.Number(variant, "sizemask"), XmlValues.OptionalNumber(variant, "sizeoffs") ?? 0,
-            XmlValues.OptionalNumber(variant, "sizechange") ?? 0, name);
+        return CreateSize(ReadSize(variant), name);
     }
 
     private static (SizeSource?, string?) GetArraySize(XElement element, string name)
-        => element.Element("arrayattrib") is { } attribute ? (new FixedSize(XmlValues.Number(attribute, "len")), null) : (null, $"ARRAY parameter '{name}' has no length.");
+        => element.Element("arrayattrib") is { } attribute
+            ? (new FixedSize(ReadSize(attribute).Length ?? throw new InvalidDataException($"ARRAY parameter '{name}' has no len.")), null)
+            : (null, $"ARRAY parameter '{name}' has no length.");
 
     private static (SizeSource?, string?) GetBitMaskSize(XElement element, string name)
     {
         var bitMask = element.Element("bitmask") ?? throw new InvalidDataException($"BITMASK parameter '{name}' has no <bitmask>.");
-        if (XmlValues.OptionalNumber(bitMask, "len") is { } length)
-        {
-            return (new FixedSize(length), null);
-        }
-
-        return CreateSize(XmlValues.Number(bitMask, "paramoffs"), XmlValues.Number(bitMask, "lenmask"), XmlValues.OptionalNumber(bitMask, "lenoffs") ?? 0, 0, name);
+        var size = ReadSize(bitMask);
+        return size.Length is { } length ? (new FixedSize(length), null) : CreateSize(size, name);
     }
 
-    private static (SizeSource?, string?) CreateSize(int offset, int mask, int shift, int change, string name)
+    private static (SizeSource?, string?) CreateSize(SizeAttributes size, string name)
     {
+        var offset = size.Offset ?? throw new InvalidDataException($"The size of '{name}' has no parameter offset.");
         if (offset == RestOfPayload)
         {
-            return (new RestSize(change), null);
+            return (new RestSize(size.Change), null);
         }
 
         if (offset >= OuterReferenceOffset)
@@ -317,10 +324,11 @@ internal static class LayoutBuilder
             return (null, $"The size of '{name}' references a parameter outside its group.");
         }
 
+        var mask = size.Mask ?? throw new InvalidDataException($"The size of '{name}' has no size mask.");
         return mask switch
         {
             > byte.MaxValue => (null, $"The size of '{name}' has a size mask wider than a byte."),
-            > 0 => (new ReferencedSize(offset, (byte)mask, shift, change), null),
+            > 0 => (new ReferencedSize(offset, (byte)mask, size.Shift, size.Change), null),
             _ => (null, $"The size of '{name}' has no mask.")
         };
     }
@@ -340,7 +348,7 @@ internal static class LayoutBuilder
             return false;
         }
 
-        var (count, countReason) = CreateSize(XmlValues.Number(element, "paramOffs"), XmlValues.Number(element, "sizemask"), XmlValues.OptionalNumber(element, "sizeoffs") ?? 0, 0, name);
+        var (count, countReason) = CreateSize(ReadSize(element), name);
         if (count is null)
         {
             reason = countReason!;
