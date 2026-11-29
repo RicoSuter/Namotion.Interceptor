@@ -109,6 +109,8 @@ public class MatterAvailabilityTests
 
         // Act
         session.Server.CloseClient();
+
+        // The controller reports disconnected as the last step of clearing its state.
         await AsyncTestHelpers.WaitUntilAsync(() => !session.Controller.IsConnected);
 
         // Assert

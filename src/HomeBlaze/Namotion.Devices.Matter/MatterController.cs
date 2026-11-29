@@ -247,12 +247,14 @@ public partial class MatterController : BackgroundService,
     private void Disconnect()
     {
         _connection = null;
-        IsConnected = false;
         ApplyServerInfo(null);
         foreach (var node in Nodes.Values)
         {
             MatterNodeReconciler.Disconnect(node);
         }
+
+        // Last, so that a reader that sees the controller disconnected also sees the readings cleared.
+        IsConnected = false;
     }
 
     /// <summary>Waits for the delay, a configuration change or stopping, whichever comes first.</summary>
