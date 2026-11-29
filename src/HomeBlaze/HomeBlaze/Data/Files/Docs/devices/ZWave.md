@@ -5,7 +5,7 @@ icon: Hub
 
 # Z-Wave
 
-Connects to a Z-Wave network through a USB stick on this machine or through a stick behind a network bridge such as ser2net. One `ZWaveHub` owns the connection and shows every node of the stick's network as a `ZWaveDevice`, with one child subject per capability: switches, dimmers, roller shutters, meters, sensors, alarms, buttons, battery and tamper. The hub is a device library, not a connector: Z-Wave devices describe themselves, so the hub builds the subjects from what the interview of each device finds, keeps them current from the commands the devices send, and turns operations such as turning a switch on into Z-Wave commands.
+Connects to a Z-Wave network through a USB stick on this machine or through a stick behind a network bridge such as ser2net. One `ZWaveHub` owns the connection and shows every node of the stick's network as a `ZWaveDevice`, with one child subject per capability: switches, dimmers, roller shutters, meters, sensors, alarms, buttons, battery and tamper. Z-Wave devices describe themselves, so the hub builds the subjects from what the interview of each device finds, keeps them current from the commands the devices send, and turns operations such as turning a switch on into Z-Wave commands.
 
 ## Supported Devices
 
@@ -13,7 +13,7 @@ Connects to a Z-Wave network through a USB stick on this machine or through a st
 - A stick behind a network bridge that forwards the serial port over TCP, such as ser2net.
 - Devices without security. S0 and S2 encryption are not supported yet, so the command classes that a securely included device only accepts encrypted cannot be used.
 
-Inclusion and exclusion are not supported yet. Add a device with the stick's own button or with another controller, then let the hub connect again (save the hub, or restart HomeBlaze). The hub then shows the new device and interviews it.
+Inclusion and exclusion are not supported yet. Add a device with the stick's own button or with another controller, then restart HomeBlaze: the hub reads the network when it connects, then shows the new device and interviews it. Saving the hub without a change does not connect again.
 
 ## Setup
 
@@ -69,7 +69,7 @@ A hidden device gets no subject, and the hub sends its node nothing, not even du
 
 ## Home ID
 
-Every Z-Wave network has a home ID, which the stick keeps in its memory. The hub stores it in `HomeId` at the first connect. When the hub later finds a stick with another home ID, such as another stick or a stick that was reset, it reports that the stick belongs to another network and does not apply the names and hidden devices, as they belong to other devices. To use the configuration with the new stick's network, plug in the right stick, or check **Use the stick's network** in the hub's edit dialog, which clears `HomeId` so that the hub takes the new home ID at the next connect. Setting `homeId` to `null` in the JSON file does the same.
+Every Z-Wave network has a home ID, which the stick keeps in its memory. The hub stores it in `HomeId` at the first connect. When the hub later finds a stick with another home ID, such as another stick or a stick that was reset, it reports that the stick belongs to another network and does not apply the names and hidden devices, as they belong to other devices. Either plug in the right stick, or check **Use the stick's network** in the hub's edit dialog to apply the configuration to the new network: this clears `HomeId`, so the hub takes the new home ID at the next connect. Setting `homeId` to `null` in the JSON file does the same.
 
 The hub shows the home ID masked, with only its last byte, so that a screenshot does not identify the network.
 
@@ -201,7 +201,7 @@ These are the only writes the interview makes to a device:
 - **Wake-up destination** (`SetWakeUpDestination`): a sleeping device sends its wake-up notification only to its wake-up destination. Without the controller as the destination, the hub never learns when the device is awake, so it cannot interview or refresh it.
 - **Lifeline** (`ConfigureLifeline`): the lifeline is association group 1, the devices a device sends its reports to. A device whose lifeline misses the controller sends no updates on its own, and the hub only learns a value when it reads it.
 
-Both are on by default, as most devices need them to work with a new controller. They apply to every device of the hub; turn them off when another controller manages the devices and their settings should stay as they are. A device whose lifeline misses the controller shows a warning in its widget and its edit dialog; turn the lifeline option on and interview the device again.
+Both are on by default, as most devices need them to work with a new controller. They apply to every device of the hub; turn them off when another controller manages the devices and their settings should stay as they are. A device whose lifeline misses the controller shows a warning in its widget and its edit dialog, see [A device never updates on its own](#a-device-never-updates-on-its-own).
 
 ## Troubleshooting
 
