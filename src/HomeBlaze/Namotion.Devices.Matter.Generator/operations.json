@@ -1,0 +1,47 @@
+{
+  // Clusters (Cluster) and commands (Cluster.Command) that administer the device, the fabric or access: their methods get
+  // no [Operation], so neither the generic operation dialog nor agents offer them. The methods still exist for code.
+  "denied": [
+    "AccessControl",
+    "AdministratorCommissioning",
+    "BasicInformation",
+    "BridgedDeviceBasicInformation",
+    "DiagnosticLogs",
+    "DoorLock.ClearCredential",
+    "DoorLock.ClearHolidaySchedule",
+    "DoorLock.ClearUser",
+    "DoorLock.ClearWeekDaySchedule",
+    "DoorLock.ClearYearDaySchedule",
+    "DoorLock.SetHolidaySchedule",
+    "DoorLock.SetWeekDaySchedule",
+    "DoorLock.SetUser",
+    "DoorLock.SetYearDaySchedule",
+    "DoorLock.ClearAliroReaderConfig",
+    "EthernetNetworkDiagnostics",
+    "GeneralCommissioning",
+    "GeneralDiagnostics",
+    "GroupKeyManagement",
+    "Groups",
+    "IcdManagement",
+    "JointFabricAdministrator",
+    "JointFabricDatastore",
+    "NetworkCommissioning",
+    "OperationalCredentials",
+    "OtaSoftwareUpdateProvider",
+    "OtaSoftwareUpdateRequestor",
+    "SoftwareDiagnostics",
+    "ThreadBorderRouterManagement",
+    "ThreadNetworkDiagnostics",
+    "ThreadNetworkDirectory",
+    "TimeSynchronization",
+    "WiFiNetworkDiagnostics",
+    "WiFiNetworkManagement"
+  ],
+  // Commands, as Cluster.Command, that unlock or open access: their [Operation] requires confirmation, so a person
+  // confirms them and agents cannot call them.
+  "confirmedCommands": [
+    "DoorLock.UnlockDoor",
+    "DoorLock.UnlockWithTimeout",
+    "DoorLock.UnboltDoor"
+  ]
+}
