@@ -136,7 +136,7 @@ public class MatterAvailabilityTests
         // Assert
         var warning = Assert.Single(logger.Entries, entry => entry.Level >= LogLevel.Warning);
         Assert.Null(warning.Exception);
-        Assert.Contains("closed", warning.Message, StringComparison.Ordinal);
+        Assert.Contains("was lost: The Matter server closed the connection.", warning.Message, StringComparison.Ordinal);
     }
 
     [Fact]

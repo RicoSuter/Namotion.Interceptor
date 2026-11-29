@@ -223,18 +223,7 @@ public partial class MatterController : BackgroundService,
             }
             catch (Exception exception)
             {
-                if (exception is WebSocketException)
-                {
-                    // The server closed the connection, shut down or could not be reached: an outage, logged without a stack trace.
-                    _logger.LogWarning("The connection to the Matter server failed: {Message}", exception.Message);
-                }
-                else
-                {
-                    _logger.LogWarning(exception, "The connection to the Matter server failed.");
-                }
-
-                Status = ServiceStatus.Error;
-                StatusMessage = exception.Message;
+                ReportConnectionFailure(exception);
             }
             finally
             {
@@ -299,6 +288,16 @@ public partial class MatterController : BackgroundService,
         {
             // Stopping: the loop checks the token.
         }
+    }
+
+    /// <summary>Logs a failed or lost connection and reports it as the error status.</summary>
+    private void ReportConnectionFailure(Exception exception)
+    {
+        // A closed, shut down or unreachable server is an outage, logged without a stack trace.
+        _logger.LogWarning(exception is WebSocketException ? null : exception, "The connection to the Matter server {Outcome}: {Message}",
+            IsConnected ? "was lost" : "failed", exception.Message);
+        Status = ServiceStatus.Error;
+        StatusMessage = exception.Message;
     }
 
     /// <summary>Logs the server's technical error and returns the exception that explains it in plain words.</summary>
