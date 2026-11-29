@@ -62,9 +62,11 @@ public sealed class ZWaveEndpoint
     /// from this node and endpoint that <paramref name="predicate"/> accepts, within
     /// <see cref="ZWaveControllerOptions.ReportTimeout"/> after the node acknowledged the Get. The node's next command is
     /// written only after the report or the timeout. The report is raised as <see cref="ZWaveNode.CommandReceived"/> too. A Get
-    /// to a node that is asleep waits for its wake-up like <see cref="SendAsync"/>.
+    /// to a node that is asleep waits for its wake-up like <see cref="SendAsync"/>. The Get waits for its report from when it is
+    /// queued for writing to the controller, also during the retry delay of a jammed transmission, so that a report before the
+    /// transmit report counts; a report the node sends on its own meanwhile answers it too.
     /// </summary>
-    /// <remarks>The predicate runs on the dispatch loop, so it must not block; when it throws, the Get fails with its exception, also when the transmission fails afterwards.</remarks>
+    /// <remarks>Pass a <paramref name="predicate"/> when several reports can match, such as reports of different sensor types. The predicate runs on the dispatch loop, so it must not block; when it throws, the Get fails with its exception, also when the transmission fails afterwards.</remarks>
     /// <exception cref="ArgumentNullException"><paramref name="request"/> is <c>null</c>.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The Get needs a later command class version than the endpoint supports, or a value does not fit its field; thrown before anything is queued.</exception>
     /// <exception cref="InvalidOperationException">The Get's parameters are inconsistent, see <see cref="IZWaveCommand.EncodePayload"/>; thrown before anything is queued.</exception>
