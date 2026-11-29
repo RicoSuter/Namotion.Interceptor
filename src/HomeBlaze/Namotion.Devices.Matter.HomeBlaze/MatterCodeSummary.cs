@@ -5,7 +5,7 @@ namespace Namotion.Devices.Matter.HomeBlaze;
 
 /// <summary>What a decoded pairing code reveals about the device and how it will be searched, in plain words.</summary>
 /// <param name="Identity">The vendor and product IDs the code states, or null when it states none.</param>
-/// <param name="Method">How the device can be found and where HomeBlaze searches it.</param>
+/// <param name="Method">How the device can be found and where the Matter server searches it.</param>
 internal sealed record MatterCodeSummary(string? Identity, string Method)
 {
     /// <summary>Describes a commissioning plan.</summary>
@@ -40,8 +40,8 @@ internal sealed record MatterCodeSummary(string? Identity, string Method)
     private static string GetSearch(MatterCommissioningPlan plan) => (plan.Problem, plan.NetworkOnly) switch
     {
         (not null, _) => "",
-        (null, true) => " HomeBlaze searches it on the network.",
-        _ => " HomeBlaze searches it over Bluetooth and on the network."
+        (null, true) => " The Matter server searches it on the network.",
+        _ => " The Matter server searches it over Bluetooth and on the network."
     };
 
     private static string? GetIdentity(IReadOnlyList<MatterOnboardingPayload> payloads)
