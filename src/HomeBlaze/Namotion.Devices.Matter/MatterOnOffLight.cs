@@ -27,6 +27,14 @@ public partial class MatterOnOffLight : MatterDevice, ILightbulb
     [Derived]
     public override string? IconName => "Lightbulb";
 
+    [Derived]
+    public override string? IconColor => (IsConnected, IsOn) switch
+    {
+        (false, _) => "Error",
+        (_, true) => "Warning",
+        _ => "Default"
+    };
+
     [Operation(Title = "Turn on")]
     public Task TurnOnAsync(CancellationToken cancellationToken) => RequireCluster<OnOffCluster>(OnOff.Id).OnAsync(cancellationToken);
 

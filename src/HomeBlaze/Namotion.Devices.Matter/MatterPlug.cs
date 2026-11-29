@@ -21,6 +21,9 @@ public partial class MatterPlug : MatterDevice, ISwitchDevice
     [Derived]
     public override string? IconName => "Power";
 
+    [Derived]
+    public override string? IconColor => IsOn == true ? "Success" : null;
+
     [Operation(Title = "Turn on")]
     public Task TurnOnAsync(CancellationToken cancellationToken) => RequireCluster<OnOffCluster>(OnOff.Id).OnAsync(cancellationToken);
 

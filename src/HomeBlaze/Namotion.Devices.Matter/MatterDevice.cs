@@ -58,6 +58,9 @@ public partial class MatterDevice : IDeviceInfo, IConnectionState, ITitleProvide
     public virtual string? IconName => IsConnected ? "Devices" : "DevicesOther";
 
     [Derived]
+    public virtual string? IconColor => null;
+
+    [Derived]
     public string? Manufacturer => BridgedInformation is { } bridged ? bridged.VendorName : _node.BasicInformation?.VendorName;
 
     [Derived]

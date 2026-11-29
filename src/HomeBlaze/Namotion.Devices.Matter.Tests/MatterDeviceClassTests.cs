@@ -69,6 +69,7 @@ public class MatterDeviceClassTests
         var node = new MatterNodeBuilder(5)
             .Endpoint(1, 0, [DeviceTypes.DimmableLight], OnOff.Id)
             .Endpoint(2, 0, [DeviceTypes.OnOffPlugInUnit], OnOff.Id)
+            .Attribute(2, OnOff.Id, OnOff.Attributes.OnOff, true)
             .Endpoint(3, 0, [DeviceTypes.TemperatureSensor], TemperatureMeasurement.Id)
             .Endpoint(4, 0, [DeviceTypes.DoorLock])
             .Build();
@@ -79,6 +80,7 @@ public class MatterDeviceClassTests
         // Assert
         var subject = session.Controller.Nodes[5];
         Assert.Equal(["Lightbulb", "Power", "DeviceThermostat", "Devices"], subject.Devices.Values.Select(device => device.IconName));
+        Assert.Equal(["Default", "Success", null, null], subject.Devices.Values.Select(device => device.IconColor));
         Assert.Equal("Hub", subject.IconName);
         Assert.Equal("Success", subject.IconColor);
     }

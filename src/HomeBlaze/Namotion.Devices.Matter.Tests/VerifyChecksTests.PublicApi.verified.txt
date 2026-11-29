@@ -123,6 +123,8 @@ namespace Namotion.Devices.Matter
         [Namotion.Interceptor.Attributes.Derived]
         public string? HardwareRevision { get; }
         [Namotion.Interceptor.Attributes.Derived]
+        public virtual string? IconColor { get; }
+        [Namotion.Interceptor.Attributes.Derived]
         public virtual string? IconName { get; }
         [Namotion.Interceptor.Attributes.Derived]
         [Namotion.Interceptor.Registry.Attributes.PropertyAttribute("Identify", "IsEnabled")]
@@ -242,6 +244,8 @@ namespace Namotion.Devices.Matter
     public class MatterOnOffLight : Namotion.Devices.Matter.MatterDevice, HomeBlaze.Abstractions.Devices.ISwitchController, HomeBlaze.Abstractions.Devices.ISwitchDevice, HomeBlaze.Abstractions.Devices.ISwitchState, HomeBlaze.Abstractions.Devices.Light.ILightbulb, Namotion.Interceptor.IInterceptorSubject
     {
         [Namotion.Interceptor.Attributes.Derived]
+        public override string? IconColor { get; }
+        [Namotion.Interceptor.Attributes.Derived]
         public override string? IconName { get; }
         [Namotion.Interceptor.Attributes.Derived]
         public bool? IsOn { get; }
@@ -258,6 +262,8 @@ namespace Namotion.Devices.Matter
     [Namotion.Interceptor.Attributes.InterceptorSubject]
     public class MatterPlug : Namotion.Devices.Matter.MatterDevice, HomeBlaze.Abstractions.Devices.ISwitchController, HomeBlaze.Abstractions.Devices.ISwitchDevice, HomeBlaze.Abstractions.Devices.ISwitchState, Namotion.Interceptor.IInterceptorSubject
     {
+        [Namotion.Interceptor.Attributes.Derived]
+        public override string? IconColor { get; }
         [Namotion.Interceptor.Attributes.Derived]
         public override string? IconName { get; }
         [Namotion.Interceptor.Attributes.Derived]
