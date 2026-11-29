@@ -106,6 +106,16 @@ public class StartupResponsesTests
     }
 
     [Fact]
+    public void WhenTheNodeBitmaskIsLongerThan232Nodes_ThenParsingThrowsAZWaveException()
+    {
+        // Arrange
+        var bitmask = Enumerable.Repeat((byte)0xFF, 30).ToArray();
+
+        // Act & Assert
+        Assert.Throws<ZWaveException>(() => StartupResponses.ParseNodeIds([0x05, 0x08, 30, .. bitmask, 0x05, 0x00]));
+    }
+
+    [Fact]
     public void WhenControllerCapabilitiesAreParsed_ThenFlagsAreRead()
     {
         // Act

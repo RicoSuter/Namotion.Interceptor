@@ -7,6 +7,9 @@ internal static class StartupResponses
 {
     private const int FunctionBitmaskLength = 32;
 
+    // 232 nodes, the most a network without Long Range has.
+    private const int NodeBitmaskMaximumLength = 29;
+
     public static (string LibraryVersion, ZWaveLibraryType LibraryType) ParseControllerVersion(byte[] payload)
     {
         if (payload.Length < 2)
@@ -60,7 +63,7 @@ internal static class StartupResponses
 
     public static byte[] ParseNodeIds(byte[] payload)
     {
-        if (payload.Length < 3 || payload.Length < 3 + payload[2])
+        if (payload.Length < 3 || payload[2] > NodeBitmaskMaximumLength || payload.Length < 3 + payload[2])
         {
             throw Invalid("GetSerialApiInitData");
         }
