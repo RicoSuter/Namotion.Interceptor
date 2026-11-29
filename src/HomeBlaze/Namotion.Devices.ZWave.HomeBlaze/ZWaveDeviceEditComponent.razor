@@ -102,7 +102,7 @@
         IsDirtyChanged?.Invoke(IsDirty);
     }
 
-    // The device is no configurable subject, so the edit panel persists nothing: the device writes its hub's configuration.
+    // The device is not a configurable subject, so the edit panel persists nothing: the device writes its hub's configuration.
     public async Task SaveAsync(CancellationToken cancellationToken)
     {
         if (Device is null)

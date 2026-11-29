@@ -14,9 +14,9 @@
         @if (Device is not null)
         {
             <MudStack Row="true" Spacing="4" Wrap="Wrap.Wrap">
-                @foreach (var component in Device.Switches.Values)
+                @foreach (var powerSwitch in Device.Switches.Values)
                 {
-                    <ZWaveFigure Label="@(component.Title ?? "Switch")" Text="@FormatOnOff(component.IsOn)" />
+                    <ZWaveFigure Label="@(powerSwitch.Title ?? "Switch")" Text="@FormatOnOff(powerSwitch.IsOn)" />
                 }
                 @foreach (var dimmer in Device.Dimmers.Values)
                 {
