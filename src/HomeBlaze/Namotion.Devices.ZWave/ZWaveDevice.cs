@@ -176,7 +176,7 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
 
     /// <inheritdoc />
     [Derived]
-    public string? Title => _hub.GetConfiguredName(NodeId) ?? (Model is { } model ? $"{model} ({NodeId})" : $"Node {NodeId}");
+    public string? Title => _hub.GetDeviceConfiguration(NodeId)?.Name ?? (Model is { } model ? $"{model} ({NodeId})" : $"Node {NodeId}");
 
     /// <inheritdoc />
     [Derived]
@@ -290,7 +290,7 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
     /// Sets the name and whether the device is hidden, writes the hub's configuration and applies it: a name applies at
     /// once, hiding or showing the device reconnects the hub.
     /// </summary>
-    /// <returns>Whether the configuration was written; false when the hub is stored nowhere.</returns>
+    /// <returns>Whether the configuration was written; false when no configuration writer stored it.</returns>
     /// <exception cref="InvalidOperationException">The stick belongs to another network than the configured one, whose configuration this device does not belong to.</exception>
     public Task<bool> UpdateConfigurationAsync(string? name, bool isHidden, CancellationToken cancellationToken) =>
         _hub.UpdateDeviceConfigurationAsync(NodeId, new ZWaveDeviceConfiguration

@@ -181,8 +181,6 @@ public partial class ZWaveHub : BackgroundService, IConfigurable, IMonitoredServ
 
     internal ZWaveController? Controller => Volatile.Read(ref _controller);
 
-    internal string? GetConfiguredName(int nodeId) => IsHomeIdMismatch ? null : DeviceConfigurations.GetValueOrDefault(nodeId)?.Name;
-
     internal ZWaveDeviceConfiguration? GetDeviceConfiguration(int nodeId) => IsHomeIdMismatch ? null : DeviceConfigurations.GetValueOrDefault(nodeId);
 
     private string GetConnectionLabel()
