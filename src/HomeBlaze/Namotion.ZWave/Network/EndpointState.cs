@@ -118,6 +118,16 @@ internal sealed record EndpointState(
     public EndpointState WithInterviewed(ZWaveCommandClassId id) =>
         CommandClasses.TryGetValue(id, out var state) ? WithCommandClass(id, state with { IsInterviewed = true }) : this;
 
+    /// <summary>
+    /// Replaces the Wake Up Interval Report among the capability reports once the static part of Wake Up was interviewed,
+    /// so that the interval and destination stay current after a report or a Set outside the interview; returns the same
+    /// state before.
+    /// </summary>
+    public EndpointState WithWakeUpInterval(WakeUpIntervalReport report) =>
+        CommandClasses.GetValueOrDefault(ZWaveCommandClassId.WakeUp).IsInterviewed
+            ? this with { CapabilityReports = [.. CapabilityReports.Where(existing => existing is not WakeUpIntervalReport), report] }
+            : this;
+
     /// <summary>Marks a listed command class as not interviewed, so that the interview asks for its static part again.</summary>
     public EndpointState WithoutInterviewed(ZWaveCommandClassId id) =>
         CommandClasses.TryGetValue(id, out var state) ? WithCommandClass(id, state with { IsInterviewed = false }) : this;

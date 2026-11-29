@@ -9,8 +9,8 @@ namespace Namotion.ZWave.Network;
 /// Applies the frames the controller sends on its own, on the dispatch loop: a received command updates its node's status,
 /// completes the node's waiting Get and raises <see cref="ZWaveNode.CommandReceived"/> and
 /// <see cref="ZWaveController.CommandReceived"/>; a supervised command is answered with a Supervision Report before any
-/// event is raised; a node information frame adds its command classes to the root endpoint, and a Wake Up Notification
-/// adds Wake Up when the root did not advertise it.
+/// event is raised; a node information frame adds its command classes to the root endpoint, a Wake Up Notification adds
+/// Wake Up when the root did not advertise it, and a Wake Up Interval Report of the root replaces its capability report.
 /// </summary>
 internal sealed class FrameHandler
 {
@@ -69,6 +69,7 @@ internal sealed class FrameHandler
         var received = ZWaveEncapsulation.Decode(command);
         SendSupervisionAnswers(node, received);
         AddWakeUpOnNotification(node, received);
+        UpdateWakeUpInterval(node, received);
         _network.OnFrameReceived(node, isWakeUpSignal: received.Any(IsWakeUpSignal));
         foreach (var item in received)
         {
@@ -166,6 +167,25 @@ internal sealed class FrameHandler
         if (!root.Supports(ZWaveCommandClassId.WakeUp) && received.Any(static item => item is { Endpoint: 0, Command: WakeUpNotification }))
         {
             root.State = root.State.WithSupportedCommandClass(ZWaveCommandClassId.WakeUp, WakeUpNotification.MinimumVersion);
+        }
+    }
+
+    // Before the events, so that a handler sees the interval the report carries; the interview's reports change nothing
+    // until the static part of Wake Up was interviewed.
+    private void UpdateWakeUpInterval(ZWaveNode node, ImmutableArray<ZWaveReceivedCommand> received)
+    {
+        foreach (var item in received)
+        {
+            if (item is { Endpoint: 0, Command: WakeUpIntervalReport report })
+            {
+                var root = node.Endpoints[0];
+                var state = root.State;
+                root.State = state.WithWakeUpInterval(report);
+                if (!ReferenceEquals(state, root.State))
+                {
+                    _network.RequestNodeCacheSave();
+                }
+            }
         }
     }
 

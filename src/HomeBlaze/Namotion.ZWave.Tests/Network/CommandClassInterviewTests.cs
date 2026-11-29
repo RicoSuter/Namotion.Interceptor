@@ -273,6 +273,49 @@ public class CommandClassInterviewTests
         Assert.DoesNotContain(logger.Warnings, message => message.Contains("lifeline", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public async Task WhenAWakeUpIntervalReportArrivesAfterTheInterview_ThenTheRootsCapabilityReportFollowsIt()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.SleepingSensor(21));
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        controller.StartInterview();
+        simulator.WakeUp(21);
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[21].InterviewStage == ZWaveInterviewStage.Complete);
+        var root = controller.Nodes[21].Endpoints[0];
+        var seen = new TaskCompletionSource<uint?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        controller.CommandReceived += (_, args) => { if (args.Received.Command is WakeUpIntervalReport) seen.TrySetResult(root.WakeUp.Interval?.Seconds); };
+
+        // Act
+        simulator.SendCommand(21, new WakeUpIntervalReport { Seconds = 0, NodeId = SimulatedController.OwnNodeId });
+        var secondsInHandler = await seen.Task.WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Equal(0u, secondsInHandler);
+        Assert.True(controller.Nodes[21].State.HasManualWakeUpOnly);
+        Assert.NotNull(root.WakeUp.IntervalCapabilities);
+    }
+
+    [Fact]
+    public async Task WhenTheWakeUpIntervalIsSetAfterTheInterview_ThenTheRootsCapabilityReportHasTheNewValues()
+    {
+        // Arrange
+        var node = SimulatedNodes.SleepingSensor(21).On<WakeUpIntervalSet>(_ => null);
+        var simulator = new SimulatedController(node);
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        controller.StartInterview();
+        simulator.WakeUp(21);
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[21].InterviewStage == ZWaveInterviewStage.Complete);
+        simulator.WakeUp(21);
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[21].Status == ZWaveNodeStatus.Awake);
+
+        // Act
+        await controller.Nodes[21].Endpoints[0].WakeUp.SetIntervalAsync(600, SimulatedController.OwnNodeId).WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Equal(600u, controller.Nodes[21].Endpoints[0].WakeUp.Interval?.Seconds);
+    }
+
     // A binary switch with Association v2.
     private static SimulatedNode CreateSwitchWithAssociation(byte nodeId) =>
         new SimulatedNode(nodeId, SimulatedNodes.ListeningSwitchProtocolInfo, ZWaveCommandClassId.SwitchBinary, ZWaveCommandClassId.Association, ZWaveCommandClassId.ManufacturerSpecific, ZWaveCommandClassId.Version)
