@@ -204,7 +204,7 @@ public class ZWaveDeviceDatabaseTests
     public void WhenEmbedded_ThenTheIndexIsSmall()
     {
         // Act
-        using var stream = typeof(ZWaveDeviceDatabase).Assembly.GetManifestResourceStream("Namotion.ZWave.DeviceDatabase.devices.json.gz");
+        using var stream = typeof(ZWaveDeviceDatabase).Assembly.GetManifestResourceStream(ZWaveDeviceDatabase.ResourceName);
 
         // Assert
         Assert.NotNull(stream);

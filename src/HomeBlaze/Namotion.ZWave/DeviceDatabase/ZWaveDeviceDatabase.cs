@@ -13,7 +13,8 @@ namespace Namotion.ZWave.DeviceDatabase;
 /// </remarks>
 public static class ZWaveDeviceDatabase
 {
-    private const string ResourceName = "Namotion.ZWave.DeviceDatabase.devices.json.gz";
+    /// <summary>The name of the embedded index resource.</summary>
+    internal const string ResourceName = "Namotion.ZWave.DeviceDatabase.devices.json.gz";
 
     private static readonly Lazy<ZWaveDeviceLookup> Index = new(LoadEmbedded, LazyThreadSafetyMode.ExecutionAndPublication);
 

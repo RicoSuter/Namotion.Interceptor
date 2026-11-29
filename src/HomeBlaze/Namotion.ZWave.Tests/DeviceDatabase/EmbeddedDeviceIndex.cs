@@ -12,11 +12,9 @@ namespace Namotion.ZWave.Tests.DeviceDatabase;
 /// </summary>
 internal static class EmbeddedDeviceIndex
 {
-    private const string ResourceName = "Namotion.ZWave.DeviceDatabase.devices.json.gz";
-
     private static readonly Lazy<string> LazyJson = new(() =>
     {
-        using var stream = typeof(ZWaveDeviceDatabase).Assembly.GetManifestResourceStream(ResourceName)!;
+        using var stream = typeof(ZWaveDeviceDatabase).Assembly.GetManifestResourceStream(ZWaveDeviceDatabase.ResourceName)!;
         return Decompress(stream);
     });
 
