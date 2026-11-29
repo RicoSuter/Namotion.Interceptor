@@ -123,7 +123,7 @@ public partial class MatterController : BackgroundService,
 
     /// <summary>Commissions a device; the node then appears in <see cref="Nodes"/>. Canceling only stops waiting.</summary>
     /// <returns>The node ID of the commissioned device.</returns>
-    /// <exception cref="InvalidOperationException">The controller is not connected, or commissioning failed; the message says why in plain words.</exception>
+    /// <exception cref="InvalidOperationException">The controller is not connected, its connection closed, or commissioning failed; the message says why in plain words.</exception>
     public async Task<ulong> CommissionAsync(string code, bool networkOnly, CancellationToken cancellationToken)
     {
         try
@@ -135,10 +135,14 @@ public partial class MatterController : BackgroundService,
         {
             throw CreateCommissioningException(exception);
         }
+        catch (ObjectDisposedException exception)
+        {
+            throw CreateConnectionClosedException(exception, " The device can still appear in the list.");
+        }
     }
 
     /// <summary>Decodes a QR code payload or manual pairing code without contacting the device and plans its commissioning.</summary>
-    /// <exception cref="InvalidOperationException">The controller is not connected, or the code is not valid.</exception>
+    /// <exception cref="InvalidOperationException">The controller is not connected, its connection closed, or the code is not valid.</exception>
     public async Task<MatterCommissioningPlan> PlanCommissioningAsync(string code, CancellationToken cancellationToken)
     {
         var connection = GetConnection();
@@ -150,15 +154,39 @@ public partial class MatterController : BackgroundService,
         {
             throw CreateCommissioningException(exception);
         }
+        catch (ObjectDisposedException exception)
+        {
+            throw CreateConnectionClosedException(exception);
+        }
     }
 
     /// <summary>Sets the Wi-Fi credentials the server sends to Wi-Fi devices; HomeBlaze does not store them.</summary>
-    public Task SetWifiCredentialsAsync(string ssid, string password, CancellationToken cancellationToken)
-        => GetConnection().SetWifiCredentialsAsync(ssid, password, cancellationToken);
+    /// <exception cref="InvalidOperationException">The controller is not connected, or its connection closed.</exception>
+    public async Task SetWifiCredentialsAsync(string ssid, string password, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await GetConnection().SetWifiCredentialsAsync(ssid, password, cancellationToken);
+        }
+        catch (ObjectDisposedException exception)
+        {
+            throw CreateConnectionClosedException(exception);
+        }
+    }
 
     /// <summary>Sets the Thread dataset, as hex TLV, the server sends to Thread devices; HomeBlaze does not store it.</summary>
-    public Task SetThreadDatasetAsync(string dataset, CancellationToken cancellationToken)
-        => GetConnection().SetThreadDatasetAsync(dataset, cancellationToken);
+    /// <exception cref="InvalidOperationException">The controller is not connected, or its connection closed.</exception>
+    public async Task SetThreadDatasetAsync(string dataset, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await GetConnection().SetThreadDatasetAsync(dataset, cancellationToken);
+        }
+        catch (ObjectDisposedException exception)
+        {
+            throw CreateConnectionClosedException(exception);
+        }
+    }
 
     /// <inheritdoc />
     public Task ApplyConfigurationAsync(CancellationToken cancellationToken)
@@ -308,6 +336,10 @@ public partial class MatterController : BackgroundService,
         _logger.LogWarning(exception, "Commissioning a Matter device failed.");
         return new InvalidOperationException(MatterCommissioning.GetFailureMessage(exception), exception);
     }
+
+    /// <summary>Explains a request that the closing of the connection ended, such as a changed configuration or stopping.</summary>
+    private static InvalidOperationException CreateConnectionClosedException(ObjectDisposedException exception, string? consequence = null)
+        => new("The connection to the Matter server was closed." + consequence, exception);
 
     private TimeSpan GetEffectiveRetryInterval() => RetryInterval > TimeSpan.Zero ? RetryInterval : TimeSpan.FromSeconds(DefaultRetryIntervalSeconds);
 }

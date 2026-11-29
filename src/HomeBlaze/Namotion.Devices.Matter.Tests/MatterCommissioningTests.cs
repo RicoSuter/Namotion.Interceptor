@@ -111,6 +111,57 @@ public class MatterCommissioningTests
         Assert.Equal("The pairing code is not valid.", exception.Message);
     }
 
+    [Fact]
+    public async Task WhenConnectionClosesWhileCommissioning_ThenOperationSaysSoInPlainWords()
+    {
+        // Arrange
+        await using var session = await MatterTestSession.StartAsync();
+        session.Server.LeaveUnansweredRequestsOpen = true;
+        var commissioning = session.Controller.CommissionAsync("MT:Y.K90AFN00A90648G00", networkOnly: true, CancellationToken.None);
+        await session.Server.ReadRequestAsync("commission_with_code");
+
+        // Act
+        await session.Controller.ApplyConfigurationAsync(CancellationToken.None);
+
+        // Assert
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => commissioning);
+        Assert.Equal("The connection to the Matter server was closed. The device can still appear in the list.", exception.Message);
+    }
+
+    [Fact]
+    public async Task WhenConnectionClosesWhileReadingTheCode_ThenOperationSaysSoInPlainWords()
+    {
+        // Arrange
+        await using var session = await MatterTestSession.StartAsync();
+        session.Server.LeaveUnansweredRequestsOpen = true;
+        var planning = session.Controller.PlanCommissioningAsync("34970112332", CancellationToken.None);
+        await session.Server.ReadRequestAsync("parse_onboarding_payload");
+
+        // Act
+        await session.Controller.ApplyConfigurationAsync(CancellationToken.None);
+
+        // Assert
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => planning);
+        Assert.Equal("The connection to the Matter server was closed.", exception.Message);
+    }
+
+    [Fact]
+    public async Task WhenConnectionClosesWhileSettingCredentials_ThenOperationSaysSoInPlainWords()
+    {
+        // Arrange
+        await using var session = await MatterTestSession.StartAsync();
+        session.Server.LeaveUnansweredRequestsOpen = true;
+        var saving = session.Controller.SetWifiCredentialsAsync("network", "password", CancellationToken.None);
+        await session.Server.ReadRequestAsync("set_wifi_credentials");
+
+        // Act
+        await session.Controller.ApplyConfigurationAsync(CancellationToken.None);
+
+        // Assert
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => saving);
+        Assert.Equal("The connection to the Matter server was closed.", exception.Message);
+    }
+
     [Theory]
     [InlineData(MatterCommissioningFailureReason.NotDiscovered, "No device found. Is it in pairing mode and on the same network?")]
     [InlineData(MatterCommissioningFailureReason.PasscodeMismatch, "The device rejected the pairing code.")]
