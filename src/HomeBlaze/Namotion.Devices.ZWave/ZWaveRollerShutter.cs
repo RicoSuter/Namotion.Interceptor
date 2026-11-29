@@ -49,14 +49,17 @@ public partial class ZWaveRollerShutter : ZWaveComponent, IRollerShutter, ITitle
     public string IconName => Position == 1m ? "BlindsClosed" : "Blinds";
 
     /// <inheritdoc />
+    /// <inheritdoc cref="ZWaveSwitch.TurnOnAsync" path="/exception"/>
     [Operation(Title = "Open", Icon = "ArrowUpward", Position = 1)]
     public Task OpenAsync(CancellationToken cancellationToken) => Device.SetMultilevelSwitchLevelAsync(Key.Endpoint, ZWaveValueConversion.MaximumLevel, cancellationToken);
 
     /// <inheritdoc />
+    /// <inheritdoc cref="ZWaveSwitch.TurnOnAsync" path="/exception"/>
     [Operation(Title = "Close", Icon = "ArrowDownward", Position = 2)]
     public Task CloseAsync(CancellationToken cancellationToken) => Device.SetMultilevelSwitchLevelAsync(Key.Endpoint, 0, cancellationToken);
 
     /// <inheritdoc />
+    /// <inheritdoc cref="ZWaveSwitch.TurnOnAsync" path="/exception"/>
     [Operation(Title = "Stop", Icon = "Stop", Position = 3)]
     public Task StopAsync(CancellationToken cancellationToken) => Device.SendAsync(Key.Endpoint,
         static (endpoint, token) => endpoint.SwitchMultilevel.StopLevelChangeAsync(token),
@@ -65,6 +68,7 @@ public partial class ZWaveRollerShutter : ZWaveComponent, IRollerShutter, ITitle
 
     /// <inheritdoc />
     /// <exception cref="ArgumentOutOfRangeException">The position is outside 0 to 1.</exception>
+    /// <inheritdoc cref="ZWaveSwitch.TurnOnAsync" path="/exception"/>
     [Operation(Title = "Set Position", Icon = "Height", Position = 4)]
     public Task SetPositionAsync([OperationParameter(Unit = StateUnit.Percent)] decimal position, CancellationToken cancellationToken) =>
         Device.SetMultilevelSwitchLevelAsync(Key.Endpoint, ZWaveValueConversion.PositionToLevel(position), cancellationToken);

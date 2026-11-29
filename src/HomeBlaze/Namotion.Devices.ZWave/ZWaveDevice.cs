@@ -220,19 +220,26 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
     internal ZWaveHub Hub => _hub;
 
     /// <summary>Sends No Operation to the node once and returns whether it acknowledged it; also while the node sleeps.</summary>
+    /// <exception cref="InvalidOperationException">The stick is not connected.</exception>
+    /// <exception cref="ZWaveException">The request failed in the SDK: <see cref="ZWaveConnectionException"/>, <see cref="ZWaveTransmitException"/> or <see cref="ZWaveTimeoutException"/>.</exception>
     [Operation(Title = "Ping", Description = "Sends a No Operation frame to the device and returns whether it acknowledged it.", Icon = "NetworkPing", Position = 1)]
     public async Task<bool> PingAsync(CancellationToken cancellationToken) => await GetNode().PingAsync(cancellationToken);
 
     /// <summary>Reads the current values again; a sleeping node answers at its next wake-up, at most <see cref="WakeUpTimeout"/> later.</summary>
+    /// <exception cref="InvalidOperationException">The stick is not connected, or the node is presumed dead.</exception>
+    /// <exception cref="TimeoutException">A sleeping node did not wake up within <see cref="WakeUpTimeout"/>.</exception>
+    /// <exception cref="ZWaveException">The request failed in the SDK: <see cref="ZWaveConnectionException"/>, <see cref="ZWaveTransmitException"/> or <see cref="ZWaveTimeoutException"/>.</exception>
     [Operation(Title = "Refresh", Description = "Reads the current values of the device again. A sleeping device answers at its next wake-up.", Icon = "Refresh", Position = 2)]
-    public Task RefreshAsync(CancellationToken cancellationToken) =>
-        RunAsync(GetNode(), static (node, token) => node.RefreshValuesAsync(token), cancellationToken);
+    public async Task RefreshAsync(CancellationToken cancellationToken) =>
+        await RunAsync(GetNode(), static (node, token) => node.RefreshValuesAsync(token), cancellationToken);
 
     /// <summary>
     /// Starts interviewing the node again and returns once the SDK accepted it, without waiting for the interview, which
     /// for a dead or sleeping node lasts until the node is reachable. <see cref="InterviewStage"/> and
     /// <see cref="InterviewOutcome"/> show its progress, and the components are reconciled once it is complete.
     /// </summary>
+    /// <exception cref="InvalidOperationException">The stick is not connected.</exception>
+    /// <exception cref="ZWaveConnectionException">The connection failed before the SDK accepted the interview.</exception>
     [Operation(Title = "Interview Again", Description = "Starts interviewing the device again, for example after a firmware update. A sleeping device is interviewed at its next wake-up.", Icon = "Replay", Position = 3)]
     public async Task ReinterviewAsync(CancellationToken cancellationToken)
     {
@@ -250,6 +257,9 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
 
     /// <summary>Sets a configuration parameter of the root device to a signed value of 1, 2 or 4 bytes.</summary>
     /// <exception cref="ArgumentOutOfRangeException">The number is outside 0 to 255, the size is not 1, 2 or 4, or the value does not fit the size.</exception>
+    /// <exception cref="InvalidOperationException">The stick is not connected, or the node is presumed dead.</exception>
+    /// <exception cref="TimeoutException">A sleeping node did not wake up within <see cref="WakeUpTimeout"/>.</exception>
+    /// <exception cref="ZWaveException">The request failed in the SDK: <see cref="ZWaveConnectionException"/>, <see cref="ZWaveTransmitException"/> or <see cref="ZWaveTimeoutException"/>.</exception>
     [Operation(Title = "Set Configuration Parameter", Description = "Sets a configuration parameter of the device, as its manual describes, to a signed value of 1, 2 or 4 bytes.", Icon = "Tune", Position = 4, RequiresConfirmation = true)]
     public Task SetConfigurationParameterAsync(int number, int value, int size, CancellationToken cancellationToken)
     {

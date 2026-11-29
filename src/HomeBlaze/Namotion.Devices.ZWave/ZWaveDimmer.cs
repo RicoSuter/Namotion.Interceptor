@@ -40,15 +40,18 @@ public partial class ZWaveDimmer : ZWaveComponent, ISwitchDevice, IBrightnessCon
     public string? IconColor => IsOn == true ? "Warning" : null;
 
     /// <summary>Turns the dimmer on at its last level.</summary>
+    /// <inheritdoc cref="ZWaveSwitch.TurnOnAsync" path="/exception"/>
     [Operation(Title = "Turn On", Icon = "PowerSettingsNew", Position = 1)]
     public Task TurnOnAsync(CancellationToken cancellationToken) => SetLevelAsync(ZWaveValueConversion.LastLevel, cancellationToken);
 
     /// <inheritdoc />
+    /// <inheritdoc cref="ZWaveSwitch.TurnOnAsync" path="/exception"/>
     [Operation(Title = "Turn Off", Icon = "PowerOff", Position = 2)]
     public Task TurnOffAsync(CancellationToken cancellationToken) => SetLevelAsync(0, cancellationToken);
 
     /// <summary>Sets the brightness; 0 turns the dimmer off, and any brightness above 0 is at least level 1.</summary>
     /// <exception cref="ArgumentOutOfRangeException">The brightness is outside 0 to 1.</exception>
+    /// <inheritdoc cref="ZWaveSwitch.TurnOnAsync" path="/exception"/>
     [Operation(Title = "Set Brightness", Icon = "BrightnessMedium", Position = 3)]
     public Task SetBrightnessAsync([OperationParameter(Unit = StateUnit.Percent)] decimal brightness, CancellationToken cancellationToken) =>
         SetLevelAsync(ZWaveValueConversion.BrightnessToLevel(brightness), cancellationToken);

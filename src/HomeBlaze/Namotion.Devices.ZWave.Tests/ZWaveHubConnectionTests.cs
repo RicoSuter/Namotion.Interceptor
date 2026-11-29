@@ -269,6 +269,138 @@ public class ZWaveHubConnectionTests
     }
 
     [Fact]
+    public async Task WhenTheReadBackGetIsNotAnswered_ThenTheOperationSucceeds()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+        var hub = ZWaveTestHost.CreateHub(simulator);
+        await using var running = await ZWaveTestHost.StartAsync(hub);
+        var component = await WaitForSwitchAsync(hub, 20, 0);
+        var dropped = DroppedAnswer.Of<SwitchBinaryGet>(simulator, simulator.Nodes[20], _ => new SwitchBinaryReport { CurrentValue = SwitchBinaryCurrentValue.On });
+
+        // Act
+        var operation = component.TurnOnAsync(CancellationToken.None);
+        await dropped.AdvancePastReportTimeoutAsync(simulator);
+
+        // Assert
+        await operation.WaitAsync(TestTimeouts.Default);
+        Assert.IsType<SwitchBinarySet>(simulator.Nodes[20].Received[^2].Command);
+        Assert.IsType<SwitchBinaryGet>(simulator.Nodes[20].Received[^1].Command);
+    }
+
+    [Fact]
+    public async Task WhenTheReadBackFailsWithAnyOtherException_ThenTheOperationSucceeds()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+        var hub = ZWaveTestHost.CreateHub(simulator);
+        await using var running = await ZWaveTestHost.StartAsync(hub);
+        await WaitForSwitchAsync(hub, 20, 0);
+
+        // Act
+        var operation = hub.Devices[20].SendAsync(0,
+            static (_, _) => Task.CompletedTask,
+            static (_, _) => throw new InvalidOperationException("The Get cannot be encoded."),
+            CancellationToken.None);
+
+        // Assert
+        await operation.WaitAsync(TestTimeouts.Default);
+    }
+
+    [Fact]
+    public async Task WhenTheCallerCancelsDuringTheReadBack_ThenTheOperationIsCanceled()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+        var hub = ZWaveTestHost.CreateHub(simulator);
+        await using var running = await ZWaveTestHost.StartAsync(hub);
+        await WaitForSwitchAsync(hub, 20, 0);
+        using var cancellation = new CancellationTokenSource();
+        var readBackStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        // Act
+        var operation = hub.Devices[20].SendAsync(0,
+            static (_, _) => Task.CompletedTask,
+            (_, token) =>
+            {
+                readBackStarted.SetResult();
+                return new TaskCompletionSource().Task.WaitAsync(token);
+            },
+            cancellation.Token);
+        await readBackStarted.Task.WaitAsync(TestTimeouts.Default);
+        await cancellation.CancelAsync();
+
+        // Assert
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => operation.WaitAsync(TestTimeouts.Default));
+    }
+
+    [Fact]
+    public async Task WhenASleepingNodeDoesNotAnswerTheReadBackWithinTheWakeUpTimeout_ThenTheOperationSucceeds()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.SleepingSensor(30));
+        var hub = ZWaveTestHost.CreateHub(simulator);
+        await using var running = await ZWaveTestHost.StartAsync(hub);
+        await AsyncTestHelpers.WaitUntilAsync(() => hub.IsConnected && hub.Devices.ContainsKey(30));
+
+        // Act
+        var operation = hub.Devices[30].SendAsync(0,
+            static (_, _) => Task.CompletedTask,
+            static (_, token) => new TaskCompletionSource().Task.WaitAsync(token),
+            CancellationToken.None);
+        await simulator.Time.WaitForTimerAsync(ZWaveDevice.WakeUpTimeout);
+        simulator.Time.Advance(ZWaveDevice.WakeUpTimeout);
+
+        // Assert
+        await operation.WaitAsync(TestTimeouts.Default);
+    }
+
+    [Fact]
+    public async Task WhenAnEndpointIsGoneWhileTheDeviceIsInterviewedAgain_ThenAnOperationOnItFailsSayingSo()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.MultiChannelSwitch(22));
+        var hub = ZWaveTestHost.CreateHub(simulator);
+        await using var running = await ZWaveTestHost.StartAsync(hub);
+        var component = await WaitForSwitchAsync(hub, 22, 2);
+        var device = hub.Devices[22];
+
+        // The node no longer answers its identity, so the interview waits for the report while the endpoints are gone.
+        simulator.Nodes[22].On<ManufacturerSpecificGet>(_ => null);
+        await device.ReinterviewAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
+        await AsyncTestHelpers.WaitUntilAsync(() => device.InterviewOutcome == ZWaveInterviewOutcome.InProgress);
+
+        // Act & Assert
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => component.TurnOnAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default));
+        Assert.Contains("not available while the device is interviewed again", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task WhenAReinterviewRemovesTheEndpointOfARunningOperation_ThenItFailsSayingTheEndpointIsNotAvailable()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.MultiChannelSwitch(22));
+        var hub = ZWaveTestHost.CreateHub(simulator);
+        await using var running = await ZWaveTestHost.StartAsync(hub);
+        await WaitForSwitchAsync(hub, 22, 2);
+        var device = hub.Devices[22];
+        simulator.Nodes[22].On<ManufacturerSpecificGet>(_ => null);
+
+        // Act
+        var operation = device.SendAsync(2, async (endpoint, token) =>
+        {
+            // The operation holds the endpoint when the reinterview discards the node's endpoints.
+            await device.ReinterviewAsync(token);
+            await AsyncTestHelpers.WaitUntilAsync(() => !endpoint.Node.Endpoints.Contains(endpoint));
+            await endpoint.SwitchBinary.SetAsync(true, token);
+        }, readBack: null, CancellationToken.None);
+
+        // Assert
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => operation.WaitAsync(TestTimeouts.Default));
+        Assert.Contains("not available while the device is interviewed again", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task WhenARequestToADeadNodeFails_ThenTheErrorSaysTheNodeIsPresumedDead()
     {
         // Arrange

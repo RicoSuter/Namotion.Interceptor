@@ -3,6 +3,7 @@ using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Devices;
 using Namotion.Devices.ZWave.Mapping;
 using Namotion.Interceptor.Attributes;
+using Namotion.ZWave;
 using Namotion.ZWave.CommandClasses;
 
 namespace Namotion.Devices.ZWave;
@@ -34,10 +35,14 @@ public partial class ZWaveSwitch : ZWaveComponent, IPowerRelay, ITitleProvider, 
     public string? IconColor => IsOn == true ? "Success" : null;
 
     /// <inheritdoc />
+    /// <exception cref="InvalidOperationException">The stick is not connected, the node is presumed dead, or the endpoint is not available while the device is interviewed again.</exception>
+    /// <exception cref="TimeoutException">A sleeping node did not wake up within <see cref="ZWaveDevice.WakeUpTimeout"/>.</exception>
+    /// <exception cref="ZWaveException">The request failed in the SDK: <see cref="ZWaveConnectionException"/>, <see cref="ZWaveTransmitException"/> or <see cref="ZWaveTimeoutException"/>.</exception>
     [Operation(Title = "Turn On", Icon = "PowerSettingsNew", Position = 1)]
     public Task TurnOnAsync(CancellationToken cancellationToken) => SetAsync(true, cancellationToken);
 
     /// <inheritdoc />
+    /// <inheritdoc cref="ZWaveSwitch.TurnOnAsync" path="/exception"/>
     [Operation(Title = "Turn Off", Icon = "PowerOff", Position = 2)]
     public Task TurnOffAsync(CancellationToken cancellationToken) => SetAsync(false, cancellationToken);
 

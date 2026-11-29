@@ -7,19 +7,30 @@ public partial class ZWaveDevice
 {
     /// <summary>
     /// Sends a request to an endpoint and reads the value back unless the node reports through its lifeline. A request to a
-    /// node that can sleep waits at most <see cref="WakeUpTimeout"/> for its wake-up.
+    /// node that can sleep waits at most <see cref="WakeUpTimeout"/> for its wake-up. A failed read-back is logged and does
+    /// not fail the request, as the node acknowledged it.
     /// </summary>
-    /// <exception cref="InvalidOperationException">The stick is not connected, the node or endpoint is not in the network, or the node is presumed dead.</exception>
-    /// <exception cref="TimeoutException">A sleeping node did not wake up in time.</exception>
+    /// <exception cref="InvalidOperationException">The stick is not connected, the node is not in the network or presumed dead, or the endpoint is not available while the device is interviewed again.</exception>
+    /// <exception cref="TimeoutException">A sleeping node did not wake up in time for the request.</exception>
     internal async Task SendAsync(byte endpointIndex, Func<ZWaveEndpoint, CancellationToken, Task> send, Func<ZWaveEndpoint, CancellationToken, Task>? readBack, CancellationToken cancellationToken)
     {
         var endpoint = GetEndpoint(endpointIndex);
-        await RunAsync(endpoint.Node, async (_, token) =>
+        await RunAsync(endpoint.Node, async (node, token) =>
         {
-            await send(endpoint, token);
+            try
+            {
+                await send(endpoint, token);
+            }
+            catch (ArgumentOutOfRangeException exception) when (endpointIndex > 0 && IsInterviewedAgain(node, endpoint))
+            {
+                // Stopgap until the SDK rejects an endpoint that a reinterview discarded: until then, a request to it fails
+                // to encode, as the node's Multi Channel version is not known again yet.
+                throw CreateEndpointNotAvailableException(endpointIndex, exception);
+            }
+
             if (readBack is not null && !_isControllerInLifeline)
             {
-                await ReadBackAsync(endpoint, readBack, token);
+                await ReadBackAsync(endpoint, readBack, token, cancellationToken);
             }
         }, cancellationToken);
     }
@@ -54,16 +65,17 @@ public partial class ZWaveDevice
         }
     }
 
-    private async Task ReadBackAsync(ZWaveEndpoint endpoint, Func<ZWaveEndpoint, CancellationToken, Task> readBack, CancellationToken cancellationToken)
+    // The read-back shares the request's wake-up timeout, but only the caller's cancellation fails the operation.
+    private async Task ReadBackAsync(ZWaveEndpoint endpoint, Func<ZWaveEndpoint, CancellationToken, Task> readBack, CancellationToken token, CancellationToken callerToken)
     {
         try
         {
-            await readBack(endpoint, cancellationToken);
+            await readBack(endpoint, token);
         }
-        catch (ZWaveException exception)
+        catch (Exception exception) when (exception is not OperationCanceledException || !callerToken.IsCancellationRequested)
         {
             // The node acknowledged the Set, so the operation succeeded; the value stays at its last report until the next one.
-            _hub.Logger.LogDebug(exception, "Reading back the value of node {NodeId}, endpoint {Endpoint}, failed.", NodeId, endpoint.Index);
+            _hub.Logger.LogInformation(exception, "Reading back the value of node {NodeId}, endpoint {Endpoint}, failed.", NodeId, endpoint.Index);
         }
     }
 
@@ -85,6 +97,12 @@ public partial class ZWaveDevice
             }
         }
 
-        throw new InvalidOperationException($"Node {NodeId} has no endpoint {index}.");
+        throw CreateEndpointNotAvailableException(index, innerException: null);
     }
+
+    private static bool IsInterviewedAgain(ZWaveNode node, ZWaveEndpoint endpoint) =>
+        node.InterviewOutcome != ZWaveInterviewOutcome.Complete || !node.Endpoints.Contains(endpoint);
+
+    private InvalidOperationException CreateEndpointNotAvailableException(byte index, Exception? innerException) =>
+        new($"Endpoint {index} of node {NodeId} is not available while the device is interviewed again.", innerException);
 }

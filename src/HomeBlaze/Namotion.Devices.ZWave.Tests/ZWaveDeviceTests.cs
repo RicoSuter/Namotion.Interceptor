@@ -290,14 +290,27 @@ public class ZWaveDeviceTests
     }
 
     [Fact]
-    public async Task WhenTheStickIsNotConnected_ThenAnOperationFailsWithoutSendingAnything()
+    public async Task WhenTheStickIsNotConnected_ThenEveryOperationReturnsATaskThatFailsAsNotConnected()
     {
         // Arrange
         var device = CreateReconciled(Plug);
 
-        // Act & Assert
-        await Assert.ThrowsAsync<InvalidOperationException>(() => device.Switches[0].TurnOnAsync(CancellationToken.None));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => device.PingAsync(CancellationToken.None));
+        // Act
+        Task[] operations =
+        [
+            device.Switches[0].TurnOnAsync(CancellationToken.None),
+            device.PingAsync(CancellationToken.None),
+            device.RefreshAsync(CancellationToken.None),
+            device.ReinterviewAsync(CancellationToken.None),
+            device.SetConfigurationParameterAsync(1, 5, 1, CancellationToken.None)
+        ];
+
+        // Assert
+        foreach (var operation in operations)
+        {
+            var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => operation);
+            Assert.Equal("The Z-Wave stick is not connected.", exception.Message);
+        }
     }
 
     [Theory]
