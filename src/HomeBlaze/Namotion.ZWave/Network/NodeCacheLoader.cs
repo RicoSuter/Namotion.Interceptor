@@ -74,7 +74,7 @@ internal static class NodeCacheLoader
         {
             if (node.Id != network.OwnNodeId
                 && snapshots.TryGetValue(node.Id, out var nodeSnapshot)
-                && NodeSnapshots.TryRestore(node, nodeSnapshot, network.Logger))
+                && NodeSnapshots.TryRestore(network, node, nodeSnapshot))
             {
                 restored.Add(node);
             }

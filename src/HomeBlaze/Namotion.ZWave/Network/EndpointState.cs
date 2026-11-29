@@ -118,6 +118,10 @@ internal sealed record EndpointState(
     public EndpointState WithInterviewed(ZWaveCommandClassId id) =>
         CommandClasses.TryGetValue(id, out var state) ? WithCommandClass(id, state with { IsInterviewed = true }) : this;
 
+    /// <summary>Marks a listed command class as not interviewed, so that the interview asks for its static part again.</summary>
+    public EndpointState WithoutInterviewed(ZWaveCommandClassId id) =>
+        CommandClasses.TryGetValue(id, out var state) ? WithCommandClass(id, state with { IsInterviewed = false }) : this;
+
     /// <summary>Replaces the capability reports of a command class with <paramref name="reports"/> and marks it interviewed.</summary>
     public EndpointState WithCapabilityReports(ZWaveCommandClassId commandClass, ImmutableArray<IZWaveCommand> reports) =>
         (this with { CapabilityReports = [.. CapabilityReports.Where(report => report.CommandClass != commandClass), .. reports] })

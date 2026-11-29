@@ -263,10 +263,57 @@ public class NodeCacheTests
         Assert.Equal(0x11, reconnected.Nodes[20].Endpoints[0].GenericDeviceClass);
     }
 
-    private static async Task InterviewAsync(MemoryNodeCache cache, params SimulatedNode[] nodes)
+    [Fact]
+    public async Task WhenTheCachedWakeUpDestinationIsAnotherNodeAndTheOptionIsOn_ThenTheCachedNodeGetsTheControllerAsDestinationAtItsWakeUp()
+    {
+        // Arrange
+        var cache = new MemoryNodeCache();
+        var first = new SimulatedController(SimulatedNodes.SleepingSensor(21).On<WakeUpIntervalGet>(_ => new WakeUpIntervalReport { Seconds = 1800, NodeId = 7 }));
+        await using (var controller = await first.ConnectAsync(new ZWaveControllerOptions { NodeCache = cache, SetWakeUpDestination = false }).WaitAsync(TestTimeouts.Default))
+        {
+            controller.StartInterview();
+            first.WakeUp(21);
+            await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[21].InterviewStage == ZWaveInterviewStage.Complete);
+        }
+
+        var node = SimulatedNodes.SleepingSensor(21).On<WakeUpIntervalGet>(_ => new WakeUpIntervalReport { Seconds = 1800, NodeId = 7 }).On<WakeUpIntervalSet>(_ => null);
+        var second = new SimulatedController(node);
+
+        // Act
+        await using var reconnected = await second.ConnectAsync(new ZWaveControllerOptions { NodeCache = cache }).WaitAsync(TestTimeouts.Default);
+        var stageAtConnect = reconnected.Nodes[21].InterviewStage;
+        reconnected.StartInterview();
+        second.WakeUp(21);
+        await AsyncTestHelpers.WaitUntilAsync(() => node.Received.Any(item => item.Command is BatteryGet));
+
+        // Assert
+        Assert.Equal(ZWaveInterviewStage.NodeInfo, stageAtConnect);
+        Assert.Contains(node.Received, item => item.Command is WakeUpIntervalSet { NodeId: SimulatedController.OwnNodeId });
+        Assert.DoesNotContain(node.Received, item => item.Command is ManufacturerSpecificGet or SensorMultilevelSupportedGetSensor);
+        Assert.DoesNotContain(second.Stick.ReceivedDataFrames, frame => frame.Function == FunctionId.RequestNodeInfo);
+    }
+
+    [Fact]
+    public async Task WhenTheCachedWakeUpDestinationIsAnotherNodeAndTheOptionIsOff_ThenTheCachedNodeStaysComplete()
+    {
+        // Arrange
+        var cache = new MemoryNodeCache();
+        await InterviewAsync(cache, new ZWaveControllerOptions { SetWakeUpDestination = false }, SimulatedNodes.SleepingSensor(21).On<WakeUpIntervalGet>(_ => new WakeUpIntervalReport { Seconds = 1800, NodeId = 7 }));
+        var second = new SimulatedController(SimulatedNodes.SleepingSensor(21));
+
+        // Act
+        await using var reconnected = await second.ConnectAsync(new ZWaveControllerOptions { NodeCache = cache, SetWakeUpDestination = false }).WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Equal(ZWaveInterviewStage.Complete, reconnected.Nodes[21].InterviewStage);
+    }
+
+    private static Task InterviewAsync(MemoryNodeCache cache, params SimulatedNode[] nodes) => InterviewAsync(cache, new ZWaveControllerOptions(), nodes);
+
+    private static async Task InterviewAsync(MemoryNodeCache cache, ZWaveControllerOptions options, params SimulatedNode[] nodes)
     {
         var simulator = new SimulatedController(nodes);
-        await using var controller = await simulator.ConnectAsync(new ZWaveControllerOptions { NodeCache = cache }).WaitAsync(TestTimeouts.Default);
+        await using var controller = await simulator.ConnectAsync(options with { NodeCache = cache }).WaitAsync(TestTimeouts.Default);
         controller.StartInterview();
         foreach (var node in nodes)
         {

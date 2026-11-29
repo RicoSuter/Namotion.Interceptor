@@ -140,10 +140,13 @@ internal static class NodeSnapshots
     /// controller's reading of this connection and the snapshot is valid. Otherwise logs a
     /// Warning, leaves the node unchanged and returns false. A capability report that decodes to an
     /// <see cref="UnknownCommand"/> is left out, its command class is marked not interviewed and the stage is lowered to
-    /// <see cref="ZWaveInterviewStage.NodeInfo"/>, so the interview asks for it again without the node information.
+    /// <see cref="ZWaveInterviewStage.NodeInfo"/>, so the interview asks for it again without the node information. The
+    /// same applies to Wake Up when the interview would set the wake-up destination of the node, see
+    /// <see cref="NeedsWakeUpDestination"/>.
     /// </summary>
-    public static bool TryRestore(ZWaveNode node, ZWaveNodeSnapshot snapshot, ILogger logger)
+    public static bool TryRestore(ZWaveNetwork network, ZWaveNode node, ZWaveNodeSnapshot snapshot)
     {
+        var logger = network.Logger;
         if (snapshot.ProtocolInfo is not null && snapshot.ProtocolInfo != node.State.ControllerProtocolInfo)
         {
             logger.TryLog(LogLevel.Warning, null, "The protocol info of node {NodeId} differs from the node cache; the node is interviewed again.", node.Id);
@@ -162,15 +165,13 @@ internal static class NodeSnapshots
         var endpoints = ImmutableArray.CreateBuilder<ZWaveEndpoint>(snapshot.Endpoints.Length);
         foreach (var endpointSnapshot in snapshot.Endpoints)
         {
-            var state = CreateEndpointState(endpointSnapshot, out var hasDroppedReports);
-            if (hasDroppedReports)
+            var endpoint = endpointSnapshot.Index == 0 ? root : new ZWaveEndpoint(node, endpointSnapshot.Index);
+            endpoint.State = RestoreEndpointState(network, node, endpointSnapshot, out var needsStaticPart);
+            if (needsStaticPart && stage > ZWaveInterviewStage.NodeInfo)
             {
-                logger.TryLog(LogLevel.Warning, null, "The node cache holds capability reports of node {NodeId} endpoint {Endpoint} this version does not know; they are interviewed again.", node.Id, endpointSnapshot.Index);
-                stage = stage > ZWaveInterviewStage.NodeInfo ? ZWaveInterviewStage.NodeInfo : stage;
+                stage = ZWaveInterviewStage.NodeInfo;
             }
 
-            var endpoint = endpointSnapshot.Index == 0 ? root : new ZWaveEndpoint(node, endpointSnapshot.Index);
-            endpoint.State = state;
             endpoints.Add(endpoint);
         }
 
@@ -189,6 +190,33 @@ internal static class NodeSnapshots
         logger.TryLog(LogLevel.Debug, null, "Node {NodeId} was restored from the node cache at the interview stage {Stage}.", node.Id, node.InterviewStage);
         return true;
     }
+
+    // Sets needsStaticPart when a command class was marked not interviewed, so that the interview asks for its static part.
+    private static EndpointState RestoreEndpointState(ZWaveNetwork network, ZWaveNode node, ZWaveEndpointSnapshot endpointSnapshot, out bool needsStaticPart)
+    {
+        var state = CreateEndpointState(endpointSnapshot, out needsStaticPart);
+        if (needsStaticPart)
+        {
+            network.Logger.TryLog(LogLevel.Warning, null, "The node cache holds capability reports of node {NodeId} endpoint {Endpoint} this version does not know; they are interviewed again.", node.Id, endpointSnapshot.Index);
+        }
+
+        if (endpointSnapshot.Index == 0 && NeedsWakeUpDestination(network, node, state))
+        {
+            network.Logger.TryLog(LogLevel.Debug, null, "The cached wake-up destination of node {NodeId} is another node; it is set at the node's next wake-up.", node.Id);
+            state = state.WithoutInterviewed(ZWaveCommandClassId.WakeUp);
+            needsStaticPart = true;
+        }
+
+        return state;
+    }
+
+    // As the static part of Wake Up would set the controller as the destination, it is interviewed again when the cache
+    // holds another destination, such as one written while SetWakeUpDestination was off.
+    private static bool NeedsWakeUpDestination(ZWaveNetwork network, ZWaveNode node, EndpointState root) =>
+        network.Options.SetWakeUpDestination
+        && network.IsActive(node)
+        && root.CapabilityReports.OfType<WakeUpIntervalReport>().FirstOrDefault()?.NodeId is { } destination
+        && destination != network.OwnNodeId;
 
     private static EndpointState CreateEndpointState(ZWaveEndpointSnapshot endpoint, out bool hasDroppedReports)
     {
