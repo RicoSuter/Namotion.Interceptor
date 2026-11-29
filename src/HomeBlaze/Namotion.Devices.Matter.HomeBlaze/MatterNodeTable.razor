@@ -1,4 +1,3 @@
-@* The commissioned nodes; a click on a row selects the node, a second click clears the selection. *@
 @if (Controller.Nodes.Count == 0)
 {
     <MudText Typo="Typo.body2" Class="mud-text-secondary" data-testid="matter-nodes-empty">
@@ -7,44 +6,36 @@
 }
 else
 {
-    <MudSimpleTable Dense="true" Hover="true" Elevation="0" Style="overflow-x: auto;">
-        <thead>
-            <tr>
-                <th>Name</th>
-                <th>Manufacturer</th>
-                <th>Model</th>
-                <th>Connection</th>
-                <th>Devices</th>
-                <th>Node</th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach (var node in Controller.Nodes.Values.OrderBy(static node => node.NodeId))
-            {
-                var nodeId = node.NodeId;
-                var isSelected = nodeId == SelectedNodeId;
-                <tr @key="nodeId" @onclick="@(() => SelectAsync(nodeId))" @onkeydown="@(args => OnKeyDownAsync(args, nodeId))" tabindex="0" style="cursor: pointer;"
-                    class="@(isSelected ? "mud-selected-item mud-primary-text" : null)"
-                    aria-selected="@(isSelected ? "true" : "false")" data-testid="matter-node-row">
-                    <td>
-                        @(node.Title ?? "Unnamed node")
-                        @if (nodeId == NewNodeId)
-                        {
-                            <MudChip T="string" Size="Size.Small" Color="Color.Primary" Class="my-0 ml-2" data-testid="matter-node-new">New</MudChip>
-                        }
-                    </td>
-                    <td>@node.Manufacturer</td>
-                    <td>@node.Model</td>
-                    <td>
-                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="ma-0"
-                                 Color="@(node.IsConnected ? Color.Success : Color.Error)">@(node.IsConnected ? "Connected" : "Not connected")</MudChip>
-                    </td>
-                    <td>@node.Devices.Count</td>
-                    <td>@nodeId</td>
-                </tr>
-            }
-        </tbody>
-    </MudSimpleTable>
+    <MudTable T="MatterNode" Items="@Controller.Nodes.Values.OrderBy(static node => node.NodeId)" Dense="true" Hover="true" Elevation="0"
+              Breakpoint="Breakpoint.Xs" OnRowClick="OnRowClickAsync" RowClassFunc="GetRowClass" data-testid="matter-node-table">
+        <HeaderContent>
+            <MudTh>Name</MudTh>
+            <MudTh>Manufacturer</MudTh>
+            <MudTh>Model</MudTh>
+            <MudTh>Connection</MudTh>
+            <MudTh>Devices</MudTh>
+            <MudTh>Node</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            @* The name cell takes the keyboard focus, which the rows of the table do not. *@
+            <MudTd DataLabel="Name" tabindex="0" @onkeydown="@(args => OnKeyDownAsync(args, context.NodeId))"
+                   aria-selected="@(context.NodeId == SelectedNodeId ? "true" : "false")" data-testid="matter-node-name">
+                @(context.Title ?? "Unnamed node")
+                @if (context.NodeId == NewNodeId)
+                {
+                    <MudChip T="string" Size="Size.Small" Color="Color.Primary" Class="my-0 ml-2" data-testid="matter-node-new">New</MudChip>
+                }
+            </MudTd>
+            <MudTd DataLabel="Manufacturer">@context.Manufacturer</MudTd>
+            <MudTd DataLabel="Model">@context.Model</MudTd>
+            <MudTd DataLabel="Connection">
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="ma-0"
+                         Color="@(context.IsConnected ? Color.Success : Color.Error)">@(context.IsConnected ? "Connected" : "Not connected")</MudChip>
+            </MudTd>
+            <MudTd DataLabel="Devices">@context.Devices.Count</MudTd>
+            <MudTd DataLabel="Node">@context.NodeId</MudTd>
+        </RowTemplate>
+    </MudTable>
 }
 
 @code {
@@ -59,6 +50,12 @@ else
 
     [Parameter]
     public ulong? NewNodeId { get; set; }
+
+    private string GetRowClass(MatterNode node, int index)
+        => node.NodeId == SelectedNodeId ? "cursor-pointer mud-selected-item mud-primary-text" : "cursor-pointer";
+
+    private Task OnRowClickAsync(TableRowClickEventArgs<MatterNode> args)
+        => args.Item is { } node ? SelectAsync(node.NodeId) : Task.CompletedTask;
 
     private Task OnKeyDownAsync(KeyboardEventArgs args, ulong nodeId) => args.Key is "Enter" or " " ? SelectAsync(nodeId) : Task.CompletedTask;
 

@@ -15,7 +15,8 @@
 
                 var text = MatterValueText.Format(getValue(Cluster), property.Name);
                 <tr data-testid="matter-raw-value" data-name="@property.Name">
-                    <td style="width: 40%; overflow-wrap: anywhere;">@property.Name</td>
+                    @* The name keeps its width, as a name without spaces has no place to wrap, and the value wraps. *@
+                    <td style="width: 1%; white-space: nowrap;">@property.Name</td>
                     <td style="overflow-wrap: anywhere; font-family: monospace;" class="@(text is null ? "mud-text-secondary" : null)">@(text ?? "not reported")</td>
                 </tr>
             }
