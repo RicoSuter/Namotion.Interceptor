@@ -56,6 +56,12 @@ public class GeneratedSubjectTests
     [InlineData("OnOff", "On/off")]
     [InlineData("GeneralCommissioning", "General commissioning")]
     [InlineData("WiFiNetworkDiagnostics", "Wi-Fi network diagnostics")]
+    [InlineData("SmokeCoAlarm", "Smoke CO alarm")]
+    [InlineData("IcdManagement", "ICD management")]
+    [InlineData("Pm25ConcentrationMeasurement", "PM2.5 concentration measurement")]
+    [InlineData("EnergyEvseMode", "Energy EVSE mode")]
+    [InlineData("UpdatePin", "Update PIN")]
+    [InlineData("WakeOnLan", "Wake on LAN")]
     public void WhenClusterOrOperationIsGenerated_ThenItsTitleIsTheHumanizedSpecificationName(string specificationName, string expected)
     {
         // Act

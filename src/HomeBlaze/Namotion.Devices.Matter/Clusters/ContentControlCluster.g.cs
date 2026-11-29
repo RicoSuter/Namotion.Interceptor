@@ -138,7 +138,7 @@ public partial class ContentControlCluster : MatterCluster, IObservable<ContentC
     };
 
     /// <summary>Invokes the UpdatePin command (0x0000).</summary>
-    [Operation(Title = "Update pin")]
+    [Operation(Title = "Update PIN")]
     public Task UpdatePinAsync(string oldPin, string newPin, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.UpdatePin, Definition.CommandNames.UpdatePin, new Definition.UpdatePinRequest { OldPin = oldPin, NewPin = newPin }, cancellationToken, isTimed: true);
 

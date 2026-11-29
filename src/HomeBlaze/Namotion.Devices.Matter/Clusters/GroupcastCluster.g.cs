@@ -112,7 +112,7 @@ public partial class GroupcastCluster : MatterCluster, IObservable<GroupcastGrou
         => InvokeAsync(Definition.Commands.UpdateGroupKey, Definition.CommandNames.UpdateGroupKey, request, cancellationToken);
 
     /// <summary>Invokes the ConfigureAuxiliaryAcl command (0x0004).</summary>
-    [Operation(Title = "Configure auxiliary acl")]
+    [Operation(Title = "Configure auxiliary ACL")]
     public Task ConfigureAuxiliaryAclAsync(int groupId, bool useAuxiliaryAcl, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.ConfigureAuxiliaryAcl, Definition.CommandNames.ConfigureAuxiliaryAcl, new Definition.ConfigureAuxiliaryAclRequest { GroupId = ToUInt16(groupId, nameof(groupId)), UseAuxiliaryAcl = useAuxiliaryAcl }, cancellationToken);
 

@@ -23,7 +23,7 @@ public partial class TlsCertificateManagementCluster : MatterCluster
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "Tls certificate management";
+    public override string Title => "TLS certificate management";
 
     /// <summary>MaxRootCertificates (0x0000), or null when not reported.</summary>
     public partial byte? MaxRootCertificates { get; internal set; }

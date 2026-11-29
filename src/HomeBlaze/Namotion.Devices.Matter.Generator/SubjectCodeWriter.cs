@@ -17,6 +17,15 @@ public static class SubjectCodeWriter
 
     private const string ClustersNamespace = "global::Namotion.Matter.Clusters";
 
+    // Words that matter.js names write in Pascal case and titles write as acronyms or as their usual spelling.
+    private static readonly Dictionary<string, string> Spellings = new(StringComparer.Ordinal)
+    {
+        ["Acl"] = "ACL", ["Av"] = "AV", ["Co"] = "CO", ["Co2"] = "CO2", ["Dst"] = "DST", ["Evse"] = "EVSE", ["Hepa"] = "HEPA",
+        ["Icd"] = "ICD", ["Lan"] = "LAN", ["Ota"] = "OTA", ["Pin"] = "PIN", ["Pm1"] = "PM1", ["Pm10"] = "PM10", ["Pm25"] = "PM2.5", ["Rfid"] = "RFID",
+        ["Rvc"] = "RVC", ["Tls"] = "TLS", ["Tvoc"] = "TVOC", ["Utc"] = "UTC", ["Uv"] = "UV", ["Vid"] = "VID", ["WebRtc"] = "WebRTC",
+        ["WiFi"] = "Wi-Fi"
+    };
+
     private static readonly HashSet<PrimitiveType> UnsignedPrimitives = [PrimitiveType.UInt8, PrimitiveType.UInt16, PrimitiveType.UInt32];
 
     // The primitives that convert implicitly to the parameter of a WriteAttributeAsync overload: ulong?, long?, bool? or string?.
@@ -51,36 +60,50 @@ public static class SubjectCodeWriter
 
     /// <summary>
     /// Gets the title of a generated cluster or operation: the words of the specification name with all but the first
-    /// in lower case, acronyms kept, such as <c>Move to level with on/off</c> for <c>MoveToLevelWithOnOff</c> and
-    /// <c>Wi-Fi network diagnostics</c> for <c>WiFiNetworkDiagnostics</c>.
+    /// in lower case, acronyms kept, such as <c>Move to level with on/off</c> for <c>MoveToLevelWithOnOff</c>,
+    /// <c>Smoke CO alarm</c> for <c>SmokeCoAlarm</c> and <c>Wi-Fi network diagnostics</c> for <c>WiFiNetworkDiagnostics</c>.
     /// </summary>
     public static string GetTitle(string specificationName)
     {
-        var words = SplitWords(specificationName);
+        var words = MergeSpelledPairs(SplitWords(specificationName));
         var title = new StringBuilder();
         for (var index = 0; index < words.Count; index++)
         {
             var word = words[index];
-            var previous = index > 0 ? words[index - 1] : null;
-            var isWiFi = previous == "Wi" && word == "Fi";
-            var isAcronym = word.Length > 1 && word.All(character => !char.IsLower(character));
-            if (previous is not null)
+            if (index > 0)
             {
-                title.Append(GetSeparator(previous, word));
+                title.Append(words[index - 1] == "On" && word == "Off" ? '/' : ' ');
             }
 
-            title.Append(index == 0 || isAcronym || isWiFi ? word : word.ToLowerInvariant());
+            if (Spellings.TryGetValue(word, out var spelling))
+            {
+                title.Append(spelling);
+            }
+            else
+            {
+                var isAcronym = word.Length > 1 && word.All(character => !char.IsLower(character));
+                title.Append(index == 0 || isAcronym ? word : word.ToLowerInvariant());
+            }
         }
 
         return title.ToString();
     }
 
-    private static char GetSeparator(string previous, string word) => (previous, word) switch
+    /// <summary>Joins two adjacent words that <see cref="Spellings"/> spells as one, such as <c>Wi</c> and <c>Fi</c>.</summary>
+    private static List<string> MergeSpelledPairs(List<string> words)
     {
-        ("On", "Off") => '/',
-        ("Wi", "Fi") => '-',
-        _ => ' '
-    };
+        for (var index = words.Count - 2; index >= 0; index--)
+        {
+            var pair = words[index] + words[index + 1];
+            if (Spellings.ContainsKey(pair))
+            {
+                words[index] = pair;
+                words.RemoveAt(index + 1);
+            }
+        }
+
+        return words;
+    }
 
     /// <summary>Writes the file of one cluster subject.</summary>
     public static string WriteCluster(string version, ClusterDefinition cluster, OperationLists operations)

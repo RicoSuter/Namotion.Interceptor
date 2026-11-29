@@ -23,7 +23,7 @@ public partial class WakeOnLanCluster : MatterCluster
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "Wake on lan";
+    public override string Title => "Wake on LAN";
 
     /// <summary>MacAddress (0x0000), or null when not reported.</summary>
     public partial string? MacAddress { get; internal set; }

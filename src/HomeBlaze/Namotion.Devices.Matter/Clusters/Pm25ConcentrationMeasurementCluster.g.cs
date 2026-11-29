@@ -23,7 +23,7 @@ public partial class Pm25ConcentrationMeasurementCluster : MatterCluster
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "Pm25 concentration measurement";
+    public override string Title => "PM2.5 concentration measurement";
 
     /// <summary>MeasuredValue (0x0000), or null when not reported.</summary>
     public partial float? MeasuredValue { get; internal set; }

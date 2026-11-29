@@ -23,7 +23,7 @@ public partial class IcdManagementCluster : MatterCluster
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "Icd management";
+    public override string Title => "ICD management";
 
     /// <summary>IdleModeDuration (0x0000), or null when not reported.</summary>
     public partial uint? IdleModeDuration { get; internal set; }

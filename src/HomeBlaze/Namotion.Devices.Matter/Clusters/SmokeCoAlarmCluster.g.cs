@@ -24,7 +24,7 @@ public partial class SmokeCoAlarmCluster : MatterCluster, IObservable<SmokeCoAla
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "Smoke co alarm";
+    public override string Title => "Smoke CO alarm";
 
     /// <summary>ExpressedState (0x0000), or null when not reported.</summary>
     public partial Definition.ExpressedStateEnum? ExpressedState { get; internal set; }
