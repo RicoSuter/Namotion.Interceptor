@@ -7,15 +7,11 @@ namespace Namotion.Devices.Matter.Tests;
 
 public class MatterReconciliationTests
 {
-    private static MatterNodeBuilder CreateLightNode() => new MatterNodeBuilder(7)
-        .Endpoint(1, 0, [DeviceTypes.OnOffLight], OnOff.Id)
-        .Attribute(1, OnOff.Id, OnOff.Attributes.OnOff, true);
-
     [Fact]
     public async Task WhenSameNodeIsUpdated_ThenSubjectsAreKeptInPlace()
     {
         // Arrange
-        var node = CreateLightNode().Build();
+        var node = MatterNodeBuilder.CreateLight().Build();
         await using var session = await MatterTestSession.StartAsync(node);
         var subject = session.Controller.Nodes[7];
         var devices = subject.Devices;
@@ -34,7 +30,7 @@ public class MatterReconciliationTests
     public async Task WhenAttributeIsUpdated_ThenRawClusterValueChanges()
     {
         // Arrange
-        await using var session = await MatterTestSession.StartAsync(CreateLightNode().Build());
+        await using var session = await MatterTestSession.StartAsync(MatterNodeBuilder.CreateLight().Build());
         var onOff = (OnOffCluster)session.Controller.Nodes[7].Devices[1].Clusters[OnOff.Id];
 
         // Act
@@ -48,7 +44,7 @@ public class MatterReconciliationTests
     public async Task WhenDeviceTypesChange_ThenDeviceIsReplaced()
     {
         // Arrange
-        await using var session = await MatterTestSession.StartAsync(CreateLightNode().Build());
+        await using var session = await MatterTestSession.StartAsync(MatterNodeBuilder.CreateLight().Build());
         var light = session.Controller.Nodes[7].Devices[1];
 
         // Act
@@ -66,7 +62,7 @@ public class MatterReconciliationTests
         await using var session = await MatterTestSession.StartAsync();
 
         // Act
-        await session.SendAndWaitAsync("node_added", CreateLightNode().Build());
+        await session.SendAndWaitAsync("node_added", MatterNodeBuilder.CreateLight().Build());
         var added = session.Controller.Nodes.ContainsKey(7);
         await session.SendAndWaitAsync("node_removed", 7);
 
@@ -79,8 +75,8 @@ public class MatterReconciliationTests
     public async Task WhenEndpointIsAdded_ThenNodeIsRequestedAndApplied()
     {
         // Arrange
-        await using var session = await MatterTestSession.StartAsync(CreateLightNode().Build());
-        var withPlug = CreateLightNode().Endpoint(2, 0, [DeviceTypes.OnOffPlugInUnit], OnOff.Id).Build();
+        await using var session = await MatterTestSession.StartAsync(MatterNodeBuilder.CreateLight().Build());
+        var withPlug = MatterNodeBuilder.CreateLight().Endpoint(2, 0, [DeviceTypes.OnOffPlugInUnit], OnOff.Id).Build();
         session.Server.Handler = request => request["command"]!.GetValue<string>() == "get_node" ? withPlug.DeepClone() : null;
 
         // Act
@@ -102,7 +98,7 @@ public class MatterReconciliationTests
             .Build();
 
         // Act
-        await using var session = await MatterTestSession.StartAsync(unreadable, CreateLightNode().Build());
+        await using var session = await MatterTestSession.StartAsync(unreadable, MatterNodeBuilder.CreateLight().Build());
 
         // Assert
         Assert.Equal([7UL], session.Controller.Nodes.Keys);

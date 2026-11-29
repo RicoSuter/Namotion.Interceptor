@@ -28,15 +28,11 @@ public class MatterDeviceMappingTests
         .Attribute(1, ColorControl.Id, ColorControl.Attributes.ColorTempPhysicalMinMireds, 153)
         .Attribute(1, ColorControl.Id, ColorControl.Attributes.ColorTempPhysicalMaxMireds, 500);
 
-    private static MatterNodeBuilder CreateLightNode() => new MatterNodeBuilder(7)
-        .Endpoint(1, 0, [DeviceTypes.OnOffLight], OnOff.Id)
-        .Attribute(1, OnOff.Id, OnOff.Attributes.OnOff, true);
-
     [Fact]
     public async Task WhenAttributeIsUpdated_ThenDerivedDeviceValueChangesWithNotification()
     {
         // Arrange
-        await using var session = await MatterTestSession.StartAsync(CreateLightNode().Build());
+        await using var session = await MatterTestSession.StartAsync(MatterNodeBuilder.CreateLight().Build());
         var light = (MatterOnOffLight)session.Controller.Nodes[7].Devices[1];
         var changes = new List<string>();
         using var subscription = ((IInterceptorSubject)session.Controller).Context.GetPropertyChangeObservable()
@@ -63,7 +59,7 @@ public class MatterDeviceMappingTests
     public async Task WhenClusterLeavesAndReturns_ThenDerivedValueFollowsTheClusters()
     {
         // Arrange
-        var node = CreateLightNode().Build();
+        var node = MatterNodeBuilder.CreateLight().Build();
         await using var session = await MatterTestSession.StartAsync(node);
         var light = (MatterOnOffLight)session.Controller.Nodes[7].Devices[1];
         var withoutOnOff = new MatterNodeBuilder(7).Endpoint(1, 0, [DeviceTypes.OnOffLight]).Build();

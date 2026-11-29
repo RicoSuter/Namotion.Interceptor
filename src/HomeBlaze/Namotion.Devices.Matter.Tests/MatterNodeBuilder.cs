@@ -20,6 +20,11 @@ internal sealed class MatterNodeBuilder
         Attribute(0, BasicInformation.Id, BasicInformation.Attributes.ProductName, productName);
     }
 
+    /// <summary>Creates node 7 with an On/Off Light on endpoint 1 that is on.</summary>
+    public static MatterNodeBuilder CreateLight() => new MatterNodeBuilder(7)
+        .Endpoint(1, 0, [DeviceTypes.OnOffLight], OnOff.Id)
+        .Attribute(1, OnOff.Id, OnOff.Attributes.OnOff, true);
+
     /// <summary>Adds an endpoint with its parent, device types and server clusters; the Descriptor is added to the clusters.</summary>
     public MatterNodeBuilder Endpoint(ushort endpoint, ushort parent, uint[] deviceTypes, params uint[] clusters)
     {
