@@ -75,6 +75,63 @@ public class MatterControllerPageTests
         }
     }
 
+    [Fact]
+    public async Task WhenWifiCredentialsAreSaved_ThenTheServerGetsThemAndThePageShowsThemSet()
+    {
+        // Arrange
+        await using var server = await StartServerAsync();
+        var (name, controller) = await AddControllerAsync(server);
+        try
+        {
+            var page = await OpenReadyPageAsync(name);
+            await Assertions.Expect(page.GetByTestId("matter-wifi-state")).ToHaveTextAsync("Not set");
+
+            // Act
+            await page.GetByTestId("matter-wifi-ssid").FillAsync("Home");
+            await page.GetByTestId("matter-wifi-password").FillAsync("secret");
+            await page.GetByTestId("matter-wifi-save").ClickAsync();
+            var request = await server.ReadRequestAsync("set_wifi_credentials");
+            var serverInfo = FakeMatterServer.CreateServerInfo(schemaVersion: 15, minSupportedSchemaVersion: 11);
+            serverInfo["wifi_credentials_set"] = true;
+            await server.SendEventAsync("server_info_updated", serverInfo);
+
+            // Assert
+            Assert.Equal("Home", request["args"]!["ssid"]!.GetValue<string>());
+            Assert.Equal("secret", request["args"]!["credentials"]!.GetValue<string>());
+            await Assertions.Expect(page.GetByTestId("matter-wifi-state")).ToHaveTextAsync("Set");
+            await Assertions.Expect(page.GetByTestId("matter-wifi-result")).ToHaveTextAsync("The Matter server stored the Wi-Fi credentials.");
+            await Assertions.Expect(page.GetByTestId("matter-wifi-password")).ToHaveValueAsync("");
+        }
+        finally
+        {
+            _fixture.RemoveSubjectFromRoot(name, controller);
+        }
+    }
+
+    [Fact]
+    public async Task WhenThreadDatasetIsNotHex_ThenItIsNotSent()
+    {
+        // Arrange
+        await using var server = await StartServerAsync();
+        var (name, controller) = await AddControllerAsync(server);
+        try
+        {
+            var page = await OpenReadyPageAsync(name);
+
+            // Act
+            await page.GetByTestId("matter-thread-dataset").FillAsync("0e08zz");
+            await page.GetByTestId("matter-thread-save").ClickAsync();
+
+            // Assert
+            await Assertions.Expect(page.GetByTestId("matter-thread-result")).ToContainTextAsync("must be hex digits");
+            Assert.DoesNotContain(ReadRequests(server), request => request["command"]!.GetValue<string>() == "set_thread_dataset");
+        }
+        finally
+        {
+            _fixture.RemoveSubjectFromRoot(name, controller);
+        }
+    }
+
     private static async Task<FakeMatterServer> StartServerAsync(params JsonObject[] nodes)
     {
         var server = await FakeMatterServer.StartAsync();
@@ -89,6 +146,17 @@ public class MatterControllerPageTests
     {
         var snapshot = new JsonArray((nodes ?? []).Select(node => (JsonNode)node.DeepClone()).ToArray());
         return request => request["command"]!.GetValue<string>() == "start_listening" ? snapshot.DeepClone() : handler(request);
+    }
+
+    private static List<JsonObject> ReadRequests(FakeMatterServer server)
+    {
+        var requests = new List<JsonObject>();
+        while (server.Requests.Reader.TryRead(out var request))
+        {
+            requests.Add(request);
+        }
+
+        return requests;
     }
 
     private async Task<(string Name, MatterController Controller)> AddControllerAsync(FakeMatterServer server)
