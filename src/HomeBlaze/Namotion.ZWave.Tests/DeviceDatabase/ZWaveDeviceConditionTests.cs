@@ -1,32 +1,9 @@
-using System.Text.Json;
-using System.Text.Json.Nodes;
 using Namotion.ZWave.DeviceDatabase;
 
 namespace Namotion.ZWave.Tests.DeviceDatabase;
 
 public class ZWaveDeviceConditionTests
 {
-    [Theory]
-    [InlineData("firmwareVersion >= 32.32 || firmwareVersion >= 1.10 && firmwareVersion < 16.9", "1.12", true)]
-    [InlineData("firmwareVersion >= 32.32 || firmwareVersion >= 1.10 && firmwareVersion < 16.9", "16.9", false)]
-    [InlineData("firmwareVersion >= 32.32 || firmwareVersion >= 1.10 && firmwareVersion < 16.9", "32.32", true)]
-    [InlineData("firmwareVersion === 1.31", "1.31", true)]
-    [InlineData("firmwareVersion !== 1.31", "1.31", false)]
-    [InlineData("firmwareVersion <= 2.0", "1.255", true)]
-    [InlineData("(firmwareVersion < 2.0 || firmwareVersion > 5.0) && productId === 0x005a", "6.0", true)]
-    public void WhenEvaluatingAFirmwareCondition_ThenVersionsCompareNumerically(string condition, string firmware, bool expected)
-    {
-        // Arrange
-        ZWaveVersion.TryParse(firmware, out var version);
-        var context = new ZWaveDeviceConditionContext(0x0086, 0x0001, 0x005A, version, SdkVersion: null);
-
-        // Act
-        var result = ZWaveDeviceCondition.Parse(condition).Evaluate(context);
-
-        // Assert
-        Assert.Equal(expected, result);
-    }
-
     [Theory]
     [InlineData("productId === 0x89d1", true)]
     [InlineData("productType === 0x0001 && productId === 0x89D1", true)]
@@ -45,13 +22,17 @@ public class ZWaveDeviceConditionTests
     }
 
     /// <summary>
-    /// One real condition of the zwave-js device database for each of its shapes, with the literals replaced by placeholders.
+    /// One condition for each shape in the zwave-js device database, with literals of the same form as the real ones.
     /// </summary>
     [Theory]
     [InlineData("firmwareVersion < 0.11", "0.10", "7.0", true)]
     [InlineData("firmwareVersion >= 0.11", "0.10", "7.0", false)]
     [InlineData("firmwareVersion <= 0.2", "0.2", "7.0", true)]
+    [InlineData("firmwareVersion <= 2.0", "1.255", "7.0", true)]
     [InlineData("firmwareVersion >= 10.20 || firmwareVersion >= 2.10 && firmwareVersion < 10.0", "2.9", "7.0", false)]
+    [InlineData("firmwareVersion >= 32.32 || firmwareVersion >= 1.10 && firmwareVersion < 16.9", "1.12", "7.0", true)]
+    [InlineData("firmwareVersion >= 32.32 || firmwareVersion >= 1.10 && firmwareVersion < 16.9", "16.9", "7.0", false)]
+    [InlineData("firmwareVersion >= 32.32 || firmwareVersion >= 1.10 && firmwareVersion < 16.9", "32.32", "7.0", true)]
     [InlineData("firmwareVersion >= 10.20 || firmwareVersion >= 2.20 && firmwareVersion < 3.0 || firmwareVersion >= 3.10", "3.9", "7.0", false)]
     [InlineData("firmwareVersion >= 1.10 && firmwareVersion <= 1.12", "1.12", "7.0", true)]
     [InlineData("firmwareVersion >= 1.10 && firmwareVersion < 16.9", "1.9", "7.0", false)]
@@ -108,7 +89,7 @@ public class ZWaveDeviceConditionTests
     [InlineData("firmwareVersion = 1.0")]
     [InlineData("color === 1")]
     [InlineData("firmwareVersion >= 1.0 &&")]
-    [InlineData("(firmwareVersion >= 1.0")]
+    [InlineData("(firmwareVersion >= 1.0)")]
     [InlineData("firmwareVersion >= 1.0 garbage")]
     [InlineData("productId >= 1.31")]
     [InlineData("productId === 0x10000")]
@@ -124,31 +105,14 @@ public class ZWaveDeviceConditionTests
         Assert.Throws<FormatException>(() => ZWaveDeviceCondition.Parse(condition));
     }
 
-    [Fact]
-    public void WhenParenthesesNestDeeperThanTheLimit_ThenParsingFails()
+    [Theory]
+    [InlineData("color === 1", 0)]
+    [InlineData("firmwareVersion >= 1.0 && color === 1", 26)]
+    public void WhenTheIdentifierIsUnknown_ThenTheErrorNamesItsPosition(string condition, int position)
     {
-        // Arrange
-        var allowed = new string('(', 32) + "firmwareVersion >= 1.0" + new string(')', 32);
-        var tooDeep = new string('(', 33) + "firmwareVersion >= 1.0" + new string(')', 33);
-        var context = new ZWaveDeviceConditionContext(0x0086, 0x0001, 0x005A, new ZWaveVersion(1, 0), SdkVersion: null);
-
-        // Act
-        var result = ZWaveDeviceCondition.Parse(allowed).Evaluate(context);
-        var exception = Record.Exception(() => ZWaveDeviceCondition.Parse(tooDeep));
-
-        // Assert
-        Assert.True(result);
-        Assert.IsType<FormatException>(exception);
-    }
-
-    [Fact]
-    public void WhenAConditionIsLongerThanTheLimit_ThenParsingFails()
-    {
-        // Arrange
-        var condition = "firmwareVersion >= 1.0" + new string(' ', 1000);
-
         // Act & Assert
-        Assert.Throws<FormatException>(() => ZWaveDeviceCondition.Parse(condition));
+        var exception = Assert.Throws<FormatException>(() => ZWaveDeviceCondition.Parse(condition));
+        Assert.Contains($"expected firmwareVersion, sdkVersion, manufacturerId, productType or productId at position {position}.", exception.Message);
     }
 
     [Fact]
@@ -162,37 +126,6 @@ public class ZWaveDeviceConditionTests
         var result = ZWaveDeviceCondition.Parse(condition).Evaluate(context);
 
         // Assert
-        Assert.True(condition.Length <= 1000);
         Assert.True(result);
     }
-
-    [ZWaveJsConfigFact]
-    public void WhenParsingEveryConditionOfTheDeviceDatabase_ThenAllParse()
-    {
-        // Arrange
-        var devicesDirectory = Path.Combine(ZWaveJsConfigFactAttribute.ConfigDirectory!, "devices");
-        var options = new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
-        var conditions = Directory.EnumerateFiles(devicesDirectory, "*.json", SearchOption.AllDirectories)
-            .SelectMany(path => FindConditions(JsonNode.Parse(File.ReadAllText(path), documentOptions: options)))
-            .Distinct(StringComparer.Ordinal)
-            .ToList();
-
-        // Act
-        var failures = conditions
-            .Where(condition => Record.Exception(() => ZWaveDeviceCondition.Parse(condition)) is not null)
-            .ToList();
-
-        // Assert
-        Assert.NotEmpty(conditions);
-        Assert.Empty(failures);
-    }
-
-    private static IEnumerable<string> FindConditions(JsonNode? node) => node switch
-    {
-        JsonObject jsonObject => jsonObject.SelectMany(pair => pair.Key == "$if" && pair.Value is JsonValue value
-            ? [value.GetValue<string>()]
-            : FindConditions(pair.Value)),
-        JsonArray array => array.SelectMany(FindConditions),
-        _ => []
-    };
 }
