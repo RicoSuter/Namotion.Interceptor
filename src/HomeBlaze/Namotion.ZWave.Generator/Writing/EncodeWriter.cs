@@ -249,7 +249,7 @@ internal static class EncodeWriter
         }
         else
         {
-            var runs = field.GetMaskRuns();
+            var runs = field.VersionMasks;
             var mask = CSharpText.Hex(field.Mask);
             for (var index = runs.Count - 2; index >= 0 && runs[index + 1].Version > lowestVersion; index--)
             {

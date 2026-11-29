@@ -199,7 +199,7 @@ internal static partial class CommandPlanner
 
         if (candidate.Field is { Kind: not FieldKind.Flag } field)
         {
-            var runs = field.GetMaskRuns();
+            var runs = field.VersionMasks;
             text += string.Concat(runs.Zip(runs.Skip(1), (run, next) => $". At most {run.Mask >> field.Shift} before version {next.Version}"));
         }
 

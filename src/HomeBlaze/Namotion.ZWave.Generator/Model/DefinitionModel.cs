@@ -82,12 +82,9 @@ internal sealed record FieldModel(string XmlName, FieldKind Kind, byte Mask, int
 
     /// <summary>
     /// Gets the masks of the field from <see cref="MinimumVersion"/> on, each from its version until the next entry, the
-    /// last one being <see cref="Mask"/>; empty when the mask never changed.
+    /// last one being <see cref="Mask"/>: a single entry when the mask never changed. Empty only for a reserved field.
     /// </summary>
     public IReadOnlyList<FieldVersionMask> VersionMasks { get; init; } = [];
-
-    /// <summary>Gets <see cref="VersionMasks"/>, or the latest mask from <see cref="MinimumVersion"/> on when it is empty.</summary>
-    public IReadOnlyList<FieldVersionMask> GetMaskRuns() => VersionMasks.Count > 0 ? VersionMasks : [new FieldVersionMask(MinimumVersion, Mask)];
 }
 
 /// <summary>The mask of a field from <see cref="Version"/> on.</summary>

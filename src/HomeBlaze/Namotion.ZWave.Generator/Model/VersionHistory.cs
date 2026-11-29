@@ -45,13 +45,12 @@ internal static class VersionHistory
                     applied.Add(structByte with { Fields = fields });
                     break;
                 case GroupParameter group:
-                    reason = FindChangingGroupField(group, versions);
-                    if (reason is not null)
+                    if (!TryApplyGroupFields(group, versions, out var appliedGroup, out reason))
                     {
                         return false;
                     }
 
-                    applied.Add(group);
+                    applied.Add(appliedGroup);
                     break;
                 default:
                     applied.Add(parameter);
@@ -104,24 +103,37 @@ internal static class VersionHistory
     }
 
     // A group entry is encoded without a version, so its fields must be the same in every version.
-    private static string? FindChangingGroupField(GroupParameter group, List<VersionElements> versions)
+    private static bool TryApplyGroupFields(GroupParameter group, List<VersionElements> versions, out GroupParameter result, [NotNullWhen(false)] out string? reason)
     {
-        foreach (var structByte in group.Parameters.OfType<StructByteParameter>())
+        result = group;
+        reason = null;
+        var firstVersion = versions.First(version => version.Elements.ContainsKey(Path(group.Key))).Version;
+        var parameters = new List<ParameterModel>(group.Parameters.Count);
+        foreach (var parameter in group.Parameters)
         {
-            if (!TryApplyFields(structByte, $"{Path(group.Key)}.{Path(structByte.Key)}", versions, out var fields, out var reason))
+            if (parameter is not StructByteParameter structByte)
             {
-                return reason;
+                parameters.Add(parameter);
+                continue;
             }
 
-            var firstVersion = versions.First(version => version.Elements.ContainsKey(Path(group.Key))).Version;
+            if (!TryApplyFields(structByte, $"{Path(group.Key)}.{Path(structByte.Key)}", versions, out var fields, out reason))
+            {
+                return false;
+            }
+
             var changing = fields.FirstOrDefault(field => field.VersionMasks is not [{ } single] || single.Version != firstVersion);
             if (changing is not null && !ZWaveNames.IsReserved(changing.XmlName))
             {
-                return $"The field '{changing.XmlName}' of '{structByte.XmlName}' in group '{group.XmlName}' changes between versions.";
+                reason = $"The field '{changing.XmlName}' of '{structByte.XmlName}' in group '{group.XmlName}' changes between versions.";
+                return false;
             }
+
+            parameters.Add(structByte with { Fields = fields });
         }
 
-        return null;
+        result = group with { Parameters = parameters };
+        return true;
     }
 
     private static bool TryApplyFields(
