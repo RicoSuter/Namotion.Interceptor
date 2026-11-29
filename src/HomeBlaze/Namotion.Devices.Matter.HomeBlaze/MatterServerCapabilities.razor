@@ -1,0 +1,29 @@
+@* What the server can commission with: Bluetooth, Wi-Fi credentials and a Thread dataset, unknown while not connected. *@
+<MudStack Row="true" Wrap="Wrap.Wrap" Spacing="1" data-testid="matter-capabilities">
+    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="ma-0" Icon="@Icons.Material.Filled.Bluetooth"
+             Color="@GetColor(Controller.IsBluetoothEnabled)" data-testid="matter-capability-bluetooth">
+        Bluetooth: @GetText(Controller.IsBluetoothEnabled, "on", "off")
+    </MudChip>
+    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="ma-0" Icon="@Icons.Material.Filled.Wifi"
+             Color="@GetColor(Controller.AreWifiCredentialsSet)" data-testid="matter-capability-wifi">
+        Wi-Fi credentials: @GetText(Controller.AreWifiCredentialsSet, "set", "not set")
+    </MudChip>
+    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="ma-0" Icon="@Icons.Material.Filled.Polyline"
+             Color="@GetColor(Controller.IsThreadDatasetSet)" data-testid="matter-capability-thread">
+        Thread dataset: @GetText(Controller.IsThreadDatasetSet, "set", "not set")
+    </MudChip>
+</MudStack>
+
+@code {
+    [Parameter, EditorRequired]
+    public MatterController Controller { get; set; } = default!;
+
+    private static Color GetColor(bool? value) => value == true ? Color.Success : Color.Default;
+
+    private static string GetText(bool? value, string whenTrue, string whenFalse) => value switch
+    {
+        true => whenTrue,
+        false => whenFalse,
+        null => "unknown"
+    };
+}

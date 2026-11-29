@@ -1,0 +1,41 @@
+@attribute [SubjectComponent(SubjectComponentType.Widget, typeof(MatterController))]
+@implements ISubjectComponent
+
+@if (Subject is MatterController controller)
+{
+    <MudPaper Class="pa-4" data-testid="matter-controller-widget">
+        <MudStack Spacing="2">
+            <MudStack Row="true" AlignItems="AlignItems.Center">
+                <MudIcon Icon="@Icons.Material.Filled.Hub" Class="mr-2" />
+                <MudText Typo="Typo.h6">Matter</MudText>
+                <MudSpacer />
+                <MatterConnectionChip Controller="controller" />
+            </MudStack>
+
+            <MudDivider />
+
+            <MudStack Row="true" Spacing="4">
+                <MudStack Spacing="0">
+                    <MudText Typo="Typo.caption">Nodes</MudText>
+                    <MudText Typo="Typo.h5" data-testid="matter-widget-node-count">@controller.Nodes.Count</MudText>
+                </MudStack>
+                <MudStack Spacing="0" Style="min-width: 0;">
+                    <MudText Typo="Typo.caption">Server</MudText>
+                    <MudText Typo="Typo.body2" Style="overflow-wrap: anywhere;" data-testid="matter-widget-server-version">@(controller.ServerVersion ?? "Not connected")</MudText>
+                </MudStack>
+            </MudStack>
+
+            <MatterServerCapabilities Controller="controller" />
+
+            @if (MatterLinks.GetDashboardUrl(controller.ServerUrl) is { } dashboardUrl)
+            {
+                <MudLink Href="@dashboardUrl" Target="_blank" Typo="Typo.body2" data-testid="matter-widget-dashboard-link">Open the Matter server dashboard</MudLink>
+            }
+        </MudStack>
+    </MudPaper>
+}
+
+@code {
+    [Parameter]
+    public IInterceptorSubject? Subject { get; set; }
+}
