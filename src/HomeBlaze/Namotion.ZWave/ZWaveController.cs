@@ -13,7 +13,6 @@ namespace Namotion.ZWave;
 /// </summary>
 public sealed class ZWaveController : IAsyncDisposable
 {
-    private readonly SerialApiDriver _driver;
     private readonly SerialApiCapabilities _serialApiCapabilities;
     private readonly ZWaveNetwork _network;
     private readonly ILogger _logger;
@@ -27,7 +26,6 @@ public sealed class ZWaveController : IAsyncDisposable
         SerialApiCapabilities serialApiCapabilities,
         ZWaveControllerCapabilities capabilities)
     {
-        _driver = driver;
         _logger = logger;
         _serialApiCapabilities = serialApiCapabilities;
         LibraryVersion = version.LibraryVersion;
@@ -82,7 +80,7 @@ public sealed class ZWaveController : IAsyncDisposable
     /// <summary>
     /// Completes when the controller is disposed, and faults with <see cref="ZWaveConnectionException"/> when the connection fails.
     /// </summary>
-    public Task Completion => _driver.Completion;
+    public Task Completion => _network.Driver.Completion;
 
     /// <summary>
     /// Opens the transport and reads the controller's version, identity, capabilities, node list and the protocol info of

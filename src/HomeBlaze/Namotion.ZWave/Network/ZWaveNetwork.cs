@@ -12,7 +12,6 @@ namespace Namotion.ZWave.Network;
 internal sealed class ZWaveNetwork : IAsyncDisposable
 {
     private readonly ZWaveController _controller;
-    private readonly ILogger _logger;
     private readonly FrameHandler _frameHandler;
     private readonly Channel<DispatchItem> _dispatch = Channel.CreateUnbounded<DispatchItem>(new UnboundedChannelOptions { SingleReader = true });
     private readonly CancellationTokenSource _stopping = new();
@@ -26,7 +25,7 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
         _controller = controller;
         Driver = driver;
         Options = options;
-        _logger = logger;
+        Logger = logger;
         OwnNodeId = ownNodeId;
         _frameHandler = new FrameHandler(this, controller);
         _stoppingToken = _stopping.Token;
@@ -40,7 +39,7 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
 
     public byte OwnNodeId { get; }
 
-    public ILogger Logger => _logger;
+    public ILogger Logger { get; }
 
     /// <summary>The nodes by node ID. Set once during the connect; the node objects are never replaced.</summary>
     public IReadOnlyDictionary<byte, ZWaveNode> Nodes => _nodes;
@@ -66,7 +65,7 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
             {
                 if (response.Payload.Length >= 5 && response.Payload[4] == 0)
                 {
-                    _logger.TryLog(LogLevel.Warning, null, "The Z-Wave controller lists node {NodeId} but has no protocol info for it; the node is ignored.", nodeId);
+                    Logger.TryLog(LogLevel.Warning, null, "The Z-Wave controller lists node {NodeId} but has no protocol info for it; the node is ignored.", nodeId);
                     continue;
                 }
 
@@ -148,7 +147,7 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
 
         node.State = node.State with { Status = status };
         node.SendQueue.OnStatusChanged(status);
-        _logger.TryLog(LogLevel.Information, null, "Node {NodeId} is {Status}.", node.Id, status);
+        Logger.TryLog(LogLevel.Information, null, "Node {NodeId} is {Status}.", node.Id, status);
         _controller.OnNodeStatusChanged(new ZWaveNodeStatusChangedEventArgs(node, previous, status));
     }
 
@@ -168,6 +167,13 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
 
         return completion.Task;
     }
+
+    /// <summary>
+    /// Whether an exception of a send that nobody awaits only says that the network stopped, which is reported where the
+    /// network stops.
+    /// </summary>
+    public bool IsStoppedException(Exception exception) =>
+        _stoppingToken.IsCancellationRequested || exception is ObjectDisposedException or ZWaveConnectionException;
 
     /// <summary>The exception that requests fail with once the network stopped: the connection failure, or disposal.</summary>
     public Exception CreateStoppedException() =>
@@ -214,7 +220,7 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
             }
             catch (Exception exception)
             {
-                _logger.TryLog(LogLevel.Warning, exception, "Handling function 0x{Function:X2} failed.", item.Frame.Function);
+                Logger.TryLog(LogLevel.Warning, exception, "Handling function 0x{Function:X2} failed.", item.Frame.Function);
             }
         }
     }

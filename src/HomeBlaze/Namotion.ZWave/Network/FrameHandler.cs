@@ -62,8 +62,7 @@ internal sealed class FrameHandler
     {
         if (!_network.Nodes.TryGetValue(sourceNodeId, out var node))
         {
-            var level = _unknownNodeWarnings.TryTake() ? LogLevel.Warning : LogLevel.Debug;
-            _logger.TryLog(level, null, "Received a command from node {NodeId}, which is not in the network.", sourceNodeId);
+            _logger.TryLog(_unknownNodeWarnings.TakeLevel(), null, "Received a command from node {NodeId}, which is not in the network.", sourceNodeId);
             return;
         }
 
@@ -104,7 +103,6 @@ internal sealed class FrameHandler
     // Never faults, as nobody observes the task: an encoding error is logged like a failed transmission.
     private async Task SendAnswerAsync(ZWaveNode node, ZWaveSupervisionAnswer answer)
     {
-        var stopping = _network.Stopping;
         try
         {
             var bytes = CommandEncoding.EncodeSupervisionAnswer(node, answer);
@@ -113,7 +111,7 @@ internal sealed class FrameHandler
             SendDataResult result;
             do
             {
-                result = await _network.Driver.SendDataAsync(node.Id, bytes, CommandEncoding.DefaultTransmitOptions, stopping).ConfigureAwait(false);
+                result = await _network.Driver.SendDataAsync(node.Id, bytes, CommandEncoding.DefaultTransmitOptions, _network.Stopping).ConfigureAwait(false);
                 attempt++;
             }
             while (result.IsAccepted && result.TransmitStatus != ZWaveTransmitStatus.Ok && attempt < attempts);
@@ -127,9 +125,9 @@ internal sealed class FrameHandler
                 LogAnswerFailure(node, answer, $"the controller reported {result.TransmitStatus} for {attempt} attempts", null);
             }
         }
-        catch (Exception exception) when (stopping.IsCancellationRequested || exception is ObjectDisposedException or ZWaveConnectionException)
+        catch (Exception exception) when (_network.IsStoppedException(exception))
         {
-            // The network stopped while answering; the connection failure is reported where the network stops.
+            // The connection failure is reported where the network stops.
         }
         catch (Exception exception)
         {
@@ -139,9 +137,8 @@ internal sealed class FrameHandler
 
     private void LogAnswerFailure(ZWaveNode node, ZWaveSupervisionAnswer answer, string reason, Exception? exception)
     {
-        var level = node.Warnings.TryTake() ? LogLevel.Warning : LogLevel.Debug;
         _logger.TryLog(
-            level,
+            node.Warnings.TakeLevel(),
             exception,
             "Sending the Supervision Report of session {SessionId} to node {NodeId} endpoint {Endpoint} failed: {Reason}.",
             answer.Report.SessionId, node.Id, answer.Endpoint, reason);
@@ -165,9 +162,8 @@ internal sealed class FrameHandler
 
     private void LogUnknownCommand(ZWaveNode node, byte endpoint, UnknownCommand unknown)
     {
-        var level = node.Warnings.TryTake() ? LogLevel.Warning : LogLevel.Debug;
         _logger.TryLog(
-            level,
+            node.Warnings.TakeLevel(),
             null,
             "Node {NodeId} sent an unknown command 0x{CommandClass:X2} 0x{Command:X2} ({Reason}) from endpoint {Endpoint}.",
             node.Id, (byte)unknown.CommandClass, unknown.Command, unknown.Reason, endpoint);

@@ -214,14 +214,13 @@ internal sealed class NodeSendQueue
                     _node.Id, result.IsAccepted ? result.TransmitStatus : "the controller did not accept it");
             }
         }
-        catch (Exception exception) when (stopping.IsCancellationRequested || exception is ObjectDisposedException or ZWaveConnectionException)
+        catch (Exception exception) when (_network.IsStoppedException(exception))
         {
             return;
         }
         catch (Exception exception)
         {
-            var level = _node.Warnings.TryTake() ? LogLevel.Warning : LogLevel.Debug;
-            _logger.TryLog(level, exception, "Sending Wake Up No More Information to node {NodeId} failed.", _node.Id);
+            _logger.TryLog(_node.Warnings.TakeLevel(), exception, "Sending Wake Up No More Information to node {NodeId} failed.", _node.Id);
         }
 
         await UpdateStatusAsync(() => _network.OnSentToSleep(_node, sequence)).ConfigureAwait(false);
@@ -405,7 +404,6 @@ internal sealed class NodeSendQueue
 
     private void LogRetry(object reason, int attempt, int maximumAttempts)
     {
-        var level = _node.Warnings.TryTake() ? LogLevel.Warning : LogLevel.Debug;
-        _logger.TryLog(level, null, "Retrying a command to node {NodeId} after {Reason} (attempt {Attempt} of {MaximumAttempts}).", _node.Id, reason, attempt, maximumAttempts);
+        _logger.TryLog(_node.Warnings.TakeLevel(), null, "Retrying a command to node {NodeId} after {Reason} (attempt {Attempt} of {MaximumAttempts}).", _node.Id, reason, attempt, maximumAttempts);
     }
 }
