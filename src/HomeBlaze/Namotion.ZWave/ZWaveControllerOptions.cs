@@ -3,7 +3,7 @@ using System.Runtime.CompilerServices;
 namespace Namotion.ZWave;
 
 /// <summary>
-/// Options of a connection to a Z-Wave controller. The defaults follow the Host API specification. Every timeout must be
+/// Options of a connection to a Z-Wave controller. The defaults are those of zwave-js. Every timeout must be
 /// positive and at most <see cref="uint.MaxValue"/> - 1 ms, the longest timer a task accepts.
 /// </summary>
 public sealed record ZWaveControllerOptions

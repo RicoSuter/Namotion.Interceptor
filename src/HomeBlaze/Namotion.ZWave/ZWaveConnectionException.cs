@@ -1,7 +1,8 @@
 namespace Namotion.ZWave;
 
 /// <summary>
-/// The connection to the controller failed or was closed. The controller instance cannot be used anymore.
+/// The connection to the controller could not be opened, failed or was closed; an instance that reports it cannot be
+/// used anymore.
 /// </summary>
 public sealed class ZWaveConnectionException : ZWaveException
 {
