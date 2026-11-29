@@ -33,6 +33,7 @@ public partial class ShellyScript :
     public string? IconColor => State switch
     {
         ShellyScriptState.Running => "Success",
+        ShellyScriptState.Stopped => "Warning",
         ShellyScriptState.Failed => "Error",
         _ => null
     };
@@ -76,9 +77,7 @@ public partial class ShellyScript :
 
     internal void MarkMissing()
     {
-        State = ShellyScriptState.Failed;
-        ScriptId = null;
-        StatusMessage = "Script missing on the device";
+        ApplySyncFailure("Script missing on the device");
     }
 
     internal void Reset()
