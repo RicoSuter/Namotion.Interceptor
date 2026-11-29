@@ -33,11 +33,8 @@ public class MatterControllerPageTests
         var (name, controller) = await AddControllerAsync(server);
         try
         {
-            await _fixture.WriteDemoPageAsync("Scratch.md", $"---\ntitle: Scratch\n---\n\n# Scratch\n\n:: HomeBlaze.Components.Widget Path=\"/{name}\"\n::\n");
-            var page = await _fixture.CreatePageAsync();
-
             // Act
-            await page.GotoAsync($"{_fixture.ServerAddress}pages/Demo/Scratch.md");
+            var page = await OpenWidgetPageAsync(name);
 
             // Assert
             var widget = page.GetByTestId("matter-controller-widget");
@@ -61,9 +58,7 @@ public class MatterControllerPageTests
         var (name, controller) = await AddControllerAsync(server);
         try
         {
-            await _fixture.WriteDemoPageAsync("Scratch.md", $"---\ntitle: Scratch\n---\n\n# Scratch\n\n:: HomeBlaze.Components.Widget Path=\"/{name}\"\n::\n");
-            var page = await _fixture.CreatePageAsync();
-            await page.GotoAsync($"{_fixture.ServerAddress}pages/Demo/Scratch.md");
+            var page = await OpenWidgetPageAsync(name);
             var widget = page.GetByTestId("matter-controller-widget");
             await Assertions.Expect(widget.GetByTestId("matter-dashboard-link")).ToBeVisibleAsync();
 
@@ -118,10 +113,7 @@ public class MatterControllerPageTests
         var (name, controller) = await AddControllerAsync(server);
         try
         {
-            var page = await _fixture.CreatePageAsync(new() { ViewportSize = new() { Width = 390, Height = 844 } });
-            await page.GotoAsync($"{_fixture.ServerAddress}pages/{name}");
-            await page.WaitUntilInteractiveAsync();
-            await Assertions.Expect(page.GetByTestId("matter-page").GetByTestId("matter-connection").First).ToHaveTextAsync("Connected");
+            var page = await OpenReadyPageAsync(name, new() { Width = 390, Height = 844 });
 
             // Act
             await page.GetByTestId("matter-node-name").ClickAsync();
@@ -201,7 +193,7 @@ public class MatterControllerPageTests
     public async Task WhenACodeNeedsCredentialsThatAreMissing_ThenThePanelSaysSoAndDoesNotStart()
     {
         // Arrange
-        await using var server = await StartServerAsync(new() { ["parse_onboarding_payload"] = _ => CreateQrPayload(capabilities: 2) });
+        await using var server = await StartServerAsync(new() { ["parse_onboarding_payload"] = () => CreateQrPayload(capabilities: 2) });
         server.ServerInfo!["thread_credentials_set"] = false;
         var (name, controller) = await AddControllerAsync(server);
         try
@@ -215,7 +207,10 @@ public class MatterControllerPageTests
             await Assertions.Expect(page.GetByTestId("matter-add-result")).ToContainTextAsync("needs Wi-Fi credentials or a Thread dataset");
             await page.GetByTestId("matter-add-set-credentials").ClickAsync();
             await Assertions.Expect(page.GetByTestId("matter-wifi-ssid")).ToBeFocusedAsync();
-            Assert.DoesNotContain(ReadRequests(server), request => request["command"]!.GetValue<string>() == "commission_with_code");
+            while (server.Requests.Reader.TryRead(out var request))
+            {
+                Assert.NotEqual("commission_with_code", request["command"]!.GetValue<string>());
+            }
         }
         finally
         {
@@ -230,8 +225,8 @@ public class MatterControllerPageTests
         var node = new MatterNodeBuilder(9, "New Light").Build();
         await using var server = await StartServerAsync(new()
         {
-            ["parse_onboarding_payload"] = _ => CreateQrPayload(capabilities: 4),
-            ["commission_with_code"] = _ => node.DeepClone()
+            ["parse_onboarding_payload"] = () => CreateQrPayload(capabilities: 4),
+            ["commission_with_code"] = () => node.DeepClone()
         });
         var (name, controller) = await AddControllerAsync(server);
         try
@@ -261,8 +256,8 @@ public class MatterControllerPageTests
         // Arrange
         await using var server = await StartServerAsync(new()
         {
-            ["parse_onboarding_payload"] = _ => CreateQrPayload(capabilities: 4),
-            ["commission_with_code"] = _ => throw new FakeMatterServerErrorException(new JsonObject
+            ["parse_onboarding_payload"] = () => CreateQrPayload(capabilities: 4),
+            ["commission_with_code"] = () => throw new FakeMatterServerErrorException(new JsonObject
             {
                 ["error_code"] = 1, ["details"] = "Discovery timed out", ["reason"] = "not-discovered"
             })
@@ -288,7 +283,7 @@ public class MatterControllerPageTests
     public async Task WhenCommissioningIsCanceled_ThenThePanelSaysTheDeviceCanStillAppear()
     {
         // Arrange
-        await using var server = await StartServerAsync(new() { ["parse_onboarding_payload"] = _ => CreateQrPayload(capabilities: 4) });
+        await using var server = await StartServerAsync(new() { ["parse_onboarding_payload"] = () => CreateQrPayload(capabilities: 4) });
         server.LeaveUnansweredRequestsOpen = true;
         var (name, controller) = await AddControllerAsync(server);
         try
@@ -342,14 +337,14 @@ public class MatterControllerPageTests
     }
 
     // Answers start_listening with the nodes and every other request with the handler of its command.
-    private static async Task<FakeMatterServer> StartServerAsync(Dictionary<string, Func<JsonObject, JsonNode?>> handlers, params JsonObject[] nodes)
+    private static async Task<FakeMatterServer> StartServerAsync(Dictionary<string, Func<JsonNode?>> handlers, params JsonObject[] nodes)
     {
         var server = await FakeMatterServer.StartAsync();
         server.ServerInfo!["bluetooth_enabled"] = true;
         server.ServerInfo["wifi_credentials_set"] = false;
         var snapshot = new JsonArray(nodes.Select(node => (JsonNode)node.DeepClone()).ToArray());
-        handlers["start_listening"] = _ => snapshot.DeepClone();
-        server.Handler = request => handlers.GetValueOrDefault(request["command"]!.GetValue<string>())?.Invoke(request);
+        handlers["start_listening"] = () => snapshot.DeepClone();
+        server.Handler = request => handlers.GetValueOrDefault(request["command"]!.GetValue<string>())?.Invoke();
         return server;
     }
 
@@ -365,17 +360,6 @@ public class MatterControllerPageTests
         })
     };
 
-    private static List<JsonObject> ReadRequests(FakeMatterServer server)
-    {
-        var requests = new List<JsonObject>();
-        while (server.Requests.Reader.TryRead(out var request))
-        {
-            requests.Add(request);
-        }
-
-        return requests;
-    }
-
     private async Task<(string Name, MatterController Controller)> AddControllerAsync(FakeMatterServer server)
     {
         var (name, controller) = await _fixture.AddSubjectToRootAsync<MatterController>(controller => controller.ServerUrl = server.Url.ToString());
@@ -384,10 +368,20 @@ public class MatterControllerPageTests
     }
 
     // The page acts once its circuit runs and the controller shows itself connected, which enables the panel's buttons.
-    private async Task<IPage> OpenReadyPageAsync(string name)
+    private async Task<IPage> OpenReadyPageAsync(string name, ViewportSize? viewport = null)
     {
-        var page = await _fixture.OpenSubjectPageAsync(name);
+        var page = await _fixture.CreatePageAsync(viewport is null ? null : new() { ViewportSize = viewport });
+        await page.GotoAsync($"{_fixture.ServerAddress}pages/{name}");
+        await page.WaitUntilInteractiveAsync();
         await Assertions.Expect(page.GetByTestId("matter-page").GetByTestId("matter-connection").First).ToHaveTextAsync("Connected");
+        return page;
+    }
+
+    private async Task<IPage> OpenWidgetPageAsync(string name)
+    {
+        await _fixture.WriteDemoPageAsync("Scratch.md", $"---\ntitle: Scratch\n---\n\n# Scratch\n\n:: HomeBlaze.Components.Widget Path=\"/{name}\"\n::\n");
+        var page = await _fixture.CreatePageAsync();
+        await page.GotoAsync($"{_fixture.ServerAddress}pages/Demo/Scratch.md");
         return page;
     }
 
