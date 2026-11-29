@@ -370,13 +370,17 @@ public class ZWaveXmlReaderTests
 
     [Theory]
     [InlineData("""<param key="0x00" name="Marker" type="MARKER" />""", "Parameter 'Marker' has the unsupported type MARKER.")]
-    [InlineData("""<param key="0x00" name="A" type="BYTE" /><param key="0x01" name="B" type="BYTE" optionaloffs="0x00" optionalmask="0x01" /><param key="0x02" name="C" type="BYTE" />""", "Required parameter 'C' follows an optional parameter.")]
+    [InlineData("""<param key="0x00" name="A" type="BYTE" /><param key="0x01" name="B" type="BYTE" optionaloffs="0x00" optionalmask="0xFF" /><param key="0x02" name="C" type="BYTE" />""", "Required parameter 'C' follows an optional parameter.")]
+    [InlineData("""<param key="0x00" name="A" type="BYTE" /><param key="0x01" name="B" type="BYTE" optionaloffs="0x00" optionalmask="0x01" />""", "The condition of 'B' has the mask 0x01, but an integer condition needs 0xFF.")]
+    [InlineData("""<param key="0x00" name="Properties1" type="STRUCT_BYTE"><bitfield key="0x00" fieldname="Mode" fieldmask="0x03" /></param><param key="0x01" name="B" type="BYTE" optionaloffs="0x00" optionalmask="0x01" />""", "The condition of 'B' has the mask 0x01, which is no flag of 'Properties1'.")]
+    [InlineData("""<param key="0x00" name="Properties1" type="STRUCT_BYTE"><bitflag key="0x00" flagname="Present" flagmask="0x80" /></param><param key="0x01" name="Reserved" type="BYTE" optionaloffs="0x00" optionalmask="0x80" />""", "The conditional parameter 'Reserved' has no member that says whether it is present.")]
     [InlineData("""<param key="0x00" name="Data" type="VARIANT"><variant paramoffs="255" sizemask="0x00" /></param><param key="0x01" name="After" type="BYTE" />""", "'Data' leaves 0 bytes for the parameters after it, which take 1.")]
     [InlineData("""<param key="0x00" name="Value" type="VARIANT"><variant paramoffs="1" sizemask="0x07" /></param><param key="0x01" name="Size" type="BYTE" />""", "The size of 'Value' references parameter 1, which does not precede it.")]
     [InlineData("""<param key="0x00" name="Length" type="WORD" /><param key="0x01" name="List" type="BITMASK"><bitmask key="0x00" paramoffs="0" lenmask="0xFFFF" /></param>""", "The size of 'List' has a size mask wider than a byte.")]
     [InlineData("""<param key="0x00" name="Length" type="BYTE" /><param key="0x01" name="List" type="BITMASK"><bitmask key="0x00" paramoffs="0" lenmask="0x00" /></param>""", "The size of 'List' has no mask.")]
     [InlineData("""<param key="0x00" name="Count" type="BYTE" /><variant_group key="0x01" name="vg" paramOffs="0x00" sizemask="0xFF" />""", "Group 'vg' has no parameters.")]
     [InlineData("""<variant_group key="0x00" name="vg" paramOffs="255" sizemask="0x00" />""", "Group 'vg' has no parameters.")]
+    [InlineData("""<variant_group key="0x00" name="vg" paramOffs="255" sizemask="0x00"><param key="0x00" name="Data" type="VARIANT"><variant paramoffs="255" sizemask="0x00" /></param></variant_group>""", "An entry of group 'vg' may be empty, so it cannot repeat until the end of the payload.")]
     public void WhenALayoutCannotBeModeled_ThenTheCommandIsOpaqueWithTheReason(string parameters, string reason)
     {
         // Arrange

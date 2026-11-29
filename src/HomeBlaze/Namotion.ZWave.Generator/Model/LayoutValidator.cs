@@ -43,6 +43,19 @@ internal static class LayoutValidator
         _ => null
     };
 
+    /// <summary>
+    /// Gets why a condition with the given mask cannot be set through a member of its target, or null when it can: the
+    /// mask must be a flag of a byte of fields, or 0xFF for an integer.
+    /// </summary>
+    public static string? FindConditionMaskProblem(ParameterModel target, byte mask) => target switch
+    {
+        IntegerParameter when mask != byte.MaxValue => "but an integer condition needs 0xFF",
+        IntegerParameter => null,
+        StructByteParameter structByte when !structByte.Fields.Any(field => field.Kind == FieldKind.Flag && field.Mask == mask) => $"which is no flag of '{target.XmlName}'",
+        StructByteParameter => null,
+        _ => $"but '{target.XmlName}' is no integer or byte of fields"
+    };
+
     private static string? Validate(IReadOnlyList<ParameterModel> parameters, byte baseVersion, bool isGroup)
     {
         var seenOptional = false;
@@ -84,6 +97,12 @@ internal static class LayoutValidator
         if (group.Count is RestSize && index != parameters.Count - 1)
         {
             return $"Group '{group.XmlName}' repeats until the end of the payload but is not the last parameter.";
+        }
+
+        // Reading entries until the end of the payload finishes only when every entry consumes at least one byte.
+        if (group.Count is RestSize && group.Parameters.Sum(parameter => GetFixedWidth(parameter) ?? 0) == 0)
+        {
+            return $"An entry of group '{group.XmlName}' may be empty, so it cannot repeat until the end of the payload.";
         }
 
         return ValidateSize(group.Count, group.XmlName, parameters, index, baseVersion, isGroup: false)
@@ -132,15 +151,33 @@ internal static class LayoutValidator
         }
 
         var target = parameters.Take(index).FirstOrDefault(candidate => candidate.Key == condition.ParameterKey);
-        return target switch
+        if (target is null)
         {
-            null => $"The condition of '{parameter.XmlName}' references parameter {condition.ParameterKey}, which does not precede it.",
-            { Condition: not null } => $"The condition of '{parameter.XmlName}' references the conditional parameter '{target.XmlName}'.",
-            IntegerParameter { Width: 1 } or StructByteParameter => null,
-            IntegerParameter when condition.Mask == 0xFF => null,
-            _ => $"The condition of '{parameter.XmlName}' references '{target.XmlName}' with mask 0x{condition.Mask:X2}."
-        };
+            return $"The condition of '{parameter.XmlName}' references parameter {condition.ParameterKey}, which does not precede it.";
+        }
+
+        if (target.Condition is not null)
+        {
+            return $"The condition of '{parameter.XmlName}' references the conditional parameter '{target.XmlName}'.";
+        }
+
+        if (FindConditionMaskProblem(target, condition.Mask) is { } problem)
+        {
+            return $"The condition of '{parameter.XmlName}' has the mask 0x{condition.Mask:X2}, {problem}.";
+        }
+
+        return HasValueMember(parameter, parameters) ? null : $"The conditional parameter '{parameter.XmlName}' has no member that says whether it is present.";
     }
+
+    // The encoder writes a conditional parameter when one of its members, or of the parameters whose size it stores, has
+    // a value, so a reserved parameter that sizes nothing could never be written.
+    private static bool HasValueMember(ParameterModel parameter, IReadOnlyList<ParameterModel> parameters) => parameter switch
+    {
+        IntegerParameter integer => !ZWaveNames.IsReserved(integer.XmlName) || GetSizedBy(parameters, integer.Key, 0xFF).Any(),
+        StructByteParameter structByte => structByte.Fields.Any(field =>
+            !ZWaveNames.IsReserved(field.XmlName) || (field.Kind == FieldKind.Bits && GetSizedBy(parameters, structByte.Key, field.Mask).Any())),
+        _ => true
+    };
 
     // Several parameters may share one size field (Meter Value and Previous Meter Value); they must agree on the change.
     private static string? ValidateSharedSizes(IReadOnlyList<ParameterModel> parameters)

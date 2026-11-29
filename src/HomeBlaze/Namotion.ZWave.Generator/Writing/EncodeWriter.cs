@@ -56,10 +56,6 @@ internal static class EncodeWriter
     {
         var parameter = scope.Parameters[index];
         var members = GetValueMembers(scope, parameter);
-        if (members.Count == 0)
-        {
-            throw new InvalidDataException($"The conditional parameter '{parameter.XmlName}' of {scope.TypeName} has no member that says whether it is present.");
-        }
 
         // A decoded record of a truncated frame lacks the conditional parameter and everything after it; it encodes back to the same bytes.
         writer.Line($"if ({Expressions.Condition(scope, condition, Local(condition.ParameterKey))})");

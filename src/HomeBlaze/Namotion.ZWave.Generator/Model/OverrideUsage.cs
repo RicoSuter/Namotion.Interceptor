@@ -57,18 +57,12 @@ internal sealed class OverrideUsage(ZWaveGeneratorOverrides overrides)
         return result;
     }
 
-    // The encoder sets the condition through the member of the flag, or of the whole integer.
+    // An invalid condition in zwave.xml makes its command opaque, but one in overrides.json is a mistake in that file.
     private static void ThrowIfNoFlag(string commandClass, string command, string parameter, ParameterModel target, byte mask)
     {
-        var prefix = $"The conditional parameter override for {commandClass} {command} '{parameter}' has the mask 0x{mask:X2}";
-        switch (target)
+        if (LayoutValidator.FindConditionMaskProblem(target, mask) is { } problem)
         {
-            case IntegerParameter when mask != byte.MaxValue:
-                throw new InvalidDataException($"{prefix}, but an integer condition needs 0xFF.");
-            case StructByteParameter structByte when !structByte.Fields.Any(field => field.Kind == FieldKind.Flag && field.Mask == mask):
-                throw new InvalidDataException($"{prefix}, which is no flag of '{target.XmlName}'.");
-            case BytesParameter or GroupParameter:
-                throw new InvalidDataException($"{prefix}, but '{target.XmlName}' is no integer or byte of fields.");
+            throw new InvalidDataException($"The conditional parameter override for {commandClass} {command} '{parameter}' has the mask 0x{mask:X2}, {problem}.");
         }
     }
 

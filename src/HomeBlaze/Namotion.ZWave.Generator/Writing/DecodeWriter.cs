@@ -124,25 +124,8 @@ internal static class DecodeWriter
         _ => throw new InvalidOperationException($"Unknown parameter {parameter.XmlName}.")
     };
 
-    // TryDecodeList reads until the end for a negative count, so a count read from the payload must never be negative,
-    // and an entry must consume at least one byte, or reading until the end would never finish.
-    private static string GroupCount(ScopePlan scope, GroupParameter group)
-    {
-        switch (group.Count)
-        {
-            case RestSize { Change: 0 }:
-                if (group.Parameters.Sum(parameter => LayoutValidator.GetFixedWidth(parameter) ?? 0) == 0)
-                {
-                    throw new InvalidDataException($"An entry of '{group.XmlName}' in {scope.TypeName} may be empty, so it cannot repeat until the end of the payload.");
-                }
-
-                return "-1";
-            case ReferencedSize { Change: 0 } count:
-                return Size(scope, count);
-            default:
-                throw new InvalidDataException($"The count of '{group.XmlName}' in {scope.TypeName} has a size change, which groups do not support.");
-        }
-    }
+    // TryDecodeList reads until the end for a negative count, so a count read from the payload must never be negative.
+    private static string GroupCount(ScopePlan scope, GroupParameter group) => group.Count is ReferencedSize count ? Size(scope, count) : "-1";
 
     private static string Size(ScopePlan scope, SizeSource size) => size switch
     {
