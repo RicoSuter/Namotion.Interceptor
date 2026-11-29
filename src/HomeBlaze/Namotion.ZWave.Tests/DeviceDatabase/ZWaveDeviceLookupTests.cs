@@ -7,23 +7,6 @@ namespace Namotion.ZWave.Tests.DeviceDatabase;
 public class ZWaveDeviceLookupTests
 {
     [Fact]
-    public void WhenNoLabelVariantHolds_ThenTheFirstVariantIsTheLabel()
-    {
-        // Arrange
-        var lookup = ZWaveDeviceLookup.Create(Index(Entry(
-            label: [new ZWaveDeviceIndexVariant("firmwareVersion >= 2.0", "New"), new ZWaveDeviceIndexVariant("firmwareVersion >= 3.0", "Newer")],
-            description: [new ZWaveDeviceIndexVariant("firmwareVersion >= 2.0", "New device")])));
-
-        // Act
-        var found = lookup.TryFind(Context(new ZWaveVersion(1, 0)), out var description);
-
-        // Assert
-        Assert.True(found);
-        Assert.Equal("New", description!.Label);
-        Assert.Null(description.Description);
-    }
-
-    [Fact]
     public void WhenAConditionUsesTheProduct_ThenTheLookedUpProductDecides()
     {
         // Arrange
@@ -48,7 +31,7 @@ public class ZWaveDeviceLookupTests
             new ZWaveDeviceIndexComment(null, "info", "Always."),
             new ZWaveDeviceIndexComment("firmwareVersion < 2.0", "warning", "Old firmware."),
             new ZWaveDeviceIndexComment("firmwareVersion >= 2.0", "error", "New firmware."),
-            new ZWaveDeviceIndexComment(null, "critical", "Unknown level.")
+            new ZWaveDeviceIndexComment(null, "info", "Also always.")
         ])));
 
         // Act
@@ -59,34 +42,15 @@ public class ZWaveDeviceLookupTests
             [
                 new ZWaveDeviceComment(ZWaveDeviceCommentLevel.Info, "Always."),
                 new ZWaveDeviceComment(ZWaveDeviceCommentLevel.Warning, "Old firmware."),
-                new ZWaveDeviceComment(ZWaveDeviceCommentLevel.Info, "Unknown level.")
+                new ZWaveDeviceComment(ZWaveDeviceCommentLevel.Info, "Also always.")
             ],
             description!.Comments.ToArray());
     }
 
-    [Fact]
-    public void WhenTheMatchingVariantIsEmpty_ThenTheTextIsNull()
-    {
-        // Arrange
-        var lookup = ZWaveDeviceLookup.Create(Index(Entry(
-            description: [new ZWaveDeviceIndexVariant("firmwareVersion >= 2.0", ""), new ZWaveDeviceIndexVariant(null, "Old device")])));
-
-        // Act
-        lookup.TryFind(Context(new ZWaveVersion(2, 0)), out var newer);
-        lookup.TryFind(Context(new ZWaveVersion(1, 0)), out var older);
-
-        // Assert
-        Assert.Null(newer!.Description);
-        Assert.Equal("Old device", older!.Description);
-    }
-
     [Theory]
-    [InlineData("https://example.com/manual.pdf", "https://example.com/manual.pdf")]
-    [InlineData("http://example.com/manual.pdf", "http://example.com/manual.pdf")]
-    [InlineData("See the box", null)]
-    [InlineData("/manual.pdf", null)]
-    [InlineData("ftp://example.com/manual.pdf", null)]
-    public void WhenTheManualIsNoWebLink_ThenTheManualUrlIsNull(string manual, string? expected)
+    [InlineData("https://example.com/manual.pdf")]
+    [InlineData("http://example.com/manual.pdf")]
+    public void WhenTheManualIsAWebLink_ThenItIsTheManualUrl(string manual)
     {
         // Arrange
         var lookup = ZWaveDeviceLookup.Create(Index(Entry(manual: [new ZWaveDeviceIndexVariant(null, manual)])));
@@ -95,7 +59,32 @@ public class ZWaveDeviceLookupTests
         lookup.TryFind(Context(null), out var description);
 
         // Assert
-        Assert.Equal(expected, description!.ManualUrl?.AbsoluteUri);
+        Assert.Equal(manual, description!.ManualUrl?.AbsoluteUri);
+    }
+
+    [Theory]
+    [InlineData("See the box")]
+    [InlineData("/manual.pdf")]
+    [InlineData("ftp://example.com/manual.pdf")]
+    public void WhenTheManualIsNoWebLink_ThenLoadingFails(string manual)
+    {
+        // Arrange
+        var index = Index(Entry(manual: [new ZWaveDeviceIndexVariant(null, manual)]));
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidOperationException>(() => ZWaveDeviceLookup.Create(index));
+        Assert.Contains("a manual that is no http or https link", exception.Message);
+    }
+
+    [Fact]
+    public void WhenAConditionalVariantIsEmpty_ThenLoadingFails()
+    {
+        // Arrange
+        var index = Index(Entry(description: [new ZWaveDeviceIndexVariant("firmwareVersion >= 2.0", ""), new ZWaveDeviceIndexVariant(null, "Old device")]));
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidOperationException>(() => ZWaveDeviceLookup.Create(index));
+        Assert.Contains("an empty description", exception.Message);
     }
 
     [Fact]
@@ -138,8 +127,11 @@ public class ZWaveDeviceLookupTests
     [InlineData("""{ "formatVersion": 2, "source": "test", "manufacturers": [], "devices": [] }""", "format version 2")]
     [InlineData("""{ "formatVersion": 1, "devices": [{ "file": "x.json", "manufacturer": "M", "firmwareMin": "0.0", "firmwareMax": "255.255", "label": [] }] }""", "no label")]
     [InlineData("""{ "formatVersion": 1, "devices": [{ "file": "x.json", "manufacturer": "M", "firmwareMin": "0.0", "firmwareMax": "255.255", "label": [{ "value": "" }] }] }""", "an empty label")]
+    [InlineData("""{ "formatVersion": 1, "devices": [{ "file": "x.json", "manufacturer": "M", "firmwareMin": "0.0", "firmwareMax": "255.255", "label": [{ "if": "firmwareVersion >= 2.0", "value": "L" }] }] }""", "a label whose last variant is conditional")]
     [InlineData("""{ "formatVersion": 1, "devices": [{ "file": "x.json", "manufacturer": "M", "firmwareMin": "0.0", "firmwareMax": "1.256", "label": [{ "value": "L" }] }] }""", "invalid firmware version '1.256'")]
     [InlineData("""{ "formatVersion": 1, "devices": [{ "file": "x.json", "manufacturer": "M", "firmwareMin": "0.0", "firmwareMax": "255.255", "label": [{ "if": "color === 1", "value": "L" }] }] }""", "an invalid condition")]
+    [InlineData("""{ "formatVersion": 1, "devices": [{ "file": "x.json", "manufacturer": "M", "firmwareMin": "0.0", "firmwareMax": "255.255", "label": [{ "value": "L" }], "comments": [{ "level": "critical", "text": "T" }] }] }""", "an unknown comment level")]
+    [InlineData("""{ "formatVersion": 1, "devices": [{ "file": "x.json", "manufacturer": "M", "firmwareMin": "0.0", "firmwareMax": "255.255", "label": [{ "value": "L" }], "comments": [{ "level": "info", "text": "" }] }] }""", "an empty comment")]
     public void WhenTheIndexIsInvalid_ThenLoadingFails(string json, string expected)
     {
         // Act & Assert

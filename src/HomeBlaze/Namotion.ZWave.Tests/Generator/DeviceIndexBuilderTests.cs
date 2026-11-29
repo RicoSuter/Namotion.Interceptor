@@ -153,19 +153,14 @@ public sealed class DeviceIndexBuilderTests : IDisposable
     }
 
     [Fact]
-    public void WhenATextIsEmpty_ThenItIsLeftOutUnlessAConditionalVariantSelectsIt()
+    public void WhenTheDescriptionIsEmpty_ThenTheEntryHasNone()
     {
-        // Arrange: zwave-js drops an empty text, also when it is the variant that applies.
+        // Arrange
         Write("devices/0x0086/empty.json", """
             {
                 "manufacturer": "AEON Labs", "manufacturerId": "0x0086", "label": "L", "description": "",
                 "devices": [{ "productType": "0x0001", "productId": "0x0005" }],
-                "firmwareVersion": { "min": "0.0", "max": "255.255" },
-                "metadata": {
-                    "inclusion": "",
-                    "exclusion": [{ "$if": "firmwareVersion >= 2.0", "value": "" }, "Old."],
-                    "reset": [{ "$if": "firmwareVersion >= 2.0", "value": "New." }, ""]
-                }
+                "firmwareVersion": { "min": "0.0", "max": "255.255" }
             }
             """);
 
@@ -173,11 +168,7 @@ public sealed class DeviceIndexBuilderTests : IDisposable
         var index = DeviceIndexBuilder.Build(_root, "test");
 
         // Assert
-        var device = index.Devices.Single(device => device.File == "0x0086/empty.json");
-        Assert.Empty(device.Description);
-        Assert.Empty(device.Inclusion);
-        Assert.Equal([("firmwareVersion >= 2.0", ""), (null, "Old.")], device.Exclusion.Select(variant => (variant.If, variant.Value)));
-        Assert.Equal([("firmwareVersion >= 2.0", "New.")], device.Reset.Select(variant => (variant.If, variant.Value)));
+        Assert.Empty(index.Devices.Single(device => device.File == "0x0086/empty.json").Description);
     }
 
     [Fact]
@@ -223,6 +214,11 @@ public sealed class DeviceIndexBuilderTests : IDisposable
     [InlineData(""" "metadata": { "$import": 5 } """, "import")]
     [InlineData(""" "label": "L", "metadata": { "comments": { "level": "critical", "text": "T" } } """, "critical")]
     [InlineData(""" "label": [{ "$if": "firmwareVersion >= 2.0", "value": "" }, "L"] """, "empty label")]
+    [InlineData(""" "label": [{ "$if": "firmwareVersion >= 2.0", "value": "New" }] """, "label whose last entry is conditional")]
+    [InlineData(""" "label": "L", "metadata": { "inclusion": "" } """, "empty inclusion")]
+    [InlineData(""" "label": "L", "metadata": { "exclusion": [{ "$if": "firmwareVersion >= 2.0", "value": "" }, "Old."] } """, "empty exclusion")]
+    [InlineData(""" "label": "L", "metadata": { "manual": "See the box" } """, "no http or https link")]
+    [InlineData(""" "label": "L", "metadata": { "comments": { "level": "info", "text": "" } } """, "empty comment text")]
     public void WhenADeviceFileIsInvalid_ThenBuildingFailsNamingTheProblem(string property, string expected)
     {
         // Arrange

@@ -29,7 +29,11 @@ internal static class DeviceIndexBuilder
     private static readonly FrozenSet<string> DeviceProperties = FrozenSet.Create(
         StringComparer.Ordinal, "manufacturer", "manufacturerId", "label", "description", "devices", "firmwareVersion", "preferred", "metadata");
 
-    /// <exception cref="InvalidDataException">A device file is invalid: bad JSON, a missing field or import, an unparsable condition or firmware version.</exception>
+    /// <exception cref="InvalidDataException">
+    /// A device file is invalid: bad JSON, a missing field or import, an empty text other than an unconditional
+    /// description, a label whose last variant is conditional, a manual that is no http or https link, an unknown
+    /// comment level, an unparsable condition or firmware version.
+    /// </exception>
     public static ZWaveDeviceIndex Build(string configDirectory, string source)
     {
         var fullConfigDirectory = Path.GetFullPath(configDirectory);
@@ -106,12 +110,12 @@ internal static class DeviceIndexBuilder
                 ParseVersion(RequiredString(firmware, "max")),
                 device["preferred"]?.GetValue<bool>() ?? false,
                 Label(device["label"]),
-                OptionalText(device["description"], "description"),
-                OptionalText(metadata["inclusion"], "inclusion"),
-                OptionalText(metadata["exclusion"], "exclusion"),
-                OptionalText(metadata["reset"], "reset"),
-                OptionalText(metadata["wakeup"], "wakeup"),
-                OptionalText(metadata["manual"], "manual"),
+                Description(device["description"]),
+                Variants(metadata["inclusion"], "inclusion"),
+                Variants(metadata["exclusion"], "exclusion"),
+                Variants(metadata["reset"], "reset"),
+                Variants(metadata["wakeup"], "wakeup"),
+                Manual(metadata["manual"]),
                 Comments(metadata["comments"]));
         }
         catch (Exception exception) when (exception is InvalidDataException or InvalidOperationException or FormatException)
@@ -134,20 +138,19 @@ internal static class DeviceIndexBuilder
             throw new InvalidDataException("lacks label");
         }
 
-        return label.Exists(variant => variant.Value.Length == 0) ? throw new InvalidDataException("has an empty label") : label;
+        return label[^1].If is null ? label : throw new InvalidDataException("has a label whose last entry is conditional");
     }
 
-    // zwave-js drops an empty metadata text; an empty description is treated alike. An empty variant before others
-    // still stops the search, so only trailing ones are removed, and the runtime reads an empty text that remains as null.
-    private static List<ZWaveDeviceIndexVariant> OptionalText(JsonNode? node, string property)
-    {
-        var variants = Variants(node, property);
-        while (variants.Count > 0 && variants[^1].Value.Length == 0)
-        {
-            variants.RemoveAt(variants.Count - 1);
-        }
+    // Device files without a description have an empty one; it is the only empty text they have.
+    private static List<ZWaveDeviceIndexVariant> Description(JsonNode? node)
+        => node is JsonValue value && value.GetValue<string>().Length == 0 ? [] : Variants(node, "description");
 
-        return variants;
+    private static List<ZWaveDeviceIndexVariant> Manual(JsonNode? node)
+    {
+        var manual = Variants(node, "manual");
+        return manual.Find(variant => !ZWaveDeviceIndex.TryParseManualUrl(variant.Value, out _)) is { } invalid
+            ? throw new InvalidDataException($"has the manual '{invalid.Value}', which is no http or https link")
+            : manual;
     }
 
     // A plain string, or a list of { "$if", "value" } entries whose last entry may be a plain string.
@@ -158,15 +161,15 @@ internal static class DeviceIndexBuilder
             case null:
                 return [];
             case JsonValue value:
-                return [new ZWaveDeviceIndexVariant(null, value.GetValue<string>())];
+                return [new ZWaveDeviceIndexVariant(null, NonEmpty(value.GetValue<string>(), property))];
             case JsonArray array:
                 var variants = new List<ZWaveDeviceIndexVariant>(array.Count);
                 for (var index = 0; index < array.Count; index++)
                 {
                     variants.Add(array[index] switch
                     {
-                        JsonObject item => new ZWaveDeviceIndexVariant(Condition(item), RequiredString(item, "value")),
-                        JsonValue last when index == array.Count - 1 => new ZWaveDeviceIndexVariant(null, last.GetValue<string>()),
+                        JsonObject item => new ZWaveDeviceIndexVariant(Condition(item), NonEmpty(RequiredString(item, "value"), property)),
+                        JsonValue last when index == array.Count - 1 => new ZWaveDeviceIndexVariant(null, NonEmpty(last.GetValue<string>(), property)),
                         _ => throw new InvalidDataException($"{property} has an unconditional entry before its last entry")
                     });
                 }
@@ -177,6 +180,9 @@ internal static class DeviceIndexBuilder
         }
     }
 
+    private static string NonEmpty(string text, string property)
+        => text.Length > 0 ? text : throw new InvalidDataException($"has an empty {property}");
+
     private static List<ZWaveDeviceIndexComment> Comments(JsonNode? node) => node switch
     {
         null => [],
@@ -186,7 +192,7 @@ internal static class DeviceIndexBuilder
     };
 
     private static ZWaveDeviceIndexComment Comment(JsonObject comment)
-        => new(Condition(comment), CommentLevel(RequiredString(comment, "level")), RequiredString(comment, "text"));
+        => new(Condition(comment), CommentLevel(RequiredString(comment, "level")), NonEmpty(RequiredString(comment, "text"), "comment text"));
 
     private static string CommentLevel(string level)
         => CommentLevels.Contains(level) ? level : throw new InvalidDataException($"has the comment level '{level}', which is not info, warning or error");

@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Serialization;
 
 namespace Namotion.ZWave.DeviceDatabase;
@@ -8,6 +9,19 @@ namespace Namotion.ZWave.DeviceDatabase;
 internal sealed record ZWaveDeviceIndex(int FormatVersion, string Source, IReadOnlyList<ZWaveDeviceIndexManufacturer> Manufacturers, IReadOnlyList<ZWaveDeviceIndexEntry> Devices)
 {
     public const int CurrentFormatVersion = 1;
+
+    /// <summary>Parses a manual link, which is an absolute http or https URL.</summary>
+    public static bool TryParseManualUrl(string text, [NotNullWhen(true)] out Uri? url)
+    {
+        // Uri also takes a rooted path as an absolute file URI on Unix, so the scheme is checked.
+        if (Uri.TryCreate(text, UriKind.Absolute, out url) && (url.Scheme == Uri.UriSchemeHttps || url.Scheme == Uri.UriSchemeHttp))
+        {
+            return true;
+        }
+
+        url = null;
+        return false;
+    }
 }
 
 internal sealed record ZWaveDeviceIndexManufacturer(ushort Id, string Name);

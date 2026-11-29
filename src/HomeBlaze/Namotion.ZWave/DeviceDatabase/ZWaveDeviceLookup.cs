@@ -26,8 +26,9 @@ internal sealed class ZWaveDeviceLookup
     public ImmutableArray<ZWaveDeviceLookupEntry> Entries { get; }
 
     /// <exception cref="InvalidOperationException">
-    /// The index has another format version or invalid content: a null element, a missing name, label or text, a duplicate
-    /// manufacturer ID, or an invalid firmware version or condition.
+    /// The index has another format version or invalid content: a null element, a missing name, label or text, an empty
+    /// text, a label whose last variant is conditional, a manual that is no http or https link, an unknown comment level,
+    /// a duplicate manufacturer ID, or an invalid firmware version or condition.
     /// </exception>
     public static ZWaveDeviceLookup Create(ZWaveDeviceIndex index)
     {
@@ -102,19 +103,20 @@ internal readonly record struct ZWaveDeviceLookupVariant<T>(ZWaveDeviceCondition
 internal sealed class ZWaveDeviceLookupEntry
 {
     private readonly ZWaveDeviceLookupVariant<string>[] _label;
-    private readonly ZWaveDeviceLookupVariant<string?>[] _description;
-    private readonly ZWaveDeviceLookupVariant<string?>[] _inclusion;
-    private readonly ZWaveDeviceLookupVariant<string?>[] _exclusion;
-    private readonly ZWaveDeviceLookupVariant<string?>[] _reset;
-    private readonly ZWaveDeviceLookupVariant<string?>[] _wakeUp;
-    private readonly ZWaveDeviceLookupVariant<Uri?>[] _manual;
+    private readonly ZWaveDeviceLookupVariant<string>[] _description;
+    private readonly ZWaveDeviceLookupVariant<string>[] _inclusion;
+    private readonly ZWaveDeviceLookupVariant<string>[] _exclusion;
+    private readonly ZWaveDeviceLookupVariant<string>[] _reset;
+    private readonly ZWaveDeviceLookupVariant<string>[] _wakeUp;
+    private readonly ZWaveDeviceLookupVariant<Uri>[] _manual;
     private readonly ZWaveDeviceLookupVariant<ZWaveDeviceComment>[] _comments;
 
     // The comments of an entry without conditional comments, built once instead of on every lookup.
     private readonly ImmutableArray<ZWaveDeviceComment> _fixedComments;
 
     /// <exception cref="InvalidOperationException">
-    /// The entry has no manufacturer, no or an empty label, a null element or text, or an invalid firmware version or condition.
+    /// The entry has no manufacturer, no label or one whose last variant is conditional, a null element or text, an empty
+    /// text, a manual that is no http or https link, an unknown comment level, or an invalid firmware version or condition.
     /// </exception>
     public ZWaveDeviceLookupEntry(ZWaveDeviceIndexEntry entry)
     {
@@ -127,16 +129,16 @@ internal sealed class ZWaveDeviceLookupEntry
         FirmwareMin = ParseVersion(entry.FirmwareMin);
         FirmwareMax = ParseVersion(entry.FirmwareMax);
         Preferred = entry.Preferred;
-        _label = Variants(entry.Label, NonEmptyLabel);
-        _description = Variants(entry.Description, EmptyAsNull);
-        _inclusion = Variants(entry.Inclusion, EmptyAsNull);
-        _exclusion = Variants(entry.Exclusion, EmptyAsNull);
-        _reset = Variants(entry.Reset, EmptyAsNull);
-        _wakeUp = Variants(entry.WakeUp, EmptyAsNull);
-        _manual = Variants(entry.Manual, ParseManualUrl);
+        _label = Variants(entry.Label, "label", NonEmpty);
+        _description = Variants(entry.Description, "description", NonEmpty);
+        _inclusion = Variants(entry.Inclusion, "inclusion", NonEmpty);
+        _exclusion = Variants(entry.Exclusion, "exclusion", NonEmpty);
+        _reset = Variants(entry.Reset, "reset", NonEmpty);
+        _wakeUp = Variants(entry.WakeUp, "wake-up", NonEmpty);
+        _manual = Variants(entry.Manual, "manual", ParseManualUrl);
         _comments = ZWaveDeviceLookup.OrEmpty(entry.Comments)
             .Select(comment => comment?.Text is { } text
-                ? new ZWaveDeviceLookupVariant<ZWaveDeviceComment>(ParseCondition(comment.If), new ZWaveDeviceComment(ParseLevel(comment.Level), text))
+                ? new ZWaveDeviceLookupVariant<ZWaveDeviceComment>(ParseCondition(comment.If), new ZWaveDeviceComment(ParseLevel(comment.Level), NonEmpty(text, "comment")))
                 : throw Invalid("a comment without text"))
             .ToArray();
         _fixedComments = _comments.Any(comment => comment.Condition is not null)
@@ -145,6 +147,11 @@ internal sealed class ZWaveDeviceLookupEntry
         if (_label.Length == 0)
         {
             throw Invalid("no label");
+        }
+
+        if (_label[^1].Condition is not null)
+        {
+            throw Invalid("a label whose last variant is conditional");
         }
     }
 
@@ -168,8 +175,8 @@ internal sealed class ZWaveDeviceLookupEntry
             context.ProductType,
             context.ProductId,
             Manufacturer,
-            // A device always has a label: when no variant holds, the first one stands in.
-            Select(_label, context) ?? _label[0].Value,
+            // The last label variant is unconditional, so a label is always selected.
+            Select(_label, context)!,
             Select(_description, context),
             FirmwareMin,
             FirmwareMax,
@@ -207,10 +214,10 @@ internal sealed class ZWaveDeviceLookupEntry
         return builder.DrainToImmutable();
     }
 
-    private ZWaveDeviceLookupVariant<T>[] Variants<T>(IReadOnlyList<ZWaveDeviceIndexVariant>? variants, Func<string, T> convert)
+    private ZWaveDeviceLookupVariant<T>[] Variants<T>(IReadOnlyList<ZWaveDeviceIndexVariant>? variants, string field, Func<string, string, T> convert)
         => ZWaveDeviceLookup.OrEmpty(variants)
             .Select(variant => variant?.Value is { } value
-                ? new ZWaveDeviceLookupVariant<T>(ParseCondition(variant.If), convert(value))
+                ? new ZWaveDeviceLookupVariant<T>(ParseCondition(variant.If), convert(value, field))
                 : throw Invalid("a text variant without value"))
             .ToArray();
 
@@ -233,20 +240,17 @@ internal sealed class ZWaveDeviceLookupEntry
             ? parsed
             : throw new InvalidOperationException($"The device index entry {File} has the invalid firmware version '{version}'.");
 
-    // zwave-js drops an empty metadata text, also when it is the variant that applies; an empty description is treated alike.
-    private static string? EmptyAsNull(string text) => text.Length == 0 ? null : text;
+    private string NonEmpty(string text, string field)
+        => text.Length > 0 ? text : throw Invalid($"an empty {field}");
 
-    private string NonEmptyLabel(string label)
-        => label.Length > 0 ? label : throw Invalid("an empty label");
+    private Uri ParseManualUrl(string text, string field)
+        => ZWaveDeviceIndex.TryParseManualUrl(text, out var url) ? url : throw Invalid($"a {field} that is no http or https link");
 
-    // Only web links: Uri also takes a rooted path as an absolute file URI on Unix, which no manual link is.
-    private static Uri? ParseManualUrl(string text)
-        => Uri.TryCreate(text, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp) ? uri : null;
-
-    private static ZWaveDeviceCommentLevel ParseLevel(string? level) => level switch
+    private ZWaveDeviceCommentLevel ParseLevel(string? level) => level switch
     {
+        "info" => ZWaveDeviceCommentLevel.Info,
         "warning" => ZWaveDeviceCommentLevel.Warning,
         "error" => ZWaveDeviceCommentLevel.Error,
-        _ => ZWaveDeviceCommentLevel.Info
+        _ => throw Invalid("an unknown comment level")
     };
 }
