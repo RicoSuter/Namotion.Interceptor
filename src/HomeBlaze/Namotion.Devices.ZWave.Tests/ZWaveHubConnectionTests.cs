@@ -1,0 +1,515 @@
+using HomeBlaze.Abstractions;
+using Namotion.Devices.ZWave.Tests.Testing;
+using Namotion.Interceptor.Testing;
+using Namotion.ZWave;
+using Namotion.ZWave.CommandClasses;
+using Namotion.ZWave.SerialApi;
+using Namotion.ZWave.Tests.Testing.Simulation;
+using Namotion.ZWave.Transport;
+
+namespace Namotion.Devices.ZWave.Tests;
+
+public class ZWaveHubConnectionTests
+{
+    [Fact]
+    public async Task WhenASwitchIsTurnedOn_ThenTheSetIsSentAndTheValueIsReadBack()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+        var hub = ZWaveTestHost.CreateHub(simulator);
+        await using var running = await ZWaveTestHost.StartAsync(hub);
+        var component = await WaitForSwitchAsync(hub, 20, 0);
+
+        // Act
+        await component.TurnOnAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        var commands = simulator.Nodes[20].Received.Select(item => item.Command).ToList();
+        Assert.Equal(SwitchBinaryTargetValue.On, Assert.IsType<SwitchBinarySet>(commands[^2]).TargetValue);
+        Assert.IsType<SwitchBinaryGet>(commands[^1]);
+        await AsyncTestHelpers.WaitUntilAsync(() => component.IsOn == true);
+    }
+
+    [Fact]
+    public async Task WhenTheLifelineHasTheController_ThenASetIsNotReadBack()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.ZWavePlusSwitchWithLifeline(20, 5, SimulatedController.OwnNodeId));
+        var hub = ZWaveTestHost.CreateHub(simulator);
+        await using var running = await ZWaveTestHost.StartAsync(hub);
+        var component = await WaitForSwitchAsync(hub, 20, 0);
+
+        // Act
+        await component.TurnOnAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.IsType<SwitchBinarySet>(simulator.Nodes[20].Received[^1].Command);
+        Assert.False(hub.Devices[20].IsLifelineMissing);
+    }
+
+    [Fact]
+    public async Task WhenTheLifelineMissesTheControllerAndIsNotConfigured_ThenTheDeviceShowsTheHint()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.ZWavePlusSwitchWithLifeline(20, 5));
+        var hub = ZWaveTestHost.CreateHub(simulator, configure: hub => hub.ConfigureLifeline = false);
+
+        // Act
+        await using var running = await ZWaveTestHost.StartAsync(hub);
+        await WaitForSwitchAsync(hub, 20, 0);
+
+        // Assert
+        Assert.True(hub.Devices[20].IsLifelineMissing);
+        Assert.Equal(1, hub.LifelineMissingDeviceCount);
+    }
+
+    [Fact]
+    public async Task WhenTheStickReconnects_ThenTheDeviceAndItsComponentsAreKeptAndRebound()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+        var hub = ZWaveTestHost.CreateHub(simulator);
+        await using var running = await ZWaveTestHost.StartAsync(hub);
+        var component = await WaitForSwitchAsync(hub, 20, 0);
+        var device = hub.Devices[20];
+
+        // Act
+        simulator.Stick.Disconnect();
+        await AsyncTestHelpers.WaitUntilAsync(() => !hub.IsConnected);
+        var isDeviceConnectedWhileDisconnected = device.IsConnected;
+        var valueWhileDisconnected = component.IsOn;
+        await simulator.Time.WaitForTimerAsync(ZWaveHub.InitialReconnectDelay);
+        simulator.Time.Advance(ZWaveHub.InitialReconnectDelay);
+        await AsyncTestHelpers.WaitUntilAsync(() => hub.IsConnected && device.InterviewOutcome == ZWaveInterviewOutcome.Complete);
+        await component.TurnOnAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.False(isDeviceConnectedWhileDisconnected);
+        Assert.False(valueWhileDisconnected);
+        Assert.Same(device, hub.Devices[20]);
+        Assert.Same(component, device.Switches[0]);
+        await AsyncTestHelpers.WaitUntilAsync(() => component.IsOn == true);
+    }
+
+    [Fact]
+    public async Task WhenTheHubRestartsWithItsNodeCache_ThenTheDeviceIsRestoredWithoutAnInterview()
+    {
+        // Arrange
+        var dataDirectory = Directory.CreateTempSubdirectory("zwave-devices-tests-");
+        try
+        {
+            var first = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+            var firstHub = ZWaveTestHost.CreateHub(first, dataDirectory.FullName);
+            await using (await ZWaveTestHost.StartAsync(firstHub))
+            {
+                await WaitForSwitchAsync(firstHub, 20, 0);
+            }
+
+            var second = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+            var hub = ZWaveTestHost.CreateHub(second, dataDirectory.FullName, hub => hub.HomeId = SimulatedController.HomeId);
+
+            // Act
+            await using var running = await ZWaveTestHost.StartAsync(hub);
+            await WaitForSwitchAsync(hub, 20, 0);
+
+            // Assert
+            Assert.NotEmpty(Directory.EnumerateFiles(Path.Combine(dataDirectory.FullName, "ZWave", "NodeCache"), "*.json"));
+            Assert.Equal("ZW090 (20)", hub.Devices[20].Title);
+            Assert.DoesNotContain(second.Nodes[20].Received, item => item.Command is ManufacturerSpecificGet or VersionGet or VersionCommandClassGet);
+            Assert.DoesNotContain(second.Stick.ReceivedDataFrames, frame => frame.Function == FunctionId.RequestNodeInfo);
+        }
+        finally
+        {
+            dataDirectory.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task WhenADeviceIsHidden_ThenItHasNoSubjectAndItsNodeGetsNothing()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20), SimulatedNodes.BinarySwitch(21));
+        var hub = ZWaveTestHost.CreateHub(simulator, configure: hub =>
+        {
+            hub.HomeId = SimulatedController.HomeId;
+            hub.DeviceConfigurations = new() { [21] = new ZWaveDeviceConfiguration { IsHidden = true } };
+        });
+
+        // Act
+        await using var running = await ZWaveTestHost.StartAsync(hub);
+        await WaitForSwitchAsync(hub, 20, 0);
+
+        // Assert
+        Assert.False(hub.Devices.ContainsKey(21));
+        Assert.Equal(new[] { 20, 21 }, hub.NetworkNodeIds);
+        Assert.Empty(simulator.Nodes[21].Received);
+        Assert.DoesNotContain(simulator.Stick.ReceivedDataFrames, frame => frame.Function is FunctionId.SendData or FunctionId.RequestNodeInfo && frame.Payload[0] == 21);
+    }
+
+    [Fact]
+    public async Task WhenTheStickBelongsToAnotherNetwork_ThenTheConfigurationsAreNotAppliedAndTheMismatchIsReported()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20), SimulatedNodes.BinarySwitch(21));
+        var hub = ZWaveTestHost.CreateHub(simulator, configure: hub =>
+        {
+            hub.HomeId = 0x12345678;
+            hub.DeviceConfigurations = new()
+            {
+                [20] = new ZWaveDeviceConfiguration { Name = "Plug" },
+                [21] = new ZWaveDeviceConfiguration { IsHidden = true }
+            };
+        });
+
+        // Act
+        await using var running = await ZWaveTestHost.StartAsync(hub);
+        await WaitForSwitchAsync(hub, 20, 0);
+        await WaitForSwitchAsync(hub, 21, 0);
+
+        // Assert
+        Assert.True(hub.IsHomeIdMismatch);
+        Assert.NotNull(hub.StatusMessage);
+        Assert.Equal(0x12345678u, hub.HomeId);
+        Assert.Equal("ZW090 (20)", hub.Devices[20].Title);
+        Assert.Equal(2, CountConnects(simulator));
+    }
+
+    [Fact]
+    public async Task WhenANodeHasEndpoints_ThenEachEndpointGetsItsSwitchAndOperationsAddressIt()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.MultiChannelSwitch(22));
+        var hub = ZWaveTestHost.CreateHub(simulator);
+        await using var running = await ZWaveTestHost.StartAsync(hub);
+        await WaitForSwitchAsync(hub, 22, 1);
+        var component = await WaitForSwitchAsync(hub, 22, 2);
+
+        // Act
+        await component.TurnOnAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.False(hub.Devices[22].Switches.ContainsKey(0));
+        var (endpoint, command) = simulator.Nodes[22].Received[^2];
+        Assert.Equal(2, endpoint);
+        Assert.IsType<SwitchBinarySet>(command);
+    }
+
+    [Fact]
+    public async Task WhenASleepingNodeWakesUp_ThenItIsInterviewedAndItsValuesAppear()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.SleepingSensor(30));
+        var hub = ZWaveTestHost.CreateHub(simulator);
+        await using var running = await ZWaveTestHost.StartAsync(hub);
+        await AsyncTestHelpers.WaitUntilAsync(() => hub.IsConnected && hub.Devices.ContainsKey(30));
+
+        // Act
+        simulator.WakeUp(30);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() =>
+            hub.Devices[30].TemperatureSensors.TryGetValue(0, out var sensor) && sensor.Temperature == 21.5m &&
+            hub.Devices[30].Battery?.BatteryLevel == 0.87m);
+    }
+
+    [Fact]
+    public async Task WhenASleepingNodeDoesNotWakeUp_ThenARequestFailsAfterTheWakeUpTimeout()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.SleepingSensor(30));
+        var hub = ZWaveTestHost.CreateHub(simulator);
+        await using var running = await ZWaveTestHost.StartAsync(hub);
+        await AsyncTestHelpers.WaitUntilAsync(() => hub.IsConnected && hub.Devices.ContainsKey(30));
+
+        // Act
+        var request = hub.Devices[30].SetConfigurationParameterAsync(1, 5, 1, CancellationToken.None);
+        await simulator.Time.WaitForTimerAsync(ZWaveDevice.WakeUpTimeout);
+        simulator.Time.Advance(ZWaveDevice.WakeUpTimeout);
+
+        // Act & Assert
+        await Assert.ThrowsAsync<TimeoutException>(() => request.WaitAsync(TestTimeouts.Default));
+    }
+
+    [Fact]
+    public async Task WhenARequestToADeadNodeFails_ThenTheErrorSaysTheNodeIsPresumedDead()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.Dead(25));
+        var hub = ZWaveTestHost.CreateHub(simulator);
+        await using var running = await ZWaveTestHost.StartAsync(hub);
+        await AsyncTestHelpers.WaitUntilAsync(() => hub.Devices.TryGetValue(25, out var device) && device.Status == ZWaveNodeStatus.Dead);
+
+        // Act & Assert
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => hub.Devices[25].SetConfigurationParameterAsync(1, 5, 1, CancellationToken.None).WaitAsync(TestTimeouts.Default));
+        Assert.Contains("presumed dead", exception.Message, StringComparison.Ordinal);
+        Assert.Equal(ZWaveInterviewOutcome.WaitingForNode, hub.Devices[25].InterviewOutcome);
+    }
+
+    [Fact]
+    public async Task WhenANameChanges_ThenItAppliesAtOnceAndAChangedOptionReconnects()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+        var hub = ZWaveTestHost.CreateHub(simulator);
+        await using var running = await ZWaveTestHost.StartAsync(hub);
+        await WaitForSwitchAsync(hub, 20, 0);
+
+        // Act
+        hub.DeviceConfigurations = new() { [20] = new ZWaveDeviceConfiguration { Name = "Plug" } };
+        await hub.ApplyConfigurationAsync(CancellationToken.None);
+        var titleAfterRename = hub.Devices[20].Title;
+        hub.ConfigureLifeline = false;
+        await hub.ApplyConfigurationAsync(CancellationToken.None);
+
+        // Assert
+        Assert.Equal("Plug", titleAfterRename);
+        await AsyncTestHelpers.WaitUntilAsync(() => CountConnects(simulator) == 2 && hub.IsConnected);
+        Assert.Equal(2, CountConnects(simulator));
+    }
+
+    [Fact]
+    public async Task WhenADeviceIsInterviewedAgain_ThenItCompletesAndKeepsItsComponents()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+        var hub = ZWaveTestHost.CreateHub(simulator);
+        await using var running = await ZWaveTestHost.StartAsync(hub);
+        var component = await WaitForSwitchAsync(hub, 20, 0);
+
+        // Act
+        var outcome = await hub.Devices[20].ReinterviewAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Equal(ZWaveInterviewOutcome.Complete, outcome);
+        await AsyncTestHelpers.WaitUntilAsync(() => hub.Devices[20].InterviewOutcome == ZWaveInterviewOutcome.Complete);
+        Assert.Same(component, hub.Devices[20].Switches[0]);
+        Assert.Equal("ZW090 (20)", hub.Devices[20].Title);
+    }
+
+    [Fact]
+    public async Task WhenADeviceIsRefreshed_ThenItsValuesAreReadAgain()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+        var hub = ZWaveTestHost.CreateHub(simulator);
+        await using var running = await ZWaveTestHost.StartAsync(hub);
+        var component = await WaitForSwitchAsync(hub, 20, 0);
+        simulator.Nodes[20].On<SwitchBinaryGet>(_ => new SwitchBinaryReport { CurrentValue = SwitchBinaryCurrentValue.On });
+
+        // Act
+        await hub.Devices[20].RefreshAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => component.IsOn == true);
+    }
+
+    [Fact]
+    public async Task WhenADeviceIsPinged_ThenANoOperationFrameIsSentAndItsAcknowledgementIsReturned()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+        var hub = ZWaveTestHost.CreateHub(simulator);
+        await using var running = await ZWaveTestHost.StartAsync(hub);
+        await WaitForSwitchAsync(hub, 20, 0);
+        var pingsBefore = CountPings(simulator, 20);
+
+        // Act
+        var isAcknowledged = await hub.Devices[20].PingAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.True(isAcknowledged);
+        Assert.Equal(pingsBefore + 1, CountPings(simulator, 20));
+    }
+
+    [Fact]
+    public async Task WhenTheStickIsDisconnected_ThenAnOperationFailsAsNotConnected()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+        var hub = ZWaveTestHost.CreateHub(simulator);
+        await using var running = await ZWaveTestHost.StartAsync(hub);
+        var component = await WaitForSwitchAsync(hub, 20, 0);
+
+        // Act
+        simulator.Stick.Disconnect();
+        await AsyncTestHelpers.WaitUntilAsync(() => !hub.IsConnected && hub.Status == ServiceStatus.Error);
+
+        // Assert
+        await Assert.ThrowsAsync<InvalidOperationException>(() => component.TurnOnAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default));
+        Assert.NotNull(hub.StatusMessage);
+        Assert.False(hub.Devices[20].IsConnected);
+    }
+
+    [Fact]
+    public async Task WhenASleepingDeviceIsNotCompleteAfterAReconnect_ThenItKeepsItsTitleComponentsAndValues()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.SleepingSensor(30));
+        var hub = ZWaveTestHost.CreateHub(simulator);
+        await using var running = await ZWaveTestHost.StartAsync(hub);
+        await AsyncTestHelpers.WaitUntilAsync(() => hub.IsConnected && hub.Devices.ContainsKey(30));
+        simulator.WakeUp(30);
+        await AsyncTestHelpers.WaitUntilAsync(() =>
+            hub.Devices[30].TemperatureSensors.TryGetValue(0, out var sensor) && sensor.Temperature == 21.5m &&
+            hub.Devices[30].Battery?.BatteryLevel == 0.87m);
+        var device = hub.Devices[30];
+        var sensor = device.TemperatureSensors[0];
+        var title = device.Title;
+
+        // Act
+        simulator.Stick.Disconnect();
+        await AsyncTestHelpers.WaitUntilAsync(() => !hub.IsConnected);
+        await simulator.Time.WaitForTimerAsync(ZWaveHub.InitialReconnectDelay);
+        simulator.Time.Advance(ZWaveHub.InitialReconnectDelay);
+        await AsyncTestHelpers.WaitUntilAsync(() => hub.IsConnected);
+
+        // Assert
+        Assert.NotEqual(ZWaveInterviewOutcome.Complete, device.InterviewOutcome);
+        Assert.Same(device, hub.Devices[30]);
+        Assert.Same(sensor, device.TemperatureSensors[0]);
+        Assert.Equal(title, device.Title);
+        Assert.Equal(21.5m, sensor.Temperature);
+        Assert.Equal(0.87m, device.Battery?.BatteryLevel);
+    }
+
+    [Fact]
+    public async Task WhenTheConfigurationChangesDuringTheBackoff_ThenTheHubConnectsAtOnce()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+        var hub = ZWaveTestHost.CreateHub(simulator);
+        await using var running = await ZWaveTestHost.StartAsync(hub);
+        await WaitForSwitchAsync(hub, 20, 0);
+        simulator.Stick.Disconnect();
+        await simulator.Time.WaitForTimerAsync(ZWaveHub.InitialReconnectDelay);
+
+        // Act
+        hub.ConfigureLifeline = false;
+        await hub.ApplyConfigurationAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => hub.IsConnected && hub.Devices[20].InterviewOutcome == ZWaveInterviewOutcome.Complete);
+        Assert.Equal(2, CountConnects(simulator));
+        Assert.Equal(TimeSpan.Zero, simulator.Time.Elapsed);
+    }
+
+    [Fact]
+    public async Task WhenTheHubStopsDuringTheBackoff_ThenItStopsAtOnce()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+        var hub = ZWaveTestHost.CreateHub(simulator);
+        var running = await ZWaveTestHost.StartAsync(hub);
+        await WaitForSwitchAsync(hub, 20, 0);
+        simulator.Stick.Disconnect();
+        await simulator.Time.WaitForTimerAsync(ZWaveHub.InitialReconnectDelay);
+
+        // Act
+        await running.DisposeAsync();
+
+        // Assert
+        Assert.Equal(ServiceStatus.Stopped, hub.Status);
+        Assert.Null(hub.StatusMessage);
+        Assert.False(hub.IsConnected);
+        Assert.False(simulator.Stick.HasOpenStream);
+        Assert.Equal(1, CountConnects(simulator));
+    }
+
+    [Fact]
+    public async Task WhenConnectsFailInARow_ThenTheBackoffDoublesAndASuccessfulConnectResetsIt()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+        var failingTransport = new FailingTransport();
+        IZWaveTransport transport = failingTransport;
+        var hub = ZWaveTestHost.CreateHub(simulator, configure: hub => hub.TransportFactory = _ => transport);
+        await using var running = await ZWaveTestHost.StartAsync(hub);
+
+        // Act
+        await simulator.Time.WaitForTimerAsync(ZWaveHub.GetReconnectDelay(1));
+        simulator.Time.Advance(ZWaveHub.GetReconnectDelay(1));
+        await simulator.Time.WaitForTimerAsync(ZWaveHub.GetReconnectDelay(2));
+        transport = simulator;
+        simulator.Time.Advance(ZWaveHub.GetReconnectDelay(2));
+        await WaitForSwitchAsync(hub, 20, 0);
+        simulator.Stick.Disconnect();
+
+        // Assert
+        await simulator.Time.WaitForTimerAsync(ZWaveHub.InitialReconnectDelay, occurrence: 2);
+        Assert.Equal(2, failingTransport.OpenCount);
+    }
+
+    [Fact]
+    public async Task WhenANodeLeftTheNetworkAtAReconnect_ThenItsDeviceIsRemovedAndTheOthersAreKept()
+    {
+        // Arrange
+        var first = new SimulatedController(SimulatedNodes.BinarySwitch(20), SimulatedNodes.BinarySwitch(21));
+        var second = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+        IZWaveTransport transport = first;
+        var hub = ZWaveTestHost.CreateHub(first, configure: hub => hub.TransportFactory = _ => transport);
+        await using var running = await ZWaveTestHost.StartAsync(hub);
+        var component = await WaitForSwitchAsync(hub, 20, 0);
+        await WaitForSwitchAsync(hub, 21, 0);
+        var device = hub.Devices[20];
+
+        // Act
+        transport = second;
+        first.Stick.Disconnect();
+        await first.Time.WaitForTimerAsync(ZWaveHub.InitialReconnectDelay);
+        first.Time.Advance(ZWaveHub.InitialReconnectDelay);
+        await AsyncTestHelpers.WaitUntilAsync(() => hub.IsConnected && !hub.Devices.ContainsKey(21));
+
+        // Assert
+        Assert.Same(device, hub.Devices[20]);
+        Assert.Same(component, device.Switches[0]);
+        Assert.Equal(new[] { 20 }, hub.NetworkNodeIds);
+    }
+
+    [Fact]
+    public async Task WhenTheHubIsDisposedWithoutAStop_ThenTheConnectionIsClosed()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+        var hub = ZWaveTestHost.CreateHub(simulator);
+        await hub.StartAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
+        await WaitForSwitchAsync(hub, 20, 0);
+
+        // Act
+        hub.Dispose();
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => hub.Status == ServiceStatus.Stopped && !simulator.Stick.HasOpenStream);
+        Assert.False(hub.IsConnected);
+    }
+
+    private static async Task<ZWaveSwitch> WaitForSwitchAsync(ZWaveHub hub, int nodeId, int endpoint)
+    {
+        ZWaveSwitch? component = null;
+        await AsyncTestHelpers.WaitUntilAsync(() =>
+            hub.Devices.TryGetValue(nodeId, out var device) &&
+            device.Switches.TryGetValue(endpoint, out component) &&
+            component.IsOn is not null);
+        return component!;
+    }
+
+    private static int CountPings(SimulatedController simulator, byte nodeId) =>
+        simulator.Stick.ReceivedDataFrames.Count(frame =>
+            frame.Function == FunctionId.SendData && frame.Payload[0] == nodeId && frame.Payload[1] == 1 && frame.Payload[2] == (byte)ZWaveCommandClassId.NoOperation);
+
+    // Each connect reads the controller's home ID and own node ID once.
+    private static int CountConnects(SimulatedController simulator) =>
+        simulator.Stick.ReceivedDataFrames.Count(frame => frame.Function == FunctionId.GetControllerId);
+
+    private sealed class FailingTransport : IZWaveTransport
+    {
+        private int _openCount;
+
+        public int OpenCount => Volatile.Read(ref _openCount);
+
+        public ValueTask<Stream> OpenAsync(CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref _openCount);
+            return ValueTask.FromException<Stream>(new IOException("The port does not exist."));
+        }
+    }
+}
