@@ -16,11 +16,12 @@ internal static class CommandEncoding
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The command needs a later version than the endpoint supports, a value does not fit, or the node's Multi Channel version is not known for an endpoint above 0.</exception>
     /// <exception cref="InvalidOperationException">The command's parameters are inconsistent, see <see cref="IZWaveCommand.EncodePayload"/>.</exception>
-    public static byte[] Encode(ZWaveEndpoint endpoint, IZWaveCommand command)
-    {
-        var version = endpoint.State.CommandClasses.TryGetValue(command.CommandClass, out var state) && state.Version > 0 ? state.Version : (byte)1;
-        return ZWaveEncapsulation.Encode(command, version, endpoint.Index, GetMultiChannelVersion(endpoint.Node));
-    }
+    public static byte[] Encode(ZWaveEndpoint endpoint, IZWaveCommand command) =>
+        ZWaveEncapsulation.Encode(command, GetVersion(endpoint, command.CommandClass), endpoint.Index, GetMultiChannelVersion(endpoint.Node));
+
+    /// <summary>The version a command of the command class is encoded in for the endpoint: the reported one, or 1 while it is not known.</summary>
+    public static byte GetVersion(ZWaveEndpoint endpoint, ZWaveCommandClassId commandClass) =>
+        endpoint.State.CommandClasses.TryGetValue(commandClass, out var state) && state.Version > 0 ? state.Version : (byte)1;
 
     /// <summary>
     /// Encodes a Supervision Report in the encapsulations its Supervision Get came through: Multi Instance or Multi Channel

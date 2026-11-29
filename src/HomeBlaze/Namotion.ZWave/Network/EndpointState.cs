@@ -1,4 +1,5 @@
 using System.Collections.Frozen;
+using System.Collections.Immutable;
 using Namotion.ZWave.CommandClasses;
 
 namespace Namotion.ZWave.Network;
@@ -13,6 +14,9 @@ internal sealed record EndpointState(
     FrozenDictionary<ZWaveCommandClassId, byte> Controlled)
 {
     public static EndpointState Empty { get; } = Create(FrozenDictionary<ZWaveCommandClassId, CommandClassState>.Empty);
+
+    /// <summary>The reports of the endpoint's static interview, see <see cref="ZWaveEndpoint.CapabilityReports"/>.</summary>
+    public ImmutableArray<IZWaveCommand> CapabilityReports { get; init; } = [];
 
     public static EndpointState Create(IEnumerable<KeyValuePair<ZWaveCommandClassId, CommandClassState>> commandClasses)
     {
@@ -40,7 +44,7 @@ internal sealed record EndpointState(
             commandClasses[id] = commandClasses.GetValueOrDefault(id) with { IsControlled = true };
         }
 
-        return Create(commandClasses);
+        return WithCommandClassStates(commandClasses);
     }
 
     /// <summary>Marks a command class as supported, in <paramref name="version"/> when its version is not known yet.</summary>
@@ -49,6 +53,9 @@ internal sealed record EndpointState(
         var commandClasses = CommandClasses.ToDictionary();
         var state = commandClasses.GetValueOrDefault(id);
         commandClasses[id] = state with { IsSupported = true, Version = state.Version > 0 ? state.Version : version };
-        return Create(commandClasses);
+        return WithCommandClassStates(commandClasses);
     }
+
+    private EndpointState WithCommandClassStates(IEnumerable<KeyValuePair<ZWaveCommandClassId, CommandClassState>> commandClasses) =>
+        Create(commandClasses) with { CapabilityReports = CapabilityReports };
 }

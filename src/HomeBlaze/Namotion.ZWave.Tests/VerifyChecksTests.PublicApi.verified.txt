@@ -1017,6 +1017,11 @@ namespace Namotion.ZWave.CommandClasses
         Close = 0,
         Open = 255,
     }
+    public sealed class BasicApi : Namotion.ZWave.CommandClasses.ZWaveCommandClassApi
+    {
+        public System.Threading.Tasks.Task<Namotion.ZWave.CommandClasses.BasicReport> GetAsync(System.Threading.CancellationToken cancellationToken = default) { }
+        public System.Threading.Tasks.Task SetAsync(byte value, System.Threading.CancellationToken cancellationToken = default) { }
+    }
     public sealed class BasicGet : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.BasicGet>, System.IEquatable<Namotion.ZWave.CommandClasses.BasicGet>
     {
         public BasicGet() { }
@@ -1895,6 +1900,12 @@ namespace Namotion.ZWave.CommandClasses
         Friday = 4,
         Saturday = 5,
         Sunday = 6,
+    }
+    public sealed class ConfigurationApi : Namotion.ZWave.CommandClasses.ZWaveCommandClassApi
+    {
+        public System.Threading.Tasks.Task<Namotion.ZWave.CommandClasses.ConfigurationReport> GetAsync(byte parameter, System.Threading.CancellationToken cancellationToken = default) { }
+        public System.Threading.Tasks.Task ResetToDefaultAsync(byte parameter, System.Threading.CancellationToken cancellationToken = default) { }
+        public System.Threading.Tasks.Task SetAsync(byte parameter, int value, byte size, System.Threading.CancellationToken cancellationToken = default) { }
     }
     public sealed class ConfigurationBulkGet : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.ConfigurationBulkGet>, System.IEquatable<Namotion.ZWave.CommandClasses.ConfigurationBulkGet>
     {
@@ -4712,6 +4723,10 @@ namespace Namotion.ZWave.CommandClasses
         public static byte MinimumVersion { get; }
         public void EncodePayload(System.Buffers.IBufferWriter<byte> buffer, byte version) { }
         public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.MailboxWakeupNotification? command) { }
+    }
+    public sealed class ManufacturerSpecificApi : Namotion.ZWave.CommandClasses.ZWaveCommandClassApi
+    {
+        public System.Threading.Tasks.Task<Namotion.ZWave.CommandClasses.ManufacturerSpecificReport> GetAsync(System.Threading.CancellationToken cancellationToken = default) { }
     }
     public enum ManufacturerSpecificDeviceIdDataFormat : byte
     {
@@ -8912,6 +8927,11 @@ namespace Namotion.ZWave.CommandClasses
         public void EncodePayload(System.Buffers.IBufferWriter<byte> buffer, byte version) { }
         public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.SwitchAllSet? command) { }
     }
+    public sealed class SwitchBinaryApi : Namotion.ZWave.CommandClasses.ZWaveCommandClassApi
+    {
+        public System.Threading.Tasks.Task<Namotion.ZWave.CommandClasses.SwitchBinaryReport> GetAsync(System.Threading.CancellationToken cancellationToken = default) { }
+        public System.Threading.Tasks.Task SetAsync(bool isOn, System.Threading.CancellationToken cancellationToken = default) { }
+    }
     public enum SwitchBinaryCurrentValue : byte
     {
         Off = 0,
@@ -9050,6 +9070,15 @@ namespace Namotion.ZWave.CommandClasses
         public static byte MinimumVersion { get; }
         public void EncodePayload(System.Buffers.IBufferWriter<byte> buffer, byte version) { }
         public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.SwitchColorSupportedReport? command) { }
+    }
+    public sealed class SwitchMultilevelApi : Namotion.ZWave.CommandClasses.ZWaveCommandClassApi
+    {
+        public Namotion.ZWave.CommandClasses.SwitchMultilevelSupportedReport? Supported { get; }
+        public System.Threading.Tasks.Task<Namotion.ZWave.CommandClasses.SwitchMultilevelReport> GetAsync(System.Threading.CancellationToken cancellationToken = default) { }
+        public System.Threading.Tasks.Task<Namotion.ZWave.CommandClasses.SwitchMultilevelSupportedReport> GetSupportedAsync(System.Threading.CancellationToken cancellationToken = default) { }
+        public System.Threading.Tasks.Task SetAsync(byte level, byte? duration = default, System.Threading.CancellationToken cancellationToken = default) { }
+        public System.Threading.Tasks.Task StartLevelChangeAsync(bool up, byte? startLevel = default, System.Threading.CancellationToken cancellationToken = default) { }
+        public System.Threading.Tasks.Task StopLevelChangeAsync(System.Threading.CancellationToken cancellationToken = default) { }
     }
     public sealed class SwitchMultilevelGet : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.SwitchMultilevelGet>, System.IEquatable<Namotion.ZWave.CommandClasses.SwitchMultilevelGet>
     {
@@ -11125,6 +11154,11 @@ namespace Namotion.ZWave.CommandClasses
         ExpiringUser = 7,
         RemoteOnlyUser = 9,
     }
+    public sealed class VersionApi : Namotion.ZWave.CommandClasses.ZWaveCommandClassApi
+    {
+        public System.Threading.Tasks.Task<Namotion.ZWave.CommandClasses.VersionReport> GetAsync(System.Threading.CancellationToken cancellationToken = default) { }
+        public System.Threading.Tasks.Task<byte> GetCommandClassVersionAsync(Namotion.ZWave.CommandClasses.ZWaveCommandClassId commandClass, System.Threading.CancellationToken cancellationToken = default) { }
+    }
     public sealed class VersionCapabilitiesGet : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.VersionCapabilitiesGet>, System.IEquatable<Namotion.ZWave.CommandClasses.VersionCapabilitiesGet>
     {
         public VersionCapabilitiesGet() { }
@@ -11336,6 +11370,15 @@ namespace Namotion.ZWave.CommandClasses
         public override int GetHashCode() { }
         public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.WakeOnCriticalMessageNotify? command) { }
     }
+    public sealed class WakeUpApi : Namotion.ZWave.CommandClasses.ZWaveCommandClassApi
+    {
+        public Namotion.ZWave.CommandClasses.WakeUpIntervalReport? Interval { get; }
+        public Namotion.ZWave.CommandClasses.WakeUpIntervalCapabilitiesReport? IntervalCapabilities { get; }
+        public System.Threading.Tasks.Task<Namotion.ZWave.CommandClasses.WakeUpIntervalReport> GetIntervalAsync(System.Threading.CancellationToken cancellationToken = default) { }
+        public System.Threading.Tasks.Task<Namotion.ZWave.CommandClasses.WakeUpIntervalCapabilitiesReport> GetIntervalCapabilitiesAsync(System.Threading.CancellationToken cancellationToken = default) { }
+        public System.Threading.Tasks.Task SendNoMoreInformationAsync(System.Threading.CancellationToken cancellationToken = default) { }
+        public System.Threading.Tasks.Task SetIntervalAsync(uint seconds, byte nodeId, System.Threading.CancellationToken cancellationToken = default) { }
+    }
     public sealed class WakeUpIntervalCapabilitiesGet : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.WakeUpIntervalCapabilitiesGet>, System.IEquatable<Namotion.ZWave.CommandClasses.WakeUpIntervalCapabilitiesGet>
     {
         public WakeUpIntervalCapabilitiesGet() { }
@@ -11523,6 +11566,13 @@ namespace Namotion.ZWave.CommandClasses
     public static class ZWaveBitMask
     {
         public static System.Collections.Immutable.ImmutableArray<int> GetSetBits(System.ReadOnlySpan<byte> mask, int startValue) { }
+    }
+    public abstract class ZWaveCommandClassApi
+    {
+        public Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClass { get; }
+        public Namotion.ZWave.ZWaveEndpoint Endpoint { get; }
+        public bool IsSupported { get; }
+        public byte Version { get; }
     }
     public enum ZWaveCommandClassId : byte
     {
@@ -12536,12 +12586,22 @@ namespace Namotion.ZWave
     }
     public sealed class ZWaveEndpoint
     {
+        public Namotion.ZWave.CommandClasses.BasicApi Basic { get; }
+        public System.Collections.Immutable.ImmutableArray<Namotion.ZWave.CommandClasses.IZWaveCommand> CapabilityReports { get; }
+        public Namotion.ZWave.CommandClasses.ConfigurationApi Configuration { get; }
         public System.Collections.Generic.IReadOnlyDictionary<Namotion.ZWave.CommandClasses.ZWaveCommandClassId, byte> ControlledCommandClasses { get; }
         public byte Index { get; }
+        public Namotion.ZWave.CommandClasses.ManufacturerSpecificApi ManufacturerSpecific { get; }
         public Namotion.ZWave.ZWaveNode Node { get; }
         public System.Collections.Generic.IReadOnlyDictionary<Namotion.ZWave.CommandClasses.ZWaveCommandClassId, byte> SupportedCommandClasses { get; }
+        public Namotion.ZWave.CommandClasses.SwitchBinaryApi SwitchBinary { get; }
+        public Namotion.ZWave.CommandClasses.SwitchMultilevelApi SwitchMultilevel { get; }
+        public Namotion.ZWave.CommandClasses.VersionApi Version { get; }
+        public Namotion.ZWave.CommandClasses.WakeUpApi WakeUp { get; }
         public System.Threading.Tasks.Task<TReport> GetAsync<TReport>(Namotion.ZWave.CommandClasses.IZWaveCommand request, System.Func<TReport, bool>? predicate = null, System.Threading.CancellationToken cancellationToken = default)
             where TReport :  class, Namotion.ZWave.CommandClasses.IZWaveCommand<TReport> { }
+        public TReport? GetCapabilityReport<TReport>(System.Func<TReport, bool>? predicate = null)
+            where TReport :  class, Namotion.ZWave.CommandClasses.IZWaveCommand { }
         public System.Threading.Tasks.Task SendAsync(Namotion.ZWave.CommandClasses.IZWaveCommand command, System.Threading.CancellationToken cancellationToken = default) { }
         public bool Supports(Namotion.ZWave.CommandClasses.ZWaveCommandClassId commandClass) { }
     }

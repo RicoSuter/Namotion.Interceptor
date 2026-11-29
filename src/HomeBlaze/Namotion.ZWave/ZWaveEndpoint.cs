@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Namotion.ZWave.CommandClasses;
 using Namotion.ZWave.Network;
 
@@ -32,6 +33,50 @@ public sealed class ZWaveEndpoint
 
     /// <summary>Whether the endpoint supports the command class.</summary>
     public bool Supports(ZWaveCommandClassId commandClass) => _state.Supported.ContainsKey(commandClass);
+
+    /// <summary>
+    /// The reports of the endpoint's static interview: on the root the Manufacturer Specific and Version Report, and per
+    /// command class its supported report (sensor types and scales, meter scales, notification types and events, binary
+    /// sensor and sensor alarm types, multilevel switch type, supported scenes) and the Wake Up interval and capabilities.
+    /// Empty until the interview read them.
+    /// </summary>
+    public ImmutableArray<IZWaveCommand> CapabilityReports => _state.CapabilityReports;
+
+    /// <summary>Gets the first capability report of a type that <paramref name="predicate"/> accepts, or null.</summary>
+    public TReport? GetCapabilityReport<TReport>(Func<TReport, bool>? predicate = null)
+        where TReport : class, IZWaveCommand
+    {
+        foreach (var report in _state.CapabilityReports)
+        {
+            if (report is TReport typed && (predicate is null || predicate(typed)))
+            {
+                return typed;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Basic of the endpoint.</summary>
+    public BasicApi Basic => field ??= new BasicApi(this);
+
+    /// <summary>Binary Switch of the endpoint.</summary>
+    public SwitchBinaryApi SwitchBinary => field ??= new SwitchBinaryApi(this);
+
+    /// <summary>Multilevel Switch of the endpoint.</summary>
+    public SwitchMultilevelApi SwitchMultilevel => field ??= new SwitchMultilevelApi(this);
+
+    /// <summary>Manufacturer Specific of the endpoint.</summary>
+    public ManufacturerSpecificApi ManufacturerSpecific => field ??= new ManufacturerSpecificApi(this);
+
+    /// <summary>Version of the endpoint.</summary>
+    public VersionApi Version => field ??= new VersionApi(this);
+
+    /// <summary>Configuration of the endpoint.</summary>
+    public ConfigurationApi Configuration => field ??= new ConfigurationApi(this);
+
+    /// <summary>Wake Up of the endpoint.</summary>
+    public WakeUpApi WakeUp => field ??= new WakeUpApi(this);
 
     /// <summary>
     /// Sends a command to the endpoint in the version the endpoint reported for its command class (version 1 until the
