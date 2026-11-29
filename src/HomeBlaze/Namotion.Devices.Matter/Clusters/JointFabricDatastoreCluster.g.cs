@@ -141,81 +141,81 @@ public partial class JointFabricDatastoreCluster : MatterCluster
 
     /// <summary>Invokes the AddKeySet command (0x0000).</summary>
     public Task AddKeySetAsync(Definition.AddKeySetRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.AddKeySet, Definition.CommandNames.AddKeySet, request, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.AddKeySet, Definition.CommandNames.AddKeySet, request, cancellationToken);
 
     /// <summary>Invokes the UpdateKeySet command (0x0001).</summary>
     public Task UpdateKeySetAsync(Definition.UpdateKeySetRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.UpdateKeySet, Definition.CommandNames.UpdateKeySet, request, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.UpdateKeySet, Definition.CommandNames.UpdateKeySet, request, cancellationToken);
 
     /// <summary>Invokes the RemoveKeySet command (0x0002).</summary>
     public Task RemoveKeySetAsync(int groupKeySetId, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.RemoveKeySet, Definition.CommandNames.RemoveKeySet, new Definition.RemoveKeySetRequest { GroupKeySetId = ToUInt16(groupKeySetId, nameof(groupKeySetId)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.RemoveKeySet, Definition.CommandNames.RemoveKeySet, new Definition.RemoveKeySetRequest { GroupKeySetId = ToUInt16(groupKeySetId, nameof(groupKeySetId)) }, cancellationToken);
 
     /// <summary>Invokes the AddGroup command (0x0003).</summary>
     public Task AddGroupAsync(int groupId, string friendlyName, int? groupKeySetId, int? groupCat, int? groupCatVersion, Definition.DatastoreAccessControlEntryPrivilegeEnum groupPermission, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.AddGroup, Definition.CommandNames.AddGroup, new Definition.AddGroupRequest { GroupId = ToUInt16(groupId, nameof(groupId)), FriendlyName = friendlyName, GroupKeySetId = ToUInt16(groupKeySetId, nameof(groupKeySetId)), GroupCat = ToUInt16(groupCat, nameof(groupCat)), GroupCatVersion = ToUInt16(groupCatVersion, nameof(groupCatVersion)), GroupPermission = groupPermission }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.AddGroup, Definition.CommandNames.AddGroup, new Definition.AddGroupRequest { GroupId = ToUInt16(groupId, nameof(groupId)), FriendlyName = friendlyName, GroupKeySetId = ToUInt16(groupKeySetId, nameof(groupKeySetId)), GroupCat = ToUInt16(groupCat, nameof(groupCat)), GroupCatVersion = ToUInt16(groupCatVersion, nameof(groupCatVersion)), GroupPermission = groupPermission }, cancellationToken);
 
     /// <summary>Invokes the UpdateGroup command (0x0004).</summary>
     public Task UpdateGroupAsync(int groupId, string? friendlyName, int? groupKeySetId, int? groupCat, int? groupCatVersion, Definition.DatastoreAccessControlEntryPrivilegeEnum? groupPermission, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.UpdateGroup, Definition.CommandNames.UpdateGroup, new Definition.UpdateGroupRequest { GroupId = ToUInt16(groupId, nameof(groupId)), FriendlyName = friendlyName, GroupKeySetId = ToUInt16(groupKeySetId, nameof(groupKeySetId)), GroupCat = ToUInt16(groupCat, nameof(groupCat)), GroupCatVersion = ToUInt16(groupCatVersion, nameof(groupCatVersion)), GroupPermission = groupPermission }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.UpdateGroup, Definition.CommandNames.UpdateGroup, new Definition.UpdateGroupRequest { GroupId = ToUInt16(groupId, nameof(groupId)), FriendlyName = friendlyName, GroupKeySetId = ToUInt16(groupKeySetId, nameof(groupKeySetId)), GroupCat = ToUInt16(groupCat, nameof(groupCat)), GroupCatVersion = ToUInt16(groupCatVersion, nameof(groupCatVersion)), GroupPermission = groupPermission }, cancellationToken);
 
     /// <summary>Invokes the RemoveGroup command (0x0005).</summary>
     public Task RemoveGroupAsync(int groupId, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.RemoveGroup, Definition.CommandNames.RemoveGroup, new Definition.RemoveGroupRequest { GroupId = ToUInt16(groupId, nameof(groupId)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.RemoveGroup, Definition.CommandNames.RemoveGroup, new Definition.RemoveGroupRequest { GroupId = ToUInt16(groupId, nameof(groupId)) }, cancellationToken);
 
     /// <summary>Invokes the AddAdmin command (0x0006).</summary>
     public Task AddAdminAsync(Definition.AddAdminRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.AddAdmin, Definition.CommandNames.AddAdmin, request, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.AddAdmin, Definition.CommandNames.AddAdmin, request, cancellationToken);
 
     /// <summary>Invokes the UpdateAdmin command (0x0007).</summary>
     public Task UpdateAdminAsync(Definition.UpdateAdminRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.UpdateAdmin, Definition.CommandNames.UpdateAdmin, request, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.UpdateAdmin, Definition.CommandNames.UpdateAdmin, request, cancellationToken);
 
     /// <summary>Invokes the RemoveAdmin command (0x0008).</summary>
     public Task RemoveAdminAsync(Definition.RemoveAdminRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.RemoveAdmin, Definition.CommandNames.RemoveAdmin, request, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.RemoveAdmin, Definition.CommandNames.RemoveAdmin, request, cancellationToken);
 
     /// <summary>Invokes the AddPendingNode command (0x0009).</summary>
     public Task AddPendingNodeAsync(Definition.AddPendingNodeRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.AddPendingNode, Definition.CommandNames.AddPendingNode, request, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.AddPendingNode, Definition.CommandNames.AddPendingNode, request, cancellationToken);
 
     /// <summary>Invokes the RefreshNode command (0x000A).</summary>
     public Task RefreshNodeAsync(Definition.RefreshNodeRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.RefreshNode, Definition.CommandNames.RefreshNode, request, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.RefreshNode, Definition.CommandNames.RefreshNode, request, cancellationToken);
 
     /// <summary>Invokes the UpdateNode command (0x000B).</summary>
     public Task UpdateNodeAsync(Definition.UpdateNodeRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.UpdateNode, Definition.CommandNames.UpdateNode, request, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.UpdateNode, Definition.CommandNames.UpdateNode, request, cancellationToken);
 
     /// <summary>Invokes the RemoveNode command (0x000C).</summary>
     public Task RemoveNodeAsync(Definition.RemoveNodeRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.RemoveNode, Definition.CommandNames.RemoveNode, request, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.RemoveNode, Definition.CommandNames.RemoveNode, request, cancellationToken);
 
     /// <summary>Invokes the UpdateEndpointForNode command (0x000D).</summary>
     public Task UpdateEndpointForNodeAsync(Definition.UpdateEndpointForNodeRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.UpdateEndpointForNode, Definition.CommandNames.UpdateEndpointForNode, request, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.UpdateEndpointForNode, Definition.CommandNames.UpdateEndpointForNode, request, cancellationToken);
 
     /// <summary>Invokes the AddGroupIdToEndpointForNode command (0x000E).</summary>
     public Task AddGroupIdToEndpointForNodeAsync(Definition.AddGroupIdToEndpointForNodeRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.AddGroupIdToEndpointForNode, Definition.CommandNames.AddGroupIdToEndpointForNode, request, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.AddGroupIdToEndpointForNode, Definition.CommandNames.AddGroupIdToEndpointForNode, request, cancellationToken);
 
     /// <summary>Invokes the RemoveGroupIdFromEndpointForNode command (0x000F).</summary>
     public Task RemoveGroupIdFromEndpointForNodeAsync(Definition.RemoveGroupIdFromEndpointForNodeRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.RemoveGroupIdFromEndpointForNode, Definition.CommandNames.RemoveGroupIdFromEndpointForNode, request, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.RemoveGroupIdFromEndpointForNode, Definition.CommandNames.RemoveGroupIdFromEndpointForNode, request, cancellationToken);
 
     /// <summary>Invokes the AddBindingToEndpointForNode command (0x0010).</summary>
     public Task AddBindingToEndpointForNodeAsync(Definition.AddBindingToEndpointForNodeRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.AddBindingToEndpointForNode, Definition.CommandNames.AddBindingToEndpointForNode, request, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.AddBindingToEndpointForNode, Definition.CommandNames.AddBindingToEndpointForNode, request, cancellationToken);
 
     /// <summary>Invokes the RemoveBindingFromEndpointForNode command (0x0011).</summary>
     public Task RemoveBindingFromEndpointForNodeAsync(Definition.RemoveBindingFromEndpointForNodeRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.RemoveBindingFromEndpointForNode, Definition.CommandNames.RemoveBindingFromEndpointForNode, request, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.RemoveBindingFromEndpointForNode, Definition.CommandNames.RemoveBindingFromEndpointForNode, request, cancellationToken);
 
     /// <summary>Invokes the AddAclToNode command (0x0012).</summary>
     public Task AddAclToNodeAsync(Definition.AddAclToNodeRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.AddAclToNode, Definition.CommandNames.AddAclToNode, request, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.AddAclToNode, Definition.CommandNames.AddAclToNode, request, cancellationToken);
 
     /// <summary>Invokes the RemoveAclFromNode command (0x0013).</summary>
     public Task RemoveAclFromNodeAsync(Definition.RemoveAclFromNodeRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.RemoveAclFromNode, Definition.CommandNames.RemoveAclFromNode, request, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.RemoveAclFromNode, Definition.CommandNames.RemoveAclFromNode, request, cancellationToken);
 }

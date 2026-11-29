@@ -64,15 +64,15 @@ public partial class ThreadNetworkDirectoryCluster : MatterCluster
 
     /// <summary>Invokes the AddNetwork command (0x0000).</summary>
     public Task AddNetworkAsync(Definition.AddNetworkRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.AddNetwork, Definition.CommandNames.AddNetwork, request, isTimed: true, cancellationToken);
+        => InvokeAsync(Definition.Commands.AddNetwork, Definition.CommandNames.AddNetwork, request, cancellationToken, isTimed: true);
 
     /// <summary>Invokes the RemoveNetwork command (0x0001).</summary>
     public Task RemoveNetworkAsync(Definition.RemoveNetworkRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.RemoveNetwork, Definition.CommandNames.RemoveNetwork, request, isTimed: true, cancellationToken);
+        => InvokeAsync(Definition.Commands.RemoveNetwork, Definition.CommandNames.RemoveNetwork, request, cancellationToken, isTimed: true);
 
     /// <summary>Invokes the GetOperationalDataset command (0x0002).</summary>
     public async Task<Definition.OperationalDatasetResponse> GetOperationalDatasetAsync(Definition.GetOperationalDatasetRequest request, CancellationToken cancellationToken = default)
-        => Definition.OperationalDatasetResponse.Read(await InvokeAsync(Definition.Commands.GetOperationalDataset, Definition.CommandNames.GetOperationalDataset, request, isTimed: false, cancellationToken));
+        => Definition.OperationalDatasetResponse.Read(await InvokeAsync(Definition.Commands.GetOperationalDataset, Definition.CommandNames.GetOperationalDataset, request, cancellationToken));
 
     /// <summary>Writes the PreferredExtendedPanId attribute (0x0000); the new value arrives as an attribute update.</summary>
     public Task SetPreferredExtendedPanIdAsync(byte[]? value, CancellationToken cancellationToken = default)

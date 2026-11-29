@@ -58,12 +58,12 @@ public partial class IdentifyCluster : MatterCluster
     /// <summary>Invokes the Identify command (0x0000).</summary>
     [Operation(Title = "Identify")]
     public Task IdentifyAsync(int identifyTime, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.Identify, Definition.CommandNames.Identify, new Definition.IdentifyRequest { IdentifyTime = ToUInt16(identifyTime, nameof(identifyTime)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.Identify, Definition.CommandNames.Identify, new Definition.IdentifyRequest { IdentifyTime = ToUInt16(identifyTime, nameof(identifyTime)) }, cancellationToken);
 
     /// <summary>Invokes the TriggerEffect command (0x0040).</summary>
     [Operation(Title = "Trigger effect")]
     public Task TriggerEffectAsync(Definition.EffectIdentifierEnum effectIdentifier, Definition.EffectVariantEnum effectVariant, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.TriggerEffect, Definition.CommandNames.TriggerEffect, new Definition.TriggerEffectRequest { EffectIdentifier = effectIdentifier, EffectVariant = effectVariant }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.TriggerEffect, Definition.CommandNames.TriggerEffect, new Definition.TriggerEffectRequest { EffectIdentifier = effectIdentifier, EffectVariant = effectVariant }, cancellationToken);
 
     /// <summary>Writes the IdentifyTime attribute (0x0000); the new value arrives as an attribute update.</summary>
     public Task SetIdentifyTimeAsync(ushort value, CancellationToken cancellationToken = default)

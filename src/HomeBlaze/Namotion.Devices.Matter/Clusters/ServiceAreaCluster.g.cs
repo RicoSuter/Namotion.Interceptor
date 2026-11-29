@@ -85,9 +85,9 @@ public partial class ServiceAreaCluster : MatterCluster
 
     /// <summary>Invokes the SelectAreas command (0x0000).</summary>
     public async Task<Definition.SelectAreasResponse> SelectAreasAsync(Definition.SelectAreasRequest request, CancellationToken cancellationToken = default)
-        => Definition.SelectAreasResponse.Read(await InvokeAsync(Definition.Commands.SelectAreas, Definition.CommandNames.SelectAreas, request, isTimed: false, cancellationToken));
+        => Definition.SelectAreasResponse.Read(await InvokeAsync(Definition.Commands.SelectAreas, Definition.CommandNames.SelectAreas, request, cancellationToken));
 
     /// <summary>Invokes the SkipArea command (0x0002).</summary>
     public async Task<Definition.SkipAreaResponse> SkipAreaAsync(long skippedArea, CancellationToken cancellationToken = default)
-        => Definition.SkipAreaResponse.Read(await InvokeAsync(Definition.Commands.SkipArea, Definition.CommandNames.SkipArea, new Definition.SkipAreaRequest { SkippedArea = ToUInt32(skippedArea, nameof(skippedArea)) }, isTimed: false, cancellationToken));
+        => Definition.SkipAreaResponse.Read(await InvokeAsync(Definition.Commands.SkipArea, Definition.CommandNames.SkipArea, new Definition.SkipAreaRequest { SkippedArea = ToUInt32(skippedArea, nameof(skippedArea)) }, cancellationToken));
 }

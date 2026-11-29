@@ -173,23 +173,23 @@ public partial class TimeSynchronizationCluster : MatterCluster, IObservable<Tim
 
     /// <summary>Invokes the SetUtcTime command (0x0000).</summary>
     public Task SetUtcTimeAsync(Definition.SetUtcTimeRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.SetUtcTime, Definition.CommandNames.SetUtcTime, request, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.SetUtcTime, Definition.CommandNames.SetUtcTime, request, cancellationToken);
 
     /// <summary>Invokes the SetTrustedTimeSource command (0x0001).</summary>
     public Task SetTrustedTimeSourceAsync(Definition.SetTrustedTimeSourceRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.SetTrustedTimeSource, Definition.CommandNames.SetTrustedTimeSource, request, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.SetTrustedTimeSource, Definition.CommandNames.SetTrustedTimeSource, request, cancellationToken);
 
     /// <summary>Invokes the SetTimeZone command (0x0002).</summary>
     public async Task<Definition.SetTimeZoneResponse> SetTimeZoneAsync(Definition.SetTimeZoneRequest request, CancellationToken cancellationToken = default)
-        => Definition.SetTimeZoneResponse.Read(await InvokeAsync(Definition.Commands.SetTimeZone, Definition.CommandNames.SetTimeZone, request, isTimed: false, cancellationToken));
+        => Definition.SetTimeZoneResponse.Read(await InvokeAsync(Definition.Commands.SetTimeZone, Definition.CommandNames.SetTimeZone, request, cancellationToken));
 
     /// <summary>Invokes the SetDstOffset command (0x0004).</summary>
     public Task SetDstOffsetAsync(Definition.SetDstOffsetRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.SetDstOffset, Definition.CommandNames.SetDstOffset, request, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.SetDstOffset, Definition.CommandNames.SetDstOffset, request, cancellationToken);
 
     /// <summary>Invokes the SetDefaultNtp command (0x0005).</summary>
     public Task SetDefaultNtpAsync(string? defaultNtp, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.SetDefaultNtp, Definition.CommandNames.SetDefaultNtp, new Definition.SetDefaultNtpRequest { DefaultNtp = defaultNtp }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.SetDefaultNtp, Definition.CommandNames.SetDefaultNtp, new Definition.SetDefaultNtpRequest { DefaultNtp = defaultNtp }, cancellationToken);
 }
 
 /// <summary>The DstTableEmpty event (0x0000) of the TimeSynchronization cluster.</summary>

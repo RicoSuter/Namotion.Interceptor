@@ -50,25 +50,25 @@ public partial class GroupsCluster : MatterCluster
 
     /// <summary>Invokes the AddGroup command (0x0000).</summary>
     public async Task<Definition.AddGroupResponse> AddGroupAsync(int groupId, string groupName, CancellationToken cancellationToken = default)
-        => Definition.AddGroupResponse.Read(await InvokeAsync(Definition.Commands.AddGroup, Definition.CommandNames.AddGroup, new Definition.AddGroupRequest { GroupId = ToUInt16(groupId, nameof(groupId)), GroupName = groupName }, isTimed: false, cancellationToken));
+        => Definition.AddGroupResponse.Read(await InvokeAsync(Definition.Commands.AddGroup, Definition.CommandNames.AddGroup, new Definition.AddGroupRequest { GroupId = ToUInt16(groupId, nameof(groupId)), GroupName = groupName }, cancellationToken));
 
     /// <summary>Invokes the ViewGroup command (0x0001).</summary>
     public async Task<Definition.ViewGroupResponse> ViewGroupAsync(int groupId, CancellationToken cancellationToken = default)
-        => Definition.ViewGroupResponse.Read(await InvokeAsync(Definition.Commands.ViewGroup, Definition.CommandNames.ViewGroup, new Definition.ViewGroupRequest { GroupId = ToUInt16(groupId, nameof(groupId)) }, isTimed: false, cancellationToken));
+        => Definition.ViewGroupResponse.Read(await InvokeAsync(Definition.Commands.ViewGroup, Definition.CommandNames.ViewGroup, new Definition.ViewGroupRequest { GroupId = ToUInt16(groupId, nameof(groupId)) }, cancellationToken));
 
     /// <summary>Invokes the GetGroupMembership command (0x0002).</summary>
     public async Task<Definition.GetGroupMembershipResponse> GetGroupMembershipAsync(Definition.GetGroupMembershipRequest request, CancellationToken cancellationToken = default)
-        => Definition.GetGroupMembershipResponse.Read(await InvokeAsync(Definition.Commands.GetGroupMembership, Definition.CommandNames.GetGroupMembership, request, isTimed: false, cancellationToken));
+        => Definition.GetGroupMembershipResponse.Read(await InvokeAsync(Definition.Commands.GetGroupMembership, Definition.CommandNames.GetGroupMembership, request, cancellationToken));
 
     /// <summary>Invokes the RemoveGroup command (0x0003).</summary>
     public async Task<Definition.RemoveGroupResponse> RemoveGroupAsync(int groupId, CancellationToken cancellationToken = default)
-        => Definition.RemoveGroupResponse.Read(await InvokeAsync(Definition.Commands.RemoveGroup, Definition.CommandNames.RemoveGroup, new Definition.RemoveGroupRequest { GroupId = ToUInt16(groupId, nameof(groupId)) }, isTimed: false, cancellationToken));
+        => Definition.RemoveGroupResponse.Read(await InvokeAsync(Definition.Commands.RemoveGroup, Definition.CommandNames.RemoveGroup, new Definition.RemoveGroupRequest { GroupId = ToUInt16(groupId, nameof(groupId)) }, cancellationToken));
 
     /// <summary>Invokes the RemoveAllGroups command (0x0004).</summary>
     public Task RemoveAllGroupsAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.RemoveAllGroups, Definition.CommandNames.RemoveAllGroups, null, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.RemoveAllGroups, Definition.CommandNames.RemoveAllGroups, null, cancellationToken);
 
     /// <summary>Invokes the AddGroupIfIdentifying command (0x0005).</summary>
     public Task AddGroupIfIdentifyingAsync(int groupId, string groupName, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.AddGroupIfIdentifying, Definition.CommandNames.AddGroupIfIdentifying, new Definition.AddGroupIfIdentifyingRequest { GroupId = ToUInt16(groupId, nameof(groupId)), GroupName = groupName }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.AddGroupIfIdentifying, Definition.CommandNames.AddGroupIfIdentifying, new Definition.AddGroupIfIdentifyingRequest { GroupId = ToUInt16(groupId, nameof(groupId)), GroupName = groupName }, cancellationToken);
 }

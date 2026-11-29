@@ -134,7 +134,7 @@ public partial class AccessControlCluster : MatterCluster, IObservable<AccessCon
 
     /// <summary>Invokes the ReviewFabricRestrictions command (0x0000).</summary>
     public async Task<Definition.ReviewFabricRestrictionsResponse> ReviewFabricRestrictionsAsync(Definition.ReviewFabricRestrictionsRequest request, CancellationToken cancellationToken = default)
-        => Definition.ReviewFabricRestrictionsResponse.Read(await InvokeAsync(Definition.Commands.ReviewFabricRestrictions, Definition.CommandNames.ReviewFabricRestrictions, request, isTimed: false, cancellationToken));
+        => Definition.ReviewFabricRestrictionsResponse.Read(await InvokeAsync(Definition.Commands.ReviewFabricRestrictions, Definition.CommandNames.ReviewFabricRestrictions, request, cancellationToken));
 
     /// <summary>Writes the Acl attribute (0x0000); the new value arrives as an attribute update.</summary>
     public Task SetAclAsync(IReadOnlyList<Definition.AccessControlEntryStruct> value, CancellationToken cancellationToken = default)

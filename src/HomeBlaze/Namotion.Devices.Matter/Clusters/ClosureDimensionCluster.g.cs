@@ -128,10 +128,10 @@ public partial class ClosureDimensionCluster : MatterCluster
     /// <summary>Invokes the SetTarget command (0x0000).</summary>
     [Operation(Title = "Set target", RequiresConfirmation = true)]
     public Task SetTargetAsync(int? position, bool? latch, global::Namotion.Matter.Clusters.Globals.ThreeLevelAutoEnum? speed, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.SetTarget, Definition.CommandNames.SetTarget, new Definition.SetTargetRequest { Position = ToUInt16(position, nameof(position)), Latch = latch, Speed = speed }, isTimed: true, cancellationToken);
+        => InvokeAsync(Definition.Commands.SetTarget, Definition.CommandNames.SetTarget, new Definition.SetTargetRequest { Position = ToUInt16(position, nameof(position)), Latch = latch, Speed = speed }, cancellationToken, isTimed: true);
 
     /// <summary>Invokes the Step command (0x0001).</summary>
     [Operation(Title = "Step", RequiresConfirmation = true)]
     public Task StepAsync(Definition.StepDirectionEnum direction, int numberOfSteps, global::Namotion.Matter.Clusters.Globals.ThreeLevelAutoEnum? speed, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.Step, Definition.CommandNames.Step, new Definition.StepRequest { Direction = direction, NumberOfSteps = ToUInt16(numberOfSteps, nameof(numberOfSteps)), Speed = speed }, isTimed: true, cancellationToken);
+        => InvokeAsync(Definition.Commands.Step, Definition.CommandNames.Step, new Definition.StepRequest { Direction = direction, NumberOfSteps = ToUInt16(numberOfSteps, nameof(numberOfSteps)), Speed = speed }, cancellationToken, isTimed: true);
 }

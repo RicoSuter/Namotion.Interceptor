@@ -250,7 +250,7 @@ public static class SubjectCodeWriter
         }
 
         var invoke = $"InvokeAsync({DefinitionAlias}.Commands.{command.Name}, {DefinitionAlias}.CommandNames.{command.Name}, {payload}, " +
-                     $"isTimed: {(command.IsTimed ? "true" : "false")}, cancellationToken)";
+                     $"cancellationToken{(command.IsTimed ? ", isTimed: true" : "")})";
         if (responseType is null)
         {
             writer.Line($"public Task {command.Name}Async({parameters}CancellationToken cancellationToken = default)");

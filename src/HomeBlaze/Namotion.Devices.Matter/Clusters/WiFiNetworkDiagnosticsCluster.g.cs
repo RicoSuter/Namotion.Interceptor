@@ -162,7 +162,7 @@ public partial class WiFiNetworkDiagnosticsCluster : MatterCluster, IObservable<
 
     /// <summary>Invokes the ResetCounts command (0x0000).</summary>
     public Task ResetCountsAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.ResetCounts, Definition.CommandNames.ResetCounts, null, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.ResetCounts, Definition.CommandNames.ResetCounts, null, cancellationToken);
 }
 
 /// <summary>The Disconnection event (0x0000) of the WiFiNetworkDiagnostics cluster.</summary>

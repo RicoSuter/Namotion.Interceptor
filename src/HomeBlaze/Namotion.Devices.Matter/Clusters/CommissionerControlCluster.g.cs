@@ -64,11 +64,11 @@ public partial class CommissionerControlCluster : MatterCluster, IObservable<Com
 
     /// <summary>Invokes the RequestCommissioningApproval command (0x0000).</summary>
     public Task RequestCommissioningApprovalAsync(Definition.RequestCommissioningApprovalRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.RequestCommissioningApproval, Definition.CommandNames.RequestCommissioningApproval, request, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.RequestCommissioningApproval, Definition.CommandNames.RequestCommissioningApproval, request, cancellationToken);
 
     /// <summary>Invokes the CommissionNode command (0x0001).</summary>
     public async Task<Definition.ReverseOpenCommissioningWindowResponse> CommissionNodeAsync(Definition.CommissionNodeRequest request, CancellationToken cancellationToken = default)
-        => Definition.ReverseOpenCommissioningWindowResponse.Read(await InvokeAsync(Definition.Commands.CommissionNode, Definition.CommandNames.CommissionNode, request, isTimed: false, cancellationToken));
+        => Definition.ReverseOpenCommissioningWindowResponse.Read(await InvokeAsync(Definition.Commands.CommissionNode, Definition.CommandNames.CommissionNode, request, cancellationToken));
 }
 
 /// <summary>The CommissioningRequestResult event (0x0000) of the CommissionerControl cluster.</summary>

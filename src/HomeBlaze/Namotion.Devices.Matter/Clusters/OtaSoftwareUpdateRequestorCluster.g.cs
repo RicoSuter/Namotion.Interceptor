@@ -99,7 +99,7 @@ public partial class OtaSoftwareUpdateRequestorCluster : MatterCluster, IObserva
 
     /// <summary>Invokes the AnnounceOtaProvider command (0x0000).</summary>
     public Task AnnounceOtaProviderAsync(Definition.AnnounceOtaProviderRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.AnnounceOtaProvider, Definition.CommandNames.AnnounceOtaProvider, request, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.AnnounceOtaProvider, Definition.CommandNames.AnnounceOtaProvider, request, cancellationToken);
 
     /// <summary>Writes the DefaultOtaProviders attribute (0x0000); the new value arrives as an attribute update.</summary>
     public Task SetDefaultOtaProvidersAsync(IReadOnlyList<Definition.ProviderLocation> value, CancellationToken cancellationToken = default)

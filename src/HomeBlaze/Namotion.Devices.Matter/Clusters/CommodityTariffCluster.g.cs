@@ -176,9 +176,9 @@ public partial class CommodityTariffCluster : MatterCluster
 
     /// <summary>Invokes the GetTariffComponent command (0x0000).</summary>
     public async Task<Definition.GetTariffComponentResponse> GetTariffComponentAsync(long tariffComponentId, CancellationToken cancellationToken = default)
-        => Definition.GetTariffComponentResponse.Read(await InvokeAsync(Definition.Commands.GetTariffComponent, Definition.CommandNames.GetTariffComponent, new Definition.GetTariffComponentRequest { TariffComponentId = ToUInt32(tariffComponentId, nameof(tariffComponentId)) }, isTimed: false, cancellationToken));
+        => Definition.GetTariffComponentResponse.Read(await InvokeAsync(Definition.Commands.GetTariffComponent, Definition.CommandNames.GetTariffComponent, new Definition.GetTariffComponentRequest { TariffComponentId = ToUInt32(tariffComponentId, nameof(tariffComponentId)) }, cancellationToken));
 
     /// <summary>Invokes the GetDayEntry command (0x0001).</summary>
     public async Task<Definition.GetDayEntryResponse> GetDayEntryAsync(long dayEntryId, CancellationToken cancellationToken = default)
-        => Definition.GetDayEntryResponse.Read(await InvokeAsync(Definition.Commands.GetDayEntry, Definition.CommandNames.GetDayEntry, new Definition.GetDayEntryRequest { DayEntryId = ToUInt32(dayEntryId, nameof(dayEntryId)) }, isTimed: false, cancellationToken));
+        => Definition.GetDayEntryResponse.Read(await InvokeAsync(Definition.Commands.GetDayEntry, Definition.CommandNames.GetDayEntry, new Definition.GetDayEntryRequest { DayEntryId = ToUInt32(dayEntryId, nameof(dayEntryId)) }, cancellationToken));
 }

@@ -86,7 +86,7 @@ public partial class HepaFilterMonitoringCluster : MatterCluster
     /// <summary>Invokes the ResetCondition command (0x0000).</summary>
     [Operation(Title = "Reset condition")]
     public Task ResetConditionAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.ResetCondition, Definition.CommandNames.ResetCondition, null, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.ResetCondition, Definition.CommandNames.ResetCondition, null, cancellationToken);
 
     /// <summary>Writes the LastChangedTime attribute (0x0004); the new value arrives as an attribute update.</summary>
     public Task SetLastChangedTimeAsync(DateTimeOffset? value, CancellationToken cancellationToken = default)

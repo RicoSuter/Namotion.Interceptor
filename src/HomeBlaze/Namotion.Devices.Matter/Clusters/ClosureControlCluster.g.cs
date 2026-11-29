@@ -120,17 +120,17 @@ public partial class ClosureControlCluster : MatterCluster, IObservable<ClosureC
     /// <summary>Invokes the Stop command (0x0000).</summary>
     [Operation(Title = "Stop")]
     public Task StopAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.Stop, Definition.CommandNames.Stop, null, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.Stop, Definition.CommandNames.Stop, null, cancellationToken);
 
     /// <summary>Invokes the MoveTo command (0x0001).</summary>
     [Operation(Title = "Move to", RequiresConfirmation = true)]
     public Task MoveToAsync(Definition.TargetPositionEnum? position, bool? latch, global::Namotion.Matter.Clusters.Globals.ThreeLevelAutoEnum? speed, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.MoveTo, Definition.CommandNames.MoveTo, new Definition.MoveToRequest { Position = position, Latch = latch, Speed = speed }, isTimed: true, cancellationToken);
+        => InvokeAsync(Definition.Commands.MoveTo, Definition.CommandNames.MoveTo, new Definition.MoveToRequest { Position = position, Latch = latch, Speed = speed }, cancellationToken, isTimed: true);
 
     /// <summary>Invokes the Calibrate command (0x0002).</summary>
     [Operation(Title = "Calibrate", RequiresConfirmation = true)]
     public Task CalibrateAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.Calibrate, Definition.CommandNames.Calibrate, null, isTimed: true, cancellationToken);
+        => InvokeAsync(Definition.Commands.Calibrate, Definition.CommandNames.Calibrate, null, cancellationToken, isTimed: true);
 }
 
 /// <summary>The OperationalError event (0x0000) of the ClosureControl cluster.</summary>

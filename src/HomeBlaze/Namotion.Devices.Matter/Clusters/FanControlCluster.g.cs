@@ -128,7 +128,7 @@ public partial class FanControlCluster : MatterCluster
     /// <summary>Invokes the Step command (0x0000).</summary>
     [Operation(Title = "Step")]
     public Task StepAsync(Definition.StepDirectionEnum direction, bool? wrap, bool? lowestOff, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.Step, Definition.CommandNames.Step, new Definition.StepRequest { Direction = direction, Wrap = wrap, LowestOff = lowestOff }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.Step, Definition.CommandNames.Step, new Definition.StepRequest { Direction = direction, Wrap = wrap, LowestOff = lowestOff }, cancellationToken);
 
     /// <summary>Writes the FanMode attribute (0x0000); the new value arrives as an attribute update.</summary>
     public Task SetFanModeAsync(Definition.FanModeEnum value, CancellationToken cancellationToken = default)

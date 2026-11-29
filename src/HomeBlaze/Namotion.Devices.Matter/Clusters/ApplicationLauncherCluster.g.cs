@@ -57,25 +57,25 @@ public partial class ApplicationLauncherCluster : MatterCluster
 
     /// <summary>Invokes the LaunchApp command (0x0000).</summary>
     public async Task<Definition.LauncherResponse> LaunchAppAsync(CancellationToken cancellationToken = default)
-        => Definition.LauncherResponse.Read(await InvokeAsync(Definition.Commands.LaunchApp, Definition.CommandNames.LaunchApp, new Definition.LaunchAppRequest {  }, isTimed: false, cancellationToken));
+        => Definition.LauncherResponse.Read(await InvokeAsync(Definition.Commands.LaunchApp, Definition.CommandNames.LaunchApp, new Definition.LaunchAppRequest {  }, cancellationToken));
 
     /// <summary>Invokes the LaunchApp command (0x0000).</summary>
     public async Task<Definition.LauncherResponse> LaunchAppAsync(Definition.LaunchAppRequest request, CancellationToken cancellationToken = default)
-        => Definition.LauncherResponse.Read(await InvokeAsync(Definition.Commands.LaunchApp, Definition.CommandNames.LaunchApp, request, isTimed: false, cancellationToken));
+        => Definition.LauncherResponse.Read(await InvokeAsync(Definition.Commands.LaunchApp, Definition.CommandNames.LaunchApp, request, cancellationToken));
 
     /// <summary>Invokes the StopApp command (0x0001).</summary>
     public async Task<Definition.LauncherResponse> StopAppAsync(CancellationToken cancellationToken = default)
-        => Definition.LauncherResponse.Read(await InvokeAsync(Definition.Commands.StopApp, Definition.CommandNames.StopApp, new Definition.StopAppRequest {  }, isTimed: false, cancellationToken));
+        => Definition.LauncherResponse.Read(await InvokeAsync(Definition.Commands.StopApp, Definition.CommandNames.StopApp, new Definition.StopAppRequest {  }, cancellationToken));
 
     /// <summary>Invokes the StopApp command (0x0001).</summary>
     public async Task<Definition.LauncherResponse> StopAppAsync(Definition.StopAppRequest request, CancellationToken cancellationToken = default)
-        => Definition.LauncherResponse.Read(await InvokeAsync(Definition.Commands.StopApp, Definition.CommandNames.StopApp, request, isTimed: false, cancellationToken));
+        => Definition.LauncherResponse.Read(await InvokeAsync(Definition.Commands.StopApp, Definition.CommandNames.StopApp, request, cancellationToken));
 
     /// <summary>Invokes the HideApp command (0x0002).</summary>
     public async Task<Definition.LauncherResponse> HideAppAsync(CancellationToken cancellationToken = default)
-        => Definition.LauncherResponse.Read(await InvokeAsync(Definition.Commands.HideApp, Definition.CommandNames.HideApp, new Definition.HideAppRequest {  }, isTimed: false, cancellationToken));
+        => Definition.LauncherResponse.Read(await InvokeAsync(Definition.Commands.HideApp, Definition.CommandNames.HideApp, new Definition.HideAppRequest {  }, cancellationToken));
 
     /// <summary>Invokes the HideApp command (0x0002).</summary>
     public async Task<Definition.LauncherResponse> HideAppAsync(Definition.HideAppRequest request, CancellationToken cancellationToken = default)
-        => Definition.LauncherResponse.Read(await InvokeAsync(Definition.Commands.HideApp, Definition.CommandNames.HideApp, request, isTimed: false, cancellationToken));
+        => Definition.LauncherResponse.Read(await InvokeAsync(Definition.Commands.HideApp, Definition.CommandNames.HideApp, request, cancellationToken));
 }

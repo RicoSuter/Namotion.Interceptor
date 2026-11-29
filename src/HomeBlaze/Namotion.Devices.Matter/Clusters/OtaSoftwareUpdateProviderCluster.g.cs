@@ -41,13 +41,13 @@ public partial class OtaSoftwareUpdateProviderCluster : MatterCluster
 
     /// <summary>Invokes the QueryImage command (0x0000).</summary>
     public async Task<Definition.QueryImageResponse> QueryImageAsync(Definition.QueryImageRequest request, CancellationToken cancellationToken = default)
-        => Definition.QueryImageResponse.Read(await InvokeAsync(Definition.Commands.QueryImage, Definition.CommandNames.QueryImage, request, isTimed: false, cancellationToken));
+        => Definition.QueryImageResponse.Read(await InvokeAsync(Definition.Commands.QueryImage, Definition.CommandNames.QueryImage, request, cancellationToken));
 
     /// <summary>Invokes the ApplyUpdateRequest command (0x0002).</summary>
     public async Task<Definition.ApplyUpdateResponse> ApplyUpdateRequestAsync(Definition.ApplyUpdateRequest request, CancellationToken cancellationToken = default)
-        => Definition.ApplyUpdateResponse.Read(await InvokeAsync(Definition.Commands.ApplyUpdateRequest, Definition.CommandNames.ApplyUpdateRequest, request, isTimed: false, cancellationToken));
+        => Definition.ApplyUpdateResponse.Read(await InvokeAsync(Definition.Commands.ApplyUpdateRequest, Definition.CommandNames.ApplyUpdateRequest, request, cancellationToken));
 
     /// <summary>Invokes the NotifyUpdateApplied command (0x0004).</summary>
     public Task NotifyUpdateAppliedAsync(Definition.NotifyUpdateAppliedRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.NotifyUpdateApplied, Definition.CommandNames.NotifyUpdateApplied, request, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.NotifyUpdateApplied, Definition.CommandNames.NotifyUpdateApplied, request, cancellationToken);
 }

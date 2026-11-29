@@ -134,62 +134,62 @@ public partial class MediaPlaybackCluster : MatterCluster, IObservable<MediaPlay
 
     /// <summary>Invokes the Play command (0x0000).</summary>
     public async Task<Definition.PlaybackResponse> PlayAsync(CancellationToken cancellationToken = default)
-        => Definition.PlaybackResponse.Read(await InvokeAsync(Definition.Commands.Play, Definition.CommandNames.Play, null, isTimed: false, cancellationToken));
+        => Definition.PlaybackResponse.Read(await InvokeAsync(Definition.Commands.Play, Definition.CommandNames.Play, null, cancellationToken));
 
     /// <summary>Invokes the Pause command (0x0001).</summary>
     public async Task<Definition.PlaybackResponse> PauseAsync(CancellationToken cancellationToken = default)
-        => Definition.PlaybackResponse.Read(await InvokeAsync(Definition.Commands.Pause, Definition.CommandNames.Pause, null, isTimed: false, cancellationToken));
+        => Definition.PlaybackResponse.Read(await InvokeAsync(Definition.Commands.Pause, Definition.CommandNames.Pause, null, cancellationToken));
 
     /// <summary>Invokes the Stop command (0x0002).</summary>
     public async Task<Definition.PlaybackResponse> StopAsync(CancellationToken cancellationToken = default)
-        => Definition.PlaybackResponse.Read(await InvokeAsync(Definition.Commands.Stop, Definition.CommandNames.Stop, null, isTimed: false, cancellationToken));
+        => Definition.PlaybackResponse.Read(await InvokeAsync(Definition.Commands.Stop, Definition.CommandNames.Stop, null, cancellationToken));
 
     /// <summary>Invokes the StartOver command (0x0003).</summary>
     public async Task<Definition.PlaybackResponse> StartOverAsync(CancellationToken cancellationToken = default)
-        => Definition.PlaybackResponse.Read(await InvokeAsync(Definition.Commands.StartOver, Definition.CommandNames.StartOver, null, isTimed: false, cancellationToken));
+        => Definition.PlaybackResponse.Read(await InvokeAsync(Definition.Commands.StartOver, Definition.CommandNames.StartOver, null, cancellationToken));
 
     /// <summary>Invokes the Previous command (0x0004).</summary>
     public async Task<Definition.PlaybackResponse> PreviousAsync(CancellationToken cancellationToken = default)
-        => Definition.PlaybackResponse.Read(await InvokeAsync(Definition.Commands.Previous, Definition.CommandNames.Previous, null, isTimed: false, cancellationToken));
+        => Definition.PlaybackResponse.Read(await InvokeAsync(Definition.Commands.Previous, Definition.CommandNames.Previous, null, cancellationToken));
 
     /// <summary>Invokes the Next command (0x0005).</summary>
     public async Task<Definition.PlaybackResponse> NextAsync(CancellationToken cancellationToken = default)
-        => Definition.PlaybackResponse.Read(await InvokeAsync(Definition.Commands.Next, Definition.CommandNames.Next, null, isTimed: false, cancellationToken));
+        => Definition.PlaybackResponse.Read(await InvokeAsync(Definition.Commands.Next, Definition.CommandNames.Next, null, cancellationToken));
 
     /// <summary>Invokes the Rewind command (0x0006).</summary>
     public async Task<Definition.PlaybackResponse> RewindAsync(bool? audioAdvanceUnmuted, CancellationToken cancellationToken = default)
-        => Definition.PlaybackResponse.Read(await InvokeAsync(Definition.Commands.Rewind, Definition.CommandNames.Rewind, new Definition.RewindRequest { AudioAdvanceUnmuted = audioAdvanceUnmuted }, isTimed: false, cancellationToken));
+        => Definition.PlaybackResponse.Read(await InvokeAsync(Definition.Commands.Rewind, Definition.CommandNames.Rewind, new Definition.RewindRequest { AudioAdvanceUnmuted = audioAdvanceUnmuted }, cancellationToken));
 
     /// <summary>Invokes the FastForward command (0x0007).</summary>
     public async Task<Definition.PlaybackResponse> FastForwardAsync(bool? audioAdvanceUnmuted, CancellationToken cancellationToken = default)
-        => Definition.PlaybackResponse.Read(await InvokeAsync(Definition.Commands.FastForward, Definition.CommandNames.FastForward, new Definition.FastForwardRequest { AudioAdvanceUnmuted = audioAdvanceUnmuted }, isTimed: false, cancellationToken));
+        => Definition.PlaybackResponse.Read(await InvokeAsync(Definition.Commands.FastForward, Definition.CommandNames.FastForward, new Definition.FastForwardRequest { AudioAdvanceUnmuted = audioAdvanceUnmuted }, cancellationToken));
 
     /// <summary>Invokes the SkipForward command (0x0008).</summary>
     public async Task<Definition.PlaybackResponse> SkipForwardAsync(Definition.SkipForwardRequest request, CancellationToken cancellationToken = default)
-        => Definition.PlaybackResponse.Read(await InvokeAsync(Definition.Commands.SkipForward, Definition.CommandNames.SkipForward, request, isTimed: false, cancellationToken));
+        => Definition.PlaybackResponse.Read(await InvokeAsync(Definition.Commands.SkipForward, Definition.CommandNames.SkipForward, request, cancellationToken));
 
     /// <summary>Invokes the SkipBackward command (0x0009).</summary>
     public async Task<Definition.PlaybackResponse> SkipBackwardAsync(Definition.SkipBackwardRequest request, CancellationToken cancellationToken = default)
-        => Definition.PlaybackResponse.Read(await InvokeAsync(Definition.Commands.SkipBackward, Definition.CommandNames.SkipBackward, request, isTimed: false, cancellationToken));
+        => Definition.PlaybackResponse.Read(await InvokeAsync(Definition.Commands.SkipBackward, Definition.CommandNames.SkipBackward, request, cancellationToken));
 
     /// <summary>Invokes the Seek command (0x000B).</summary>
     public async Task<Definition.PlaybackResponse> SeekAsync(Definition.SeekRequest request, CancellationToken cancellationToken = default)
-        => Definition.PlaybackResponse.Read(await InvokeAsync(Definition.Commands.Seek, Definition.CommandNames.Seek, request, isTimed: false, cancellationToken));
+        => Definition.PlaybackResponse.Read(await InvokeAsync(Definition.Commands.Seek, Definition.CommandNames.Seek, request, cancellationToken));
 
     /// <summary>Invokes the ActivateAudioTrack command (0x000C).</summary>
     [Operation(Title = "Activate audio track")]
     public Task ActivateAudioTrackAsync(string trackId, int? audioOutputIndex, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.ActivateAudioTrack, Definition.CommandNames.ActivateAudioTrack, new Definition.ActivateAudioTrackRequest { TrackId = trackId, AudioOutputIndex = ToUInt8(audioOutputIndex, nameof(audioOutputIndex)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.ActivateAudioTrack, Definition.CommandNames.ActivateAudioTrack, new Definition.ActivateAudioTrackRequest { TrackId = trackId, AudioOutputIndex = ToUInt8(audioOutputIndex, nameof(audioOutputIndex)) }, cancellationToken);
 
     /// <summary>Invokes the ActivateTextTrack command (0x000D).</summary>
     [Operation(Title = "Activate text track")]
     public Task ActivateTextTrackAsync(string trackId, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.ActivateTextTrack, Definition.CommandNames.ActivateTextTrack, new Definition.ActivateTextTrackRequest { TrackId = trackId }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.ActivateTextTrack, Definition.CommandNames.ActivateTextTrack, new Definition.ActivateTextTrackRequest { TrackId = trackId }, cancellationToken);
 
     /// <summary>Invokes the DeactivateTextTrack command (0x000E).</summary>
     [Operation(Title = "Deactivate text track")]
     public Task DeactivateTextTrackAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.DeactivateTextTrack, Definition.CommandNames.DeactivateTextTrack, null, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.DeactivateTextTrack, Definition.CommandNames.DeactivateTextTrack, null, cancellationToken);
 }
 
 /// <summary>The StateChanged event (0x0000) of the MediaPlayback cluster.</summary>

@@ -85,45 +85,45 @@ public partial class OperationalCredentialsCluster : MatterCluster
 
     /// <summary>Invokes the AttestationRequest command (0x0000).</summary>
     public async Task<Definition.AttestationResponse> AttestationRequestAsync(Definition.AttestationRequest request, CancellationToken cancellationToken = default)
-        => Definition.AttestationResponse.Read(await InvokeAsync(Definition.Commands.AttestationRequest, Definition.CommandNames.AttestationRequest, request, isTimed: false, cancellationToken));
+        => Definition.AttestationResponse.Read(await InvokeAsync(Definition.Commands.AttestationRequest, Definition.CommandNames.AttestationRequest, request, cancellationToken));
 
     /// <summary>Invokes the CertificateChainRequest command (0x0002).</summary>
     public async Task<Definition.CertificateChainResponse> CertificateChainRequestAsync(Definition.CertificateChainTypeEnum certificateType, CancellationToken cancellationToken = default)
-        => Definition.CertificateChainResponse.Read(await InvokeAsync(Definition.Commands.CertificateChainRequest, Definition.CommandNames.CertificateChainRequest, new Definition.CertificateChainRequest { CertificateType = certificateType }, isTimed: false, cancellationToken));
+        => Definition.CertificateChainResponse.Read(await InvokeAsync(Definition.Commands.CertificateChainRequest, Definition.CommandNames.CertificateChainRequest, new Definition.CertificateChainRequest { CertificateType = certificateType }, cancellationToken));
 
     /// <summary>Invokes the CsrRequest command (0x0004).</summary>
     public async Task<Definition.CsrResponse> CsrRequestAsync(Definition.CsrRequest request, CancellationToken cancellationToken = default)
-        => Definition.CsrResponse.Read(await InvokeAsync(Definition.Commands.CsrRequest, Definition.CommandNames.CsrRequest, request, isTimed: false, cancellationToken));
+        => Definition.CsrResponse.Read(await InvokeAsync(Definition.Commands.CsrRequest, Definition.CommandNames.CsrRequest, request, cancellationToken));
 
     /// <summary>Invokes the AddNoc command (0x0006).</summary>
     public async Task<Definition.NocResponse> AddNocAsync(Definition.AddNocRequest request, CancellationToken cancellationToken = default)
-        => Definition.NocResponse.Read(await InvokeAsync(Definition.Commands.AddNoc, Definition.CommandNames.AddNoc, request, isTimed: false, cancellationToken));
+        => Definition.NocResponse.Read(await InvokeAsync(Definition.Commands.AddNoc, Definition.CommandNames.AddNoc, request, cancellationToken));
 
     /// <summary>Invokes the UpdateNoc command (0x0007).</summary>
     public async Task<Definition.NocResponse> UpdateNocAsync(Definition.UpdateNocRequest request, CancellationToken cancellationToken = default)
-        => Definition.NocResponse.Read(await InvokeAsync(Definition.Commands.UpdateNoc, Definition.CommandNames.UpdateNoc, request, isTimed: false, cancellationToken));
+        => Definition.NocResponse.Read(await InvokeAsync(Definition.Commands.UpdateNoc, Definition.CommandNames.UpdateNoc, request, cancellationToken));
 
     /// <summary>Invokes the UpdateFabricLabel command (0x0009).</summary>
     public async Task<Definition.NocResponse> UpdateFabricLabelAsync(string label, CancellationToken cancellationToken = default)
-        => Definition.NocResponse.Read(await InvokeAsync(Definition.Commands.UpdateFabricLabel, Definition.CommandNames.UpdateFabricLabel, new Definition.UpdateFabricLabelRequest { Label = label }, isTimed: false, cancellationToken));
+        => Definition.NocResponse.Read(await InvokeAsync(Definition.Commands.UpdateFabricLabel, Definition.CommandNames.UpdateFabricLabel, new Definition.UpdateFabricLabelRequest { Label = label }, cancellationToken));
 
     /// <summary>Invokes the RemoveFabric command (0x000A).</summary>
     public async Task<Definition.NocResponse> RemoveFabricAsync(int fabricIndex, CancellationToken cancellationToken = default)
-        => Definition.NocResponse.Read(await InvokeAsync(Definition.Commands.RemoveFabric, Definition.CommandNames.RemoveFabric, new Definition.RemoveFabricRequest { FabricIndex = ToUInt8(fabricIndex, nameof(fabricIndex)) }, isTimed: false, cancellationToken));
+        => Definition.NocResponse.Read(await InvokeAsync(Definition.Commands.RemoveFabric, Definition.CommandNames.RemoveFabric, new Definition.RemoveFabricRequest { FabricIndex = ToUInt8(fabricIndex, nameof(fabricIndex)) }, cancellationToken));
 
     /// <summary>Invokes the AddTrustedRootCertificate command (0x000B).</summary>
     public Task AddTrustedRootCertificateAsync(Definition.AddTrustedRootCertificateRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.AddTrustedRootCertificate, Definition.CommandNames.AddTrustedRootCertificate, request, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.AddTrustedRootCertificate, Definition.CommandNames.AddTrustedRootCertificate, request, cancellationToken);
 
     /// <summary>Invokes the SetVidVerificationStatement command (0x000C).</summary>
     public Task SetVidVerificationStatementAsync(int? vendorId, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.SetVidVerificationStatement, Definition.CommandNames.SetVidVerificationStatement, new Definition.SetVidVerificationStatementRequest { VendorId = ToUInt16(vendorId, nameof(vendorId)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.SetVidVerificationStatement, Definition.CommandNames.SetVidVerificationStatement, new Definition.SetVidVerificationStatementRequest { VendorId = ToUInt16(vendorId, nameof(vendorId)) }, cancellationToken);
 
     /// <summary>Invokes the SetVidVerificationStatement command (0x000C).</summary>
     public Task SetVidVerificationStatementAsync(Definition.SetVidVerificationStatementRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.SetVidVerificationStatement, Definition.CommandNames.SetVidVerificationStatement, request, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.SetVidVerificationStatement, Definition.CommandNames.SetVidVerificationStatement, request, cancellationToken);
 
     /// <summary>Invokes the SignVidVerificationRequest command (0x000D).</summary>
     public async Task<Definition.SignVidVerificationResponse> SignVidVerificationRequestAsync(Definition.SignVidVerificationRequest request, CancellationToken cancellationToken = default)
-        => Definition.SignVidVerificationResponse.Read(await InvokeAsync(Definition.Commands.SignVidVerificationRequest, Definition.CommandNames.SignVidVerificationRequest, request, isTimed: false, cancellationToken));
+        => Definition.SignVidVerificationResponse.Read(await InvokeAsync(Definition.Commands.SignVidVerificationRequest, Definition.CommandNames.SignVidVerificationRequest, request, cancellationToken));
 }

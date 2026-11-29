@@ -41,5 +41,5 @@ public partial class KeypadInputCluster : MatterCluster
 
     /// <summary>Invokes the SendKey command (0x0000).</summary>
     public async Task<Definition.SendKeyResponse> SendKeyAsync(Definition.CecKeyCodeEnum keyCode, CancellationToken cancellationToken = default)
-        => Definition.SendKeyResponse.Read(await InvokeAsync(Definition.Commands.SendKey, Definition.CommandNames.SendKey, new Definition.SendKeyRequest { KeyCode = keyCode }, isTimed: false, cancellationToken));
+        => Definition.SendKeyResponse.Read(await InvokeAsync(Definition.Commands.SendKey, Definition.CommandNames.SendKey, new Definition.SendKeyRequest { KeyCode = keyCode }, cancellationToken));
 }

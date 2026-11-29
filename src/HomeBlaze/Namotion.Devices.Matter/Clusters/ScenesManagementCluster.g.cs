@@ -57,34 +57,34 @@ public partial class ScenesManagementCluster : MatterCluster
 
     /// <summary>Invokes the AddScene command (0x0000).</summary>
     public async Task<Definition.AddSceneResponse> AddSceneAsync(Definition.AddSceneRequest request, CancellationToken cancellationToken = default)
-        => Definition.AddSceneResponse.Read(await InvokeAsync(Definition.Commands.AddScene, Definition.CommandNames.AddScene, request, isTimed: false, cancellationToken));
+        => Definition.AddSceneResponse.Read(await InvokeAsync(Definition.Commands.AddScene, Definition.CommandNames.AddScene, request, cancellationToken));
 
     /// <summary>Invokes the ViewScene command (0x0001).</summary>
     public async Task<Definition.ViewSceneResponse> ViewSceneAsync(int groupId, int sceneId, CancellationToken cancellationToken = default)
-        => Definition.ViewSceneResponse.Read(await InvokeAsync(Definition.Commands.ViewScene, Definition.CommandNames.ViewScene, new Definition.ViewSceneRequest { GroupId = ToUInt16(groupId, nameof(groupId)), SceneId = ToUInt8(sceneId, nameof(sceneId)) }, isTimed: false, cancellationToken));
+        => Definition.ViewSceneResponse.Read(await InvokeAsync(Definition.Commands.ViewScene, Definition.CommandNames.ViewScene, new Definition.ViewSceneRequest { GroupId = ToUInt16(groupId, nameof(groupId)), SceneId = ToUInt8(sceneId, nameof(sceneId)) }, cancellationToken));
 
     /// <summary>Invokes the RemoveScene command (0x0002).</summary>
     public async Task<Definition.RemoveSceneResponse> RemoveSceneAsync(int groupId, int sceneId, CancellationToken cancellationToken = default)
-        => Definition.RemoveSceneResponse.Read(await InvokeAsync(Definition.Commands.RemoveScene, Definition.CommandNames.RemoveScene, new Definition.RemoveSceneRequest { GroupId = ToUInt16(groupId, nameof(groupId)), SceneId = ToUInt8(sceneId, nameof(sceneId)) }, isTimed: false, cancellationToken));
+        => Definition.RemoveSceneResponse.Read(await InvokeAsync(Definition.Commands.RemoveScene, Definition.CommandNames.RemoveScene, new Definition.RemoveSceneRequest { GroupId = ToUInt16(groupId, nameof(groupId)), SceneId = ToUInt8(sceneId, nameof(sceneId)) }, cancellationToken));
 
     /// <summary>Invokes the RemoveAllScenes command (0x0003).</summary>
     public async Task<Definition.RemoveAllScenesResponse> RemoveAllScenesAsync(int groupId, CancellationToken cancellationToken = default)
-        => Definition.RemoveAllScenesResponse.Read(await InvokeAsync(Definition.Commands.RemoveAllScenes, Definition.CommandNames.RemoveAllScenes, new Definition.RemoveAllScenesRequest { GroupId = ToUInt16(groupId, nameof(groupId)) }, isTimed: false, cancellationToken));
+        => Definition.RemoveAllScenesResponse.Read(await InvokeAsync(Definition.Commands.RemoveAllScenes, Definition.CommandNames.RemoveAllScenes, new Definition.RemoveAllScenesRequest { GroupId = ToUInt16(groupId, nameof(groupId)) }, cancellationToken));
 
     /// <summary>Invokes the StoreScene command (0x0004).</summary>
     public async Task<Definition.StoreSceneResponse> StoreSceneAsync(int groupId, int sceneId, CancellationToken cancellationToken = default)
-        => Definition.StoreSceneResponse.Read(await InvokeAsync(Definition.Commands.StoreScene, Definition.CommandNames.StoreScene, new Definition.StoreSceneRequest { GroupId = ToUInt16(groupId, nameof(groupId)), SceneId = ToUInt8(sceneId, nameof(sceneId)) }, isTimed: false, cancellationToken));
+        => Definition.StoreSceneResponse.Read(await InvokeAsync(Definition.Commands.StoreScene, Definition.CommandNames.StoreScene, new Definition.StoreSceneRequest { GroupId = ToUInt16(groupId, nameof(groupId)), SceneId = ToUInt8(sceneId, nameof(sceneId)) }, cancellationToken));
 
     /// <summary>Invokes the RecallScene command (0x0005).</summary>
     [Operation(Title = "Recall scene")]
     public Task RecallSceneAsync(int groupId, int sceneId, long? transitionTime, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.RecallScene, Definition.CommandNames.RecallScene, new Definition.RecallSceneRequest { GroupId = ToUInt16(groupId, nameof(groupId)), SceneId = ToUInt8(sceneId, nameof(sceneId)), TransitionTime = ToUInt32(transitionTime, nameof(transitionTime)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.RecallScene, Definition.CommandNames.RecallScene, new Definition.RecallSceneRequest { GroupId = ToUInt16(groupId, nameof(groupId)), SceneId = ToUInt8(sceneId, nameof(sceneId)), TransitionTime = ToUInt32(transitionTime, nameof(transitionTime)) }, cancellationToken);
 
     /// <summary>Invokes the GetSceneMembership command (0x0006).</summary>
     public async Task<Definition.GetSceneMembershipResponse> GetSceneMembershipAsync(int groupId, CancellationToken cancellationToken = default)
-        => Definition.GetSceneMembershipResponse.Read(await InvokeAsync(Definition.Commands.GetSceneMembership, Definition.CommandNames.GetSceneMembership, new Definition.GetSceneMembershipRequest { GroupId = ToUInt16(groupId, nameof(groupId)) }, isTimed: false, cancellationToken));
+        => Definition.GetSceneMembershipResponse.Read(await InvokeAsync(Definition.Commands.GetSceneMembership, Definition.CommandNames.GetSceneMembership, new Definition.GetSceneMembershipRequest { GroupId = ToUInt16(groupId, nameof(groupId)) }, cancellationToken));
 
     /// <summary>Invokes the CopyScene command (0x0040).</summary>
     public async Task<Definition.CopySceneResponse> CopySceneAsync(Definition.CopyModeBitmap mode, int groupIdentifierFrom, int sceneIdentifierFrom, int groupIdentifierTo, int sceneIdentifierTo, CancellationToken cancellationToken = default)
-        => Definition.CopySceneResponse.Read(await InvokeAsync(Definition.Commands.CopyScene, Definition.CommandNames.CopyScene, new Definition.CopySceneRequest { Mode = mode, GroupIdentifierFrom = ToUInt16(groupIdentifierFrom, nameof(groupIdentifierFrom)), SceneIdentifierFrom = ToUInt8(sceneIdentifierFrom, nameof(sceneIdentifierFrom)), GroupIdentifierTo = ToUInt16(groupIdentifierTo, nameof(groupIdentifierTo)), SceneIdentifierTo = ToUInt8(sceneIdentifierTo, nameof(sceneIdentifierTo)) }, isTimed: false, cancellationToken));
+        => Definition.CopySceneResponse.Read(await InvokeAsync(Definition.Commands.CopyScene, Definition.CommandNames.CopyScene, new Definition.CopySceneRequest { Mode = mode, GroupIdentifierFrom = ToUInt16(groupIdentifierFrom, nameof(groupIdentifierFrom)), SceneIdentifierFrom = ToUInt8(sceneIdentifierFrom, nameof(sceneIdentifierFrom)), GroupIdentifierTo = ToUInt16(groupIdentifierTo, nameof(groupIdentifierTo)), SceneIdentifierTo = ToUInt8(sceneIdentifierTo, nameof(sceneIdentifierTo)) }, cancellationToken));
 }

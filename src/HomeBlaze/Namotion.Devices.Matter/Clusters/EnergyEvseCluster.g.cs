@@ -254,33 +254,33 @@ public partial class EnergyEvseCluster : MatterCluster, IObservable<EnergyEvseEv
     /// <summary>Invokes the Disable command (0x0001).</summary>
     [Operation(Title = "Disable")]
     public Task DisableAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.Disable, Definition.CommandNames.Disable, null, isTimed: true, cancellationToken);
+        => InvokeAsync(Definition.Commands.Disable, Definition.CommandNames.Disable, null, cancellationToken, isTimed: true);
 
     /// <summary>Invokes the EnableCharging command (0x0002).</summary>
     public Task EnableChargingAsync(Definition.EnableChargingRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.EnableCharging, Definition.CommandNames.EnableCharging, request, isTimed: true, cancellationToken);
+        => InvokeAsync(Definition.Commands.EnableCharging, Definition.CommandNames.EnableCharging, request, cancellationToken, isTimed: true);
 
     /// <summary>Invokes the EnableDischarging command (0x0003).</summary>
     public Task EnableDischargingAsync(Definition.EnableDischargingRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.EnableDischarging, Definition.CommandNames.EnableDischarging, request, isTimed: true, cancellationToken);
+        => InvokeAsync(Definition.Commands.EnableDischarging, Definition.CommandNames.EnableDischarging, request, cancellationToken, isTimed: true);
 
     /// <summary>Invokes the StartDiagnostics command (0x0004).</summary>
     [Operation(Title = "Start diagnostics")]
     public Task StartDiagnosticsAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.StartDiagnostics, Definition.CommandNames.StartDiagnostics, null, isTimed: true, cancellationToken);
+        => InvokeAsync(Definition.Commands.StartDiagnostics, Definition.CommandNames.StartDiagnostics, null, cancellationToken, isTimed: true);
 
     /// <summary>Invokes the SetTargets command (0x0005).</summary>
     public Task SetTargetsAsync(Definition.SetTargetsRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.SetTargets, Definition.CommandNames.SetTargets, request, isTimed: true, cancellationToken);
+        => InvokeAsync(Definition.Commands.SetTargets, Definition.CommandNames.SetTargets, request, cancellationToken, isTimed: true);
 
     /// <summary>Invokes the GetTargets command (0x0006).</summary>
     public async Task<Definition.GetTargetsResponse> GetTargetsAsync(CancellationToken cancellationToken = default)
-        => Definition.GetTargetsResponse.Read(await InvokeAsync(Definition.Commands.GetTargets, Definition.CommandNames.GetTargets, null, isTimed: true, cancellationToken));
+        => Definition.GetTargetsResponse.Read(await InvokeAsync(Definition.Commands.GetTargets, Definition.CommandNames.GetTargets, null, cancellationToken, isTimed: true));
 
     /// <summary>Invokes the ClearTargets command (0x0007).</summary>
     [Operation(Title = "Clear targets")]
     public Task ClearTargetsAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.ClearTargets, Definition.CommandNames.ClearTargets, null, isTimed: true, cancellationToken);
+        => InvokeAsync(Definition.Commands.ClearTargets, Definition.CommandNames.ClearTargets, null, cancellationToken, isTimed: true);
 
     /// <summary>Writes the UserMaximumChargeCurrent attribute (0x0009); the new value arrives as an attribute update.</summary>
     public Task SetUserMaximumChargeCurrentAsync(long value, CancellationToken cancellationToken = default)

@@ -57,5 +57,5 @@ public partial class RvcRunModeCluster : MatterCluster
 
     /// <summary>Invokes the ChangeToMode command (0x0000).</summary>
     public async Task<Definition.ChangeToModeResponse> ChangeToModeAsync(int newMode, CancellationToken cancellationToken = default)
-        => Definition.ChangeToModeResponse.Read(await InvokeAsync(Definition.Commands.ChangeToMode, Definition.CommandNames.ChangeToMode, new global::Namotion.Matter.Clusters.ModeBase.ChangeToModeRequest { NewMode = ToUInt8(newMode, nameof(newMode)) }, isTimed: false, cancellationToken));
+        => Definition.ChangeToModeResponse.Read(await InvokeAsync(Definition.Commands.ChangeToMode, Definition.CommandNames.ChangeToMode, new global::Namotion.Matter.Clusters.ModeBase.ChangeToModeRequest { NewMode = ToUInt8(newMode, nameof(newMode)) }, cancellationToken));
 }

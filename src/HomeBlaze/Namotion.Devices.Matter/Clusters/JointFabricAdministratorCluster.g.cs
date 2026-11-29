@@ -50,25 +50,25 @@ public partial class JointFabricAdministratorCluster : MatterCluster
 
     /// <summary>Invokes the IcaccsrRequest command (0x0000).</summary>
     public async Task<Definition.IcaccsrResponse> IcaccsrRequestAsync(CancellationToken cancellationToken = default)
-        => Definition.IcaccsrResponse.Read(await InvokeAsync(Definition.Commands.IcaccsrRequest, Definition.CommandNames.IcaccsrRequest, null, isTimed: false, cancellationToken));
+        => Definition.IcaccsrResponse.Read(await InvokeAsync(Definition.Commands.IcaccsrRequest, Definition.CommandNames.IcaccsrRequest, null, cancellationToken));
 
     /// <summary>Invokes the AddIcac command (0x0002).</summary>
     public async Task<Definition.IcacResponse> AddIcacAsync(Definition.AddIcacRequest request, CancellationToken cancellationToken = default)
-        => Definition.IcacResponse.Read(await InvokeAsync(Definition.Commands.AddIcac, Definition.CommandNames.AddIcac, request, isTimed: false, cancellationToken));
+        => Definition.IcacResponse.Read(await InvokeAsync(Definition.Commands.AddIcac, Definition.CommandNames.AddIcac, request, cancellationToken));
 
     /// <summary>Invokes the OpenJointCommissioningWindow command (0x0004).</summary>
     public Task OpenJointCommissioningWindowAsync(Definition.OpenJointCommissioningWindowRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.OpenJointCommissioningWindow, Definition.CommandNames.OpenJointCommissioningWindow, request, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.OpenJointCommissioningWindow, Definition.CommandNames.OpenJointCommissioningWindow, request, cancellationToken);
 
     /// <summary>Invokes the TransferAnchorRequest command (0x0005).</summary>
     public async Task<Definition.TransferAnchorResponse> TransferAnchorRequestAsync(CancellationToken cancellationToken = default)
-        => Definition.TransferAnchorResponse.Read(await InvokeAsync(Definition.Commands.TransferAnchorRequest, Definition.CommandNames.TransferAnchorRequest, null, isTimed: false, cancellationToken));
+        => Definition.TransferAnchorResponse.Read(await InvokeAsync(Definition.Commands.TransferAnchorRequest, Definition.CommandNames.TransferAnchorRequest, null, cancellationToken));
 
     /// <summary>Invokes the TransferAnchorComplete command (0x0007).</summary>
     public Task TransferAnchorCompleteAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.TransferAnchorComplete, Definition.CommandNames.TransferAnchorComplete, null, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.TransferAnchorComplete, Definition.CommandNames.TransferAnchorComplete, null, cancellationToken);
 
     /// <summary>Invokes the AnnounceJointFabricAdministrator command (0x0008).</summary>
     public Task AnnounceJointFabricAdministratorAsync(int endpointId, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.AnnounceJointFabricAdministrator, Definition.CommandNames.AnnounceJointFabricAdministrator, new Definition.AnnounceJointFabricAdministratorRequest { EndpointId = ToUInt16(endpointId, nameof(endpointId)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.AnnounceJointFabricAdministrator, Definition.CommandNames.AnnounceJointFabricAdministrator, new Definition.AnnounceJointFabricAdministratorRequest { EndpointId = ToUInt16(endpointId, nameof(endpointId)) }, cancellationToken);
 }

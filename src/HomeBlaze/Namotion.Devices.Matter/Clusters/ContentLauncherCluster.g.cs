@@ -57,13 +57,13 @@ public partial class ContentLauncherCluster : MatterCluster
 
     /// <summary>Invokes the LaunchContent command (0x0000).</summary>
     public async Task<Definition.LauncherResponse> LaunchContentAsync(Definition.LaunchContentRequest request, CancellationToken cancellationToken = default)
-        => Definition.LauncherResponse.Read(await InvokeAsync(Definition.Commands.LaunchContent, Definition.CommandNames.LaunchContent, request, isTimed: false, cancellationToken));
+        => Definition.LauncherResponse.Read(await InvokeAsync(Definition.Commands.LaunchContent, Definition.CommandNames.LaunchContent, request, cancellationToken));
 
     /// <summary>Invokes the LaunchUrl command (0x0001).</summary>
     public async Task<Definition.LauncherResponse> LaunchUrlAsync(string contentUrl, string? displayString, CancellationToken cancellationToken = default)
-        => Definition.LauncherResponse.Read(await InvokeAsync(Definition.Commands.LaunchUrl, Definition.CommandNames.LaunchUrl, new Definition.LaunchUrlRequest { ContentUrl = contentUrl, DisplayString = displayString }, isTimed: false, cancellationToken));
+        => Definition.LauncherResponse.Read(await InvokeAsync(Definition.Commands.LaunchUrl, Definition.CommandNames.LaunchUrl, new Definition.LaunchUrlRequest { ContentUrl = contentUrl, DisplayString = displayString }, cancellationToken));
 
     /// <summary>Invokes the LaunchUrl command (0x0001).</summary>
     public async Task<Definition.LauncherResponse> LaunchUrlAsync(Definition.LaunchUrlRequest request, CancellationToken cancellationToken = default)
-        => Definition.LauncherResponse.Read(await InvokeAsync(Definition.Commands.LaunchUrl, Definition.CommandNames.LaunchUrl, request, isTimed: false, cancellationToken));
+        => Definition.LauncherResponse.Read(await InvokeAsync(Definition.Commands.LaunchUrl, Definition.CommandNames.LaunchUrl, request, cancellationToken));
 }

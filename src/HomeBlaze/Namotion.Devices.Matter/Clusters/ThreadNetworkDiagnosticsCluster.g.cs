@@ -519,7 +519,7 @@ public partial class ThreadNetworkDiagnosticsCluster : MatterCluster, IObservabl
 
     /// <summary>Invokes the ResetCounts command (0x0000).</summary>
     public Task ResetCountsAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.ResetCounts, Definition.CommandNames.ResetCounts, null, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.ResetCounts, Definition.CommandNames.ResetCounts, null, cancellationToken);
 }
 
 /// <summary>The ConnectionStatus event (0x0000) of the ThreadNetworkDiagnostics cluster.</summary>

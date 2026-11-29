@@ -78,19 +78,19 @@ public partial class GroupKeyManagementCluster : MatterCluster
 
     /// <summary>Invokes the KeySetWrite command (0x0000).</summary>
     public Task KeySetWriteAsync(Definition.KeySetWriteRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.KeySetWrite, Definition.CommandNames.KeySetWrite, request, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.KeySetWrite, Definition.CommandNames.KeySetWrite, request, cancellationToken);
 
     /// <summary>Invokes the KeySetRead command (0x0001).</summary>
     public async Task<Definition.KeySetReadResponse> KeySetReadAsync(int groupKeySetId, CancellationToken cancellationToken = default)
-        => Definition.KeySetReadResponse.Read(await InvokeAsync(Definition.Commands.KeySetRead, Definition.CommandNames.KeySetRead, new Definition.KeySetReadRequest { GroupKeySetId = ToUInt16(groupKeySetId, nameof(groupKeySetId)) }, isTimed: false, cancellationToken));
+        => Definition.KeySetReadResponse.Read(await InvokeAsync(Definition.Commands.KeySetRead, Definition.CommandNames.KeySetRead, new Definition.KeySetReadRequest { GroupKeySetId = ToUInt16(groupKeySetId, nameof(groupKeySetId)) }, cancellationToken));
 
     /// <summary>Invokes the KeySetRemove command (0x0003).</summary>
     public Task KeySetRemoveAsync(int groupKeySetId, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.KeySetRemove, Definition.CommandNames.KeySetRemove, new Definition.KeySetRemoveRequest { GroupKeySetId = ToUInt16(groupKeySetId, nameof(groupKeySetId)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.KeySetRemove, Definition.CommandNames.KeySetRemove, new Definition.KeySetRemoveRequest { GroupKeySetId = ToUInt16(groupKeySetId, nameof(groupKeySetId)) }, cancellationToken);
 
     /// <summary>Invokes the KeySetReadAllIndices command (0x0004).</summary>
     public async Task<Definition.KeySetReadAllIndicesResponse> KeySetReadAllIndicesAsync(CancellationToken cancellationToken = default)
-        => Definition.KeySetReadAllIndicesResponse.Read(await InvokeAsync(Definition.Commands.KeySetReadAllIndices, Definition.CommandNames.KeySetReadAllIndices, null, isTimed: false, cancellationToken));
+        => Definition.KeySetReadAllIndicesResponse.Read(await InvokeAsync(Definition.Commands.KeySetReadAllIndices, Definition.CommandNames.KeySetReadAllIndices, null, cancellationToken));
 
     /// <summary>Writes the GroupKeyMap attribute (0x0000); the new value arrives as an attribute update.</summary>
     public Task SetGroupKeyMapAsync(IReadOnlyList<Definition.GroupKeyMapStruct> value, CancellationToken cancellationToken = default)

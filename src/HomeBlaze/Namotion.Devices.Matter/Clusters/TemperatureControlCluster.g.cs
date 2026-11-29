@@ -86,5 +86,5 @@ public partial class TemperatureControlCluster : MatterCluster
     /// <summary>Invokes the SetTemperature command (0x0000).</summary>
     [Operation(Title = "Set temperature")]
     public Task SetTemperatureAsync(int? targetTemperature, int? targetTemperatureLevel, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.SetTemperature, Definition.CommandNames.SetTemperature, new Definition.SetTemperatureRequest { TargetTemperature = ToInt16(targetTemperature, nameof(targetTemperature)), TargetTemperatureLevel = ToUInt8(targetTemperatureLevel, nameof(targetTemperatureLevel)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.SetTemperature, Definition.CommandNames.SetTemperature, new Definition.SetTemperatureRequest { TargetTemperature = ToInt16(targetTemperature, nameof(targetTemperature)), TargetTemperatureLevel = ToUInt8(targetTemperatureLevel, nameof(targetTemperatureLevel)) }, cancellationToken);
 }

@@ -64,37 +64,37 @@ public partial class ChannelCluster : MatterCluster
 
     /// <summary>Invokes the ChangeChannel command (0x0000).</summary>
     public async Task<Definition.ChangeChannelResponse> ChangeChannelAsync(string match, CancellationToken cancellationToken = default)
-        => Definition.ChangeChannelResponse.Read(await InvokeAsync(Definition.Commands.ChangeChannel, Definition.CommandNames.ChangeChannel, new Definition.ChangeChannelRequest { Match = match }, isTimed: false, cancellationToken));
+        => Definition.ChangeChannelResponse.Read(await InvokeAsync(Definition.Commands.ChangeChannel, Definition.CommandNames.ChangeChannel, new Definition.ChangeChannelRequest { Match = match }, cancellationToken));
 
     /// <summary>Invokes the ChangeChannelByNumber command (0x0002).</summary>
     [Operation(Title = "Change channel by number")]
     public Task ChangeChannelByNumberAsync(int majorNumber, int minorNumber, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.ChangeChannelByNumber, Definition.CommandNames.ChangeChannelByNumber, new Definition.ChangeChannelByNumberRequest { MajorNumber = ToUInt16(majorNumber, nameof(majorNumber)), MinorNumber = ToUInt16(minorNumber, nameof(minorNumber)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.ChangeChannelByNumber, Definition.CommandNames.ChangeChannelByNumber, new Definition.ChangeChannelByNumberRequest { MajorNumber = ToUInt16(majorNumber, nameof(majorNumber)), MinorNumber = ToUInt16(minorNumber, nameof(minorNumber)) }, cancellationToken);
 
     /// <summary>Invokes the SkipChannel command (0x0003).</summary>
     [Operation(Title = "Skip channel")]
     public Task SkipChannelAsync(int count, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.SkipChannel, Definition.CommandNames.SkipChannel, new Definition.SkipChannelRequest { Count = ToInt16(count, nameof(count)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.SkipChannel, Definition.CommandNames.SkipChannel, new Definition.SkipChannelRequest { Count = ToInt16(count, nameof(count)) }, cancellationToken);
 
     /// <summary>Invokes the GetProgramGuide command (0x0004).</summary>
     public async Task<Definition.ProgramGuideResponse> GetProgramGuideAsync(Definition.GetProgramGuideRequest request, CancellationToken cancellationToken = default)
-        => Definition.ProgramGuideResponse.Read(await InvokeAsync(Definition.Commands.GetProgramGuide, Definition.CommandNames.GetProgramGuide, request, isTimed: false, cancellationToken));
+        => Definition.ProgramGuideResponse.Read(await InvokeAsync(Definition.Commands.GetProgramGuide, Definition.CommandNames.GetProgramGuide, request, cancellationToken));
 
     /// <summary>Invokes the RecordProgram command (0x0006).</summary>
     [Operation(Title = "Record program")]
     public Task RecordProgramAsync(string programIdentifier, bool shouldRecordSeries, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.RecordProgram, Definition.CommandNames.RecordProgram, new Definition.RecordProgramRequest { ProgramIdentifier = programIdentifier, ShouldRecordSeries = shouldRecordSeries }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.RecordProgram, Definition.CommandNames.RecordProgram, new Definition.RecordProgramRequest { ProgramIdentifier = programIdentifier, ShouldRecordSeries = shouldRecordSeries }, cancellationToken);
 
     /// <summary>Invokes the RecordProgram command (0x0006).</summary>
     public Task RecordProgramAsync(Definition.RecordProgramRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.RecordProgram, Definition.CommandNames.RecordProgram, request, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.RecordProgram, Definition.CommandNames.RecordProgram, request, cancellationToken);
 
     /// <summary>Invokes the CancelRecordProgram command (0x0007).</summary>
     [Operation(Title = "Cancel record program")]
     public Task CancelRecordProgramAsync(string programIdentifier, bool shouldRecordSeries, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.CancelRecordProgram, Definition.CommandNames.CancelRecordProgram, new Definition.CancelRecordProgramRequest { ProgramIdentifier = programIdentifier, ShouldRecordSeries = shouldRecordSeries }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.CancelRecordProgram, Definition.CommandNames.CancelRecordProgram, new Definition.CancelRecordProgramRequest { ProgramIdentifier = programIdentifier, ShouldRecordSeries = shouldRecordSeries }, cancellationToken);
 
     /// <summary>Invokes the CancelRecordProgram command (0x0007).</summary>
     public Task CancelRecordProgramAsync(Definition.CancelRecordProgramRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.CancelRecordProgram, Definition.CommandNames.CancelRecordProgram, request, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.CancelRecordProgram, Definition.CommandNames.CancelRecordProgram, request, cancellationToken);
 }

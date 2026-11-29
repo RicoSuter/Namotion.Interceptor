@@ -57,5 +57,5 @@ public partial class WiFiNetworkManagementCluster : MatterCluster
 
     /// <summary>Invokes the NetworkPassphraseRequest command (0x0000).</summary>
     public async Task<Definition.NetworkPassphraseResponse> NetworkPassphraseRequestAsync(CancellationToken cancellationToken = default)
-        => Definition.NetworkPassphraseResponse.Read(await InvokeAsync(Definition.Commands.NetworkPassphraseRequest, Definition.CommandNames.NetworkPassphraseRequest, null, isTimed: false, cancellationToken));
+        => Definition.NetworkPassphraseResponse.Read(await InvokeAsync(Definition.Commands.NetworkPassphraseRequest, Definition.CommandNames.NetworkPassphraseRequest, null, cancellationToken));
 }

@@ -57,14 +57,14 @@ public partial class TlsClientManagementCluster : MatterCluster
 
     /// <summary>Invokes the ProvisionEndpoint command (0x0000).</summary>
     public async Task<Definition.ProvisionEndpointResponse> ProvisionEndpointAsync(Definition.ProvisionEndpointRequest request, CancellationToken cancellationToken = default)
-        => Definition.ProvisionEndpointResponse.Read(await InvokeAsync(Definition.Commands.ProvisionEndpoint, Definition.CommandNames.ProvisionEndpoint, request, isTimed: false, cancellationToken));
+        => Definition.ProvisionEndpointResponse.Read(await InvokeAsync(Definition.Commands.ProvisionEndpoint, Definition.CommandNames.ProvisionEndpoint, request, cancellationToken));
 
     /// <summary>Invokes the FindEndpoint command (0x0002).</summary>
     public async Task<Definition.FindEndpointResponse> FindEndpointAsync(int endpointId, CancellationToken cancellationToken = default)
-        => Definition.FindEndpointResponse.Read(await InvokeAsync(Definition.Commands.FindEndpoint, Definition.CommandNames.FindEndpoint, new Definition.FindEndpointRequest { EndpointId = ToUInt16(endpointId, nameof(endpointId)) }, isTimed: false, cancellationToken));
+        => Definition.FindEndpointResponse.Read(await InvokeAsync(Definition.Commands.FindEndpoint, Definition.CommandNames.FindEndpoint, new Definition.FindEndpointRequest { EndpointId = ToUInt16(endpointId, nameof(endpointId)) }, cancellationToken));
 
     /// <summary>Invokes the RemoveEndpoint command (0x0004).</summary>
     [Operation(Title = "Remove endpoint")]
     public Task RemoveEndpointAsync(int endpointId, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.RemoveEndpoint, Definition.CommandNames.RemoveEndpoint, new Definition.RemoveEndpointRequest { EndpointId = ToUInt16(endpointId, nameof(endpointId)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.RemoveEndpoint, Definition.CommandNames.RemoveEndpoint, new Definition.RemoveEndpointRequest { EndpointId = ToUInt16(endpointId, nameof(endpointId)) }, cancellationToken);
 }

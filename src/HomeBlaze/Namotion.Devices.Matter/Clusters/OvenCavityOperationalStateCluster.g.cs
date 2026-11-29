@@ -106,11 +106,11 @@ public partial class OvenCavityOperationalStateCluster : MatterCluster, IObserva
 
     /// <summary>Invokes the Stop command (0x0001).</summary>
     public async Task<global::Namotion.Matter.Clusters.OperationalState.OperationalCommandResponse> StopAsync(CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.OperationalState.OperationalCommandResponse.Read(await InvokeAsync(Definition.Commands.Stop, Definition.CommandNames.Stop, null, isTimed: false, cancellationToken));
+        => global::Namotion.Matter.Clusters.OperationalState.OperationalCommandResponse.Read(await InvokeAsync(Definition.Commands.Stop, Definition.CommandNames.Stop, null, cancellationToken));
 
     /// <summary>Invokes the Start command (0x0002).</summary>
     public async Task<global::Namotion.Matter.Clusters.OperationalState.OperationalCommandResponse> StartAsync(CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.OperationalState.OperationalCommandResponse.Read(await InvokeAsync(Definition.Commands.Start, Definition.CommandNames.Start, null, isTimed: false, cancellationToken));
+        => global::Namotion.Matter.Clusters.OperationalState.OperationalCommandResponse.Read(await InvokeAsync(Definition.Commands.Start, Definition.CommandNames.Start, null, cancellationToken));
 }
 
 /// <summary>The OperationalError event (0x0000) of the OvenCavityOperationalState cluster.</summary>

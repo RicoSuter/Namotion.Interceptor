@@ -107,10 +107,10 @@ public partial class MicrowaveOvenControlCluster : MatterCluster
     /// <summary>Invokes the SetCookingParameters command (0x0000).</summary>
     [Operation(Title = "Set cooking parameters")]
     public Task SetCookingParametersAsync(int? cookMode, long? cookTime, int? powerSetting, int? wattSettingIndex, bool? startAfterSetting, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.SetCookingParameters, Definition.CommandNames.SetCookingParameters, new Definition.SetCookingParametersRequest { CookMode = ToUInt8(cookMode, nameof(cookMode)), CookTime = ToUInt32(cookTime, nameof(cookTime)), PowerSetting = ToUInt8(powerSetting, nameof(powerSetting)), WattSettingIndex = ToUInt8(wattSettingIndex, nameof(wattSettingIndex)), StartAfterSetting = startAfterSetting }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.SetCookingParameters, Definition.CommandNames.SetCookingParameters, new Definition.SetCookingParametersRequest { CookMode = ToUInt8(cookMode, nameof(cookMode)), CookTime = ToUInt32(cookTime, nameof(cookTime)), PowerSetting = ToUInt8(powerSetting, nameof(powerSetting)), WattSettingIndex = ToUInt8(wattSettingIndex, nameof(wattSettingIndex)), StartAfterSetting = startAfterSetting }, cancellationToken);
 
     /// <summary>Invokes the AddMoreTime command (0x0001).</summary>
     [Operation(Title = "Add more time")]
     public Task AddMoreTimeAsync(long timeToAdd, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.AddMoreTime, Definition.CommandNames.AddMoreTime, new Definition.AddMoreTimeRequest { TimeToAdd = ToUInt32(timeToAdd, nameof(timeToAdd)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.AddMoreTime, Definition.CommandNames.AddMoreTime, new Definition.AddMoreTimeRequest { TimeToAdd = ToUInt32(timeToAdd, nameof(timeToAdd)) }, cancellationToken);
 }

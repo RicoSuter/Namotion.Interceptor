@@ -42,5 +42,5 @@ public partial class LowPowerCluster : MatterCluster
     /// <summary>Invokes the Sleep command (0x0000).</summary>
     [Operation(Title = "Sleep")]
     public Task SleepAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.Sleep, Definition.CommandNames.Sleep, null, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.Sleep, Definition.CommandNames.Sleep, null, cancellationToken);
 }

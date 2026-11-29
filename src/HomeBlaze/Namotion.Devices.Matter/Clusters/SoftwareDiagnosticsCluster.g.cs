@@ -85,7 +85,7 @@ public partial class SoftwareDiagnosticsCluster : MatterCluster, IObservable<Sof
 
     /// <summary>Invokes the ResetWatermarks command (0x0000).</summary>
     public Task ResetWatermarksAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.ResetWatermarks, Definition.CommandNames.ResetWatermarks, null, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.ResetWatermarks, Definition.CommandNames.ResetWatermarks, null, cancellationToken);
 }
 
 /// <summary>The SoftwareFault event (0x0000) of the SoftwareDiagnostics cluster.</summary>

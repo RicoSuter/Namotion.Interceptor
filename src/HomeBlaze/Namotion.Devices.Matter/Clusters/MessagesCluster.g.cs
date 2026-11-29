@@ -85,11 +85,11 @@ public partial class MessagesCluster : MatterCluster, IObservable<MessagesMessag
 
     /// <summary>Invokes the PresentMessagesRequest command (0x0000).</summary>
     public Task PresentMessagesRequestAsync(Definition.PresentMessagesRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.PresentMessagesRequest, Definition.CommandNames.PresentMessagesRequest, request, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.PresentMessagesRequest, Definition.CommandNames.PresentMessagesRequest, request, cancellationToken);
 
     /// <summary>Invokes the CancelMessagesRequest command (0x0001).</summary>
     public Task CancelMessagesRequestAsync(Definition.CancelMessagesRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.CancelMessagesRequest, Definition.CommandNames.CancelMessagesRequest, request, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.CancelMessagesRequest, Definition.CommandNames.CancelMessagesRequest, request, cancellationToken);
 }
 
 /// <summary>The MessageQueued event (0x0000) of the Messages cluster.</summary>

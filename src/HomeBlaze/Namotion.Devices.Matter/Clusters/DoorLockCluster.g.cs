@@ -401,106 +401,106 @@ public partial class DoorLockCluster : MatterCluster, IObservable<DoorLockDoorLo
     /// <summary>Invokes the LockDoor command (0x0000).</summary>
     [Operation(Title = "Lock door")]
     public Task LockDoorAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.LockDoor, Definition.CommandNames.LockDoor, new Definition.LockDoorRequest {  }, isTimed: true, cancellationToken);
+        => InvokeAsync(Definition.Commands.LockDoor, Definition.CommandNames.LockDoor, new Definition.LockDoorRequest {  }, cancellationToken, isTimed: true);
 
     /// <summary>Invokes the LockDoor command (0x0000).</summary>
     public Task LockDoorAsync(Definition.LockDoorRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.LockDoor, Definition.CommandNames.LockDoor, request, isTimed: true, cancellationToken);
+        => InvokeAsync(Definition.Commands.LockDoor, Definition.CommandNames.LockDoor, request, cancellationToken, isTimed: true);
 
     /// <summary>Invokes the UnlockDoor command (0x0001).</summary>
     [Operation(Title = "Unlock door", RequiresConfirmation = true)]
     public Task UnlockDoorAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.UnlockDoor, Definition.CommandNames.UnlockDoor, new Definition.UnlockDoorRequest {  }, isTimed: true, cancellationToken);
+        => InvokeAsync(Definition.Commands.UnlockDoor, Definition.CommandNames.UnlockDoor, new Definition.UnlockDoorRequest {  }, cancellationToken, isTimed: true);
 
     /// <summary>Invokes the UnlockDoor command (0x0001).</summary>
     public Task UnlockDoorAsync(Definition.UnlockDoorRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.UnlockDoor, Definition.CommandNames.UnlockDoor, request, isTimed: true, cancellationToken);
+        => InvokeAsync(Definition.Commands.UnlockDoor, Definition.CommandNames.UnlockDoor, request, cancellationToken, isTimed: true);
 
     /// <summary>Invokes the UnlockWithTimeout command (0x0003).</summary>
     [Operation(Title = "Unlock with timeout", RequiresConfirmation = true)]
     public Task UnlockWithTimeoutAsync(int timeout, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.UnlockWithTimeout, Definition.CommandNames.UnlockWithTimeout, new Definition.UnlockWithTimeoutRequest { Timeout = ToUInt16(timeout, nameof(timeout)) }, isTimed: true, cancellationToken);
+        => InvokeAsync(Definition.Commands.UnlockWithTimeout, Definition.CommandNames.UnlockWithTimeout, new Definition.UnlockWithTimeoutRequest { Timeout = ToUInt16(timeout, nameof(timeout)) }, cancellationToken, isTimed: true);
 
     /// <summary>Invokes the UnlockWithTimeout command (0x0003).</summary>
     public Task UnlockWithTimeoutAsync(Definition.UnlockWithTimeoutRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.UnlockWithTimeout, Definition.CommandNames.UnlockWithTimeout, request, isTimed: true, cancellationToken);
+        => InvokeAsync(Definition.Commands.UnlockWithTimeout, Definition.CommandNames.UnlockWithTimeout, request, cancellationToken, isTimed: true);
 
     /// <summary>Invokes the SetWeekDaySchedule command (0x000B).</summary>
     public Task SetWeekDayScheduleAsync(int weekDayIndex, int userIndex, Definition.DaysMaskBitmap daysMask, int startHour, int startMinute, int endHour, int endMinute, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.SetWeekDaySchedule, Definition.CommandNames.SetWeekDaySchedule, new Definition.SetWeekDayScheduleRequest { WeekDayIndex = ToUInt8(weekDayIndex, nameof(weekDayIndex)), UserIndex = ToUInt16(userIndex, nameof(userIndex)), DaysMask = daysMask, StartHour = ToUInt8(startHour, nameof(startHour)), StartMinute = ToUInt8(startMinute, nameof(startMinute)), EndHour = ToUInt8(endHour, nameof(endHour)), EndMinute = ToUInt8(endMinute, nameof(endMinute)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.SetWeekDaySchedule, Definition.CommandNames.SetWeekDaySchedule, new Definition.SetWeekDayScheduleRequest { WeekDayIndex = ToUInt8(weekDayIndex, nameof(weekDayIndex)), UserIndex = ToUInt16(userIndex, nameof(userIndex)), DaysMask = daysMask, StartHour = ToUInt8(startHour, nameof(startHour)), StartMinute = ToUInt8(startMinute, nameof(startMinute)), EndHour = ToUInt8(endHour, nameof(endHour)), EndMinute = ToUInt8(endMinute, nameof(endMinute)) }, cancellationToken);
 
     /// <summary>Invokes the GetWeekDaySchedule command (0x000C).</summary>
     public async Task<Definition.GetWeekDayScheduleResponse> GetWeekDayScheduleAsync(int weekDayIndex, int userIndex, CancellationToken cancellationToken = default)
-        => Definition.GetWeekDayScheduleResponse.Read(await InvokeAsync(Definition.Commands.GetWeekDaySchedule, Definition.CommandNames.GetWeekDaySchedule, new Definition.GetWeekDayScheduleRequest { WeekDayIndex = ToUInt8(weekDayIndex, nameof(weekDayIndex)), UserIndex = ToUInt16(userIndex, nameof(userIndex)) }, isTimed: false, cancellationToken));
+        => Definition.GetWeekDayScheduleResponse.Read(await InvokeAsync(Definition.Commands.GetWeekDaySchedule, Definition.CommandNames.GetWeekDaySchedule, new Definition.GetWeekDayScheduleRequest { WeekDayIndex = ToUInt8(weekDayIndex, nameof(weekDayIndex)), UserIndex = ToUInt16(userIndex, nameof(userIndex)) }, cancellationToken));
 
     /// <summary>Invokes the ClearWeekDaySchedule command (0x000D).</summary>
     public Task ClearWeekDayScheduleAsync(int weekDayIndex, int userIndex, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.ClearWeekDaySchedule, Definition.CommandNames.ClearWeekDaySchedule, new Definition.ClearWeekDayScheduleRequest { WeekDayIndex = ToUInt8(weekDayIndex, nameof(weekDayIndex)), UserIndex = ToUInt16(userIndex, nameof(userIndex)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.ClearWeekDaySchedule, Definition.CommandNames.ClearWeekDaySchedule, new Definition.ClearWeekDayScheduleRequest { WeekDayIndex = ToUInt8(weekDayIndex, nameof(weekDayIndex)), UserIndex = ToUInt16(userIndex, nameof(userIndex)) }, cancellationToken);
 
     /// <summary>Invokes the SetYearDaySchedule command (0x000E).</summary>
     public Task SetYearDayScheduleAsync(Definition.SetYearDayScheduleRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.SetYearDaySchedule, Definition.CommandNames.SetYearDaySchedule, request, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.SetYearDaySchedule, Definition.CommandNames.SetYearDaySchedule, request, cancellationToken);
 
     /// <summary>Invokes the GetYearDaySchedule command (0x000F).</summary>
     public async Task<Definition.GetYearDayScheduleResponse> GetYearDayScheduleAsync(int yearDayIndex, int userIndex, CancellationToken cancellationToken = default)
-        => Definition.GetYearDayScheduleResponse.Read(await InvokeAsync(Definition.Commands.GetYearDaySchedule, Definition.CommandNames.GetYearDaySchedule, new Definition.GetYearDayScheduleRequest { YearDayIndex = ToUInt8(yearDayIndex, nameof(yearDayIndex)), UserIndex = ToUInt16(userIndex, nameof(userIndex)) }, isTimed: false, cancellationToken));
+        => Definition.GetYearDayScheduleResponse.Read(await InvokeAsync(Definition.Commands.GetYearDaySchedule, Definition.CommandNames.GetYearDaySchedule, new Definition.GetYearDayScheduleRequest { YearDayIndex = ToUInt8(yearDayIndex, nameof(yearDayIndex)), UserIndex = ToUInt16(userIndex, nameof(userIndex)) }, cancellationToken));
 
     /// <summary>Invokes the ClearYearDaySchedule command (0x0010).</summary>
     public Task ClearYearDayScheduleAsync(int yearDayIndex, int userIndex, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.ClearYearDaySchedule, Definition.CommandNames.ClearYearDaySchedule, new Definition.ClearYearDayScheduleRequest { YearDayIndex = ToUInt8(yearDayIndex, nameof(yearDayIndex)), UserIndex = ToUInt16(userIndex, nameof(userIndex)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.ClearYearDaySchedule, Definition.CommandNames.ClearYearDaySchedule, new Definition.ClearYearDayScheduleRequest { YearDayIndex = ToUInt8(yearDayIndex, nameof(yearDayIndex)), UserIndex = ToUInt16(userIndex, nameof(userIndex)) }, cancellationToken);
 
     /// <summary>Invokes the SetHolidaySchedule command (0x0011).</summary>
     public Task SetHolidayScheduleAsync(Definition.SetHolidayScheduleRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.SetHolidaySchedule, Definition.CommandNames.SetHolidaySchedule, request, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.SetHolidaySchedule, Definition.CommandNames.SetHolidaySchedule, request, cancellationToken);
 
     /// <summary>Invokes the GetHolidaySchedule command (0x0012).</summary>
     public async Task<Definition.GetHolidayScheduleResponse> GetHolidayScheduleAsync(int holidayIndex, CancellationToken cancellationToken = default)
-        => Definition.GetHolidayScheduleResponse.Read(await InvokeAsync(Definition.Commands.GetHolidaySchedule, Definition.CommandNames.GetHolidaySchedule, new Definition.GetHolidayScheduleRequest { HolidayIndex = ToUInt8(holidayIndex, nameof(holidayIndex)) }, isTimed: false, cancellationToken));
+        => Definition.GetHolidayScheduleResponse.Read(await InvokeAsync(Definition.Commands.GetHolidaySchedule, Definition.CommandNames.GetHolidaySchedule, new Definition.GetHolidayScheduleRequest { HolidayIndex = ToUInt8(holidayIndex, nameof(holidayIndex)) }, cancellationToken));
 
     /// <summary>Invokes the ClearHolidaySchedule command (0x0013).</summary>
     public Task ClearHolidayScheduleAsync(int holidayIndex, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.ClearHolidaySchedule, Definition.CommandNames.ClearHolidaySchedule, new Definition.ClearHolidayScheduleRequest { HolidayIndex = ToUInt8(holidayIndex, nameof(holidayIndex)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.ClearHolidaySchedule, Definition.CommandNames.ClearHolidaySchedule, new Definition.ClearHolidayScheduleRequest { HolidayIndex = ToUInt8(holidayIndex, nameof(holidayIndex)) }, cancellationToken);
 
     /// <summary>Invokes the SetUser command (0x001A).</summary>
     public Task SetUserAsync(Definition.DataOperationTypeEnum operationType, int userIndex, string? userName, long? userUniqueId, Definition.UserStatusEnum? userStatus, Definition.UserTypeEnum? userType, Definition.CredentialRuleEnum? credentialRule, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.SetUser, Definition.CommandNames.SetUser, new Definition.SetUserRequest { OperationType = operationType, UserIndex = ToUInt16(userIndex, nameof(userIndex)), UserName = userName, UserUniqueId = ToUInt32(userUniqueId, nameof(userUniqueId)), UserStatus = userStatus, UserType = userType, CredentialRule = credentialRule }, isTimed: true, cancellationToken);
+        => InvokeAsync(Definition.Commands.SetUser, Definition.CommandNames.SetUser, new Definition.SetUserRequest { OperationType = operationType, UserIndex = ToUInt16(userIndex, nameof(userIndex)), UserName = userName, UserUniqueId = ToUInt32(userUniqueId, nameof(userUniqueId)), UserStatus = userStatus, UserType = userType, CredentialRule = credentialRule }, cancellationToken, isTimed: true);
 
     /// <summary>Invokes the GetUser command (0x001B).</summary>
     public async Task<Definition.GetUserResponse> GetUserAsync(int userIndex, CancellationToken cancellationToken = default)
-        => Definition.GetUserResponse.Read(await InvokeAsync(Definition.Commands.GetUser, Definition.CommandNames.GetUser, new Definition.GetUserRequest { UserIndex = ToUInt16(userIndex, nameof(userIndex)) }, isTimed: false, cancellationToken));
+        => Definition.GetUserResponse.Read(await InvokeAsync(Definition.Commands.GetUser, Definition.CommandNames.GetUser, new Definition.GetUserRequest { UserIndex = ToUInt16(userIndex, nameof(userIndex)) }, cancellationToken));
 
     /// <summary>Invokes the ClearUser command (0x001D).</summary>
     public Task ClearUserAsync(int userIndex, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.ClearUser, Definition.CommandNames.ClearUser, new Definition.ClearUserRequest { UserIndex = ToUInt16(userIndex, nameof(userIndex)) }, isTimed: true, cancellationToken);
+        => InvokeAsync(Definition.Commands.ClearUser, Definition.CommandNames.ClearUser, new Definition.ClearUserRequest { UserIndex = ToUInt16(userIndex, nameof(userIndex)) }, cancellationToken, isTimed: true);
 
     /// <summary>Invokes the SetCredential command (0x0022).</summary>
     public async Task<Definition.SetCredentialResponse> SetCredentialAsync(Definition.SetCredentialRequest request, CancellationToken cancellationToken = default)
-        => Definition.SetCredentialResponse.Read(await InvokeAsync(Definition.Commands.SetCredential, Definition.CommandNames.SetCredential, request, isTimed: true, cancellationToken));
+        => Definition.SetCredentialResponse.Read(await InvokeAsync(Definition.Commands.SetCredential, Definition.CommandNames.SetCredential, request, cancellationToken, isTimed: true));
 
     /// <summary>Invokes the GetCredentialStatus command (0x0024).</summary>
     public async Task<Definition.GetCredentialStatusResponse> GetCredentialStatusAsync(Definition.GetCredentialStatusRequest request, CancellationToken cancellationToken = default)
-        => Definition.GetCredentialStatusResponse.Read(await InvokeAsync(Definition.Commands.GetCredentialStatus, Definition.CommandNames.GetCredentialStatus, request, isTimed: false, cancellationToken));
+        => Definition.GetCredentialStatusResponse.Read(await InvokeAsync(Definition.Commands.GetCredentialStatus, Definition.CommandNames.GetCredentialStatus, request, cancellationToken));
 
     /// <summary>Invokes the ClearCredential command (0x0026).</summary>
     public Task ClearCredentialAsync(Definition.ClearCredentialRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.ClearCredential, Definition.CommandNames.ClearCredential, request, isTimed: true, cancellationToken);
+        => InvokeAsync(Definition.Commands.ClearCredential, Definition.CommandNames.ClearCredential, request, cancellationToken, isTimed: true);
 
     /// <summary>Invokes the UnboltDoor command (0x0027).</summary>
     [Operation(Title = "Unbolt door", RequiresConfirmation = true)]
     public Task UnboltDoorAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.UnboltDoor, Definition.CommandNames.UnboltDoor, new Definition.UnboltDoorRequest {  }, isTimed: true, cancellationToken);
+        => InvokeAsync(Definition.Commands.UnboltDoor, Definition.CommandNames.UnboltDoor, new Definition.UnboltDoorRequest {  }, cancellationToken, isTimed: true);
 
     /// <summary>Invokes the UnboltDoor command (0x0027).</summary>
     public Task UnboltDoorAsync(Definition.UnboltDoorRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.UnboltDoor, Definition.CommandNames.UnboltDoor, request, isTimed: true, cancellationToken);
+        => InvokeAsync(Definition.Commands.UnboltDoor, Definition.CommandNames.UnboltDoor, request, cancellationToken, isTimed: true);
 
     /// <summary>Invokes the SetAliroReaderConfig command (0x0028).</summary>
     public Task SetAliroReaderConfigAsync(Definition.SetAliroReaderConfigRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.SetAliroReaderConfig, Definition.CommandNames.SetAliroReaderConfig, request, isTimed: true, cancellationToken);
+        => InvokeAsync(Definition.Commands.SetAliroReaderConfig, Definition.CommandNames.SetAliroReaderConfig, request, cancellationToken, isTimed: true);
 
     /// <summary>Invokes the ClearAliroReaderConfig command (0x0029).</summary>
     public Task ClearAliroReaderConfigAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.ClearAliroReaderConfig, Definition.CommandNames.ClearAliroReaderConfig, null, isTimed: true, cancellationToken);
+        => InvokeAsync(Definition.Commands.ClearAliroReaderConfig, Definition.CommandNames.ClearAliroReaderConfig, null, cancellationToken, isTimed: true);
 
     /// <summary>Writes the DoorOpenEvents attribute (0x0004); the new value arrives as an attribute update.</summary>
     public Task SetDoorOpenEventsAsync(uint value, CancellationToken cancellationToken = default)

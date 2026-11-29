@@ -106,19 +106,19 @@ public partial class OperationalStateCluster : MatterCluster, IObservable<Operat
 
     /// <summary>Invokes the Pause command (0x0000).</summary>
     public async Task<Definition.OperationalCommandResponse> PauseAsync(CancellationToken cancellationToken = default)
-        => Definition.OperationalCommandResponse.Read(await InvokeAsync(Definition.Commands.Pause, Definition.CommandNames.Pause, null, isTimed: false, cancellationToken));
+        => Definition.OperationalCommandResponse.Read(await InvokeAsync(Definition.Commands.Pause, Definition.CommandNames.Pause, null, cancellationToken));
 
     /// <summary>Invokes the Stop command (0x0001).</summary>
     public async Task<Definition.OperationalCommandResponse> StopAsync(CancellationToken cancellationToken = default)
-        => Definition.OperationalCommandResponse.Read(await InvokeAsync(Definition.Commands.Stop, Definition.CommandNames.Stop, null, isTimed: false, cancellationToken));
+        => Definition.OperationalCommandResponse.Read(await InvokeAsync(Definition.Commands.Stop, Definition.CommandNames.Stop, null, cancellationToken));
 
     /// <summary>Invokes the Start command (0x0002).</summary>
     public async Task<Definition.OperationalCommandResponse> StartAsync(CancellationToken cancellationToken = default)
-        => Definition.OperationalCommandResponse.Read(await InvokeAsync(Definition.Commands.Start, Definition.CommandNames.Start, null, isTimed: false, cancellationToken));
+        => Definition.OperationalCommandResponse.Read(await InvokeAsync(Definition.Commands.Start, Definition.CommandNames.Start, null, cancellationToken));
 
     /// <summary>Invokes the Resume command (0x0003).</summary>
     public async Task<Definition.OperationalCommandResponse> ResumeAsync(CancellationToken cancellationToken = default)
-        => Definition.OperationalCommandResponse.Read(await InvokeAsync(Definition.Commands.Resume, Definition.CommandNames.Resume, null, isTimed: false, cancellationToken));
+        => Definition.OperationalCommandResponse.Read(await InvokeAsync(Definition.Commands.Resume, Definition.CommandNames.Resume, null, cancellationToken));
 }
 
 /// <summary>The OperationalError event (0x0000) of the OperationalState cluster.</summary>

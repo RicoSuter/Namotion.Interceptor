@@ -209,7 +209,7 @@ public partial class BridgedDeviceBasicInformationCluster : MatterCluster, IObse
 
     /// <summary>Invokes the KeepActive command (0x0080).</summary>
     public Task KeepActiveAsync(long stayActiveDuration, long timeoutMs, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.KeepActive, Definition.CommandNames.KeepActive, new Definition.KeepActiveRequest { StayActiveDuration = ToUInt32(stayActiveDuration, nameof(stayActiveDuration)), TimeoutMs = ToUInt32(timeoutMs, nameof(timeoutMs)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.KeepActive, Definition.CommandNames.KeepActive, new Definition.KeepActiveRequest { StayActiveDuration = ToUInt32(stayActiveDuration, nameof(stayActiveDuration)), TimeoutMs = ToUInt32(timeoutMs, nameof(timeoutMs)) }, cancellationToken);
 
     /// <summary>Writes the NodeLabel attribute (0x0005); the new value arrives as an attribute update.</summary>
     public Task SetNodeLabelAsync(string value, CancellationToken cancellationToken = default)

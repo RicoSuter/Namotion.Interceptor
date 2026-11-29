@@ -148,15 +148,15 @@ public partial class GeneralDiagnosticsCluster : MatterCluster, IObservable<Gene
 
     /// <summary>Invokes the TestEventTrigger command (0x0000).</summary>
     public Task TestEventTriggerAsync(Definition.TestEventTriggerRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.TestEventTrigger, Definition.CommandNames.TestEventTrigger, request, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.TestEventTrigger, Definition.CommandNames.TestEventTrigger, request, cancellationToken);
 
     /// <summary>Invokes the TimeSnapshot command (0x0001).</summary>
     public async Task<Definition.TimeSnapshotResponse> TimeSnapshotAsync(CancellationToken cancellationToken = default)
-        => Definition.TimeSnapshotResponse.Read(await InvokeAsync(Definition.Commands.TimeSnapshot, Definition.CommandNames.TimeSnapshot, null, isTimed: false, cancellationToken));
+        => Definition.TimeSnapshotResponse.Read(await InvokeAsync(Definition.Commands.TimeSnapshot, Definition.CommandNames.TimeSnapshot, null, cancellationToken));
 
     /// <summary>Invokes the PayloadTestRequest command (0x0003).</summary>
     public async Task<Definition.PayloadTestResponse> PayloadTestRequestAsync(Definition.PayloadTestRequest request, CancellationToken cancellationToken = default)
-        => Definition.PayloadTestResponse.Read(await InvokeAsync(Definition.Commands.PayloadTestRequest, Definition.CommandNames.PayloadTestRequest, request, isTimed: false, cancellationToken));
+        => Definition.PayloadTestResponse.Read(await InvokeAsync(Definition.Commands.PayloadTestRequest, Definition.CommandNames.PayloadTestRequest, request, cancellationToken));
 }
 
 /// <summary>The HardwareFaultChange event (0x0000) of the GeneralDiagnostics cluster.</summary>

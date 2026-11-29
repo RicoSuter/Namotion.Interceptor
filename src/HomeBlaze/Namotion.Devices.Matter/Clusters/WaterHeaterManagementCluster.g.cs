@@ -105,12 +105,12 @@ public partial class WaterHeaterManagementCluster : MatterCluster, IObservable<W
 
     /// <summary>Invokes the Boost command (0x0000).</summary>
     public Task BoostAsync(Definition.BoostRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.Boost, Definition.CommandNames.Boost, request, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.Boost, Definition.CommandNames.Boost, request, cancellationToken);
 
     /// <summary>Invokes the CancelBoost command (0x0001).</summary>
     [Operation(Title = "Cancel boost")]
     public Task CancelBoostAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.CancelBoost, Definition.CommandNames.CancelBoost, null, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.CancelBoost, Definition.CommandNames.CancelBoost, null, cancellationToken);
 }
 
 /// <summary>The BoostStarted event (0x0000) of the WaterHeaterManagement cluster.</summary>

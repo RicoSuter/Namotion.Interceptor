@@ -220,7 +220,7 @@ public partial class SmokeCoAlarmCluster : MatterCluster, IObservable<SmokeCoAla
     /// <summary>Invokes the SelfTestRequest command (0x0000).</summary>
     [Operation(Title = "Self test request")]
     public Task SelfTestRequestAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.SelfTestRequest, Definition.CommandNames.SelfTestRequest, null, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.SelfTestRequest, Definition.CommandNames.SelfTestRequest, null, cancellationToken);
 
     /// <summary>Writes the SmokeSensitivityLevel attribute (0x000B); the new value arrives as an attribute update.</summary>
     public Task SetSmokeSensitivityLevelAsync(Definition.SensitivityEnum value, CancellationToken cancellationToken = default)

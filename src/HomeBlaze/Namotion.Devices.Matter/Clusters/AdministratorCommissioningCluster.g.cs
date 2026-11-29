@@ -64,13 +64,13 @@ public partial class AdministratorCommissioningCluster : MatterCluster
 
     /// <summary>Invokes the OpenCommissioningWindow command (0x0000).</summary>
     public Task OpenCommissioningWindowAsync(Definition.OpenCommissioningWindowRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.OpenCommissioningWindow, Definition.CommandNames.OpenCommissioningWindow, request, isTimed: true, cancellationToken);
+        => InvokeAsync(Definition.Commands.OpenCommissioningWindow, Definition.CommandNames.OpenCommissioningWindow, request, cancellationToken, isTimed: true);
 
     /// <summary>Invokes the OpenBasicCommissioningWindow command (0x0001).</summary>
     public Task OpenBasicCommissioningWindowAsync(int commissioningTimeout, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.OpenBasicCommissioningWindow, Definition.CommandNames.OpenBasicCommissioningWindow, new Definition.OpenBasicCommissioningWindowRequest { CommissioningTimeout = ToUInt16(commissioningTimeout, nameof(commissioningTimeout)) }, isTimed: true, cancellationToken);
+        => InvokeAsync(Definition.Commands.OpenBasicCommissioningWindow, Definition.CommandNames.OpenBasicCommissioningWindow, new Definition.OpenBasicCommissioningWindowRequest { CommissioningTimeout = ToUInt16(commissioningTimeout, nameof(commissioningTimeout)) }, cancellationToken, isTimed: true);
 
     /// <summary>Invokes the RevokeCommissioning command (0x0002).</summary>
     public Task RevokeCommissioningAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.RevokeCommissioning, Definition.CommandNames.RevokeCommissioning, null, isTimed: true, cancellationToken);
+        => InvokeAsync(Definition.Commands.RevokeCommissioning, Definition.CommandNames.RevokeCommissioning, null, cancellationToken, isTimed: true);
 }

@@ -55,25 +55,25 @@ public partial class AccountLoginCluster : MatterCluster, IObservable<AccountLog
 
     /// <summary>Invokes the GetSetupPin command (0x0000).</summary>
     public async Task<Definition.GetSetupPinResponse> GetSetupPinAsync(string tempAccountIdentifier, CancellationToken cancellationToken = default)
-        => Definition.GetSetupPinResponse.Read(await InvokeAsync(Definition.Commands.GetSetupPin, Definition.CommandNames.GetSetupPin, new Definition.GetSetupPinRequest { TempAccountIdentifier = tempAccountIdentifier }, isTimed: true, cancellationToken));
+        => Definition.GetSetupPinResponse.Read(await InvokeAsync(Definition.Commands.GetSetupPin, Definition.CommandNames.GetSetupPin, new Definition.GetSetupPinRequest { TempAccountIdentifier = tempAccountIdentifier }, cancellationToken, isTimed: true));
 
     /// <summary>Invokes the Login command (0x0002).</summary>
     [Operation(Title = "Login")]
     public Task LoginAsync(string tempAccountIdentifier, string setupPin, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.Login, Definition.CommandNames.Login, new Definition.LoginRequest { TempAccountIdentifier = tempAccountIdentifier, SetupPin = setupPin }, isTimed: true, cancellationToken);
+        => InvokeAsync(Definition.Commands.Login, Definition.CommandNames.Login, new Definition.LoginRequest { TempAccountIdentifier = tempAccountIdentifier, SetupPin = setupPin }, cancellationToken, isTimed: true);
 
     /// <summary>Invokes the Login command (0x0002).</summary>
     public Task LoginAsync(Definition.LoginRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.Login, Definition.CommandNames.Login, request, isTimed: true, cancellationToken);
+        => InvokeAsync(Definition.Commands.Login, Definition.CommandNames.Login, request, cancellationToken, isTimed: true);
 
     /// <summary>Invokes the Logout command (0x0003).</summary>
     [Operation(Title = "Logout")]
     public Task LogoutAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.Logout, Definition.CommandNames.Logout, new Definition.LogoutRequest {  }, isTimed: true, cancellationToken);
+        => InvokeAsync(Definition.Commands.Logout, Definition.CommandNames.Logout, new Definition.LogoutRequest {  }, cancellationToken, isTimed: true);
 
     /// <summary>Invokes the Logout command (0x0003).</summary>
     public Task LogoutAsync(Definition.LogoutRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.Logout, Definition.CommandNames.Logout, request, isTimed: true, cancellationToken);
+        => InvokeAsync(Definition.Commands.Logout, Definition.CommandNames.Logout, request, cancellationToken, isTimed: true);
 }
 
 /// <summary>The LoggedOut event (0x0000) of the AccountLogin cluster.</summary>

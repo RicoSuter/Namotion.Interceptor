@@ -71,7 +71,7 @@ public partial class TargetNavigatorCluster : MatterCluster, IObservable<TargetN
 
     /// <summary>Invokes the NavigateTarget command (0x0000).</summary>
     public async Task<Definition.NavigateTargetResponse> NavigateTargetAsync(int target, string? data, CancellationToken cancellationToken = default)
-        => Definition.NavigateTargetResponse.Read(await InvokeAsync(Definition.Commands.NavigateTarget, Definition.CommandNames.NavigateTarget, new Definition.NavigateTargetRequest { Target = ToUInt8(target, nameof(target)), Data = data }, isTimed: false, cancellationToken));
+        => Definition.NavigateTargetResponse.Read(await InvokeAsync(Definition.Commands.NavigateTarget, Definition.CommandNames.NavigateTarget, new Definition.NavigateTargetRequest { Target = ToUInt8(target, nameof(target)), Data = data }, cancellationToken));
 }
 
 /// <summary>The TargetUpdated event (0x0000) of the TargetNavigator cluster.</summary>

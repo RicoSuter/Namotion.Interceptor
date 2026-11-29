@@ -85,17 +85,17 @@ public partial class ThreadBorderRouterManagementCluster : MatterCluster
 
     /// <summary>Invokes the GetActiveDatasetRequest command (0x0000).</summary>
     public async Task<Definition.DatasetResponse> GetActiveDatasetRequestAsync(CancellationToken cancellationToken = default)
-        => Definition.DatasetResponse.Read(await InvokeAsync(Definition.Commands.GetActiveDatasetRequest, Definition.CommandNames.GetActiveDatasetRequest, null, isTimed: false, cancellationToken));
+        => Definition.DatasetResponse.Read(await InvokeAsync(Definition.Commands.GetActiveDatasetRequest, Definition.CommandNames.GetActiveDatasetRequest, null, cancellationToken));
 
     /// <summary>Invokes the GetPendingDatasetRequest command (0x0001).</summary>
     public async Task<Definition.DatasetResponse> GetPendingDatasetRequestAsync(CancellationToken cancellationToken = default)
-        => Definition.DatasetResponse.Read(await InvokeAsync(Definition.Commands.GetPendingDatasetRequest, Definition.CommandNames.GetPendingDatasetRequest, null, isTimed: false, cancellationToken));
+        => Definition.DatasetResponse.Read(await InvokeAsync(Definition.Commands.GetPendingDatasetRequest, Definition.CommandNames.GetPendingDatasetRequest, null, cancellationToken));
 
     /// <summary>Invokes the SetActiveDatasetRequest command (0x0003).</summary>
     public Task SetActiveDatasetRequestAsync(Definition.SetActiveDatasetRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.SetActiveDatasetRequest, Definition.CommandNames.SetActiveDatasetRequest, request, isTimed: true, cancellationToken);
+        => InvokeAsync(Definition.Commands.SetActiveDatasetRequest, Definition.CommandNames.SetActiveDatasetRequest, request, cancellationToken, isTimed: true);
 
     /// <summary>Invokes the SetPendingDatasetRequest command (0x0004).</summary>
     public Task SetPendingDatasetRequestAsync(Definition.SetPendingDatasetRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.SetPendingDatasetRequest, Definition.CommandNames.SetPendingDatasetRequest, request, isTimed: true, cancellationToken);
+        => InvokeAsync(Definition.Commands.SetPendingDatasetRequest, Definition.CommandNames.SetPendingDatasetRequest, request, cancellationToken, isTimed: true);
 }

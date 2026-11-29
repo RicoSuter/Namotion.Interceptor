@@ -126,7 +126,7 @@ public abstract partial class MatterCluster : ITitleProvider
     /// <summary>Invokes a command of this cluster.</summary>
     /// <exception cref="InvalidOperationException">The controller is not connected.</exception>
     /// <exception cref="MatterException">The device rejected the command.</exception>
-    private protected Task<MatterValue> InvokeAsync(uint commandId, string commandName, IMatterPayload? payload, bool isTimed, CancellationToken cancellationToken)
+    private protected Task<MatterValue> InvokeAsync(uint commandId, string commandName, IMatterPayload? payload, CancellationToken cancellationToken, bool isTimed = false)
         => _node.GetConnection().InvokeAsync(
             _node.NodeId, new CommandPath(EndpointNumber, ClusterId, commandId), commandName, payload, isTimed ? TimedRequestTimeout : null, cancellationToken);
 

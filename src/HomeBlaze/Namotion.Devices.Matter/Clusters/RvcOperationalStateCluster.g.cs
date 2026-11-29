@@ -106,15 +106,15 @@ public partial class RvcOperationalStateCluster : MatterCluster, IObservable<Rvc
 
     /// <summary>Invokes the Pause command (0x0000).</summary>
     public async Task<Definition.OperationalCommandResponse> PauseAsync(CancellationToken cancellationToken = default)
-        => Definition.OperationalCommandResponse.Read(await InvokeAsync(Definition.Commands.Pause, Definition.CommandNames.Pause, null, isTimed: false, cancellationToken));
+        => Definition.OperationalCommandResponse.Read(await InvokeAsync(Definition.Commands.Pause, Definition.CommandNames.Pause, null, cancellationToken));
 
     /// <summary>Invokes the Resume command (0x0003).</summary>
     public async Task<Definition.OperationalCommandResponse> ResumeAsync(CancellationToken cancellationToken = default)
-        => Definition.OperationalCommandResponse.Read(await InvokeAsync(Definition.Commands.Resume, Definition.CommandNames.Resume, null, isTimed: false, cancellationToken));
+        => Definition.OperationalCommandResponse.Read(await InvokeAsync(Definition.Commands.Resume, Definition.CommandNames.Resume, null, cancellationToken));
 
     /// <summary>Invokes the GoHome command (0x0080).</summary>
     public async Task<Definition.OperationalCommandResponse> GoHomeAsync(CancellationToken cancellationToken = default)
-        => Definition.OperationalCommandResponse.Read(await InvokeAsync(Definition.Commands.GoHome, Definition.CommandNames.GoHome, null, isTimed: false, cancellationToken));
+        => Definition.OperationalCommandResponse.Read(await InvokeAsync(Definition.Commands.GoHome, Definition.CommandNames.GoHome, null, cancellationToken));
 }
 
 /// <summary>The OperationalError event (0x0000) of the RvcOperationalState cluster.</summary>

@@ -142,12 +142,12 @@ public partial class ValveConfigurationAndControlCluster : MatterCluster, IObser
     /// <summary>Invokes the Open command (0x0000).</summary>
     [Operation(Title = "Open")]
     public Task OpenAsync(long? openDuration, int? targetLevel, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.Open, Definition.CommandNames.Open, new Definition.OpenRequest { OpenDuration = ToUInt32(openDuration, nameof(openDuration)), TargetLevel = ToUInt8(targetLevel, nameof(targetLevel)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.Open, Definition.CommandNames.Open, new Definition.OpenRequest { OpenDuration = ToUInt32(openDuration, nameof(openDuration)), TargetLevel = ToUInt8(targetLevel, nameof(targetLevel)) }, cancellationToken);
 
     /// <summary>Invokes the Close command (0x0001).</summary>
     [Operation(Title = "Close")]
     public Task CloseAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.Close, Definition.CommandNames.Close, null, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.Close, Definition.CommandNames.Close, null, cancellationToken);
 
     /// <summary>Writes the DefaultOpenDuration attribute (0x0001); the new value arrives as an attribute update.</summary>
     public Task SetDefaultOpenDurationAsync(uint? value, CancellationToken cancellationToken = default)

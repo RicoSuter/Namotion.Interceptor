@@ -133,39 +133,39 @@ public partial class DeviceEnergyManagementCluster : MatterCluster, IObservable<
     /// <summary>Invokes the PowerAdjustRequest command (0x0000).</summary>
     [Operation(Title = "Power adjust request")]
     public Task PowerAdjustRequestAsync(long power, long duration, Definition.AdjustmentCauseEnum cause, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.PowerAdjustRequest, Definition.CommandNames.PowerAdjustRequest, new Definition.PowerAdjustRequest { Power = power, Duration = ToUInt32(duration, nameof(duration)), Cause = cause }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.PowerAdjustRequest, Definition.CommandNames.PowerAdjustRequest, new Definition.PowerAdjustRequest { Power = power, Duration = ToUInt32(duration, nameof(duration)), Cause = cause }, cancellationToken);
 
     /// <summary>Invokes the CancelPowerAdjustRequest command (0x0001).</summary>
     [Operation(Title = "Cancel power adjust request")]
     public Task CancelPowerAdjustRequestAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.CancelPowerAdjustRequest, Definition.CommandNames.CancelPowerAdjustRequest, null, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.CancelPowerAdjustRequest, Definition.CommandNames.CancelPowerAdjustRequest, null, cancellationToken);
 
     /// <summary>Invokes the StartTimeAdjustRequest command (0x0002).</summary>
     public Task StartTimeAdjustRequestAsync(Definition.StartTimeAdjustRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.StartTimeAdjustRequest, Definition.CommandNames.StartTimeAdjustRequest, request, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.StartTimeAdjustRequest, Definition.CommandNames.StartTimeAdjustRequest, request, cancellationToken);
 
     /// <summary>Invokes the PauseRequest command (0x0003).</summary>
     [Operation(Title = "Pause request")]
     public Task PauseRequestAsync(long duration, Definition.AdjustmentCauseEnum cause, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.PauseRequest, Definition.CommandNames.PauseRequest, new Definition.PauseRequest { Duration = ToUInt32(duration, nameof(duration)), Cause = cause }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.PauseRequest, Definition.CommandNames.PauseRequest, new Definition.PauseRequest { Duration = ToUInt32(duration, nameof(duration)), Cause = cause }, cancellationToken);
 
     /// <summary>Invokes the ResumeRequest command (0x0004).</summary>
     [Operation(Title = "Resume request")]
     public Task ResumeRequestAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.ResumeRequest, Definition.CommandNames.ResumeRequest, null, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.ResumeRequest, Definition.CommandNames.ResumeRequest, null, cancellationToken);
 
     /// <summary>Invokes the ModifyForecastRequest command (0x0005).</summary>
     public Task ModifyForecastRequestAsync(Definition.ModifyForecastRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.ModifyForecastRequest, Definition.CommandNames.ModifyForecastRequest, request, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.ModifyForecastRequest, Definition.CommandNames.ModifyForecastRequest, request, cancellationToken);
 
     /// <summary>Invokes the RequestConstraintBasedForecast command (0x0006).</summary>
     public Task RequestConstraintBasedForecastAsync(Definition.RequestConstraintBasedForecastRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.RequestConstraintBasedForecast, Definition.CommandNames.RequestConstraintBasedForecast, request, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.RequestConstraintBasedForecast, Definition.CommandNames.RequestConstraintBasedForecast, request, cancellationToken);
 
     /// <summary>Invokes the CancelRequest command (0x0007).</summary>
     [Operation(Title = "Cancel request")]
     public Task CancelRequestAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.CancelRequest, Definition.CommandNames.CancelRequest, null, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.CancelRequest, Definition.CommandNames.CancelRequest, null, cancellationToken);
 }
 
 /// <summary>The PowerAdjustStart event (0x0000) of the DeviceEnergyManagement cluster.</summary>

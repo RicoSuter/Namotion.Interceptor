@@ -57,5 +57,5 @@ public partial class OvenModeCluster : MatterCluster
 
     /// <summary>Invokes the ChangeToMode command (0x0000).</summary>
     public async Task<global::Namotion.Matter.Clusters.ModeBase.ChangeToModeResponse> ChangeToModeAsync(int newMode, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.ModeBase.ChangeToModeResponse.Read(await InvokeAsync(Definition.Commands.ChangeToMode, Definition.CommandNames.ChangeToMode, new global::Namotion.Matter.Clusters.ModeBase.ChangeToModeRequest { NewMode = ToUInt8(newMode, nameof(newMode)) }, isTimed: false, cancellationToken));
+        => global::Namotion.Matter.Clusters.ModeBase.ChangeToModeResponse.Read(await InvokeAsync(Definition.Commands.ChangeToMode, Definition.CommandNames.ChangeToMode, new global::Namotion.Matter.Clusters.ModeBase.ChangeToModeRequest { NewMode = ToUInt8(newMode, nameof(newMode)) }, cancellationToken));
 }

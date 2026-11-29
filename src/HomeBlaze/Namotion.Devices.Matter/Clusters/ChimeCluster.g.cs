@@ -79,7 +79,7 @@ public partial class ChimeCluster : MatterCluster, IObservable<ChimeChimeStarted
     /// <summary>Invokes the PlayChimeSound command (0x0000).</summary>
     [Operation(Title = "Play chime sound")]
     public Task PlayChimeSoundAsync(int? chimeId, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.PlayChimeSound, Definition.CommandNames.PlayChimeSound, new Definition.PlayChimeSoundRequest { ChimeId = ToUInt8(chimeId, nameof(chimeId)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.PlayChimeSound, Definition.CommandNames.PlayChimeSound, new Definition.PlayChimeSoundRequest { ChimeId = ToUInt8(chimeId, nameof(chimeId)) }, cancellationToken);
 
     /// <summary>Writes the SelectedChime attribute (0x0001); the new value arrives as an attribute update.</summary>
     public Task SetSelectedChimeAsync(byte value, CancellationToken cancellationToken = default)

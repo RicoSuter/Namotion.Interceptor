@@ -58,10 +58,10 @@ public partial class AudioOutputCluster : MatterCluster
     /// <summary>Invokes the SelectOutput command (0x0000).</summary>
     [Operation(Title = "Select output")]
     public Task SelectOutputAsync(int index, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.SelectOutput, Definition.CommandNames.SelectOutput, new Definition.SelectOutputRequest { Index = ToUInt8(index, nameof(index)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.SelectOutput, Definition.CommandNames.SelectOutput, new Definition.SelectOutputRequest { Index = ToUInt8(index, nameof(index)) }, cancellationToken);
 
     /// <summary>Invokes the RenameOutput command (0x0001).</summary>
     [Operation(Title = "Rename output")]
     public Task RenameOutputAsync(int index, string name, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.RenameOutput, Definition.CommandNames.RenameOutput, new Definition.RenameOutputRequest { Index = ToUInt8(index, nameof(index)), Name = name }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.RenameOutput, Definition.CommandNames.RenameOutput, new Definition.RenameOutputRequest { Index = ToUInt8(index, nameof(index)), Name = name }, cancellationToken);
 }

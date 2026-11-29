@@ -534,28 +534,28 @@ public partial class ThermostatCluster : MatterCluster, IObservable<ThermostatSy
     /// <summary>Invokes the SetpointRaiseLower command (0x0000).</summary>
     [Operation(Title = "Setpoint raise lower")]
     public Task SetpointRaiseLowerAsync(Definition.SetpointRaiseLowerModeEnum mode, int amount, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.SetpointRaiseLower, Definition.CommandNames.SetpointRaiseLower, new Definition.SetpointRaiseLowerRequest { Mode = mode, Amount = ToInt8(amount, nameof(amount)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.SetpointRaiseLower, Definition.CommandNames.SetpointRaiseLower, new Definition.SetpointRaiseLowerRequest { Mode = mode, Amount = ToInt8(amount, nameof(amount)) }, cancellationToken);
 
     /// <summary>Invokes the SetActiveScheduleRequest command (0x0005).</summary>
     public Task SetActiveScheduleRequestAsync(Definition.SetActiveScheduleRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.SetActiveScheduleRequest, Definition.CommandNames.SetActiveScheduleRequest, request, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.SetActiveScheduleRequest, Definition.CommandNames.SetActiveScheduleRequest, request, cancellationToken);
 
     /// <summary>Invokes the SetActivePresetRequest command (0x0006).</summary>
     public Task SetActivePresetRequestAsync(Definition.SetActivePresetRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.SetActivePresetRequest, Definition.CommandNames.SetActivePresetRequest, request, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.SetActivePresetRequest, Definition.CommandNames.SetActivePresetRequest, request, cancellationToken);
 
     /// <summary>Invokes the AddThermostatSuggestion command (0x0007).</summary>
     public async Task<Definition.AddThermostatSuggestionResponse> AddThermostatSuggestionAsync(Definition.AddThermostatSuggestionRequest request, CancellationToken cancellationToken = default)
-        => Definition.AddThermostatSuggestionResponse.Read(await InvokeAsync(Definition.Commands.AddThermostatSuggestion, Definition.CommandNames.AddThermostatSuggestion, request, isTimed: false, cancellationToken));
+        => Definition.AddThermostatSuggestionResponse.Read(await InvokeAsync(Definition.Commands.AddThermostatSuggestion, Definition.CommandNames.AddThermostatSuggestion, request, cancellationToken));
 
     /// <summary>Invokes the RemoveThermostatSuggestion command (0x0008).</summary>
     [Operation(Title = "Remove thermostat suggestion")]
     public Task RemoveThermostatSuggestionAsync(int uniqueId, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.RemoveThermostatSuggestion, Definition.CommandNames.RemoveThermostatSuggestion, new Definition.RemoveThermostatSuggestionRequest { UniqueId = ToUInt8(uniqueId, nameof(uniqueId)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.RemoveThermostatSuggestion, Definition.CommandNames.RemoveThermostatSuggestion, new Definition.RemoveThermostatSuggestionRequest { UniqueId = ToUInt8(uniqueId, nameof(uniqueId)) }, cancellationToken);
 
     /// <summary>Invokes the AtomicRequest command (0x00FE).</summary>
     public async Task<Definition.AtomicResponse> AtomicRequestAsync(Definition.AtomicRequest request, CancellationToken cancellationToken = default)
-        => Definition.AtomicResponse.Read(await InvokeAsync(Definition.Commands.AtomicRequest, Definition.CommandNames.AtomicRequest, request, isTimed: false, cancellationToken));
+        => Definition.AtomicResponse.Read(await InvokeAsync(Definition.Commands.AtomicRequest, Definition.CommandNames.AtomicRequest, request, cancellationToken));
 
     /// <summary>Writes the HvacSystemTypeConfiguration attribute (0x0009); the new value arrives as an attribute update.</summary>
     public Task SetHvacSystemTypeConfigurationAsync(Definition.HvacSystemTypeBitmap value, CancellationToken cancellationToken = default)

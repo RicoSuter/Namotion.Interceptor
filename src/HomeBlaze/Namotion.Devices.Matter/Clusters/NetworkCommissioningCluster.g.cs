@@ -120,31 +120,31 @@ public partial class NetworkCommissioningCluster : MatterCluster
 
     /// <summary>Invokes the ScanNetworks command (0x0000).</summary>
     public async Task<Definition.ScanNetworksResponse> ScanNetworksAsync(CancellationToken cancellationToken = default)
-        => Definition.ScanNetworksResponse.Read(await InvokeAsync(Definition.Commands.ScanNetworks, Definition.CommandNames.ScanNetworks, new Definition.ScanNetworksRequest {  }, isTimed: false, cancellationToken));
+        => Definition.ScanNetworksResponse.Read(await InvokeAsync(Definition.Commands.ScanNetworks, Definition.CommandNames.ScanNetworks, new Definition.ScanNetworksRequest {  }, cancellationToken));
 
     /// <summary>Invokes the ScanNetworks command (0x0000).</summary>
     public async Task<Definition.ScanNetworksResponse> ScanNetworksAsync(Definition.ScanNetworksRequest request, CancellationToken cancellationToken = default)
-        => Definition.ScanNetworksResponse.Read(await InvokeAsync(Definition.Commands.ScanNetworks, Definition.CommandNames.ScanNetworks, request, isTimed: false, cancellationToken));
+        => Definition.ScanNetworksResponse.Read(await InvokeAsync(Definition.Commands.ScanNetworks, Definition.CommandNames.ScanNetworks, request, cancellationToken));
 
     /// <summary>Invokes the AddOrUpdateWiFiNetwork command (0x0002).</summary>
     public async Task<Definition.NetworkConfigResponse> AddOrUpdateWiFiNetworkAsync(Definition.AddOrUpdateWiFiNetworkRequest request, CancellationToken cancellationToken = default)
-        => Definition.NetworkConfigResponse.Read(await InvokeAsync(Definition.Commands.AddOrUpdateWiFiNetwork, Definition.CommandNames.AddOrUpdateWiFiNetwork, request, isTimed: false, cancellationToken));
+        => Definition.NetworkConfigResponse.Read(await InvokeAsync(Definition.Commands.AddOrUpdateWiFiNetwork, Definition.CommandNames.AddOrUpdateWiFiNetwork, request, cancellationToken));
 
     /// <summary>Invokes the AddOrUpdateThreadNetwork command (0x0003).</summary>
     public async Task<Definition.NetworkConfigResponse> AddOrUpdateThreadNetworkAsync(Definition.AddOrUpdateThreadNetworkRequest request, CancellationToken cancellationToken = default)
-        => Definition.NetworkConfigResponse.Read(await InvokeAsync(Definition.Commands.AddOrUpdateThreadNetwork, Definition.CommandNames.AddOrUpdateThreadNetwork, request, isTimed: false, cancellationToken));
+        => Definition.NetworkConfigResponse.Read(await InvokeAsync(Definition.Commands.AddOrUpdateThreadNetwork, Definition.CommandNames.AddOrUpdateThreadNetwork, request, cancellationToken));
 
     /// <summary>Invokes the RemoveNetwork command (0x0004).</summary>
     public async Task<Definition.NetworkConfigResponse> RemoveNetworkAsync(Definition.RemoveNetworkRequest request, CancellationToken cancellationToken = default)
-        => Definition.NetworkConfigResponse.Read(await InvokeAsync(Definition.Commands.RemoveNetwork, Definition.CommandNames.RemoveNetwork, request, isTimed: false, cancellationToken));
+        => Definition.NetworkConfigResponse.Read(await InvokeAsync(Definition.Commands.RemoveNetwork, Definition.CommandNames.RemoveNetwork, request, cancellationToken));
 
     /// <summary>Invokes the ConnectNetwork command (0x0006).</summary>
     public async Task<Definition.ConnectNetworkResponse> ConnectNetworkAsync(Definition.ConnectNetworkRequest request, CancellationToken cancellationToken = default)
-        => Definition.ConnectNetworkResponse.Read(await InvokeAsync(Definition.Commands.ConnectNetwork, Definition.CommandNames.ConnectNetwork, request, isTimed: false, cancellationToken));
+        => Definition.ConnectNetworkResponse.Read(await InvokeAsync(Definition.Commands.ConnectNetwork, Definition.CommandNames.ConnectNetwork, request, cancellationToken));
 
     /// <summary>Invokes the ReorderNetwork command (0x0008).</summary>
     public async Task<Definition.NetworkConfigResponse> ReorderNetworkAsync(Definition.ReorderNetworkRequest request, CancellationToken cancellationToken = default)
-        => Definition.NetworkConfigResponse.Read(await InvokeAsync(Definition.Commands.ReorderNetwork, Definition.CommandNames.ReorderNetwork, request, isTimed: false, cancellationToken));
+        => Definition.NetworkConfigResponse.Read(await InvokeAsync(Definition.Commands.ReorderNetwork, Definition.CommandNames.ReorderNetwork, request, cancellationToken));
 
     /// <summary>Writes the InterfaceEnabled attribute (0x0004); the new value arrives as an attribute update.</summary>
     public Task SetInterfaceEnabledAsync(bool value, CancellationToken cancellationToken = default)

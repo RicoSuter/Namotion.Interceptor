@@ -113,13 +113,13 @@ public partial class IcdManagementCluster : MatterCluster
 
     /// <summary>Invokes the RegisterClient command (0x0000).</summary>
     public async Task<Definition.RegisterClientResponse> RegisterClientAsync(Definition.RegisterClientRequest request, CancellationToken cancellationToken = default)
-        => Definition.RegisterClientResponse.Read(await InvokeAsync(Definition.Commands.RegisterClient, Definition.CommandNames.RegisterClient, request, isTimed: false, cancellationToken));
+        => Definition.RegisterClientResponse.Read(await InvokeAsync(Definition.Commands.RegisterClient, Definition.CommandNames.RegisterClient, request, cancellationToken));
 
     /// <summary>Invokes the UnregisterClient command (0x0002).</summary>
     public Task UnregisterClientAsync(Definition.UnregisterClientRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.UnregisterClient, Definition.CommandNames.UnregisterClient, request, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.UnregisterClient, Definition.CommandNames.UnregisterClient, request, cancellationToken);
 
     /// <summary>Invokes the StayActiveRequest command (0x0003).</summary>
     public async Task<Definition.StayActiveResponse> StayActiveRequestAsync(long stayActiveDuration, CancellationToken cancellationToken = default)
-        => Definition.StayActiveResponse.Read(await InvokeAsync(Definition.Commands.StayActiveRequest, Definition.CommandNames.StayActiveRequest, new Definition.StayActiveRequest { StayActiveDuration = ToUInt32(stayActiveDuration, nameof(stayActiveDuration)) }, isTimed: false, cancellationToken));
+        => Definition.StayActiveResponse.Read(await InvokeAsync(Definition.Commands.StayActiveRequest, Definition.CommandNames.StayActiveRequest, new Definition.StayActiveRequest { StayActiveDuration = ToUInt32(stayActiveDuration, nameof(stayActiveDuration)) }, cancellationToken));
 }

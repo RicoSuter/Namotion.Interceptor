@@ -41,5 +41,5 @@ public partial class DiagnosticLogsCluster : MatterCluster
 
     /// <summary>Invokes the RetrieveLogsRequest command (0x0000).</summary>
     public async Task<Definition.RetrieveLogsResponse> RetrieveLogsRequestAsync(Definition.IntentEnum intent, Definition.TransferProtocolEnum requestedProtocol, string? transferFileDesignator, CancellationToken cancellationToken = default)
-        => Definition.RetrieveLogsResponse.Read(await InvokeAsync(Definition.Commands.RetrieveLogsRequest, Definition.CommandNames.RetrieveLogsRequest, new Definition.RetrieveLogsRequest { Intent = intent, RequestedProtocol = requestedProtocol, TransferFileDesignator = transferFileDesignator }, isTimed: false, cancellationToken));
+        => Definition.RetrieveLogsResponse.Read(await InvokeAsync(Definition.Commands.RetrieveLogsRequest, Definition.CommandNames.RetrieveLogsRequest, new Definition.RetrieveLogsRequest { Intent = intent, RequestedProtocol = requestedProtocol, TransferFileDesignator = transferFileDesignator }, cancellationToken));
 }

@@ -140,75 +140,75 @@ public partial class ContentControlCluster : MatterCluster, IObservable<ContentC
     /// <summary>Invokes the UpdatePin command (0x0000).</summary>
     [Operation(Title = "Update pin")]
     public Task UpdatePinAsync(string oldPin, string newPin, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.UpdatePin, Definition.CommandNames.UpdatePin, new Definition.UpdatePinRequest { OldPin = oldPin, NewPin = newPin }, isTimed: true, cancellationToken);
+        => InvokeAsync(Definition.Commands.UpdatePin, Definition.CommandNames.UpdatePin, new Definition.UpdatePinRequest { OldPin = oldPin, NewPin = newPin }, cancellationToken, isTimed: true);
 
     /// <summary>Invokes the ResetPin command (0x0001).</summary>
     public async Task<Definition.ResetPinResponse> ResetPinAsync(CancellationToken cancellationToken = default)
-        => Definition.ResetPinResponse.Read(await InvokeAsync(Definition.Commands.ResetPin, Definition.CommandNames.ResetPin, null, isTimed: true, cancellationToken));
+        => Definition.ResetPinResponse.Read(await InvokeAsync(Definition.Commands.ResetPin, Definition.CommandNames.ResetPin, null, cancellationToken, isTimed: true));
 
     /// <summary>Invokes the Enable command (0x0003).</summary>
     [Operation(Title = "Enable")]
     public Task EnableAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.Enable, Definition.CommandNames.Enable, null, isTimed: true, cancellationToken);
+        => InvokeAsync(Definition.Commands.Enable, Definition.CommandNames.Enable, null, cancellationToken, isTimed: true);
 
     /// <summary>Invokes the Disable command (0x0004).</summary>
     [Operation(Title = "Disable")]
     public Task DisableAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.Disable, Definition.CommandNames.Disable, null, isTimed: true, cancellationToken);
+        => InvokeAsync(Definition.Commands.Disable, Definition.CommandNames.Disable, null, cancellationToken, isTimed: true);
 
     /// <summary>Invokes the AddBonusTime command (0x0005).</summary>
     [Operation(Title = "Add bonus time")]
     public Task AddBonusTimeAsync(string? pinCode, long bonusTime, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.AddBonusTime, Definition.CommandNames.AddBonusTime, new Definition.AddBonusTimeRequest { PinCode = pinCode, BonusTime = ToUInt32(bonusTime, nameof(bonusTime)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.AddBonusTime, Definition.CommandNames.AddBonusTime, new Definition.AddBonusTimeRequest { PinCode = pinCode, BonusTime = ToUInt32(bonusTime, nameof(bonusTime)) }, cancellationToken);
 
     /// <summary>Invokes the SetScreenDailyTime command (0x0006).</summary>
     [Operation(Title = "Set screen daily time")]
     public Task SetScreenDailyTimeAsync(long screenTime, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.SetScreenDailyTime, Definition.CommandNames.SetScreenDailyTime, new Definition.SetScreenDailyTimeRequest { ScreenTime = ToUInt32(screenTime, nameof(screenTime)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.SetScreenDailyTime, Definition.CommandNames.SetScreenDailyTime, new Definition.SetScreenDailyTimeRequest { ScreenTime = ToUInt32(screenTime, nameof(screenTime)) }, cancellationToken);
 
     /// <summary>Invokes the BlockUnratedContent command (0x0007).</summary>
     [Operation(Title = "Block unrated content")]
     public Task BlockUnratedContentAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.BlockUnratedContent, Definition.CommandNames.BlockUnratedContent, null, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.BlockUnratedContent, Definition.CommandNames.BlockUnratedContent, null, cancellationToken);
 
     /// <summary>Invokes the UnblockUnratedContent command (0x0008).</summary>
     [Operation(Title = "Unblock unrated content")]
     public Task UnblockUnratedContentAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.UnblockUnratedContent, Definition.CommandNames.UnblockUnratedContent, null, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.UnblockUnratedContent, Definition.CommandNames.UnblockUnratedContent, null, cancellationToken);
 
     /// <summary>Invokes the SetOnDemandRatingThreshold command (0x0009).</summary>
     [Operation(Title = "Set on demand rating threshold")]
     public Task SetOnDemandRatingThresholdAsync(string rating, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.SetOnDemandRatingThreshold, Definition.CommandNames.SetOnDemandRatingThreshold, new Definition.SetOnDemandRatingThresholdRequest { Rating = rating }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.SetOnDemandRatingThreshold, Definition.CommandNames.SetOnDemandRatingThreshold, new Definition.SetOnDemandRatingThresholdRequest { Rating = rating }, cancellationToken);
 
     /// <summary>Invokes the SetScheduledContentRatingThreshold command (0x000A).</summary>
     [Operation(Title = "Set scheduled content rating threshold")]
     public Task SetScheduledContentRatingThresholdAsync(string rating, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.SetScheduledContentRatingThreshold, Definition.CommandNames.SetScheduledContentRatingThreshold, new Definition.SetScheduledContentRatingThresholdRequest { Rating = rating }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.SetScheduledContentRatingThreshold, Definition.CommandNames.SetScheduledContentRatingThreshold, new Definition.SetScheduledContentRatingThresholdRequest { Rating = rating }, cancellationToken);
 
     /// <summary>Invokes the AddBlockChannels command (0x000B).</summary>
     public Task AddBlockChannelsAsync(Definition.AddBlockChannelsRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.AddBlockChannels, Definition.CommandNames.AddBlockChannels, request, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.AddBlockChannels, Definition.CommandNames.AddBlockChannels, request, cancellationToken);
 
     /// <summary>Invokes the RemoveBlockChannels command (0x000C).</summary>
     public Task RemoveBlockChannelsAsync(Definition.RemoveBlockChannelsRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.RemoveBlockChannels, Definition.CommandNames.RemoveBlockChannels, request, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.RemoveBlockChannels, Definition.CommandNames.RemoveBlockChannels, request, cancellationToken);
 
     /// <summary>Invokes the AddBlockApplications command (0x000D).</summary>
     public Task AddBlockApplicationsAsync(Definition.AddBlockApplicationsRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.AddBlockApplications, Definition.CommandNames.AddBlockApplications, request, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.AddBlockApplications, Definition.CommandNames.AddBlockApplications, request, cancellationToken);
 
     /// <summary>Invokes the RemoveBlockApplications command (0x000E).</summary>
     public Task RemoveBlockApplicationsAsync(Definition.RemoveBlockApplicationsRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.RemoveBlockApplications, Definition.CommandNames.RemoveBlockApplications, request, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.RemoveBlockApplications, Definition.CommandNames.RemoveBlockApplications, request, cancellationToken);
 
     /// <summary>Invokes the SetBlockContentTimeWindow command (0x000F).</summary>
     public Task SetBlockContentTimeWindowAsync(Definition.SetBlockContentTimeWindowRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.SetBlockContentTimeWindow, Definition.CommandNames.SetBlockContentTimeWindow, request, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.SetBlockContentTimeWindow, Definition.CommandNames.SetBlockContentTimeWindow, request, cancellationToken);
 
     /// <summary>Invokes the RemoveBlockContentTimeWindow command (0x0010).</summary>
     public Task RemoveBlockContentTimeWindowAsync(Definition.RemoveBlockContentTimeWindowRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.RemoveBlockContentTimeWindow, Definition.CommandNames.RemoveBlockContentTimeWindow, request, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.RemoveBlockContentTimeWindow, Definition.CommandNames.RemoveBlockContentTimeWindow, request, cancellationToken);
 }
 
 /// <summary>The RemainingScreenTimeExpired event (0x0000) of the ContentControl cluster.</summary>

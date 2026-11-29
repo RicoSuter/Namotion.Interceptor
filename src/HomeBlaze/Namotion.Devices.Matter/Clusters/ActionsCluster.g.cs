@@ -86,62 +86,62 @@ public partial class ActionsCluster : MatterCluster, IObservable<ActionsStateCha
     /// <summary>Invokes the InstantAction command (0x0000).</summary>
     [Operation(Title = "Instant action")]
     public Task InstantActionAsync(int actionId, long? invokeId, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.InstantAction, Definition.CommandNames.InstantAction, new Definition.InstantActionRequest { ActionId = ToUInt16(actionId, nameof(actionId)), InvokeId = ToUInt32(invokeId, nameof(invokeId)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.InstantAction, Definition.CommandNames.InstantAction, new Definition.InstantActionRequest { ActionId = ToUInt16(actionId, nameof(actionId)), InvokeId = ToUInt32(invokeId, nameof(invokeId)) }, cancellationToken);
 
     /// <summary>Invokes the InstantActionWithTransition command (0x0001).</summary>
     [Operation(Title = "Instant action with transition")]
     public Task InstantActionWithTransitionAsync(int actionId, long? invokeId, int transitionTime, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.InstantActionWithTransition, Definition.CommandNames.InstantActionWithTransition, new Definition.InstantActionWithTransitionRequest { ActionId = ToUInt16(actionId, nameof(actionId)), InvokeId = ToUInt32(invokeId, nameof(invokeId)), TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.InstantActionWithTransition, Definition.CommandNames.InstantActionWithTransition, new Definition.InstantActionWithTransitionRequest { ActionId = ToUInt16(actionId, nameof(actionId)), InvokeId = ToUInt32(invokeId, nameof(invokeId)), TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)) }, cancellationToken);
 
     /// <summary>Invokes the StartAction command (0x0002).</summary>
     [Operation(Title = "Start action")]
     public Task StartActionAsync(int actionId, long? invokeId, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.StartAction, Definition.CommandNames.StartAction, new Definition.StartActionRequest { ActionId = ToUInt16(actionId, nameof(actionId)), InvokeId = ToUInt32(invokeId, nameof(invokeId)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.StartAction, Definition.CommandNames.StartAction, new Definition.StartActionRequest { ActionId = ToUInt16(actionId, nameof(actionId)), InvokeId = ToUInt32(invokeId, nameof(invokeId)) }, cancellationToken);
 
     /// <summary>Invokes the StartActionWithDuration command (0x0003).</summary>
     [Operation(Title = "Start action with duration")]
     public Task StartActionWithDurationAsync(int actionId, long? invokeId, long duration, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.StartActionWithDuration, Definition.CommandNames.StartActionWithDuration, new Definition.StartActionWithDurationRequest { ActionId = ToUInt16(actionId, nameof(actionId)), InvokeId = ToUInt32(invokeId, nameof(invokeId)), Duration = ToUInt32(duration, nameof(duration)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.StartActionWithDuration, Definition.CommandNames.StartActionWithDuration, new Definition.StartActionWithDurationRequest { ActionId = ToUInt16(actionId, nameof(actionId)), InvokeId = ToUInt32(invokeId, nameof(invokeId)), Duration = ToUInt32(duration, nameof(duration)) }, cancellationToken);
 
     /// <summary>Invokes the StopAction command (0x0004).</summary>
     [Operation(Title = "Stop action")]
     public Task StopActionAsync(int actionId, long? invokeId, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.StopAction, Definition.CommandNames.StopAction, new Definition.StopActionRequest { ActionId = ToUInt16(actionId, nameof(actionId)), InvokeId = ToUInt32(invokeId, nameof(invokeId)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.StopAction, Definition.CommandNames.StopAction, new Definition.StopActionRequest { ActionId = ToUInt16(actionId, nameof(actionId)), InvokeId = ToUInt32(invokeId, nameof(invokeId)) }, cancellationToken);
 
     /// <summary>Invokes the PauseAction command (0x0005).</summary>
     [Operation(Title = "Pause action")]
     public Task PauseActionAsync(int actionId, long? invokeId, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.PauseAction, Definition.CommandNames.PauseAction, new Definition.PauseActionRequest { ActionId = ToUInt16(actionId, nameof(actionId)), InvokeId = ToUInt32(invokeId, nameof(invokeId)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.PauseAction, Definition.CommandNames.PauseAction, new Definition.PauseActionRequest { ActionId = ToUInt16(actionId, nameof(actionId)), InvokeId = ToUInt32(invokeId, nameof(invokeId)) }, cancellationToken);
 
     /// <summary>Invokes the PauseActionWithDuration command (0x0006).</summary>
     [Operation(Title = "Pause action with duration")]
     public Task PauseActionWithDurationAsync(int actionId, long? invokeId, long duration, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.PauseActionWithDuration, Definition.CommandNames.PauseActionWithDuration, new Definition.PauseActionWithDurationRequest { ActionId = ToUInt16(actionId, nameof(actionId)), InvokeId = ToUInt32(invokeId, nameof(invokeId)), Duration = ToUInt32(duration, nameof(duration)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.PauseActionWithDuration, Definition.CommandNames.PauseActionWithDuration, new Definition.PauseActionWithDurationRequest { ActionId = ToUInt16(actionId, nameof(actionId)), InvokeId = ToUInt32(invokeId, nameof(invokeId)), Duration = ToUInt32(duration, nameof(duration)) }, cancellationToken);
 
     /// <summary>Invokes the ResumeAction command (0x0007).</summary>
     [Operation(Title = "Resume action")]
     public Task ResumeActionAsync(int actionId, long? invokeId, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.ResumeAction, Definition.CommandNames.ResumeAction, new Definition.ResumeActionRequest { ActionId = ToUInt16(actionId, nameof(actionId)), InvokeId = ToUInt32(invokeId, nameof(invokeId)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.ResumeAction, Definition.CommandNames.ResumeAction, new Definition.ResumeActionRequest { ActionId = ToUInt16(actionId, nameof(actionId)), InvokeId = ToUInt32(invokeId, nameof(invokeId)) }, cancellationToken);
 
     /// <summary>Invokes the EnableAction command (0x0008).</summary>
     [Operation(Title = "Enable action")]
     public Task EnableActionAsync(int actionId, long? invokeId, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.EnableAction, Definition.CommandNames.EnableAction, new Definition.EnableActionRequest { ActionId = ToUInt16(actionId, nameof(actionId)), InvokeId = ToUInt32(invokeId, nameof(invokeId)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.EnableAction, Definition.CommandNames.EnableAction, new Definition.EnableActionRequest { ActionId = ToUInt16(actionId, nameof(actionId)), InvokeId = ToUInt32(invokeId, nameof(invokeId)) }, cancellationToken);
 
     /// <summary>Invokes the EnableActionWithDuration command (0x0009).</summary>
     [Operation(Title = "Enable action with duration")]
     public Task EnableActionWithDurationAsync(int actionId, long? invokeId, long duration, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.EnableActionWithDuration, Definition.CommandNames.EnableActionWithDuration, new Definition.EnableActionWithDurationRequest { ActionId = ToUInt16(actionId, nameof(actionId)), InvokeId = ToUInt32(invokeId, nameof(invokeId)), Duration = ToUInt32(duration, nameof(duration)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.EnableActionWithDuration, Definition.CommandNames.EnableActionWithDuration, new Definition.EnableActionWithDurationRequest { ActionId = ToUInt16(actionId, nameof(actionId)), InvokeId = ToUInt32(invokeId, nameof(invokeId)), Duration = ToUInt32(duration, nameof(duration)) }, cancellationToken);
 
     /// <summary>Invokes the DisableAction command (0x000A).</summary>
     [Operation(Title = "Disable action")]
     public Task DisableActionAsync(int actionId, long? invokeId, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.DisableAction, Definition.CommandNames.DisableAction, new Definition.DisableActionRequest { ActionId = ToUInt16(actionId, nameof(actionId)), InvokeId = ToUInt32(invokeId, nameof(invokeId)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.DisableAction, Definition.CommandNames.DisableAction, new Definition.DisableActionRequest { ActionId = ToUInt16(actionId, nameof(actionId)), InvokeId = ToUInt32(invokeId, nameof(invokeId)) }, cancellationToken);
 
     /// <summary>Invokes the DisableActionWithDuration command (0x000B).</summary>
     [Operation(Title = "Disable action with duration")]
     public Task DisableActionWithDurationAsync(int actionId, long? invokeId, long duration, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.DisableActionWithDuration, Definition.CommandNames.DisableActionWithDuration, new Definition.DisableActionWithDurationRequest { ActionId = ToUInt16(actionId, nameof(actionId)), InvokeId = ToUInt32(invokeId, nameof(invokeId)), Duration = ToUInt32(duration, nameof(duration)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.DisableActionWithDuration, Definition.CommandNames.DisableActionWithDuration, new Definition.DisableActionWithDurationRequest { ActionId = ToUInt16(actionId, nameof(actionId)), InvokeId = ToUInt32(invokeId, nameof(invokeId)), Duration = ToUInt32(duration, nameof(duration)) }, cancellationToken);
 }
 
 /// <summary>The StateChanged event (0x0000) of the Actions cluster.</summary>

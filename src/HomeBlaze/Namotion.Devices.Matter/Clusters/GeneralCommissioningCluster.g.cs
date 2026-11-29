@@ -134,19 +134,19 @@ public partial class GeneralCommissioningCluster : MatterCluster
 
     /// <summary>Invokes the ArmFailSafe command (0x0000).</summary>
     public async Task<Definition.ArmFailSafeResponse> ArmFailSafeAsync(Definition.ArmFailSafeRequest request, CancellationToken cancellationToken = default)
-        => Definition.ArmFailSafeResponse.Read(await InvokeAsync(Definition.Commands.ArmFailSafe, Definition.CommandNames.ArmFailSafe, request, isTimed: false, cancellationToken));
+        => Definition.ArmFailSafeResponse.Read(await InvokeAsync(Definition.Commands.ArmFailSafe, Definition.CommandNames.ArmFailSafe, request, cancellationToken));
 
     /// <summary>Invokes the SetRegulatoryConfig command (0x0002).</summary>
     public async Task<Definition.SetRegulatoryConfigResponse> SetRegulatoryConfigAsync(Definition.SetRegulatoryConfigRequest request, CancellationToken cancellationToken = default)
-        => Definition.SetRegulatoryConfigResponse.Read(await InvokeAsync(Definition.Commands.SetRegulatoryConfig, Definition.CommandNames.SetRegulatoryConfig, request, isTimed: false, cancellationToken));
+        => Definition.SetRegulatoryConfigResponse.Read(await InvokeAsync(Definition.Commands.SetRegulatoryConfig, Definition.CommandNames.SetRegulatoryConfig, request, cancellationToken));
 
     /// <summary>Invokes the CommissioningComplete command (0x0004).</summary>
     public async Task<Definition.CommissioningCompleteResponse> CommissioningCompleteAsync(CancellationToken cancellationToken = default)
-        => Definition.CommissioningCompleteResponse.Read(await InvokeAsync(Definition.Commands.CommissioningComplete, Definition.CommandNames.CommissioningComplete, null, isTimed: false, cancellationToken));
+        => Definition.CommissioningCompleteResponse.Read(await InvokeAsync(Definition.Commands.CommissioningComplete, Definition.CommandNames.CommissioningComplete, null, cancellationToken));
 
     /// <summary>Invokes the SetTcAcknowledgements command (0x0006).</summary>
     public async Task<Definition.SetTcAcknowledgementsResponse> SetTcAcknowledgementsAsync(int tcVersion, int tcUserResponse, CancellationToken cancellationToken = default)
-        => Definition.SetTcAcknowledgementsResponse.Read(await InvokeAsync(Definition.Commands.SetTcAcknowledgements, Definition.CommandNames.SetTcAcknowledgements, new Definition.SetTcAcknowledgementsRequest { TcVersion = ToUInt16(tcVersion, nameof(tcVersion)), TcUserResponse = ToUInt16(tcUserResponse, nameof(tcUserResponse)) }, isTimed: false, cancellationToken));
+        => Definition.SetTcAcknowledgementsResponse.Read(await InvokeAsync(Definition.Commands.SetTcAcknowledgements, Definition.CommandNames.SetTcAcknowledgements, new Definition.SetTcAcknowledgementsRequest { TcVersion = ToUInt16(tcVersion, nameof(tcVersion)), TcUserResponse = ToUInt16(tcUserResponse, nameof(tcUserResponse)) }, cancellationToken));
 
     /// <summary>Writes the Breadcrumb attribute (0x0000); the new value arrives as an attribute update.</summary>
     public Task SetBreadcrumbAsync(ulong value, CancellationToken cancellationToken = default)

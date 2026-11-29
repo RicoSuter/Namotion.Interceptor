@@ -71,39 +71,39 @@ public partial class TlsCertificateManagementCluster : MatterCluster
 
     /// <summary>Invokes the ProvisionRootCertificate command (0x0000).</summary>
     public async Task<Definition.ProvisionRootCertificateResponse> ProvisionRootCertificateAsync(Definition.ProvisionRootCertificateRequest request, CancellationToken cancellationToken = default)
-        => Definition.ProvisionRootCertificateResponse.Read(await InvokeAsync(Definition.Commands.ProvisionRootCertificate, Definition.CommandNames.ProvisionRootCertificate, request, isTimed: false, cancellationToken));
+        => Definition.ProvisionRootCertificateResponse.Read(await InvokeAsync(Definition.Commands.ProvisionRootCertificate, Definition.CommandNames.ProvisionRootCertificate, request, cancellationToken));
 
     /// <summary>Invokes the FindRootCertificate command (0x0002).</summary>
     public async Task<Definition.FindRootCertificateResponse> FindRootCertificateAsync(int? caid, CancellationToken cancellationToken = default)
-        => Definition.FindRootCertificateResponse.Read(await InvokeAsync(Definition.Commands.FindRootCertificate, Definition.CommandNames.FindRootCertificate, new Definition.FindRootCertificateRequest { Caid = ToUInt16(caid, nameof(caid)) }, isTimed: false, cancellationToken));
+        => Definition.FindRootCertificateResponse.Read(await InvokeAsync(Definition.Commands.FindRootCertificate, Definition.CommandNames.FindRootCertificate, new Definition.FindRootCertificateRequest { Caid = ToUInt16(caid, nameof(caid)) }, cancellationToken));
 
     /// <summary>Invokes the LookupRootCertificate command (0x0004).</summary>
     public async Task<Definition.LookupRootCertificateResponse> LookupRootCertificateAsync(Definition.LookupRootCertificateRequest request, CancellationToken cancellationToken = default)
-        => Definition.LookupRootCertificateResponse.Read(await InvokeAsync(Definition.Commands.LookupRootCertificate, Definition.CommandNames.LookupRootCertificate, request, isTimed: false, cancellationToken));
+        => Definition.LookupRootCertificateResponse.Read(await InvokeAsync(Definition.Commands.LookupRootCertificate, Definition.CommandNames.LookupRootCertificate, request, cancellationToken));
 
     /// <summary>Invokes the RemoveRootCertificate command (0x0006).</summary>
     [Operation(Title = "Remove root certificate")]
     public Task RemoveRootCertificateAsync(int caid, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.RemoveRootCertificate, Definition.CommandNames.RemoveRootCertificate, new Definition.RemoveRootCertificateRequest { Caid = ToUInt16(caid, nameof(caid)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.RemoveRootCertificate, Definition.CommandNames.RemoveRootCertificate, new Definition.RemoveRootCertificateRequest { Caid = ToUInt16(caid, nameof(caid)) }, cancellationToken);
 
     /// <summary>Invokes the ClientCsr command (0x0007).</summary>
     public async Task<Definition.ClientCsrResponse> ClientCsrAsync(Definition.ClientCsrRequest request, CancellationToken cancellationToken = default)
-        => Definition.ClientCsrResponse.Read(await InvokeAsync(Definition.Commands.ClientCsr, Definition.CommandNames.ClientCsr, request, isTimed: false, cancellationToken));
+        => Definition.ClientCsrResponse.Read(await InvokeAsync(Definition.Commands.ClientCsr, Definition.CommandNames.ClientCsr, request, cancellationToken));
 
     /// <summary>Invokes the ProvisionClientCertificate command (0x0009).</summary>
     public Task ProvisionClientCertificateAsync(Definition.ProvisionClientCertificateRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.ProvisionClientCertificate, Definition.CommandNames.ProvisionClientCertificate, request, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.ProvisionClientCertificate, Definition.CommandNames.ProvisionClientCertificate, request, cancellationToken);
 
     /// <summary>Invokes the FindClientCertificate command (0x000A).</summary>
     public async Task<Definition.FindClientCertificateResponse> FindClientCertificateAsync(int? ccdid, CancellationToken cancellationToken = default)
-        => Definition.FindClientCertificateResponse.Read(await InvokeAsync(Definition.Commands.FindClientCertificate, Definition.CommandNames.FindClientCertificate, new Definition.FindClientCertificateRequest { Ccdid = ToUInt16(ccdid, nameof(ccdid)) }, isTimed: false, cancellationToken));
+        => Definition.FindClientCertificateResponse.Read(await InvokeAsync(Definition.Commands.FindClientCertificate, Definition.CommandNames.FindClientCertificate, new Definition.FindClientCertificateRequest { Ccdid = ToUInt16(ccdid, nameof(ccdid)) }, cancellationToken));
 
     /// <summary>Invokes the LookupClientCertificate command (0x000C).</summary>
     public async Task<Definition.LookupClientCertificateResponse> LookupClientCertificateAsync(Definition.LookupClientCertificateRequest request, CancellationToken cancellationToken = default)
-        => Definition.LookupClientCertificateResponse.Read(await InvokeAsync(Definition.Commands.LookupClientCertificate, Definition.CommandNames.LookupClientCertificate, request, isTimed: false, cancellationToken));
+        => Definition.LookupClientCertificateResponse.Read(await InvokeAsync(Definition.Commands.LookupClientCertificate, Definition.CommandNames.LookupClientCertificate, request, cancellationToken));
 
     /// <summary>Invokes the RemoveClientCertificate command (0x000E).</summary>
     [Operation(Title = "Remove client certificate")]
     public Task RemoveClientCertificateAsync(int ccdid, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.RemoveClientCertificate, Definition.CommandNames.RemoveClientCertificate, new Definition.RemoveClientCertificateRequest { Ccdid = ToUInt16(ccdid, nameof(ccdid)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.RemoveClientCertificate, Definition.CommandNames.RemoveClientCertificate, new Definition.RemoveClientCertificateRequest { Ccdid = ToUInt16(ccdid, nameof(ccdid)) }, cancellationToken);
 }

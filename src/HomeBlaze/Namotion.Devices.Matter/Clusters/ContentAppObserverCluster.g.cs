@@ -41,5 +41,5 @@ public partial class ContentAppObserverCluster : MatterCluster
 
     /// <summary>Invokes the ContentAppMessage command (0x0000).</summary>
     public async Task<Definition.ContentAppMessageResponse> ContentAppMessageAsync(string data, string? encodingHint, CancellationToken cancellationToken = default)
-        => Definition.ContentAppMessageResponse.Read(await InvokeAsync(Definition.Commands.ContentAppMessage, Definition.CommandNames.ContentAppMessage, new Definition.ContentAppMessageRequest { Data = data, EncodingHint = encodingHint }, isTimed: false, cancellationToken));
+        => Definition.ContentAppMessageResponse.Read(await InvokeAsync(Definition.Commands.ContentAppMessage, Definition.CommandNames.ContentAppMessage, new Definition.ContentAppMessageRequest { Data = data, EncodingHint = encodingHint }, cancellationToken));
 }
