@@ -36,13 +36,23 @@ internal sealed class MatterEventApplier(MatterController controller, TimeProvid
         }
     }
 
-    /// <summary>Reconciles the full node list after connecting: missing nodes are created, removed ones dropped.</summary>
+    /// <summary>
+    /// Reconciles the full node list after connecting: missing nodes are created, removed ones dropped. A node that
+    /// cannot be read is logged and left out.
+    /// </summary>
     public void ApplyNodes(IReadOnlyList<Namotion.Matter.MatterNode> nodes)
     {
         var next = new Dictionary<ulong, MatterNode>(nodes.Count);
         foreach (var node in nodes)
         {
-            next[node.NodeId] = Reconcile(controller.Nodes.GetValueOrDefault(node.NodeId), node);
+            try
+            {
+                next[node.NodeId] = Reconcile(controller.Nodes.GetValueOrDefault(node.NodeId), node);
+            }
+            catch (Exception exception) when (exception is FormatException or InvalidOperationException or OverflowException)
+            {
+                logger.LogWarning(exception, "Ignored Matter node {NodeId}, which could not be read.", node.NodeId);
+            }
         }
 
         controller.Nodes = next;
@@ -87,9 +97,11 @@ internal sealed class MatterEventApplier(MatterController controller, TimeProvid
         }
     }
 
-    /// <summary>Gets the time of a Matter event: the device's epoch time, else the receive time, since uptime and server time are no device time.</summary>
+    /// <summary>Gets the time of a Matter event: its timestamp when that is epoch time, else <paramref name="receivedAt"/>.</summary>
+    /// <exception cref="FormatException">The epoch timestamp is outside <see cref="DateTimeOffset"/>.</exception>
     public static DateTimeOffset GetTimestamp(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset receivedAt)
-        => nodeEvent.TimestampType == MatterEventTimestampType.Epoch ? DateTimeOffset.FromUnixTimeMilliseconds(nodeEvent.Timestamp) : receivedAt;
+        // Device uptime and server time do not say when the event happened.
+        => nodeEvent.TimestampType == MatterEventTimestampType.Epoch ? MatterTime.FromPosixMilliseconds(nodeEvent.Timestamp) : receivedAt;
 
     private void ApplyNode(Namotion.Matter.MatterNode node)
     {

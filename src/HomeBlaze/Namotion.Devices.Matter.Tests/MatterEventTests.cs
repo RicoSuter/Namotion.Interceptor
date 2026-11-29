@@ -51,4 +51,38 @@ public class MatterEventTests
         // Assert
         Assert.Equal(usesDeviceTime ? DateTimeOffset.FromUnixTimeMilliseconds(1764460800000) : receivedAt, timestamp);
     }
+
+    [Fact]
+    public void WhenEpochTimestampIsOutOfRange_ThenFormatExceptionIsThrown()
+    {
+        // Arrange
+        var nodeEvent = new MatterNodeEventReceivedEvent(1, new EventPath(1, 59, 1), 1, 1, long.MaxValue, MatterEventTimestampType.Epoch, default);
+
+        // Act & Assert
+        Assert.Throws<FormatException>(() => MatterEventApplier.GetTimestamp(nodeEvent, DateTimeOffset.UtcNow));
+    }
+
+    [Fact]
+    public async Task WhenEventTimestampIsOutOfRange_ThenTheEventIsSkippedAndLaterEventsAreApplied()
+    {
+        // Arrange
+        var node = new MatterNodeBuilder(2).Endpoint(1, 0, [DeviceTypes.GenericSwitch], Switch.Id).Build();
+        await using var session = await MatterTestSession.StartAsync(node);
+        var cluster = (SwitchCluster)session.Controller.Nodes[2].Devices[1].Clusters[Switch.Id];
+        var received = new List<SwitchInitialPressEvent>();
+        using var subscription = ((IObservable<SwitchInitialPressEvent>)cluster).Subscribe(received.Add);
+
+        // Act
+        await session.Server.SendEventAsync("node_event", CreateInitialPress(eventNumber: 1, timestamp: long.MaxValue));
+        await session.SendAndWaitAsync("node_event", CreateInitialPress(eventNumber: 2, timestamp: 1764460800000));
+
+        // Assert
+        Assert.Equal(2UL, Assert.Single(received).EventNumber);
+    }
+
+    private static JsonObject CreateInitialPress(int eventNumber, long timestamp) => new()
+    {
+        ["node_id"] = 2, ["endpoint_id"] = 1, ["cluster_id"] = 59, ["event_id"] = Switch.Events.InitialPress, ["event_number"] = eventNumber,
+        ["priority"] = 1, ["timestamp"] = timestamp, ["timestamp_type"] = 1, ["data"] = new JsonObject { ["newPosition"] = 1 }
+    };
 }

@@ -91,4 +91,20 @@ public class MatterReconciliationTests
         Assert.Equal(7, request["args"]!["node_id"]!.GetValue<int>());
         await AsyncTestHelpers.WaitUntilAsync(() => session.Controller.Nodes[7].Devices.ContainsKey(2));
     }
+
+    [Fact]
+    public async Task WhenOneNodeCannotBeRead_ThenTheOtherNodesAreApplied()
+    {
+        // Arrange
+        var unreadable = new MatterNodeBuilder(8)
+            .Endpoint(1, 0, [DeviceTypes.OnOffLight], OnOff.Id)
+            .Attribute(1, Descriptor.Id, Descriptor.Attributes.DeviceTypeList, "not a list")
+            .Build();
+
+        // Act
+        await using var session = await MatterTestSession.StartAsync(unreadable, CreateLightNode().Build());
+
+        // Assert
+        Assert.Equal([7UL], session.Controller.Nodes.Keys);
+    }
 }
