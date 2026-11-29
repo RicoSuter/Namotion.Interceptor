@@ -72,22 +72,16 @@ public class StartupResponsesTests
     }
 
     [Fact]
-    public void WhenSerialApiCapabilitiesAreParsed_ThenIdsAndSupportedFunctionsAreRead()
+    public void WhenSerialApiCapabilitiesAreParsed_ThenTheVersionAndIdsAreRead()
     {
-        // Arrange
-        var bitmask = new byte[32];
-        bitmask[(0x15 - 1) / 8] |= 1 << ((0x15 - 1) % 8);
-
         // Act
-        var capabilities = StartupResponses.ParseSerialApiCapabilities([0x01, 0x02, 0x00, 0x86, 0x00, 0x01, 0x00, 0x5A, .. bitmask]);
+        var capabilities = StartupResponses.ParseSerialApiCapabilities([0x01, 0x02, 0x00, 0x86, 0x00, 0x01, 0x00, 0x5A, .. new byte[32]]);
 
         // Assert
         Assert.Equal("1.2", capabilities.Version);
         Assert.Equal(0x0086, capabilities.ManufacturerId);
         Assert.Equal(0x0001, capabilities.ProductType);
         Assert.Equal(0x005A, capabilities.ProductId);
-        Assert.True(capabilities.SupportsFunction(0x15));
-        Assert.False(capabilities.SupportsFunction(0x13));
     }
 
     [Fact]

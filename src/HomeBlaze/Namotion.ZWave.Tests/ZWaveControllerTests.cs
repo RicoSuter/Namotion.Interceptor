@@ -32,8 +32,6 @@ public class ZWaveControllerTests
             ZWaveControllerCapabilities.SisPresent | ZWaveControllerCapabilities.WasRealPrimary | ZWaveControllerCapabilities.Suc,
             controller.Capabilities);
         Assert.Equal(new byte[] { 1, 2, 5 }, controller.NodeIds);
-        Assert.True(controller.SupportsFunction(FunctionId.GetControllerId));
-        Assert.False(controller.SupportsFunction(0x13));
     }
 
     [Fact]

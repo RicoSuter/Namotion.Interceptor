@@ -57,8 +57,7 @@ internal static class StartupResponses
             $"{payload[0]}.{payload[1]}",
             BinaryPrimitives.ReadUInt16BigEndian(payload.AsSpan(2)),
             BinaryPrimitives.ReadUInt16BigEndian(payload.AsSpan(4)),
-            BinaryPrimitives.ReadUInt16BigEndian(payload.AsSpan(6)),
-            payload.AsSpan(8, FunctionBitmaskLength).ToArray());
+            BinaryPrimitives.ReadUInt16BigEndian(payload.AsSpan(6)));
     }
 
     public static byte[] ParseNodeIds(byte[] payload)
@@ -98,8 +97,4 @@ internal static class StartupResponses
         new($"The Z-Wave controller sent an invalid response to {function}.");
 }
 
-internal sealed record SerialApiCapabilities(string Version, ushort ManufacturerId, ushort ProductType, ushort ProductId, byte[] FunctionBitmask)
-{
-    public bool SupportsFunction(byte function) =>
-        function > 0 && (FunctionBitmask[(function - 1) / 8] & (1 << ((function - 1) % 8))) != 0;
-}
+internal sealed record SerialApiCapabilities(string Version, ushort ManufacturerId, ushort ProductType, ushort ProductId);

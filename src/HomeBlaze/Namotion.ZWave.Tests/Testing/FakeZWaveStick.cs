@@ -86,13 +86,7 @@ internal sealed class FakeZWaveStick : IZWaveTransport
         stick.SetResponse(FunctionId.GetControllerVersion, [.. "Z-Wave 4.05"u8, 0x00, 0x01]);
         stick.SetResponse(FunctionId.GetControllerId, 0xC0, 0xFF, 0xEE, 0x01, 0x01);
 
-        var functionBitmask = new byte[32];
-        foreach (var function in new[] { FunctionId.GetSerialApiInitData, FunctionId.GetControllerCapabilities, FunctionId.GetSerialApiCapabilities, FunctionId.GetControllerVersion, FunctionId.GetControllerId })
-        {
-            functionBitmask[(function - 1) / 8] |= (byte)(1 << ((function - 1) % 8));
-        }
-
-        stick.SetResponse(FunctionId.GetSerialApiCapabilities, [0x01, 0x02, 0x00, 0x86, 0x00, 0x01, 0x00, 0x5A, .. functionBitmask]);
+        stick.SetResponse(FunctionId.GetSerialApiCapabilities, [0x01, 0x02, 0x00, 0x86, 0x00, 0x01, 0x00, 0x5A, .. new byte[32]]);
 
         var nodeBitmask = new byte[29];
         nodeBitmask[0] = 0b0001_0011;

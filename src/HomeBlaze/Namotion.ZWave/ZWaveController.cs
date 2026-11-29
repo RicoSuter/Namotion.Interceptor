@@ -149,11 +149,6 @@ public sealed class ZWaveController : IAsyncDisposable
         }
     }
 
-    /// <summary>
-    /// Whether the controller's Serial API supports the function with the given ID.
-    /// </summary>
-    internal bool SupportsFunction(byte functionId) => _serialApiCapabilities.SupportsFunction(functionId);
-
     public async ValueTask DisposeAsync()
     {
         await _driver.DisposeAsync().ConfigureAwait(false);
