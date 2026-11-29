@@ -1,3 +1,4 @@
+using System.Reactive.Disposables;
 using HomeBlaze.Abstractions;
 using Namotion.Devices.ZWave.Tests.Testing;
 using Namotion.Interceptor;
@@ -155,6 +156,47 @@ public class ZWaveHubConnectionTests
             await AsyncTestHelpers.WaitUntilAsync(() =>
                 hub.Devices.TryGetValue(40, out var device) && device.Buttons.TryGetValue(1, out var button) && button.LastUpdated is not null);
             Assert.Equal(ZWaveNodeStatus.Alive, hub.Devices[40].Status);
+        }
+        finally
+        {
+            dataDirectory.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task WhenAButtonIsPressedWhileTheHubWritesTheAdoptedHomeId_ThenThePressIsNotLost()
+    {
+        // Arrange
+        var dataDirectory = Directory.CreateTempSubdirectory("zwave-devices-tests-");
+        try
+        {
+            var first = new SimulatedController(TestNodes.SceneSwitch(40));
+            var firstHub = ZWaveTestHost.CreateHub(first, dataDirectory.FullName);
+            await using (await ZWaveTestHost.StartAsync(firstHub))
+            {
+                await AsyncTestHelpers.WaitUntilAsync(() => firstHub.Devices.TryGetValue(40, out var device) && device.Buttons.ContainsKey(1));
+            }
+
+            // The second hub has no home ID either, so it adopts the stick's again and holds in the write of it.
+            var simulator = new SimulatedController(TestNodes.SceneSwitch(40));
+            var host = ZWaveTestHost.Create(simulator, dataDirectory.FullName);
+            var writeGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            host.WriteGate = writeGate;
+            var hub = host.Hub!;
+            await using var running = await ZWaveTestHost.StartAsync(hub);
+
+            // Released before the hub stops, as the write does not observe the stop.
+            using var releaseWrite = Disposable.Create(() => writeGate.TrySetResult());
+            await host.WriteStarted.Task.WaitAsync(TestTimeouts.Default);
+
+            // Act
+            simulator.SendCommand(40, TestNodes.ScenePressedOnce(7));
+
+            // Assert
+            await AsyncTestHelpers.WaitUntilAsync(() =>
+                hub.Devices.TryGetValue(40, out var device) && device.Buttons.TryGetValue(1, out var button) && button.LastUpdated is not null);
+            writeGate.SetResult();
+            await AsyncTestHelpers.WaitUntilAsync(() => hub.HomeId == SimulatedController.HomeId && hub.IsConnected);
         }
         finally
         {

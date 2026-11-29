@@ -127,11 +127,6 @@ public partial class ZWaveHub
         }
 
         ConnectedHomeId = controller.HomeId;
-        if (settings.HomeId is null)
-        {
-            await AdoptHomeIdAsync(controller.HomeId, cancellationToken);
-        }
-
         UpdateControllerState(controller);
         lock (_dispatchLock)
         {
@@ -139,6 +134,12 @@ public partial class ZWaveHub
             Subscribe(controller);
             BindDevices(controller, matches ? settings.HiddenNodeIds : []);
             DevicesBound?.Invoke(controller);
+        }
+
+        if (settings.HomeId is null)
+        {
+            // After the bind, so that no event is lost while the configuration is written.
+            await AdoptHomeIdAsync(controller.HomeId, cancellationToken);
         }
 
         Volatile.Write(ref _controller, controller);
