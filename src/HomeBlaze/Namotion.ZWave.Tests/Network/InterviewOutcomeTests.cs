@@ -7,9 +7,6 @@ namespace Namotion.ZWave.Tests.Network;
 
 public class InterviewOutcomeTests
 {
-    // So that no response or callback timer has the due time of a retry delay.
-    private static readonly ZWaveControllerOptions DistinctTimeouts = new() { ResponseTimeout = TimeSpan.FromSeconds(9), CallbackTimeout = TimeSpan.FromSeconds(40), SendDataAbortTimeout = TimeSpan.FromSeconds(33) };
-
     [Fact]
     public async Task WhenTheControllerIsConnected_ThenEveryOtherNodeIsNotStartedAndTheOwnNodeIsComplete()
     {
@@ -82,12 +79,12 @@ public class InterviewOutcomeTests
     {
         // Arrange
         var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20)) { RejectedRequestNodeInfo = int.MaxValue };
-        await using var controller = await simulator.ConnectAsync(DistinctTimeouts).WaitAsync(TestTimeouts.Default);
+        await using var controller = await simulator.ConnectAsync(InterviewRetries.DistinctTimeouts).WaitAsync(TestTimeouts.Default);
         var changes = RecordOutcomes(controller, 20);
         controller.StartInterview();
 
         // Act
-        await AdvanceThroughRetryDelaysAsync(simulator);
+        await InterviewRetries.AdvanceThroughDelaysAsync(simulator);
         await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[20].InterviewOutcome == ZWaveInterviewOutcome.GivenUp);
 
         // Assert
@@ -167,15 +164,5 @@ public class InterviewOutcomeTests
         };
 
         return changes;
-    }
-
-    private static async Task AdvanceThroughRetryDelaysAsync(SimulatedController simulator)
-    {
-        for (var attempt = 1; attempt <= 4; attempt++)
-        {
-            var delay = TimeSpan.FromSeconds(Math.Min(30, attempt * 5));
-            await simulator.Time.WaitForTimerAsync(delay);
-            simulator.Time.Advance(delay);
-        }
     }
 }

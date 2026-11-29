@@ -11,9 +11,6 @@ public class ReinterviewTests
 {
     private static readonly TimeSpan SendToSleepDelay = TimeSpan.FromMilliseconds(250);
 
-    // So that no response or callback timer has the due time of a retry delay.
-    private static readonly ZWaveControllerOptions DistinctTimeouts = new() { ResponseTimeout = TimeSpan.FromSeconds(9), CallbackTimeout = TimeSpan.FromSeconds(40), SendDataAbortTimeout = TimeSpan.FromSeconds(33) };
-
     [Fact]
     public async Task WhenACompleteNodeIsReinterviewed_ThenItIsInterviewedFromTheStartAndItsValuesAreReadAgain()
     {
@@ -101,9 +98,9 @@ public class ReinterviewTests
     {
         // Arrange
         var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20)) { RejectedRequestNodeInfo = int.MaxValue };
-        await using var controller = await simulator.ConnectAsync(DistinctTimeouts).WaitAsync(TestTimeouts.Default);
+        await using var controller = await simulator.ConnectAsync(InterviewRetries.DistinctTimeouts).WaitAsync(TestTimeouts.Default);
         controller.StartInterview();
-        await AdvanceThroughRetryDelaysAsync(simulator);
+        await InterviewRetries.AdvanceThroughDelaysAsync(simulator);
         await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[20].InterviewOutcome == ZWaveInterviewOutcome.GivenUp);
         simulator.RejectedRequestNodeInfo = 0;
 
@@ -120,14 +117,14 @@ public class ReinterviewTests
     {
         // Arrange
         var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
-        await using var controller = await simulator.ConnectAsync(DistinctTimeouts).WaitAsync(TestTimeouts.Default);
+        await using var controller = await simulator.ConnectAsync(InterviewRetries.DistinctTimeouts).WaitAsync(TestTimeouts.Default);
         controller.StartInterview();
         await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[20].State.IsDynamicRefreshDone);
         simulator.RejectedRequestNodeInfo = int.MaxValue;
 
         // Act
         var reinterview = controller.Nodes[20].ReinterviewAsync();
-        await AdvanceThroughRetryDelaysAsync(simulator);
+        await InterviewRetries.AdvanceThroughDelaysAsync(simulator);
         var outcome = await reinterview.WaitAsync(TestTimeouts.Default);
 
         // Assert
@@ -438,15 +435,5 @@ public class ReinterviewTests
         await simulator.Time.WaitForTimerAsync(SendToSleepDelay);
         simulator.Time.Advance(SendToSleepDelay);
         await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[nodeId].Status == ZWaveNodeStatus.Asleep);
-    }
-
-    private static async Task AdvanceThroughRetryDelaysAsync(SimulatedController simulator)
-    {
-        for (var attempt = 1; attempt <= 4; attempt++)
-        {
-            var delay = TimeSpan.FromSeconds(Math.Min(30, attempt * 5));
-            await simulator.Time.WaitForTimerAsync(delay);
-            simulator.Time.Advance(delay);
-        }
     }
 }
