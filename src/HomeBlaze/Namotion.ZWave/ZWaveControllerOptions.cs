@@ -56,6 +56,13 @@ public sealed record ZWaveControllerOptions
     public int SendDataAttempts { get; init; } = 3;
 
     /// <summary>
+    /// The nodes the controller sends frames to on its own, such as Supervision answers; null for all nodes. Reports of
+    /// other nodes are still raised, and explicit calls such as <see cref="ZWaveEndpoint.SendAsync"/> are not restricted.
+    /// Default: null.
+    /// </summary>
+    public IReadOnlySet<byte>? ActiveNodeIds { get; init; }
+
+    /// <summary>
     /// The time provider of every timeout and delay.
     /// </summary>
     public TimeProvider TimeProvider { get; init; } = TimeProvider.System;

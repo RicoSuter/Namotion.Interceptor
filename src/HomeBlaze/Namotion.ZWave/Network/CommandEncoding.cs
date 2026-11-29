@@ -22,4 +22,27 @@ internal static class CommandEncoding
         var multiChannelVersion = endpoint.Node.Endpoints[0].State.CommandClasses.GetValueOrDefault(ZWaveCommandClassId.MultiChannel).Version;
         return ZWaveEncapsulation.Encode(command, version, endpoint.Index, multiChannelVersion);
     }
+
+    /// <summary>
+    /// Encodes a Supervision Report in the encapsulations its Supervision Get came through: Multi Instance or Multi Channel
+    /// (in the node's Multi Channel version, at least 2 while it is not known) for an endpoint above 0, then CRC-16, the
+    /// order in which zwave-js wraps.
+    /// </summary>
+    public static byte[] EncodeSupervisionAnswer(ZWaveNode node, ZWaveSupervisionAnswer answer)
+    {
+        var layers = answer.LayersOutsideSupervision;
+        var multiChannelVersion = layers.HasFlag(ZWaveEncapsulationLayers.MultiInstance)
+            ? MultiChannelMultiInstanceCmdEncap.MinimumVersion
+            : Math.Max(node.Endpoints[0].State.CommandClasses.GetValueOrDefault(ZWaveCommandClassId.MultiChannel).Version, MultiChannelCmdEncap.MinimumVersion);
+        var bytes = ZWaveEncapsulation.Encode(answer.Report, SupervisionReport.MinimumVersion, answer.Endpoint, multiChannelVersion);
+        return layers.HasFlag(ZWaveEncapsulationLayers.Crc16) ? WrapCrc16(bytes) : bytes;
+    }
+
+    private static byte[] WrapCrc16(byte[] command) => new Crc16Encap
+    {
+        EncapsulatedCommandClass = (ZWaveCommandClassId)command[0],
+        EncapsulatedCommand = command[1],
+        Data = command.AsMemory(2),
+        Checksum = Crc16.Compute([(byte)ZWaveCommandClassId.Crc16Encap, Crc16Encap.CommandId, .. command])
+    }.Encode(Crc16Encap.MinimumVersion);
 }

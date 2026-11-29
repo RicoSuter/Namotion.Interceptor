@@ -12517,6 +12517,7 @@ namespace Namotion.ZWave
     {
         public ZWaveControllerOptions() { }
         public System.TimeSpan AcknowledgementTimeout { get; init; }
+        public System.Collections.Generic.IReadOnlySet<byte>? ActiveNodeIds { get; init; }
         public System.TimeSpan CallbackTimeout { get; init; }
         public System.TimeSpan FrameDeliveryTimeout { get; init; }
         public int MaximumSendAttempts { get; init; }

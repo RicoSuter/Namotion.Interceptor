@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Microsoft.Extensions.Logging;
 using Namotion.ZWave.CommandClasses;
 using Namotion.ZWave.SerialApi;
@@ -7,7 +8,8 @@ namespace Namotion.ZWave.Network;
 /// <summary>
 /// Applies the frames the controller sends on its own, on the dispatch loop: a received command updates its node's status,
 /// completes the node's waiting Get and raises <see cref="ZWaveNode.ReportReceived"/> and
-/// <see cref="ZWaveController.ReportReceived"/>; a node information frame adds its command classes to the root endpoint.
+/// <see cref="ZWaveController.ReportReceived"/>; a supervised command is answered with a Supervision Report before any
+/// event is raised; a node information frame adds its command classes to the root endpoint.
 /// </summary>
 internal sealed class FrameHandler
 {
@@ -65,6 +67,7 @@ internal sealed class FrameHandler
         }
 
         var received = ZWaveEncapsulation.Decode(command);
+        SendSupervisionAnswers(node, received);
         _network.OnFrameReceived(node, marksAwake: received.Any(IsWakeUpSignal));
         foreach (var item in received)
         {
@@ -78,6 +81,68 @@ internal sealed class FrameHandler
             node.OnReportReceived(args, _logger);
             _controller.OnReportReceived(args);
         }
+    }
+
+    // Straight to the driver, not through the node's queue: an answer is a reply the device waits for, so it must not wait
+    // behind a Get's report wait or the node's queued requests. Not awaited, so the dispatch loop never waits for the radio.
+    private void SendSupervisionAnswers(ZWaveNode node, ImmutableArray<ZWaveReceivedCommand> received)
+    {
+        var answers = ZWaveEncapsulation.CreateSupervisionAnswers(received);
+        if (answers.IsEmpty || !_network.IsActive(node))
+        {
+            return;
+        }
+
+        foreach (var answer in answers)
+        {
+            _ = SendAnswerAsync(node, answer);
+        }
+    }
+
+    // Never faults, as nobody observes the task: an encoding error is logged like a failed transmission.
+    private async Task SendAnswerAsync(ZWaveNode node, ZWaveSupervisionAnswer answer)
+    {
+        var stopping = _network.Stopping;
+        try
+        {
+            var bytes = CommandEncoding.EncodeSupervisionAnswer(node, answer);
+            var attempts = _network.Options.SendDataAttempts;
+            var attempt = 0;
+            SendDataResult result;
+            do
+            {
+                result = await _network.Driver.SendDataAsync(node.Id, bytes, CommandEncoding.DefaultTransmitOptions, stopping).ConfigureAwait(false);
+                attempt++;
+            }
+            while (result.IsAccepted && result.TransmitStatus != ZWaveTransmitStatus.Ok && attempt < attempts);
+
+            if (!result.IsAccepted)
+            {
+                LogAnswerFailure(node, answer, "the controller did not accept it", null);
+            }
+            else if (result.TransmitStatus != ZWaveTransmitStatus.Ok)
+            {
+                LogAnswerFailure(node, answer, $"the controller reported {result.TransmitStatus} for {attempt} attempts", null);
+            }
+        }
+        catch (Exception exception) when (stopping.IsCancellationRequested || exception is ObjectDisposedException or ZWaveConnectionException)
+        {
+            // The network stopped while answering; the connection failure is reported where the network stops.
+        }
+        catch (Exception exception)
+        {
+            LogAnswerFailure(node, answer, exception.Message, exception);
+        }
+    }
+
+    private void LogAnswerFailure(ZWaveNode node, ZWaveSupervisionAnswer answer, string reason, Exception? exception)
+    {
+        var level = node.Warnings.TryTake() ? LogLevel.Warning : LogLevel.Debug;
+        _logger.TryLog(
+            level,
+            exception,
+            "Sending the Supervision Report of session {SessionId} to node {NodeId} endpoint {Endpoint} failed: {Reason}.",
+            answer.Report.SessionId, node.Id, answer.Endpoint, reason);
     }
 
     // A node that queries us or announces its wake-up is listening; a plain report from a sleeping node is no proof of that.

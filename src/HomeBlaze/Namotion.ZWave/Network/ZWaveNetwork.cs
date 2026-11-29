@@ -85,6 +85,12 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// Whether the network sends frames to the node on its own: not to the controller itself, and only to the nodes of
+    /// <see cref="ZWaveControllerOptions.ActiveNodeIds"/> when it is set.
+    /// </summary>
+    public bool IsActive(ZWaveNode node) => node.Id != OwnNodeId && (Options.ActiveNodeIds?.Contains(node.Id) ?? true);
+
     /// <summary>On the dispatch loop: the node acknowledged a command.</summary>
     public void OnTransmitted(ZWaveNode node) =>
         SetStatus(node, node.ProtocolInfo.CanSleep ? ZWaveNodeStatus.Awake : ZWaveNodeStatus.Alive);
