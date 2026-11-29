@@ -36,6 +36,8 @@ public class ZWaveControllerTests
         ["SendDataAbortTimeout equals CallbackTimeout"] = (new() { CallbackTimeout = TimeSpan.FromSeconds(20), SendDataAbortTimeout = TimeSpan.FromSeconds(20) }, nameof(ZWaveControllerOptions.SendDataAbortTimeout), typeof(ArgumentOutOfRangeException)),
         ["SendDataAttempts is 0"] = (new() { SendDataAttempts = 0 }, nameof(ZWaveControllerOptions.SendDataAttempts), typeof(ArgumentOutOfRangeException)),
         ["SendDataAttempts is 6"] = (new() { SendDataAttempts = 6 }, nameof(ZWaveControllerOptions.SendDataAttempts), typeof(ArgumentOutOfRangeException)),
+        ["InterviewAttempts is 0"] = (new() { InterviewAttempts = 0 }, nameof(ZWaveControllerOptions.InterviewAttempts), typeof(ArgumentOutOfRangeException)),
+        ["InterviewAttempts is 11"] = (new() { InterviewAttempts = 11 }, nameof(ZWaveControllerOptions.InterviewAttempts), typeof(ArgumentOutOfRangeException)),
         ["TimeProvider is null"] = (new() { TimeProvider = null! }, nameof(ZWaveControllerOptions.TimeProvider), typeof(ArgumentNullException))
     };
 

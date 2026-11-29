@@ -15,7 +15,9 @@ public sealed class ZWaveNode
     {
         Network = network;
         Id = id;
-        _state = new NodeState(protocolInfo, status, [new ZWaveEndpoint(this, 0)]);
+        // The protocol info was just read; the controller itself needs no interview.
+        var stage = id == network.OwnNodeId ? ZWaveInterviewStage.Complete : ZWaveInterviewStage.ProtocolInfo;
+        _state = new NodeState(protocolInfo, status, [new ZWaveEndpoint(this, 0)], InterviewStage: stage);
         Warnings = new WarningLimiter(network.Options.TimeProvider, WarningLimiter.OneMinute);
         SendQueue = new NodeSendQueue(network, this);
     }
@@ -26,6 +28,13 @@ public sealed class ZWaveNode
     public ZWaveProtocolInfo ProtocolInfo => _state.ProtocolInfo;
 
     public ZWaveNodeStatus Status => _state.Status;
+
+    /// <summary>
+    /// The last completed stage of the node's interview; <see cref="ZWaveController.InterviewStageChanged"/> reports each
+    /// change. <see cref="ZWaveInterviewStage.ProtocolInfo"/> after the connect, and <see cref="ZWaveInterviewStage.Complete"/>
+    /// for the controller's own node.
+    /// </summary>
+    public ZWaveInterviewStage InterviewStage => _state.InterviewStage;
 
     /// <summary>The root device at index 0, then the Multi Channel endpoints in ascending index order.</summary>
     public ImmutableArray<ZWaveEndpoint> Endpoints => _state.Endpoints;

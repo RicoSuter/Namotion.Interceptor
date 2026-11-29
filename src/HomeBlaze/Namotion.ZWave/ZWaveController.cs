@@ -17,6 +17,9 @@ public sealed class ZWaveController : IAsyncDisposable
     private readonly SerialApiCapabilities _serialApiCapabilities;
     private readonly ZWaveNetwork _network;
     private readonly ILogger _logger;
+    private readonly Lock _interviewLock = new();
+    private volatile InterviewScheduler? _interviewScheduler;
+    private bool _isDisposed;
 
     private ZWaveController(
         SerialApiDriver driver,
@@ -77,6 +80,13 @@ public sealed class ZWaveController : IAsyncDisposable
     /// handler must not block, as it delays every other state change and event.
     /// </summary>
     public event EventHandler<ZWaveCommandReceivedEventArgs>? CommandReceived;
+
+    /// <summary>
+    /// A node completed a stage of its interview, see <see cref="StartInterview"/>. Raised on the dispatch loop, one event
+    /// at a time; a handler that throws is logged and the next handlers still run. A handler must not block, as it delays
+    /// every other state change and event.
+    /// </summary>
+    public event EventHandler<ZWaveInterviewStageChangedEventArgs>? InterviewStageChanged;
 
     /// <summary>
     /// Completes when the controller is disposed, and faults with <see cref="ZWaveConnectionException"/> when the connection fails.
@@ -175,18 +185,65 @@ public sealed class ZWaveController : IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// Starts interviewing the active nodes (<see cref="ZWaveControllerOptions.ActiveNodeIds"/>): the listening nodes one
+    /// at a time in node ID order, each sleeping node when it wakes up. Each node continues after its last completed
+    /// <see cref="ZWaveNode.InterviewStage"/>, with up to <see cref="ZWaveControllerOptions.InterviewAttempts"/> attempts;
+    /// a dead node is interviewed once it is alive again. Subscribe to <see cref="InterviewStageChanged"/> and
+    /// <see cref="CommandReceived"/> first, as the interview raises them. Calling it again does nothing.
+    /// </summary>
+    /// <exception cref="ObjectDisposedException">The controller was disposed.</exception>
+    public void StartInterview()
+    {
+        lock (_interviewLock)
+        {
+            ObjectDisposedException.ThrowIf(_isDisposed, this);
+            if (_interviewScheduler is not null)
+            {
+                return;
+            }
+
+            var scheduler = new InterviewScheduler(_network, this);
+            _interviewScheduler = scheduler;
+            scheduler.Start();
+        }
+    }
+
     /// <summary>The nodes, the dispatch loop and the sending of this connection.</summary>
     internal ZWaveNetwork Network => _network;
 
     /// <summary>Raises <see cref="NodeStatusChanged"/>; called on the dispatch loop.</summary>
-    internal void OnNodeStatusChanged(ZWaveNodeStatusChangedEventArgs args) => EventInvoker.Raise(NodeStatusChanged, this, args, _logger);
+    internal void OnNodeStatusChanged(ZWaveNodeStatusChangedEventArgs args)
+    {
+        _interviewScheduler?.OnNodeStatusChanged(args.Node, args.Status);
+        EventInvoker.Raise(NodeStatusChanged, this, args, _logger);
+    }
+
+    /// <summary>Raises <see cref="InterviewStageChanged"/>; called on the dispatch loop.</summary>
+    internal void OnInterviewStageChanged(ZWaveInterviewStageChangedEventArgs args) => EventInvoker.Raise(InterviewStageChanged, this, args, _logger);
 
     /// <summary>Raises <see cref="CommandReceived"/>; called on the dispatch loop.</summary>
     internal void OnCommandReceived(ZWaveCommandReceivedEventArgs args) => EventInvoker.Raise(CommandReceived, this, args, _logger);
 
     /// <summary>
-    /// Closes the transport and stops the dispatch loop once it ran the frames and work items received before. Every call
-    /// returns once the connection is closed.
+    /// Stops the interview, closes the transport and stops the dispatch loop once it ran the frames and work items received
+    /// before. Every call returns once the connection is closed.
     /// </summary>
-    public ValueTask DisposeAsync() => _network.DisposeAsync();
+    public async ValueTask DisposeAsync()
+    {
+        InterviewScheduler? scheduler;
+        lock (_interviewLock)
+        {
+            _isDisposed = true;
+            scheduler = _interviewScheduler;
+        }
+
+        // First, so that no interview sends anything once the network is closing.
+        if (scheduler is not null)
+        {
+            await scheduler.DisposeAsync().ConfigureAwait(false);
+        }
+
+        await _network.DisposeAsync().ConfigureAwait(false);
+    }
 }

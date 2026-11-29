@@ -12593,8 +12593,10 @@ namespace Namotion.ZWave
         public ushort ProductType { get; }
         public string SerialApiVersion { get; }
         public event System.EventHandler<Namotion.ZWave.ZWaveCommandReceivedEventArgs>? CommandReceived;
+        public event System.EventHandler<Namotion.ZWave.ZWaveInterviewStageChangedEventArgs>? InterviewStageChanged;
         public event System.EventHandler<Namotion.ZWave.ZWaveNodeStatusChangedEventArgs>? NodeStatusChanged;
         public System.Threading.Tasks.ValueTask DisposeAsync() { }
+        public void StartInterview() { }
         public static System.Threading.Tasks.Task<Namotion.ZWave.ZWaveController> ConnectAsync(Namotion.ZWave.Transport.IZWaveTransport transport, Namotion.ZWave.ZWaveControllerOptions? options = null, Microsoft.Extensions.Logging.ILoggerFactory? loggerFactory = null, System.Threading.CancellationToken cancellationToken = default) { }
     }
     [System.Flags]
@@ -12621,6 +12623,7 @@ namespace Namotion.ZWave
         public System.Collections.Generic.IReadOnlySet<byte>? ActiveNodeIds { get; init; }
         public System.TimeSpan CallbackTimeout { get; init; }
         public System.TimeSpan FrameDeliveryTimeout { get; init; }
+        public int InterviewAttempts { get; init; }
         public int MaximumSendAttempts { get; init; }
         public System.TimeSpan ReportTimeout { get; init; }
         public System.TimeSpan ResponseTimeout { get; init; }
@@ -12663,6 +12666,21 @@ namespace Namotion.ZWave
         public ZWaveException(string message) { }
         public ZWaveException(string message, System.Exception innerException) { }
     }
+    public enum ZWaveInterviewStage
+    {
+        None = 0,
+        ProtocolInfo = 1,
+        NodeInfo = 2,
+        CommandClasses = 3,
+        DeviceDatabase = 4,
+        Complete = 5,
+    }
+    public sealed class ZWaveInterviewStageChangedEventArgs : System.EventArgs
+    {
+        public ZWaveInterviewStageChangedEventArgs(Namotion.ZWave.ZWaveNode node, Namotion.ZWave.ZWaveInterviewStage stage) { }
+        public Namotion.ZWave.ZWaveNode Node { get; }
+        public Namotion.ZWave.ZWaveInterviewStage Stage { get; }
+    }
     public enum ZWaveLibraryType : byte
     {
         Unknown = 0,
@@ -12682,6 +12700,7 @@ namespace Namotion.ZWave
     {
         public System.Collections.Immutable.ImmutableArray<Namotion.ZWave.ZWaveEndpoint> Endpoints { get; }
         public byte Id { get; }
+        public Namotion.ZWave.ZWaveInterviewStage InterviewStage { get; }
         public Namotion.ZWave.ZWaveProtocolInfo ProtocolInfo { get; }
         public Namotion.ZWave.ZWaveNodeStatus Status { get; }
         public event System.EventHandler<Namotion.ZWave.ZWaveCommandReceivedEventArgs>? CommandReceived;

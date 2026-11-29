@@ -68,8 +68,14 @@ public sealed record ZWaveControllerOptions
     public TimeSpan SendToSleepDelay { get; init; } = TimeSpan.FromMilliseconds(250);
 
     /// <summary>
-    /// The nodes the controller sends frames to on its own, such as Supervision answers; null for all nodes. Reports of
-    /// other nodes are still raised, and explicit calls such as <see cref="ZWaveEndpoint.SendAsync"/> are not restricted.
+    /// How often a node's interview is attempted before it is given up until the next connection, 1 to 10. Default: 5.
+    /// </summary>
+    public int InterviewAttempts { get; init; } = 5;
+
+    /// <summary>
+    /// The nodes the controller sends frames to on its own, such as Supervision answers and the interview; null for all
+    /// nodes. Reports of other nodes are still raised, and explicit calls such as <see cref="ZWaveEndpoint.SendAsync"/> are
+    /// not restricted.
     /// <see cref="ZWaveController.ConnectAsync"/> takes a snapshot of the set, so changing it afterwards has no effect.
     /// Default: null.
     /// </summary>
@@ -96,6 +102,8 @@ public sealed record ZWaveControllerOptions
         ArgumentOutOfRangeException.ThrowIfGreaterThan(SendDataAbortTimeout, CallbackTimeout - SendDataAbortMargin);
         ArgumentOutOfRangeException.ThrowIfLessThan(SendDataAttempts, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(SendDataAttempts, 5);
+        ArgumentOutOfRangeException.ThrowIfLessThan(InterviewAttempts, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(InterviewAttempts, 10);
         ArgumentNullException.ThrowIfNull(TimeProvider);
     }
 

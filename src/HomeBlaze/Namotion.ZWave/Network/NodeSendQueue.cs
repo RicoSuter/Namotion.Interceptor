@@ -130,6 +130,28 @@ internal sealed class NodeSendQueue
     }
 
     /// <summary>
+    /// On the dispatch loop: the node is no longer kept awake (<see cref="NodeState.KeepAwakeCount"/> is 0), so an idle
+    /// queue checks again whether to send it to sleep.
+    /// </summary>
+    public void OnKeepAwakeReleased() => _requests.Writer.TryWrite(Nudge);
+
+    /// <summary>
+    /// Completes once the node is not <see cref="ZWaveNodeStatus.Asleep"/>, at once when it is not; canceled by the token or
+    /// when the network stops.
+    /// </summary>
+    public async Task WaitUntilNotAsleepAsync(CancellationToken cancellationToken)
+    {
+        var wakeUp = _wakeUp.Task;
+        if (wakeUp.IsCompleted)
+        {
+            return;
+        }
+
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _stopping);
+        await wakeUp.WaitAsync(linked.Token).ConfigureAwait(false);
+    }
+
+    /// <summary>
     /// On the dispatch loop: the node acknowledged no attempt of a command or ping and is presumed dead, so every request
     /// queued until now fails without being sent, as in zwave-js. Requests queued from here on are sent.
     /// </summary>

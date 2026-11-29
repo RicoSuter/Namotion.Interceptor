@@ -1,0 +1,221 @@
+using Microsoft.Extensions.Logging;
+using Namotion.ZWave.SerialApi;
+
+namespace Namotion.ZWave.Network;
+
+/// <summary>How a node's interview ended.</summary>
+internal enum InterviewOutcome
+{
+    Complete,
+
+    /// <summary>The node is dead; its interview starts again with fresh attempts once it is alive.</summary>
+    Dead,
+
+    /// <summary>Every attempt failed; the next connection interviews the node again.</summary>
+    GaveUp
+}
+
+/// <summary>
+/// The interview of one node: attempts that each resume after the last completed stage. Every result is applied on the
+/// dispatch loop.
+/// </summary>
+internal sealed class NodeInterview(ZWaveNetwork network, ZWaveController controller, ZWaveNode node)
+{
+    private const int NodeInfoQueries = 2;
+    private static readonly TimeSpan MaximumRetryDelay = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan RetryDelayStep = TimeSpan.FromSeconds(5);
+
+    private readonly ILogger _logger = network.Logger;
+
+    /// <summary>
+    /// Runs attempts until the interview is complete, the node is dead or <see cref="ZWaveControllerOptions.InterviewAttempts"/>
+    /// attempts failed. The handle that keeps the node awake is queued on the dispatch loop before this method first yields.
+    /// </summary>
+    /// <exception cref="OperationCanceledException">The <paramref name="cancellationToken"/> was canceled.</exception>
+    /// <exception cref="ObjectDisposedException">The network was disposed.</exception>
+    /// <exception cref="ZWaveConnectionException">The connection failed.</exception>
+    public async Task<InterviewOutcome> RunAsync(CancellationToken cancellationToken)
+    {
+        var attempts = network.Options.InterviewAttempts;
+        var attempt = 0;
+        while (true)
+        {
+            attempt++;
+            try
+            {
+                // Held for the whole attempt, so that a sleeping node is not sent to sleep between its steps; released
+                // before the retry delay, which is longer than a node stays awake.
+                var keepAwake = await NodeKeepAwake.AcquireAsync(network, node).ConfigureAwait(false);
+                await using (keepAwake.ConfigureAwait(false))
+                {
+                    await RunAttemptAsync(cancellationToken).ConfigureAwait(false);
+                    return InterviewOutcome.Complete;
+                }
+            }
+            catch (Exception exception) when (IsAttemptFailure(exception) && !cancellationToken.IsCancellationRequested)
+            {
+                if (node.Status == ZWaveNodeStatus.Dead)
+                {
+                    _logger.TryLog(LogLevel.Warning, exception, "The interview of node {NodeId} stopped until the node is alive again: the node is dead.", node.Id);
+                    return InterviewOutcome.Dead;
+                }
+
+                if (attempt >= attempts)
+                {
+                    _logger.TryLog(LogLevel.Warning, exception, "The interview of node {NodeId} failed {Attempts} times; it is given up until the next connection.", node.Id, attempt);
+                    return InterviewOutcome.GaveUp;
+                }
+
+                _logger.TryLog(LogLevel.Warning, exception, "Interview attempt {Attempt} of {Attempts} of node {NodeId} failed.", attempt, attempts, node.Id);
+            }
+
+            var delay = TimeSpan.FromTicks(Math.Min(MaximumRetryDelay.Ticks, attempt * RetryDelayStep.Ticks));
+            await Task.Delay(delay, network.Options.TimeProvider, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    // Each stage is skipped once it is complete, so a later attempt resumes after the last completed one. A failure throws.
+    private async Task RunAttemptAsync(CancellationToken cancellationToken)
+    {
+        if (node.InterviewStage < ZWaveInterviewStage.NodeInfo)
+        {
+            await PingUnlessAliveAsync(cancellationToken).ConfigureAwait(false);
+            await QueryNodeInformationAsync(cancellationToken).ConfigureAwait(false);
+            await SetStageAsync(ZWaveInterviewStage.NodeInfo).ConfigureAwait(false);
+        }
+
+        if (node.InterviewStage < ZWaveInterviewStage.CommandClasses)
+        {
+            await SetStageAsync(ZWaveInterviewStage.CommandClasses).ConfigureAwait(false);
+        }
+
+        if (node.InterviewStage < ZWaveInterviewStage.DeviceDatabase)
+        {
+            await SetStageAsync(ZWaveInterviewStage.DeviceDatabase).ConfigureAwait(false);
+        }
+
+        if (node.InterviewStage < ZWaveInterviewStage.Complete)
+        {
+            await SetStageAsync(ZWaveInterviewStage.Complete).ConfigureAwait(false);
+        }
+    }
+
+    // A node that cannot sleep and is not known to be alive is pinged first, as zwave-js does; a failed ping makes it dead,
+    // unless it sent a frame meanwhile.
+    private async Task PingUnlessAliveAsync(CancellationToken cancellationToken)
+    {
+        if (node.ProtocolInfo.CanSleep || node.Status == ZWaveNodeStatus.Alive)
+        {
+            return;
+        }
+
+        if (!await node.PingAsync(cancellationToken).ConfigureAwait(false))
+        {
+            throw new ZWaveTransmitException(ZWaveTransmitStatus.NoAck, $"Node {node.Id} did not acknowledge the ping before its interview.");
+        }
+    }
+
+    private async Task QueryNodeInformationAsync(CancellationToken cancellationToken)
+    {
+        var query = 0;
+        while (true)
+        {
+            query++;
+
+            // RequestNodeInfo is not SendData, so it does not wait in the node's queue for the wake-up.
+            if (node.ProtocolInfo.CanSleep)
+            {
+                await node.SendQueue.WaitUntilNotAsleepAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            var before = node.State;
+            var callback = await network.Driver.SendCallbackRequestAsync(FunctionId.RequestNodeInfo, new[] { node.Id }, SerialApiCallback.NodeInfo(node.Id), immediate: false, cancellationToken).ConfigureAwait(false)
+                ?? throw new ZWaveControllerException($"The Z-Wave controller did not accept RequestNodeInfo for node {node.Id}.");
+            if (ApplicationFrames.TryParseNodeInformation(callback.Payload, out var information))
+            {
+                await ApplyNodeInformationAsync(information, cancellationToken).ConfigureAwait(false);
+                return;
+            }
+
+            // A node that can sleep was probably asleep: as in zwave-js, it is marked asleep and asked again after its wake-up.
+            if (node.ProtocolInfo.CanSleep)
+            {
+                await network.InvokeAsync(() => network.OnNotAcknowledged(node, before)).ConfigureAwait(false);
+            }
+
+            if (!node.ProtocolInfo.CanSleep || query >= NodeInfoQueries)
+            {
+                throw new ZWaveTransmitException(ZWaveTransmitStatus.NoAck, $"Node {node.Id} did not answer the request for its node information.");
+            }
+        }
+    }
+
+    // The protocol info response names no node, so a stale response would go unnoticed; the node information frame does,
+    // so its device classes are the reference. On a mismatch the protocol info is read once more.
+    private async Task ApplyNodeInformationAsync(NodeInformation information, CancellationToken cancellationToken)
+    {
+        ZWaveProtocolInfo? reread = null;
+        var isMismatch = !HasDeviceClassesOf(node.ProtocolInfo, information);
+        if (isMismatch)
+        {
+            var response = await network.Driver.SendRequestAsync(FunctionId.GetNodeProtocolInfo, new[] { node.Id }, cancellationToken).ConfigureAwait(false);
+            ApplicationFrames.TryParseProtocolInfo(response.Payload, out reread);
+        }
+
+        await network.InvokeAsync(() =>
+        {
+            if (isMismatch)
+            {
+                ApplyDeviceClasses(reread, information);
+            }
+
+            var root = node.Endpoints[0];
+            root.State = root.State.WithCommandClasses(information.CommandClasses);
+        }).ConfigureAwait(false);
+    }
+
+    // On the dispatch loop. The listening mode is kept, as the node's status and queue depend on it.
+    private void ApplyDeviceClasses(ZWaveProtocolInfo? reread, NodeInformation information)
+    {
+        var protocolInfo = node.ProtocolInfo;
+        if (reread is null || !HasDeviceClassesOf(reread, information))
+        {
+            _logger.TryLog(
+                LogLevel.Warning,
+                null,
+                "Node {NodeId} reports the generic device class 0x{Generic:X2} and specific 0x{Specific:X2}, the controller 0x{ControllerGeneric:X2} and 0x{ControllerSpecific:X2}; the node's device classes are used.",
+                node.Id, information.GenericDeviceClass, information.SpecificDeviceClass, protocolInfo.GenericDeviceClass, protocolInfo.SpecificDeviceClass);
+        }
+
+        node.State = node.State with
+        {
+            ProtocolInfo = protocolInfo with
+            {
+                BasicDeviceClass = information.BasicDeviceClass,
+                GenericDeviceClass = information.GenericDeviceClass,
+                SpecificDeviceClass = information.SpecificDeviceClass
+            }
+        };
+    }
+
+    private Task SetStageAsync(ZWaveInterviewStage stage) => network.InvokeAsync(() => SetStage(stage));
+
+    // On the dispatch loop.
+    private void SetStage(ZWaveInterviewStage stage)
+    {
+        if (node.State.InterviewStage >= stage)
+        {
+            return;
+        }
+
+        node.State = node.State with { InterviewStage = stage };
+        _logger.TryLog(LogLevel.Information, null, "Node {NodeId} completed the interview stage {Stage}.", node.Id, stage);
+        controller.OnInterviewStageChanged(new ZWaveInterviewStageChangedEventArgs(node, stage));
+    }
+
+    private static bool HasDeviceClassesOf(ZWaveProtocolInfo protocolInfo, NodeInformation information) =>
+        protocolInfo.GenericDeviceClass == information.GenericDeviceClass && protocolInfo.SpecificDeviceClass == information.SpecificDeviceClass;
+
+    private static bool IsAttemptFailure(Exception exception) =>
+        exception is ZWaveTransmitException or ZWaveTimeoutException or ZWaveControllerException;
+}

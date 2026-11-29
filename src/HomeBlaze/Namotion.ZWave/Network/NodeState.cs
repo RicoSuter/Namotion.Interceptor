@@ -7,6 +7,7 @@ namespace Namotion.ZWave.Network;
 /// status change decided from a transmission is dropped when the node sent something meanwhile, and
 /// <see cref="WakeUpSequence"/> counts those that show a sleeping node is awake: a Wake Up Notification, a Get or a node
 /// information frame. While <see cref="KeepAwakeCount"/> is above 0, an awake node is not sent back to sleep.
+/// <see cref="InterviewOutcome"/> is how the node's last interview of this connection ended, null while none ended.
 /// </summary>
 internal sealed record NodeState(
     ZWaveProtocolInfo ProtocolInfo,
@@ -14,4 +15,6 @@ internal sealed record NodeState(
     ImmutableArray<ZWaveEndpoint> Endpoints,
     long ActivitySequence = 0,
     long WakeUpSequence = 0,
-    int KeepAwakeCount = 0);
+    int KeepAwakeCount = 0,
+    ZWaveInterviewStage InterviewStage = ZWaveInterviewStage.None,
+    InterviewOutcome? InterviewOutcome = null);

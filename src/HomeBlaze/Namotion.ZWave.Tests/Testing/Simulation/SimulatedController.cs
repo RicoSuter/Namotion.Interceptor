@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
 using Namotion.ZWave.CommandClasses;
 using Namotion.ZWave.SerialApi;
@@ -20,6 +21,7 @@ internal sealed class SimulatedController : IZWaveTransport
 
     private readonly Lock _lock = new();
     private int _rejectedSendData;
+    private int _rejectedRequestNodeInfo;
 
     public SimulatedController(params SimulatedNode[] nodes)
     {
@@ -50,6 +52,19 @@ internal sealed class SimulatedController : IZWaveTransport
         get { lock (_lock) { return _rejectedSendData; } }
         set { lock (_lock) { _rejectedSendData = value; } }
     }
+
+    /// <summary>The number of following RequestNodeInfo requests the controller answers with "not accepted".</summary>
+    public int RejectedRequestNodeInfo
+    {
+        get { lock (_lock) { return _rejectedRequestNodeInfo; } }
+        set { lock (_lock) { _rejectedRequestNodeInfo = value; } }
+    }
+
+    /// <summary>
+    /// GetNodeProtocolInfo responses that replace the node's own protocol info, as from a controller whose memory disagrees
+    /// with the node.
+    /// </summary>
+    public ConcurrentDictionary<byte, byte[]> ProtocolInfoOverrides { get; } = new();
 
     public ValueTask<Stream> OpenAsync(CancellationToken cancellationToken) => Stick.OpenAsync(cancellationToken);
 
@@ -107,12 +122,17 @@ internal sealed class SimulatedController : IZWaveTransport
             return ControllerProtocolInfo;
         }
 
+        if (ProtocolInfoOverrides.TryGetValue(nodeId, out var protocolInfo))
+        {
+            return protocolInfo;
+        }
+
         return Nodes.TryGetValue(nodeId, out var node) ? node.ProtocolInfo : UnknownNodeProtocolInfo;
     }
 
     private List<byte[]> HandleSendData(byte[] payload)
     {
-        if (TryReject())
+        if (TryReject(ref _rejectedSendData))
         {
             return [Response(FunctionId.SendData, [0x00])];
         }
@@ -137,22 +157,27 @@ internal sealed class SimulatedController : IZWaveTransport
         return frames;
     }
 
-    private bool TryReject()
+    private bool TryReject(ref int rejected)
     {
         lock (_lock)
         {
-            if (_rejectedSendData == 0)
+            if (rejected == 0)
             {
                 return false;
             }
 
-            _rejectedSendData--;
+            rejected--;
             return true;
         }
     }
 
     private List<byte[]> HandleRequestNodeInfo(byte nodeId)
     {
+        if (TryReject(ref _rejectedRequestNodeInfo))
+        {
+            return [Response(FunctionId.RequestNodeInfo, [0x00])];
+        }
+
         var update = Nodes.TryGetValue(nodeId, out var node) && node.IsReachable
             ? FrameEncoder.Encode(FrameType.Request, FunctionId.ApplicationUpdate, [ApplicationUpdateType.NodeInfoReceived, nodeId, .. node.NodeInformation])
             : FrameEncoder.Encode(FrameType.Request, FunctionId.ApplicationUpdate, [ApplicationUpdateType.NodeInfoRequestFailed, 0x00, 0x00]);
