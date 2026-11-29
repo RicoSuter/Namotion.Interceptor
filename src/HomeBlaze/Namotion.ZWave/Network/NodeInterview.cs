@@ -244,9 +244,10 @@ internal sealed class NodeInterview(ZWaveNetwork network, ZWaveController contro
     }
 
     // Not decided from the current status alone: a frame the node sent after the failure marked it dead may already have
-    // made it alive, and its status change then found no dead interview to requeue.
+    // made it alive, and its status change then found no dead interview to requeue. Not from the status before either: a
+    // node dead before the attempt that answered its ping is alive, and its failure counts as an attempt.
     private bool WasDeadSince(NodeState before) =>
-        before.Status == ZWaveNodeStatus.Dead || node.State.DeadSequence != before.DeadSequence;
+        node.State.Status == ZWaveNodeStatus.Dead || node.State.DeadSequence != before.DeadSequence;
 
     private static bool HasDeviceClassesOf(ZWaveProtocolInfo protocolInfo, NodeInformation information) =>
         protocolInfo.GenericDeviceClass == information.GenericDeviceClass && protocolInfo.SpecificDeviceClass == information.SpecificDeviceClass;

@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Namotion.Interceptor.Testing;
 using Namotion.ZWave.CommandClasses;
+using Namotion.ZWave.Network;
 using Namotion.ZWave.SerialApi;
 using Namotion.ZWave.Tests.Testing.Simulation;
 
@@ -164,12 +165,42 @@ public class InterviewTests
             simulator.Time.Advance(delay);
         }
 
-        await AsyncTestHelpers.WaitUntilAsync(() => simulator.Stick.ReceivedDataFrames.Count(frame => frame.Function == FunctionId.RequestNodeInfo) == 5);
-        await controller.Network.InvokeAsync(() => { }).WaitAsync(TestTimeouts.Default);
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[20].State.InterviewOutcome is not null);
 
         // Assert
+        Assert.Equal(InterviewOutcome.GaveUp, controller.Nodes[20].State.InterviewOutcome);
+        Assert.Equal(5, simulator.Stick.ReceivedDataFrames.Count(frame => frame.Function == FunctionId.RequestNodeInfo));
         Assert.DoesNotContain(simulator.Time.Timers, timer => timer.DueTime == TimeSpan.FromSeconds(25));
         Assert.Equal(ZWaveInterviewStage.ProtocolInfo, controller.Nodes[20].InterviewStage);
+    }
+
+    [Fact]
+    public async Task WhenANodeDeadBeforeItsInterviewAnswersThePingButEveryAttemptFails_ThenItGetsFiveAttempts()
+    {
+        // Arrange
+        var node = SimulatedNodes.BinarySwitch(20);
+        node.IsDead = true;
+        var simulator = new SimulatedController(node) { RejectedRequestNodeInfo = int.MaxValue };
+        // So that no response or callback timer has the due time of a retry delay.
+        var options = new ZWaveControllerOptions { ResponseTimeout = TimeSpan.FromSeconds(9), CallbackTimeout = TimeSpan.FromSeconds(40), SendDataAbortTimeout = TimeSpan.FromSeconds(33) };
+        await using var controller = await simulator.ConnectAsync(options).WaitAsync(TestTimeouts.Default);
+        Assert.False(await controller.Nodes[20].PingAsync().WaitAsync(TestTimeouts.Default));
+        node.IsDead = false;
+
+        // Act
+        controller.StartInterview();
+        for (var attempt = 1; attempt <= 4; attempt++)
+        {
+            var delay = TimeSpan.FromSeconds(Math.Min(30, attempt * 5));
+            await simulator.Time.WaitForTimerAsync(delay);
+            simulator.Time.Advance(delay);
+        }
+
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[20].State.InterviewOutcome is not null);
+
+        // Assert
+        Assert.Equal(InterviewOutcome.GaveUp, controller.Nodes[20].State.InterviewOutcome);
+        Assert.Equal(5, simulator.Stick.ReceivedDataFrames.Count(frame => frame.Function == FunctionId.RequestNodeInfo));
     }
 
     [Fact]
