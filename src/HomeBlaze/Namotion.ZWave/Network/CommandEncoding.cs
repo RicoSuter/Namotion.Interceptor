@@ -19,8 +19,7 @@ internal static class CommandEncoding
     public static byte[] Encode(ZWaveEndpoint endpoint, IZWaveCommand command)
     {
         var version = endpoint.State.CommandClasses.TryGetValue(command.CommandClass, out var state) && state.Version > 0 ? state.Version : (byte)1;
-        var multiChannelVersion = endpoint.Node.Endpoints[0].State.CommandClasses.GetValueOrDefault(ZWaveCommandClassId.MultiChannel).Version;
-        return ZWaveEncapsulation.Encode(command, version, endpoint.Index, multiChannelVersion);
+        return ZWaveEncapsulation.Encode(command, version, endpoint.Index, GetMultiChannelVersion(endpoint.Node));
     }
 
     /// <summary>
@@ -33,10 +32,13 @@ internal static class CommandEncoding
         var layers = answer.LayersOutsideSupervision;
         var multiChannelVersion = layers.HasFlag(ZWaveEncapsulationLayers.MultiInstance)
             ? MultiChannelMultiInstanceCmdEncap.MinimumVersion
-            : Math.Max(node.Endpoints[0].State.CommandClasses.GetValueOrDefault(ZWaveCommandClassId.MultiChannel).Version, MultiChannelCmdEncap.MinimumVersion);
+            : Math.Max(GetMultiChannelVersion(node), MultiChannelCmdEncap.MinimumVersion);
         var bytes = ZWaveEncapsulation.Encode(answer.Report, SupervisionReport.MinimumVersion, answer.Endpoint, multiChannelVersion);
         return layers.HasFlag(ZWaveEncapsulationLayers.Crc16) ? WrapCrc16(bytes) : bytes;
     }
+
+    private static byte GetMultiChannelVersion(ZWaveNode node) =>
+        node.Endpoints[0].State.CommandClasses.GetValueOrDefault(ZWaveCommandClassId.MultiChannel).Version;
 
     private static byte[] WrapCrc16(byte[] command) => new Crc16Encap
     {

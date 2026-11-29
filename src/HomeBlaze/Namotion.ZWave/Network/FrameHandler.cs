@@ -79,7 +79,7 @@ internal sealed class FrameHandler
 
             node.SendQueue.CompleteWaiter(item);
             var args = new ZWaveReportEventArgs(node, item);
-            node.OnReportReceived(args, _logger);
+            node.OnReportReceived(args);
             _controller.OnReportReceived(args);
         }
     }

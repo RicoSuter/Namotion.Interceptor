@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using Microsoft.Extensions.Logging;
 using Namotion.ZWave.Network;
 
 namespace Namotion.ZWave;
@@ -67,5 +66,5 @@ public sealed class ZWaveNode
     }
 
     /// <summary>Raises <see cref="ReportReceived"/>; called on the dispatch loop.</summary>
-    internal void OnReportReceived(ZWaveReportEventArgs args, ILogger logger) => EventInvoker.Raise(ReportReceived, this, args, logger);
+    internal void OnReportReceived(ZWaveReportEventArgs args) => EventInvoker.Raise(ReportReceived, this, args, Network.Logger);
 }
