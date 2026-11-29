@@ -19,6 +19,24 @@ namespace Namotion.Devices.ZWave
         public new static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
+    public class ZWaveButton : Namotion.Devices.ZWave.ZWaveComponent, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Inputs.IButtonDevice, HomeBlaze.Abstractions.Inputs.IMultiPressButtonDevice, Namotion.Interceptor.IInterceptorSubject, System.IObservable<HomeBlaze.Abstractions.Inputs.ButtonEvent>
+    {
+        public static readonly System.TimeSpan HeldTimeout;
+        public static readonly System.TimeSpan SlowRefreshHeldTimeout;
+        [HomeBlaze.Abstractions.Attributes.State]
+        public HomeBlaze.Abstractions.Inputs.ButtonState? ButtonState { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public string IconName { get; }
+        [HomeBlaze.Abstractions.Attributes.State]
+        public int? PressCount { get; }
+        public int Scene { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public string? Title { get; }
+        public new static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
+        protected override void Dispose(bool disposing) { }
+        public System.IDisposable Subscribe(System.IObserver<HomeBlaze.Abstractions.Inputs.ButtonEvent> observer) { }
+    }
+    [Namotion.Interceptor.Attributes.InterceptorSubject]
     public class ZWaveCarbonDioxideSensor : Namotion.Devices.ZWave.ZWaveComponent, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Sensors.ICarbonDioxideSensor, Namotion.Interceptor.IInterceptorSubject
     {
         [HomeBlaze.Abstractions.Attributes.State]
@@ -269,6 +287,21 @@ namespace Namotion.Devices.ZWave
         public System.Threading.Tasks.Task TurnOffAsync(System.Threading.CancellationToken cancellationToken) { }
         [HomeBlaze.Abstractions.Attributes.Operation(Icon="PowerSettingsNew", Position=1, Title="Turn On")]
         public System.Threading.Tasks.Task TurnOnAsync(System.Threading.CancellationToken cancellationToken) { }
+    }
+    [Namotion.Interceptor.Attributes.InterceptorSubject]
+    public class ZWaveTamperSensor : Namotion.Devices.ZWave.ZWaveComponent, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Sensors.ITamperSensor, Namotion.Interceptor.IInterceptorSubject
+    {
+        public static readonly System.TimeSpan ResetTimeout;
+        [Namotion.Interceptor.Attributes.Derived]
+        public string? IconColor { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public string IconName { get; }
+        [HomeBlaze.Abstractions.Attributes.State]
+        public bool? IsTampered { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public string? Title { get; }
+        public new static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
+        protected override void Dispose(bool disposing) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
     public class ZWaveTemperatureSensor : Namotion.Devices.ZWave.ZWaveComponent, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Sensors.ITemperatureSensor, Namotion.Interceptor.IInterceptorSubject
