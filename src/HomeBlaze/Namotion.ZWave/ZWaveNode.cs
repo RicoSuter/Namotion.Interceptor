@@ -19,7 +19,7 @@ public sealed class ZWaveNode
         Id = id;
         // The protocol info was just read; the controller itself needs no interview.
         var stage = id == network.OwnNodeId ? ZWaveInterviewStage.Complete : ZWaveInterviewStage.ProtocolInfo;
-        _state = new NodeState(protocolInfo, status, [new ZWaveEndpoint(this, 0)], InterviewStage: stage);
+        _state = new NodeState(protocolInfo, protocolInfo, status, [new ZWaveEndpoint(this, 0)], InterviewStage: stage);
         Warnings = new WarningLimiter(network.Options.TimeProvider, WarningLimiter.OneMinute);
         SendQueue = new NodeSendQueue(network, this);
     }
@@ -27,6 +27,12 @@ public sealed class ZWaveNode
     /// <summary>The node ID, 1 to 232.</summary>
     public byte Id { get; }
 
+    /// <summary>
+    /// What the controller reported about the node during the connect. The interview's
+    /// <see cref="ZWaveInterviewStage.NodeInfo"/> stage replaces the device classes with those of the node's own node
+    /// information frame, and a node restored from the node cache gets those at the connect; neither raises an event of
+    /// its own.
+    /// </summary>
     public ZWaveProtocolInfo ProtocolInfo => _state.ProtocolInfo;
 
     public ZWaveNodeStatus Status => _state.Status;

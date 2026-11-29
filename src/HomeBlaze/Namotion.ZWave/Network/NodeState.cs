@@ -13,9 +13,12 @@ namespace Namotion.ZWave.Network;
 /// is above 0, an awake node is not sent back to sleep.
 /// <see cref="InterviewOutcome"/> is how the node's last interview of this connection ended, null while none ended.
 /// <see cref="IsDynamicRefreshDone"/> is set once the interview read the node's current values in this connection.
+/// <see cref="ControllerProtocolInfo"/> is the protocol info as the controller reported it, which the node cache compares
+/// at the next connect, while <see cref="ProtocolInfo"/> takes the device classes of the node information frame.
 /// </summary>
 internal sealed record NodeState(
     ZWaveProtocolInfo ProtocolInfo,
+    ZWaveProtocolInfo ControllerProtocolInfo,
     ZWaveNodeStatus Status,
     ImmutableArray<ZWaveEndpoint> Endpoints,
     long ActivitySequence = 0,

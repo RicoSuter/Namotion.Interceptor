@@ -199,27 +199,30 @@ internal sealed class NodeInterview(ZWaveNetwork network, ZWaveController contro
         }).ConfigureAwait(false);
     }
 
-    // On the dispatch loop. The listening mode is kept, as the node's status and queue depend on it.
+    // On the dispatch loop. The listening mode is kept, as the node's status and queue depend on it. The protocol info read
+    // again is the controller's reading from now on, which the node cache compares at the next connect.
     private void ApplyDeviceClasses(ZWaveProtocolInfo? reread, NodeInformation information)
     {
-        var protocolInfo = node.ProtocolInfo;
-        if (reread is null || !HasDeviceClassesOf(reread, information))
+        var state = node.State;
+        var controllerProtocolInfo = reread ?? state.ControllerProtocolInfo;
+        if (!HasDeviceClassesOf(controllerProtocolInfo, information))
         {
             _logger.TryLog(
                 LogLevel.Warning,
                 null,
                 "Node {NodeId} reports the generic device class 0x{Generic:X2} and specific 0x{Specific:X2}, the controller 0x{ControllerGeneric:X2} and 0x{ControllerSpecific:X2}; the node's device classes are used.",
-                node.Id, information.GenericDeviceClass, information.SpecificDeviceClass, protocolInfo.GenericDeviceClass, protocolInfo.SpecificDeviceClass);
+                node.Id, information.GenericDeviceClass, information.SpecificDeviceClass, controllerProtocolInfo.GenericDeviceClass, controllerProtocolInfo.SpecificDeviceClass);
         }
 
-        node.State = node.State with
+        node.State = state with
         {
-            ProtocolInfo = protocolInfo with
+            ProtocolInfo = state.ProtocolInfo with
             {
                 BasicDeviceClass = information.BasicDeviceClass,
                 GenericDeviceClass = information.GenericDeviceClass,
                 SpecificDeviceClass = information.SpecificDeviceClass
-            }
+            },
+            ControllerProtocolInfo = controllerProtocolInfo
         };
     }
 

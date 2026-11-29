@@ -12569,7 +12569,8 @@ namespace Namotion.ZWave.NodeCache
     }
     public sealed class ZWaveEndpointSnapshot : System.IEquatable<Namotion.ZWave.NodeCache.ZWaveEndpointSnapshot>
     {
-        public ZWaveEndpointSnapshot(byte Index, byte GenericDeviceClass, byte SpecificDeviceClass, System.Collections.Immutable.ImmutableArray<Namotion.ZWave.NodeCache.ZWaveCommandClassSnapshot> CommandClasses, System.Collections.Immutable.ImmutableArray<string> CapabilityReports, System.Collections.Immutable.ImmutableArray<Namotion.ZWave.CommandClasses.ZWaveCommandClassId> RemovedCommandClasses) { }
+        public ZWaveEndpointSnapshot(byte Index, byte BasicDeviceClass, byte GenericDeviceClass, byte SpecificDeviceClass, System.Collections.Immutable.ImmutableArray<Namotion.ZWave.NodeCache.ZWaveCommandClassSnapshot> CommandClasses, System.Collections.Immutable.ImmutableArray<string> CapabilityReports, System.Collections.Immutable.ImmutableArray<Namotion.ZWave.CommandClasses.ZWaveCommandClassId> RemovedCommandClasses) { }
+        public byte BasicDeviceClass { get; init; }
         public System.Collections.Immutable.ImmutableArray<string> CapabilityReports { get; init; }
         public System.Collections.Immutable.ImmutableArray<Namotion.ZWave.NodeCache.ZWaveCommandClassSnapshot> CommandClasses { get; init; }
         public byte GenericDeviceClass { get; init; }

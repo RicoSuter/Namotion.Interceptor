@@ -21,7 +21,7 @@ public sealed class JsonFileNodeCacheTests : IDisposable
     [
         new ZWaveNodeSnapshot(20, ZWaveInterviewStage.Complete,
             new ZWaveProtocolInfo(true, false, true, 3, false, true, false, 0x04, 0x10, 0x01),
-            [new ZWaveEndpointSnapshot(0, 0x10, 0x01,
+            [new ZWaveEndpointSnapshot(0, 0x04, 0x10, 0x01,
                 [new ZWaveCommandClassSnapshot(ZWaveCommandClassId.SwitchBinary, 1, true, false, true)],
                 ["720500860001005A"],
                 [ZWaveCommandClassId.Basic])])

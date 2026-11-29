@@ -67,48 +67,56 @@ internal static class NodeSnapshots
     {
         var stage = node.State.InterviewStage;
         var endpoints = ImmutableArray.CreateBuilder<ZWaveEndpointSnapshot>(node.Endpoints.Length);
-        foreach (var (index, state) in node.Endpoints)
+        foreach (var endpoint in node.Endpoints)
         {
-            HashSet<ZWaveCommandClassId>? notEncoded = null;
-            var reports = ImmutableArray.CreateBuilder<string>(state.CapabilityReports.Length);
-            foreach (var report in state.CapabilityReports)
-            {
-                if (TryEncode(report, out var hex))
-                {
-                    reports.Add(hex);
-                }
-                else
-                {
-                    logger.TryLog(LogLevel.Warning, null, "The {CommandClass} capability report of node {NodeId} endpoint {Endpoint} cannot be encoded for the node cache; it is interviewed again at the next connection.", report.CommandClass, node.Id, index);
-                    (notEncoded ??= []).Add(report.CommandClass);
-                }
-            }
-
-            if (notEncoded is not null && stage > ZWaveInterviewStage.NodeInfo)
+            endpoints.Add(CreateEndpoint(node, endpoint, logger, out var hasNotEncodedReports));
+            if (hasNotEncodedReports && stage > ZWaveInterviewStage.NodeInfo)
             {
                 stage = ZWaveInterviewStage.NodeInfo;
             }
-
-            var commandClasses = state.CommandClasses
-                .OrderBy(entry => entry.Key)
-                .Select(entry => new ZWaveCommandClassSnapshot(
-                    entry.Key,
-                    entry.Value.Version,
-                    entry.Value.IsSupported,
-                    entry.Value.IsControlled,
-                    entry.Value.IsInterviewed && notEncoded?.Contains(entry.Key) != true))
-                .ToImmutableArray();
-            var isRoot = index == 0;
-            endpoints.Add(new ZWaveEndpointSnapshot(
-                index,
-                isRoot ? node.State.ProtocolInfo.GenericDeviceClass : state.GenericDeviceClass,
-                isRoot ? node.State.ProtocolInfo.SpecificDeviceClass : state.SpecificDeviceClass,
-                commandClasses,
-                reports.ToImmutable(),
-                [.. state.RemovedCommandClasses.Order()]));
         }
 
-        return new ZWaveNodeSnapshot(node.Id, stage, node.State.ProtocolInfo, endpoints.MoveToImmutable());
+        return new ZWaveNodeSnapshot(node.Id, stage, node.State.ControllerProtocolInfo, endpoints.MoveToImmutable());
+    }
+
+    private static ZWaveEndpointSnapshot CreateEndpoint(NodeCapture node, EndpointCapture endpoint, ILogger logger, out bool hasNotEncodedReports)
+    {
+        var (index, state) = endpoint;
+        HashSet<ZWaveCommandClassId>? notEncoded = null;
+        var reports = ImmutableArray.CreateBuilder<string>(state.CapabilityReports.Length);
+        foreach (var report in state.CapabilityReports)
+        {
+            if (TryEncode(report, out var hex))
+            {
+                reports.Add(hex);
+            }
+            else
+            {
+                logger.TryLog(LogLevel.Warning, null, "The {CommandClass} capability report of node {NodeId} endpoint {Endpoint} cannot be encoded for the node cache; it is interviewed again at the next connection.", report.CommandClass, node.Id, index);
+                (notEncoded ??= []).Add(report.CommandClass);
+            }
+        }
+
+        hasNotEncodedReports = notEncoded is not null;
+        var commandClasses = state.CommandClasses
+            .OrderBy(entry => entry.Key)
+            .Select(entry => new ZWaveCommandClassSnapshot(
+                entry.Key,
+                entry.Value.Version,
+                entry.Value.IsSupported,
+                entry.Value.IsControlled,
+                entry.Value.IsInterviewed && notEncoded?.Contains(entry.Key) != true))
+            .ToImmutableArray();
+        var isRoot = index == 0;
+        var protocolInfo = node.State.ProtocolInfo;
+        return new ZWaveEndpointSnapshot(
+            index,
+            isRoot ? protocolInfo.BasicDeviceClass : (byte)0,
+            isRoot ? protocolInfo.GenericDeviceClass : state.GenericDeviceClass,
+            isRoot ? protocolInfo.SpecificDeviceClass : state.SpecificDeviceClass,
+            commandClasses,
+            reports.ToImmutable(),
+            [.. state.RemovedCommandClasses.Order()]);
     }
 
     // The latest version can carry every decoded record, as later versions only append fields.
@@ -128,14 +136,15 @@ internal static class NodeSnapshots
 
     /// <summary>
     /// On the dispatch loop: gives the node the stage, endpoints, command classes and capability reports of its snapshot
-    /// and returns true, when the snapshot's protocol info equals the node's and the snapshot is valid. Otherwise logs a
+    /// and the device classes of its root endpoint and returns true, when the snapshot's protocol info equals the
+    /// controller's reading of this connection and the snapshot is valid. Otherwise logs a
     /// Warning, leaves the node unchanged and returns false. A capability report that decodes to an
     /// <see cref="UnknownCommand"/> is left out, its command class is marked not interviewed and the stage is lowered to
     /// <see cref="ZWaveInterviewStage.NodeInfo"/>, so the interview asks for it again without the node information.
     /// </summary>
     public static bool TryRestore(ZWaveNode node, ZWaveNodeSnapshot snapshot, ILogger logger)
     {
-        if (snapshot.ProtocolInfo is not null && snapshot.ProtocolInfo != node.ProtocolInfo)
+        if (snapshot.ProtocolInfo is not null && snapshot.ProtocolInfo != node.State.ControllerProtocolInfo)
         {
             logger.TryLog(LogLevel.Warning, null, "The protocol info of node {NodeId} differs from the node cache; the node is interviewed again.", node.Id);
             return false;
@@ -165,8 +174,15 @@ internal static class NodeSnapshots
             endpoints.Add(endpoint);
         }
 
+        var rootSnapshot = snapshot.Endpoints[0];
         node.State = node.State with
         {
+            ProtocolInfo = node.ProtocolInfo with
+            {
+                BasicDeviceClass = rootSnapshot.BasicDeviceClass,
+                GenericDeviceClass = rootSnapshot.GenericDeviceClass,
+                SpecificDeviceClass = rootSnapshot.SpecificDeviceClass
+            },
             InterviewStage = stage > ZWaveInterviewStage.ProtocolInfo ? stage : ZWaveInterviewStage.ProtocolInfo,
             Endpoints = endpoints.MoveToImmutable()
         };
@@ -224,6 +240,11 @@ internal static class NodeSnapshots
         if (snapshot.Endpoints.IsDefaultOrEmpty)
         {
             return "no endpoints";
+        }
+
+        if (snapshot.Endpoints[0] is { GenericDeviceClass: 0 })
+        {
+            return "no device classes of the root";
         }
 
         var previousIndex = -1;

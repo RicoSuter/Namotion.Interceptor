@@ -13,15 +13,22 @@ public sealed record ZWaveNetworkSnapshot(int FormatVersion, ImmutableArray<ZWav
     public const int CurrentFormatVersion = 1;
 }
 
-/// <summary>A node of a <see cref="ZWaveNetworkSnapshot"/>.</summary>
+/// <summary>
+/// A node of a <see cref="ZWaveNetworkSnapshot"/>. <see cref="ProtocolInfo"/> is the protocol info as the controller
+/// reported it, which the next connect compares with the controller's answer; the device classes the node reported itself
+/// are those of the root endpoint.
+/// </summary>
 public sealed record ZWaveNodeSnapshot(byte NodeId, ZWaveInterviewStage InterviewStage, ZWaveProtocolInfo ProtocolInfo, ImmutableArray<ZWaveEndpointSnapshot> Endpoints);
 
 /// <summary>
-/// An endpoint of a <see cref="ZWaveNodeSnapshot"/>. The capability reports are encoded commands in hexadecimal; the
-/// removed command classes are those the node reported version 0 for, which a node information frame does not add again.
+/// An endpoint of a <see cref="ZWaveNodeSnapshot"/>. The device classes of the root are those of the node, from its node
+/// information frame once the interview read it; a Multi Channel endpoint has no basic device class (0). The capability
+/// reports are encoded commands in hexadecimal; the removed command classes are those the node reported version 0 for,
+/// which a node information frame does not add again.
 /// </summary>
 public sealed record ZWaveEndpointSnapshot(
     byte Index,
+    byte BasicDeviceClass,
     byte GenericDeviceClass,
     byte SpecificDeviceClass,
     ImmutableArray<ZWaveCommandClassSnapshot> CommandClasses,

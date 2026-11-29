@@ -235,6 +235,34 @@ public class NodeCacheTests
         Assert.False(controller.Completion.IsCompleted);
     }
 
+    [Fact]
+    public async Task WhenTheNodeInformationOverrodeTheDeviceClassesAndTheNetworkIsConnectedAgain_ThenTheNodeIsRestoredWithTheNodesDeviceClasses()
+    {
+        // Arrange
+        var cache = new MemoryNodeCache();
+        var first = new SimulatedController(CreateSwitchWithGenericClass0x11(20));
+        first.ProtocolInfoOverrides[20] = SimulatedNodes.ListeningSwitchProtocolInfo;
+        await using (var controller = await first.ConnectAsync(new ZWaveControllerOptions { NodeCache = cache }).WaitAsync(TestTimeouts.Default))
+        {
+            controller.StartInterview();
+            await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[20].InterviewStage == ZWaveInterviewStage.Complete);
+        }
+
+        var second = new SimulatedController(CreateSwitchWithGenericClass0x11(20));
+        second.ProtocolInfoOverrides[20] = SimulatedNodes.ListeningSwitchProtocolInfo;
+
+        // Act
+        await using var reconnected = await second.ConnectAsync(new ZWaveControllerOptions { NodeCache = cache }).WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        var saved = cache.Saved!.Nodes.Single();
+        Assert.Equal(0x10, saved.ProtocolInfo.GenericDeviceClass);
+        Assert.Equal(0x11, saved.Endpoints[0].GenericDeviceClass);
+        Assert.Equal(ZWaveInterviewStage.Complete, reconnected.Nodes[20].InterviewStage);
+        Assert.Equal(0x11, reconnected.Nodes[20].ProtocolInfo.GenericDeviceClass);
+        Assert.Equal(0x11, reconnected.Nodes[20].Endpoints[0].GenericDeviceClass);
+    }
+
     private static async Task InterviewAsync(MemoryNodeCache cache, params SimulatedNode[] nodes)
     {
         var simulator = new SimulatedController(nodes);
@@ -254,6 +282,13 @@ public class NodeCacheTests
     // A binary switch whose node information lists Configuration, which it reports in version 0.
     private static SimulatedNode CreateSwitchWithConfigurationInVersionZero(byte nodeId) =>
         new SimulatedNode(nodeId, SimulatedNodes.ListeningSwitchProtocolInfo, ZWaveCommandClassId.SwitchBinary, ZWaveCommandClassId.Configuration, ZWaveCommandClassId.ManufacturerSpecific, ZWaveCommandClassId.Version)
+            .On<SwitchBinaryGet>(_ => new SwitchBinaryReport { CurrentValue = SwitchBinaryCurrentValue.Off })
+            .On<ManufacturerSpecificGet>(_ => new ManufacturerSpecificReport { ManufacturerId = 0x0086, ProductTypeId = 0x0001, ProductId = 0x005A })
+            .AnswersVersions(new() { [ZWaveCommandClassId.SwitchBinary] = 1, [ZWaveCommandClassId.ManufacturerSpecific] = 2, [ZWaveCommandClassId.Version] = 2 }, firmware: (1, 2));
+
+    // A binary switch whose node information says generic device class 0x11, where the preset's protocol info says 0x10.
+    private static SimulatedNode CreateSwitchWithGenericClass0x11(byte nodeId) =>
+        new SimulatedNode(nodeId, [0xD3, 0x9C, 0x01, 0x04, 0x11, 0x01], ZWaveCommandClassId.SwitchBinary, ZWaveCommandClassId.ManufacturerSpecific, ZWaveCommandClassId.Version)
             .On<SwitchBinaryGet>(_ => new SwitchBinaryReport { CurrentValue = SwitchBinaryCurrentValue.Off })
             .On<ManufacturerSpecificGet>(_ => new ManufacturerSpecificReport { ManufacturerId = 0x0086, ProductTypeId = 0x0001, ProductId = 0x005A })
             .AnswersVersions(new() { [ZWaveCommandClassId.SwitchBinary] = 1, [ZWaveCommandClassId.ManufacturerSpecific] = 2, [ZWaveCommandClassId.Version] = 2 }, firmware: (1, 2));
