@@ -80,7 +80,8 @@ public sealed class ZWaveNode
     public event EventHandler<ZWaveCommandReceivedEventArgs>? CommandReceived;
 
     /// <summary>
-    /// Sends No Operation once and returns whether the node acknowledged it. The ping does not wait in the node's queue: it
+    /// Sends No Operation once with acknowledgement only, without a route search, and returns whether the node acknowledged
+    /// it. The ping does not wait in the node's queue: it
     /// is written at once, also while the node is asleep, a command waits for the node's wake-up or a Get waits for its
     /// report. A node that does not acknowledge becomes <see cref="ZWaveNodeStatus.Dead"/>, or
     /// <see cref="ZWaveNodeStatus.Asleep"/> when it can sleep, unless it sent a frame meanwhile. When a listening node
@@ -91,7 +92,7 @@ public sealed class ZWaveNode
     /// <exception cref="ZWaveConnectionException">The connection failed.</exception>
     /// <exception cref="ObjectDisposedException">The controller was disposed.</exception>
     /// <exception cref="OperationCanceledException">The <paramref name="cancellationToken"/> was canceled.</exception>
-    public Task<bool> PingAsync(CancellationToken cancellationToken = default) => SendQueue.PingAsync(cancellationToken);
+    public Task<bool> PingAsync(CancellationToken cancellationToken = default) => SendQueue.PingAsync(CommandEncoding.PingTransmitOptions, cancellationToken);
 
     internal ZWaveNetwork Network { get; }
 

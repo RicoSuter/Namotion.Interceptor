@@ -126,7 +126,8 @@ internal sealed class NodeInterview(ZWaveNetwork network, ZWaveController contro
     }
 
     // A node that cannot sleep and is not known to be alive is pinged first, as zwave-js does; a failed ping makes it dead,
-    // unless it sent a frame meanwhile.
+    // unless it sent a frame meanwhile. Unlike zwave-js, with auto route and explore, so that a node reachable only through
+    // repeaters is not marked dead by a direct ping.
     private async Task PingUnlessAliveAsync(CancellationToken cancellationToken)
     {
         if (node.ProtocolInfo.CanSleep || node.Status == ZWaveNodeStatus.Alive)
@@ -134,7 +135,7 @@ internal sealed class NodeInterview(ZWaveNetwork network, ZWaveController contro
             return;
         }
 
-        if (!await node.PingAsync(cancellationToken).ConfigureAwait(false))
+        if (!await node.SendQueue.PingAsync(CommandEncoding.DefaultTransmitOptions, cancellationToken).ConfigureAwait(false))
         {
             throw new ZWaveTransmitException(ZWaveTransmitStatus.NoAck, $"Node {node.Id} did not acknowledge the ping before its interview.");
         }

@@ -66,13 +66,13 @@ internal sealed class NodeSendQueue
         EnqueueAsync(new PendingRequest(command, CommandEncoding.DefaultTransmitOptions, _network.Options.SendDataAttempts, cancellationToken));
 
     /// <summary>
-    /// Sends No Operation with ACK only and one attempt, and returns whether the node acknowledged it. Sent outside the
-    /// queue, so that it never waits behind a request that waits for the wake-up or a report; its status change is still
-    /// applied on the dispatch loop.
+    /// Sends No Operation with <paramref name="transmitOptions"/> and one attempt, and returns whether the node
+    /// acknowledged it. Sent outside the queue, so that it never waits behind a request that waits for the wake-up or a
+    /// report; its status change is still applied on the dispatch loop.
     /// </summary>
-    public async Task<bool> PingAsync(CancellationToken cancellationToken)
+    public async Task<bool> PingAsync(byte transmitOptions, CancellationToken cancellationToken)
     {
-        var ping = new PendingRequest(Ping, CommandEncoding.PingTransmitOptions, 1, cancellationToken) { WaitsForWakeUp = false };
+        var ping = new PendingRequest(Ping, transmitOptions, 1, cancellationToken) { WaitsForWakeUp = false };
         await SendAndCompleteAsync(ping).ConfigureAwait(false);
         try
         {

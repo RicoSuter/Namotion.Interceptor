@@ -32,6 +32,23 @@ public class InterviewTests
     }
 
     [Fact]
+    public async Task WhenTheInterviewPingsANode_ThenThePingMaySearchRoutesWhileAnExplicitPingIsSentWithAcknowledgementOnly()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20), SimulatedNodes.BinarySwitch(21));
+        await using var controller = await simulator.ConnectAsync(new ZWaveControllerOptions { ActiveNodeIds = new HashSet<byte> { 20 } }).WaitAsync(TestTimeouts.Default);
+
+        // Act
+        controller.StartInterview();
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[20].InterviewStage == ZWaveInterviewStage.Complete);
+        await controller.Nodes[21].PingAsync().WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Equal(new byte[] { 0x25 }, GetPingTransmitOptions(simulator, 20));
+        Assert.Equal(new byte[] { 0x01 }, GetPingTransmitOptions(simulator, 21));
+    }
+
+    [Fact]
     public async Task WhenTheControllerIsConnected_ThenEveryOtherNodeIsAtTheProtocolInfoStage()
     {
         // Arrange
@@ -301,4 +318,12 @@ public class InterviewTests
         Assert.Equal(ZWaveInterviewStage.ProtocolInfo, controller.Nodes[21].InterviewStage);
         Assert.DoesNotContain(logger.Entries, entry => entry.Level >= Microsoft.Extensions.Logging.LogLevel.Error);
     }
+
+    // The transmit options of each No Operation sent to the node with SendData: node ID, length, command, options, callback ID.
+    private static byte[] GetPingTransmitOptions(SimulatedController simulator, byte nodeId) =>
+    [
+        .. simulator.Stick.ReceivedDataFrames
+            .Where(frame => frame.Function == FunctionId.SendData && frame.Payload[0] == nodeId && frame.Payload[1] == 1 && frame.Payload[2] == (byte)ZWaveCommandClassId.NoOperation)
+            .Select(frame => frame.Payload[3])
+    ];
 }
