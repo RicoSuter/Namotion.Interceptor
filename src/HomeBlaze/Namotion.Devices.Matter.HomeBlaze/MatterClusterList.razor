@@ -1,0 +1,33 @@
+@* The raw clusters of an endpoint as chips; a selected cluster lists its values below the chips. *@
+<MudStack Row="true" Wrap="Wrap.Wrap" Spacing="1" Class="mt-1">
+    @foreach (var cluster in Clusters.Values.OrderBy(static cluster => cluster.ClusterId))
+    {
+        var current = cluster;
+        var isSelected = _selected.Contains(current);
+        <MudChip T="string" @key="current" Size="Size.Small" Class="ma-0"
+                 Variant="@(isSelected ? Variant.Filled : Variant.Outlined)" Color="@(isSelected ? Color.Primary : Color.Default)"
+                 OnClick="@(() => Toggle(current))" aria-pressed="@(isSelected ? "true" : "false")" data-testid="matter-cluster">
+            @current.Title
+        </MudChip>
+    }
+</MudStack>
+@* Only a selected cluster reads its values, so the values of the other clusters render nothing when they change. *@
+@foreach (var cluster in _selected.Where(Clusters.Values.Contains).OrderBy(static cluster => cluster.ClusterId))
+{
+    <MatterClusterValues @key="cluster" Cluster="cluster" />
+}
+
+@code {
+    private readonly HashSet<MatterCluster> _selected = new(ReferenceEqualityComparer.Instance);
+
+    [Parameter, EditorRequired]
+    public IReadOnlyDictionary<uint, MatterCluster> Clusters { get; set; } = default!;
+
+    private void Toggle(MatterCluster cluster)
+    {
+        if (!_selected.Remove(cluster))
+        {
+            _selected.Add(cluster);
+        }
+    }
+}

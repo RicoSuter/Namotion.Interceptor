@@ -47,6 +47,34 @@ public class MatterControllerPageTests
         }
     }
 
+    [Fact]
+    public async Task WhenTheServerHasANode_ThenThePageListsItAndShowsItsRawValuesLive()
+    {
+        // Arrange
+        await using var server = await StartServerAsync(MatterNodeBuilder.CreateLight().Build());
+        var (name, controller) = await AddControllerAsync(server);
+        try
+        {
+            var page = await OpenReadyPageAsync(name);
+
+            // Act
+            await page.GetByTestId("matter-node-row").Filter(new() { HasText = "Test Product" }).ClickAsync();
+            var device = page.GetByTestId("matter-node-detail").GetByTestId("matter-device").First;
+            await device.GetByTestId("matter-cluster").Filter(new() { HasText = "On/off" }).ClickAsync();
+            var onOff = page.Locator("[data-testid='matter-raw-value'][data-name='OnOff'] td").Nth(1);
+            await Assertions.Expect(onOff).ToHaveTextAsync("true");
+            await server.SendEventAsync("attribute_updated", new JsonArray(7, "1/6/0", false));
+
+            // Assert
+            await Assertions.Expect(onOff).ToHaveTextAsync("false");
+            await Assertions.Expect(device).ToContainTextAsync("MatterOnOffLight");
+        }
+        finally
+        {
+            _fixture.RemoveSubjectFromRoot(name, controller);
+        }
+    }
+
     private static async Task<FakeMatterServer> StartServerAsync(params JsonObject[] nodes)
     {
         var server = await FakeMatterServer.StartAsync();
@@ -68,5 +96,13 @@ public class MatterControllerPageTests
         var (name, controller) = await _fixture.AddSubjectToRootAsync<MatterController>(controller => controller.ServerUrl = server.Url.ToString());
         await AsyncTestHelpers.WaitUntilAsync(() => controller.Status == HomeBlaze.Abstractions.ServiceStatus.Running, () => controller.StatusMessage);
         return (name, controller);
+    }
+
+    // The page acts once its circuit runs and the controller shows itself connected, which enables the panel's buttons.
+    private async Task<IPage> OpenReadyPageAsync(string name)
+    {
+        var page = await _fixture.OpenSubjectPageAsync(name);
+        await Assertions.Expect(page.GetByTestId("matter-page").GetByTestId("matter-connection").First).ToHaveTextAsync("Connected");
+        return page;
     }
 }

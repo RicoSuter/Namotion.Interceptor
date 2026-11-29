@@ -1,0 +1,66 @@
+@* The commissioned nodes; a click on a row selects the node, a second click clears the selection. *@
+@if (Controller.Nodes.Count == 0)
+{
+    <MudText Typo="Typo.body2" Class="mud-text-secondary" data-testid="matter-nodes-empty">
+        @(Controller.IsConnected ? "No devices yet. Add one below with its pairing code." : "The nodes appear once HomeBlaze is connected to the Matter server.")
+    </MudText>
+}
+else
+{
+    <MudSimpleTable Dense="true" Hover="true" Elevation="0" Style="overflow-x: auto;">
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Manufacturer</th>
+                <th>Model</th>
+                <th>Connection</th>
+                <th>Devices</th>
+                <th>Node</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var node in Controller.Nodes.Values.OrderBy(static node => node.NodeId))
+            {
+                var nodeId = node.NodeId;
+                var isSelected = nodeId == SelectedNodeId;
+                <tr @key="nodeId" @onclick="@(() => SelectAsync(nodeId))" @onkeydown="@(args => OnKeyDownAsync(args, nodeId))" tabindex="0" style="cursor: pointer;"
+                    class="@(isSelected ? "mud-selected-item mud-primary-text" : null)"
+                    aria-selected="@(isSelected ? "true" : "false")" data-testid="matter-node-row">
+                    <td>
+                        @(node.Title ?? "Unnamed node")
+                        @if (nodeId == NewNodeId)
+                        {
+                            <MudChip T="string" Size="Size.Small" Color="Color.Primary" Class="my-0 ml-2" data-testid="matter-node-new">New</MudChip>
+                        }
+                    </td>
+                    <td>@node.Manufacturer</td>
+                    <td>@node.Model</td>
+                    <td>
+                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="ma-0"
+                                 Color="@(node.IsConnected ? Color.Success : Color.Error)">@(node.IsConnected ? "Connected" : "Not connected")</MudChip>
+                    </td>
+                    <td>@node.Devices.Count</td>
+                    <td>@nodeId</td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public MatterController Controller { get; set; } = default!;
+
+    [Parameter]
+    public ulong? SelectedNodeId { get; set; }
+
+    [Parameter]
+    public EventCallback<ulong?> SelectedNodeIdChanged { get; set; }
+
+    [Parameter]
+    public ulong? NewNodeId { get; set; }
+
+    private Task OnKeyDownAsync(KeyboardEventArgs args, ulong nodeId) => args.Key is "Enter" or " " ? SelectAsync(nodeId) : Task.CompletedTask;
+
+    private Task SelectAsync(ulong nodeId) => SelectedNodeIdChanged.InvokeAsync(nodeId == SelectedNodeId ? null : nodeId);
+}
