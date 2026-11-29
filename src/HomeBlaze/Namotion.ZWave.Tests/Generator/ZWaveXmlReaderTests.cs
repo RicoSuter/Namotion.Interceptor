@@ -164,6 +164,19 @@ public class ZWaveXmlReaderTests
         Assert.Equal(0xF8, command.CommandMask);
     }
 
+    [Theory]
+    [InlineData("0x7F", "0x40", "COMMAND_FIRST_SEGMENT has the command mask 0x7F, whose data bits are no run from bit 0.")]
+    [InlineData("0xF8", "0xC1", "COMMAND_FIRST_SEGMENT has the command mask 0xF8, which does not hold its key 0xC1.")]
+    public void WhenACommandMaskIsInvalid_ThenReadingFails(string mask, string key, string message)
+    {
+        // Arrange
+        var xml = $"""<cmd_class key="0x55" version="1" name="COMMAND_CLASS_TRANSPORT_SERVICE"><cmd key="{key}" name="COMMAND_FIRST_SEGMENT" cmd_mask="{mask}" /></cmd_class>""";
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidDataException>(() => Read(xml));
+        Assert.Equal(message, exception.Message);
+    }
+
     [Fact]
     public void WhenAStructByteHasFields_ThenTheyKeepTheirKindMaskShiftAndEnumValues()
     {

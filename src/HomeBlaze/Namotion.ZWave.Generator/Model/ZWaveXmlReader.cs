@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Xml.Linq;
 
 namespace Namotion.ZWave.Generator.Model;
@@ -68,6 +69,13 @@ internal static class ZWaveXmlReader
 
         var mask = XmlValues.Byte(command, "cmd_mask");
         var id = XmlValues.Byte(command, "key");
+
+        // The data bits must be the low bits of the command byte, so they never overlap the command ID.
+        if (!BitOperations.IsPow2((byte)~mask + 1))
+        {
+            throw new InvalidDataException($"{XmlValues.Text(command, "name")} has the command mask 0x{mask:X2}, whose data bits are no run from bit 0.");
+        }
+
         return mask != 0 && (id & ~mask) == 0
             ? mask
             : throw new InvalidDataException($"{XmlValues.Text(command, "name")} has the command mask 0x{mask:X2}, which does not hold its key 0x{id:X2}.");
