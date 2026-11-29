@@ -2,21 +2,14 @@ using Namotion.ZWave.CommandClasses;
 
 namespace Namotion.ZWave.Network;
 
-/// <summary>Waits for the report of one endpoint, command class and command that a predicate accepts.</summary>
-internal sealed class ReportWaiter
+/// <summary>Waits for the report of one endpoint and type that a predicate accepts.</summary>
+internal abstract class ReportWaiter
 {
     private readonly TaskCompletionSource<IZWaveCommand> _report = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private readonly ZWaveCommandClassId _commandClass;
-    private readonly byte _command;
-    private readonly Func<IZWaveCommand, bool> _matches;
 
-    private ReportWaiter(byte endpoint, ZWaveCommandClassId commandClass, byte command, Func<IZWaveCommand, bool> matches, string description)
+    private protected ReportWaiter(byte endpoint)
     {
         Endpoint = endpoint;
-        _commandClass = commandClass;
-        _command = command;
-        _matches = matches;
-        Description = description;
     }
 
     /// <summary>Completes with the first matching report, or faults with the exception of the predicate.</summary>
@@ -25,7 +18,7 @@ internal sealed class ReportWaiter
     public byte Endpoint { get; }
 
     /// <summary>Names the Get and the report for the timeout message.</summary>
-    public string Description { get; }
+    public abstract string Description { get; }
 
     /// <summary>
     /// Completes the waiter when the command matches and the waiter is not completed yet; a predicate that throws fails
@@ -33,14 +26,14 @@ internal sealed class ReportWaiter
     /// </summary>
     public bool TryComplete(ZWaveReceivedCommand received)
     {
-        if (received.Endpoint != Endpoint || received.Command.CommandClass != _commandClass || received.Command.Command != _command)
+        if (received.Endpoint != Endpoint)
         {
             return false;
         }
 
         try
         {
-            if (!_matches(received.Command))
+            if (!Matches(received.Command))
             {
                 return false;
             }
@@ -56,7 +49,27 @@ internal sealed class ReportWaiter
     /// <summary>A waiter for a <typeparamref name="TReport"/> of the endpoint for which <paramref name="predicate"/> holds.</summary>
     public static ReportWaiter Create<TReport>(byte endpoint, Func<TReport, bool>? predicate, IZWaveCommand request)
         where TReport : class, IZWaveCommand<TReport> =>
-        new(endpoint, TReport.CommandClassId, TReport.CommandId,
-            command => command is TReport report && (predicate?.Invoke(report) ?? true),
-            $"{request.GetType().Name} with {typeof(TReport).Name}");
+        new ReportWaiter<TReport>(endpoint, predicate, request.GetType());
+
+    private protected abstract bool Matches(IZWaveCommand command);
+}
+
+internal sealed class ReportWaiter<TReport> : ReportWaiter
+    where TReport : class, IZWaveCommand<TReport>
+{
+    private readonly Func<TReport, bool>? _predicate;
+    private readonly Type _requestType;
+
+    public ReportWaiter(byte endpoint, Func<TReport, bool>? predicate, Type requestType)
+        : base(endpoint)
+    {
+        _predicate = predicate;
+        _requestType = requestType;
+    }
+
+    public override string Description => $"{_requestType.Name} with {typeof(TReport).Name}";
+
+    // An UnknownCommand with the report's IDs, such as a malformed report, is no TReport.
+    private protected override bool Matches(IZWaveCommand command) =>
+        command is TReport report && (_predicate?.Invoke(report) ?? true);
 }
