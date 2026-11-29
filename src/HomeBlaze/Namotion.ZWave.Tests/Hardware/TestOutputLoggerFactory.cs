@@ -1,13 +1,14 @@
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
 using Xunit.Abstractions;
 
 namespace Namotion.ZWave.Tests.Hardware;
 
 /// <summary>
-/// Writes every log entry from Debug up to the test output. Trace entries are left out, as their raw serial bytes include
-/// the home ID.
+/// Writes every log entry from Debug up to the test output, with the home ID redacted. Trace entries are left out, as their
+/// raw serial bytes include the home ID.
 /// </summary>
-internal sealed class TestOutputLoggerFactory(ITestOutputHelper output) : ILoggerFactory
+internal sealed partial class TestOutputLoggerFactory(ITestOutputHelper output) : ILoggerFactory
 {
     public ILogger CreateLogger(string categoryName) => new TestOutputLogger(output, categoryName);
 
@@ -18,6 +19,9 @@ internal sealed class TestOutputLoggerFactory(ITestOutputHelper output) : ILogge
     public void Dispose()
     {
     }
+
+    [GeneratedRegex("home ID 0x[0-9A-Fa-f]+", RegexOptions.IgnoreCase)]
+    private static partial Regex HomeIdPattern();
 
     private sealed class TestOutputLogger(ITestOutputHelper output, string categoryName) : ILogger
     {
@@ -34,7 +38,8 @@ internal sealed class TestOutputLoggerFactory(ITestOutputHelper output) : ILogge
             }
 
             var category = categoryName[(categoryName.LastIndexOf('.') + 1)..];
-            output.WriteLine($"{logLevel,-11} {category}: {formatter(state, exception)}{(exception is null ? "" : $" {exception}")}");
+            var message = HomeIdPattern().Replace(formatter(state, exception), "home ID (redacted)");
+            output.WriteLine($"{logLevel,-11} {category}: {message}{(exception is null ? "" : $" {exception}")}");
         }
     }
 }
