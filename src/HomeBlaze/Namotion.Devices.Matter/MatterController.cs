@@ -31,13 +31,13 @@ public partial class MatterController : BackgroundService,
     /// <summary>The default <see cref="ServerUrl"/>: the socket in the storage folder that the compose profile mounts.</summary>
     public const string DefaultServerUrl = "unix://" + DefaultSocketPath;
 
+    // Kept apart from the scheme, which Sonar S1075 would otherwise report as a hard-coded URI.
     private const string DefaultSocketPath = "/data/Matter/matter.sock";
 
     /// <summary>The default <see cref="RetryInterval"/>, in seconds.</summary>
     public const int DefaultRetryIntervalSeconds = 30;
 
     private readonly ILogger<MatterController> _logger;
-    private readonly TimeProvider _timeProvider;
     private readonly MatterEventApplier _applier;
     private readonly Lock _connectionLock = new();
 
@@ -49,15 +49,9 @@ public partial class MatterController : BackgroundService,
     private volatile IMatterController? _connection;
 
     public MatterController(ILogger<MatterController> logger)
-        : this(logger, TimeProvider.System)
-    {
-    }
-
-    internal MatterController(ILogger<MatterController> logger, TimeProvider timeProvider)
     {
         _logger = logger;
-        _timeProvider = timeProvider;
-        _applier = new MatterEventApplier(this, timeProvider, logger);
+        _applier = new MatterEventApplier(this, logger);
         ServerUrl = DefaultServerUrl;
         RetryInterval = TimeSpan.FromSeconds(DefaultRetryIntervalSeconds);
         Nodes = [];
@@ -246,7 +240,6 @@ public partial class MatterController : BackgroundService,
 
     private void Disconnect()
     {
-        _connection = null;
         ApplyServerInfo(null);
         foreach (var node in Nodes.Values)
         {
@@ -260,18 +253,13 @@ public partial class MatterController : BackgroundService,
     /// <summary>Waits for the delay, a configuration change or stopping, whichever comes first.</summary>
     private async Task WaitAsync(TimeSpan delay, CancellationToken stoppingToken)
     {
-        using var waitCancellation = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
-        var delayTask = Task.Delay(delay, _timeProvider, waitCancellation.Token);
-        var configurationTask = _configurationChanged.WaitAsync(waitCancellation.Token);
-        await Task.WhenAny(delayTask, configurationTask);
-        await waitCancellation.CancelAsync();
         try
         {
-            await Task.WhenAll(delayTask, configurationTask);
+            await _configurationChanged.WaitAsync(delay, stoppingToken);
         }
         catch (OperationCanceledException)
         {
-            // The task that did not finish first was canceled.
+            // Stopping: the loop checks the token.
         }
     }
 

@@ -10,7 +10,7 @@ namespace Namotion.Devices.Matter;
 /// Applies the controller's events to the subject tree, one at a time on the consumer of the event channel, so subject
 /// updates never race each other. It only applies values and never waits on I/O.
 /// </summary>
-internal sealed class MatterEventApplier(MatterController controller, TimeProvider timeProvider, ILogger logger)
+internal sealed class MatterEventApplier(MatterController controller, ILogger logger)
 {
     /// <summary>
     /// Connects, applies the node snapshot and then the buffered events in arrival order, until the connection ends
@@ -165,7 +165,7 @@ internal sealed class MatterEventApplier(MatterController controller, TimeProvid
             return;
         }
 
-        var timestamp = GetTimestamp(nodeEvent, timeProvider.GetUtcNow());
+        var timestamp = GetTimestamp(nodeEvent, TimeProvider.System.GetUtcNow());
         if (cluster.HandleEvent(nodeEvent, timestamp) is { } matterEvent)
         {
             node.FindDevice(nodeEvent.Path.Endpoint)?.OnEvent(matterEvent);
