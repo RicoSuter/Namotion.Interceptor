@@ -1,3 +1,4 @@
+using Namotion.ZWave.Generator.Model;
 using Namotion.ZWave.Generator.Planning;
 
 namespace Namotion.ZWave.Generator.Writing;
@@ -35,12 +36,12 @@ internal static class RecordWriter
             DecodeWriter.WriteTryDecode(writer, scope);
             writer.Line();
             EncodeWriter.WriteEncodePayload(writer, scope);
-            WriteEquality(writer, command.TypeName, scope.Members.Select(member => (member.Name, member.TypeName)).ToList());
+            WriteEquality(writer, command.TypeName, GetEqualities(scope));
         }
         else
         {
             WriteOpaqueBody(writer, command.TypeName, dataMask);
-            WriteEquality(writer, command.TypeName, dataMask == 0 ? [("Payload", "ReadOnlyMemory<byte>")] : [("CommandData", "byte"), ("Payload", "ReadOnlyMemory<byte>")]);
+            WriteEquality(writer, command.TypeName, dataMask == 0 ? [("Payload", MemberEquality.Bytes)] : [("CommandData", MemberEquality.Scalar), ("Payload", MemberEquality.Bytes)]);
         }
 
         writer.Close();
@@ -61,7 +62,7 @@ internal static class RecordWriter
         DecodeWriter.WriteGroupTryDecode(writer, group);
         writer.Line();
         EncodeWriter.WriteGroupEncode(writer, group);
-        WriteEquality(writer, group.TypeName, group.Members.Select(member => (member.Name, member.TypeName)).ToList());
+        WriteEquality(writer, group.TypeName, GetEqualities(group));
         writer.Close();
     }
 
@@ -84,9 +85,9 @@ internal static class RecordWriter
 
     // The synthesized equality compares ReadOnlyMemory<byte> and ImmutableArray<T> by reference, so a record with such a
     // member compares by content instead; any other record keeps the synthesized equality.
-    private static void WriteEquality(CodeWriter writer, string typeName, IReadOnlyList<(string Name, string TypeName)> members)
+    private static void WriteEquality(CodeWriter writer, string typeName, IReadOnlyList<(string Name, MemberEquality Equality)> members)
     {
-        if (members.All(member => GetEquality(member.TypeName) == MemberEquality.Scalar))
+        if (members.All(member => member.Equality == MemberEquality.Scalar))
         {
             return;
         }
@@ -99,8 +100,8 @@ internal static class RecordWriter
         writer.Line("    => other is not null");
         for (var index = 0; index < members.Count; index++)
         {
-            var (name, memberTypeName) = members[index];
-            var comparison = GetEquality(memberTypeName) switch
+            var (name, equality) = members[index];
+            var comparison = equality switch
             {
                 MemberEquality.Bytes => $"ZWaveEquality.BytesEqual({name}, other.{name})",
                 MemberEquality.Array => $"ZWaveEquality.ArraysEqual({name}, other.{name})",
@@ -114,9 +115,9 @@ internal static class RecordWriter
         writer.Line("public override int GetHashCode()");
         writer.Open();
         writer.Line("var hash = new HashCode();");
-        foreach (var (name, memberTypeName) in members)
+        foreach (var (name, equality) in members)
         {
-            writer.Line(GetEquality(memberTypeName) switch
+            writer.Line(equality switch
             {
                 MemberEquality.Bytes => $"ZWaveEquality.AddBytes(ref hash, {name});",
                 MemberEquality.Array => $"ZWaveEquality.AddArray(ref hash, {name});",
@@ -128,12 +129,13 @@ internal static class RecordWriter
         writer.Close();
     }
 
-    private static MemberEquality GetEquality(string typeName) => typeName switch
-    {
-        "ReadOnlyMemory<byte>" => MemberEquality.Bytes,
-        _ when typeName.StartsWith("ImmutableArray<", StringComparison.Ordinal) => MemberEquality.Array,
-        _ => MemberEquality.Scalar
-    };
+    private static List<(string Name, MemberEquality Equality)> GetEqualities(ScopePlan scope)
+        => scope.Members.Select(member => (member.Name, member.Parameter switch
+        {
+            BytesParameter => MemberEquality.Bytes,
+            GroupParameter => MemberEquality.Array,
+            _ => MemberEquality.Scalar
+        })).ToList();
 
     private static void WriteOpaqueBody(CodeWriter writer, string typeName, byte dataMask)
     {

@@ -10,8 +10,11 @@ internal sealed record MemberPlan(MemberKey Key, ParameterModel Parameter, Field
 {
     public string DeclaredType => IsNullable ? TypeName + "?" : TypeName;
 
-    /// <summary>Gets whether the type is a plain integer rather than an enum or ZWaveCommandClassId.</summary>
-    public bool IsInteger => TypeName is "byte" or "ushort" or "uint";
+    /// <summary>Gets whether an enum was planned for the member.</summary>
+    public bool HasEnum { get; init; }
+
+    /// <summary>Gets whether the type is a plain integer rather than an enum, a bool or ZWaveCommandClassId.</summary>
+    public bool IsInteger => !HasEnum && (Field is null ? Parameter is IntegerParameter { IsCommandClassReference: false } : Field.Kind != FieldKind.Flag);
 }
 
 internal sealed record EnumMemberPlan(string Name, byte Value, string Summary);

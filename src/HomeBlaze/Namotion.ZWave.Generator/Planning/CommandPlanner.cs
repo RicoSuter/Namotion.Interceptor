@@ -74,11 +74,18 @@ internal static class CommandPlanner
 
         ResolveNames(candidates, typeName);
         var members = candidates
-            .Select(candidate => new MemberPlan(
-                candidate.Key, candidate.Parameter, candidate.Field, candidate.Name,
-                GetTypeName(candidate, typeName, enums, groups),
-                LayoutValidator.IsOptional(candidate.Parameter, baseVersion),
-                GetSummary(candidate, baseVersion, parameters)))
+            .Select(candidate =>
+            {
+                var enumName = enums.Find(typeName, candidate.Key);
+                return new MemberPlan(
+                    candidate.Key, candidate.Parameter, candidate.Field, candidate.Name,
+                    GetTypeName(candidate, enumName, groups),
+                    LayoutValidator.IsOptional(candidate.Parameter, baseVersion),
+                    GetSummary(candidate, baseVersion, parameters))
+                {
+                    HasEnum = enumName is not null
+                };
+            })
             .ToList();
 
         return new ScopePlan
@@ -144,19 +151,15 @@ internal static class CommandPlanner
     private static List<Candidate> GetDuplicates(List<Candidate> candidates)
         => candidates.GroupBy(candidate => candidate.Name).Where(group => group.Count() > 1).SelectMany(group => group).ToList();
 
-    private static string GetTypeName(Candidate candidate, string scopeTypeName, EnumNames enums, Dictionary<int, ScopePlan> groups)
+    private static string GetTypeName(Candidate candidate, string? enumName, Dictionary<int, ScopePlan> groups) => candidate switch
     {
-        var enumName = enums.Find(scopeTypeName, candidate.Key);
-        return candidate switch
-        {
-            { Field: { Kind: FieldKind.Flag } } => "bool",
-            { Field: { } } => enumName ?? "byte",
-            { Parameter: IntegerParameter integer } => enumName ?? (integer.IsCommandClassReference ? "ZWaveCommandClassId" : IntegerWidth.Get(integer.Width).TypeName),
-            { Parameter: BytesParameter } => "ReadOnlyMemory<byte>",
-            { Parameter: GroupParameter group } => $"ImmutableArray<{groups[group.Key].TypeName}>",
-            _ => throw new InvalidOperationException($"No type for {candidate.Name}.")
-        };
-    }
+        { Field: { Kind: FieldKind.Flag } } => "bool",
+        { Field: { } } => enumName ?? "byte",
+        { Parameter: IntegerParameter integer } => enumName ?? (integer.IsCommandClassReference ? "ZWaveCommandClassId" : IntegerWidth.Get(integer.Width).TypeName),
+        { Parameter: BytesParameter } => "ReadOnlyMemory<byte>",
+        { Parameter: GroupParameter group } => $"ImmutableArray<{groups[group.Key].TypeName}>",
+        _ => throw new InvalidOperationException($"No type for {candidate.Name}.")
+    };
 
     private static string GetSummary(Candidate candidate, byte baseVersion, IReadOnlyList<ParameterModel> parameters)
     {
