@@ -245,6 +245,26 @@ public class SemanticTests
     }
 
     [Fact]
+    public void WhenASupportedBitMaskIsLongerThanTheTypesAByteCanHold_ThenTheTypesAboveByteMaxValueAreLeftOut()
+    {
+        // Arrange
+        var mask = Enumerable.Repeat((byte)0xFF, 40).ToArray();
+
+        // Act
+        var sensors = Decode<SensorMultilevelSupportedSensorReport>([0x31, 0x02, .. mask]).GetSupportedSensorTypes();
+        var binarySensors = Decode<SensorBinarySupportedSensorReport>([0x30, 0x04, .. mask]).GetSupportedSensorTypes();
+        var alarms = Decode<SensorAlarmSupportedReport>([0x9C, 0x04, 40, .. mask]).GetSupportedSensorTypes();
+
+        // Assert
+        Assert.Equal(255, sensors.Length);
+        Assert.Equal(sensors.Length, sensors.Distinct().Count());
+        Assert.Equal(255, binarySensors.Length);
+        Assert.Equal(binarySensors.Length, binarySensors.Distinct().Count());
+        Assert.Equal(256, alarms.Length);
+        Assert.Equal(alarms.Length, alarms.Distinct().Count());
+    }
+
+    [Fact]
     public void WhenParsingACommandClassList_ThenTheMarkSplitsSupportedFromControlled()
     {
         // Act

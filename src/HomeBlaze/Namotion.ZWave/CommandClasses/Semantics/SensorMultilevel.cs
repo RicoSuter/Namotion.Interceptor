@@ -13,9 +13,9 @@ public sealed partial record SensorMultilevelReport
 
 public sealed partial record SensorMultilevelSupportedSensorReport
 {
-    /// <summary>Gets the supported sensor types.</summary>
+    /// <summary>Gets the supported sensor types; bits beyond type 255 are left out.</summary>
     public ImmutableArray<SensorMultilevelSensorType> GetSupportedSensorTypes()
-        => [.. ZWaveBitMask.GetSetBits(BitMask.Span, 1).Select(type => (SensorMultilevelSensorType)type)];
+        => [.. ZWaveBitMask.GetSetBits(BitMask.Span, 1).Where(type => type <= byte.MaxValue).Select(type => (SensorMultilevelSensorType)type)];
 }
 
 public sealed partial record SensorMultilevelSupportedScaleReport

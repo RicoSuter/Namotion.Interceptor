@@ -57,7 +57,7 @@ internal sealed class DynamicRefresh(ZWaveNetwork network, ZWaveNode node)
             return;
         }
 
-        foreach (var sensorType in supported.GetSupportedSensorTypes())
+        foreach (var sensorType in TypeQueries.Select(supported.GetSupportedSensorTypes()))
         {
             await endpoint.GetOrNullAsync<SensorBinaryReport>(
                 new SensorBinaryGet { SensorType = sensorType },
@@ -76,7 +76,7 @@ internal sealed class DynamicRefresh(ZWaveNetwork network, ZWaveNode node)
             return;
         }
 
-        foreach (var sensorType in supported.GetSupportedSensorTypes())
+        foreach (var sensorType in TypeQueries.SelectDefined(supported.GetSupportedSensorTypes()))
         {
             var scales = api.FindSupportedScales(sensorType)?.GetSupportedScales() ?? [];
             var scale = scales.Where(candidate => candidate <= MaximumSensorMultilevelScale).Cast<byte?>().FirstOrDefault();
@@ -112,7 +112,7 @@ internal sealed class DynamicRefresh(ZWaveNetwork network, ZWaveNode node)
             return;
         }
 
-        foreach (var sensorType in supported.GetSupportedSensorTypes())
+        foreach (var sensorType in TypeQueries.Select(supported.GetSupportedSensorTypes()))
         {
             await endpoint.GetOrNullAsync<SensorAlarmReport>(new SensorAlarmGet { SensorType = sensorType }, report => report.SensorType == sensorType, cancellationToken).ConfigureAwait(false);
         }

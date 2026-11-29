@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Namotion.Interceptor.Testing;
 using Namotion.ZWave.CommandClasses;
+using Namotion.ZWave.Network;
 using Namotion.ZWave.Tests.Testing;
 using Namotion.ZWave.Tests.Testing.Simulation;
 
@@ -314,6 +315,30 @@ public class CommandClassInterviewTests
 
         // Assert
         Assert.Equal(600u, controller.Nodes[21].Endpoints[0].WakeUp.Interval?.Seconds);
+    }
+
+    [Fact]
+    public async Task WhenASupportedSensorBitMaskListsEveryType_ThenOnlyDefinedTypesAreQueriedAndAtMostTheLimit()
+    {
+        // Arrange
+        var node = SimulatedNodes.SleepingSensor(21)
+            .On<SensorMultilevelSupportedGetSensor>(_ => new SensorMultilevelSupportedSensorReport { BitMask = Enumerable.Repeat((byte)0xFF, 40).ToArray() })
+            .On<SensorMultilevelGet>(get => new SensorMultilevelReport { SensorType = get.SensorType ?? SensorMultilevelSensorType.Temperature, Scale = 0, Precision = 0, SensorValue = new byte[] { 20 } });
+        var simulator = new SimulatedController(node);
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+
+        // Act
+        controller.StartInterview();
+        simulator.WakeUp(21);
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[21].State.IsDynamicRefreshDone);
+
+        // Assert
+        var scaleQueries = node.Received.Select(item => item.Command).OfType<SensorMultilevelSupportedGetScale>().Select(get => get.SensorType).ToArray();
+        var valueQueries = node.Received.Select(item => item.Command).OfType<SensorMultilevelGet>().ToArray();
+        Assert.Equal(TypeQueries.Maximum, scaleQueries.Length);
+        Assert.Equal(scaleQueries.Length, scaleQueries.Distinct().Count());
+        Assert.All(scaleQueries, sensorType => Assert.True(Enum.IsDefined(sensorType)));
+        Assert.Equal(TypeQueries.Maximum, valueQueries.Length);
     }
 
     // A binary switch with Association v2.
