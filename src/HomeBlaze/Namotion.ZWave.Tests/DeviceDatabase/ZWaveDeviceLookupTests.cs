@@ -134,16 +134,17 @@ public class ZWaveDeviceLookupTests
     }
 
     [Theory]
-    [InlineData("not json")]
-    [InlineData("""{ "formatVersion": 2, "source": "test", "manufacturers": [], "devices": [] }""")]
-    [InlineData("""{ "formatVersion": 1, "devices": [{ "file": "x.json", "firmwareMin": "0.0", "firmwareMax": "255.255", "label": [] }] }""")]
-    [InlineData("""{ "formatVersion": 1, "devices": [{ "file": "x.json", "firmwareMin": "0.0", "firmwareMax": "255.255", "label": [{ "value": "" }] }] }""")]
-    [InlineData("""{ "formatVersion": 1, "devices": [{ "file": "x.json", "firmwareMin": "0.0", "firmwareMax": "1.256", "label": [{ "value": "L" }] }] }""")]
-    [InlineData("""{ "formatVersion": 1, "devices": [{ "file": "x.json", "firmwareMin": "0.0", "firmwareMax": "255.255", "label": [{ "if": "color === 1", "value": "L" }] }] }""")]
-    public void WhenTheIndexIsInvalid_ThenLoadingFails(string json)
+    [InlineData("not json", "not valid gzip-compressed JSON")]
+    [InlineData("""{ "formatVersion": 2, "source": "test", "manufacturers": [], "devices": [] }""", "format version 2")]
+    [InlineData("""{ "formatVersion": 1, "devices": [{ "file": "x.json", "manufacturer": "M", "firmwareMin": "0.0", "firmwareMax": "255.255", "label": [] }] }""", "no label")]
+    [InlineData("""{ "formatVersion": 1, "devices": [{ "file": "x.json", "manufacturer": "M", "firmwareMin": "0.0", "firmwareMax": "255.255", "label": [{ "value": "" }] }] }""", "an empty label")]
+    [InlineData("""{ "formatVersion": 1, "devices": [{ "file": "x.json", "manufacturer": "M", "firmwareMin": "0.0", "firmwareMax": "1.256", "label": [{ "value": "L" }] }] }""", "invalid firmware version '1.256'")]
+    [InlineData("""{ "formatVersion": 1, "devices": [{ "file": "x.json", "manufacturer": "M", "firmwareMin": "0.0", "firmwareMax": "255.255", "label": [{ "if": "color === 1", "value": "L" }] }] }""", "an invalid condition")]
+    public void WhenTheIndexIsInvalid_ThenLoadingFails(string json, string expected)
     {
         // Act & Assert
-        Assert.Throws<InvalidOperationException>(() => ZWaveDeviceDatabase.Load(Compress(json)));
+        var exception = Assert.Throws<InvalidOperationException>(() => ZWaveDeviceDatabase.Load(Compress(json)));
+        Assert.Contains(expected, exception.Message);
     }
 
     [Theory]
