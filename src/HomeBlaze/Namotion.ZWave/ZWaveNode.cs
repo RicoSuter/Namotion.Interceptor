@@ -19,8 +19,8 @@ public sealed class ZWaveNode
         Id = id;
         // The protocol info was just read; the controller itself needs no interview.
         var stage = id == network.OwnNodeId ? ZWaveInterviewStage.Complete : ZWaveInterviewStage.ProtocolInfo;
-        var outcome = stage == ZWaveInterviewStage.Complete ? ZWaveInterviewOutcome.Complete : ZWaveInterviewOutcome.NotStarted;
-        _state = new NodeState(protocolInfo, protocolInfo, status, [new ZWaveEndpoint(this, 0)], InterviewStage: stage, InterviewOutcome: outcome);
+        var state = new NodeState(protocolInfo, protocolInfo, status, [new ZWaveEndpoint(this, 0)], InterviewStage: stage);
+        _state = state with { InterviewOutcome = InterviewOutcomes.Compute(state) };
         Warnings = new WarningLimiter(network.Options.TimeProvider, WarningLimiter.OneMinute);
         SendQueue = new NodeSendQueue(network, this);
     }
