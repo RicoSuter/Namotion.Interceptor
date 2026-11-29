@@ -1,6 +1,6 @@
 // A matter.js on/off light for integration tests:
 // node virtual-light.mjs <storage directory> <port> <passcode> <discriminator>
-// Prints "VIRTUAL-LIGHT-READY <manual pairing code>" once it is commissionable.
+// Prints "VIRTUAL-LIGHT-READY <manual pairing code> <QR code payload>" once it is commissionable.
 import { Endpoint, Environment, ServerNode, VendorId } from "@matter/main";
 import { OnOffLightDevice } from "@matter/main/devices";
 
@@ -26,4 +26,5 @@ const server = await ServerNode.create({
 
 await server.add(new Endpoint(OnOffLightDevice, { id: "light" }));
 await server.start();
-console.log(`VIRTUAL-LIGHT-READY ${server.state.commissioning.pairingCodes.manualPairingCode}`);
+const { manualPairingCode, qrPairingCode } = server.state.commissioning.pairingCodes;
+console.log(`VIRTUAL-LIGHT-READY ${manualPairingCode} ${qrPairingCode}`);
