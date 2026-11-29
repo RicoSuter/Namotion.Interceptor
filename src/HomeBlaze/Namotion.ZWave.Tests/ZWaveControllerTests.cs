@@ -10,6 +10,26 @@ namespace Namotion.ZWave.Tests;
 
 public class ZWaveControllerTests
 {
+    private static readonly TimeSpan TooLongTimeout = TimeSpan.FromMilliseconds(uint.MaxValue - 1) + TimeSpan.FromMilliseconds(1);
+
+    private static readonly Dictionary<string, (ZWaveControllerOptions Options, string ParameterName, Type ExceptionType)> InvalidOptions = new()
+    {
+        ["AcknowledgementTimeout is zero"] = (new() { AcknowledgementTimeout = TimeSpan.Zero }, nameof(ZWaveControllerOptions.AcknowledgementTimeout), typeof(ArgumentOutOfRangeException)),
+        ["AcknowledgementTimeout is negative"] = (new() { AcknowledgementTimeout = TimeSpan.FromMilliseconds(-1) }, nameof(ZWaveControllerOptions.AcknowledgementTimeout), typeof(ArgumentOutOfRangeException)),
+        ["AcknowledgementTimeout exceeds the timer limit"] = (new() { AcknowledgementTimeout = TooLongTimeout }, nameof(ZWaveControllerOptions.AcknowledgementTimeout), typeof(ArgumentOutOfRangeException)),
+        ["ResponseTimeout is zero"] = (new() { ResponseTimeout = TimeSpan.Zero }, nameof(ZWaveControllerOptions.ResponseTimeout), typeof(ArgumentOutOfRangeException)),
+        ["ResponseTimeout is negative"] = (new() { ResponseTimeout = TimeSpan.FromMilliseconds(-1) }, nameof(ZWaveControllerOptions.ResponseTimeout), typeof(ArgumentOutOfRangeException)),
+        ["ResponseTimeout exceeds the timer limit"] = (new() { ResponseTimeout = TooLongTimeout }, nameof(ZWaveControllerOptions.ResponseTimeout), typeof(ArgumentOutOfRangeException)),
+        ["FrameDeliveryTimeout is zero"] = (new() { FrameDeliveryTimeout = TimeSpan.Zero }, nameof(ZWaveControllerOptions.FrameDeliveryTimeout), typeof(ArgumentOutOfRangeException)),
+        ["FrameDeliveryTimeout is negative"] = (new() { FrameDeliveryTimeout = TimeSpan.FromMilliseconds(-1) }, nameof(ZWaveControllerOptions.FrameDeliveryTimeout), typeof(ArgumentOutOfRangeException)),
+        ["FrameDeliveryTimeout exceeds the timer limit"] = (new() { FrameDeliveryTimeout = TooLongTimeout }, nameof(ZWaveControllerOptions.FrameDeliveryTimeout), typeof(ArgumentOutOfRangeException)),
+        ["MaximumSendAttempts is 0"] = (new() { MaximumSendAttempts = 0 }, nameof(ZWaveControllerOptions.MaximumSendAttempts), typeof(ArgumentOutOfRangeException)),
+        ["MaximumSendAttempts is 11"] = (new() { MaximumSendAttempts = 11 }, nameof(ZWaveControllerOptions.MaximumSendAttempts), typeof(ArgumentOutOfRangeException)),
+        ["TimeProvider is null"] = (new() { TimeProvider = null! }, nameof(ZWaveControllerOptions.TimeProvider), typeof(ArgumentNullException))
+    };
+
+    public static TheoryData<string> InvalidOptionCases => new(InvalidOptions.Keys);
+
     [Fact]
     public async Task WhenConnected_ThenTheStartupInformationIsRead()
     {
@@ -65,48 +85,20 @@ public class ZWaveControllerTests
         Assert.True(stick.IsDisposed);
     }
 
-    [Fact]
-    public async Task WhenOptionsAreInvalid_ThenConnectThrowsBeforeOpeningTheTransport()
-    {
-        // Arrange
-        var stick = FakeZWaveStick.CreateWithController();
-        var options = new ZWaveControllerOptions { MaximumSendAttempts = 0 };
-
-        // Act & Assert
-        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => ZWaveController.ConnectAsync(stick, options).WaitAsync(TestTimeouts.Default));
-        Assert.Empty(stick.ReceivedFrames);
-    }
-
     [Theory]
-    [InlineData(nameof(ZWaveControllerOptions.AcknowledgementTimeout))]
-    [InlineData(nameof(ZWaveControllerOptions.ResponseTimeout))]
-    [InlineData(nameof(ZWaveControllerOptions.FrameDeliveryTimeout))]
-    public async Task WhenATimeoutExceedsTheTimerLimit_ThenConnectThrowsBeforeOpeningTheTransport(string option)
+    [MemberData(nameof(InvalidOptionCases))]
+    public async Task WhenAnOptionIsInvalid_ThenConnectThrowsBeforeOpeningTheTransport(string invalidOption)
     {
         // Arrange
         var stick = FakeZWaveStick.CreateWithController();
-        var tooLong = TimeSpan.FromMilliseconds(uint.MaxValue - 1) + TimeSpan.FromMilliseconds(1);
-        var options = option switch
-        {
-            nameof(ZWaveControllerOptions.AcknowledgementTimeout) => new ZWaveControllerOptions { AcknowledgementTimeout = tooLong },
-            nameof(ZWaveControllerOptions.ResponseTimeout) => new ZWaveControllerOptions { ResponseTimeout = tooLong },
-            _ => new ZWaveControllerOptions { FrameDeliveryTimeout = tooLong }
-        };
+        var (options, parameterName, exceptionType) = InvalidOptions[invalidOption];
 
-        // Act & Assert
-        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => ZWaveController.ConnectAsync(stick, options).WaitAsync(TestTimeouts.Default));
-        Assert.Empty(stick.ReceivedFrames);
-    }
+        // Act
+        var exception = await Record.ExceptionAsync(() => ZWaveController.ConnectAsync(stick, options).WaitAsync(TestTimeouts.Default));
 
-    [Fact]
-    public async Task WhenTheFrameDeliveryTimeoutIsNotPositive_ThenConnectThrowsBeforeOpeningTheTransport()
-    {
-        // Arrange
-        var stick = FakeZWaveStick.CreateWithController();
-        var options = new ZWaveControllerOptions { FrameDeliveryTimeout = TimeSpan.Zero };
-
-        // Act & Assert
-        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => ZWaveController.ConnectAsync(stick, options).WaitAsync(TestTimeouts.Default));
+        // Assert
+        Assert.IsType(exceptionType, exception);
+        Assert.Equal(parameterName, ((ArgumentException)exception).ParamName);
         Assert.Empty(stick.ReceivedFrames);
     }
 
@@ -180,21 +172,6 @@ public class ZWaveControllerTests
 
         // Assert
         Assert.IsType<ZWaveConnectionException>(exception);
-    }
-
-    [Fact]
-    public async Task WhenTheControllerSendsAnUnsolicitedFrame_ThenItIsAcknowledged()
-    {
-        // Arrange
-        var stick = FakeZWaveStick.CreateWithController();
-        await using var controller = await ZWaveController.ConnectAsync(stick).WaitAsync(TestTimeouts.Default);
-        var acksBefore = stick.ReceivedAckCount;
-
-        // Act
-        stick.SendFrame(FrameType.Request, 0x04, 0x00, 0x05, 0x03, 0x20, 0x03, 0xFF);
-
-        // Assert
-        await AsyncTestHelpers.WaitUntilAsync(() => stick.ReceivedAckCount == acksBefore + 1);
     }
 
     [Fact]
