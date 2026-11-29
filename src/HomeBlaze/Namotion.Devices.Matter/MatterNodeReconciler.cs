@@ -24,7 +24,7 @@ internal static class MatterNodeReconciler
         {
             var device = subject.FindDevice(endpointDevice.Endpoint) is { } existing && existing.DeviceTypes.SequenceEqual(endpointDevice.DeviceTypes)
                 ? existing
-                : MatterDeviceFactory.Create(subject, endpointDevice.Endpoint, endpointDevice.DeviceTypes);
+                : MatterDeviceFactory.Create(subject, endpointDevice.Endpoint, endpointDevice.DeviceTypes, node.Attributes);
             devices[endpointDevice.Endpoint] = device;
             device.Clusters = Keep(device.Clusters, ReconcileClusters(subject, endpointDevice.Endpoint, clusters[endpointDevice.Endpoint], device.Clusters));
             if (endpointDevice.ParentDevice != 0)

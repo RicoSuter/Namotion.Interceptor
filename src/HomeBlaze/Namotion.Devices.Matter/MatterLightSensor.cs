@@ -1,0 +1,21 @@
+using HomeBlaze.Abstractions.Sensors;
+using Namotion.Devices.Matter.Clusters;
+using Namotion.Interceptor.Attributes;
+using Namotion.Matter.Clusters;
+
+namespace Namotion.Devices.Matter;
+
+/// <summary>A Light Sensor.</summary>
+[InterceptorSubject]
+public partial class MatterLightSensor : MatterDevice, ILightSensor
+{
+    internal MatterLightSensor(MatterNode node, ushort endpoint, IReadOnlyList<uint> deviceTypes)
+        : base(node, endpoint, deviceTypes)
+    {
+    }
+
+    [Derived]
+    public decimal? Illuminance => GetCluster<IlluminanceMeasurementCluster>(IlluminanceMeasurement.Id)?.MeasuredValue is { } value
+        ? MatterConversions.ToIlluminance(value)
+        : null;
+}
