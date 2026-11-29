@@ -207,7 +207,7 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
 
     [Derived]
     [PropertyAttribute("Refresh", KnownAttributes.IsEnabled)]
-    public bool Refresh_IsEnabled => _hub.IsConnected;
+    public bool Refresh_IsEnabled => _hub.IsConnected && InterviewOutcome == ZWaveInterviewOutcome.Complete;
 
     [Derived]
     [PropertyAttribute("Reinterview", KnownAttributes.IsEnabled)]
@@ -226,12 +226,20 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
     public async Task<bool> PingAsync(CancellationToken cancellationToken) => await GetNode().PingAsync(cancellationToken);
 
     /// <summary>Reads the current values again; a sleeping node answers at its next wake-up, at most <see cref="WakeUpTimeout"/> later.</summary>
-    /// <exception cref="InvalidOperationException">The stick is not connected, or the node is presumed dead.</exception>
+    /// <exception cref="InvalidOperationException">The stick is not connected, the node's interview has not completed, so the values to read are not known, or the node is presumed dead.</exception>
     /// <exception cref="TimeoutException">A sleeping node did not wake up within <see cref="WakeUpTimeout"/>.</exception>
     /// <exception cref="ZWaveException">The request failed in the SDK: <see cref="ZWaveConnectionException"/>, <see cref="ZWaveTransmitException"/> or <see cref="ZWaveTimeoutException"/>.</exception>
     [Operation(Title = "Refresh", Description = "Reads the current values of the device again. A sleeping device answers at its next wake-up.", Icon = "Refresh", Position = 2)]
-    public async Task RefreshAsync(CancellationToken cancellationToken) =>
-        await RunAsync(GetNode(), static (node, token) => node.RefreshValuesAsync(token), cancellationToken);
+    public async Task RefreshAsync(CancellationToken cancellationToken)
+    {
+        var node = GetNode();
+        if (node.InterviewOutcome != ZWaveInterviewOutcome.Complete)
+        {
+            throw new InvalidOperationException($"The interview of node {NodeId} has not completed, so the values to read are not known yet.");
+        }
+
+        await RunAsync(node, static (refreshed, token) => refreshed.RefreshValuesAsync(token), cancellationToken);
+    }
 
     /// <summary>
     /// Starts interviewing the node again and returns once the SDK accepted it, without waiting for the interview, which

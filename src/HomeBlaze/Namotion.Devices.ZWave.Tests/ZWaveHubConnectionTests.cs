@@ -669,6 +669,28 @@ public class ZWaveHubConnectionTests
     }
 
     [Fact]
+    public async Task WhenTheInterviewHasNotCompleted_ThenRefreshIsDisabledAndFailsUntilItCompletes()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.SleepingSensor(30));
+        var hub = ZWaveTestHost.CreateHub(simulator);
+        await using var running = await ZWaveTestHost.StartAsync(hub);
+        await AsyncTestHelpers.WaitUntilAsync(() => hub.IsConnected && hub.Devices.ContainsKey(30));
+        var device = hub.Devices[30];
+
+        // Act
+        var isEnabledBeforeTheInterview = device.Refresh_IsEnabled;
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => device.RefreshAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default));
+        simulator.WakeUp(30);
+        await AsyncTestHelpers.WaitUntilAsync(() => device.InterviewOutcome == ZWaveInterviewOutcome.Complete);
+
+        // Assert
+        Assert.False(isEnabledBeforeTheInterview);
+        Assert.Equal("The interview of node 30 has not completed, so the values to read are not known yet.", exception.Message);
+        Assert.True(device.Refresh_IsEnabled);
+    }
+
+    [Fact]
     public async Task WhenADeviceIsPinged_ThenANoOperationFrameIsSentAndItsAcknowledgementIsReturned()
     {
         // Arrange
