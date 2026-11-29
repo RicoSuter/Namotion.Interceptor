@@ -8,13 +8,14 @@ namespace Namotion.Devices.Matter.HomeBlaze;
 /// <summary>Formats a raw Matter attribute value as text in specification units, without reflection.</summary>
 internal static class MatterValueText
 {
-    // The attributes that list attribute, command, event or cluster IDs, which Matter tools show in hex.
-    private static readonly HashSet<string> IdListAttributes =
-        ["AttributeList", "AcceptedCommandList", "GeneratedCommandList", "EventList", "ServerList", "ClientList"];
+    // The attributes of IDs that Matter tools show in hex: the lists of attribute, command, event or cluster IDs, and
+    // the vendor and product IDs.
+    private static readonly HashSet<string> HexAttributes =
+        ["AttributeList", "AcceptedCommandList", "GeneratedCommandList", "EventList", "ServerList", "ClientList", "VendorId", "ProductId"];
 
     /// <summary>
     /// Gets the text of a value, or null for a value that is not reported. The attribute name selects the hex format
-    /// of the ID lists, such as <c>[0x0000, 0x4001]</c>.
+    /// of the IDs, such as <c>[0x0000, 0x4001]</c> or <c>0xFFF1</c>.
     /// </summary>
     public static string? Format(object? value, string? attributeName = null)
     {
@@ -24,35 +25,11 @@ internal static class MatterValueText
         }
 
         var text = new StringBuilder();
-        if (value is IReadOnlyList<uint> ids && attributeName is not null && IdListAttributes.Contains(attributeName))
-        {
-            AppendIdList(text, ids);
-        }
-        else
-        {
-            Append(text, value);
-        }
-
+        Append(text, value, attributeName is not null && HexAttributes.Contains(attributeName));
         return text.ToString();
     }
 
-    private static void AppendIdList(StringBuilder text, IReadOnlyList<uint> ids)
-    {
-        text.Append('[');
-        for (var index = 0; index < ids.Count; index++)
-        {
-            if (index > 0)
-            {
-                text.Append(", ");
-            }
-
-            text.Append("0x").Append(ids[index].ToString("X4", CultureInfo.InvariantCulture));
-        }
-
-        text.Append(']');
-    }
-
-    private static void Append(StringBuilder text, object value)
+    private static void Append(StringBuilder text, object value, bool isHex)
     {
         switch (value)
         {
@@ -74,6 +51,9 @@ internal static class MatterValueText
                 var number = item.ToString("D");
                 text.Append(name == number ? number : $"{name} ({number})");
                 break;
+            case IFormattable item when isHex && item is byte or ushort or uint or ulong:
+                text.Append("0x").Append(item.ToString("X4", CultureInfo.InvariantCulture));
+                break;
             case IFormattable item:
                 text.Append(item.ToString(null, CultureInfo.InvariantCulture));
                 break;
@@ -81,7 +61,7 @@ internal static class MatterValueText
                 item.Write(new StructTextWriter(text));
                 break;
             case IEnumerable items:
-                AppendList(text, items);
+                AppendList(text, items, isHex);
                 break;
             default:
                 text.Append(value);
@@ -89,7 +69,7 @@ internal static class MatterValueText
         }
     }
 
-    private static void AppendList(StringBuilder text, IEnumerable items)
+    private static void AppendList(StringBuilder text, IEnumerable items, bool isHex)
     {
         text.Append('[');
         var isFirst = true;
@@ -107,7 +87,7 @@ internal static class MatterValueText
             }
             else
             {
-                Append(text, item);
+                Append(text, item, isHex);
             }
         }
 

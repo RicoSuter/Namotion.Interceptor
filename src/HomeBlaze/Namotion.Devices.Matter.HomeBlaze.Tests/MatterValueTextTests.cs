@@ -78,6 +78,19 @@ public class MatterValueTextTests
         Assert.Equal("[0x0000, 0x4001, 0xFFFB, 0xFFF10001]", text);
     }
 
+    [Theory]
+    [InlineData("VendorId", (ushort)0xFFF1, "0xFFF1")]
+    [InlineData("ProductId", (ushort)0x8000, "0x8000")]
+    [InlineData("HardwareVersion", (ushort)32768, "32768")]
+    public void WhenValueIsAVendorOrProductId_ThenTextIsHex(string attributeName, ushort value, string expected)
+    {
+        // Act
+        var text = MatterValueText.Format(value, attributeName);
+
+        // Assert
+        Assert.Equal(expected, text);
+    }
+
     [Fact]
     public void WhenAnIdListIsEmpty_ThenTextIsEmptyBrackets()
     {
