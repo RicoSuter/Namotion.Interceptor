@@ -18,4 +18,7 @@ public partial class MatterContactSensor : MatterDevice, IDoorSensor
     public DoorState? DoorState => GetCluster<BooleanStateCluster>(BooleanState.Id)?.StateValue is { } stateValue
         ? MatterConversions.ToDoorState(stateValue)
         : null;
+
+    [Derived]
+    public override string? IconName => "SensorDoor";
 }

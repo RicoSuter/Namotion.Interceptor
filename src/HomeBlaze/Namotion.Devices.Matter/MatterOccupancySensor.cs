@@ -18,4 +18,7 @@ public partial class MatterOccupancySensor : MatterDevice, IPresenceSensor
     public bool? IsPresent => GetCluster<OccupancySensingCluster>(OccupancySensing.Id)?.Occupancy is { } occupancy
         ? MatterConversions.ToIsPresent(occupancy)
         : null;
+
+    [Derived]
+    public override string? IconName => "DirectionsRun";
 }

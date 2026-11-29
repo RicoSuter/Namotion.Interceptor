@@ -25,6 +25,11 @@ public partial class MatterButton : MatterDevice, IButtonDevice, IObservable<But
     [State]
     public partial ButtonState? ButtonState { get; internal set; }
 
+    [Derived]
+    public override string? IconName => ButtonState is not null and not HomeBlaze.Abstractions.Inputs.ButtonState.None
+        ? "RadioButtonChecked"
+        : "RadioButtonUnchecked";
+
     public IDisposable Subscribe(IObserver<ButtonEvent> observer) => _buttonEvents.Subscribe(observer);
 
     internal override void OnEvent(MatterEvent matterEvent)

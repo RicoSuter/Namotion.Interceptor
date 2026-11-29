@@ -49,7 +49,10 @@ public partial class MatterNode : IDeviceInfo, IConnectionState, ITitleProvider,
     public string? Title => BasicInformation?.NodeLabel is { Length: > 0 } label ? label : BasicInformation?.ProductName;
 
     [Derived]
-    public string IconName => IsConnected ? "Hub" : "HubOutlined";
+    public string IconName => IsConnected ? "Hub" : "LinkOff";
+
+    [Derived]
+    public string? IconColor => IsConnected ? "Success" : null;
 
     [Derived]
     public string? Manufacturer => BasicInformation?.VendorName;

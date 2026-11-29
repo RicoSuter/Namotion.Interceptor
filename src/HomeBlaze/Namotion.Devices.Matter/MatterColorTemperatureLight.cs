@@ -1,3 +1,4 @@
+using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Devices.Light;
 using Namotion.Devices.Matter.Clusters;
 using Namotion.Interceptor.Attributes;
@@ -22,6 +23,7 @@ public partial class MatterColorTemperatureLight : MatterDimmableLight, IColorTe
 
     private protected ColorControlCluster? ColorControlCluster => GetCluster<ColorControlCluster>(ColorControl.Id);
 
+    [Operation(Title = "Set color temperature")]
     public Task SetColorTemperatureAsync(decimal colorTemperature, CancellationToken cancellationToken)
     {
         var color = RequireCluster<ColorControlCluster>(ColorControl.Id);

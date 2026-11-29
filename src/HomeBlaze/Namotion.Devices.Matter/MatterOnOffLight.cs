@@ -1,3 +1,4 @@
+using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Devices.Light;
 using Namotion.Devices.Matter.Clusters;
 using Namotion.Interceptor.Attributes;
@@ -23,7 +24,15 @@ public partial class MatterOnOffLight : MatterDevice, ILightbulb
     [Derived]
     public decimal? Lumen => null;
 
+    [Derived]
+    public override string? IconName => "Lightbulb";
+
+    [Operation(Title = "Turn on")]
     public Task TurnOnAsync(CancellationToken cancellationToken) => RequireCluster<OnOffCluster>(OnOff.Id).OnAsync(cancellationToken);
 
+    [Operation(Title = "Turn off")]
     public Task TurnOffAsync(CancellationToken cancellationToken) => RequireCluster<OnOffCluster>(OnOff.Id).OffAsync(cancellationToken);
+
+    [Operation(Title = "Toggle")]
+    public Task ToggleAsync(CancellationToken cancellationToken) => RequireCluster<OnOffCluster>(OnOff.Id).ToggleAsync(cancellationToken);
 }

@@ -1,3 +1,4 @@
+using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Devices.Light;
 using Namotion.Devices.Matter.Clusters;
 using Namotion.Interceptor.Attributes;
@@ -18,6 +19,7 @@ public partial class MatterDimmableLight : MatterOnOffLight, IBrightnessState, I
     public decimal? Brightness => GetCluster<LevelControlCluster>(LevelControl.Id)?.CurrentLevel is { } level ? MatterConversions.ToBrightness(level) : null;
 
     /// <summary>Sets the brightness; 0 turns the light off, any other value turns it on at the level clamped to its range.</summary>
+    [Operation(Title = "Set brightness")]
     public Task SetBrightnessAsync(decimal brightness, CancellationToken cancellationToken)
     {
         if (brightness <= 0)

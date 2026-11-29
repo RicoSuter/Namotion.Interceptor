@@ -18,4 +18,7 @@ public partial class MatterLightSensor : MatterDevice, ILightSensor
     public decimal? Illuminance => GetCluster<IlluminanceMeasurementCluster>(IlluminanceMeasurement.Id)?.MeasuredValue is { } value
         ? MatterConversions.ToIlluminance(value)
         : null;
+
+    [Derived]
+    public override string? IconName => "WbSunny";
 }

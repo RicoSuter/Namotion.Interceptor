@@ -102,7 +102,7 @@ public partial class MatterController : BackgroundService,
     public string? Title => "Matter";
 
     [Derived]
-    public string IconName => IsConnected ? "Hub" : "HubOutlined";
+    public string IconName => IsConnected ? "Hub" : "LinkOff";
 
     [Derived]
     public string? IconColor => IsConnected ? "Success" : null;

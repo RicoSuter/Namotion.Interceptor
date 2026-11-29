@@ -55,7 +55,7 @@ public partial class MatterDevice : IDeviceInfo, IConnectionState, ITitleProvide
     public string? Title => GetTitle();
 
     [Derived]
-    public string? IconName => IsConnected ? "Devices" : "DevicesOther";
+    public virtual string? IconName => IsConnected ? "Devices" : "DevicesOther";
 
     [Derived]
     public string? Manufacturer => BridgedInformation is { } bridged ? bridged.VendorName : _node.BasicInformation?.VendorName;
@@ -88,7 +88,7 @@ public partial class MatterDevice : IDeviceInfo, IConnectionState, ITitleProvide
 
     /// <summary>Makes the device show itself, for example by blinking, for 15 seconds.</summary>
     /// <exception cref="NotSupportedException">The endpoint has no Identify cluster.</exception>
-    [Operation]
+    [Operation(Title = "Identify")]
     public Task IdentifyAsync(CancellationToken cancellationToken)
         => RequireCluster<IdentifyCluster>(Namotion.Matter.Clusters.Identify.Id).IdentifyAsync((int)IdentifyDuration.TotalSeconds, cancellationToken);
 

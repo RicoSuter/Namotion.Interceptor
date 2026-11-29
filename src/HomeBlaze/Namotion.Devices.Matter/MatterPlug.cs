@@ -1,3 +1,4 @@
+using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Devices;
 using Namotion.Devices.Matter.Clusters;
 using Namotion.Interceptor.Attributes;
@@ -17,7 +18,15 @@ public partial class MatterPlug : MatterDevice, ISwitchDevice
     [Derived]
     public bool? IsOn => GetCluster<OnOffCluster>(OnOff.Id)?.OnOff;
 
+    [Derived]
+    public override string? IconName => "Power";
+
+    [Operation(Title = "Turn on")]
     public Task TurnOnAsync(CancellationToken cancellationToken) => RequireCluster<OnOffCluster>(OnOff.Id).OnAsync(cancellationToken);
 
+    [Operation(Title = "Turn off")]
     public Task TurnOffAsync(CancellationToken cancellationToken) => RequireCluster<OnOffCluster>(OnOff.Id).OffAsync(cancellationToken);
+
+    [Operation(Title = "Toggle")]
+    public Task ToggleAsync(CancellationToken cancellationToken) => RequireCluster<OnOffCluster>(OnOff.Id).ToggleAsync(cancellationToken);
 }

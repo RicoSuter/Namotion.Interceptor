@@ -1,3 +1,5 @@
+using System.Reflection;
+using HomeBlaze.Abstractions.Attributes;
 using Namotion.Matter.Clusters;
 
 namespace Namotion.Devices.Matter.Tests;
@@ -58,5 +60,42 @@ public class MatterDeviceClassTests
 
         // Assert
         Assert.IsType(expected, session.Controller.Nodes[5].Devices[1]);
+    }
+
+    [Fact]
+    public async Task WhenDevicesAreCreated_ThenEachShowsTheIconOfItsKindAndTheNodeItsConnection()
+    {
+        // Arrange
+        var node = new MatterNodeBuilder(5)
+            .Endpoint(1, 0, [DeviceTypes.DimmableLight], OnOff.Id)
+            .Endpoint(2, 0, [DeviceTypes.OnOffPlugInUnit], OnOff.Id)
+            .Endpoint(3, 0, [DeviceTypes.TemperatureSensor], TemperatureMeasurement.Id)
+            .Endpoint(4, 0, [DeviceTypes.DoorLock])
+            .Build();
+
+        // Act
+        await using var session = await MatterTestSession.StartAsync(node);
+
+        // Assert
+        var subject = session.Controller.Nodes[5];
+        Assert.Equal(["Lightbulb", "Power", "DeviceThermostat", "Devices"], subject.Devices.Values.Select(device => device.IconName));
+        Assert.Equal("Hub", subject.IconName);
+        Assert.Equal("Success", subject.IconColor);
+    }
+
+    [Theory]
+    [InlineData(typeof(MatterDimmableLight), nameof(MatterDimmableLight.TurnOnAsync), "Turn on")]
+    [InlineData(typeof(MatterDimmableLight), nameof(MatterDimmableLight.ToggleAsync), "Toggle")]
+    [InlineData(typeof(MatterDimmableLight), nameof(MatterDimmableLight.SetBrightnessAsync), "Set brightness")]
+    [InlineData(typeof(MatterExtendedColorLight), nameof(MatterExtendedColorLight.SetColorAsync), "Set color")]
+    [InlineData(typeof(MatterPlug), nameof(MatterPlug.TurnOffAsync), "Turn off")]
+    [InlineData(typeof(MatterDevice), nameof(MatterDevice.IdentifyAsync), "Identify")]
+    public void WhenDeviceHasAnOperation_ThenItHasATitle(Type deviceType, string methodName, string expected)
+    {
+        // Act
+        var attribute = deviceType.GetMethod(methodName)!.GetCustomAttribute<OperationAttribute>();
+
+        // Assert
+        Assert.Equal(expected, attribute?.Title);
     }
 }

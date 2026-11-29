@@ -8,6 +8,8 @@ namespace Namotion.Devices.Matter
     {
         [HomeBlaze.Abstractions.Attributes.State]
         public HomeBlaze.Abstractions.Inputs.ButtonState? ButtonState { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public override string? IconName { get; }
         public new static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
         public System.IDisposable Subscribe(System.IObserver<HomeBlaze.Abstractions.Inputs.ButtonEvent> observer) { }
     }
@@ -37,6 +39,7 @@ namespace Namotion.Devices.Matter
         [Namotion.Interceptor.Attributes.Derived]
         public decimal? ColorTemperature { get; }
         public new static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
+        [HomeBlaze.Abstractions.Attributes.Operation(Title="Set color temperature")]
         public System.Threading.Tasks.Task SetColorTemperatureAsync(decimal colorTemperature, System.Threading.CancellationToken cancellationToken) { }
     }
     public sealed class MatterCommissioningPlan : System.IEquatable<Namotion.Devices.Matter.MatterCommissioningPlan>
@@ -52,6 +55,8 @@ namespace Namotion.Devices.Matter
     {
         [Namotion.Interceptor.Attributes.Derived]
         public HomeBlaze.Abstractions.Sensors.DoorState? DoorState { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public override string? IconName { get; }
         public new static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
     }
     [HomeBlaze.Abstractions.Attributes.SingleInstance]
@@ -118,7 +123,7 @@ namespace Namotion.Devices.Matter
         [Namotion.Interceptor.Attributes.Derived]
         public string? HardwareRevision { get; }
         [Namotion.Interceptor.Attributes.Derived]
-        public string? IconName { get; }
+        public virtual string? IconName { get; }
         [Namotion.Interceptor.Attributes.Derived]
         [Namotion.Interceptor.Registry.Attributes.PropertyAttribute("Identify", "IsEnabled")]
         public bool Identify_IsEnabled { get; }
@@ -140,7 +145,7 @@ namespace Namotion.Devices.Matter
         public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
         protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }
         protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }
-        [HomeBlaze.Abstractions.Attributes.Operation]
+        [HomeBlaze.Abstractions.Attributes.Operation(Title="Identify")]
         public System.Threading.Tasks.Task IdentifyAsync(System.Threading.CancellationToken cancellationToken) { }
         protected object? InvokeMethod(string methodName, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod, params object?[] parameters) { }
         protected void RaisePropertyChanged(string propertyName) { }
@@ -152,6 +157,7 @@ namespace Namotion.Devices.Matter
         [Namotion.Interceptor.Attributes.Derived]
         public decimal? Brightness { get; }
         public new static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
+        [HomeBlaze.Abstractions.Attributes.Operation(Title="Set brightness")]
         public System.Threading.Tasks.Task SetBrightnessAsync(decimal brightness, System.Threading.CancellationToken cancellationToken) { }
     }
     public abstract class MatterEvent : HomeBlaze.Abstractions.Devices.DeviceEvent, System.IEquatable<Namotion.Devices.Matter.MatterEvent>
@@ -166,6 +172,7 @@ namespace Namotion.Devices.Matter
         [Namotion.Interceptor.Attributes.Derived]
         public string? Color { get; }
         public new static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
+        [HomeBlaze.Abstractions.Attributes.Operation(Title="Set color")]
         public System.Threading.Tasks.Task SetColorAsync(string color, System.Threading.CancellationToken cancellationToken) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
@@ -173,11 +180,15 @@ namespace Namotion.Devices.Matter
     {
         [Namotion.Interceptor.Attributes.Derived]
         public decimal? Humidity { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public override string? IconName { get; }
         public new static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
     public class MatterLightSensor : Namotion.Devices.Matter.MatterDevice, HomeBlaze.Abstractions.Sensors.ILightSensor, Namotion.Interceptor.IInterceptorSubject
     {
+        [Namotion.Interceptor.Attributes.Derived]
+        public override string? IconName { get; }
         [Namotion.Interceptor.Attributes.Derived]
         public decimal? Illuminance { get; }
         public new static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
@@ -191,6 +202,8 @@ namespace Namotion.Devices.Matter
         public System.Collections.Generic.Dictionary<ushort, Namotion.Devices.Matter.MatterDevice> Devices { get; }
         [Namotion.Interceptor.Attributes.Derived]
         public string? HardwareRevision { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public string? IconColor { get; }
         [Namotion.Interceptor.Attributes.Derived]
         public string IconName { get; }
         [HomeBlaze.Abstractions.Attributes.State]
@@ -220,6 +233,8 @@ namespace Namotion.Devices.Matter
     public class MatterOccupancySensor : Namotion.Devices.Matter.MatterDevice, HomeBlaze.Abstractions.Sensors.IPresenceSensor, Namotion.Interceptor.IInterceptorSubject
     {
         [Namotion.Interceptor.Attributes.Derived]
+        public override string? IconName { get; }
+        [Namotion.Interceptor.Attributes.Derived]
         public bool? IsPresent { get; }
         public new static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
     }
@@ -227,20 +242,32 @@ namespace Namotion.Devices.Matter
     public class MatterOnOffLight : Namotion.Devices.Matter.MatterDevice, HomeBlaze.Abstractions.Devices.ISwitchController, HomeBlaze.Abstractions.Devices.ISwitchDevice, HomeBlaze.Abstractions.Devices.ISwitchState, HomeBlaze.Abstractions.Devices.Light.ILightbulb, Namotion.Interceptor.IInterceptorSubject
     {
         [Namotion.Interceptor.Attributes.Derived]
+        public override string? IconName { get; }
+        [Namotion.Interceptor.Attributes.Derived]
         public bool? IsOn { get; }
         [Namotion.Interceptor.Attributes.Derived]
         public decimal? Lumen { get; }
         public new static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
+        [HomeBlaze.Abstractions.Attributes.Operation(Title="Toggle")]
+        public System.Threading.Tasks.Task ToggleAsync(System.Threading.CancellationToken cancellationToken) { }
+        [HomeBlaze.Abstractions.Attributes.Operation(Title="Turn off")]
         public System.Threading.Tasks.Task TurnOffAsync(System.Threading.CancellationToken cancellationToken) { }
+        [HomeBlaze.Abstractions.Attributes.Operation(Title="Turn on")]
         public System.Threading.Tasks.Task TurnOnAsync(System.Threading.CancellationToken cancellationToken) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
     public class MatterPlug : Namotion.Devices.Matter.MatterDevice, HomeBlaze.Abstractions.Devices.ISwitchController, HomeBlaze.Abstractions.Devices.ISwitchDevice, HomeBlaze.Abstractions.Devices.ISwitchState, Namotion.Interceptor.IInterceptorSubject
     {
         [Namotion.Interceptor.Attributes.Derived]
+        public override string? IconName { get; }
+        [Namotion.Interceptor.Attributes.Derived]
         public bool? IsOn { get; }
         public new static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
+        [HomeBlaze.Abstractions.Attributes.Operation(Title="Toggle")]
+        public System.Threading.Tasks.Task ToggleAsync(System.Threading.CancellationToken cancellationToken) { }
+        [HomeBlaze.Abstractions.Attributes.Operation(Title="Turn off")]
         public System.Threading.Tasks.Task TurnOffAsync(System.Threading.CancellationToken cancellationToken) { }
+        [HomeBlaze.Abstractions.Attributes.Operation(Title="Turn on")]
         public System.Threading.Tasks.Task TurnOnAsync(System.Threading.CancellationToken cancellationToken) { }
     }
     public static class MatterServiceCollectionExtensions
@@ -250,6 +277,8 @@ namespace Namotion.Devices.Matter
     [Namotion.Interceptor.Attributes.InterceptorSubject]
     public class MatterTemperatureSensor : Namotion.Devices.Matter.MatterDevice, HomeBlaze.Abstractions.Sensors.ITemperatureSensor, Namotion.Interceptor.IInterceptorSubject
     {
+        [Namotion.Interceptor.Attributes.Derived]
+        public override string? IconName { get; }
         [Namotion.Interceptor.Attributes.Derived]
         public decimal? Temperature { get; }
         public new static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }

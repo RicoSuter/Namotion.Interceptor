@@ -18,4 +18,7 @@ public partial class MatterHumiditySensor : MatterDevice, IHumiditySensor
     public decimal? Humidity => GetCluster<RelativeHumidityMeasurementCluster>(RelativeHumidityMeasurement.Id)?.MeasuredValue is { } value
         ? MatterConversions.ToHumidity(value)
         : null;
+
+    [Derived]
+    public override string? IconName => "WaterDrop";
 }

@@ -1,3 +1,4 @@
+using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Devices.Light;
 using Namotion.Devices.Matter.Clusters;
 using Namotion.Interceptor.Attributes;
@@ -21,6 +22,7 @@ public partial class MatterExtendedColorLight : MatterColorTemperatureLight, ICo
     public string? Color => ColorControlCluster is { } color ? GetColor(color) : null;
 
     /// <summary>Sets the color: as chromaticity when the light has the XY feature, else as hue and saturation.</summary>
+    [Operation(Title = "Set color")]
     public Task SetColorAsync(string color, CancellationToken cancellationToken)
     {
         var colorControl = RequireCluster<ColorControlCluster>(ColorControl.Id);
