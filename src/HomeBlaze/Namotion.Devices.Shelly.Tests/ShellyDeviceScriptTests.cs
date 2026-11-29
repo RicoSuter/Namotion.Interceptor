@@ -24,7 +24,7 @@ public class ShellyDeviceScriptTests
     private static async Task SynchronizeAsync(ShellyDevice device, FakeShellyScriptDevice fake)
     {
         using var client = fake.CreateClient();
-        await device.SynchronizeScriptsAsync(client, CancellationToken.None);
+        await device.SynchronizeScriptsAsync(client, "shelly.test", CancellationToken.None);
     }
 
     private static JsonElement Json(string json) => JsonSerializer.Deserialize<JsonElement>(json);
@@ -210,11 +210,122 @@ public class ShellyDeviceScriptTests
 
         // Act
         device.ResetForConfigurationChange();
-        await SynchronizeAsync(device, new FakeShellyScriptDevice());
 
         // Assert
-        Assert.Equal(ShellyScriptState.Unsupported, device.PhaseNettedEnergyScript!.State);
+        Assert.Equal(ShellyScriptState.Pending, device.PhaseNettedEnergyScript!.State);
         Assert.Null(device.PhaseNettedEnergyScript.ScriptId);
+
+        await SynchronizeAsync(device, new FakeShellyScriptDevice());
+        Assert.Equal(ShellyScriptState.Unsupported, device.PhaseNettedEnergyScript.State);
+        Assert.Null(device.PhaseNettedEnergyScript.ScriptId);
+    }
+
+    [Fact]
+    public void WhenDeviceIsCreated_ThenSynchronizationIsDue()
+    {
+        // Arrange & Act
+        var device = CreateDevice();
+
+        // Assert
+        Assert.True(device.IsScriptSynchronizationDue);
+    }
+
+    [Fact]
+    public async Task WhenSyncSucceeds_ThenSynchronizationIsNotDue()
+    {
+        // Arrange
+        var device = CreateDevice();
+        var fake = new FakeShellyScriptDevice();
+
+        // Act
+        await SynchronizeAsync(device, fake);
+
+        // Assert
+        Assert.False(device.IsScriptSynchronizationDue);
+    }
+
+    [Fact]
+    public async Task WhenSyncResultIsFailed_ThenSynchronizationIsNotDueUntilRetryInterval()
+    {
+        // Arrange
+        var device = CreateDevice();
+        device.RetryInterval = TimeSpan.FromHours(1);
+        var fake = new FakeShellyScriptDevice();
+        fake.Add(ShellyScriptDefinition.PhaseNettedEnergy.Name, ShellyScriptDefinition.PhaseNettedEnergy.UploadedCode);
+        fake.Add("Phase netted energy counters", "// Phase netted energy counters for the Shelly Pro 3EM, version 1.0.0.\n");
+
+        // Act
+        await SynchronizeAsync(device, fake);
+
+        // Assert
+        Assert.Equal(ShellyScriptState.Failed, device.PhaseNettedEnergyScript!.State);
+        Assert.False(device.IsScriptSynchronizationDue);
+    }
+
+    [Fact]
+    public async Task WhenSyncResultIsFailedWithZeroRetryInterval_ThenSynchronizationIsDueAgain()
+    {
+        // Arrange
+        var device = CreateDevice();
+        device.RetryInterval = TimeSpan.Zero;
+        var fake = new FakeShellyScriptDevice();
+        fake.Add(ShellyScriptDefinition.PhaseNettedEnergy.Name, ShellyScriptDefinition.PhaseNettedEnergy.UploadedCode);
+        fake.Add("Phase netted energy counters", "// Phase netted energy counters for the Shelly Pro 3EM, version 1.0.0.\n");
+
+        // Act
+        await SynchronizeAsync(device, fake);
+
+        // Assert
+        Assert.Equal(ShellyScriptState.Failed, device.PhaseNettedEnergyScript!.State);
+        Assert.True(device.IsScriptSynchronizationDue);
+    }
+
+    [Fact]
+    public async Task WhenSyncFailsWithZeroRetryInterval_ThenSynchronizationIsDueAgain()
+    {
+        // Arrange
+        var device = CreateDevice();
+        device.RetryInterval = TimeSpan.Zero;
+        var fake = new FakeShellyScriptDevice { FailWhen = (method, _) => method == "Script.Start" };
+
+        // Act
+        await SynchronizeAsync(device, fake);
+
+        // Assert
+        Assert.Equal(ShellyScriptState.Failed, device.PhaseNettedEnergyScript!.State);
+        Assert.True(device.IsScriptSynchronizationDue);
+    }
+
+    [Fact]
+    public async Task WhenFullStatusLacksManagedScript_ThenSynchronizationIsNotDueUntilRetryInterval()
+    {
+        // Arrange
+        var device = CreateDevice();
+        device.RetryInterval = TimeSpan.FromHours(1);
+        await SynchronizeAsync(device, new FakeShellyScriptDevice());
+
+        // Act
+        device.ParseStatusComponents(Json(EnergyDataStatus));
+
+        // Assert
+        Assert.Equal(ShellyScriptState.Failed, device.PhaseNettedEnergyScript!.State);
+        Assert.False(device.IsScriptSynchronizationDue);
+    }
+
+    [Fact]
+    public async Task WhenFullStatusLacksManagedScriptWithZeroRetryInterval_ThenSynchronizationIsDueAgain()
+    {
+        // Arrange
+        var device = CreateDevice();
+        device.RetryInterval = TimeSpan.Zero;
+        await SynchronizeAsync(device, new FakeShellyScriptDevice());
+
+        // Act
+        device.ParseStatusComponents(Json(EnergyDataStatus));
+
+        // Assert
+        Assert.Equal(ShellyScriptState.Failed, device.PhaseNettedEnergyScript!.State);
+        Assert.True(device.IsScriptSynchronizationDue);
     }
 
     private sealed class TestHttpClientFactory : IHttpClientFactory

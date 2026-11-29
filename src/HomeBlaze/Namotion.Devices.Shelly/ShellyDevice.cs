@@ -44,11 +44,13 @@ public partial class ShellyDevice : BackgroundService,
     private string? _stateHostAddress;
     private bool _isVirtualEnergyCounterReadFailing;
 
+    // Polling loop only.
+    private bool _isScriptSynchronizationFailing;
+
     // Guarded by _updateLock: set by parsing, read by the synchronization.
     private bool _hasEnergyData;
     private bool _areScriptsSynchronized;
     private DateTimeOffset _nextScriptSynchronization;
-    private bool _isScriptSynchronizationFailing;
     
     [Configuration]
     public partial string Name { get; set; }
@@ -220,6 +222,17 @@ public partial class ShellyDevice : BackgroundService,
         }
     }
 
+    internal bool IsScriptSynchronizationDue
+    {
+        get
+        {
+            lock (_updateLock)
+            {
+                return !_areScriptsSynchronized && DateTimeOffset.UtcNow >= _nextScriptSynchronization;
+            }
+        }
+    }
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         while (!stoppingToken.IsCancellationRequested)
@@ -292,7 +305,7 @@ public partial class ShellyDevice : BackgroundService,
 
                 try
                 {
-                    await RunPollingLoopAsync(client, stoppingToken);
+                    await RunPollingLoopAsync(client, hostAddress, stoppingToken);
                 }
                 finally
                 {
@@ -325,7 +338,7 @@ public partial class ShellyDevice : BackgroundService,
     /// <summary>
     /// Polls until a poll fails (after waiting <see cref="RetryInterval"/>), the configuration changes, or the service stops.
     /// </summary>
-    private async Task RunPollingLoopAsync(HttpClient client, CancellationToken stoppingToken)
+    private async Task RunPollingLoopAsync(HttpClient client, string hostAddress, CancellationToken stoppingToken)
     {
         while (!stoppingToken.IsCancellationRequested)
         {
@@ -335,14 +348,8 @@ public partial class ShellyDevice : BackgroundService,
                 await ReadVirtualEnergyCountersAsync(client, stoppingToken);
                 LastUpdated = DateTimeOffset.UtcNow;
 
-                bool isScriptSynchronizationDue;
-                lock (_updateLock)
-                {
-                    isScriptSynchronizationDue = !_areScriptsSynchronized && DateTimeOffset.UtcNow >= _nextScriptSynchronization;
-                }
-
-                if (isScriptSynchronizationDue)
-                    await SynchronizeScriptsAsync(client, stoppingToken);
+                if (IsScriptSynchronizationDue)
+                    await SynchronizeScriptsAsync(client, hostAddress, stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -354,6 +361,10 @@ public partial class ShellyDevice : BackgroundService,
                 IsConnected = false;
                 Status = ServiceStatus.Error;
                 StatusMessage = exception.Message;
+                lock (_updateLock)
+                {
+                    PhaseNettedEnergyScript?.Reset();
+                }
 
                 // Reconnecting at once would loop without pause when /shelly answers but RPC calls fail (e.g. authentication).
                 await WaitForConfigurationChangeAsync(RetryInterval, stoppingToken);
@@ -459,7 +470,7 @@ public partial class ShellyDevice : BackgroundService,
     /// Installs or removes the managed scripts to match the settings; never throws except on cancellation, so a failing
     /// synchronization does not disconnect. A failure is retried after <see cref="RetryInterval"/>.
     /// </summary>
-    internal async Task SynchronizeScriptsAsync(HttpClient client, CancellationToken cancellationToken)
+    internal async Task SynchronizeScriptsAsync(HttpClient client, string hostAddress, CancellationToken cancellationToken)
     {
         bool isEnabled;
         bool isSupported;
@@ -471,7 +482,7 @@ public partial class ShellyDevice : BackgroundService,
             script = PhaseNettedEnergyScript;
         }
 
-        var rpc = new ShellyRpcClient(client, HostAddress!);
+        var rpc = new ShellyRpcClient(client, hostAddress);
         var definition = ShellyScriptDefinition.PhaseNettedEnergy;
         try
         {
@@ -482,9 +493,13 @@ public partial class ShellyDevice : BackgroundService,
                     return;
 
                 var result = await ShellyScriptSynchronizer.InstallAsync(rpc, definition, isSupported, cancellationToken);
+
+                // One lock section, so a full status parsed in between cannot have its missing-script reset overwritten.
                 lock (_updateLock)
                 {
                     script.ApplySyncResult(result);
+                    if (result.State != ShellyScriptState.Failed)
+                        _areScriptsSynchronized = true;
                 }
 
                 if (result.State == ShellyScriptState.Failed)
@@ -496,11 +511,10 @@ public partial class ShellyDevice : BackgroundService,
             else
             {
                 await ShellyScriptSynchronizer.RemoveAsync(rpc, definition, cancellationToken);
-            }
-
-            lock (_updateLock)
-            {
-                _areScriptsSynchronized = true;
+                lock (_updateLock)
+                {
+                    _areScriptsSynchronized = true;
+                }
             }
 
             _isScriptSynchronizationFailing = false;
@@ -881,12 +895,15 @@ public partial class ShellyDevice : BackgroundService,
             return;
         }
 
-        foreach (var (index, status) in scriptData ?? [])
+        if (scriptData != null)
         {
-            if (index == scriptId)
+            foreach (var (index, status) in scriptData)
             {
-                script.ApplyStatus(status.IsRunning, status.Errors, isPartialUpdate);
-                return;
+                if (index == scriptId)
+                {
+                    script.ApplyStatus(status.IsRunning, status.Errors, isPartialUpdate);
+                    return;
+                }
             }
         }
 
