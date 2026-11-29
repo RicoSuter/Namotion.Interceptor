@@ -83,44 +83,34 @@ public partial class ZWaveHub
         }
     }
 
-    private void OnNodeStatusChanged(object? sender, ZWaveNodeStatusChangedEventArgs eventArgs)
-    {
-        lock (_dispatchLock)
-        {
-            if (Devices.TryGetValue(eventArgs.Node.Id, out var device))
-            {
-                device.RefreshState(eventArgs.Node);
-            }
-        }
-    }
+    private void OnNodeStatusChanged(object? sender, ZWaveNodeStatusChangedEventArgs eventArgs) => RefreshDevice(eventArgs.Node);
 
-    private void OnInterviewStageChanged(object? sender, ZWaveInterviewStageChangedEventArgs eventArgs)
-    {
-        lock (_dispatchLock)
-        {
-            if (Devices.TryGetValue(eventArgs.Node.Id, out var device))
-            {
-                device.RefreshState(eventArgs.Node);
-            }
-        }
-    }
+    private void OnInterviewStageChanged(object? sender, ZWaveInterviewStageChangedEventArgs eventArgs) => RefreshDevice(eventArgs.Node);
 
     private void OnInterviewOutcomeChanged(object? sender, ZWaveInterviewOutcomeChangedEventArgs eventArgs)
     {
+        if (eventArgs.Outcome != ZWaveInterviewOutcome.Complete)
+        {
+            RefreshDevice(eventArgs.Node);
+            return;
+        }
+
         lock (_dispatchLock)
         {
-            if (!Devices.TryGetValue(eventArgs.Node.Id, out var device))
-            {
-                return;
-            }
-
-            if (eventArgs.Outcome == ZWaveInterviewOutcome.Complete)
+            if (Devices.TryGetValue(eventArgs.Node.Id, out var device))
             {
                 device.Complete(eventArgs.Node);
             }
-            else
+        }
+    }
+
+    private void RefreshDevice(ZWaveNode node)
+    {
+        lock (_dispatchLock)
+        {
+            if (Devices.TryGetValue(node.Id, out var device))
             {
-                device.RefreshState(eventArgs.Node);
+                device.RefreshState(node);
             }
         }
     }
