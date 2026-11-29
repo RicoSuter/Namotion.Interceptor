@@ -1,0 +1,331 @@
+using Xunit;
+
+namespace Namotion.Devices.Shelly.Tests;
+
+public class ShellyScriptSynchronizerTests
+{
+    private static readonly ShellyScriptDefinition Definition = new(
+        "HomeBlaze test script",
+        "// Test script for unit tests, version 2\nlet value = 1;\n" + new string('/', 3000) + "\n",
+        "// Test script for unit tests",
+        "Not supported in this test");
+
+    private const string HandInstalledCode = "// Test script for unit tests, version 1\nlet value = 0;\n";
+
+    private static async Task<ShellyScriptSyncResult> InstallAsync(FakeShellyScriptDevice device, bool isSupported = true)
+    {
+        using var client = device.CreateClient();
+        return await ShellyScriptSynchronizer.InstallAsync(new ShellyRpcClient(client, "shelly.test"), Definition, isSupported, CancellationToken.None);
+    }
+
+    private static async Task RemoveAsync(FakeShellyScriptDevice device)
+    {
+        using var client = device.CreateClient();
+        await ShellyScriptSynchronizer.RemoveAsync(new ShellyRpcClient(client, "shelly.test"), Definition, CancellationToken.None);
+    }
+
+    private static void AssertInstalled(FakeShellyScriptDevice device, FakeScript script)
+    {
+        Assert.Equal(Definition.Name, script.Name);
+        Assert.Equal(Definition.UploadedCode, script.Code);
+        Assert.True(script.IsEnabled);
+        Assert.True(script.IsRunning);
+        Assert.Single(device.Scripts, other => other.Name == Definition.Name);
+    }
+
+    [Fact]
+    public async Task WhenDeviceHasNoScript_ThenCreatesNamedScriptUploadsEnablesAndStarts()
+    {
+        // Arrange
+        var device = new FakeShellyScriptDevice();
+
+        // Act
+        var result = await InstallAsync(device);
+
+        // Assert
+        var script = Assert.Single(device.Scripts);
+        AssertInstalled(device, script);
+        Assert.Equal(new ShellyScriptSyncResult(ShellyScriptState.Running, script.Id, null), result);
+        Assert.Equal(
+            new[] { "Script.Create", "Script.PutCode", "Script.PutCode", "Script.PutCode", "Script.PutCode", "Script.SetConfig", "Script.Start" },
+            device.WriteCalls);
+    }
+
+    [Fact]
+    public async Task WhenHomeBlazeScriptIsCurrentAndRunning_ThenWritesNothing()
+    {
+        // Arrange
+        var device = new FakeShellyScriptDevice();
+        var script = device.Add(Definition.Name, Definition.UploadedCode);
+
+        // Act
+        var result = await InstallAsync(device);
+
+        // Assert
+        Assert.Empty(device.WriteCalls);
+        Assert.Equal(new ShellyScriptSyncResult(ShellyScriptState.Running, script.Id, null), result);
+    }
+
+    [Fact]
+    public async Task WhenHomeBlazeScriptIsCurrentButStoppedAndNotEnabled_ThenEnablesAndStartsWithoutUpload()
+    {
+        // Arrange
+        var device = new FakeShellyScriptDevice();
+        var script = device.Add(Definition.Name, Definition.UploadedCode, isEnabled: false, isRunning: false);
+
+        // Act
+        await InstallAsync(device);
+
+        // Assert
+        AssertInstalled(device, script);
+        Assert.Equal(new[] { "Script.SetConfig", "Script.Start" }, device.WriteCalls);
+    }
+
+    [Fact]
+    public async Task WhenHomeBlazeScriptCodeDiffers_ThenStopsUploadsAndStarts()
+    {
+        // Arrange
+        var device = new FakeShellyScriptDevice();
+        var script = device.Add(Definition.Name, ShellyScriptDefinition.ManagedHeader + "\n// older code\n");
+
+        // Act
+        await InstallAsync(device);
+
+        // Assert
+        AssertInstalled(device, script);
+        Assert.Equal("Script.Stop", device.WriteCalls.First());
+        Assert.Equal("Script.Start", device.WriteCalls.Last());
+    }
+
+    [Fact]
+    public async Task WhenHandInstalledCopyRuns_ThenRenamesItBeforeUploadingAndKeepsOneScript()
+    {
+        // Arrange
+        var device = new FakeShellyScriptDevice();
+        var copy = device.Add("Phase netted energy counters", HandInstalledCode);
+
+        // Act
+        var result = await InstallAsync(device);
+
+        // Assert
+        AssertInstalled(device, copy);
+        Assert.Single(device.Scripts);
+        Assert.Equal(copy.Id, result.ScriptId);
+        Assert.Equal(new[] { "Script.SetConfig", "Script.Stop" }, device.WriteCalls.Take(2));
+    }
+
+    [Fact]
+    public async Task WhenHomeBlazeScriptWasRenamedOnDevice_ThenItIsTakenOver()
+    {
+        // Arrange
+        var device = new FakeShellyScriptDevice();
+        var renamed = device.Add("My renamed script", Definition.UploadedCode);
+
+        // Act
+        await InstallAsync(device);
+
+        // Assert
+        AssertInstalled(device, renamed);
+        Assert.Single(device.Scripts);
+    }
+
+    [Fact]
+    public async Task WhenTwoCopiesExist_ThenFailsWithoutWriting()
+    {
+        // Arrange
+        var device = new FakeShellyScriptDevice();
+        device.Add(Definition.Name, Definition.UploadedCode);
+        device.Add("Phase netted energy counters", HandInstalledCode);
+
+        // Act
+        var result = await InstallAsync(device);
+
+        // Assert
+        Assert.Equal(ShellyScriptState.Failed, result.State);
+        Assert.Null(result.ScriptId);
+        Assert.Contains("more than one copy", result.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Empty(device.WriteCalls);
+    }
+
+    [Fact]
+    public async Task WhenForeignScriptHasHomeBlazeName_ThenFailsWithoutWriting()
+    {
+        // Arrange
+        var device = new FakeShellyScriptDevice();
+        device.Add(Definition.Name, "// something else\n");
+
+        // Act
+        var result = await InstallAsync(device);
+
+        // Assert
+        Assert.Equal(ShellyScriptState.Failed, result.State);
+        Assert.Contains(Definition.Name, result.Message);
+        Assert.Empty(device.WriteCalls);
+    }
+
+    [Fact]
+    public async Task WhenForeignScriptsExist_ThenTheyStayUnchanged()
+    {
+        // Arrange
+        var device = new FakeShellyScriptDevice();
+        var foreign = device.Add("Garage door", "// my own script\n");
+
+        // Act
+        await InstallAsync(device);
+
+        // Assert
+        Assert.Equal("Garage door", foreign.Name);
+        Assert.Equal("// my own script\n", foreign.Code);
+        Assert.True(foreign.IsRunning);
+        Assert.Equal(2, device.Scripts.Count);
+    }
+
+    [Fact]
+    public async Task WhenDefinitionIsNotSupported_ThenReturnsUnsupportedWithoutCalls()
+    {
+        // Arrange
+        var device = new FakeShellyScriptDevice();
+
+        // Act
+        var result = await InstallAsync(device, isSupported: false);
+
+        // Assert
+        Assert.Equal(new ShellyScriptSyncResult(ShellyScriptState.Unsupported, null, Definition.UnsupportedMessage), result);
+        Assert.Empty(device.Calls);
+    }
+
+    [Fact]
+    public async Task WhenFirmwareHasNoScripts_ThenReturnsUnsupported()
+    {
+        // Arrange
+        var device = new FakeShellyScriptDevice { SupportsScripts = false };
+
+        // Act
+        var result = await InstallAsync(device);
+
+        // Assert
+        Assert.Equal(ShellyScriptState.Unsupported, result.State);
+        Assert.Equal(new[] { "Script.List" }, device.Calls);
+    }
+
+    [Fact]
+    public async Task WhenUploadIsInterrupted_ThenNextSyncUploadsAgainWithoutSecondScript()
+    {
+        // Arrange
+        var device = new FakeShellyScriptDevice { FailWhen = (method, count) => method == "Script.PutCode" && count == 3 };
+        await Assert.ThrowsAsync<ShellyRpcException>(() => InstallAsync(device));
+        device.FailWhen = null;
+
+        // Act
+        await InstallAsync(device);
+
+        // Assert
+        AssertInstalled(device, Assert.Single(device.Scripts));
+    }
+
+    [Fact]
+    public async Task WhenCreateIsInterruptedBeforeFirstChunk_ThenNextSyncCompletesTheSameScript()
+    {
+        // Arrange
+        var device = new FakeShellyScriptDevice { FailWhen = (method, count) => method == "Script.PutCode" && count == 1 };
+        await Assert.ThrowsAsync<ShellyRpcException>(() => InstallAsync(device));
+        var createdId = Assert.Single(device.Scripts).Id;
+        device.FailWhen = null;
+
+        // Act
+        await InstallAsync(device);
+
+        // Assert
+        var script = Assert.Single(device.Scripts);
+        Assert.Equal(createdId, script.Id);
+        AssertInstalled(device, script);
+    }
+
+    [Fact]
+    public async Task WhenTakeoverIsInterrupted_ThenNextSyncCompletesTheSameScript()
+    {
+        // Arrange
+        var device = new FakeShellyScriptDevice { FailWhen = (method, count) => method == "Script.PutCode" && count == 2 };
+        var copy = device.Add("Phase netted energy counters", HandInstalledCode);
+        await Assert.ThrowsAsync<ShellyRpcException>(() => InstallAsync(device));
+        device.FailWhen = null;
+
+        // Act
+        await InstallAsync(device);
+
+        // Assert
+        AssertInstalled(device, copy);
+        Assert.Single(device.Scripts);
+    }
+
+    [Fact]
+    public async Task WhenStartFails_ThenThrowsWithDeviceMessage()
+    {
+        // Arrange
+        var device = new FakeShellyScriptDevice { FailWhen = (method, _) => method == "Script.Start" };
+
+        // Act & Assert
+        var exception = await Assert.ThrowsAsync<ShellyRpcException>(() => InstallAsync(device));
+        Assert.Contains("Injected failure of Script.Start", exception.Message);
+    }
+
+    [Fact]
+    public async Task WhenRemovingAndHomeBlazeScriptRuns_ThenStopsAndDeletesIt()
+    {
+        // Arrange
+        var device = new FakeShellyScriptDevice();
+        device.Add(Definition.Name, Definition.UploadedCode);
+
+        // Act
+        await RemoveAsync(device);
+
+        // Assert
+        Assert.Empty(device.Scripts);
+        Assert.Equal(new[] { "Script.Stop", "Script.Delete" }, device.WriteCalls);
+    }
+
+    [Fact]
+    public async Task WhenRemovingAndHomeBlazeScriptIsStopped_ThenDeletesWithoutStop()
+    {
+        // Arrange
+        var device = new FakeShellyScriptDevice();
+        device.Add(Definition.Name, Definition.UploadedCode, isRunning: false);
+
+        // Act
+        await RemoveAsync(device);
+
+        // Assert
+        Assert.Empty(device.Scripts);
+        Assert.Equal(new[] { "Script.Delete" }, device.WriteCalls);
+    }
+
+    [Fact]
+    public async Task WhenRemovingAndOnlyCopiesAndForeignScriptsExist_ThenChangesNothing()
+    {
+        // Arrange
+        var device = new FakeShellyScriptDevice();
+        device.Add("Phase netted energy counters", HandInstalledCode);
+        device.Add("My renamed script", Definition.UploadedCode);
+        device.Add(Definition.Name, "// something else\n");
+
+        // Act
+        await RemoveAsync(device);
+
+        // Assert
+        Assert.Equal(3, device.Scripts.Count);
+        Assert.Empty(device.WriteCalls);
+    }
+
+    [Fact]
+    public async Task WhenRemovingOnFirmwareWithoutScripts_ThenDoesNotThrow()
+    {
+        // Arrange
+        var device = new FakeShellyScriptDevice { SupportsScripts = false };
+
+        // Act
+        await RemoveAsync(device);
+
+        // Assert
+        Assert.Equal(new[] { "Script.List" }, device.Calls);
+    }
+}
