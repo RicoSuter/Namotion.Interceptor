@@ -113,12 +113,12 @@ public sealed class ZWaveEndpoint
     /// Sends a command to the endpoint in the version the endpoint reported for its command class (while that is not known,
     /// the latest version this library has definitions for, see <see cref="ZWaveCommandClassApi"/>) and completes when the
     /// node acknowledged it. A Multi Channel endpoint takes requests only while it is in <see cref="ZWaveNode.Endpoints"/>;
-    /// a request queued before is sent as it was encoded, also when a reinterview set the endpoint aside meanwhile. The commands of one node are written in the
-    /// order they were sent; a node that does not acknowledge gets up to <see cref="ZWaveControllerOptions.SendDataAttempts"/>
-    /// attempts. A command to a node that can sleep waits while the node is asleep, and when the node does not acknowledge
-    /// it, the node is asleep and the command waits for its next wake-up without counting the attempt; only
-    /// <paramref name="cancellationToken"/> bounds that wait. Canceling a command that is still queued removes it; once
-    /// written, the controller finishes it.
+    /// a request queued before is sent as it was encoded, also when a reinterview set the endpoint aside meanwhile. The
+    /// commands of one node are written in the order they were sent; a node that does not acknowledge gets up to
+    /// <see cref="ZWaveControllerOptions.SendDataAttempts"/> attempts. A command to a node that can sleep waits while the
+    /// node is asleep, and when the node does not acknowledge it, the node is asleep and the command waits for its next
+    /// wake-up without counting the attempt; only <paramref name="cancellationToken"/> bounds that wait. Canceling a
+    /// command that is still queued removes it; once written, the controller finishes it.
     /// </summary>
     /// <exception cref="ArgumentNullException"><paramref name="command"/> is <c>null</c>.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The command needs a later command class version than the endpoint supports, or a value does not fit its field; thrown before anything is queued.</exception>

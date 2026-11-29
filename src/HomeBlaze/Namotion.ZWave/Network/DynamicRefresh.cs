@@ -6,7 +6,8 @@ namespace Namotion.ZWave.Network;
 /// <summary>
 /// Reads the current values of a node, once per connection in the interview and on request: Basic (see
 /// <see cref="BasicRefresh"/>), switches, battery, sensors, meters, sensor alarms and notification states, per endpoint,
-/// in the types and scales of the capability reports. The reports reach consumers as <see cref="ZWaveNode.CommandReceived"/> like any other; a missing report is ignored.
+/// in the types and scales of the capability reports. The reports reach consumers as
+/// <see cref="ZWaveNode.CommandReceived"/> like any other; a missing report is ignored.
 /// </summary>
 internal sealed class DynamicRefresh(ZWaveNetwork network, ZWaveNode node)
 {
