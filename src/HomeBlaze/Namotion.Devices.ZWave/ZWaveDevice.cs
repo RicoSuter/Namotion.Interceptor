@@ -4,6 +4,7 @@ using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Common;
 using HomeBlaze.Abstractions.Devices;
 using HomeBlaze.Abstractions.Networking;
+using Microsoft.Extensions.Logging;
 using Namotion.Devices.ZWave.Mapping;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Registry.Attributes;
@@ -227,13 +228,24 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
     public Task RefreshAsync(CancellationToken cancellationToken) =>
         RunAsync(GetNode(), static (node, token) => node.RefreshValuesAsync(token), cancellationToken);
 
-    /// <summary>Interviews the node again and returns how the interview ended; the components are reconciled once it is complete.</summary>
-    [Operation(Title = "Interview Again", Description = "Interviews the device again, for example after a firmware update, and returns whether the interview completed.", Icon = "Replay", Position = 3)]
-    public async Task<ZWaveInterviewOutcome> ReinterviewAsync(CancellationToken cancellationToken)
+    /// <summary>
+    /// Starts interviewing the node again and returns once the SDK accepted it, without waiting for the interview, which
+    /// for a dead or sleeping node lasts until the node is reachable. <see cref="InterviewStage"/> and
+    /// <see cref="InterviewOutcome"/> show its progress, and the components are reconciled once it is complete.
+    /// </summary>
+    [Operation(Title = "Interview Again", Description = "Starts interviewing the device again, for example after a firmware update. A sleeping device is interviewed at its next wake-up.", Icon = "Replay", Position = 3)]
+    public async Task ReinterviewAsync(CancellationToken cancellationToken)
     {
-        var outcome = ZWaveInterviewOutcome.NotStarted;
-        await RunAsync(GetNode(), async (node, token) => outcome = await node.ReinterviewAsync(token), cancellationToken);
-        return outcome;
+        cancellationToken.ThrowIfCancellationRequested();
+        var interview = GetNode().ReinterviewAsync(CancellationToken.None);
+        if (interview.IsCompleted)
+        {
+            // Not accepted, such as when the controller is closing.
+            await interview;
+            return;
+        }
+
+        _ = LogInterviewOutcomeAsync(interview);
     }
 
     /// <summary>Sets a configuration parameter of the root device to a signed value of 1, 2 or 4 bytes.</summary>
@@ -345,6 +357,20 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
         foreach (var component in GetComponents())
         {
             component.Dispose();
+        }
+    }
+
+    // Observes the interview task, which faults when the connection ends first, so that it is never unobserved.
+    private async Task LogInterviewOutcomeAsync(Task<ZWaveInterviewOutcome> interview)
+    {
+        try
+        {
+            var outcome = await interview.ConfigureAwait(false);
+            _hub.Logger.LogInformation("The interview of node {NodeId} that was started again ended: {Outcome}.", NodeId, outcome);
+        }
+        catch (Exception exception)
+        {
+            _hub.Logger.LogInformation(exception, "The interview of node {NodeId} that was started again ended without an outcome.", NodeId);
         }
     }
 

@@ -196,9 +196,9 @@ namespace Namotion.Devices.ZWave
         [HomeBlaze.Abstractions.Attributes.Operation(Description="Reads the current values of the device again. A sleeping device answers at its ne" +
             "xt wake-up.", Icon="Refresh", Position=2, Title="Refresh")]
         public System.Threading.Tasks.Task RefreshAsync(System.Threading.CancellationToken cancellationToken) { }
-        [HomeBlaze.Abstractions.Attributes.Operation(Description="Interviews the device again, for example after a firmware update, and returns whe" +
-            "ther the interview completed.", Icon="Replay", Position=3, Title="Interview Again")]
-        public System.Threading.Tasks.Task<Namotion.ZWave.ZWaveInterviewOutcome> ReinterviewAsync(System.Threading.CancellationToken cancellationToken) { }
+        [HomeBlaze.Abstractions.Attributes.Operation(Description="Starts interviewing the device again, for example after a firmware update. A slee" +
+            "ping device is interviewed at its next wake-up.", Icon="Replay", Position=3, Title="Interview Again")]
+        public System.Threading.Tasks.Task ReinterviewAsync(System.Threading.CancellationToken cancellationToken) { }
         [HomeBlaze.Abstractions.Attributes.Operation(Description="Sets a configuration parameter of the device, as its manual describes, to a signe" +
             "d value of 1, 2 or 4 bytes.", Icon="Tune", Position=4, RequiresConfirmation=true, Title="Set Configuration Parameter")]
         public System.Threading.Tasks.Task SetConfigurationParameterAsync(int number, int value, int size, System.Threading.CancellationToken cancellationToken) { }

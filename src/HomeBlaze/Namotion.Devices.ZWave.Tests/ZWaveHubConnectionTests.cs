@@ -313,15 +313,32 @@ public class ZWaveHubConnectionTests
         var hub = ZWaveTestHost.CreateHub(simulator);
         await using var running = await ZWaveTestHost.StartAsync(hub);
         var component = await WaitForSwitchAsync(hub, 20, 0);
+        var identityReads = CountIdentityReads(simulator, 20);
 
         // Act
-        var outcome = await hub.Devices[20].ReinterviewAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
+        await hub.Devices[20].ReinterviewAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
 
         // Assert
-        Assert.Equal(ZWaveInterviewOutcome.Complete, outcome);
-        await AsyncTestHelpers.WaitUntilAsync(() => hub.Devices[20].InterviewOutcome == ZWaveInterviewOutcome.Complete);
+        await AsyncTestHelpers.WaitUntilAsync(() =>
+            CountIdentityReads(simulator, 20) > identityReads && hub.Devices[20].InterviewOutcome == ZWaveInterviewOutcome.Complete);
         Assert.Same(component, hub.Devices[20].Switches[0]);
         Assert.Equal("ZW090 (20)", hub.Devices[20].Title);
+    }
+
+    [Fact]
+    public async Task WhenADeadDeviceIsInterviewedAgain_ThenTheOperationReturnsWithoutWaitingForTheInterview()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.Dead(25));
+        var hub = ZWaveTestHost.CreateHub(simulator);
+        await using var running = await ZWaveTestHost.StartAsync(hub);
+        await AsyncTestHelpers.WaitUntilAsync(() => hub.Devices.TryGetValue(25, out var device) && device.Status == ZWaveNodeStatus.Dead);
+
+        // Act
+        await hub.Devices[25].ReinterviewAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.NotEqual(ZWaveInterviewOutcome.Complete, hub.Devices[25].InterviewOutcome);
     }
 
     [Fact]
@@ -596,6 +613,10 @@ public class ZWaveHubConnectionTests
     private static int CountPings(SimulatedController simulator, byte nodeId) =>
         simulator.Stick.ReceivedDataFrames.Count(frame =>
             frame.Function == FunctionId.SendData && frame.Payload[0] == nodeId && frame.Payload[1] == 1 && frame.Payload[2] == (byte)ZWaveCommandClassId.NoOperation);
+
+    // Each interview reads the node's identity once.
+    private static int CountIdentityReads(SimulatedController simulator, byte nodeId) =>
+        simulator.Nodes[nodeId].Received.Count(item => item.Command is ManufacturerSpecificGet);
 
     // Each connect reads the controller's home ID and own node ID once.
     private static int CountConnects(SimulatedController simulator) =>
