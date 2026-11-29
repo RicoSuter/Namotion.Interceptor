@@ -41,6 +41,10 @@ internal static class ZWaveComponentSlots
     public static ZWaveComponent? Get(ZWaveDevice device, ZWaveComponentKey key) =>
         SlotsByKind.TryGetValue(key.Kind, out var slot) ? slot.Get(device, key) : null;
 
+    /// <summary>Removes the component of the key and returns it, which the caller disposes; null when the device has none.</summary>
+    public static ZWaveComponent? Remove(ZWaveDevice device, ZWaveComponentKey key) =>
+        SlotsByKind.TryGetValue(key.Kind, out var slot) ? slot.Remove(device, key) : null;
+
     /// <summary>
     /// Creates the planned components that are missing and removes the ones the plan no longer contains, unless they are
     /// report-defined; returns the removed components, which the caller disposes.
@@ -89,6 +93,8 @@ internal abstract class ZWaveComponentSlot(ZWaveComponentKind kind)
 
     public abstract ZWaveComponent? Get(ZWaveDevice device, ZWaveComponentKey key);
 
+    public abstract ZWaveComponent? Remove(ZWaveDevice device, ZWaveComponentKey key);
+
     public abstract void Reconcile(ZWaveDevice device, ZWaveComponentPlan plan, KeyValuePair<ZWaveComponentKey, ZWaveCommandClassId>[] planned, List<ZWaveComponent> removed);
 
     public abstract void AddComponentsTo(ZWaveDevice device, List<ZWaveComponent> components);
@@ -120,6 +126,17 @@ internal sealed class ZWaveSingleComponentSlot<TComponent>(
     }
 
     public override ZWaveComponent? Get(ZWaveDevice device, ZWaveComponentKey key) => get(device);
+
+    public override ZWaveComponent? Remove(ZWaveDevice device, ZWaveComponentKey key)
+    {
+        var existing = get(device);
+        if (existing is not null)
+        {
+            set(device, null);
+        }
+
+        return existing;
+    }
 
     public override void Reconcile(ZWaveDevice device, ZWaveComponentPlan plan, KeyValuePair<ZWaveComponentKey, ZWaveCommandClassId>[] planned, List<ZWaveComponent> removed)
     {
@@ -187,6 +204,21 @@ internal sealed class ZWaveDictionaryComponentSlot<TKey, TComponent>(
 
     public override ZWaveComponent? Get(ZWaveDevice device, ZWaveComponentKey key) =>
         get(device).GetValueOrDefault(getDictionaryKey(key));
+
+    public override ZWaveComponent? Remove(ZWaveDevice device, ZWaveComponentKey key)
+    {
+        var components = get(device);
+        var dictionaryKey = getDictionaryKey(key);
+        if (!components.TryGetValue(dictionaryKey, out var component))
+        {
+            return null;
+        }
+
+        var remaining = new Dictionary<TKey, TComponent>(components);
+        remaining.Remove(dictionaryKey);
+        set(device, remaining);
+        return component;
+    }
 
     public override void Reconcile(ZWaveDevice device, ZWaveComponentPlan plan, KeyValuePair<ZWaveComponentKey, ZWaveCommandClassId>[] planned, List<ZWaveComponent> removed)
     {

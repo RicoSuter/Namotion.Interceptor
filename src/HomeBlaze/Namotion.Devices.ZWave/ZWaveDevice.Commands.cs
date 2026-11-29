@@ -102,7 +102,8 @@ public partial class ZWaveDevice
 
         const ZWaveCommandClassId source = ZWaveCommandClassId.SensorMultilevel;
         // A planned rain sensor has a rain rate in the facts, and a report-defined one got a rain rate report.
-        var target = ZWaveSensorMapping.ClassifyMultilevel(report.SensorType, report.Scale, hasRainRate: RainSensors.ContainsKey(endpoint));
+        var hasRainSensor = RainSensors.ContainsKey(endpoint);
+        var target = ZWaveSensorMapping.ClassifyMultilevel(report.SensorType, report.Scale, hasRainRate: hasRainSensor);
         var value = ZWaveSensorMapping.ConvertMultilevel(target, report.Scale, rawValue);
         if (target == ZWaveSensorTarget.Humidity && value is < 0m or > 1m)
         {
@@ -137,20 +138,20 @@ public partial class ZWaveDevice
                 carbonDioxideSensor.Apply(value, timestamp);
                 break;
             case ZWaveRainSensor rainSensor:
+                if (!hasRainSensor)
+                {
+                    // A report-defined rain gauge may have sent its total rain before its first rain rate made it one, as a
+                    // generic entry that the rain sensor replaces now.
+                    ZWaveComponentSlots.Remove(this, new(ZWaveComponentKind.Sensor, endpoint, Name: ZWaveSensorMapping.GetMultilevelName(SensorMultilevelSensorType.GeneralPurposeValue)))?.Dispose();
+                }
+
                 ApplyRain(rainSensor, target, value, timestamp);
                 break;
         }
     }
 
-    private void ApplyRain(ZWaveRainSensor rainSensor, ZWaveSensorTarget target, decimal value, DateTimeOffset timestamp)
+    private static void ApplyRain(ZWaveRainSensor rainSensor, ZWaveSensorTarget target, decimal value, DateTimeOffset timestamp)
     {
-        if (rainSensor.LastUpdated is null)
-        {
-            // A report-defined rain gauge may have sent its total rain before its first rain rate made it one, as a
-            // generic entry that the rain sensor replaces now.
-            RemoveGenericEntry(new(ZWaveComponentKind.Sensor, (byte)rainSensor.Endpoint, Name: ZWaveSensorMapping.GetMultilevelName(SensorMultilevelSensorType.GeneralPurposeValue)));
-        }
-
         if (target == ZWaveSensorTarget.RainRate)
         {
             rainSensor.ApplyRainRate(value, timestamp);
@@ -158,17 +159,6 @@ public partial class ZWaveDevice
         else
         {
             rainSensor.ApplyTotalRain(value, timestamp);
-        }
-    }
-
-    private void RemoveGenericEntry(ZWaveComponentKey key)
-    {
-        if (Sensors.TryGetValue(key.EntryName, out var sensor))
-        {
-            var sensors = new Dictionary<string, ZWaveSensor>(Sensors);
-            sensors.Remove(key.EntryName);
-            Sensors = sensors;
-            sensor.Dispose();
         }
     }
 
