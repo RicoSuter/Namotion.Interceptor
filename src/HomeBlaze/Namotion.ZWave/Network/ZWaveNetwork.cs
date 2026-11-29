@@ -162,7 +162,12 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
             return;
         }
 
-        node.State = node.State with { Status = status };
+        var state = node.State;
+        node.State = state with
+        {
+            Status = status,
+            DeadSequence = status == ZWaveNodeStatus.Dead ? state.DeadSequence + 1 : state.DeadSequence
+        };
         node.SendQueue.OnStatusChanged(status);
         Logger.TryLog(LogLevel.Information, null, "Node {NodeId} is {Status}.", node.Id, status);
         _controller.OnNodeStatusChanged(new ZWaveNodeStatusChangedEventArgs(node, previous, status));

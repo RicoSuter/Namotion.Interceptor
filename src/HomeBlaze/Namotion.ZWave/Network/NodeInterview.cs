@@ -8,7 +8,7 @@ internal enum InterviewOutcome
 {
     Complete,
 
-    /// <summary>The node is dead; its interview starts again with fresh attempts once it is alive.</summary>
+    /// <summary>An attempt failed while the node was dead; its interview starts again with fresh attempts once it is alive.</summary>
     Dead,
 
     /// <summary>Every attempt failed; the next connection interviews the node again.</summary>
@@ -28,7 +28,7 @@ internal sealed class NodeInterview(ZWaveNetwork network, ZWaveController contro
     private readonly ILogger _logger = network.Logger;
 
     /// <summary>
-    /// Runs attempts until the interview is complete, the node is dead or <see cref="ZWaveControllerOptions.InterviewAttempts"/>
+    /// Runs attempts until the interview is complete, an attempt failed while the node was dead or <see cref="ZWaveControllerOptions.InterviewAttempts"/>
     /// attempts failed. The handle that keeps the node awake is queued on the dispatch loop before this method first yields.
     /// </summary>
     /// <exception cref="OperationCanceledException">The <paramref name="cancellationToken"/> was canceled.</exception>
@@ -41,6 +41,7 @@ internal sealed class NodeInterview(ZWaveNetwork network, ZWaveController contro
         while (true)
         {
             attempt++;
+            var before = node.State;
             try
             {
                 // Held for the whole attempt, so that a sleeping node is not sent to sleep between its steps; released
@@ -54,9 +55,9 @@ internal sealed class NodeInterview(ZWaveNetwork network, ZWaveController contro
             }
             catch (Exception exception) when (IsAttemptFailure(exception) && !cancellationToken.IsCancellationRequested)
             {
-                if (node.Status == ZWaveNodeStatus.Dead)
+                if (WasDeadSince(before))
                 {
-                    _logger.TryLog(LogLevel.Warning, exception, "The interview of node {NodeId} stopped until the node is alive again: the node is dead.", node.Id);
+                    _logger.TryLog(LogLevel.Warning, exception, "The interview of node {NodeId} stopped until the node is alive again: the node was dead.", node.Id);
                     return InterviewOutcome.Dead;
                 }
 
@@ -212,6 +213,11 @@ internal sealed class NodeInterview(ZWaveNetwork network, ZWaveController contro
         _logger.TryLog(LogLevel.Information, null, "Node {NodeId} completed the interview stage {Stage}.", node.Id, stage);
         controller.OnInterviewStageChanged(new ZWaveInterviewStageChangedEventArgs(node, stage));
     }
+
+    // Not decided from the current status alone: a frame the node sent after the failure marked it dead may already have
+    // made it alive, and its status change then found no dead interview to requeue.
+    private bool WasDeadSince(NodeState before) =>
+        before.Status == ZWaveNodeStatus.Dead || node.State.DeadSequence != before.DeadSequence;
 
     private static bool HasDeviceClassesOf(ZWaveProtocolInfo protocolInfo, NodeInformation information) =>
         protocolInfo.GenericDeviceClass == information.GenericDeviceClass && protocolInfo.SpecificDeviceClass == information.SpecificDeviceClass;

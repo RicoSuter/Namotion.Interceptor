@@ -82,6 +82,32 @@ public class InterviewTests
     }
 
     [Fact]
+    public async Task WhenADeadNodeIsAliveAgainBeforeItsInterviewHandledTheFailure_ThenTheInterviewStartsAgainAtOnce()
+    {
+        // Arrange
+        var node = SimulatedNodes.Dead(9);
+        var simulator = new SimulatedController(node);
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        // On the dispatch loop, so that the frame is handled before the interview learns that its ping failed.
+        controller.NodeStatusChanged += (_, args) =>
+        {
+            if (args.Node.Id == 9 && args.Status == ZWaveNodeStatus.Dead)
+            {
+                node.IsDead = false;
+                simulator.SendCommand(9, new SwitchBinaryReport { CurrentValue = SwitchBinaryCurrentValue.Off });
+            }
+        };
+
+        // Act
+        controller.StartInterview();
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[9].InterviewStage == ZWaveInterviewStage.Complete);
+
+        // Assert
+        Assert.Equal(ZWaveNodeStatus.Alive, controller.Nodes[9].Status);
+        Assert.DoesNotContain(simulator.Time.Timers, timer => timer.DueTime == TimeSpan.FromSeconds(5));
+    }
+
+    [Fact]
     public async Task WhenAnAttemptFails_ThenTheNextStartsAfterFiveSecondsAndResumesAtTheFailedStage()
     {
         // Arrange
