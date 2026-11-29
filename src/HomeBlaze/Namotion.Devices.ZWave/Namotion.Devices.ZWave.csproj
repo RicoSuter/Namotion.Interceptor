@@ -2,6 +2,8 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Namotion.Devices.ZWave.Tests" />
+    <!-- The E2E smoke tests put a device under a hub that never connects, as devices are created by a connection only. -->
+    <InternalsVisibleTo Include="HomeBlaze.E2E.Tests" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,7 +1,7 @@
 @using System.Collections.Immutable
 
 <MudRadioGroup T="bool" Value="@Model.IsNetwork" ValueChanged="@(value => UpdateAsync(() => Model.IsNetwork = value))">
-    <MudRadio T="bool" Value="false" Color="Color.Primary" data-testid="zwave-connection-serial">Serial port</MudRadio>
+    <MudRadio T="bool" Value="false" Color="Color.Primary" data-testid="zwave-connection-serial">USB stick on this machine</MudRadio>
     <MudRadio T="bool" Value="true" Color="Color.Primary" data-testid="zwave-connection-network">Network bridge (ser2net)</MudRadio>
 </MudRadioGroup>
 
