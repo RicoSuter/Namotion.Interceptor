@@ -79,6 +79,8 @@ public sealed class ZWaveController : IAsyncDisposable
 
     /// <summary>
     /// Completes when the controller is disposed, and faults with <see cref="ZWaveConnectionException"/> when the connection fails.
+    /// Each request the failure ends fails with its own <see cref="ZWaveConnectionException"/> with this failure as its inner
+    /// exception.
     /// </summary>
     public Task Completion => _network.Driver.Completion;
 

@@ -157,10 +157,9 @@ internal sealed class NodeSendQueue
         {
             // Completed first, so that a request queued from here on fails in EnqueueAsync instead of staying unread.
             _requests.Writer.TryComplete();
-            var stopped = _network.CreateStoppedException();
             while (_requests.Reader.TryRead(out var request))
             {
-                request.Fail(stopped);
+                request.Fail(_network.CreateStoppedException());
             }
         }
     }

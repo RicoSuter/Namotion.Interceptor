@@ -49,7 +49,8 @@ internal sealed class SerialApiDriver : IAsyncDisposable
 
     /// <summary>
     /// Completes when the driver is disposed, and faults with <see cref="ZWaveConnectionException"/> when the connection
-    /// fails; the driver then closes the stream by itself, and disposing awaits that close.
+    /// fails; the driver then closes the stream by itself, and disposing awaits that close. Each request the failure ends
+    /// fails with its own <see cref="ZWaveConnectionException"/> around it.
     /// </summary>
     public Task Completion => _completion.Task;
 
@@ -136,9 +137,9 @@ internal sealed class SerialApiDriver : IAsyncDisposable
                     continue;
                 }
 
-                if (_failure is { } failure)
+                if (_failure is not null)
                 {
-                    transaction.Fail(failure);
+                    transaction.Fail(CreateStoppedException());
                     continue;
                 }
 
@@ -146,9 +147,10 @@ internal sealed class SerialApiDriver : IAsyncDisposable
                 {
                     transaction.Complete(await ExecuteAsync(transaction, stopping).ConfigureAwait(false));
                 }
-                catch (Exception) when (stopping.IsCancellationRequested)
+                catch (Exception) when (stopping.IsCancellationRequested || _failure is not null)
                 {
-                    // Also a write that a closed stream ended with an I/O error: the caller sees why the driver stopped.
+                    // Also a write that a closed stream ended with an I/O error: the caller sees why the driver stopped. A
+                    // failure that is not canceled yet fails the transactions still queued once it completed the channel.
                     transaction.Fail(CreateStoppedException());
                     return;
                 }
@@ -445,8 +447,10 @@ internal sealed class SerialApiDriver : IAsyncDisposable
         }
     }
 
+    // A new exception per request, as each await that rethrows an exception appends to its stack trace; Completion keeps the
+    // shared failure, which every request's exception wraps.
     private Exception CreateStoppedException() =>
-        (Exception?)_failure ?? new ObjectDisposedException(nameof(SerialApiDriver));
+        _failure is { } failure ? new ZWaveConnectionException(failure.Message, failure) : new ObjectDisposedException(nameof(SerialApiDriver));
 
     private void Fail(ZWaveConnectionException failure)
     {
@@ -462,7 +466,7 @@ internal sealed class SerialApiDriver : IAsyncDisposable
         _stopping.Cancel();
         while (_transactions.Reader.TryRead(out var transaction))
         {
-            transaction.Fail(failure);
+            transaction.Fail(CreateStoppedException());
         }
 
         _unsolicitedFrames.Writer.TryComplete();
@@ -505,10 +509,9 @@ internal sealed class SerialApiDriver : IAsyncDisposable
 
         await Task.WhenAll(_readLoop, _sendLoop).ConfigureAwait(false);
 
-        var disposed = new ObjectDisposedException(nameof(SerialApiDriver));
         while (_transactions.Reader.TryRead(out var transaction))
         {
-            transaction.Fail(disposed);
+            transaction.Fail(new ObjectDisposedException(nameof(SerialApiDriver)));
         }
 
         _unsolicitedFrames.Writer.TryComplete();

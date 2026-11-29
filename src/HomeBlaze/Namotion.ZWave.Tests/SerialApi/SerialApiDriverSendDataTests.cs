@@ -311,8 +311,7 @@ public class SerialApiDriverSendDataTests
 
         // Assert
         var exception = await Record.ExceptionAsync(() => send.WaitAsync(TestTimeouts.Default));
-        Assert.IsType<ZWaveConnectionException>(exception);
-        Assert.Same(exception, await Record.ExceptionAsync(() => driver.Completion.WaitAsync(TestTimeouts.Default)));
+        Assert.Same(await Record.ExceptionAsync(() => driver.Completion.WaitAsync(TestTimeouts.Default)), Assert.IsType<ZWaveConnectionException>(exception).InnerException);
     }
 
     [Fact]

@@ -324,6 +324,29 @@ public class SendingTests
     }
 
     [Fact]
+    public async Task WhenTheConnectionFails_ThenEveryQueuedRequestFailsWithItsOwnExceptionAroundTheConnectionFailure()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.SleepingSensor(21));
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        var endpoint = controller.Nodes[21].Endpoints[0];
+        var sends = Enumerable.Range(0, 20).Select(value => endpoint.SendAsync(new BasicSet { Value = (byte)value })).ToArray();
+
+        // Act
+        simulator.Stick.Disconnect();
+        var failure = await Record.ExceptionAsync(() => controller.Completion.WaitAsync(TestTimeouts.Default));
+        var exceptions = new List<Exception?>();
+        foreach (var send in sends)
+        {
+            exceptions.Add(await Record.ExceptionAsync(() => send.WaitAsync(TestTimeouts.Default)));
+        }
+
+        // Assert
+        Assert.All(exceptions, exception => Assert.Same(failure, Assert.IsType<ZWaveConnectionException>(exception).InnerException));
+        Assert.Equal(exceptions.Count, exceptions.Distinct(ReferenceEqualityComparer.Instance).Count());
+    }
+
+    [Fact]
     public async Task WhenTheConnectionFailed_ThenALaterRequestFaultsWithTheConnectionException()
     {
         // Arrange
