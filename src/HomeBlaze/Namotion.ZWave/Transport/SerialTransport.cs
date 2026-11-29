@@ -4,7 +4,7 @@ namespace Namotion.ZWave.Transport;
 
 /// <summary>
 /// Connects to a controller on a serial port, such as a USB stick, at 115200 baud, 8 data bits, no parity, 1 stop bit,
-/// and asserts DTR and RTS once the port is open.
+/// and asserts DTR and RTS once the port is open, where the port has these lines.
 /// </summary>
 public sealed class SerialTransport : IZWaveTransport
 {
@@ -38,8 +38,16 @@ public sealed class SerialTransport : IZWaveTransport
             port.Open();
 
             // Some USB serial adapters only pass data while DTR and RTS are asserted.
-            port.DtrEnable = true;
-            port.RtsEnable = true;
+            try
+            {
+                port.DtrEnable = true;
+                port.RtsEnable = true;
+            }
+            catch (IOException)
+            {
+                // A port without modem-control lines, such as a pseudo-terminal of socat, rejects them and needs neither.
+            }
+
             return ValueTask.FromResult<Stream>(new SerialPortStream(port));
         }
         catch
