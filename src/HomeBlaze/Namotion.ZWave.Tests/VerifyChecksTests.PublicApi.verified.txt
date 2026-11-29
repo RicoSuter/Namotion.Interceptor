@@ -11681,6 +11681,7 @@ namespace Namotion.ZWave.CommandClasses
     public static class ZWaveCommandDecoder
     {
         public static Namotion.ZWave.CommandClasses.IZWaveCommand Decode(System.ReadOnlySpan<byte> command) { }
+        public static Namotion.ZWave.CommandClasses.IZWaveCommand Decode(byte commandClass, byte command, System.ReadOnlySpan<byte> payload) { }
     }
     public static class ZWaveCommandExtensions
     {

@@ -23,7 +23,7 @@ public static class ZWaveEncapsulation
     {
         var results = ImmutableArray.CreateBuilder<ZWaveReceivedCommand>(1);
         Decode(command, new Context(0, ZWaveEncapsulationLayers.None, null), results);
-        return results.ToImmutable();
+        return results.DrainToImmutable();
     }
 
     /// <summary>
@@ -149,45 +149,57 @@ public static class ZWaveEncapsulation
         return -1;
     }
 
+    // A whole command: the command class ID, the command ID and the payload.
     private static void Decode(ReadOnlySpan<byte> command, Context context, ImmutableArray<ZWaveReceivedCommand>.Builder results)
     {
-        if (command.Length > 0 && IsUnsupported(command[0]))
+        if (command.Length < 2)
         {
-            Add(results, UnknownCommand.Create(command, UnknownCommandReason.Unsupported), context);
+            Add(results, UnknownCommand.Create(command, UnknownCommandReason.Malformed), context);
             return;
         }
 
-        switch (ZWaveCommandDecoder.Decode(command))
+        Decode(command[0], command[1], command[2..], context, results);
+    }
+
+    private static void Decode(byte commandClass, byte command, ReadOnlySpan<byte> payload, Context context, ImmutableArray<ZWaveReceivedCommand>.Builder results)
+    {
+        if (IsUnsupported(commandClass))
+        {
+            Add(results, Unknown(commandClass, command, payload, UnknownCommandReason.Unsupported), context);
+            return;
+        }
+
+        switch (ZWaveCommandDecoder.Decode(commandClass, command, payload))
         {
             case Crc16Encap crc16 when !context.Flags.HasFlag(ZWaveEncapsulationLayers.Crc16):
-                if (Crc16.Compute(command[..^2]) != crc16.Checksum)
+                if (Crc16.Compute(commandClass, command, payload[..^2]) != crc16.Checksum)
                 {
-                    Add(results, UnknownCommand.Create(command, UnknownCommandReason.Malformed), context);
+                    Add(results, Unknown(commandClass, command, payload, UnknownCommandReason.Malformed), context);
                     return;
                 }
 
-                Decode(Inner(crc16.EncapsulatedCommandClass, crc16.EncapsulatedCommand, crc16.Data.Span), context with { Flags = context.Flags | ZWaveEncapsulationLayers.Crc16 }, results);
+                Decode((byte)crc16.EncapsulatedCommandClass, crc16.EncapsulatedCommand, crc16.Data.Span, context with { Flags = context.Flags | ZWaveEncapsulationLayers.Crc16 }, results);
                 return;
             case MultiChannelCmdEncap multiChannel when !context.Flags.HasFlag(ZWaveEncapsulationLayers.MultiChannel):
-                Decode(Inner(multiChannel.EncapsulatedCommandClass, multiChannel.EncapsulatedCommand, multiChannel.Parameter.Span),
+                Decode((byte)multiChannel.EncapsulatedCommandClass, multiChannel.EncapsulatedCommand, multiChannel.Parameter.Span,
                     context with { Endpoint = multiChannel.SourceEndPoint, Flags = context.Flags | ZWaveEncapsulationLayers.MultiChannel }, results);
                 return;
-            case MultiChannelMultiInstanceCmdEncap when command[2] > MaximumEndpoint:
+            case MultiChannelMultiInstanceCmdEncap when payload[0] > MaximumEndpoint:
                 // Version 1 defines the instance as a whole byte, which the decoded record and an endpoint cannot hold.
-                Add(results, UnknownCommand.Create(command, UnknownCommandReason.Malformed), context);
+                Add(results, Unknown(commandClass, command, payload, UnknownCommandReason.Malformed), context);
                 return;
             case MultiChannelMultiInstanceCmdEncap multiInstance when !context.Flags.HasFlag(ZWaveEncapsulationLayers.MultiChannel):
-                Decode(Inner(multiInstance.EncapsulatedCommandClass, multiInstance.EncapsulatedCommand, multiInstance.Parameter.Span),
+                Decode((byte)multiInstance.EncapsulatedCommandClass, multiInstance.EncapsulatedCommand, multiInstance.Parameter.Span,
                     context with { Endpoint = multiInstance.Instance, Flags = context.Flags | ZWaveEncapsulationLayers.MultiChannel | ZWaveEncapsulationLayers.MultiInstance }, results);
                 return;
             case MultiCmdEncap { EncapsulatedCommands.IsEmpty: true }:
                 // Every encapsulation yields a command, so a Supervision session is always answered.
-                Add(results, UnknownCommand.Create(command, UnknownCommandReason.Malformed), context);
+                Add(results, Unknown(commandClass, command, payload, UnknownCommandReason.Malformed), context);
                 return;
             case MultiCmdEncap multiCommand when !context.Flags.HasFlag(ZWaveEncapsulationLayers.MultiCommand):
                 foreach (var entry in multiCommand.EncapsulatedCommands)
                 {
-                    Decode(Inner(entry.EncapsulatedCommandClass, entry.EncapsulatedCommand, entry.Data.Span), context with { Flags = context.Flags | ZWaveEncapsulationLayers.MultiCommand }, results);
+                    Decode((byte)entry.EncapsulatedCommandClass, entry.EncapsulatedCommand, entry.Data.Span, context with { Flags = context.Flags | ZWaveEncapsulationLayers.MultiCommand }, results);
                 }
 
                 return;
@@ -200,7 +212,7 @@ public static class ZWaveEncapsulation
                 return;
             case Crc16Encap or MultiChannelCmdEncap:
             case MultiChannelMultiInstanceCmdEncap or MultiCmdEncap or SupervisionGet:
-                Add(results, UnknownCommand.Create(command, UnknownCommandReason.Malformed), context);
+                Add(results, Unknown(commandClass, command, payload, UnknownCommandReason.Malformed), context);
                 return;
             case var decoded:
                 Add(results, decoded, context);
@@ -211,7 +223,8 @@ public static class ZWaveEncapsulation
     private static void Add(ImmutableArray<ZWaveReceivedCommand>.Builder results, IZWaveCommand command, Context context)
         => results.Add(new ZWaveReceivedCommand(command, context.Endpoint, context.Flags, context.Supervision));
 
-    private static byte[] Inner(ZWaveCommandClassId commandClass, byte command, ReadOnlySpan<byte> payload) => [(byte)commandClass, command, .. payload];
+    private static UnknownCommand Unknown(byte commandClass, byte command, ReadOnlySpan<byte> payload, UnknownCommandReason reason)
+        => new((ZWaveCommandClassId)commandClass, command, payload.ToArray(), reason);
 
     private static bool IsUnsupported(byte commandClass)
         => commandClass is (byte)ZWaveCommandClassId.Security or (byte)ZWaveCommandClassId.Security2 or (byte)ZWaveCommandClassId.TransportService;

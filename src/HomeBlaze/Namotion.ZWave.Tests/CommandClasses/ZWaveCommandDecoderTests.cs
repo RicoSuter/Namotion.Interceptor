@@ -40,6 +40,20 @@ public class ZWaveCommandDecoderTests
     }
 
     [Theory]
+    [InlineData(new byte[] { 0x25, 0x03, 0xFF })]
+    [InlineData(new byte[] { 0xEE, 0x01, 0x02 })]
+    [InlineData(new byte[] { 0x32, 0x02, 0x21 })]
+    [InlineData(new byte[] { 0x55, 0xC2, 0x01, 0x02 })]
+    public void WhenDecodingTheCommandClassCommandAndPayloadSeparately_ThenTheResultEqualsTheDecodedFrame(byte[] frame)
+    {
+        // Act
+        var command = ZWaveCommandDecoder.Decode(frame[0], frame[1], frame.AsSpan(2));
+
+        // Assert
+        Assert.Equal(ZWaveCommandDecoder.Decode(frame), command);
+    }
+
+    [Theory]
     [InlineData(new byte[] { 0x55, 0xC0, 0x01, 0x02 }, 0x00)]
     [InlineData(new byte[] { 0x55, 0xC2, 0x01, 0x02 }, 0x02)]
     [InlineData(new byte[] { 0x55, 0xC7, 0x01, 0x02 }, 0x07)]
