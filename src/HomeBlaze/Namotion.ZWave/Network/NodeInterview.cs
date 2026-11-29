@@ -87,6 +87,7 @@ internal sealed class NodeInterview(ZWaveNetwork network, ZWaveController contro
 
         if (node.InterviewStage < ZWaveInterviewStage.CommandClasses)
         {
+            await new CommandClassInterview(network, node).RunAsync(cancellationToken).ConfigureAwait(false);
             await SetStageAsync(ZWaveInterviewStage.CommandClasses).ConfigureAwait(false);
         }
 

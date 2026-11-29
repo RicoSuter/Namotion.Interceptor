@@ -1,4 +1,6 @@
 using System.Collections.Immutable;
+using Namotion.ZWave.CommandClasses;
+using Namotion.ZWave.DeviceDatabase;
 using Namotion.ZWave.Network;
 
 namespace Namotion.ZWave;
@@ -35,6 +37,22 @@ public sealed class ZWaveNode
     /// for the controller's own node.
     /// </summary>
     public ZWaveInterviewStage InterviewStage => _state.InterviewStage;
+
+    /// <summary>The manufacturer ID from the Manufacturer Specific report, or null until the interview read it.</summary>
+    public ushort? ManufacturerId => Endpoints[0].GetCapabilityReport<ManufacturerSpecificReport>()?.ManufacturerId;
+
+    /// <summary>The product type from the Manufacturer Specific report, or null until the interview read it.</summary>
+    public ushort? ProductType => Endpoints[0].GetCapabilityReport<ManufacturerSpecificReport>()?.ProductTypeId;
+
+    /// <summary>The product ID from the Manufacturer Specific report, or null until the interview read it.</summary>
+    public ushort? ProductId => Endpoints[0].GetCapabilityReport<ManufacturerSpecificReport>()?.ProductId;
+
+    /// <summary>
+    /// The version of firmware 0 from the Version report, or null until the interview read it and for a node without
+    /// Version or that did not answer.
+    /// </summary>
+    public ZWaveVersion? FirmwareVersion =>
+        Endpoints[0].GetCapabilityReport<VersionReport>() is { } report ? new ZWaveVersion(report.Firmware0Version, report.Firmware0SubVersion) : null;
 
     /// <summary>The root device at index 0, then the Multi Channel endpoints in ascending index order.</summary>
     public ImmutableArray<ZWaveEndpoint> Endpoints => _state.Endpoints;

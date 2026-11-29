@@ -12640,6 +12640,7 @@ namespace Namotion.ZWave
         public Namotion.ZWave.CommandClasses.CentralSceneApi CentralScene { get; }
         public Namotion.ZWave.CommandClasses.ConfigurationApi Configuration { get; }
         public System.Collections.Generic.IReadOnlyDictionary<Namotion.ZWave.CommandClasses.ZWaveCommandClassId, byte> ControlledCommandClasses { get; }
+        public byte GenericDeviceClass { get; }
         public byte Index { get; }
         public Namotion.ZWave.CommandClasses.ManufacturerSpecificApi ManufacturerSpecific { get; }
         public Namotion.ZWave.CommandClasses.MeterApi Meter { get; }
@@ -12648,6 +12649,7 @@ namespace Namotion.ZWave
         public Namotion.ZWave.CommandClasses.SensorAlarmApi SensorAlarm { get; }
         public Namotion.ZWave.CommandClasses.SensorBinaryApi SensorBinary { get; }
         public Namotion.ZWave.CommandClasses.SensorMultilevelApi SensorMultilevel { get; }
+        public byte SpecificDeviceClass { get; }
         public System.Collections.Generic.IReadOnlyDictionary<Namotion.ZWave.CommandClasses.ZWaveCommandClassId, byte> SupportedCommandClasses { get; }
         public Namotion.ZWave.CommandClasses.SwitchBinaryApi SwitchBinary { get; }
         public Namotion.ZWave.CommandClasses.SwitchMultilevelApi SwitchMultilevel { get; }
@@ -12699,8 +12701,12 @@ namespace Namotion.ZWave
     public sealed class ZWaveNode
     {
         public System.Collections.Immutable.ImmutableArray<Namotion.ZWave.ZWaveEndpoint> Endpoints { get; }
+        public Namotion.ZWave.DeviceDatabase.ZWaveVersion? FirmwareVersion { get; }
         public byte Id { get; }
         public Namotion.ZWave.ZWaveInterviewStage InterviewStage { get; }
+        public ushort? ManufacturerId { get; }
+        public ushort? ProductId { get; }
+        public ushort? ProductType { get; }
         public Namotion.ZWave.ZWaveProtocolInfo ProtocolInfo { get; }
         public Namotion.ZWave.ZWaveNodeStatus Status { get; }
         public event System.EventHandler<Namotion.ZWave.ZWaveCommandReceivedEventArgs>? CommandReceived;

@@ -18,6 +18,12 @@ internal sealed record EndpointState(
     /// <summary>The reports of the endpoint's static interview, see <see cref="ZWaveEndpoint.CapabilityReports"/>.</summary>
     public ImmutableArray<IZWaveCommand> CapabilityReports { get; init; } = [];
 
+    /// <summary>The generic device class of a Multi Channel endpoint from its Capability Report; 0 for the root and while not known.</summary>
+    public byte GenericDeviceClass { get; init; }
+
+    /// <summary>The specific device class of a Multi Channel endpoint from its Capability Report; 0 for the root and while not known.</summary>
+    public byte SpecificDeviceClass { get; init; }
+
     public static EndpointState Create(IEnumerable<KeyValuePair<ZWaveCommandClassId, CommandClassState>> commandClasses)
     {
         var all = commandClasses.ToFrozenDictionary();
@@ -50,12 +56,70 @@ internal sealed record EndpointState(
     /// <summary>Marks a command class as supported, in <paramref name="version"/> when its version is not known yet.</summary>
     public EndpointState WithSupportedCommandClass(ZWaveCommandClassId id, byte version)
     {
+        var state = CommandClasses.GetValueOrDefault(id);
+        return WithCommandClass(id, state with { IsSupported = true, Version = state.Version > 0 ? state.Version : version });
+    }
+
+    /// <summary>
+    /// Applies the version the node reported for a command class of the endpoint. Version 0 removes the command class,
+    /// except Version and Manufacturer Specific, which every node must support and which become version 1. Basic in a
+    /// version above 0 becomes supported, as no node information lists it. Any other command class keeps its flags, and
+    /// one the endpoint does not list stays out.
+    /// </summary>
+    public EndpointState WithCommandClassVersion(ZWaveCommandClassId id, byte version)
+    {
+        var isListed = CommandClasses.TryGetValue(id, out var state);
+        if (id == ZWaveCommandClassId.Basic && version > 0)
+        {
+            return WithCommandClass(id, state with { Version = version, IsSupported = true });
+        }
+
+        if (!isListed)
+        {
+            return this;
+        }
+
+        if (version > 0)
+        {
+            return WithCommandClass(id, state with { Version = version });
+        }
+
+        if (id is ZWaveCommandClassId.Version or ZWaveCommandClassId.ManufacturerSpecific)
+        {
+            return WithCommandClass(id, state with { Version = 1 });
+        }
+
         var commandClasses = CommandClasses.ToDictionary();
-        var state = commandClasses.GetValueOrDefault(id);
-        commandClasses[id] = state with { IsSupported = true, Version = state.Version > 0 ? state.Version : version };
+        commandClasses.Remove(id);
         return WithCommandClassStates(commandClasses);
     }
 
-    private EndpointState WithCommandClassStates(IEnumerable<KeyValuePair<ZWaveCommandClassId, CommandClassState>> commandClasses) =>
-        Create(commandClasses) with { CapabilityReports = CapabilityReports };
+    /// <summary>Sets every command class whose version is not known to version 1.</summary>
+    public EndpointState WithUnknownVersionsAsOne() =>
+        WithCommandClassStates(CommandClasses.Select(entry => entry.Value.Version == 0
+            ? KeyValuePair.Create(entry.Key, entry.Value with { Version = 1 })
+            : entry));
+
+    /// <summary>Marks a listed command class as interviewed.</summary>
+    public EndpointState WithInterviewed(ZWaveCommandClassId id) =>
+        CommandClasses.TryGetValue(id, out var state) ? WithCommandClass(id, state with { IsInterviewed = true }) : this;
+
+    /// <summary>Replaces the capability reports of a command class with <paramref name="reports"/> and marks it interviewed.</summary>
+    public EndpointState WithCapabilityReports(ZWaveCommandClassId commandClass, ImmutableArray<IZWaveCommand> reports) =>
+        (this with { CapabilityReports = [.. CapabilityReports.Where(report => report.CommandClass != commandClass), .. reports] })
+            .WithInterviewed(commandClass);
+
+    private EndpointState WithCommandClass(ZWaveCommandClassId id, CommandClassState state)
+    {
+        var commandClasses = CommandClasses.ToDictionary();
+        commandClasses[id] = state;
+        return WithCommandClassStates(commandClasses);
+    }
+
+    // Keeps every property beside the command classes, such as the capability reports and the device classes.
+    private EndpointState WithCommandClassStates(IEnumerable<KeyValuePair<ZWaveCommandClassId, CommandClassState>> commandClasses)
+    {
+        var created = Create(commandClasses);
+        return this with { CommandClasses = created.CommandClasses, Supported = created.Supported, Controlled = created.Controlled };
+    }
 }

@@ -31,6 +31,15 @@ public sealed class ZWaveEndpoint
     /// <summary>The command classes the endpoint controls, with the version the node reported; 0 until queried.</summary>
     public IReadOnlyDictionary<ZWaveCommandClassId, byte> ControlledCommandClasses => _state.Controlled;
 
+    /// <summary>
+    /// The generic device class: the node's protocol info for the root device, the Capability Report for a Multi Channel
+    /// endpoint; 0 while the interview did not read it, and for the endpoints of a node with Multi Channel version 1.
+    /// </summary>
+    public byte GenericDeviceClass => Index == 0 ? Node.ProtocolInfo.GenericDeviceClass : _state.GenericDeviceClass;
+
+    /// <summary>The specific device class, from the same source as <see cref="GenericDeviceClass"/>.</summary>
+    public byte SpecificDeviceClass => Index == 0 ? Node.ProtocolInfo.SpecificDeviceClass : _state.SpecificDeviceClass;
+
     /// <summary>Whether the endpoint supports the command class.</summary>
     public bool Supports(ZWaveCommandClassId commandClass) => _state.Supported.ContainsKey(commandClass);
 
