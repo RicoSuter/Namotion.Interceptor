@@ -33,6 +33,7 @@ public class SensorApiTests
         // Arrange
         var simulator = new SimulatedController(SimulatedNodes.SleepingSensor(21));
         await using var controller = await ConnectAwakeSensorAsync(simulator);
+        await ApiTestState.SetVersionAsync(controller, controller.Nodes[21].Endpoints[0], ZWaveCommandClassId.SensorMultilevel, 5);
 
         // Act
         var report = await controller.Nodes[21].Endpoints[0].SensorMultilevel.GetAsync(SensorMultilevelSensorType.Temperature, 0).WaitAsync(TestTimeouts.Default);
@@ -51,6 +52,26 @@ public class SensorApiTests
 
         // Act & Assert
         await Assert.ThrowsAsync<ArgumentException>(() => controller.Nodes[21].Endpoints[0].SensorMultilevel.GetAsync(scale: 1));
+        Assert.Empty(simulator.Nodes[21].Received);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(4)]
+    public async Task WhenAMultilevelSensorTypeIsGivenBelowVersion5_ThenGetThrowsBeforeSending(byte version)
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.SleepingSensor(21));
+        await using var controller = await ConnectAwakeSensorAsync(simulator);
+        var endpoint = controller.Nodes[21].Endpoints[0];
+        if (version > 0)
+        {
+            await ApiTestState.SetVersionAsync(controller, endpoint, ZWaveCommandClassId.SensorMultilevel, version);
+        }
+
+        // Act & Assert
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => endpoint.SensorMultilevel.GetAsync(SensorMultilevelSensorType.Temperature));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => endpoint.SensorMultilevel.GetAsync(SensorMultilevelSensorType.Temperature, 0));
         Assert.Empty(simulator.Nodes[21].Received);
     }
 

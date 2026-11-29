@@ -134,6 +134,18 @@ public class ActuatorApiTests
     }
 
     [Fact]
+    public async Task WhenALevelChangeStartLevelIsOutOfRange_ThenStartLevelChangeThrowsBeforeSending()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+
+        // Act & Assert
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => controller.Nodes[20].Endpoints[0].SwitchMultilevel.StartLevelChangeAsync(up: true, startLevel: 100));
+        Assert.Empty(simulator.Nodes[20].Received);
+    }
+
+    [Fact]
     public async Task WhenAMultilevelLevelIsSetWithADurationInVersion2_ThenTheSetCarriesTheDuration()
     {
         // Arrange

@@ -1,8 +1,12 @@
+using Namotion.ZWave.Network;
+
 namespace Namotion.ZWave.CommandClasses;
 
 /// <summary>Multilevel Sensor of an endpoint.</summary>
 public sealed class SensorMultilevelApi : ZWaveCommandClassApi
 {
+    private const byte MinimumTypeVersion = 5;
+
     internal SensorMultilevelApi(ZWaveEndpoint endpoint)
         : base(endpoint, ZWaveCommandClassId.SensorMultilevel)
     {
@@ -16,16 +20,23 @@ public sealed class SensorMultilevelApi : ZWaveCommandClassApi
         Endpoint.GetCapabilityReport<SensorMultilevelSupportedScaleReport>(report => report.SensorType == sensorType);
 
     /// <summary>
-    /// Reads a value, of <paramref name="sensorType"/> in <paramref name="scale"/> when given; both are sent from version 5.
-    /// When a type is given, only a report of that type answers.
+    /// Reads a value, of <paramref name="sensorType"/> in <paramref name="scale"/> when given; both need version 5. When a
+    /// type is given, only a report of that type answers.
     /// </summary>
     /// <exception cref="ArgumentException"><paramref name="scale"/> is given without <paramref name="sensorType"/>; thrown before anything is queued.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A type is given and the endpoint's Multilevel Sensor version is below 5 or not known; thrown before anything is queued.</exception>
     /// <inheritdoc cref="ZWaveEndpoint.GetAsync{TReport}" path="/exception"/>
     public Task<SensorMultilevelReport> GetAsync(SensorMultilevelSensorType? sensorType = null, byte? scale = null, CancellationToken cancellationToken = default)
     {
         if (scale is not null && sensorType is null)
         {
             throw new ArgumentException("A scale needs a sensor type.", nameof(scale));
+        }
+
+        // An older version would drop the type silently and answer with its default sensor.
+        if (sensorType is not null && CommandEncoding.GetVersion(Endpoint, CommandClass) < MinimumTypeVersion)
+        {
+            throw new ArgumentOutOfRangeException(nameof(sensorType), sensorType, "Multilevel Sensor Get with a sensor type exists from command class version 5.");
         }
 
         return Endpoint.GetAsync<SensorMultilevelReport>(
