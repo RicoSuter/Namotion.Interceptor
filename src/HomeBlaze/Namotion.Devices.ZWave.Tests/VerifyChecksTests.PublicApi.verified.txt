@@ -77,17 +77,139 @@ namespace Namotion.Devices.ZWave
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class ZWaveDevice : Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    public class ZWaveDevice : HomeBlaze.Abstractions.Common.ILastUpdatedProvider, HomeBlaze.Abstractions.Common.ISoftwareState, HomeBlaze.Abstractions.Devices.IDeviceInfo, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Networking.IConnectionState, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged, System.IDisposable
     {
+        public static readonly System.TimeSpan WakeUpTimeout;
+        public string? AvailableSoftwareUpdate { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=420)]
+        [Namotion.Interceptor.Attributes.Derived]
+        [System.ComponentModel.Category("Device")]
+        public string? BasicDeviceClass { get; }
+        [HomeBlaze.Abstractions.Attributes.State]
+        public Namotion.Devices.ZWave.ZWaveBattery? Battery { get; }
+        [HomeBlaze.Abstractions.Attributes.State]
+        public System.Collections.Generic.Dictionary<int, Namotion.Devices.ZWave.ZWaveButton> Buttons { get; }
+        [HomeBlaze.Abstractions.Attributes.State]
+        public System.Collections.Generic.Dictionary<int, Namotion.Devices.ZWave.ZWaveCarbonDioxideSensor> CarbonDioxideSensors { get; }
+        [HomeBlaze.Abstractions.Attributes.State]
+        public System.Collections.Generic.Dictionary<int, Namotion.Devices.ZWave.ZWaveCarbonMonoxideSensor> CarbonMonoxideSensors { get; }
+        public Namotion.Devices.ZWave.ZWaveDeviceConfiguration? Configuration { get; }
+        public Namotion.ZWave.DeviceDatabase.ZWaveDeviceDescription? DeviceDescription { get; }
+        [HomeBlaze.Abstractions.Attributes.State]
+        public System.Collections.Generic.Dictionary<int, Namotion.Devices.ZWave.ZWaveDimmer> Dimmers { get; }
+        [HomeBlaze.Abstractions.Attributes.State]
+        public System.Collections.Generic.Dictionary<int, Namotion.Devices.ZWave.ZWaveDoorSensor> DoorSensors { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=421)]
+        [Namotion.Interceptor.Attributes.Derived]
+        [System.ComponentModel.Category("Device")]
+        public string? GenericDeviceClass { get; }
+        public string? HardwareRevision { get; }
+        [HomeBlaze.Abstractions.Attributes.State]
+        public System.Collections.Generic.Dictionary<int, Namotion.Devices.ZWave.ZWaveHumiditySensor> HumiditySensors { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public string? IconColor { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public string IconName { get; }
+        [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Position=412)]
+        [System.ComponentModel.Category("Network")]
+        public Namotion.ZWave.ZWaveInterviewOutcome? InterviewOutcome { get; }
+        [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Position=411)]
+        [System.ComponentModel.Category("Network")]
+        public Namotion.ZWave.ZWaveInterviewStage? InterviewStage { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public bool IsConnected { get; }
+        [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Position=413)]
+        [System.ComponentModel.Category("Network")]
+        public bool? IsLifelineMissing { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=423)]
+        [Namotion.Interceptor.Attributes.Derived]
+        [System.ComponentModel.Category("Device")]
+        public bool? IsListening { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=950)]
+        public System.DateTimeOffset? LastUpdated { get; }
+        [HomeBlaze.Abstractions.Attributes.State]
+        public System.Collections.Generic.Dictionary<int, Namotion.Devices.ZWave.ZWaveLightSensor> LightSensors { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public string? Manufacturer { get; }
+        [HomeBlaze.Abstractions.Attributes.State]
+        public System.Collections.Generic.Dictionary<int, Namotion.Devices.ZWave.ZWaveMeter> Meters { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public string? Model { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=1)]
         public int NodeId { get; }
+        [HomeBlaze.Abstractions.Attributes.State]
+        public System.Collections.Generic.Dictionary<string, Namotion.Devices.ZWave.ZWaveNotification> Notifications { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        [Namotion.Interceptor.Registry.Attributes.PropertyAttribute("Ping", "IsEnabled")]
+        public bool Ping_IsEnabled { get; }
+        [HomeBlaze.Abstractions.Attributes.State]
+        public System.Collections.Generic.Dictionary<int, Namotion.Devices.ZWave.ZWavePresenceSensor> PresenceSensors { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public string? ProductCode { get; }
+        [HomeBlaze.Abstractions.Attributes.State]
+        public System.Collections.Generic.Dictionary<int, Namotion.Devices.ZWave.ZWaveRainSensor> RainSensors { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        [Namotion.Interceptor.Registry.Attributes.PropertyAttribute("Refresh", "IsEnabled")]
+        public bool Refresh_IsEnabled { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        [Namotion.Interceptor.Registry.Attributes.PropertyAttribute("Reinterview", "IsEnabled")]
+        public bool Reinterview_IsEnabled { get; }
+        [HomeBlaze.Abstractions.Attributes.State]
+        public System.Collections.Generic.Dictionary<int, Namotion.Devices.ZWave.ZWaveRollerShutter> RollerShutters { get; }
+        [HomeBlaze.Abstractions.Attributes.State]
+        public System.Collections.Generic.Dictionary<string, Namotion.Devices.ZWave.ZWaveSensor> Sensors { get; }
+        public string? SerialNumber { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        [Namotion.Interceptor.Registry.Attributes.PropertyAttribute("SetConfigurationParameter", "IsEnabled")]
+        public bool SetConfigurationParameter_IsEnabled { get; }
+        [HomeBlaze.Abstractions.Attributes.State]
+        public System.Collections.Generic.Dictionary<int, Namotion.Devices.ZWave.ZWaveSmokeSensor> SmokeSensors { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public string? SoftwareVersion { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=422)]
+        [Namotion.Interceptor.Attributes.Derived]
+        [System.ComponentModel.Category("Device")]
+        public string? SpecificDeviceClass { get; }
+        [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Position=410)]
+        [System.ComponentModel.Category("Network")]
+        public Namotion.ZWave.ZWaveNodeStatus? Status { get; }
+        [HomeBlaze.Abstractions.Attributes.State]
+        public System.Collections.Generic.Dictionary<int, Namotion.Devices.ZWave.ZWaveSwitch> Switches { get; }
+        [HomeBlaze.Abstractions.Attributes.State]
+        public Namotion.Devices.ZWave.ZWaveTamperSensor? Tamper { get; }
+        [HomeBlaze.Abstractions.Attributes.State]
+        public System.Collections.Generic.Dictionary<int, Namotion.Devices.ZWave.ZWaveTemperatureSensor> TemperatureSensors { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public string? Title { get; }
+        [HomeBlaze.Abstractions.Attributes.State]
+        public System.Collections.Generic.Dictionary<int, Namotion.Devices.ZWave.ZWaveWaterLeakSensor> WaterLeakSensors { get; }
         public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
         public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+        public void Dispose() { }
+        protected virtual void Dispose(bool disposing) { }
         protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }
         protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }
         protected object? InvokeMethod(string methodName, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod, params object?[] parameters) { }
+        [HomeBlaze.Abstractions.Attributes.Operation(Description="Sends a No Operation frame to the device and returns whether it acknowledged it.", Icon="NetworkPing", Position=1, Title="Ping")]
+        public System.Threading.Tasks.Task<bool> PingAsync(System.Threading.CancellationToken cancellationToken) { }
         protected void RaisePropertyChanged(string propertyName) { }
+        [HomeBlaze.Abstractions.Attributes.Operation(Description="Reads the current values of the device again. A sleeping device answers at its ne" +
+            "xt wake-up.", Icon="Refresh", Position=2, Title="Refresh")]
+        public System.Threading.Tasks.Task RefreshAsync(System.Threading.CancellationToken cancellationToken) { }
+        [HomeBlaze.Abstractions.Attributes.Operation(Description="Interviews the device again, for example after a firmware update, and returns whe" +
+            "ther the interview completed.", Icon="Replay", Position=3, Title="Interview Again")]
+        public System.Threading.Tasks.Task<Namotion.ZWave.ZWaveInterviewOutcome> ReinterviewAsync(System.Threading.CancellationToken cancellationToken) { }
+        [HomeBlaze.Abstractions.Attributes.Operation(Description="Sets a configuration parameter of the device, as its manual describes, to a signe" +
+            "d value of 1, 2 or 4 bytes.", Icon="Tune", Position=4, RequiresConfirmation=true, Title="Set Configuration Parameter")]
+        public System.Threading.Tasks.Task SetConfigurationParameterAsync(int number, int value, int size, System.Threading.CancellationToken cancellationToken) { }
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
+        public System.Threading.Tasks.Task<bool> UpdateConfigurationAsync(string? name, bool isHidden, System.Threading.CancellationToken cancellationToken) { }
+    }
+    public sealed class ZWaveDeviceConfiguration : System.IEquatable<Namotion.Devices.ZWave.ZWaveDeviceConfiguration>
+    {
+        public ZWaveDeviceConfiguration() { }
+        public bool IsHidden { get; init; }
+        public string? Name { get; init; }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
     public class ZWaveDimmer : Namotion.Devices.ZWave.ZWaveComponent, HomeBlaze.Abstractions.Devices.ISwitchController, HomeBlaze.Abstractions.Devices.ISwitchDevice, HomeBlaze.Abstractions.Devices.ISwitchState, HomeBlaze.Abstractions.Devices.Light.IBrightnessController, HomeBlaze.Abstractions.Devices.Light.IBrightnessState, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject
@@ -127,6 +249,16 @@ namespace Namotion.Devices.ZWave
     public class ZWaveHub : Microsoft.Extensions.Hosting.BackgroundService, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
     {
         public ZWaveHub(Microsoft.Extensions.Logging.ILogger<Namotion.Devices.ZWave.ZWaveHub> logger, Microsoft.Extensions.Logging.ILoggerFactory loggerFactory) { }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public System.Collections.Generic.Dictionary<int, Namotion.Devices.ZWave.ZWaveDeviceConfiguration> DeviceConfigurations { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public uint? HomeId { get; set; }
+        [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true)]
+        public bool IsConnected { get; }
+        [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Position=402)]
+        [Namotion.Interceptor.Attributes.Derived]
+        [System.ComponentModel.Category("Network")]
+        public bool IsHomeIdMismatch { get; }
         public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
         public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
         protected override System.Threading.Tasks.Task ExecuteAsync(System.Threading.CancellationToken stoppingToken) { }

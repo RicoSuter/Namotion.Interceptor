@@ -1,27 +1,345 @@
+using System.ComponentModel;
+using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
+using HomeBlaze.Abstractions.Common;
+using HomeBlaze.Abstractions.Devices;
+using HomeBlaze.Abstractions.Networking;
+using Namotion.Devices.ZWave.Mapping;
 using Namotion.Interceptor.Attributes;
+using Namotion.Interceptor.Registry.Attributes;
 using Namotion.ZWave;
+using Namotion.ZWave.CommandClasses;
+using Namotion.ZWave.DeviceDatabase;
 
 namespace Namotion.Devices.ZWave;
 
-/// <summary>A node of a Z-Wave network.</summary>
+/// <summary>
+/// A node of a Z-Wave network, with one child subject per capability. Its readings keep their last value across a
+/// reconnect of the stick and are read again by the refresh of the current values; <see cref="IsConnected"/> is false
+/// while the stick is disconnected and for a dead or unknown node.
+/// </summary>
 [InterceptorSubject]
-public partial class ZWaveDevice
+public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState, ILastUpdatedProvider, ITitleProvider, IIconProvider, IDisposable
 {
+    /// <summary>How long a request to a node that can sleep waits for its wake-up.</summary>
+    public static readonly TimeSpan WakeUpTimeout = TimeSpan.FromMinutes(10);
+
     private readonly ZWaveHub _hub;
+
+    // Written on the dispatch loop, or by the background service while no handler is subscribed. Operations read it from
+    // other threads, so it is a volatile bool that is true only while the lifeline is known to contain the controller.
+    private volatile bool _isControllerInLifeline;
+
+    // Written and read only on the dispatch loop, or by the background service while no handler is subscribed.
+    private ZWaveNodeFacts _facts = ZWaveNodeFacts.Empty;
+    private ZWaveComponentPlan? _plan;
+    private HashSet<byte> _rainRateEndpoints = [];
+    private byte? _lastSceneSequenceNumber;
 
     internal ZWaveDevice(ZWaveHub hub, byte nodeId)
     {
         _hub = hub;
         NodeId = nodeId;
+
+        Status = null;
+        InterviewStage = null;
+        InterviewOutcome = null;
+        IsLifelineMissing = null;
+        ProtocolInfo = null;
+        ManufacturerId = null;
+        ProductType = null;
+        ProductId = null;
+        FirmwareVersion = null;
+        DeviceDescription = null;
+        LastUpdated = null;
+
+        Battery = null;
+        Tamper = null;
+        Switches = [];
+        Dimmers = [];
+        RollerShutters = [];
+        Meters = [];
+        TemperatureSensors = [];
+        HumiditySensors = [];
+        LightSensors = [];
+        RainSensors = [];
+        CarbonDioxideSensors = [];
+        DoorSensors = [];
+        PresenceSensors = [];
+        WaterLeakSensors = [];
+        SmokeSensors = [];
+        CarbonMonoxideSensors = [];
+        Buttons = [];
+        Notifications = [];
+        Sensors = [];
     }
 
     /// <summary>Gets the node ID.</summary>
     [State(Position = 1)]
     public int NodeId { get; }
 
+    /// <summary>Gets the node's status, null before the first connect.</summary>
+    [State(Position = 410, IsDiscrete = true)]
+    [Category("Network")]
+    public partial ZWaveNodeStatus? Status { get; internal set; }
+
+    /// <summary>Gets the last completed interview stage.</summary>
+    [State(Position = 411, IsDiscrete = true)]
+    [Category("Network")]
+    public partial ZWaveInterviewStage? InterviewStage { get; internal set; }
+
+    /// <summary>Gets where the interview stands: not started, in progress, waiting for the node, complete or given up.</summary>
+    [State(Position = 412, IsDiscrete = true)]
+    [Category("Network")]
+    public partial ZWaveInterviewOutcome? InterviewOutcome { get; internal set; }
+
+    /// <summary>
+    /// Gets whether the node's lifeline (association group 1) misses the controller, so that the node sends no
+    /// unsolicited reports; null when it is unknown.
+    /// </summary>
+    [State(Position = 413, IsDiscrete = true)]
+    [Category("Network")]
+    public partial bool? IsLifelineMissing { get; internal set; }
+
+    /// <summary>Gets the device database's description of the product, or null when the database does not know it.</summary>
+    public partial ZWaveDeviceDescription? DeviceDescription { get; internal set; }
+
+    /// <inheritdoc />
+    [State(Position = 950)]
+    public partial DateTimeOffset? LastUpdated { get; internal set; }
+
+    internal partial ZWaveProtocolInfo? ProtocolInfo { get; set; }
+
+    internal partial ushort? ManufacturerId { get; set; }
+
+    internal partial ushort? ProductType { get; set; }
+
+    internal partial ushort? ProductId { get; set; }
+
+    internal partial string? FirmwareVersion { get; set; }
+
+    /// <summary>Gets the basic device class, such as <c>0x04</c>.</summary>
+    [Derived]
+    [State(Position = 420)]
+    [Category("Device")]
+    public string? BasicDeviceClass => FormatDeviceClass(ProtocolInfo?.BasicDeviceClass);
+
+    /// <summary>Gets the generic device class, such as <c>0x10</c> for a binary switch.</summary>
+    [Derived]
+    [State(Position = 421)]
+    [Category("Device")]
+    public string? GenericDeviceClass => FormatDeviceClass(ProtocolInfo?.GenericDeviceClass);
+
+    /// <summary>Gets the specific device class.</summary>
+    [Derived]
+    [State(Position = 422)]
+    [Category("Device")]
+    public string? SpecificDeviceClass => FormatDeviceClass(ProtocolInfo?.SpecificDeviceClass);
+
+    /// <summary>Gets whether the node is always listening, so that it never sleeps.</summary>
+    [Derived]
+    [State(Position = 423)]
+    [Category("Device")]
+    public bool? IsListening => ProtocolInfo?.IsListening;
+
+    /// <inheritdoc />
+    [Derived]
+    public string? Manufacturer => DeviceDescription?.Manufacturer ?? (ManufacturerId is { } manufacturerId ? ZWaveDeviceDatabase.GetManufacturerName(manufacturerId) : null);
+
+    /// <inheritdoc />
+    [Derived]
+    public string? Model => DeviceDescription?.Label;
+
+    /// <inheritdoc />
+    [Derived]
+    public string? ProductCode => ManufacturerId is { } manufacturerId && ProductType is { } productType && ProductId is { } productId
+        ? ZWaveFormatting.FormatProductCode(manufacturerId, productType, productId)
+        : null;
+
+    /// <inheritdoc />
+    public string? SerialNumber => null;
+
+    /// <inheritdoc />
+    public string? HardwareRevision => null;
+
+    /// <inheritdoc />
+    [Derived]
+    public string? SoftwareVersion => FirmwareVersion;
+
+    /// <inheritdoc />
+    public string? AvailableSoftwareUpdate => null;
+
+    /// <inheritdoc />
+    [Derived]
+    public bool IsConnected => _hub.IsConnected && Status is ZWaveNodeStatus.Alive or ZWaveNodeStatus.Awake or ZWaveNodeStatus.Asleep;
+
+    /// <inheritdoc />
+    [Derived]
+    public string? Title => _hub.GetConfiguredName(NodeId) ?? (Model is { } model ? $"{model} ({NodeId})" : $"Node {NodeId}");
+
+    /// <inheritdoc />
+    [Derived]
+    public string IconName => IsConnected ? "Sensors" : "SensorsOff";
+
+    /// <inheritdoc />
+    [Derived]
+    public string? IconColor
+    {
+        get
+        {
+            if (Status == ZWaveNodeStatus.Dead)
+            {
+                return "Error";
+            }
+
+            return IsConnected ? "Success" : null;
+        }
+    }
+
+    /// <summary>Gets the configuration of the device in its hub, or null when it has none.</summary>
+    public ZWaveDeviceConfiguration? Configuration => _hub.GetDeviceConfiguration(NodeId);
+
+    [Derived]
+    [PropertyAttribute("Ping", KnownAttributes.IsEnabled)]
+    public bool Ping_IsEnabled => _hub.IsConnected;
+
+    [Derived]
+    [PropertyAttribute("Refresh", KnownAttributes.IsEnabled)]
+    public bool Refresh_IsEnabled => _hub.IsConnected;
+
+    [Derived]
+    [PropertyAttribute("Reinterview", KnownAttributes.IsEnabled)]
+    public bool Reinterview_IsEnabled => _hub.IsConnected;
+
+    [Derived]
+    [PropertyAttribute("SetConfigurationParameter", KnownAttributes.IsEnabled)]
+    public bool SetConfigurationParameter_IsEnabled => _hub.IsConnected;
+
     internal ZWaveHub Hub => _hub;
 
-    internal Task SendAsync(byte endpointIndex, Func<ZWaveEndpoint, CancellationToken, Task> send, Func<ZWaveEndpoint, CancellationToken, Task>? readBack, CancellationToken cancellationToken) =>
-        throw new InvalidOperationException($"Node {NodeId} is not connected.");
+    /// <summary>Sends No Operation to the node once and returns whether it acknowledged it; also while the node sleeps.</summary>
+    [Operation(Title = "Ping", Description = "Sends a No Operation frame to the device and returns whether it acknowledged it.", Icon = "NetworkPing", Position = 1)]
+    public async Task<bool> PingAsync(CancellationToken cancellationToken) => await GetNode().PingAsync(cancellationToken);
+
+    /// <summary>Reads the current values again; a sleeping node answers at its next wake-up, at most <see cref="WakeUpTimeout"/> later.</summary>
+    [Operation(Title = "Refresh", Description = "Reads the current values of the device again. A sleeping device answers at its next wake-up.", Icon = "Refresh", Position = 2)]
+    public Task RefreshAsync(CancellationToken cancellationToken) =>
+        RunAsync(GetNode(), static (node, token) => node.RefreshValuesAsync(token), cancellationToken);
+
+    /// <summary>Interviews the node again and returns how the interview ended; the components are reconciled once it is complete.</summary>
+    [Operation(Title = "Interview Again", Description = "Interviews the device again, for example after a firmware update, and returns whether the interview completed.", Icon = "Replay", Position = 3)]
+    public async Task<ZWaveInterviewOutcome> ReinterviewAsync(CancellationToken cancellationToken)
+    {
+        var outcome = ZWaveInterviewOutcome.NotStarted;
+        await RunAsync(GetNode(), async (node, token) => outcome = await node.ReinterviewAsync(token), cancellationToken);
+        return outcome;
+    }
+
+    /// <summary>Sets a configuration parameter of the root device to a signed value of 1, 2 or 4 bytes.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The number is outside 0 to 255, the size is not 1, 2 or 4, or the value does not fit the size.</exception>
+    [Operation(Title = "Set Configuration Parameter", Description = "Sets a configuration parameter of the device, as its manual describes, to a signed value of 1, 2 or 4 bytes.", Icon = "Tune", Position = 4, RequiresConfirmation = true)]
+    public Task SetConfigurationParameterAsync(int number, int value, int size, CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(number, 0);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(number, byte.MaxValue);
+        if (size is not (1 or 2 or 4))
+        {
+            throw new ArgumentOutOfRangeException(nameof(size), size, "The size must be 1, 2 or 4 bytes.");
+        }
+
+        return SendAsync(0, (endpoint, token) => endpoint.Configuration.SetAsync((byte)number, value, (byte)size, token), readBack: null, cancellationToken);
+    }
+
+    /// <summary>
+    /// Sets the name and whether the device is hidden, writes the hub's configuration and applies it: a name applies at
+    /// once, hiding or showing the device reconnects the hub.
+    /// </summary>
+    /// <returns>Whether the configuration was written; false when the hub is stored nowhere.</returns>
+    public Task<bool> UpdateConfigurationAsync(string? name, bool isHidden, CancellationToken cancellationToken) =>
+        _hub.UpdateDeviceConfigurationAsync(NodeId, new ZWaveDeviceConfiguration
+        {
+            Name = string.IsNullOrWhiteSpace(name) ? null : name.Trim(),
+            IsHidden = isHidden
+        }, cancellationToken);
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        Dispose(disposing: true);
+        GC.SuppressFinalize(this);
+    }
+
+    /// <summary>Binds the device to the node of a new connection, and reconciles its components when the node is complete.</summary>
+    internal void Bind(ZWaveNode node)
+    {
+        _lastSceneSequenceNumber = null;
+        Update(node);
+        if (node.InterviewOutcome == ZWaveInterviewOutcome.Complete)
+        {
+            ReconcileComponents();
+        }
+    }
+
+    /// <summary>Takes the full state of a node whose interview completed, and reconciles the components.</summary>
+    internal void Complete(ZWaveNode node)
+    {
+        Update(node);
+        ReconcileComponents();
+    }
+
+    /// <summary>Refreshes the status, stage and outcome, on every event of the node.</summary>
+    internal void RefreshState(ZWaveNode node)
+    {
+        Status = node.Status;
+        InterviewStage = node.InterviewStage;
+        InterviewOutcome = node.InterviewOutcome;
+    }
+
+    internal void ApplyFacts(ZWaveNodeFacts facts)
+    {
+        _facts = facts;
+        _rainRateEndpoints = [.. facts.Endpoints.Where(HasRainRate).Select(endpoint => endpoint.Index)];
+    }
+
+    /// <summary>Takes whether the node's lifeline contains the controller, null when it is unknown.</summary>
+    internal void ApplyLifeline(bool? isControllerInLifeline)
+    {
+        _isControllerInLifeline = isControllerInLifeline == true;
+        IsLifelineMissing = isControllerInLifeline is { } isInLifeline ? !isInLifeline : null;
+    }
+
+    // Identity and facts are taken only at bind and at Complete: a re-interview clears the root's state meanwhile, and
+    // routing, read-back and the title keep working on the facts of the last complete interview.
+    private void Update(ZWaveNode node)
+    {
+        RefreshState(node);
+        ProtocolInfo = node.ProtocolInfo;
+        ManufacturerId = node.ManufacturerId;
+        ProductType = node.ProductType;
+        ProductId = node.ProductId;
+        FirmwareVersion = node.FirmwareVersion?.ToString();
+        DeviceDescription = node.DeviceDescription;
+        ApplyFacts(ZWaveNodeFacts.From(node));
+        ApplyLifeline(node.IsControllerInLifeline);
+    }
+
+    /// <summary>Disposes the components, which stops the timers of the button and tamper components.</summary>
+    protected virtual void Dispose(bool disposing)
+    {
+        if (!disposing)
+        {
+            return;
+        }
+
+        foreach (var component in GetComponents())
+        {
+            component.Dispose();
+        }
+    }
+
+    private static bool HasRainRate(ZWaveEndpointFacts endpoint) =>
+        endpoint.GetCapabilityReport<SensorMultilevelSupportedSensorReport>() is { } report &&
+        report.GetSupportedSensorTypes().Contains(SensorMultilevelSensorType.RainRate);
+
+    private static string? FormatDeviceClass(byte? deviceClass) => deviceClass is { } value ? $"0x{value:X2}" : null;
 }
