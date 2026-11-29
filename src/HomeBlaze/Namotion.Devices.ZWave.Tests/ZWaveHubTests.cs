@@ -212,6 +212,47 @@ public class ZWaveHubTests
     }
 
     [Fact]
+    public async Task WhenDeviceConfigurationChangesAreMergedWhileADeviceSavesItsOwn_ThenBothAreKept()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+        var host = ZWaveTestHost.Create(simulator, configure: hub => hub.DeviceConfigurations = new()
+        {
+            [20] = new ZWaveDeviceConfiguration { Name = "Plug" },
+            [21] = new ZWaveDeviceConfiguration { Name = "Lamp" },
+            [22] = new ZWaveDeviceConfiguration { IsHidden = true }
+        });
+        var hub = host.Hub!;
+        var writeGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        host.WriteGate = writeGate;
+        var deviceSave = hub.UpdateDeviceConfigurationAsync(23, new ZWaveDeviceConfiguration { Name = "Sensor" }, CancellationToken.None);
+        await host.WriteStarted.Task.WaitAsync(TestTimeouts.Default);
+
+        // Act
+        var merge = hub.MergeDeviceConfigurationsAsync(new Dictionary<int, ZWaveDeviceConfiguration?>
+        {
+            [20] = new ZWaveDeviceConfiguration { Name = "Kitchen plug" },
+            [21] = null,
+            [22] = new ZWaveDeviceConfiguration()
+        }, CancellationToken.None);
+        var isMergeDoneDuringTheDeviceSave = merge.IsCompleted;
+        writeGate.SetResult();
+        await deviceSave.WaitAsync(TestTimeouts.Default);
+        await merge.WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.False(isMergeDoneDuringTheDeviceSave);
+        Assert.Equal(
+            new Dictionary<int, ZWaveDeviceConfiguration>
+            {
+                [20] = new() { Name = "Kitchen plug" },
+                [23] = new() { Name = "Sensor" }
+            },
+            hub.DeviceConfigurations);
+        Assert.Equal(1, host.WriteCount);
+    }
+
+    [Fact]
     public async Task WhenAConnectionErrorIsFixed_ThenTheHubConnectsAtOnce()
     {
         // Arrange

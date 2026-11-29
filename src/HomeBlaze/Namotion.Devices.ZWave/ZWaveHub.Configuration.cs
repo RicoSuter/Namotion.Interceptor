@@ -115,17 +115,7 @@ public partial class ZWaveHub
                 throw new InvalidOperationException("The stick belongs to another network than the configured one, so the device configuration cannot be changed.");
             }
 
-            var configurations = new Dictionary<int, ZWaveDeviceConfiguration>(DeviceConfigurations);
-            if (configuration is null || configuration.IsEmpty)
-            {
-                configurations.Remove(nodeId);
-            }
-            else
-            {
-                configurations[nodeId] = configuration;
-            }
-
-            DeviceConfigurations = configurations;
+            DeviceConfigurations = Merge(DeviceConfigurations, [KeyValuePair.Create(nodeId, configuration)]);
             isWritten = await TryWriteConfigurationAsync(cancellationToken);
         }
         finally
@@ -135,6 +125,45 @@ public partial class ZWaveHub
 
         await ApplyConfigurationAsync(cancellationToken);
         return isWritten;
+    }
+
+    /// <summary>
+    /// Applies changes onto the current device configurations: each change replaces the configuration of its node ID, and a
+    /// null or empty one removes it; the configurations of the other node IDs stay as they are, also when a device saved
+    /// its own meanwhile. Waits for a device configuration that is being written, and neither writes nor applies the
+    /// configuration, which the caller does, as the hub's edit form does when it is saved.
+    /// </summary>
+    public async Task MergeDeviceConfigurationsAsync(IReadOnlyDictionary<int, ZWaveDeviceConfiguration?> changes, CancellationToken cancellationToken)
+    {
+        await _configurationLock.WaitAsync(cancellationToken);
+        try
+        {
+            DeviceConfigurations = Merge(DeviceConfigurations, changes);
+        }
+        finally
+        {
+            _configurationLock.Release();
+        }
+    }
+
+    private static Dictionary<int, ZWaveDeviceConfiguration> Merge(
+        Dictionary<int, ZWaveDeviceConfiguration> configurations,
+        IEnumerable<KeyValuePair<int, ZWaveDeviceConfiguration?>> changes)
+    {
+        var merged = new Dictionary<int, ZWaveDeviceConfiguration>(configurations);
+        foreach (var (nodeId, configuration) in changes)
+        {
+            if (configuration is null || configuration.IsEmpty)
+            {
+                merged.Remove(nodeId);
+            }
+            else
+            {
+                merged[nodeId] = configuration;
+            }
+        }
+
+        return merged;
     }
 
     // Takes the settings under the lock, so that a configuration applied meanwhile is either read here or cancels the attempt.

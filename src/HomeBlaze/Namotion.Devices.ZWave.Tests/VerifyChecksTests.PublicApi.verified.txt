@@ -352,6 +352,7 @@ namespace Namotion.Devices.ZWave
         protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }
         protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }
         protected object? InvokeMethod(string methodName, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod, params object?[] parameters) { }
+        public System.Threading.Tasks.Task MergeDeviceConfigurationsAsync(System.Collections.Generic.IReadOnlyDictionary<int, Namotion.Devices.ZWave.ZWaveDeviceConfiguration?> changes, System.Threading.CancellationToken cancellationToken) { }
         protected void RaisePropertyChanged(string propertyName) { }
         [HomeBlaze.Abstractions.Attributes.Operation(Description="Closes the connection to the stick and connects again at once, which reads the no" +
             "de list again, for example after including a device with another tool.", Icon="Sync", Position=1, Title="Reconnect")]
