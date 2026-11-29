@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using HomeBlaze.Abstractions.Devices.Light;
 using HomeBlaze.Abstractions.Sensors;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Tracking;
@@ -36,7 +37,7 @@ public class MatterDeviceMappingTests
     {
         // Arrange
         await using var session = await MatterTestSession.StartAsync(CreateLightNode().Build());
-        var light = (MatterLight)session.Controller.Nodes[7].Devices[1];
+        var light = (MatterOnOffLight)session.Controller.Nodes[7].Devices[1];
         var changes = new List<string>();
         using var subscription = ((IInterceptorSubject)session.Controller).Context.GetPropertyChangeObservable()
             .Subscribe(change =>
@@ -54,7 +55,7 @@ public class MatterDeviceMappingTests
         Assert.False(light.IsOn);
         lock (changes)
         {
-            Assert.Contains(nameof(MatterLight.IsOn), changes);
+            Assert.Contains(nameof(MatterOnOffLight.IsOn), changes);
         }
     }
 
@@ -64,7 +65,7 @@ public class MatterDeviceMappingTests
         // Arrange
         var node = CreateLightNode().Build();
         await using var session = await MatterTestSession.StartAsync(node);
-        var light = (MatterLight)session.Controller.Nodes[7].Devices[1];
+        var light = (MatterOnOffLight)session.Controller.Nodes[7].Devices[1];
         var withoutOnOff = new MatterNodeBuilder(7).Endpoint(1, 0, [DeviceTypes.OnOffLight]).Build();
 
         // Act
@@ -85,7 +86,7 @@ public class MatterDeviceMappingTests
         await using var session = await MatterTestSession.StartAsync(CreateColorLight(colorMode: 0).Build());
 
         // Assert
-        var light = (MatterLight)session.Controller.Nodes[3].Devices[1];
+        var light = (MatterExtendedColorLight)session.Controller.Nodes[3].Devices[1];
         Assert.True(light.IsOn);
         Assert.Equal(0.5m, light.Brightness);
         Assert.Equal("#FF0000", light.Color);
@@ -99,7 +100,7 @@ public class MatterDeviceMappingTests
         await using var session = await MatterTestSession.StartAsync(CreateColorLight(colorMode: 1).Build());
 
         // Assert
-        Assert.Equal("#FFFFFF", ((MatterLight)session.Controller.Nodes[3].Devices[1]).Color);
+        Assert.Equal("#FFFFFF", ((MatterExtendedColorLight)session.Controller.Nodes[3].Devices[1]).Color);
     }
 
     [Fact]
@@ -109,7 +110,7 @@ public class MatterDeviceMappingTests
         await using var session = await MatterTestSession.StartAsync(CreateColorLight(colorMode: 2).Build());
 
         // Assert
-        var light = (MatterLight)session.Controller.Nodes[3].Devices[1];
+        var light = (MatterExtendedColorLight)session.Controller.Nodes[3].Devices[1];
         Assert.Null(light.Color);
         Assert.Equal(0m, light.ColorTemperature);
     }
@@ -119,7 +120,7 @@ public class MatterDeviceMappingTests
     {
         // Arrange
         await using var session = await MatterTestSession.StartAsync(CreateColorLight(colorMode: 0).Build());
-        var light = (MatterLight)session.Controller.Nodes[3].Devices[1];
+        var light = (MatterExtendedColorLight)session.Controller.Nodes[3].Devices[1];
 
         // Act
         await light.TurnOnAsync(CancellationToken.None);
@@ -139,7 +140,7 @@ public class MatterDeviceMappingTests
     {
         // Arrange
         await using var session = await MatterTestSession.StartAsync(CreateColorLight(colorMode: 0).Build());
-        var light = (MatterLight)session.Controller.Nodes[3].Devices[1];
+        var light = (MatterExtendedColorLight)session.Controller.Nodes[3].Devices[1];
 
         // Act
         await light.SetBrightnessAsync((decimal)brightness, CancellationToken.None);
@@ -155,7 +156,7 @@ public class MatterDeviceMappingTests
     {
         // Arrange
         await using var session = await MatterTestSession.StartAsync(CreateColorLight(colorMode: 2).Build());
-        var light = (MatterLight)session.Controller.Nodes[3].Devices[1];
+        var light = (MatterExtendedColorLight)session.Controller.Nodes[3].Devices[1];
 
         // Act
         await light.SetColorTemperatureAsync(1m, CancellationToken.None);
@@ -171,7 +172,7 @@ public class MatterDeviceMappingTests
     {
         // Arrange
         await using var session = await MatterTestSession.StartAsync(CreateColorLight(colorMode: 1).Build());
-        var light = (MatterLight)session.Controller.Nodes[3].Devices[1];
+        var light = (MatterExtendedColorLight)session.Controller.Nodes[3].Devices[1];
 
         // Act
         await light.SetColorAsync("#FF0000", CancellationToken.None);
@@ -183,12 +184,12 @@ public class MatterDeviceMappingTests
     }
 
     [Fact]
-    public async Task WhenOnOffLightIsAskedForColor_ThenCapabilitiesAreNullAndSettersAreNotSupported()
+    public async Task WhenLightLacksItsClusters_ThenCapabilitiesAreNullAndSettersAreNotSupported()
     {
         // Arrange
-        var node = new MatterNodeBuilder(3).Endpoint(1, 0, [DeviceTypes.OnOffLight], OnOff.Id).Build();
+        var node = new MatterNodeBuilder(3).Endpoint(1, 0, [DeviceTypes.ExtendedColorLight], OnOff.Id).Build();
         await using var session = await MatterTestSession.StartAsync(node);
-        var light = (MatterLight)session.Controller.Nodes[3].Devices[1];
+        var light = (MatterExtendedColorLight)session.Controller.Nodes[3].Devices[1];
 
         // Act & Assert
         Assert.Null(light.Brightness);
@@ -197,6 +198,36 @@ public class MatterDeviceMappingTests
         await Assert.ThrowsAsync<NotSupportedException>(() => light.SetBrightnessAsync(0.5m, CancellationToken.None));
         await Assert.ThrowsAsync<NotSupportedException>(() => light.SetColorAsync("#FF0000", CancellationToken.None));
         await Assert.ThrowsAsync<NotSupportedException>(() => light.SetColorTemperatureAsync(0.5m, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task WhenLightIsAnOnOffLight_ThenItOffersNoBrightnessOrColor()
+    {
+        // Arrange
+        var node = new MatterNodeBuilder(3).Endpoint(1, 0, [DeviceTypes.OnOffLight], OnOff.Id, LevelControl.Id).Build();
+
+        // Act
+        await using var session = await MatterTestSession.StartAsync(node);
+
+        // Assert
+        var light = session.Controller.Nodes[3].Devices[1];
+        Assert.IsAssignableFrom<ILightbulb>(light);
+        Assert.False(light is IBrightnessState or IColorTemperatureState or IColorState);
+    }
+
+    [Fact]
+    public async Task WhenColorLightLacksTheColorTemperatureFeature_ThenColorTemperatureIsNull()
+    {
+        // Arrange
+        var node = CreateColorLight(colorMode: 2)
+            .Attribute(1, ColorControl.Id, Globals.Attributes.FeatureMap, (uint)(ColorControl.Feature.HueSaturation | ColorControl.Feature.Xy))
+            .Build();
+
+        // Act
+        await using var session = await MatterTestSession.StartAsync(node);
+
+        // Assert
+        Assert.Null(((MatterExtendedColorLight)session.Controller.Nodes[3].Devices[1]).ColorTemperature);
     }
 
     [Fact]

@@ -12,8 +12,8 @@ public class MatterDeviceClassTests
 
         // Assert
         var node = session.Controller.Nodes[1];
-        Assert.IsType<MatterLight>(node.Devices[1]);
-        Assert.IsType<MatterLight>(node.Devices[3]);
+        Assert.IsType<MatterOnOffLight>(node.Devices[1]);
+        Assert.IsType<MatterOnOffLight>(node.Devices[3]);
         Assert.IsType<MatterDevice>(node.Devices[4]);
         Assert.IsType<MatterTemperatureSensor>(node.Devices[4].Parts[5]);
         Assert.IsType<MatterHumiditySensor>(node.Devices[4].Parts[6]);
@@ -22,7 +22,10 @@ public class MatterDeviceClassTests
 
     [Theory]
     [InlineData(new uint[] { DeviceTypes.TemperatureSensor, DeviceTypes.HumiditySensor }, typeof(MatterTemperatureSensor))]
-    [InlineData(new uint[] { DeviceTypes.OnOffPlugInUnit, DeviceTypes.OnOffLight }, typeof(MatterLight))]
+    [InlineData(new uint[] { DeviceTypes.OnOffPlugInUnit, DeviceTypes.OnOffLight }, typeof(MatterOnOffLight))]
+    [InlineData(new uint[] { DeviceTypes.OnOffLight, DeviceTypes.DimmableLight }, typeof(MatterDimmableLight))]
+    [InlineData(new uint[] { DeviceTypes.DimmableLight, DeviceTypes.ColorTemperatureLight }, typeof(MatterColorTemperatureLight))]
+    [InlineData(new uint[] { DeviceTypes.ColorTemperatureLight, DeviceTypes.ExtendedColorLight }, typeof(MatterExtendedColorLight))]
     [InlineData(new uint[] { DeviceTypes.ContactSensor }, typeof(MatterContactSensor))]
     [InlineData(new uint[] { DeviceTypes.OccupancySensor }, typeof(MatterOccupancySensor))]
     [InlineData(new uint[] { DeviceTypes.LightSensor }, typeof(MatterLightSensor))]

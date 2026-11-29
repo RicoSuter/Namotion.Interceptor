@@ -58,7 +58,7 @@ The operation reports a failure in plain words, such as "The pairing code is not
 
 1. In the Hue app, open Settings, then Matter (the bridge must have firmware with Matter support), and add a smart home controller. The app shows a setup code.
 2. Run **Commission device** with that code.
-3. The bridge appears as a node; each Hue light becomes a `MatterLight` with on/off, brightness, color temperature and color, and Hue sensors become sensor devices. Names come from the Hue app.
+3. The bridge appears as a node; each Hue light becomes the light class of its Matter device type, such as a `MatterExtendedColorLight` with on/off, brightness, color temperature and color for a color bulb, and Hue sensors become sensor devices. Names come from the Hue app.
 
 ### Removing a device
 
@@ -79,7 +79,10 @@ A node shows the manufacturer, model, serial number and hardware version of the 
 
 | Class | Matter device types | Interfaces |
 |---|---|---|
-| `MatterLight` | On/Off, Dimmable, Color Temperature and Extended Color Light | `ILightbulb`, `IBrightnessState`/`Controller`, `IColorState`/`Controller`, `IColorTemperatureState`/`Controller` |
+| `MatterOnOffLight` | On/Off Light | `ILightbulb` |
+| `MatterDimmableLight` | Dimmable Light | as `MatterOnOffLight`, and `IBrightnessState`/`Controller` |
+| `MatterColorTemperatureLight` | Color Temperature Light | as `MatterDimmableLight`, and `IColorTemperatureState`/`Controller` |
+| `MatterExtendedColorLight` | Extended Color Light | as `MatterColorTemperatureLight`, and `IColorState`/`Controller` |
 | `MatterPlug` | On/Off Plug-in Unit | `ISwitchDevice` |
 | `MatterTemperatureSensor` | Temperature Sensor | `ITemperatureSensor` |
 | `MatterHumiditySensor` | Humidity Sensor | `IHumiditySensor` |
@@ -89,7 +92,7 @@ A node shows the manufacturer, model, serial number and hardware version of the 
 | `MatterButton` | Generic Switch with momentary buttons | `IButtonDevice`, events of type `ButtonEvent` |
 | `MatterDevice` | every other device type | `IDeviceInfo`, `IConnectionState` and the raw clusters |
 
-Every device also shows its identity (`IDeviceInfo`): a bridged device, and each part of one, the identity the bridge reports for that device, every other device the node's and has an **Identify** operation when the device can identify itself, for example by blinking. A light that lacks a capability, such as color, shows no value for it, and the matching operation reports that it is not supported. Brightness, color temperature and humidity are fractions from 0 to 1 (shown as percent), temperatures are in °C and illuminance in lux. A device title is the name the bridge reports for the device. Without one, a bridged device takes the product name the bridge reports for it, a part of a bridged device the name of that bridged device, and every other device the name set on the node, else the node's product name; a bridged device never takes the bridge's own name. When devices of one node, or parts of one device, would get the same title from such a fallback, each gets its endpoint number, such as the outlets of a power strip ("Power Strip 1", "Power Strip 2").
+Every device also shows its identity (`IDeviceInfo`): a bridged device, and each part of one, the identity the bridge reports for that device, every other device the node's and has an **Identify** operation when the device can identify itself, for example by blinking. A light offers what its device type can do; when it lacks a cluster or feature its type allows, such as color temperature on an extended color light, it shows no value for it, and the matching operation reports that it is not supported. Brightness, color temperature and humidity are fractions from 0 to 1 (shown as percent), temperatures are in °C and illuminance in lux. A device title is the name the bridge reports for the device. Without one, a bridged device takes the product name the bridge reports for it, a part of a bridged device the name of that bridged device, and every other device the name set on the node, else the node's product name; a bridged device never takes the bridge's own name. When devices of one node, or parts of one device, would get the same title from such a fallback, each gets its endpoint number, such as the outlets of a power strip ("Power Strip 1", "Power Strip 2").
 
 ### Availability
 
@@ -125,6 +128,10 @@ The device classes expose the HomeBlaze interfaces as `[Derived]` `[State]` prop
 - Alternatives: (A) raw properties with `[State]` as well, which records every value twice, under the raw path and the device path, and offers both to agents; (B) only raw cluster subjects, with the HomeBlaze interfaces on the cluster subjects, which spreads one device over several subjects and leaves values in specification units; (C) the chosen design.
 - A `[State]` option that shows raw values in a collapsed Diagnostics group of the property panel without recording them was planned and is deferred to issue #1060. Until then raw values are read by path and listed on the Matter page.
 - Derived rather than set: the interceptor recalculates a derived property when any property its getter read changes, also on another subject and also when the `Clusters` dictionary is replaced. Applying a raw value is therefore the only write, and clearing raw values while a device is unavailable empties the device values without further code. A device that set its own properties from each cluster update would need a second write path that must be kept in step.
+
+### One light class per Matter light device type
+
+Each Matter light device type has its own class, and each class adds to the one before it (on/off, dimmable, color temperature, extended color), so a light offers only the values and operations its type can have: an on/off light shows no brightness and no brightness operation. One class with every light interface would show empty brightness and color values and operations that always fail for most lights.
 
 ### Endpoint tree
 

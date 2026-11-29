@@ -28,8 +28,8 @@ public class MatterControllerIntegrationTests(MatterServerFixture fixture)
             await controller.CommissionAsync(fixture.LightQrCode, networkOnly: true, commissioningTimeout.Token);
             await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes.Keys.Any(nodeId => !knownNodes.Contains(nodeId)));
             var node = controller.Nodes.Values.Single(candidate => !knownNodes.Contains(candidate.NodeId));
-            await AsyncTestHelpers.WaitUntilAsync(() => node.Devices.Values.OfType<MatterLight>().Any(light => light.IsOn is not null));
-            var light = node.Devices.Values.OfType<MatterLight>().Single();
+            await AsyncTestHelpers.WaitUntilAsync(() => node.Devices.Values.OfType<MatterOnOffLight>().Any(light => light.IsOn is not null));
+            var light = node.Devices.Values.OfType<MatterOnOffLight>().Single();
             var wasOn = light.IsOn!.Value;
 
             // Act: switch through the HomeBlaze interface, which the light confirms with an attribute report

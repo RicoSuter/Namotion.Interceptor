@@ -9,8 +9,10 @@ internal static class MatterDeviceFactory
     // The priority order for an endpoint that declares several device types: the first rule with a matching type wins.
     private static readonly (uint[] DeviceTypes, Func<MatterNode, MatterDevice?, ushort, IReadOnlyList<uint>, MatterDevice> Create)[] Rules =
     [
-        ([DeviceTypes.ExtendedColorLight, DeviceTypes.ColorTemperatureLight, DeviceTypes.DimmableLight, DeviceTypes.OnOffLight],
-            static (node, parent, endpoint, types) => new MatterLight(node, parent, endpoint, types)),
+        ([DeviceTypes.ExtendedColorLight], static (node, parent, endpoint, types) => new MatterExtendedColorLight(node, parent, endpoint, types)),
+        ([DeviceTypes.ColorTemperatureLight], static (node, parent, endpoint, types) => new MatterColorTemperatureLight(node, parent, endpoint, types)),
+        ([DeviceTypes.DimmableLight], static (node, parent, endpoint, types) => new MatterDimmableLight(node, parent, endpoint, types)),
+        ([DeviceTypes.OnOffLight], static (node, parent, endpoint, types) => new MatterOnOffLight(node, parent, endpoint, types)),
         ([DeviceTypes.OnOffPlugInUnit], static (node, parent, endpoint, types) => new MatterPlug(node, parent, endpoint, types)),
         ([DeviceTypes.ContactSensor], static (node, parent, endpoint, types) => new MatterContactSensor(node, parent, endpoint, types)),
         ([DeviceTypes.OccupancySensor], static (node, parent, endpoint, types) => new MatterOccupancySensor(node, parent, endpoint, types)),
