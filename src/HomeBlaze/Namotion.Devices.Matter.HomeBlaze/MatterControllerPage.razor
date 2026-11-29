@@ -30,7 +30,7 @@
 
         <MudPaper Class="pa-4" data-testid="matter-nodes">
             <MudText Typo="Typo.h6" Class="mb-2">Nodes</MudText>
-            <MatterNodeTable Controller="controller" @bind-SelectedNodeId="_selectedNodeId" />
+            <MatterNodeTable Controller="controller" @bind-SelectedNodeId="_selectedNodeId" NewNodeId="_newNodeId" />
             @if (_selectedNodeId is { } selectedNodeId && controller.Nodes.GetValueOrDefault(selectedNodeId) is { } selectedNode)
             {
                 <MatterNodeDetail Node="selectedNode" />
@@ -39,15 +39,35 @@
 
         <MudGrid Spacing="4">
             <MudItem xs="12" md="6">
-                <MatterCredentialsSection Controller="controller" />
+                <MatterAddDevicePanel Controller="controller" NodeAdded="OnNodeAdded" CredentialsRequested="OnCredentialsRequestedAsync" />
+            </MudItem>
+            <MudItem xs="12" md="6">
+                <MatterCredentialsSection @ref="_credentials" Controller="controller" />
             </MudItem>
         </MudGrid>
     </div>
 }
 
 @code {
+    private MatterCredentialsSection? _credentials;
     private ulong? _selectedNodeId;
+    private ulong? _newNodeId;
 
     [Parameter]
     public IInterceptorSubject? Subject { get; set; }
+
+    // A commissioned node is selected and marked as new; it opens as soon as its node_added event arrives.
+    private void OnNodeAdded(ulong nodeId)
+    {
+        _newNodeId = nodeId;
+        _selectedNodeId = nodeId;
+    }
+
+    private async Task OnCredentialsRequestedAsync()
+    {
+        if (_credentials is not null)
+        {
+            await _credentials.FocusAsync();
+        }
+    }
 }
