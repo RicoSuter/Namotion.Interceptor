@@ -4,7 +4,8 @@
 // and publishes it in Wh as the virtual number components TotalImportedEnergy and
 // TotalExportedEnergy (found by name, created when missing).
 //
-// Install: in the device web UI, create a script under Scripts, paste, save, enable "Run on startup", start.
+// Install: turn on IsPhaseNettedEnergyScriptEnabled on the Shelly device in HomeBlaze, which installs and updates
+// this script, or by hand in the device web UI: create a script under Scripts, paste, save, enable "Run on startup", start.
 // Behavior and limitations: see the Shelly device docs in the Namotion.Interceptor repository
 // (HomeBlaze docs, devices/Shelly.md).
 
