@@ -140,6 +140,7 @@ public class ReinterviewTests
         await InterviewUntilAsleepAsync(simulator, controller, 21);
         using var cancellation = new CancellationTokenSource();
         var reinterview = controller.Nodes[21].ReinterviewAsync(cancellation.Token);
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[21].InterviewOutcome == ZWaveInterviewOutcome.WaitingForNode);
 
         // Act
         await cancellation.CancelAsync();
