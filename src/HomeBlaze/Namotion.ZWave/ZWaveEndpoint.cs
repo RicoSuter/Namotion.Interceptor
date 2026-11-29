@@ -158,6 +158,20 @@ public sealed class ZWaveEndpoint
         return GetCoreAsync<TReport>(Node.SendQueue.GetAsync(this, request, predicate, returnsNullOnTimeout: false, cancellationToken));
     }
 
+    /// <summary>
+    /// Sends a Get like <see cref="GetAsync{TReport}"/> and returns its report, or null when no report that
+    /// <paramref name="predicate"/> accepts arrived within <see cref="ZWaveControllerOptions.ReportTimeout"/>.
+    /// </summary>
+    /// <exception cref="ZWaveTimeoutException">The controller did not answer in time.</exception>
+    /// <exception cref="ZWaveTransmitException">The node did not acknowledge the Get.</exception>
+    /// <exception cref="ZWaveControllerException">The controller rejected the request.</exception>
+    /// <exception cref="ZWaveConnectionException">The connection failed.</exception>
+    /// <exception cref="ObjectDisposedException">The network was disposed.</exception>
+    /// <exception cref="OperationCanceledException">The <paramref name="cancellationToken"/> was canceled.</exception>
+    internal async Task<TReport?> GetOrNullAsync<TReport>(IZWaveCommand request, Func<TReport, bool>? predicate, CancellationToken cancellationToken)
+        where TReport : class, IZWaveCommand<TReport> =>
+        (TReport?)await Node.SendQueue.GetAsync(this, request, predicate, returnsNullOnTimeout: true, cancellationToken).ConfigureAwait(false);
+
     // Without returnsNullOnTimeout the queue completes a Get with its report or fails it.
     private static async Task<TReport> GetCoreAsync<TReport>(Task<IZWaveCommand?> get)
         where TReport : class, IZWaveCommand<TReport> =>

@@ -31,11 +31,7 @@ internal sealed class CapabilityInterview(ZWaveNetwork network, ZWaveNode node)
             foreach (var commandClass in pending)
             {
                 var reports = await InterviewAsync(endpoint, commandClass, cancellationToken).ConfigureAwait(false);
-                await network.InvokeAsync(() =>
-                {
-                    endpoint.State = endpoint.State.WithCapabilityReports(commandClass, reports);
-                    network.RequestNodeCacheSave();
-                }).ConfigureAwait(false);
+                await network.UpdateEndpointAsync(endpoint, state => state.WithCapabilityReports(commandClass, reports)).ConfigureAwait(false);
             }
         }
     }
@@ -57,48 +53,49 @@ internal sealed class CapabilityInterview(ZWaveNetwork network, ZWaveNode node)
     private static async Task<ImmutableArray<IZWaveCommand>> InterviewSensorMultilevelAsync(ZWaveEndpoint endpoint, CancellationToken cancellationToken)
     {
         var reports = await GetSupportedAsync<SensorMultilevelSupportedSensorReport>(endpoint, new SensorMultilevelSupportedGetSensor(), cancellationToken).ConfigureAwait(false);
-        if (reports.IsEmpty)
-        {
-            return reports;
-        }
-
-        var builder = reports.ToBuilder();
-        foreach (var sensorType in ((SensorMultilevelSupportedSensorReport)reports[0]).GetSupportedSensorTypes())
-        {
-            var scales = await InterviewRequests.GetOrNullAsync<SensorMultilevelSupportedScaleReport>(
+        return reports.IsEmpty
+            ? reports
+            : await AddPerTypeReportsAsync(
                 endpoint,
-                new SensorMultilevelSupportedGetScale { SensorType = sensorType },
-                report => report.SensorType == sensorType,
+                reports,
+                ((SensorMultilevelSupportedSensorReport)reports[0]).GetSupportedSensorTypes(),
+                static sensorType => new SensorMultilevelSupportedGetScale { SensorType = sensorType },
+                static (SensorMultilevelSupportedScaleReport report, SensorMultilevelSensorType sensorType) => report.SensorType == sensorType,
                 cancellationToken).ConfigureAwait(false);
-            if (scales is not null)
-            {
-                builder.Add(scales);
-            }
-        }
-
-        return builder.ToImmutable();
     }
 
     // Then, from version 3, the supported events of each supported notification type.
     private static async Task<ImmutableArray<IZWaveCommand>> InterviewNotificationAsync(ZWaveEndpoint endpoint, CancellationToken cancellationToken)
     {
         var reports = await GetSupportedAsync<NotificationSupportedReport>(endpoint, new NotificationSupportedGet(), cancellationToken).ConfigureAwait(false);
-        if (reports.IsEmpty || CommandEncoding.GetVersion(endpoint, ZWaveCommandClassId.Notification) < NotificationEventSupportedGet.MinimumVersion)
-        {
-            return reports;
-        }
-
-        var builder = reports.ToBuilder();
-        foreach (var notificationType in ((NotificationSupportedReport)reports[0]).GetSupportedNotificationTypes())
-        {
-            var events = await InterviewRequests.GetOrNullAsync<NotificationEventSupportedReport>(
+        return reports.IsEmpty || CommandEncoding.GetVersion(endpoint, ZWaveCommandClassId.Notification) < NotificationEventSupportedGet.MinimumVersion
+            ? reports
+            : await AddPerTypeReportsAsync(
                 endpoint,
-                new NotificationEventSupportedGet { NotificationType = notificationType },
-                report => report.NotificationType == notificationType,
+                reports,
+                ((NotificationSupportedReport)reports[0]).GetSupportedNotificationTypes(),
+                static notificationType => new NotificationEventSupportedGet { NotificationType = notificationType },
+                static (NotificationEventSupportedReport report, NotificationType notificationType) => report.NotificationType == notificationType,
                 cancellationToken).ConfigureAwait(false);
-            if (events is not null)
+    }
+
+    // Appends the report of each type to the supported reports; a missing one is left out.
+    private static async Task<ImmutableArray<IZWaveCommand>> AddPerTypeReportsAsync<TType, TReport>(
+        ZWaveEndpoint endpoint,
+        ImmutableArray<IZWaveCommand> reports,
+        ImmutableArray<TType> types,
+        Func<TType, IZWaveCommand> createGet,
+        Func<TReport, TType, bool> isOfType,
+        CancellationToken cancellationToken)
+        where TReport : class, IZWaveCommand<TReport>
+    {
+        var builder = reports.ToBuilder();
+        foreach (var type in types)
+        {
+            var report = await endpoint.GetOrNullAsync<TReport>(createGet(type), candidate => isOfType(candidate, type), cancellationToken).ConfigureAwait(false);
+            if (report is not null)
             {
-                builder.Add(events);
+                builder.Add(report);
             }
         }
 
@@ -114,7 +111,7 @@ internal sealed class CapabilityInterview(ZWaveNetwork network, ZWaveNode node)
             return [];
         }
 
-        var report = await InterviewRequests.GetOrNullAsync<TReport>(endpoint, request, null, cancellationToken).ConfigureAwait(false);
+        var report = await endpoint.GetOrNullAsync<TReport>(request, null, cancellationToken).ConfigureAwait(false);
         return report is null ? [] : [report];
     }
 }

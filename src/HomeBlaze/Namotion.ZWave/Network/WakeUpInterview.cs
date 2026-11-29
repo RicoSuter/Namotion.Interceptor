@@ -31,9 +31,9 @@ internal static class WakeUpInterview
         }
 
         var capabilities = CommandEncoding.GetVersion(root, ZWaveCommandClassId.WakeUp) >= WakeUpIntervalCapabilitiesGet.MinimumVersion
-            ? await InterviewRequests.GetOrNullAsync<WakeUpIntervalCapabilitiesReport>(root, new WakeUpIntervalCapabilitiesGet(), null, cancellationToken).ConfigureAwait(false)
+            ? await root.GetOrNullAsync<WakeUpIntervalCapabilitiesReport>(new WakeUpIntervalCapabilitiesGet(), null, cancellationToken).ConfigureAwait(false)
             : null;
-        var interval = await InterviewRequests.GetOrNullAsync<WakeUpIntervalReport>(root, new WakeUpIntervalGet(), null, cancellationToken).ConfigureAwait(false);
+        var interval = await root.GetOrNullAsync<WakeUpIntervalReport>(new WakeUpIntervalGet(), null, cancellationToken).ConfigureAwait(false);
         if (interval is not null && interval.NodeId != network.OwnNodeId && network.Options.SetWakeUpDestination && network.IsActive(node))
         {
             var seconds = Clamp(interval.Seconds, capabilities);
@@ -45,7 +45,7 @@ internal static class WakeUpInterview
             await root.SendAsync(new WakeUpIntervalSet { Seconds = seconds, NodeId = network.OwnNodeId }, cancellationToken).ConfigureAwait(false);
 
             // The node acknowledged the Set, so without a new report its values are taken as set, as zwave-js does.
-            interval = await InterviewRequests.GetOrNullAsync<WakeUpIntervalReport>(root, new WakeUpIntervalGet(), null, cancellationToken).ConfigureAwait(false)
+            interval = await root.GetOrNullAsync<WakeUpIntervalReport>(new WakeUpIntervalGet(), null, cancellationToken).ConfigureAwait(false)
                 ?? interval with { Seconds = seconds, NodeId = network.OwnNodeId };
         }
 

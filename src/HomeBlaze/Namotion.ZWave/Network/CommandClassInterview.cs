@@ -13,6 +13,9 @@ internal sealed class CommandClassInterview(ZWaveNetwork network, ZWaveNode node
 {
     private readonly ILogger _logger = network.Logger;
 
+    // Kept when the Multi Channel endpoints are set.
+    private readonly ZWaveEndpoint _root = node.Endpoints[0];
+
     /// <summary>
     /// Runs the steps that are not complete. A transmission failure and a missing report the interview cannot continue
     /// without (Manufacturer Specific, Multi Channel End Point and Capability Reports) throw; any other missing report has
@@ -26,51 +29,50 @@ internal sealed class CommandClassInterview(ZWaveNetwork network, ZWaveNode node
     /// <exception cref="OperationCanceledException">The <paramref name="cancellationToken"/> was canceled.</exception>
     public async Task RunAsync(CancellationToken cancellationToken)
     {
-        var root = node.Endpoints[0];
-        await InterviewManufacturerSpecificAsync(root, cancellationToken).ConfigureAwait(false);
-        await InterviewVersionsAsync(root, cancellationToken).ConfigureAwait(false);
-        await InterviewMultiChannelAsync(root, cancellationToken).ConfigureAwait(false);
+        await InterviewManufacturerSpecificAsync(cancellationToken).ConfigureAwait(false);
+        await InterviewVersionsAsync(cancellationToken).ConfigureAwait(false);
+        await InterviewMultiChannelAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task InterviewManufacturerSpecificAsync(ZWaveEndpoint root, CancellationToken cancellationToken)
+    private async Task InterviewManufacturerSpecificAsync(CancellationToken cancellationToken)
     {
-        if (!NeedsInterview(root, ZWaveCommandClassId.ManufacturerSpecific))
+        if (!NeedsInterview(_root, ZWaveCommandClassId.ManufacturerSpecific))
         {
             return;
         }
 
-        var report = await root.GetAsync<ManufacturerSpecificReport>(new ManufacturerSpecificGet(), cancellationToken: cancellationToken).ConfigureAwait(false);
-        await ApplyAsync(root, state => state.WithCapabilityReports(ZWaveCommandClassId.ManufacturerSpecific, [report])).ConfigureAwait(false);
+        var report = await _root.GetAsync<ManufacturerSpecificReport>(new ManufacturerSpecificGet(), cancellationToken: cancellationToken).ConfigureAwait(false);
+        await network.UpdateEndpointAsync(_root, state => state.WithCapabilityReports(ZWaveCommandClassId.ManufacturerSpecific, [report])).ConfigureAwait(false);
     }
 
     // As zwave-js: the version of Version first, then Version Get, then Basic, which no node information lists, and the
     // other command classes this library has a definition for, in ascending order.
-    private async Task InterviewVersionsAsync(ZWaveEndpoint root, CancellationToken cancellationToken)
+    private async Task InterviewVersionsAsync(CancellationToken cancellationToken)
     {
-        var state = root.State;
+        var state = _root.State;
         if (!state.Supported.ContainsKey(ZWaveCommandClassId.Version))
         {
             if (state.CommandClasses.Values.Any(commandClass => commandClass.Version == 0))
             {
-                await ApplyAsync(root, current => current.WithUnknownVersionsAsOne()).ConfigureAwait(false);
+                await network.UpdateEndpointAsync(_root, current => current.WithUnknownVersionsAsOne()).ConfigureAwait(false);
             }
 
             return;
         }
 
-        if (!NeedsInterview(root, ZWaveCommandClassId.Version))
+        if (!NeedsInterview(_root, ZWaveCommandClassId.Version))
         {
             return;
         }
 
-        await QueryVersionAsync(root, root, ZWaveCommandClassId.Version, cancellationToken).ConfigureAwait(false);
-        var versionReport = await InterviewRequests.GetOrNullAsync<VersionReport>(root, new VersionGet(), null, cancellationToken).ConfigureAwait(false);
+        await QueryVersionAsync(_root, ZWaveCommandClassId.Version, cancellationToken).ConfigureAwait(false);
+        var versionReport = await _root.GetOrNullAsync<VersionReport>(new VersionGet(), null, cancellationToken).ConfigureAwait(false);
         if (versionReport is null)
         {
             _logger.TryLog(node.Warnings.TakeLevel(), null, "Node {NodeId} did not answer Version Get; its firmware version is unknown.", node.Id);
         }
 
-        var commandClasses = root.State.CommandClasses.Keys
+        var commandClasses = _root.State.CommandClasses.Keys
             .Where(id => id is not ZWaveCommandClassId.Version and not ZWaveCommandClassId.Basic)
             .Order()
             .Prepend(ZWaveCommandClassId.Basic)
@@ -78,19 +80,18 @@ internal sealed class CommandClassInterview(ZWaveNetwork network, ZWaveNode node
             .ToArray();
         foreach (var commandClass in commandClasses)
         {
-            await QueryVersionAsync(root, root, commandClass, cancellationToken).ConfigureAwait(false);
+            await QueryVersionAsync(_root, commandClass, cancellationToken).ConfigureAwait(false);
         }
 
         ImmutableArray<IZWaveCommand> reports = versionReport is null ? [] : [versionReport];
-        await ApplyAsync(root, current => current.WithCapabilityReports(ZWaveCommandClassId.Version, reports)).ConfigureAwait(false);
+        await network.UpdateEndpointAsync(_root, current => current.WithCapabilityReports(ZWaveCommandClassId.Version, reports)).ConfigureAwait(false);
     }
 
     // The root answers for every endpoint (SDS13782), so the Get always goes to the root. A missing report means version 1
     // for a listed command class and adds none.
-    private async Task QueryVersionAsync(ZWaveEndpoint root, ZWaveEndpoint endpoint, ZWaveCommandClassId commandClass, CancellationToken cancellationToken)
+    private async Task QueryVersionAsync(ZWaveEndpoint endpoint, ZWaveCommandClassId commandClass, CancellationToken cancellationToken)
     {
-        var report = await InterviewRequests.GetOrNullAsync<VersionCommandClassReport>(
-            root,
+        var report = await _root.GetOrNullAsync<VersionCommandClassReport>(
             new VersionCommandClassGet { RequestedCommandClass = commandClass },
             candidate => candidate.RequestedCommandClass == commandClass,
             cancellationToken).ConfigureAwait(false);
@@ -105,20 +106,20 @@ internal sealed class CommandClassInterview(ZWaveNetwork network, ZWaveNode node
         }
 
         var version = report?.CommandClassVersion ?? 1;
-        await ApplyAsync(endpoint, state => state.WithCommandClassVersion(commandClass, version)).ConfigureAwait(false);
+        await network.UpdateEndpointAsync(endpoint, state => state.WithCommandClassVersion(commandClass, version)).ConfigureAwait(false);
     }
 
-    private async Task InterviewMultiChannelAsync(ZWaveEndpoint root, CancellationToken cancellationToken)
+    private async Task InterviewMultiChannelAsync(CancellationToken cancellationToken)
     {
-        if (!NeedsInterview(root, ZWaveCommandClassId.MultiChannel))
+        if (!NeedsInterview(_root, ZWaveCommandClassId.MultiChannel))
         {
             return;
         }
 
-        var discovered = await MultiChannelDiscovery.DiscoverAsync(root, cancellationToken).ConfigureAwait(false);
+        var discovered = await MultiChannelDiscovery.DiscoverAsync(_root, cancellationToken).ConfigureAwait(false);
         await network.InvokeAsync(() => SetEndpoints(discovered)).ConfigureAwait(false);
-        await InterviewEndpointVersionsAsync(root, cancellationToken).ConfigureAwait(false);
-        await ApplyAsync(root, state => state.WithInterviewed(ZWaveCommandClassId.MultiChannel)).ConfigureAwait(false);
+        await InterviewEndpointVersionsAsync(cancellationToken).ConfigureAwait(false);
+        await network.UpdateEndpointAsync(_root, state => state.WithInterviewed(ZWaveCommandClassId.MultiChannel)).ConfigureAwait(false);
     }
 
     // On the dispatch loop. The endpoint objects of known indexes are kept, so subscriptions on them stay valid.
@@ -144,18 +145,18 @@ internal sealed class CommandClassInterview(ZWaveNetwork network, ZWaveNode node
 
     // A command class the root has a version for takes the root's version; the others are asked from the root, or are
     // version 1 when the root has no Version.
-    private async Task InterviewEndpointVersionsAsync(ZWaveEndpoint root, CancellationToken cancellationToken)
+    private async Task InterviewEndpointVersionsAsync(CancellationToken cancellationToken)
     {
-        var rootState = root.State;
+        var rootState = _root.State;
         var hasVersion = rootState.Supported.ContainsKey(ZWaveCommandClassId.Version);
         foreach (var endpoint in node.Endpoints.Skip(1))
         {
             var queried = new List<ZWaveCommandClassId>();
-            await ApplyAsync(endpoint, state => TakeRootVersions(state, rootState, hasVersion, queried)).ConfigureAwait(false);
+            await network.UpdateEndpointAsync(endpoint, state => TakeRootVersions(state, rootState, hasVersion, queried)).ConfigureAwait(false);
             queried.Sort();
             foreach (var commandClass in queried)
             {
-                await QueryVersionAsync(root, endpoint, commandClass, cancellationToken).ConfigureAwait(false);
+                await QueryVersionAsync(endpoint, commandClass, cancellationToken).ConfigureAwait(false);
             }
         }
     }
@@ -178,13 +179,6 @@ internal sealed class CommandClassInterview(ZWaveNetwork network, ZWaveNode node
 
         return hasVersion ? updated : updated.WithUnknownVersionsAsOne();
     }
-
-    private Task ApplyAsync(ZWaveEndpoint endpoint, Func<EndpointState, EndpointState> update) =>
-        network.InvokeAsync(() =>
-        {
-            endpoint.State = update(endpoint.State);
-            network.RequestNodeCacheSave();
-        });
 
     private static bool NeedsInterview(ZWaveEndpoint endpoint, ZWaveCommandClassId commandClass) =>
         endpoint.State.CommandClasses.TryGetValue(commandClass, out var state) && state.IsSupported && !state.IsInterviewed;

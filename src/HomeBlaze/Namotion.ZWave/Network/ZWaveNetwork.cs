@@ -181,6 +181,19 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
     public void RequestNodeCacheSave() => _nodeCacheWriter?.RequestSave();
 
     /// <summary>
+    /// Replaces the endpoint's state with the result of <paramref name="update"/> on the dispatch loop and saves the node
+    /// cache, for an interview result.
+    /// </summary>
+    /// <exception cref="ObjectDisposedException">The network was disposed.</exception>
+    /// <exception cref="ZWaveConnectionException">The connection failed.</exception>
+    public Task UpdateEndpointAsync(ZWaveEndpoint endpoint, Func<EndpointState, EndpointState> update) =>
+        InvokeAsync(() =>
+        {
+            endpoint.State = update(endpoint.State);
+            RequestNodeCacheSave();
+        });
+
+    /// <summary>
     /// After <see cref="InitializeNodesAsync"/> and before the interview: loads <see cref="ZWaveControllerOptions.NodeCache"/>
     /// and restores the nodes it knows, see <see cref="NodeCacheLoader.OpenAsync"/>; does nothing without a cache.
     /// </summary>

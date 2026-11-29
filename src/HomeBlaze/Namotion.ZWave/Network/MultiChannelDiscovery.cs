@@ -58,12 +58,10 @@ internal static class MultiChannelDiscovery
         var instances = new List<(ZWaveCommandClassId CommandClass, byte Count)>(commandClasses.Length);
         foreach (var commandClass in commandClasses)
         {
-            var report = await root.Node.SendQueue.GetAsync<MultiChannelMultiInstanceReport>(
-                root,
+            var report = await root.GetOrNullAsync<MultiChannelMultiInstanceReport>(
                 new MultiChannelMultiInstanceGet { CommandClassValue = commandClass },
                 candidate => candidate.CommandClassValue == commandClass,
-                returnsNullOnTimeout: true,
-                cancellationToken).ConfigureAwait(false) as MultiChannelMultiInstanceReport;
+                cancellationToken).ConfigureAwait(false);
             instances.Add((commandClass, report?.Instances ?? 0));
         }
 
