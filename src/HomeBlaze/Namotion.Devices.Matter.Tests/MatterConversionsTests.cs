@@ -85,4 +85,27 @@ public class MatterConversionsTests
     [Fact]
     public void WhenColorIsNotHex_ThenFormatExceptionIsThrown()
         => Assert.Throws<FormatException>(() => MatterConversions.ToXy("red"));
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(127, 180)]
+    [InlineData(254, 360)]
+    public void WhenHueIsConverted_ThenLevelsMapToDegreesAndBack(byte hue, double degrees)
+    {
+        // Act
+        var fromHue = MatterConversions.FromHue(hue);
+        var toHue = MatterConversions.ToHue(degrees);
+
+        // Assert
+        Assert.Equal(degrees, fromHue, 0.5);
+        Assert.Equal(hue, toHue);
+    }
+
+    [Fact]
+    public void WhenSaturationIsConverted_ThenFullSaturationIsTheMaximumLevel()
+    {
+        // Act & Assert
+        Assert.Equal(1.0, MatterConversions.FromSaturation(254));
+        Assert.Equal(254, MatterConversions.ToSaturation(1.0));
+    }
 }

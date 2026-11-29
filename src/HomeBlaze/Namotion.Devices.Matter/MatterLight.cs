@@ -48,9 +48,9 @@ public partial class MatterLight : MatterDevice,
 
     private ColorControlCluster? ColorControlCluster => GetCluster<ColorControlCluster>(ColorControl.Id);
 
-    public Task TurnOnAsync(CancellationToken cancellationToken) => RequireOnOff().OnAsync(cancellationToken);
+    public Task TurnOnAsync(CancellationToken cancellationToken) => RequireCluster<OnOffCluster>(OnOff.Id).OnAsync(cancellationToken);
 
-    public Task TurnOffAsync(CancellationToken cancellationToken) => RequireOnOff().OffAsync(cancellationToken);
+    public Task TurnOffAsync(CancellationToken cancellationToken) => RequireCluster<OnOffCluster>(OnOff.Id).OffAsync(cancellationToken);
 
     /// <summary>Sets the brightness; 0 turns the light off, any other value turns it on at the level clamped to its range.</summary>
     public Task SetBrightnessAsync(decimal brightness, CancellationToken cancellationToken)
@@ -60,7 +60,7 @@ public partial class MatterLight : MatterDevice,
             return TurnOffAsync(cancellationToken);
         }
 
-        var levelControl = LevelControlCluster ?? throw new NotSupportedException("The light is not dimmable.");
+        var levelControl = RequireCluster<LevelControlCluster>(LevelControl.Id);
         var level = MatterConversions.ToLevel(brightness, levelControl.MinLevel, levelControl.MaxLevel);
         return levelControl.MoveToLevelWithOnOffAsync(level, null, default, default, cancellationToken);
     }
@@ -80,7 +80,7 @@ public partial class MatterLight : MatterDevice,
 
     public Task SetColorAsync(string color, CancellationToken cancellationToken)
     {
-        var colorControl = ColorControlCluster ?? throw new NotSupportedException("The light has no color.");
+        var colorControl = RequireCluster<ColorControlCluster>(ColorControl.Id);
         if (colorControl.HasFeature((uint)ColorControl.Feature.Xy))
         {
             var (x, y) = MatterConversions.ToXy(color);
@@ -91,13 +91,11 @@ public partial class MatterLight : MatterDevice,
         {
             var (hue, saturation) = MatterConversions.ToHueSaturation(color);
             return colorControl.MoveToHueAndSaturationAsync(
-                (int)Math.Round(hue * MatterConversions.MaximumLevel / 360), (int)Math.Round(saturation * MatterConversions.MaximumLevel), 0, default, default, cancellationToken);
+                MatterConversions.ToHue(hue), MatterConversions.ToSaturation(saturation), 0, default, default, cancellationToken);
         }
 
         throw new NotSupportedException("The light has no color.");
     }
-
-    private OnOffCluster RequireOnOff() => OnOffCluster ?? throw new NotSupportedException("The light has no On/Off cluster.");
 
     private static ColorControl.EnhancedColorModeEnum? GetColorMode(ColorControlCluster color)
         => color.EnhancedColorMode ?? (ColorControl.EnhancedColorModeEnum?)color.ColorMode;
@@ -105,11 +103,11 @@ public partial class MatterLight : MatterDevice,
     private static string? GetColor(ColorControlCluster color) => GetColorMode(color) switch
     {
         ColorControl.EnhancedColorModeEnum.CurrentHueAndCurrentSaturation when color is { CurrentHue: { } hue, CurrentSaturation: { } saturation }
-            => MatterConversions.FromHueSaturation(hue * 360.0 / MatterConversions.MaximumLevel, saturation / (double)MatterConversions.MaximumLevel),
+            => MatterConversions.FromHueSaturation(MatterConversions.FromHue(hue), MatterConversions.FromSaturation(saturation)),
         ColorControl.EnhancedColorModeEnum.EnhancedCurrentHueAndCurrentSaturation when color is { EnhancedCurrentHue: { } hue, CurrentSaturation: { } saturation }
-            => MatterConversions.FromHueSaturation(hue * 360.0 / 65536, saturation / (double)MatterConversions.MaximumLevel),
+            => MatterConversions.FromHueSaturation(MatterConversions.FromEnhancedHue(hue), MatterConversions.FromSaturation(saturation)),
         ColorControl.EnhancedColorModeEnum.CurrentXAndCurrentY when color is { CurrentX: { } x, CurrentY: { } y }
-            => MatterConversions.FromXy(x / 65536.0, y / 65536.0),
+            => MatterConversions.FromXy(MatterConversions.FromChromaticity(x), MatterConversions.FromChromaticity(y)),
         _ => null
     };
 }

@@ -145,6 +145,24 @@ internal static class MatterConversions
         return sum <= 0 ? (WhitePointX, WhitePointY) : (cieX / sum, cieY / sum);
     }
 
+    /// <summary>Converts a CurrentHue of the Color Control cluster, from 0 to 254, to degrees.</summary>
+    public static double FromHue(byte hue) => hue * 360.0 / MaximumLevel;
+
+    /// <summary>Converts an EnhancedCurrentHue of the Color Control cluster, in 1/65536 of a turn, to degrees.</summary>
+    public static double FromEnhancedHue(ushort enhancedHue) => enhancedHue * 360.0 / 65536;
+
+    /// <summary>Converts a CurrentSaturation of the Color Control cluster, from 0 to 254, to a saturation from 0 to 1.</summary>
+    public static double FromSaturation(byte saturation) => saturation / (double)MaximumLevel;
+
+    /// <summary>Converts a hue in degrees, from 0 to 360, to a hue of the Color Control cluster, from 0 to 254.</summary>
+    public static int ToHue(double hueDegrees) => (int)Math.Round(Math.Clamp(hueDegrees, 0, 360) * MaximumLevel / 360);
+
+    /// <summary>Converts a saturation from 0 to 1 to a saturation of the Color Control cluster, from 0 to 254.</summary>
+    public static int ToSaturation(double saturation) => (int)Math.Round(Math.Clamp(saturation, 0, 1) * MaximumLevel);
+
+    /// <summary>Converts a CurrentX or CurrentY value to a chromaticity from 0 to 1.</summary>
+    public static double FromChromaticity(ushort value) => value / 65536.0;
+
     /// <summary>Converts a chromaticity from 0 to 1 to a CurrentX or CurrentY value.</summary>
     public static ushort ToChromaticity(double value) => (ushort)Math.Clamp(Math.Round(value * 65536), 0, MaximumChromaticity);
 

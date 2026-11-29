@@ -74,10 +74,12 @@ public partial class MatterDevice : IDeviceInfo, IConnectionState, ITitleProvide
 
     [Derived]
     [PropertyAttribute(nameof(Identify), KnownAttributes.IsEnabled)]
-    public bool Identify_IsEnabled => GetCluster<IdentifyCluster>(Namotion.Matter.Clusters.Identify.Id) is not null;
+    public bool Identify_IsEnabled => IdentifyCluster is not null;
 
     /// <summary>Gets the device whose part this device is, or null for a top-level device.</summary>
     internal MatterDevice? ParentDevice => _parent;
+
+    private IdentifyCluster? IdentifyCluster => GetCluster<IdentifyCluster>(Namotion.Matter.Clusters.Identify.Id);
 
     private BridgedDeviceBasicInformationCluster? OwnBridgedInformation => GetCluster<BridgedDeviceBasicInformationCluster>(BridgedDeviceBasicInformation.Id);
 
@@ -88,8 +90,7 @@ public partial class MatterDevice : IDeviceInfo, IConnectionState, ITitleProvide
     /// <exception cref="NotSupportedException">The endpoint has no Identify cluster.</exception>
     [Operation]
     public Task IdentifyAsync(CancellationToken cancellationToken)
-        => (GetCluster<IdentifyCluster>(Namotion.Matter.Clusters.Identify.Id) ?? throw new NotSupportedException("The device cannot identify itself."))
-            .IdentifyAsync((int)IdentifyDuration.TotalSeconds, cancellationToken);
+        => RequireCluster<IdentifyCluster>(Namotion.Matter.Clusters.Identify.Id).IdentifyAsync((int)IdentifyDuration.TotalSeconds, cancellationToken);
 
     /// <summary>
     /// Gets the device's own name, its bridged node label, else a fallback name: of a bridged device or a part of one
@@ -149,6 +150,12 @@ public partial class MatterDevice : IDeviceInfo, IConnectionState, ITitleProvide
     private protected T? GetCluster<T>(uint clusterId)
         where T : MatterCluster
         => Clusters.GetValueOrDefault(clusterId) as T;
+
+    /// <summary>Gets a raw cluster of the endpoint.</summary>
+    /// <exception cref="NotSupportedException">The endpoint does not have the cluster.</exception>
+    private protected T RequireCluster<T>(uint clusterId)
+        where T : MatterCluster
+        => GetCluster<T>(clusterId) ?? throw new NotSupportedException($"The device has no {typeof(T).Name[..^"Cluster".Length]} cluster.");
 
     /// <summary>Handles a Matter event of one of the device's clusters, after the cluster published it.</summary>
     internal virtual void OnEvent(MatterEvent matterEvent)

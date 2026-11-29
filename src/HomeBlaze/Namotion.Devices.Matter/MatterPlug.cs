@@ -17,9 +17,7 @@ public partial class MatterPlug : MatterDevice, ISwitchDevice
     [Derived]
     public bool? IsOn => GetCluster<OnOffCluster>(OnOff.Id)?.OnOff;
 
-    public Task TurnOnAsync(CancellationToken cancellationToken) => RequireOnOff().OnAsync(cancellationToken);
+    public Task TurnOnAsync(CancellationToken cancellationToken) => RequireCluster<OnOffCluster>(OnOff.Id).OnAsync(cancellationToken);
 
-    public Task TurnOffAsync(CancellationToken cancellationToken) => RequireOnOff().OffAsync(cancellationToken);
-
-    private OnOffCluster RequireOnOff() => GetCluster<OnOffCluster>(OnOff.Id) ?? throw new NotSupportedException("The plug has no On/Off cluster.");
+    public Task TurnOffAsync(CancellationToken cancellationToken) => RequireCluster<OnOffCluster>(OnOff.Id).OffAsync(cancellationToken);
 }
