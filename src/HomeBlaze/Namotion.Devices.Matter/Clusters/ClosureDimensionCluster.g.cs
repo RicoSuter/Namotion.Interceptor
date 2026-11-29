@@ -125,12 +125,12 @@ public partial class ClosureDimensionCluster : MatterCluster
     }
 
     /// <summary>Invokes the SetTarget command (0x0000).</summary>
-    [Operation]
+    [Operation(RequiresConfirmation = true)]
     public Task SetTargetAsync(int? position, bool? latch, global::Namotion.Matter.Clusters.Globals.ThreeLevelAutoEnum? speed, CancellationToken cancellationToken = default)
         => InvokeAsync(global::Namotion.Matter.Clusters.ClosureDimension.Commands.SetTarget, global::Namotion.Matter.Clusters.ClosureDimension.CommandNames.SetTarget, new global::Namotion.Matter.Clusters.ClosureDimension.SetTargetRequest { Position = ToUInt16(position, nameof(position)), Latch = latch, Speed = speed }, isTimed: true, cancellationToken);
 
     /// <summary>Invokes the Step command (0x0001).</summary>
-    [Operation]
+    [Operation(RequiresConfirmation = true)]
     public Task StepAsync(global::Namotion.Matter.Clusters.ClosureDimension.StepDirectionEnum direction, int numberOfSteps, global::Namotion.Matter.Clusters.Globals.ThreeLevelAutoEnum? speed, CancellationToken cancellationToken = default)
         => InvokeAsync(global::Namotion.Matter.Clusters.ClosureDimension.Commands.Step, global::Namotion.Matter.Clusters.ClosureDimension.CommandNames.Step, new global::Namotion.Matter.Clusters.ClosureDimension.StepRequest { Direction = direction, NumberOfSteps = ToUInt16(numberOfSteps, nameof(numberOfSteps)), Speed = speed }, isTimed: true, cancellationToken);
 }

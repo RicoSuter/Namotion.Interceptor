@@ -30,6 +30,8 @@ public class GeneratedSubjectTests
     [InlineData(typeof(LevelControlCluster), nameof(LevelControlCluster.MoveToLevelWithOnOffAsync), true, false)]
     [InlineData(typeof(DoorLockCluster), nameof(DoorLockCluster.UnlockDoorAsync), true, true)]
     [InlineData(typeof(DoorLockCluster), nameof(DoorLockCluster.SetUserAsync), false, false)]
+    [InlineData(typeof(ClosureControlCluster), nameof(ClosureControlCluster.MoveToAsync), true, true)]
+    [InlineData(typeof(ClosureControlCluster), nameof(ClosureControlCluster.StopAsync), true, false)]
     [InlineData(typeof(OperationalCredentialsCluster), nameof(OperationalCredentialsCluster.RemoveFabricAsync), false, false)]
     [InlineData(typeof(BasicInformationCluster), nameof(BasicInformationCluster.SetNodeLabelAsync), false, false)]
     public void WhenCommandIsGenerated_ThenOperationFollowsTheDenyAndConfirmLists(Type clusterType, string methodName, bool isOperation, bool requiresConfirmation)

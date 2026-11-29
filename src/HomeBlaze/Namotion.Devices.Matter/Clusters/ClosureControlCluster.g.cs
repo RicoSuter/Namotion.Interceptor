@@ -169,12 +169,12 @@ public partial class ClosureControlCluster : MatterCluster, IObservable<ClosureC
         => InvokeAsync(global::Namotion.Matter.Clusters.ClosureControl.Commands.Stop, global::Namotion.Matter.Clusters.ClosureControl.CommandNames.Stop, null, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the MoveTo command (0x0001).</summary>
-    [Operation]
+    [Operation(RequiresConfirmation = true)]
     public Task MoveToAsync(global::Namotion.Matter.Clusters.ClosureControl.TargetPositionEnum? position, bool? latch, global::Namotion.Matter.Clusters.Globals.ThreeLevelAutoEnum? speed, CancellationToken cancellationToken = default)
         => InvokeAsync(global::Namotion.Matter.Clusters.ClosureControl.Commands.MoveTo, global::Namotion.Matter.Clusters.ClosureControl.CommandNames.MoveTo, new global::Namotion.Matter.Clusters.ClosureControl.MoveToRequest { Position = position, Latch = latch, Speed = speed }, isTimed: true, cancellationToken);
 
     /// <summary>Invokes the Calibrate command (0x0002).</summary>
-    [Operation]
+    [Operation(RequiresConfirmation = true)]
     public Task CalibrateAsync(CancellationToken cancellationToken = default)
         => InvokeAsync(global::Namotion.Matter.Clusters.ClosureControl.Commands.Calibrate, global::Namotion.Matter.Clusters.ClosureControl.CommandNames.Calibrate, null, isTimed: true, cancellationToken);
 }

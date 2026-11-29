@@ -38,8 +38,13 @@
     "WiFiNetworkManagement"
   ],
   // Commands, as Cluster.Command, that unlock or open access: their [Operation] requires confirmation, so a person
-  // confirms them and agents cannot call them.
+  // confirms them and agents cannot call them. A closure is a door, gate, garage door or window; moving or calibrating
+  // it can open it. Window coverings stay unconfirmed, like the roller shutters of HomeBlaze.
   "confirmedCommands": [
+    "ClosureControl.Calibrate",
+    "ClosureControl.MoveTo",
+    "ClosureDimension.SetTarget",
+    "ClosureDimension.Step",
     "DoorLock.UnlockDoor",
     "DoorLock.UnlockWithTimeout",
     "DoorLock.UnboltDoor"

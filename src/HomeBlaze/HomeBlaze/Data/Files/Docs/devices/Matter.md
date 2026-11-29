@@ -99,7 +99,7 @@ A node is connected while the server reaches it, and a bridged device while its 
 
 Every attribute of every supported cluster is a property of the cluster subject under `Clusters`, in the units of the Matter specification, for example `/Devices/Matter/Nodes[1]/Devices[3]/Clusters[6]/OnOff` (cluster 6 is On/Off). These properties are readable by path in pages and automations, but they are not recorded in the history, not listed in the property panel and not offered to agents: the device classes above own the recorded values. Clusters that a manufacturer defines itself are not shown.
 
-The commands of a cluster are operations of the cluster subject, so even a device without a HomeBlaze class can be controlled: open the cluster in the subject browser and run, for example, `Toggle` on cluster 6. Numbers are entered as plain numbers in the cluster's units. Commands that administer the device or the fabric (commissioning, certificates, network, firmware updates, door lock users and codes) are not offered as operations, and unlocking a door lock asks for confirmation and cannot be run by agents.
+The commands of a cluster are operations of the cluster subject, so even a device without a HomeBlaze class can be controlled: open the cluster in the subject browser and run, for example, `Toggle` on cluster 6. Numbers are entered as plain numbers in the cluster's units. Commands that administer the device or the fabric (commissioning, certificates, network, firmware updates, door lock users and codes) are not offered as operations, and unlocking a door lock or moving a closure (a door, gate, garage door or window) asks for confirmation and cannot be run by agents.
 
 ### Events
 
@@ -134,7 +134,7 @@ A node's endpoints become devices and parts by the server's endpoint parents: en
 
 ### Generated operations with deny and confirm lists
 
-Commands become operations of their cluster subject, so devices without a HomeBlaze class stay controllable from the user interface and by agents. A command is an operation when it answers with a status and its fields can be entered in the operation dialog; small integers are entered as plain numbers and checked against their range. A deny list removes the commands that administer the device, the fabric or access, and a confirm list makes unlocking require a person's confirmation, which also keeps agents from it.
+Commands become operations of their cluster subject, so devices without a HomeBlaze class stay controllable from the user interface and by agents. A command is an operation when it answers with a status and its fields can be entered in the operation dialog; small integers are entered as plain numbers and checked against their range. A deny list removes the commands that administer the device, the fabric or access, and a confirm list makes unlocking and moving a closure (a door, gate, garage door or window) require a person's confirmation, which also keeps agents from it. Window coverings stay unconfirmed, like the roller shutters of other integrations.
 
 - Alternatives: no generated operations, which leaves unmapped devices unusable without code; operations for every command, which would let agents decommission devices or change door lock codes; an allow list, which would have to grow with every new device type.
 
