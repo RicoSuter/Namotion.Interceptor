@@ -111,11 +111,11 @@ public sealed class ZWaveNode
     /// and a sleeping node is interviewed at its next wake-up; the interviews of other nodes go on. An interview of this node
     /// that is queued or runs is canceled first, while a reinterview that has not started yet is joined.
     /// </summary>
+    /// <param name="cancellationToken">Stops waiting for the interview; the interview goes on.</param>
     /// <returns>
     /// <see cref="ZWaveInterviewOutcome.Complete"/> once the interview is complete, or <see cref="ZWaveInterviewOutcome.GivenUp"/>
     /// once every attempt failed; while the node is dead, the task waits until the node is alive and its interview ends.
     /// </returns>
-    /// <param name="cancellationToken">Stops waiting for the interview; the interview goes on.</param>
     /// <exception cref="InvalidOperationException">
     /// The node is not active (see <see cref="ZWaveControllerOptions.ActiveNodeIds"/>), such as the controller's own node, or
     /// <see cref="ZWaveController.StartInterview"/> was not called.
