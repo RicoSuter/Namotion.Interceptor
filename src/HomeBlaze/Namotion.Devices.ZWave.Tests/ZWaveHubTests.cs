@@ -133,6 +133,26 @@ public class ZWaveHubTests
         Assert.False(simulator.Stick.HasOpenStream);
     }
 
+    [Theory]
+    [InlineData(null, 0)]
+    [InlineData(ZWaveInterviewOutcome.NotStarted, 0)]
+    [InlineData(ZWaveInterviewOutcome.InProgress, 1)]
+    [InlineData(ZWaveInterviewOutcome.WaitingForNode, 1)]
+    [InlineData(ZWaveInterviewOutcome.Complete, 0)]
+    [InlineData(ZWaveInterviewOutcome.GivenUp, 0)]
+    public void WhenADeviceHasAnInterviewOutcome_ThenOnlyAQueuedRunningOrWaitingInterviewCountsAsInProgress(ZWaveInterviewOutcome? outcome, int expectedCount)
+    {
+        // Arrange
+        var hub = TestDevices.CreateHub();
+        var device = new ZWaveDevice(hub, 20) { InterviewOutcome = outcome };
+
+        // Act
+        hub.Devices = new() { [20] = device };
+
+        // Assert
+        Assert.Equal(expectedCount, hub.InterviewInProgressCount);
+    }
+
     [Fact]
     public async Task WhenTheHubIsStartedAfterItsDisposal_ThenItThrowsAndOpensNothing()
     {

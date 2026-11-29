@@ -43,11 +43,11 @@ public partial class ZWaveHub
     [Category("Interview")]
     public int CompleteInterviewCount => CountDevices(static device => device.InterviewOutcome == ZWaveInterviewOutcome.Complete);
 
-    /// <summary>Gets the number of devices whose interview has not completed yet: not started, in progress or waiting for the node.</summary>
+    /// <summary>Gets the number of devices whose interview is queued, runs or waits for the node; one that has not started is not counted.</summary>
     [Derived]
     [State(Position = 431)]
     [Category("Interview")]
-    public int InterviewInProgressCount => CountDevices(static device => device.InterviewOutcome is null or ZWaveInterviewOutcome.NotStarted or ZWaveInterviewOutcome.InProgress or ZWaveInterviewOutcome.WaitingForNode);
+    public int InterviewInProgressCount => CountDevices(static device => device.InterviewOutcome is ZWaveInterviewOutcome.InProgress or ZWaveInterviewOutcome.WaitingForNode);
 
     /// <summary>Gets the number of devices whose interview was given up until the next connection.</summary>
     [Derived]
