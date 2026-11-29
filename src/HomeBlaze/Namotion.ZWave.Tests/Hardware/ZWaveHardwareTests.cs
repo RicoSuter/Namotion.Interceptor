@@ -12,8 +12,11 @@ public class ZWaveHardwareTests(ITestOutputHelper output)
         // Arrange
         var port = Environment.GetEnvironmentVariable(ZWaveHardwareFactAttribute.PortVariable)!;
 
+        // No active nodes, so that the controller sends nothing to the devices on its own: the test only reads.
+        var options = new ZWaveControllerOptions { ActiveNodeIds = new HashSet<byte>() };
+
         // Act
-        await using var controller = await ZWaveController.ConnectAsync(new SerialTransport(port), loggerFactory: new TestOutputLoggerFactory(output));
+        await using var controller = await ZWaveController.ConnectAsync(new SerialTransport(port), options, new TestOutputLoggerFactory(output));
 
         // Assert
         output.WriteLine($"Library: {controller.LibraryVersion} ({controller.LibraryType})");
