@@ -93,10 +93,10 @@ public partial class MatterDevice : IDeviceInfo, IConnectionState, ITitleProvide
         => RequireCluster<IdentifyCluster>(Namotion.Matter.Clusters.Identify.Id).IdentifyAsync((int)IdentifyDuration.TotalSeconds, cancellationToken);
 
     /// <summary>
-    /// Gets the device's own name, its bridged node label, else a fallback name: of a bridged device or a part of one
-    /// its bridged product name, else the bridged name of the nearest ancestor; of any other device the node label,
-    /// else the node's product name. A fallback name gets the endpoint number appended when a sibling device has the
-    /// same title, such as the outlets of a power strip.
+    /// Gets the device's own name, its bridged node label, else a fallback: for a bridged device its bridged product
+    /// name, for a part of a bridged device the name of that device, for any other device the node label, else the
+    /// node's product name. A fallback gets the endpoint number appended when a sibling has the same name, such as an
+    /// outlet of a power strip.
     /// </summary>
     private string? GetTitle()
     {
