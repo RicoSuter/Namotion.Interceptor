@@ -121,6 +121,21 @@ public class ZWaveComponentPlannerTests
     }
 
     [Fact]
+    public void WhenASensorTypeHasNoSupportedScaleReport_ThenItsComponentsComeFromReportsAndOnlyAContractAtScaleZeroIsPlanned()
+    {
+        // Arrange
+        var node = Facts.Node(Facts.Endpoint(0, MultilevelSensorClass, 0x01, (ZWaveCommandClassId.SensorMultilevel, 5)).WithReports(
+            new SensorMultilevelSupportedSensorReport { BitMask = new byte[] { 0x05 } }));
+
+        // Act
+        var plan = ZWaveComponentPlanner.Plan(node);
+
+        // Assert
+        Assert.Equal(new ZWaveComponentKey(ZWaveComponentKind.TemperatureSensor, 0), Assert.Single(plan.Components).Key);
+        Assert.True(plan.IsReportDefined(new ZWaveComponentKey(ZWaveComponentKind.LightSensor, 0), ZWaveCommandClassId.SensorMultilevel));
+    }
+
+    [Fact]
     public void WhenAMultilevelSensorHasNoSupportedReport_ThenItsComponentsComeFromReports()
     {
         // Arrange

@@ -88,14 +88,32 @@ internal static class ZWaveComponentPlanner
         var hasRainRate = sensorTypes.Contains(SensorMultilevelSensorType.RainRate);
         foreach (var sensorType in sensorTypes)
         {
-            var scales = endpoint.GetCapabilityReport<SensorMultilevelSupportedScaleReport>(report => report.SensorType == sensorType)?.GetSupportedScales() ?? [];
-            foreach (var scale in scales.IsEmpty ? [(byte)0] : scales)
+            var scales = endpoint.GetCapabilityReport<SensorMultilevelSupportedScaleReport>(report => report.SensorType == sensorType)?.GetSupportedScales();
+            if (scales is null || scales.Value.IsEmpty)
+            {
+                PlanMultilevelSensorWithoutScales(view, sensorType, hasRainRate);
+                continue;
+            }
+
+            foreach (var scale in scales.Value)
             {
                 var target = ZWaveSensorMapping.ClassifyMultilevel(sensorType, scale, hasRainRate);
                 view.Add(target == ZWaveSensorTarget.Generic
                     ? new(ZWaveComponentKind.Sensor, endpoint.Index, Name: ZWaveSensorMapping.GetMultilevelName(sensorType))
                     : new(ZWaveSensorMapping.GetKind(target), endpoint.Index), commandClass);
             }
+        }
+    }
+
+    // Without the scales, the node reports in a scale of its choice, such as lux rather than percent for luminance: the
+    // first report creates the component, and only a contract that scale 0 maps is shown before it.
+    private static void PlanMultilevelSensorWithoutScales(EndpointView view, SensorMultilevelSensorType sensorType, bool hasRainRate)
+    {
+        view.AddReportDefined(ZWaveCommandClassId.SensorMultilevel);
+        var target = ZWaveSensorMapping.ClassifyMultilevel(sensorType, 0, hasRainRate);
+        if (target != ZWaveSensorTarget.Generic)
+        {
+            view.Add(new(ZWaveSensorMapping.GetKind(target), view.Endpoint.Index), ZWaveCommandClassId.SensorMultilevel);
         }
     }
 

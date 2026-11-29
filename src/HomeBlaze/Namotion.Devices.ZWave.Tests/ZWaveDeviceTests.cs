@@ -57,6 +57,21 @@ public class ZWaveDeviceTests
     }
 
     [Fact]
+    public void WhenALuxReadingArrivesForASensorTypeWithoutASupportedScaleReport_ThenTheLightSensorIsCreated()
+    {
+        // Arrange
+        var device = CreateReconciled(Facts.Node(Facts.Endpoint(0, 0x21, 0x01, (ZWaveCommandClassId.SensorMultilevel, 5)).WithReports(
+            new SensorMultilevelSupportedSensorReport { BitMask = new byte[] { 0x04 } })));
+
+        // Act
+        device.ApplyCommand(Received(new SensorMultilevelReport { SensorType = SensorMultilevelSensorType.Luminance, Scale = 1, Precision = 0, SensorValue = new byte[] { 0x01, 0x2C } }), Timestamp);
+
+        // Assert
+        Assert.Equal(300m, device.LightSensors[0].Illuminance);
+        Assert.Empty(device.Sensors);
+    }
+
+    [Fact]
     public void WhenAReportDefinedReportArrivesBeforeComplete_ThenNoComponentIsCreated()
     {
         // Arrange
