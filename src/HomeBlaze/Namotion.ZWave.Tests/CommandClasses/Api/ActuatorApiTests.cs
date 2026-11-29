@@ -73,15 +73,17 @@ public class ActuatorApiTests
     public async Task WhenAConfigurationParameterIsRead_ThenTheReportOfThatParameterIsReturned()
     {
         // Arrange
+        // The node answers with another parameter first; the report of the requested parameter follows.
         var node = SimulatedNodes.BinarySwitch(20)
-            .On<ConfigurationGet>(get => new ConfigurationReport { ParameterNumber = get.ParameterNumber, ConfigurationValue = new byte[] { 0x00, get.ParameterNumber } });
+            .On<ConfigurationGet>(_ => new ConfigurationReport { ParameterNumber = 3, ConfigurationValue = new byte[] { 0x01 } });
         var simulator = new SimulatedController(node);
         await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
         var configuration = controller.Nodes[20].Endpoints[0].Configuration;
 
         // Act
         var get = configuration.GetAsync(7);
-        simulator.SendCommand(20, new ConfigurationReport { ParameterNumber = 3, ConfigurationValue = new byte[] { 0x01 } });
+        await AsyncTestHelpers.WaitUntilAsync(() => node.Received.Count == 1);
+        simulator.SendCommand(20, new ConfigurationReport { ParameterNumber = 7, ConfigurationValue = new byte[] { 0x00, 0x07 } });
         var report = await get.WaitAsync(TestTimeouts.Default);
 
         // Assert

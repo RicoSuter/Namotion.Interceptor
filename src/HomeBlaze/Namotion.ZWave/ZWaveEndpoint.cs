@@ -78,6 +78,27 @@ public sealed class ZWaveEndpoint
     /// <summary>Wake Up of the endpoint.</summary>
     public WakeUpApi WakeUp => field ??= new WakeUpApi(this);
 
+    /// <summary>Binary Sensor of the endpoint.</summary>
+    public SensorBinaryApi SensorBinary => field ??= new SensorBinaryApi(this);
+
+    /// <summary>Multilevel Sensor of the endpoint.</summary>
+    public SensorMultilevelApi SensorMultilevel => field ??= new SensorMultilevelApi(this);
+
+    /// <summary>Meter of the endpoint.</summary>
+    public MeterApi Meter => field ??= new MeterApi(this);
+
+    /// <summary>Notification of the endpoint.</summary>
+    public NotificationApi Notification => field ??= new NotificationApi(this);
+
+    /// <summary>Sensor Alarm of the endpoint.</summary>
+    public SensorAlarmApi SensorAlarm => field ??= new SensorAlarmApi(this);
+
+    /// <summary>Battery of the endpoint.</summary>
+    public BatteryApi Battery => field ??= new BatteryApi(this);
+
+    /// <summary>Central Scene of the endpoint.</summary>
+    public CentralSceneApi CentralScene => field ??= new CentralSceneApi(this);
+
     /// <summary>
     /// Sends a command to the endpoint in the version the endpoint reported for its command class (version 1 until the
     /// interview queried it) and completes when the node acknowledged it. The commands of one node are written in the
