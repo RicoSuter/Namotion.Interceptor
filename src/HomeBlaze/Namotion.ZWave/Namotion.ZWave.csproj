@@ -2,6 +2,8 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Namotion.ZWave.Tests" />
+    <!-- The device library's tests compile the SDK's simulated controller, which uses internal Serial API types. -->
+    <InternalsVisibleTo Include="Namotion.Devices.ZWave.Tests" />
   </ItemGroup>
 
   <ItemGroup>
