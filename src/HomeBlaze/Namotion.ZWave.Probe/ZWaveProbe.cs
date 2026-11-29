@@ -50,6 +50,7 @@ internal static class ZWaveProbe
         {
             ActiveNodeIds = options.InterviewNodeIds,
             SetWakeUpDestination = false,
+            ConfigureLifeline = false,
             NodeCache = isInterviewing && options.CacheDirectory is { } directory ? new JsonFileNodeCache(directory) : null,
             TimeProvider = timeProvider
         };

@@ -354,6 +354,74 @@ public class NodeCacheTests
     }
 
     [Fact]
+    public async Task WhenTheCachedLifelineMissesTheControllerAndTheOptionIsOn_ThenTheCachedNodeGetsTheControllerInItsLifeline()
+    {
+        // Arrange
+        var cache = new MemoryNodeCache();
+        await InterviewAsync(cache, new ZWaveControllerOptions { ConfigureLifeline = false }, SimulatedNodes.ZWavePlusSwitchWithLifeline(20, 5, 7));
+        var node = SimulatedNodes.ZWavePlusSwitchWithLifeline(20, 5, 7);
+        var second = new SimulatedController(node);
+
+        // Act
+        await using var reconnected = await second.ConnectAsync(new ZWaveControllerOptions { NodeCache = cache }).WaitAsync(TestTimeouts.Default);
+        var stageAtConnect = reconnected.Nodes[20].InterviewStage;
+        reconnected.StartInterview();
+        await AsyncTestHelpers.WaitUntilAsync(() => reconnected.Nodes[20].InterviewStage == ZWaveInterviewStage.Complete);
+
+        // Assert
+        Assert.Equal(ZWaveInterviewStage.NodeInfo, stageAtConnect);
+        Assert.Contains(node.Received, item => item.Command is AssociationSet { GroupingIdentifier: 1 });
+        Assert.Equal(new byte[] { 7, SimulatedController.OwnNodeId }, reconnected.Nodes[20].Endpoints[0].GetCapabilityReport<AssociationReport>()!.NodeId.ToArray());
+        Assert.DoesNotContain(node.Received, item => item.Command is ManufacturerSpecificGet or VersionCommandClassGet);
+        Assert.DoesNotContain(second.Stick.ReceivedDataFrames, frame => frame.Function == FunctionId.RequestNodeInfo);
+    }
+
+    [Fact]
+    public async Task WhenTheCachedLifelineMissesTheControllerAndTheOptionIsOff_ThenTheCachedNodeStaysComplete()
+    {
+        // Arrange
+        var cache = new MemoryNodeCache();
+        await InterviewAsync(cache, new ZWaveControllerOptions { ConfigureLifeline = false }, SimulatedNodes.ZWavePlusSwitchWithLifeline(20, 5, 7));
+        var second = new SimulatedController(SimulatedNodes.ZWavePlusSwitchWithLifeline(20, 5, 7));
+
+        // Act
+        await using var reconnected = await second.ConnectAsync(new ZWaveControllerOptions { NodeCache = cache, ConfigureLifeline = false }).WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Equal(ZWaveInterviewStage.Complete, reconnected.Nodes[20].InterviewStage);
+    }
+
+    [Fact]
+    public async Task WhenTheCachedLifelineOfAnInactiveNodeMissesTheController_ThenTheCachedNodeStaysComplete()
+    {
+        // Arrange
+        var cache = new MemoryNodeCache();
+        await InterviewAsync(cache, new ZWaveControllerOptions { ConfigureLifeline = false }, SimulatedNodes.ZWavePlusSwitchWithLifeline(20, 5, 7));
+        var second = new SimulatedController(SimulatedNodes.ZWavePlusSwitchWithLifeline(20, 5, 7));
+
+        // Act
+        await using var reconnected = await second.ConnectAsync(new ZWaveControllerOptions { NodeCache = cache, ActiveNodeIds = new HashSet<byte>() }).WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Equal(ZWaveInterviewStage.Complete, reconnected.Nodes[20].InterviewStage);
+    }
+
+    [Fact]
+    public async Task WhenTheCachedLifelineIsFull_ThenTheCachedNodeStaysComplete()
+    {
+        // Arrange
+        var cache = new MemoryNodeCache();
+        await InterviewAsync(cache, SimulatedNodes.ZWavePlusSwitchWithLifeline(20, 2, 7, 8));
+        var second = new SimulatedController(SimulatedNodes.ZWavePlusSwitchWithLifeline(20, 2, 7, 8));
+
+        // Act
+        await using var reconnected = await second.ConnectAsync(new ZWaveControllerOptions { NodeCache = cache }).WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Equal(ZWaveInterviewStage.Complete, reconnected.Nodes[20].InterviewStage);
+    }
+
+    [Fact]
     public async Task WhenTheStaticPartOfACommandClassChangedSinceTheCacheWasWritten_ThenOnlyThatCommandClassIsInterviewedAgain()
     {
         // Arrange

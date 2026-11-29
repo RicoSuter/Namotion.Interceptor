@@ -4,9 +4,9 @@ using Namotion.ZWave.CommandClasses;
 namespace Namotion.ZWave.Probe;
 
 /// <summary>
-/// The commands the interview and the refresh of the current values send with <c>SetWakeUpDestination</c> off, Wake Up No
-/// More Information and the Supervision Report; an explicit list, as a name ending in "Get" is no proof that a command only
-/// reads, such as Firmware Update Meta Data Request Get.
+/// The commands the interview and the refresh of the current values send with <c>SetWakeUpDestination</c> and
+/// <c>ConfigureLifeline</c> off, Wake Up No More Information and the Supervision Report; an explicit list, as a name ending
+/// in "Get" is no proof that a command only reads, such as Firmware Update Meta Data Request Get.
 /// </summary>
 internal static class ReadOnlyCommands
 {

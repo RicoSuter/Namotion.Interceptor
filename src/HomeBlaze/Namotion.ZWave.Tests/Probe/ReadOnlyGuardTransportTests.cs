@@ -37,6 +37,21 @@ public class ReadOnlyGuardTransportTests
     }
 
     [Fact]
+    public async Task WhenSendDataCarriesAnAssociationSet_ThenNothingIsWritten()
+    {
+        // Arrange
+        var (stream, inner, sent) = await OpenGuardAsync(20);
+        var association = SendData(20, new AssociationSet { GroupingIdentifier = 1, NodeId = new byte[] { 1 } }.Encode(2));
+        var multiChannelAssociation = SendData(20, new MultiChannelAssociationSet { Payload = new byte[] { 1, 0x00, 1, 0 } }.Encode(3));
+
+        // Act & Assert
+        await Assert.ThrowsAsync<InvalidOperationException>(async () => await stream.WriteAsync(association));
+        await Assert.ThrowsAsync<InvalidOperationException>(async () => await stream.WriteAsync(multiChannelAssociation));
+        Assert.Empty(inner.ToArray());
+        Assert.Empty(sent);
+    }
+
+    [Fact]
     public async Task WhenAGetGoesToANodeThatIsNotInterviewed_ThenNothingIsWritten()
     {
         // Arrange

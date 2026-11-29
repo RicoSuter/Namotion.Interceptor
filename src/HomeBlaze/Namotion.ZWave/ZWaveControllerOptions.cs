@@ -75,10 +75,17 @@ public sealed record ZWaveControllerOptions
 
     /// <summary>
     /// Whether the interview sets the wake-up destination of a sleeping node to the controller when it is another node,
-    /// with Wake Up Interval Set and the node's current interval; the only Set command the interview sends, and only to the
-    /// nodes of <see cref="ActiveNodeIds"/>. Default: true.
+    /// with Wake Up Interval Set and the node's current interval, only to the nodes of <see cref="ActiveNodeIds"/>.
+    /// Default: true.
     /// </summary>
     public bool SetWakeUpDestination { get; init; } = true;
+
+    /// <summary>
+    /// Whether the interview adds the controller to the lifeline (association group 1) of a Z-Wave Plus node that misses
+    /// it, with Association Set or Multi Channel Association Set, only to the nodes of <see cref="ActiveNodeIds"/>. It
+    /// never removes a member, and leaves a full group unchanged. Default: true.
+    /// </summary>
+    public bool ConfigureLifeline { get; init; } = true;
 
     /// <summary>
     /// The nodes the controller sends frames to on its own, such as Supervision answers and the interview; null for all

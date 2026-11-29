@@ -47,6 +47,17 @@ internal static class SimulatedNodes
             .AnswersVersions(new() { [ZWaveCommandClassId.WakeUp] = 2, [ZWaveCommandClassId.Battery] = 1, [ZWaveCommandClassId.SensorMultilevel] = 5, [ZWaveCommandClassId.ManufacturerSpecific] = 1, [ZWaveCommandClassId.Version] = 2 }, firmware: (1, 0));
 
     /// <summary>
+    /// A Z-Wave Plus plug: Z-Wave Plus Info v2, Binary Switch v1 (off), Association v2 with the lifeline of
+    /// <see cref="AnswersLifeline"/>, Manufacturer Specific v2 (ZW090), Version v2.
+    /// </summary>
+    public static SimulatedNode ZWavePlusSwitchWithLifeline(byte nodeId, byte maxNodes, params byte[] lifeline) =>
+        new SimulatedNode(nodeId, ListeningSwitchProtocolInfo, ZWaveCommandClassId.ZWavePlusInfo, ZWaveCommandClassId.SwitchBinary, ZWaveCommandClassId.Association, ZWaveCommandClassId.ManufacturerSpecific, ZWaveCommandClassId.Version)
+            .On<SwitchBinaryGet>(_ => new SwitchBinaryReport { CurrentValue = SwitchBinaryCurrentValue.Off })
+            .On<ManufacturerSpecificGet>(_ => new ManufacturerSpecificReport { ManufacturerId = 0x0086, ProductTypeId = 0x0001, ProductId = 0x005A })
+            .AnswersLifeline(maxNodes, lifeline)
+            .AnswersVersions(new() { [ZWaveCommandClassId.ZWavePlusInfo] = 2, [ZWaveCommandClassId.SwitchBinary] = 1, [ZWaveCommandClassId.Association] = 2, [ZWaveCommandClassId.ManufacturerSpecific] = 2, [ZWaveCommandClassId.Version] = 2 }, firmware: (1, 2));
+
+    /// <summary>
     /// A double switch: Multi Channel v4 with two individual endpoints that each have Binary Switch v1, on a root with
     /// Manufacturer Specific v2 and Version v2.
     /// </summary>
@@ -69,6 +80,37 @@ internal static class SimulatedNodes
     /// <summary>A listening node without power: never acknowledges.</summary>
     public static SimulatedNode Dead(byte nodeId) =>
         new(nodeId, ListeningSwitchProtocolInfo, ZWaveCommandClassId.SwitchBinary) { IsDead = true };
+
+    /// <summary>
+    /// Answers Association and Multi Channel Association Get and Set of group 1, the lifeline, from one list of
+    /// destinations that starts with <paramref name="nodeIds"/> and holds at most <paramref name="maxNodes"/>, like a node
+    /// that shares its node list between both command classes. Other groups get no answer.
+    /// </summary>
+    public static SimulatedNode AnswersLifeline(this SimulatedNode node, byte maxNodes, params byte[] nodeIds)
+    {
+        var lifeline = new SimulatedLifeline(maxNodes, nodeIds);
+        return node
+            .On<AssociationGet>(get => get.GroupingIdentifier == 1 ? lifeline.CreateAssociationReport() : null)
+            .On<AssociationSet>(set =>
+            {
+                if (set.GroupingIdentifier == 1)
+                {
+                    lifeline.AddNodeIds(set.NodeId.Span);
+                }
+
+                return null;
+            })
+            .On<MultiChannelAssociationGet>(get => get.GroupingIdentifier == 1 ? lifeline.CreateMultiChannelAssociationReport() : null)
+            .On<MultiChannelAssociationSet>(set =>
+            {
+                if (set.Payload.Span is [1, .. var destinations])
+                {
+                    lifeline.AddDestinations(destinations);
+                }
+
+                return null;
+            });
+    }
 
     /// <summary>Answers Version Get with the firmware and Version Command Class Get with the given versions (0 for any other).</summary>
     public static SimulatedNode AnswersVersions(this SimulatedNode node, Dictionary<ZWaveCommandClassId, byte> versions, (byte Major, byte Minor) firmware) =>

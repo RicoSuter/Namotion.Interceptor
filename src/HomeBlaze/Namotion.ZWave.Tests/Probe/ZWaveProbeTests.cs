@@ -60,6 +60,21 @@ public sealed class ZWaveProbeTests(ITestOutputHelper output) : IDisposable
     }
 
     [Fact]
+    public async Task WhenTheProbeInterviewsANodeWhoseLifelineMissesTheController_ThenTheLifelineIsOnlyRead()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.ZWavePlusSwitchWithLifeline(20, 5, 7));
+
+        // Act
+        var result = await RunUntilSwitchIsReadAsync(simulator);
+
+        // Assert
+        Assert.Equal(ZWaveInterviewStage.Complete, result.Nodes[20].InterviewStage);
+        Assert.Contains(simulator.Nodes[20].Received, received => received.Command is AssociationGet);
+        Assert.DoesNotContain(simulator.Nodes[20].Received, received => received.Command is AssociationSet or MultiChannelAssociationSet);
+    }
+
+    [Fact]
     public async Task WhenTheProbeRunsAgainWithTheCache_ThenTheRestoredNodeOnlyReadsItsCurrentValues()
     {
         // Arrange

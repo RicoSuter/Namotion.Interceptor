@@ -216,6 +216,13 @@ internal static class NodeSnapshots
             needsStaticPart = true;
         }
 
+        if (endpointSnapshot.Index == 0 && LifelineInterview.FindCommandClassToConfigure(network, node, state) is { } lifelineCommandClass)
+        {
+            network.Logger.TryLog(LogLevel.Debug, null, "The cached lifeline of node {NodeId} misses the controller; it is added at the node's next interview.", node.Id);
+            state = state.WithoutInterviewed(lifelineCommandClass);
+            needsStaticPart = true;
+        }
+
         return state;
     }
 
