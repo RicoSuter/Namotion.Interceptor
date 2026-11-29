@@ -52,12 +52,8 @@ public class ZWaveHubTests
         var (name, hub) = await _fixture.AddSubjectToRootAsync<ZWaveHub>();
         try
         {
-            await _fixture.WriteDemoPageAsync(ScratchPage,
-                $"---\ntitle: Scratch\n---\n\n# Scratch\n\n:: HomeBlaze.Components.Widget Path=\"/{name}\"\n::\n");
-            var page = await _fixture.CreatePageAsync();
-
             // Act
-            await page.GotoAsync($"{_fixture.ServerAddress}pages/Demo/{ScratchPage}");
+            var page = await OpenWidgetPageAsync($"/{name}");
 
             // Assert
             var widget = page.Locator("[data-testid='zwave-hub-widget']");
@@ -112,12 +108,9 @@ public class ZWaveHubTests
         try
         {
             hub.Devices = new Dictionary<int, ZWaveDevice> { [20] = new(hub, 20) };
-            await _fixture.WriteDemoPageAsync(ScratchPage,
-                $"---\ntitle: Scratch\n---\n\n# Scratch\n\n:: HomeBlaze.Components.Widget Path=\"/{name}/Devices[20]\"\n::\n");
-            var page = await _fixture.CreatePageAsync();
 
             // Act
-            await page.GotoAsync($"{_fixture.ServerAddress}pages/Demo/{ScratchPage}");
+            var page = await OpenWidgetPageAsync($"/{name}/Devices[20]");
 
             // Assert
             var widget = page.Locator("[data-testid='zwave-device-widget']");
@@ -128,5 +121,14 @@ public class ZWaveHubTests
         {
             _fixture.RemoveSubjectFromRoot(name, hub);
         }
+    }
+
+    private async Task<IPage> OpenWidgetPageAsync(string path)
+    {
+        await _fixture.WriteDemoPageAsync(ScratchPage,
+            $"---\ntitle: Scratch\n---\n\n# Scratch\n\n:: HomeBlaze.Components.Widget Path=\"{path}\"\n::\n");
+        var page = await _fixture.CreatePageAsync();
+        await page.GotoAsync($"{_fixture.ServerAddress}pages/Demo/{ScratchPage}");
+        return page;
     }
 }
