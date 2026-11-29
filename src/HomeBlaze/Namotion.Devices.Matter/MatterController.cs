@@ -122,12 +122,14 @@ public partial class MatterController : BackgroundService,
     }
 
     /// <summary>Commissions a device; the node then appears in <see cref="Nodes"/>. Canceling only stops waiting.</summary>
+    /// <returns>The node ID of the commissioned device.</returns>
     /// <exception cref="InvalidOperationException">The controller is not connected, or commissioning failed; the message says why in plain words.</exception>
-    public async Task CommissionAsync(string code, bool networkOnly, CancellationToken cancellationToken)
+    public async Task<ulong> CommissionAsync(string code, bool networkOnly, CancellationToken cancellationToken)
     {
         try
         {
-            await GetConnection().CommissionAsync(code, networkOnly, cancellationToken);
+            var node = await GetConnection().CommissionAsync(code, networkOnly, cancellationToken);
+            return node.NodeId;
         }
         catch (MatterException exception)
         {

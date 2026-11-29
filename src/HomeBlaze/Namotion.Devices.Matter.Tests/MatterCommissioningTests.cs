@@ -78,6 +78,24 @@ public class MatterCommissioningTests
     }
 
     [Fact]
+    public async Task WhenCommissioningSucceeds_ThenTheNodeIdIsReturned()
+    {
+        // Arrange
+        await using var session = await MatterTestSession.StartAsync();
+        session.Server.Handler = request => request["command"]!.GetValue<string>() == "commission_with_code"
+            ? new MatterNodeBuilder(9).Build()
+            : null;
+
+        // Act
+        var nodeId = await session.Controller.CommissionAsync("MT:Y.K90AFN00A90648G00", networkOnly: true, CancellationToken.None);
+
+        // Assert
+        Assert.Equal(9UL, nodeId);
+        var request = await session.Server.ReadRequestAsync("commission_with_code");
+        Assert.True(request["args"]!["network_only"]!.GetValue<bool>());
+    }
+
+    [Fact]
     public async Task WhenCodeCannotBeDecoded_ThenOperationSaysTheCodeIsNotValid()
     {
         // Arrange
