@@ -75,7 +75,7 @@ Matter controller                         /Devices/Matter
          └─ Parts[endpoint]               child endpoints, such as the sensors of a multi-sensor
 ```
 
-A node shows the manufacturer, model, serial number and hardware version of the device and whether it is connected. A bridge such as the Hue Bridge is one node whose devices are the bridged devices. Keys are Matter IDs, so paths stay stable: `/Devices/Matter/Nodes[1]/Devices[3]` is endpoint 3 of node 1.
+A node shows the manufacturer, model, product code, serial number and hardware revision (`HardwareRevision`) of the device and whether it is connected. A bridge such as the Hue Bridge is one node whose devices are the bridged devices. Keys are Matter IDs, so paths stay stable: `/Devices/Matter/Nodes[1]/Devices[3]` is endpoint 3 of node 1.
 
 | Class | Matter device types | Interfaces |
 |---|---|---|
@@ -131,11 +131,13 @@ The device classes expose the HomeBlaze interfaces as `[Derived]` `[State]` prop
 
 ### One light class per Matter light device type
 
-Each Matter light device type has its own class, and each class adds to the one before it (on/off, dimmable, color temperature, extended color), so a light offers only the values and operations its type can have: an on/off light shows no brightness and no brightness operation. One class with every light interface would show empty brightness and color values and operations that always fail for most lights.
+Each Matter light device type (On/Off, Dimmable, Color Temperature and Extended Color Light) has its own class, each adding to the one before it.
+
+- Why: a light offers only the values and operations its type can have, so an on/off light shows no brightness and no brightness operation; one class with every light interface would show empty values and operations that always fail on most lights.
 
 ### Endpoint tree
 
-A node's endpoints become devices and parts by the server's endpoint parents: endpoint 0 is the node, an Aggregator that is not also a Bridged Node only groups and is skipped, a Bridged Node is a device named by its Bridged Device Basic Information, and the children of a device are its parts. Without endpoint parents, an endpoint's parent is the endpoint with the smallest Descriptor PartsList that contains it. The device class follows the endpoint's device types with a fixed priority, and a device whose types change is replaced.
+A node's endpoints become devices and parts by the server's endpoint parents: endpoint 0 is the node, an Aggregator that is not also a Bridged Node only groups and is skipped, a Bridged Node is a device named by its Bridged Device Basic Information, and the children of a device are its parts, which take the identity of the bridged device they belong to. Without endpoint parents, an endpoint's parent is the endpoint with the smallest Descriptor PartsList that contains it. The device class follows the endpoint's device types with a fixed priority, and a device whose types or parent change is replaced.
 
 - Alternatives: a flat list of endpoints, which splits a bridged multi-sensor into unrelated sensors and shows aggregators as devices; the PartsList alone, which lists every descendant, not only children.
 
@@ -145,9 +147,9 @@ Commands become operations of their cluster subject, so devices without a HomeBl
 
 - Alternatives: no generated operations, which leaves unmapped devices unusable without code; operations for every command, which would let agents decommission devices or change door lock codes; an allow list, which would have to grow with every new device type.
 
-### Clusters keyed by ID, manufacturer clusters skipped
+### Keys are Matter IDs, manufacturer clusters skipped
 
-Clusters are keyed by their full 32-bit ID. Clusters that a manufacturer defines have no generated subject and are not shown in this version (issue #1061); their IDs, which carry the vendor ID in the upper bits, fit the key type, so they can be added later without changing paths.
+Nodes, devices and clusters are keyed by their Matter IDs in the protocol's types: node IDs as `ulong`, because operational node IDs use the full 64-bit range, endpoint numbers as `ushort` and clusters by their full 32-bit ID. Clusters that a manufacturer defines have no generated subject and are not shown in this version (issue #1061); their IDs, which carry the vendor ID in the upper bits, fit the key type, so they can be added later without changing paths.
 
 ### No discovery and no setup component
 

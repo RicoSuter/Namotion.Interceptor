@@ -32,7 +32,7 @@ The controller ships in four pull requests:
 - **matterjs-server as a sidecar.** The Open Home Foundation's matterjs-server (Apache-2.0, based on matter.js) is the Matter controller of Home Assistant. It owns the fabric, commissioning (also over BLE), sessions, subscriptions, OTA and the Thread dataset, and offers a JSON WebSocket API.
 - **No interceptor connector.** A connector with attribute mapping, like Modbus, pays off when users model their own subjects. Matter's data model is standardized, so generated models cover it completely and the connector's only user would be the generated code. A generic "expose any subject as a Matter device" connector may make sense in the bridge sub-project and is decided there.
 - **A public, backend-neutral protocol library.** `Namotion.Matter` has an API in Matter terms (`IMatterController`, `MatterValue`, `IMatterValueWriter`), so a native backend can replace the WebSocket backend later without breaking consumers, and the bridge sub-project can build on it. This is a deliberate choice of the maintainer.
-- **Device classes own the mapped values, raw clusters stay readable by path.** Consumers get a clean device model in HomeBlaze units, and every Matter attribute stays reachable by path. Raw cluster properties have no `[State]`, so history, the property panel and agents see only the device values; `building-subjects.md` allows this for device libraries that mirror a protocol's data model. A `[State]` option for a collapsed Diagnostics group is deferred to issue #1060.
+- **Device classes own the mapped values, raw clusters stay readable by path.** The reasons, the alternatives and the subject decisions that follow from them (one light class per device type, the endpoint tree, the operation lists, clusters keyed by ID, no discovery) are recorded in the [Design Decisions](../devices/Matter.md#design-decisions) of the device documentation.
 
 ## Projects
 
@@ -107,7 +107,7 @@ public partial class OnOffCluster : MatterCluster      // base: global attribute
     public partial bool? OnOff { get; internal set; }
     public partial OnOff.StartUpOnOffEnum? StartUpOnOff { get; internal set; }
 
-    protected override void ApplyAttribute(uint attributeId, MatterValue value) { switch (attributeId) { ... } }
+    internal override void ApplyAttribute(uint attributeId, MatterValue value) { switch (attributeId) { ... } }
 
     [Operation] public Task OnAsync(CancellationToken cancellationToken = default) => ...;
     public Task SetStartUpOnOffAsync(OnOff.StartUpOnOffEnum? value, CancellationToken cancellationToken = default) => ...;
@@ -115,11 +115,11 @@ public partial class OnOffCluster : MatterCluster      // base: global attribute
 ```
 
 - Properties are nullable, in raw specification units, with `internal set`. `null` means not supported, not reported or unavailable.
-- Every raw property, including the global attributes (AttributeList, AcceptedCommandList, GeneratedCommandList, FeatureMap, ClusterRevision) in the `MatterCluster` base, is a tracked partial property without `[State]`: a path reads it, pages show it, and the Matter page of pull request 3b lists it, while history, the property panel and agents leave it out. A `[State]` option that shows such values in a collapsed Diagnostics group is deferred to issue #1060.
+- Every raw property, including the global attributes in the `MatterCluster` base, is a tracked partial property without `[State]`, see [Design Decisions](../devices/Matter.md#design-decisions).
 - Commands are methods, writable attributes get `Set...Async` methods. Setters are not intercepted, because a Matter write is a network round trip that can fail.
-- `[Operation]` is generated on request commands that answer with a status and whose mandatory fields are all numbers, booleans, strings, enums or bitmaps, so the generic UI can control even devices without a HomeBlaze mapping, with the exceptions listed under Operations. The operation dialog enters `int`, `long`, `float` and `double` only, so integers up to 16 bits widen to `int` and `uint32` to `long`, converted back with a range check. An optional field of another type, such as DoorLock's PIN code, is left out of that method and sent absent; such a command, and one with a mandatory field of another type, also gets an overload that takes the payload class.
-- Clusters with events get one record per event deriving from `MatterEvent : DeviceEvent`, which wraps the event payload record of `Namotion.Matter`. The cluster subject implements `IObservable<T>` for each, so automation can trigger on any Matter event with typed filter fields. The `Subject<T>` of an event type is created thread-safely on its first subscription.
-- All clusters except the excluded ones are generated; the selection happens at the device class level. A cluster without a generated class (a manufacturer-specific cluster) is not exposed in v1 (issue #1061); clusters are keyed by their full 32-bit ID, so such clusters fit later.
+- `[Operation]` is generated on request commands that answer with a status and whose fields the operation dialog can enter, titled with the humanized command name, following the deny and confirm lists of [Design Decisions](../devices/Matter.md#design-decisions). Integers up to 16 bits widen to `int` and `uint32` to `long`, converted back with a range check. A command with a field of another type also gets an overload that takes the payload class.
+- Clusters with events get one record per event deriving from `MatterEvent : DeviceEvent`, which wraps the event payload record of `Namotion.Matter`. The cluster subject implements `IObservable<T>` for each, so automation can trigger on any Matter event with typed filter fields. One `Subject<MatterEvent>` per cluster, created thread-safely on the first subscription, feeds the typed observables.
+- All clusters except the excluded ones are generated; the selection happens at the device class level. Manufacturer-specific clusters are not exposed in v1 (issue #1061).
 
 ## Subject Model
 
@@ -134,33 +134,11 @@ MatterController                      IHubDevice, IMonitoredService, IConnection
            └─ Parts: Dictionary<ushort, MatterDevice>       key: endpoint number; recursive
 ```
 
-Keys use the protocol's types: node IDs `ulong`, because operational node IDs use the full 64-bit range (imported test nodes start at 0xFFFFFFFE00000000), endpoint numbers `ushort` and cluster IDs `uint`, because manufacturer-specific cluster IDs carry the vendor ID in the upper 16 bits. The path resolver supports these key types, and an endpoint's clusters are those of its Descriptor ServerList (the clusters the attributes name when an endpoint reports none).
+Keys use the protocol's types (node IDs `ulong`, endpoint numbers `ushort`, cluster IDs `uint`), see [Design Decisions](../devices/Matter.md#design-decisions); the path resolver supports these key types.
 
-Device classes in v1:
+The device classes, their device types and interfaces are listed in [the device documentation](../devices/Matter.md#subjects). How a node's endpoints become devices and parts, and why there is one light class per device type, is in [Design Decisions](../devices/Matter.md#design-decisions).
 
-| Class | Device types | Interfaces |
-|---|---|---|
-| `MatterLight` | On/Off Light, Dimmable Light, Color Temperature Light, Extended Color Light | `ILightbulb`, `IBrightnessState`/`Controller`, `IColorState`/`Controller`, `IColorTemperatureState`/`Controller` |
-| `MatterPlug` | On/Off Plug-in Unit | `ISwitchDevice` |
-| `MatterTemperatureSensor` | Temperature Sensor | `ITemperatureSensor` |
-| `MatterHumiditySensor` | Humidity Sensor | `IHumiditySensor` |
-| `MatterOccupancySensor` | Occupancy Sensor | `IPresenceSensor` |
-| `MatterContactSensor` | Contact Sensor | `IDoorSensor` |
-| `MatterLightSensor` | Light Sensor | `ILightSensor` |
-| `MatterButton` | Generic Switch with the MomentarySwitch feature | `IButtonDevice`, `IObservable<ButtonEvent>` |
-
-A bridged device also implements `IDeviceInfo` from BridgedDeviceBasicInformation. Since a class implements an interface for all its instances, every device implements `IDeviceInfo`, from the node's BasicInformation when it is not bridged. A latching Generic Switch uses the `MatterDevice` fallback.
-
-**Endpoint tree rules.** The server's `endpoint_parents` gives each endpoint's parent.
-
-- Endpoint 0 (root node) is not a device; its BasicInformation goes onto `MatterNode`, and its clusters into `MatterNode.Clusters`.
-- An Aggregator endpoint that is not also a Bridged Node is skipped; its children attach to its parent.
-- A Bridged Node endpoint becomes a device that takes its name and reachability from BridgedDeviceBasicInformation (cluster 0x39). When the same endpoint also declares a device type, it gets that device class: a Hue light behind the Hue Bridge is one `MatterLight` without parts. An endpoint that is both a Bridged Node and an Aggregator (a bridge behind a bridge) is a device, and its children become its parts.
-- Child endpoints of a device go into its `Parts`: a bridged multi-sensor is one device with temperature, humidity and pressure parts. Endpoints whose parent is endpoint 0 are top-level devices, so a power strip without a composed parent endpoint shows one device per outlet.
-- An endpoint without an `endpoint_parents` entry, and every endpoint of a node without the field (a dump imported without it), gets as parent the endpoint with the smallest Descriptor PartsList that contains it, and is top-level when no PartsList contains it.
-- The device class follows the endpoint's Descriptor device type list, with a fixed priority when an endpoint declares several types. A device whose type list changes is replaced.
-
-**Mapping.** Device classes own the mapped values as `[State]` properties in HomeBlaze units. They compute them as `[Derived]` properties over the raw cluster subjects, read through the tracked `Clusters` dictionary: the interceptor recalculates them when a raw value or the set of clusters changes, so applying a raw value is the only write and nulling raw values also nulls the device values. The prototype of pull request 3 confirmed that the derived values follow both the raw values and a replaced `Clusters` dictionary. Interface methods call generated cluster commands. A capability whose cluster or feature is missing reads `null`, and its controller method throws `NotSupportedException`. Titles use the bridged node label, then the node label, then the product name. When a node has more than one top-level device without its own label (node label or bridged node label), each of them gets its endpoint number appended to the product name ("Power Strip 1", "Power Strip 2").
+**Mapping.** Device classes compute the HomeBlaze interfaces as `[Derived]` properties over the raw cluster subjects ([Design Decisions](../devices/Matter.md#design-decisions)). Interface methods call generated cluster commands. A capability whose cluster or feature is missing reads `null`, and its controller method throws `NotSupportedException`. The title rule is in [the device documentation](../devices/Matter.md#subjects).
 
 | Interface property | Matter attribute | Conversion |
 |---|---|---|
@@ -191,10 +169,7 @@ The press count of a multi-press stays available as the raw `MultiPressComplete`
 
 **Operations.** On the controller: `CommissionDevice(code)`. On a node: `Remove`, with `Purpose = OperationPurpose.Delete` and `RequiresConfirmation = true`. On a device whose endpoint has the Identify cluster: `Identify`. Wi-Fi credentials and the Thread dataset are set only on the controller page, never through an operation, so they reach neither the generic operation dialog nor MCP.
 
-Generated cluster operations follow two lists in `operations.json` of `Namotion.Devices.Matter.Generator`; the generator fails on an entry that names nothing:
-
-- A deny list, of clusters and of single commands (`Cluster.Command`), gets no `[Operation]`: the commands of clusters that administer the device or the fabric (Operational Credentials, General Commissioning, Administrator Commissioning, Network Commissioning, Time Synchronization, OTA Software Update Requestor, Diagnostic Logs, ICD Management and similar) and DoorLock's user, credential and schedule management. The C# methods still exist.
-- A confirm list gets `RequiresConfirmation = true`: commands that unlock or open access, DoorLock `UnlockDoor`, `UnlockWithTimeout` and `UnboltDoor`. The generator fails on a confirmed command that gets no `[Operation]`.
+Generated cluster operations follow the deny and confirm lists in `operations.json` of `Namotion.Devices.Matter.Generator`, see [Design Decisions](../devices/Matter.md#design-decisions); the generator fails on an entry that names nothing.
 
 **Extending to further device types** (locks, window coverings, electrical energy measurement) is a device class and a priority entry. `IDoorLock`, `IRollerShutter` and `IPowerMeter` exist; thermostats need a new interface in `HomeBlaze.Abstractions`.
 
@@ -256,7 +231,7 @@ Thread devices are reachable over IPv6 through a Thread border router. Commissio
 - `Namotion.Devices.Matter.Tests`: replayed server messages through the fake server: reconciliation in place, the endpoint tree rules (Aggregator, bridged multi-sensor with parts, a bridged Aggregator, composed power strip, the matterjs-server bridge, nested aggregator and Zigbee/DALI bridge fixtures, a Hue Bridge fixture recorded with the Hue Bridge verification (a follow-up after pull request 3a), a dump without `endpoint_parents`), device class selection, every row of the conversion and button tables, readings becoming `null` and coming back on availability changes, event timestamps by type, `device_command` payloads, the operation deny and confirm lists, and the subject generator.
 - Unit tests of the Thread setup run against a fake border router (dataset returned, 204 followed by network creation, unreachable) and a fake server (dataset sent when missing or different, not sent when equal).
 
-**Integration tests** (`Category=Integration`, run when the Matter code changes): a fixture starts matterjs-server and a matter.js virtual light through `npx` with pinned versions, commissions the light on the network with its QR code payload, whose full 12-bit discriminator keeps parallel runs apart, reads state, toggles it and observes the update, reads and writes an attribute, checks that the generated wire names are accepted, and removes the node. `import_test_node` loads recorded dumps of real devices to check their structure end to end. `Namotion.Devices.Matter.Tests` commissions the virtual light through the controller subject and switches it through `MatterLight`.
+**Integration tests** (`Category=Integration`, run when the Matter code changes): a fixture starts matterjs-server and a matter.js virtual light through `npx` with pinned versions, commissions the light on the network with its QR code payload, whose full 12-bit discriminator keeps parallel runs apart, reads state, toggles it and observes the update, reads and writes an attribute, checks that the generated wire names are accepted, and removes the node. `import_test_node` loads recorded dumps of real devices to check their structure end to end. `Namotion.Devices.Matter.Tests` commissions the virtual light through the controller subject and switches it through `MatterOnOffLight`.
 
 **Manual verification** after pull request 3a, as a follow-up: commission a Philips Hue Bridge on a real host and check on/off, brightness, color and color temperature of its lights, behavior after a HomeBlaze reconnect and after a matterjs-server restart. With a Thread radio: start the `thread` profile, check that the border router's REST API binds the pinned gateway address (also after a host restart) and that HomeBlaze creates the network and syncs the dataset, commission a Thread contact sensor over Bluetooth and check that open and close reach HomeBlaze, also after the host restarts.
 

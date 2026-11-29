@@ -69,8 +69,8 @@ public abstract partial class MatterCluster : ITitleProvider
     internal abstract ReadOnlySpan<uint> GetAttributeIds();
 
     /// <summary>Applies an attribute value, cluster-specific or global; a null value clears it, and an unknown attribute is ignored.</summary>
-    /// <exception cref="FormatException">The value does not have the attribute's type.</exception>
-    /// <exception cref="InvalidOperationException">The value does not have the attribute's type.</exception>
+    /// <exception cref="InvalidOperationException">The value is of another kind than the attribute, such as text for a number.</exception>
+    /// <exception cref="FormatException">The value does not fit the attribute's type, such as a number out of its range or a struct without a mandatory field.</exception>
     internal abstract void ApplyAttribute(uint attributeId, MatterValue value);
 
     /// <summary>Applies a node's attributes: values of this cluster that the snapshot does not hold become null.</summary>

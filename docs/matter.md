@@ -55,7 +55,7 @@ A connection is not reopened. When it is lost, also when the server announces it
 | `MatterNodeEventReceivedEvent` | A node reported a Matter event, such as a button press; `TimestampType` (`DeviceUptime`, `Epoch` or `ServerTime`) names the clock of `Timestamp` |
 | `MatterServerInfoUpdatedEvent` | Credentials or other server information changed |
 
-`RefreshNodeAsync(nodeId)` requests a node's current attributes. The node arrives as `MatterNodeUpdatedEvent` in `Events` at the position the server's answer arrived, ordered with the other events, before the task completes, so a consumer applies it like any other event. A request that is canceled or times out delivers no event. A consumer needs it where the server does not resend unchanged attributes, such as a bridged device that becomes reachable again.
+`RefreshNodeAsync(nodeId)` delivers a node's current attributes as a `MatterNodeUpdatedEvent` in `Events`, so a consumer applies it like any other event. It is for where the server does not resend unchanged attributes, such as a bridged device that becomes reachable again.
 
 Node IDs of groups (0xFFFFFFFFFFFF0000 and above) are not supported: a method taking a node ID throws `ArgumentOutOfRangeException` for one.
 
