@@ -1,3 +1,4 @@
+using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Storage.Abstractions;
 using Microsoft.Extensions.Logging;
 using Namotion.Interceptor.Tracking.Parent;
@@ -38,6 +39,24 @@ public partial class ZWaveHub
                 // Asynchronously, so that the background service does not continue (and open the port) on this thread.
                 _ = attemptCancellation.CancelAsync();
             }
+        }
+
+        return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Ends the current connection or its backoff wait and connects again at once, with the failure count reset, which reads
+    /// the stick's node list again, so that a node included or excluded with another tool appears or disappears. The devices
+    /// and components of the nodes that stay are kept. Returns without waiting for the reconnect; does nothing while the hub
+    /// is not running.
+    /// </summary>
+    [Operation(Title = "Reconnect", Description = "Closes the connection to the stick and connects again at once, which reads the node list again, for example after including a device with another tool.", Icon = "Sync", Position = 1)]
+    public Task ReconnectAsync(CancellationToken cancellationToken)
+    {
+        lock (_attemptLock)
+        {
+            // Asynchronously, so that the background service does not continue (and open the port) on this thread.
+            _ = _attemptCancellation?.CancelAsync();
         }
 
         return Task.CompletedTask;

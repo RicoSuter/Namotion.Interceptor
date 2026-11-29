@@ -45,7 +45,7 @@ public partial class ZWaveHub
                 }
                 catch (OperationCanceledException) when (attemptCancellation.IsCancellationRequested && !stoppingToken.IsCancellationRequested)
                 {
-                    // The configuration changed: connect again at once with the new settings.
+                    // The configuration changed or a reconnect was requested: connect again at once.
                     failureCount = 0;
                 }
                 finally

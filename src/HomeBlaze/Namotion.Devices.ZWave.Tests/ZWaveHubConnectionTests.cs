@@ -303,6 +303,49 @@ public class ZWaveHubConnectionTests
     }
 
     [Fact]
+    public async Task WhenANodeIsIncludedWhileConnectedAndTheHubReconnects_ThenItsDeviceAppearsAndTheOthersAreKept()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20), SimulatedNodes.BinarySwitch(21));
+        simulator.SetNetworkNodes(20);
+        var hub = ZWaveTestHost.CreateHub(simulator);
+        await using var running = await ZWaveTestHost.StartAsync(hub);
+        var component = await WaitForSwitchAsync(hub, 20, 0);
+        var device = hub.Devices[20];
+        simulator.SetNetworkNodes(20, 21);
+
+        // Act
+        await hub.ReconnectAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        await WaitForSwitchAsync(hub, 21, 0);
+        Assert.Equal(2, simulator.CountConnects());
+        Assert.Same(device, hub.Devices[20]);
+        Assert.Same(component, device.Switches[0]);
+        Assert.Equal([20, 21], hub.NetworkNodeIds);
+    }
+
+    [Fact]
+    public async Task WhenTheHubReconnectsDuringTheBackoff_ThenItConnectsAtOnce()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+        var hub = ZWaveTestHost.CreateHub(simulator);
+        await using var running = await ZWaveTestHost.StartAsync(hub);
+        await WaitForSwitchAsync(hub, 20, 0);
+        simulator.Stick.Disconnect();
+        await AsyncTestHelpers.WaitUntilAsync(() => !hub.IsConnected);
+        await simulator.Time.WaitForTimerAsync(ZWaveHub.InitialReconnectDelay);
+
+        // Act
+        await hub.ReconnectAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => hub.IsConnected && hub.Status == ServiceStatus.Running);
+        Assert.Equal(2, simulator.CountConnects());
+    }
+
+    [Fact]
     public async Task WhenANodeHasEndpoints_ThenEachEndpointGetsItsSwitchAndOperationsAddressIt()
     {
         // Arrange
