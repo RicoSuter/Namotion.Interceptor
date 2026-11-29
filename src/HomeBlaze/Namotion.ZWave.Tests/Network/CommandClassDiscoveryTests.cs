@@ -74,6 +74,30 @@ public class CommandClassDiscoveryTests
     }
 
     [Fact]
+    public async Task WhenANodeInformationFrameListsACommandClassReportedInVersionZero_ThenItIsNotAddedAgain()
+    {
+        // Arrange
+        var node = new SimulatedNode(20, SimulatedNodes.ListeningSwitchProtocolInfo, ZWaveCommandClassId.SwitchBinary, ZWaveCommandClassId.Meter, ZWaveCommandClassId.ManufacturerSpecific, ZWaveCommandClassId.Version)
+            .On<ManufacturerSpecificGet>(_ => new ManufacturerSpecificReport { ManufacturerId = 1, ProductTypeId = 2, ProductId = 3 })
+            .On<SwitchBinaryGet>(_ => new SwitchBinaryReport { CurrentValue = SwitchBinaryCurrentValue.Off })
+            .AnswersVersions(new() { [ZWaveCommandClassId.SwitchBinary] = 1, [ZWaveCommandClassId.Version] = 1, [ZWaveCommandClassId.ManufacturerSpecific] = 1 }, firmware: (1, 0));
+        var simulator = new SimulatedController(node);
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        controller.StartInterview();
+        // The dynamic refresh is the last step, so no answer of the interview counts as the frame's activity.
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[20].State.IsDynamicRefreshDone);
+        var activity = controller.Nodes[20].State.ActivitySequence;
+
+        // Act
+        simulator.Stick.SendFrame(FrameType.Request, FunctionId.ApplicationUpdate, [ApplicationUpdateType.NodeInfoReceived, 20, .. node.NodeInformation]);
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[20].State.ActivitySequence > activity);
+
+        // Assert
+        Assert.False(controller.Nodes[20].Endpoints[0].Supports(ZWaveCommandClassId.Meter));
+        Assert.Equal(1, controller.Nodes[20].Endpoints[0].SupportedCommandClasses[ZWaveCommandClassId.SwitchBinary]);
+    }
+
+    [Fact]
     public async Task WhenANodeReportsVersionZeroForManufacturerSpecific_ThenItIsKeptInVersionOne()
     {
         // Arrange
@@ -266,12 +290,19 @@ public class CommandClassDiscoveryTests
             })
             .AnswersVersions(new() { [ZWaveCommandClassId.SwitchBinary] = 1, [ZWaveCommandClassId.SensorMultilevel] = 5, [ZWaveCommandClassId.MultiChannel] = 1, [ZWaveCommandClassId.ManufacturerSpecific] = 1, [ZWaveCommandClassId.Version] = 2 }, firmware: (1, 0));
         node.On<SwitchBinarySet>(_ => null, endpoint: 2);
+        foreach (var endpoint in new byte[] { 0, 1, 2 })
+        {
+            node.On<SwitchBinaryGet>(_ => new SwitchBinaryReport { CurrentValue = SwitchBinaryCurrentValue.Off }, endpoint);
+            node.On<SensorMultilevelSupportedGetSensor>(_ => new SensorMultilevelSupportedSensorReport { BitMask = new byte[] { 0x00 } }, endpoint);
+            node.On<SensorMultilevelGet>(_ => new SensorMultilevelReport { SensorType = SensorMultilevelSensorType.Temperature, Scale = 0, Precision = 0, SensorValue = new byte[] { 20 } }, endpoint);
+        }
+
         var simulator = new SimulatedController(node);
 
         // Act
         await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
         controller.StartInterview();
-        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[30].InterviewStage >= ZWaveInterviewStage.CommandClasses);
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[30].State.IsDynamicRefreshDone);
         var endpoints = controller.Nodes[30].Endpoints;
         await endpoints[2].SwitchBinary.SetAsync(true).WaitAsync(TestTimeouts.Default);
 
@@ -332,31 +363,5 @@ public class CommandClassDiscoveryTests
         Assert.Single(received, item => item.Command is VersionGet);
         Assert.Equal(2, received.Count(item => item.Command is MultiChannelEndPointGet));
         Assert.Equal(3, controller.Nodes[30].Endpoints.Length);
-    }
-
-    /// <summary>Drops a node's first answer to a Get and records how many report timers the host had started by then.</summary>
-    private sealed class DroppedAnswer
-    {
-        private int _reportTimersBefore = -1;
-
-        public static DroppedAnswer Of<TGet>(SimulatedController simulator, SimulatedNode node, Func<TGet, IZWaveCommand?> answer)
-            where TGet : class, IZWaveCommand<TGet>
-        {
-            var dropped = new DroppedAnswer();
-            node.On<TGet>(get => Interlocked.CompareExchange(ref dropped._reportTimersBefore, CountReportTimers(simulator), -1) == -1 ? null : answer(get));
-            return dropped;
-        }
-
-        // A Get whose report arrived before the host waited for it starts no report timer, so the timers of the earlier Gets
-        // are counted when the node receives the dropped one: the host starts its timer only after that.
-        public async Task AdvancePastReportTimeoutAsync(SimulatedController simulator)
-        {
-            await AsyncTestHelpers.WaitUntilAsync(() => Volatile.Read(ref _reportTimersBefore) >= 0);
-            await simulator.Time.WaitForTimerAsync(ReportTimeout, Volatile.Read(ref _reportTimersBefore) + 1);
-            simulator.Time.Advance(ReportTimeout);
-        }
-
-        private static int CountReportTimers(SimulatedController simulator) =>
-            simulator.Time.Timers.Count(timer => timer.DueTime == ReportTimeout);
     }
 }

@@ -230,8 +230,7 @@ internal sealed class NodeSendQueue
         return await next.ConfigureAwait(false);
     }
 
-    // One snapshot per decision. The wake-up interval is not read yet, so a node that only wakes up manually (interval 0)
-    // is sent to sleep too.
+    // One snapshot per decision.
     private bool ShouldSendToSleep()
     {
         var state = _node.State;
@@ -241,13 +240,19 @@ internal sealed class NodeSendQueue
         }
 
         // As in zwave-js, only a node that supports Wake Up understands Wake Up No More Information.
-        if (state.Endpoints[0].Supports(ZWaveCommandClassId.WakeUp))
+        if (!state.Endpoints[0].Supports(ZWaveCommandClassId.WakeUp))
         {
-            return true;
+            _logger.TryLog(LogLevel.Debug, null, "Node {NodeId} does not support Wake Up, so it is not sent back to sleep.", _node.Id);
+            return false;
         }
 
-        _logger.TryLog(LogLevel.Debug, null, "Node {NodeId} does not support Wake Up, so it is not sent back to sleep.", _node.Id);
-        return false;
+        if (state.HasManualWakeUpOnly)
+        {
+            _logger.TryLog(LogLevel.Debug, null, "Node {NodeId} wakes up manually only, so it is not sent back to sleep.", _node.Id);
+            return false;
+        }
+
+        return true;
     }
 
     // One attempt; the node is asleep afterwards whatever the result, as zwave-js does, since it sleeps on its own after its

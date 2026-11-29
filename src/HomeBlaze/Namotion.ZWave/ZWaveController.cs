@@ -139,6 +139,7 @@ public sealed class ZWaveController : IAsyncDisposable
 
             controller = new ZWaveController(driver, options, logger, version, id, serialApiCapabilities, capabilities);
             await controller._network.InitializeNodesAsync(nodeIds, cancellationToken).ConfigureAwait(false);
+            await DeviceDescriptionLookup.ApplyOwnIdentityAsync(controller._network, serialApiCapabilities.ManufacturerId, serialApiCapabilities.ProductType, serialApiCapabilities.ProductId).ConfigureAwait(false);
 
             logger.TryLog(
                 LogLevel.Information,

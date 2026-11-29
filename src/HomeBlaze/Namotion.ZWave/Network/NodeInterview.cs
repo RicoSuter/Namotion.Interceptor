@@ -76,6 +76,7 @@ internal sealed class NodeInterview(ZWaveNetwork network, ZWaveController contro
     }
 
     // Each stage is skipped once it is complete, so a later attempt resumes after the last completed one. A failure throws.
+    // The current values are read last, still while the node is kept awake, and their failure does not fail the attempt.
     private async Task RunAttemptAsync(CancellationToken cancellationToken)
     {
         if (node.InterviewStage < ZWaveInterviewStage.NodeInfo)
@@ -88,17 +89,30 @@ internal sealed class NodeInterview(ZWaveNetwork network, ZWaveController contro
         if (node.InterviewStage < ZWaveInterviewStage.CommandClasses)
         {
             await new CommandClassInterview(network, node).RunAsync(cancellationToken).ConfigureAwait(false);
+            await new CapabilityInterview(network, node).RunAsync(cancellationToken).ConfigureAwait(false);
             await SetStageAsync(ZWaveInterviewStage.CommandClasses).ConfigureAwait(false);
         }
 
         if (node.InterviewStage < ZWaveInterviewStage.DeviceDatabase)
         {
-            await SetStageAsync(ZWaveInterviewStage.DeviceDatabase).ConfigureAwait(false);
+            var description = DeviceDescriptionLookup.Find(node);
+            DeviceDescriptionLookup.Log(_logger, node, description);
+            await network.InvokeAsync(() =>
+            {
+                node.State = node.State with { DeviceDescription = description };
+                SetStage(ZWaveInterviewStage.DeviceDatabase);
+            }).ConfigureAwait(false);
         }
 
         if (node.InterviewStage < ZWaveInterviewStage.Complete)
         {
             await SetStageAsync(ZWaveInterviewStage.Complete).ConfigureAwait(false);
+        }
+
+        if (!node.State.IsDynamicRefreshDone)
+        {
+            await new DynamicRefresh(network, node).RunAsync(cancellationToken).ConfigureAwait(false);
+            await network.InvokeAsync(() => node.State = node.State with { IsDynamicRefreshDone = true }).ConfigureAwait(false);
         }
     }
 

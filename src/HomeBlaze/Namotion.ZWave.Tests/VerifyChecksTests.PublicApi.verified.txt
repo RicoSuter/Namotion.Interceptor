@@ -8442,6 +8442,7 @@ namespace Namotion.ZWave.CommandClasses
         public void EncodePayload(System.Buffers.IBufferWriter<byte> buffer, byte version) { }
         public bool Equals(Namotion.ZWave.CommandClasses.SensorAlarmSupportedReport? other) { }
         public override int GetHashCode() { }
+        public System.Collections.Immutable.ImmutableArray<byte> GetSupportedSensorTypes() { }
         public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.SensorAlarmSupportedReport? command) { }
     }
     public sealed class SensorBinaryApi : Namotion.ZWave.CommandClasses.ZWaveCommandClassApi
@@ -8496,6 +8497,7 @@ namespace Namotion.ZWave.CommandClasses
         public void EncodePayload(System.Buffers.IBufferWriter<byte> buffer, byte version) { }
         public bool Equals(Namotion.ZWave.CommandClasses.SensorBinarySupportedSensorReport? other) { }
         public override int GetHashCode() { }
+        public System.Collections.Immutable.ImmutableArray<byte> GetSupportedSensorTypes() { }
         public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.SensorBinarySupportedSensorReport? command) { }
     }
     public sealed class SensorConfigurationSensorTriggerLevelGet : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.SensorConfigurationSensorTriggerLevelGet>, System.IEquatable<Namotion.ZWave.CommandClasses.SensorConfigurationSensorTriggerLevelGet>
@@ -12630,6 +12632,7 @@ namespace Namotion.ZWave
         public System.TimeSpan SendDataAbortTimeout { get; init; }
         public int SendDataAttempts { get; init; }
         public System.TimeSpan SendToSleepDelay { get; init; }
+        public bool SetWakeUpDestination { get; init; }
         public System.TimeProvider TimeProvider { get; init; }
     }
     public sealed class ZWaveEndpoint
@@ -12700,6 +12703,7 @@ namespace Namotion.ZWave
     }
     public sealed class ZWaveNode
     {
+        public Namotion.ZWave.DeviceDatabase.ZWaveDeviceDescription? DeviceDescription { get; }
         public System.Collections.Immutable.ImmutableArray<Namotion.ZWave.ZWaveEndpoint> Endpoints { get; }
         public Namotion.ZWave.DeviceDatabase.ZWaveVersion? FirmwareVersion { get; }
         public byte Id { get; }

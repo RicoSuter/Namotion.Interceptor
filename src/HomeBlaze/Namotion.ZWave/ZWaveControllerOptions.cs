@@ -73,6 +73,13 @@ public sealed record ZWaveControllerOptions
     public int InterviewAttempts { get; init; } = 5;
 
     /// <summary>
+    /// Whether the interview sets the wake-up destination of a sleeping node to the controller when it is another node,
+    /// with Wake Up Interval Set and the node's current interval; the only Set command the interview sends, and only to the
+    /// nodes of <see cref="ActiveNodeIds"/>. Default: true.
+    /// </summary>
+    public bool SetWakeUpDestination { get; init; } = true;
+
+    /// <summary>
     /// The nodes the controller sends frames to on its own, such as Supervision answers and the interview; null for all
     /// nodes. Reports of other nodes are still raised, and explicit calls such as <see cref="ZWaveEndpoint.SendAsync"/> are
     /// not restricted.

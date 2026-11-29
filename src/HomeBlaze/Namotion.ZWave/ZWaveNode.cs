@@ -54,6 +54,14 @@ public sealed class ZWaveNode
     public ZWaveVersion? FirmwareVersion =>
         Endpoints[0].GetCapabilityReport<VersionReport>() is { } report ? new ZWaveVersion(report.Firmware0Version, report.Firmware0SubVersion) : null;
 
+    /// <summary>
+    /// The device database's description of the product, found by <see cref="ManufacturerId"/>, <see cref="ProductType"/>,
+    /// <see cref="ProductId"/> and <see cref="FirmwareVersion"/> in the interview's
+    /// <see cref="ZWaveInterviewStage.DeviceDatabase"/> stage; for the controller's own node, by the controller's
+    /// identity at the connect. Null before, and when the database does not know the product or the identity is not known.
+    /// </summary>
+    public ZWaveDeviceDescription? DeviceDescription => _state.DeviceDescription;
+
     /// <summary>The root device at index 0, then the Multi Channel endpoints in ascending index order.</summary>
     public ImmutableArray<ZWaveEndpoint> Endpoints => _state.Endpoints;
 

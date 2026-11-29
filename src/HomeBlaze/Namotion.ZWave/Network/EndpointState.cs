@@ -24,6 +24,12 @@ internal sealed record EndpointState(
     /// <summary>The specific device class of a Multi Channel endpoint from its Capability Report; 0 for the root and while not known.</summary>
     public byte SpecificDeviceClass { get; init; }
 
+    /// <summary>
+    /// The command classes the node reported version 0 for, which <see cref="WithCommandClassVersion"/> removed and
+    /// <see cref="WithCommandClasses"/> does not add again.
+    /// </summary>
+    public FrozenSet<ZWaveCommandClassId> RemovedCommandClasses { get; init; } = FrozenSet<ZWaveCommandClassId>.Empty;
+
     public static EndpointState Create(IEnumerable<KeyValuePair<ZWaveCommandClassId, CommandClassState>> commandClasses)
     {
         var all = commandClasses.ToFrozenDictionary();
@@ -35,19 +41,26 @@ internal sealed record EndpointState(
 
     /// <summary>
     /// Adds the supported and controlled command classes of a list, such as a node information frame, keeping the known
-    /// versions and interview states and every command class the list does not name.
+    /// versions and interview states and every command class the list does not name. A command class of
+    /// <see cref="RemovedCommandClasses"/> is not added.
     /// </summary>
     public EndpointState WithCommandClasses(ZWaveCommandClassList list)
     {
         var commandClasses = CommandClasses.ToDictionary();
         foreach (var id in list.Supported)
         {
-            commandClasses[id] = commandClasses.GetValueOrDefault(id) with { IsSupported = true };
+            if (!RemovedCommandClasses.Contains(id))
+            {
+                commandClasses[id] = commandClasses.GetValueOrDefault(id) with { IsSupported = true };
+            }
         }
 
         foreach (var id in list.Controlled)
         {
-            commandClasses[id] = commandClasses.GetValueOrDefault(id) with { IsControlled = true };
+            if (!RemovedCommandClasses.Contains(id))
+            {
+                commandClasses[id] = commandClasses.GetValueOrDefault(id) with { IsControlled = true };
+            }
         }
 
         return WithCommandClassStates(commandClasses);
@@ -61,8 +74,9 @@ internal sealed record EndpointState(
     }
 
     /// <summary>
-    /// Applies the version the node reported for a command class of the endpoint. Version 0 removes the command class,
-    /// except Version and Manufacturer Specific, which every node must support and which become version 1. Basic in a
+    /// Applies the version the node reported for a command class of the endpoint. Version 0 removes the command class and
+    /// adds it to <see cref="RemovedCommandClasses"/>, except Version and Manufacturer Specific, which every node must
+    /// support and which become version 1. Basic in a
     /// version above 0 becomes supported, as no node information lists it. Any other command class keeps its flags, and
     /// one the endpoint does not list stays out.
     /// </summary>
@@ -91,7 +105,7 @@ internal sealed record EndpointState(
 
         var commandClasses = CommandClasses.ToDictionary();
         commandClasses.Remove(id);
-        return WithCommandClassStates(commandClasses);
+        return (this with { RemovedCommandClasses = RemovedCommandClasses.Append(id).ToFrozenSet() }).WithCommandClassStates(commandClasses);
     }
 
     /// <summary>Sets every command class whose version is not known to version 1.</summary>

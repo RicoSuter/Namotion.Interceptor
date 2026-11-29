@@ -64,7 +64,7 @@ internal sealed class CommandClassInterview(ZWaveNetwork network, ZWaveNode node
         }
 
         await QueryVersionAsync(root, root, ZWaveCommandClassId.Version, cancellationToken).ConfigureAwait(false);
-        var versionReport = await GetOrNullAsync<VersionReport>(root, new VersionGet(), null, cancellationToken).ConfigureAwait(false);
+        var versionReport = await InterviewRequests.GetOrNullAsync<VersionReport>(root, new VersionGet(), null, cancellationToken).ConfigureAwait(false);
         if (versionReport is null)
         {
             _logger.TryLog(node.Warnings.TakeLevel(), null, "Node {NodeId} did not answer Version Get; its firmware version is unknown.", node.Id);
@@ -89,7 +89,7 @@ internal sealed class CommandClassInterview(ZWaveNetwork network, ZWaveNode node
     // for a listed command class and adds none.
     private async Task QueryVersionAsync(ZWaveEndpoint root, ZWaveEndpoint endpoint, ZWaveCommandClassId commandClass, CancellationToken cancellationToken)
     {
-        var report = await GetOrNullAsync<VersionCommandClassReport>(
+        var report = await InterviewRequests.GetOrNullAsync<VersionCommandClassReport>(
             root,
             new VersionCommandClassGet { RequestedCommandClass = commandClass },
             candidate => candidate.RequestedCommandClass == commandClass,
@@ -180,10 +180,6 @@ internal sealed class CommandClassInterview(ZWaveNetwork network, ZWaveNode node
 
     private Task ApplyAsync(ZWaveEndpoint endpoint, Func<EndpointState, EndpointState> update) =>
         network.InvokeAsync(() => endpoint.State = update(endpoint.State));
-
-    private async Task<TReport?> GetOrNullAsync<TReport>(ZWaveEndpoint endpoint, IZWaveCommand request, Func<TReport, bool>? predicate, CancellationToken cancellationToken)
-        where TReport : class, IZWaveCommand<TReport> =>
-        (TReport?)await node.SendQueue.GetAsync(endpoint, request, predicate, returnsNullOnTimeout: true, cancellationToken).ConfigureAwait(false);
 
     private static bool NeedsInterview(ZWaveEndpoint endpoint, ZWaveCommandClassId commandClass) =>
         endpoint.State.CommandClasses.TryGetValue(commandClass, out var state) && state.IsSupported && !state.IsInterviewed;

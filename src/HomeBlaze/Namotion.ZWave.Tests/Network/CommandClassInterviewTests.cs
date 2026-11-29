@@ -1,0 +1,210 @@
+using System.Collections.Concurrent;
+using Namotion.Interceptor.Testing;
+using Namotion.ZWave.CommandClasses;
+using Namotion.ZWave.Tests.Testing;
+using Namotion.ZWave.Tests.Testing.Simulation;
+
+namespace Namotion.ZWave.Tests.Network;
+
+public class CommandClassInterviewTests
+{
+    private static readonly TimeSpan SendToSleepDelay = TimeSpan.FromMilliseconds(250);
+
+    [Fact]
+    public async Task WhenASensorIsInterviewed_ThenItsSupportedTypesAndScalesAreCapabilitiesAndItsValuesAreReported()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.SleepingSensor(21));
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        var temperatures = new ConcurrentQueue<decimal?>();
+        controller.CommandReceived += (_, args) => { if (args.Received.Command is SensorMultilevelReport report) temperatures.Enqueue(report.Value); };
+        controller.StartInterview();
+
+        // Act
+        simulator.WakeUp(21);
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[21].InterviewStage == ZWaveInterviewStage.Complete && !temperatures.IsEmpty);
+        var endpoint = controller.Nodes[21].Endpoints[0];
+
+        // Assert
+        Assert.Equal(new[] { SensorMultilevelSensorType.Temperature }, endpoint.SensorMultilevel.SupportedSensors!.GetSupportedSensorTypes());
+        Assert.Equal(new byte[] { 0 }, endpoint.SensorMultilevel.FindSupportedScales(SensorMultilevelSensorType.Temperature)!.GetSupportedScales());
+        Assert.Equal(3600u, endpoint.WakeUp.Interval!.Seconds);
+        Assert.Equal(300u, endpoint.WakeUp.IntervalCapabilities!.MinimumWakeUpIntervalSeconds);
+        Assert.Equal(21.5m, temperatures.First());
+        var get = Assert.IsType<SensorMultilevelGet>(Assert.Single(simulator.Nodes[21].Received, item => item.Command is SensorMultilevelGet).Command);
+        Assert.Equal((SensorMultilevelSensorType.Temperature, (byte)0), (get.SensorType, get.Scale));
+    }
+
+    [Fact]
+    public async Task WhenTheWakeUpDestinationIsAnotherNode_ThenTheInterviewSetsItToTheControllerWithTheCurrentInterval()
+    {
+        // Arrange
+        var node = SimulatedNodes.SleepingSensor(21);
+        uint interval = 1800;
+        byte destination = 7;
+        node.On<WakeUpIntervalGet>(_ => new WakeUpIntervalReport { Seconds = interval, NodeId = destination });
+        node.On<WakeUpIntervalSet>(set =>
+        {
+            interval = set.Seconds;
+            destination = set.NodeId;
+            return null;
+        });
+        var simulator = new SimulatedController(node);
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        controller.StartInterview();
+
+        // Act
+        simulator.WakeUp(21);
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[21].InterviewStage == ZWaveInterviewStage.Complete);
+
+        // Assert
+        var set = Assert.IsType<WakeUpIntervalSet>(Assert.Single(node.Received, item => item.Command is WakeUpIntervalSet).Command);
+        Assert.Equal(1800u, set.Seconds);
+        Assert.Equal(SimulatedController.OwnNodeId, set.NodeId);
+        Assert.Equal(SimulatedController.OwnNodeId, controller.Nodes[21].Endpoints[0].WakeUp.Interval!.NodeId);
+    }
+
+    [Fact]
+    public async Task WhenTheCurrentWakeUpIntervalIsOutsideTheCapabilities_ThenTheSetClampsIt()
+    {
+        // Arrange
+        var node = SimulatedNodes.SleepingSensor(21);
+        node.On<WakeUpIntervalGet>(_ => new WakeUpIntervalReport { Seconds = 100, NodeId = 0 });
+        node.On<WakeUpIntervalSet>(_ => null);
+        var simulator = new SimulatedController(node);
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        controller.StartInterview();
+
+        // Act
+        simulator.WakeUp(21);
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[21].InterviewStage == ZWaveInterviewStage.Complete);
+
+        // Assert
+        var set = Assert.IsType<WakeUpIntervalSet>(Assert.Single(node.Received, item => item.Command is WakeUpIntervalSet).Command);
+        Assert.Equal(300u, set.Seconds);
+    }
+
+    [Fact]
+    public async Task WhenSettingTheWakeUpDestinationIsDisabled_ThenTheInterviewSendsNoSet()
+    {
+        // Arrange
+        var node = SimulatedNodes.SleepingSensor(21);
+        node.On<WakeUpIntervalGet>(_ => new WakeUpIntervalReport { Seconds = 1800, NodeId = 7 });
+        var simulator = new SimulatedController(node);
+        await using var controller = await simulator.ConnectAsync(new ZWaveControllerOptions { SetWakeUpDestination = false }).WaitAsync(TestTimeouts.Default);
+        controller.StartInterview();
+
+        // Act
+        simulator.WakeUp(21);
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[21].InterviewStage == ZWaveInterviewStage.Complete);
+
+        // Assert
+        Assert.DoesNotContain(node.Received, item => item.Command is WakeUpIntervalSet);
+        Assert.Equal(7, controller.Nodes[21].Endpoints[0].WakeUp.Interval!.NodeId);
+    }
+
+    [Fact]
+    public async Task WhenTheProductIsInTheDeviceDatabase_ThenTheNodeHasItsDescription()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+
+        // Act
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        controller.StartInterview();
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[20].InterviewStage == ZWaveInterviewStage.Complete);
+
+        // Assert
+        Assert.Equal("ZW090", controller.Nodes[20].DeviceDescription?.Label);
+        Assert.Equal("ZW090", controller.Nodes[1].DeviceDescription?.Label);
+        Assert.Equal((ushort)0x005A, controller.Nodes[1].ProductId);
+    }
+
+    [Fact]
+    public async Task WhenTheProductIsNotInTheDeviceDatabase_ThenTheInterviewCompletesWithoutDescription()
+    {
+        // Arrange
+        var node = SimulatedNodes.BinarySwitch(20).On<ManufacturerSpecificGet>(_ => new ManufacturerSpecificReport { ManufacturerId = 0xFFFE, ProductTypeId = 0xFFFE, ProductId = 0xFFFE });
+        var simulator = new SimulatedController(node);
+
+        // Act
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        controller.StartInterview();
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[20].InterviewStage == ZWaveInterviewStage.Complete);
+
+        // Assert
+        Assert.Null(controller.Nodes[20].DeviceDescription);
+    }
+
+    [Fact]
+    public async Task WhenTheWakeUpIntervalIsZero_ThenTheNodeIsNotSentBackToSleep()
+    {
+        // Arrange
+        var logger = new RecordingLogger();
+        var node = SimulatedNodes.SleepingSensor(21);
+        node.On<WakeUpIntervalGet>(_ => new WakeUpIntervalReport { Seconds = 0, NodeId = SimulatedController.OwnNodeId });
+        var simulator = new SimulatedController(node);
+        await using var controller = await simulator.ConnectAsync(loggerFactory: new RecordingLoggerFactory(logger)).WaitAsync(TestTimeouts.Default);
+        controller.StartInterview();
+
+        // Act
+        simulator.WakeUp(21);
+        await AsyncTestHelpers.WaitUntilAsync(() => logger.Entries.Any(entry => entry.Message == "Node 21 wakes up manually only, so it is not sent back to sleep."));
+
+        // Assert
+        Assert.Equal(ZWaveInterviewStage.Complete, controller.Nodes[21].InterviewStage);
+        Assert.True(controller.Nodes[21].State.IsDynamicRefreshDone);
+        Assert.Equal(ZWaveNodeStatus.Awake, controller.Nodes[21].Status);
+        Assert.DoesNotContain(node.Received, item => item.Command is WakeUpNoMoreInformation);
+        Assert.DoesNotContain(simulator.Time.Timers, timer => timer.DueTime == SendToSleepDelay);
+    }
+
+    [Fact]
+    public async Task WhenAMeterIsInterviewed_ThenItsSupportedScalesAreCapabilitiesAndEachScaleIsRead()
+    {
+        // Arrange
+        var node = new SimulatedNode(20, SimulatedNodes.ListeningSwitchProtocolInfo, ZWaveCommandClassId.Meter, ZWaveCommandClassId.Notification, ZWaveCommandClassId.ManufacturerSpecific, ZWaveCommandClassId.Version)
+            .On<ManufacturerSpecificGet>(_ => new ManufacturerSpecificReport { ManufacturerId = 1, ProductTypeId = 2, ProductId = 3 })
+            .On<MeterSupportedGet>(_ => new MeterSupportedReport { MeterReset = true, MeterType = MeterType.ElectricMeter, RateType = 0, MST = false, ScaleSupported0 = 0b0000_0101 })
+            .On<MeterGet>(get => new MeterReport { MeterType = MeterType.ElectricMeter, RateType = MeterReportRateType.Import, ScaleBit2 = false, ScaleBits10 = get.Scale!.Value, Precision = 0, MeterValue = new byte[] { 0x01 } })
+            .On<NotificationSupportedGet>(_ => new NotificationSupportedReport { V1Alarm = false, BitMask = new byte[] { 0b0100_0000 } })
+            .On<NotificationEventSupportedGet>(get => new NotificationEventSupportedReport { NotificationType = get.NotificationType, BitMask = new byte[] { 0b0001_0000 } })
+            .AnswersVersions(new() { [ZWaveCommandClassId.Meter] = 3, [ZWaveCommandClassId.Notification] = 3, [ZWaveCommandClassId.ManufacturerSpecific] = 1, [ZWaveCommandClassId.Version] = 2 }, firmware: (1, 0));
+        var simulator = new SimulatedController(node);
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        controller.StartInterview();
+
+        // Act
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[20].State.IsDynamicRefreshDone);
+        var endpoint = controller.Nodes[20].Endpoints[0];
+
+        // Assert
+        Assert.Equal(new[] { 0, 2 }, endpoint.Meter.Supported!.GetSupportedScales());
+        Assert.Equal(new[] { NotificationType.AccessControl }, endpoint.Notification.Supported!.GetSupportedNotificationTypes());
+        Assert.Equal(new byte[] { 4 }, endpoint.Notification.FindSupportedEvents(NotificationType.AccessControl)!.GetSupportedEvents());
+        Assert.Equal(
+            new byte?[] { 0, 2 },
+            node.Received.Select(item => item.Command).OfType<MeterGet>().Select(get => get.Scale));
+        Assert.DoesNotContain(node.Received, item => item.Command is NotificationGet);
+    }
+
+    [Fact]
+    public async Task WhenAStaticReportIsMissing_ThenTheCommandClassIsInterviewedWithoutIt()
+    {
+        // Arrange
+        var node = SimulatedNodes.SleepingSensor(21);
+        var simulator = new SimulatedController(node);
+        var dropped = DroppedAnswer.Of<SensorMultilevelSupportedGetSensor>(simulator, node, _ => null);
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        controller.StartInterview();
+        simulator.WakeUp(21);
+
+        // Act
+        await dropped.AdvancePastReportTimeoutAsync(simulator);
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[21].InterviewStage == ZWaveInterviewStage.Complete);
+
+        // Assert
+        Assert.Null(controller.Nodes[21].Endpoints[0].SensorMultilevel.SupportedSensors);
+        Assert.DoesNotContain(node.Received, item => item.Command is SensorMultilevelSupportedGetScale);
+    }
+}

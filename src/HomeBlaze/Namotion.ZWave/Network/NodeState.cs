@@ -1,4 +1,6 @@
 using System.Collections.Immutable;
+using Namotion.ZWave.CommandClasses;
+using Namotion.ZWave.DeviceDatabase;
 
 namespace Namotion.ZWave.Network;
 
@@ -10,6 +12,7 @@ namespace Namotion.ZWave.Network;
 /// the node is alive again is still recognized as one that happened while it was dead. While <see cref="KeepAwakeCount"/>
 /// is above 0, an awake node is not sent back to sleep.
 /// <see cref="InterviewOutcome"/> is how the node's last interview of this connection ended, null while none ended.
+/// <see cref="IsDynamicRefreshDone"/> is set once the interview read the node's current values in this connection.
 /// </summary>
 internal sealed record NodeState(
     ZWaveProtocolInfo ProtocolInfo,
@@ -20,4 +23,13 @@ internal sealed record NodeState(
     long DeadSequence = 0,
     int KeepAwakeCount = 0,
     ZWaveInterviewStage InterviewStage = ZWaveInterviewStage.None,
-    InterviewOutcome? InterviewOutcome = null);
+    InterviewOutcome? InterviewOutcome = null,
+    ZWaveDeviceDescription? DeviceDescription = null,
+    bool IsDynamicRefreshDone = false)
+{
+    /// <summary>
+    /// Whether the root's Wake Up interval capability report says 0 seconds: the node wakes up only when its user wakes it,
+    /// and it is left awake until it falls asleep on its own instead of being sent back to sleep.
+    /// </summary>
+    public bool HasManualWakeUpOnly => Endpoints[0].GetCapabilityReport<WakeUpIntervalReport>()?.Seconds == 0;
+}

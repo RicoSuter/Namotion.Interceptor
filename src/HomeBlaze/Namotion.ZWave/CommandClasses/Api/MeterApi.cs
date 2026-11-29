@@ -6,6 +6,7 @@ namespace Namotion.ZWave.CommandClasses;
 public sealed class MeterApi : ZWaveCommandClassApi
 {
     private const int ExtendedScale = 7;
+    private const int VersionTwoMaximumScale = 3;
 
     // Rate type 0 is "unspecified"; from version 4 it shares a byte with the scale, so it is always written with one.
     private const MeterGetRateType UnspecifiedRateType = 0;
@@ -38,16 +39,27 @@ public sealed class MeterApi : ZWaveCommandClassApi
     public Task ResetAsync(CancellationToken cancellationToken = default) =>
         Endpoint.SendAsync(new MeterReset(), cancellationToken);
 
-    // The same Get is valid in every version: the encoder writes only the fields of the endpoint's version and rejects a
-    // scale above the version's field. Scale 2 is not written before version 4, so a scale above 7 is rejected here.
-    private MeterGet CreateGet(int? scale)
+    /// <summary>
+    /// The highest scale a Meter Get of <paramref name="version"/> can carry: 3 in version 2, 7 in version 3, and from
+    /// version 4 7 plus Scale 2. Version 1 sends no scale, so any scale up to 7 is accepted and only filters the report.
+    /// </summary>
+    internal static int GetMaximumScale(byte version) => version switch
+    {
+        >= 4 => ExtendedScale + byte.MaxValue,
+        2 => VersionTwoMaximumScale,
+        _ => ExtendedScale
+    };
+
+    // The same Get is valid in every version: the encoder writes only the fields of the endpoint's version. Scale 2 is not
+    // written before version 4, so a scale above 7 is rejected here.
+    internal MeterGet CreateGet(int? scale)
     {
         if (scale is not { } value)
         {
             return new MeterGet();
         }
 
-        var maximum = CommandEncoding.GetVersion(Endpoint, CommandClass) >= 4 ? ExtendedScale + byte.MaxValue : ExtendedScale;
+        var maximum = GetMaximumScale(CommandEncoding.GetVersion(Endpoint, CommandClass));
         if (value < 0 || value > maximum)
         {
             throw new ArgumentOutOfRangeException(nameof(scale), value, $"The scale must be 0 to {maximum} in the endpoint's Meter version.");
