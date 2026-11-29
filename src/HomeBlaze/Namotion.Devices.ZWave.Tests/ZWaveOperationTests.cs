@@ -16,11 +16,12 @@ public class ZWaveOperationTests
         var simulator = new SimulatedController(TestNodes.BasicOnly(20, isMultilevel: false));
         var hub = ZWaveTestHost.CreateHub(simulator);
         await using var running = await ZWaveTestHost.StartAsync(hub);
-        // The SDK's refresh reads no Basic value, so the switch is unknown until a report or a read-back.
         ZWaveSwitch? found = null;
         await AsyncTestHelpers.WaitUntilAsync(() =>
-            hub.Devices.TryGetValue(20, out var device) && device.InterviewOutcome == ZWaveInterviewOutcome.Complete && device.Switches.TryGetValue(0, out found));
+            hub.Devices.TryGetValue(20, out var device) && device.Switches.TryGetValue(0, out found) && found.IsOn is not null);
         var component = found!;
+        var isOnAfterConnect = component.IsOn;
+        var commandsAfterConnect = GetCommands(simulator, 20);
 
         // Act
         await component.TurnOnAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
@@ -29,6 +30,8 @@ public class ZWaveOperationTests
         await component.TurnOffAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
 
         // Assert
+        Assert.False(isOnAfterConnect);
+        Assert.Single(commandsAfterConnect, command => command is BasicGet);
         Assert.Equal(ZWaveCommandClassId.Basic, component.Source);
         Assert.Equal(0xFF, Assert.IsType<BasicSet>(commandsAfterTurnOn[^2]).Value);
         Assert.IsType<BasicGet>(commandsAfterTurnOn[^1]);
@@ -41,11 +44,13 @@ public class ZWaveOperationTests
     [Fact]
     public async Task WhenABasicDimmerIsTurnedOnAndDimmed_ThenBasicSetsTheLastLevelAndTheBrightnessLevel()
     {
-        // Arrange: the SDK's refresh reads no Basic value, so the dimmer is unknown until a report or a read-back.
+        // Arrange
         var simulator = new SimulatedController(TestNodes.BasicOnly(21, isMultilevel: true));
         var hub = ZWaveTestHost.CreateHub(simulator);
         await using var running = await ZWaveTestHost.StartAsync(hub);
-        var component = await WaitForDimmerAsync(hub, 21, isValueRead: false);
+        var component = await WaitForDimmerAsync(hub, 21);
+        var isOnAfterConnect = component.IsOn;
+        var brightnessAfterConnect = component.Brightness;
 
         // Act
         await component.TurnOnAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
@@ -53,6 +58,8 @@ public class ZWaveOperationTests
         await component.SetBrightnessAsync(0.5m, CancellationToken.None).WaitAsync(TestTimeouts.Default);
 
         // Assert
+        Assert.False(isOnAfterConnect);
+        Assert.Equal(0m, brightnessAfterConnect);
         Assert.Equal(ZWaveCommandClassId.Basic, component.Source);
         Assert.Equal(0xFF, Assert.IsType<BasicSet>(turnOn).Value);
         var commands = GetCommands(simulator, 21);
@@ -150,11 +157,11 @@ public class ZWaveOperationTests
     private static IZWaveCommand[] GetCommands(SimulatedController simulator, byte nodeId) =>
         [.. simulator.Nodes[nodeId].Received.Select(item => item.Command)];
 
-    private static async Task<ZWaveDimmer> WaitForDimmerAsync(ZWaveHub hub, int nodeId, bool isValueRead = true)
+    private static async Task<ZWaveDimmer> WaitForDimmerAsync(ZWaveHub hub, int nodeId)
     {
         ZWaveDimmer? component = null;
         await AsyncTestHelpers.WaitUntilAsync(() =>
-            hub.Devices.TryGetValue(nodeId, out var device) && device.Dimmers.TryGetValue(0, out component) && (!isValueRead || component.IsOn is not null));
+            hub.Devices.TryGetValue(nodeId, out var device) && device.Dimmers.TryGetValue(0, out component) && component.IsOn is not null);
         return component!;
     }
 
