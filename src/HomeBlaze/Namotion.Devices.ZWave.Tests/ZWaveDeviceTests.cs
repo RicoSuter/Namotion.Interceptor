@@ -1,4 +1,5 @@
 using HomeBlaze.Abstractions.Inputs;
+using HomeBlaze.Abstractions.Sensors;
 using Microsoft.Extensions.Time.Testing;
 using Namotion.Devices.ZWave.Mapping;
 using Namotion.Devices.ZWave.Tests.Testing;
@@ -13,6 +14,10 @@ public class ZWaveDeviceTests
 
     private static readonly ZWaveNodeFacts Plug = Facts.Node(
         Facts.Endpoint(0, 0x10, 0x01, (ZWaveCommandClassId.SwitchBinary, 1), (ZWaveCommandClassId.Battery, 1)));
+
+    // Notification version 2 has no supported report, so its components come from reports.
+    private static readonly ZWaveNodeFacts ReportDefinedNotifications = Facts.Node(
+        Facts.Endpoint(0, 0x07, 0x01, (ZWaveCommandClassId.Notification, 2)));
 
     [Fact]
     public void WhenACompleteNodeIsReconciled_ThenItsPlannedComponentsAreCreated()
@@ -284,6 +289,53 @@ public class ZWaveDeviceTests
         Assert.Equal(3, device.Notifications["1-HomeSecurity"].Event);
     }
 
+    [Fact]
+    public void WhenADoorContactSendsAnIdleForTheWholeHomeSecurityType_ThenItGainsNoPresenceOrTamperSensor()
+    {
+        // Arrange
+        var device = CreateReconciled(ReportDefinedNotifications);
+        device.ApplyCommand(Received(Notification(NotificationType.AccessControl, 0x16)), Timestamp);
+
+        // Act
+        device.ApplyCommand(Received(Notification(NotificationType.HomeSecurity, 0)), Timestamp);
+
+        // Assert
+        Assert.Equal(DoorState.Open, device.DoorSensors[0].DoorState);
+        Assert.Empty(device.PresenceSensors);
+        Assert.Null(device.Tamper);
+    }
+
+    [Fact]
+    public void WhenAMotionSensorSendsAnIdleForTheWholeHomeSecurityType_ThenItClearsThePresenceAndGainsNoTamperSensor()
+    {
+        // Arrange
+        var device = CreateReconciled(ReportDefinedNotifications);
+        device.ApplyCommand(Received(Notification(NotificationType.HomeSecurity, 0x08)), Timestamp);
+
+        // Act
+        device.ApplyCommand(Received(Notification(NotificationType.HomeSecurity, 0)), Timestamp);
+
+        // Assert
+        Assert.False(device.PresenceSensors[0].IsPresent);
+        Assert.Null(device.Tamper);
+    }
+
+    [Fact]
+    public void WhenASmokeDetectorReportsIdleBeforeItsFirstAlarm_ThenTheSmokeSensorIsCreatedOnlyByTheAlarm()
+    {
+        // Arrange
+        var device = CreateReconciled(ReportDefinedNotifications);
+
+        // Act
+        device.ApplyCommand(Received(Notification(NotificationType.Smoke, 0)), Timestamp);
+        var isCreatedByTheIdle = device.SmokeSensors.Count > 0;
+        device.ApplyCommand(Received(Notification(NotificationType.Smoke, 0x02)), Timestamp);
+
+        // Assert
+        Assert.False(isCreatedByTheIdle);
+        Assert.True(device.SmokeSensors[0].IsSmokeDetected);
+    }
+
     [Theory]
     [InlineData(false, true)]
     [InlineData(true, false)]
@@ -403,6 +455,15 @@ public class ZWaveDeviceTests
         var exception = await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => device.SetConfigurationParameterAsync(1, value, size, CancellationToken.None));
         Assert.Equal("value", exception.ParamName);
     }
+
+    private static NotificationReport Notification(NotificationType notificationType, byte notificationEvent) => new()
+    {
+        V1AlarmType = 0,
+        V1AlarmLevel = 0,
+        NotificationStatus = NotificationStatus.On,
+        NotificationType = notificationType,
+        Event = notificationEvent
+    };
 
     private static ZWaveDevice CreateReconciled(ZWaveNodeFacts facts)
     {
