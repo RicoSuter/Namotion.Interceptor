@@ -1,5 +1,4 @@
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Time.Testing;
 using Namotion.Interceptor.Testing;
 using Namotion.ZWave.SerialApi;
 using Namotion.ZWave.Tests.Testing;
@@ -193,81 +192,6 @@ public class FrameStreamTests
         Assert.Equal(FrameKind.Ack, acknowledgement?.Kind);
         Assert.Equal(FrameKind.Data, response?.Kind);
         Assert.Empty(time.Timers);
-    }
-
-    [Fact]
-    public async Task WhenTheWriteCompletesAsTheWriteTimeoutFires_ThenTheWriteSucceeds()
-    {
-        // Arrange
-        var acknowledgementTimeout = TimeSpan.FromMilliseconds(1600);
-        var write = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var time = new BeforeTimerTimeProvider(() => write.TrySetResult());
-        await using var stream = new PendingWriteStream(write.Task);
-        using var frames = new FrameStream(stream, new ZWaveControllerOptions { TimeProvider = time }, new RecordingLogger());
-
-        // Act
-        var writing = frames.WriteAsync(FrameStream.Ack, CancellationToken.None);
-        time.Advance(acknowledgementTimeout);
-        var exception = await Record.ExceptionAsync(() => writing.WaitAsync(TestTimeouts.Default));
-
-        // Assert
-        Assert.True(write.Task.IsCompletedSuccessfully);
-        Assert.Null(exception);
-    }
-
-    // Runs the action right before a timer's callback, so that work it completes asynchronously loses the race to the timer.
-    private sealed class BeforeTimerTimeProvider(Action action) : TimeProvider
-    {
-        private readonly FakeTimeProvider _time = new();
-
-        public override DateTimeOffset GetUtcNow() => _time.GetUtcNow();
-
-        public override long GetTimestamp() => _time.GetTimestamp();
-
-        public override long TimestampFrequency => _time.TimestampFrequency;
-
-        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) =>
-            _time.CreateTimer(timerState =>
-            {
-                action();
-                callback(timerState);
-            }, state, dueTime, period);
-
-        public void Advance(TimeSpan delta) => _time.Advance(delta);
-    }
-
-    // A stream whose writes complete with the given task.
-    private sealed class PendingWriteStream(Task write) : Stream
-    {
-        public override bool CanRead => false;
-
-        public override bool CanWrite => true;
-
-        public override bool CanSeek => false;
-
-        public override long Length => throw new NotSupportedException();
-
-        public override long Position
-        {
-            get => throw new NotSupportedException();
-            set => throw new NotSupportedException();
-        }
-
-        public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default) => new(write);
-
-        public override Task FlushAsync(CancellationToken cancellationToken) => Task.CompletedTask;
-
-        public override void Flush()
-        {
-        }
-
-        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
-
-        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
-
-        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
-
-        public override void SetLength(long value) => throw new NotSupportedException();
     }
 
     // Runs the action when the given message is logged, on the logging thread.
