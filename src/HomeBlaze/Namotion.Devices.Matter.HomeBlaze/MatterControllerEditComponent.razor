@@ -29,8 +29,8 @@
     private string? _serverUrl = MatterController.DefaultServerUrl;
     private int _retryIntervalSeconds = MatterController.DefaultRetryIntervalSeconds;
 
-    private string? _originalServerUrl = MatterController.DefaultServerUrl;
-    private int _originalRetryIntervalSeconds = MatterController.DefaultRetryIntervalSeconds;
+    private string? _originalServerUrl;
+    private int _originalRetryIntervalSeconds;
 
     public bool IsValid => ValidateServerUrl(_serverUrl) is null && _retryIntervalSeconds >= 1;
 
