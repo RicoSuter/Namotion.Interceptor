@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Xunit;
 
@@ -83,6 +84,60 @@ public class ShellyRpcClientTests
 
         // Act & Assert
         await Assert.ThrowsAsync<HttpRequestException>(() => rpc.CallAsync("Script.List", null, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task WhenParameterContainsQuote_ThenBodyEscapesItWithBackslashAndRoundTrips()
+    {
+        // Arrange
+        string? capturedBody = null;
+        using var client = new HttpClient(new StubHandler(async request =>
+        {
+            capturedBody = await request.Content!.ReadAsStringAsync();
+            return Json("""{ "id": 1, "result": {} }""");
+        }));
+        var rpc = new ShellyRpcClient(client, "shelly.test");
+
+        // Act
+        await rpc.CallAsync("Script.PutCode", new JsonObject { ["code"] = "print(\"a\");" }, CancellationToken.None);
+
+        // Assert
+        Assert.Contains("\\\"", capturedBody);
+        Assert.DoesNotContain("\\u0022", capturedBody);
+        Assert.Equal("print(\"a\");", JsonNode.Parse(capturedBody!)!["params"]!["code"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task WhenParametersAreNull_ThenRequestHasNoParams()
+    {
+        // Arrange
+        string? capturedBody = null;
+        using var client = new HttpClient(new StubHandler(async request =>
+        {
+            capturedBody = await request.Content!.ReadAsStringAsync();
+            return Json("""{ "id": 1, "result": {} }""");
+        }));
+        var rpc = new ShellyRpcClient(client, "shelly.test");
+
+        // Act
+        await rpc.CallAsync("Script.List", null, CancellationToken.None);
+
+        // Assert
+        Assert.Null(JsonNode.Parse(capturedBody!)!["params"]);
+    }
+
+    [Fact]
+    public async Task WhenResponseHasNoResult_ThenReturnsUndefinedElement()
+    {
+        // Arrange
+        using var client = new HttpClient(new StubHandler(_ => Task.FromResult(Json("""{ "id": 1 }"""))));
+        var rpc = new ShellyRpcClient(client, "shelly.test");
+
+        // Act
+        var result = await rpc.CallAsync("Script.Stop", null, CancellationToken.None);
+
+        // Assert
+        Assert.Equal(JsonValueKind.Undefined, result.ValueKind);
     }
 
     private static HttpResponseMessage Json(string json) =>

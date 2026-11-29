@@ -24,7 +24,7 @@ internal sealed class ShellyScriptDefinition
         if (!normalizedCode.EndsWith('\n'))
             normalizedCode += "\n";
 
-        // Script.GetCode pages by bytes, so the code is compared page by page only when bytes and characters match.
+        // Script.GetCode and Script.PutCode work in bytes while the code is chunked and compared as characters, which match only for ASCII.
         if (!Ascii.IsValid(normalizedCode))
             throw new ArgumentException("The code of a managed script must be ASCII.", nameof(code));
 
