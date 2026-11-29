@@ -115,7 +115,7 @@ else
                 {
                     var device = Hub.Devices.GetValueOrDefault(row.NodeId);
                     // The node list is known only while the stick of the configured network is connected.
-                    var isNotInNetwork = !row.IsInNetwork && Hub.IsConnected && !Hub.IsHomeIdMismatch;
+                    var isNotInNetwork = Hub.IsConnected && !Hub.IsHomeIdMismatch && !Hub.NetworkNodeIds.Contains(row.NodeId);
                     <tr>
                         <td>@row.NodeId</td>
                         <td>@(device?.Model ?? "-")</td>
@@ -190,14 +190,13 @@ else
         _portText = _model.Port > 0 ? _model.Port.ToString(System.Globalization.CultureInfo.InvariantCulture) : null;
         _originalConfigurations = new Dictionary<int, ZWaveDeviceConfiguration>(Hub.DeviceConfigurations);
 
-        var networkNodeIds = Hub.NetworkNodeIds.ToHashSet();
-        _rows = networkNodeIds
+        _rows = Hub.NetworkNodeIds
             .Union(Hub.DeviceConfigurations.Keys)
             .Order()
             .Select(nodeId =>
             {
                 var configuration = Hub.DeviceConfigurations.GetValueOrDefault(nodeId);
-                return new DeviceRow(nodeId, networkNodeIds.Contains(nodeId), configuration?.IsHidden == true)
+                return new DeviceRow(nodeId, configuration?.IsHidden == true)
                 {
                     Name = configuration?.Name,
                     IsHidden = configuration?.IsHidden == true
@@ -271,11 +270,9 @@ else
         IsDirtyChanged?.Invoke(false);
     }
 
-    private sealed class DeviceRow(int nodeId, bool isInNetwork, bool isHiddenAtLoad)
+    private sealed class DeviceRow(int nodeId, bool isHiddenAtLoad)
     {
         public int NodeId { get; } = nodeId;
-
-        public bool IsInNetwork { get; } = isInNetwork;
 
         public bool IsHiddenAtLoad { get; } = isHiddenAtLoad;
 

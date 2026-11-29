@@ -157,6 +157,41 @@ public class ZWaveEditTests
     }
 
     [Fact]
+    public async Task WhenTheHubConnectsWhileItsEditDialogIsOpen_ThenOnlyTheConfiguredNodeThatIsNotInTheNetworkIsShownAsSuch()
+    {
+        // Arrange
+        var (name, hub) = await _fixture.AddSubjectToRootAsync<ZWaveHub>();
+        try
+        {
+            hub.DeviceConfigurations = new Dictionary<int, ZWaveDeviceConfiguration>
+            {
+                [20] = new() { Name = "Plug" },
+                [99] = new() { Name = "Gone" }
+            };
+            var page = await _fixture.CreatePageAsync();
+            var dialog = await OpenEditDialogAsync(page, name, 2);
+            var notInNetwork = dialog.GetByText("not in the network", new() { Exact = true });
+            await Assertions.Expect(dialog.GetByLabel("Hide node 20", new() { Exact = true })).ToBeVisibleAsync(new() { Timeout = Timeout });
+            await Assertions.Expect(notInNetwork).ToHaveCountAsync(0);
+
+            // Act: the state a connect sets; the dialog does not observe the hub, so an edit renders it again.
+            hub.NetworkNodeIds = [20];
+            hub.Devices = new Dictionary<int, ZWaveDevice> { [20] = new(hub, 20) };
+            hub.IsConnected = true;
+            await dialog.GetByLabel("Name of node 20", new() { Exact = true }).FillAsync("Plug 2");
+
+            // Assert
+            await Assertions.Expect(dialog.GetByLabel("Remove node 99", new() { Exact = true })).ToHaveCountAsync(1, new() { Timeout = Timeout });
+            await Assertions.Expect(notInNetwork).ToHaveCountAsync(1);
+            await Assertions.Expect(dialog.GetByLabel("Remove node 20", new() { Exact = true })).ToHaveCountAsync(0);
+        }
+        finally
+        {
+            _fixture.RemoveSubjectFromRoot(name, hub);
+        }
+    }
+
+    [Fact]
     public async Task WhenTwoTabsEditTheDevicesOfTheSameHub_ThenTheSecondSaveKeepsTheNameTheFirstSaved()
     {
         // Arrange
@@ -240,8 +275,14 @@ public class ZWaveEditTests
         await page.WaitUntilInteractiveAsync(Timeout);
         var panes = page.Locator("#scrollContainer [data-testid='subject-pane']");
         await Assertions.Expect(panes).ToHaveCountAsync(paneCount, new() { Timeout = Timeout });
-        await panes.Last.GetByRole(AriaRole.Button, new() { Name = "Edit", Exact = true }).ClickAsync();
-        var dialog = page.GetByRole(AriaRole.Dialog);
+        return await ClickEditAsync(page);
+    }
+
+    // Opens the edit dialog of the last pane without loading the page again, so that it runs on the same circuit.
+    private static async Task<ILocator> ClickEditAsync(IPage page)
+    {
+        await page.Locator("#scrollContainer [data-testid='subject-pane']").Last.GetByRole(AriaRole.Button, new() { Name = "Edit", Exact = true }).ClickAsync();
+        var dialog = page.GetByRole(AriaRole.Dialog).Filter(new() { Has = page.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }) });
         await Assertions.Expect(dialog.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true })).ToBeVisibleAsync(new() { Timeout = Timeout });
         return dialog;
     }
