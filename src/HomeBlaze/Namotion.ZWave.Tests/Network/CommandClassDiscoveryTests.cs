@@ -339,6 +339,27 @@ public class CommandClassDiscoveryTests
     }
 
     [Fact]
+    public async Task WhenTheManufacturerSpecificReportIsMissingInTheLastAttempt_ThenTheInterviewCompletesWithoutAnIdentity()
+    {
+        // Arrange
+        var node = SimulatedNodes.BinarySwitch(20);
+        var simulator = new SimulatedController(node);
+        var dropped = DroppedAnswer.Of<ManufacturerSpecificGet>(simulator, node, _ => new ManufacturerSpecificReport { ManufacturerId = 0x0086, ProductTypeId = 0x0001, ProductId = 0x005A });
+
+        // Act
+        await using var controller = await simulator.ConnectAsync(new ZWaveControllerOptions { InterviewAttempts = 1 }).WaitAsync(TestTimeouts.Default);
+        controller.StartInterview();
+        await dropped.AdvancePastReportTimeoutAsync(simulator);
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[20].InterviewStage == ZWaveInterviewStage.Complete);
+
+        // Assert
+        Assert.Null(controller.Nodes[20].ManufacturerId);
+        Assert.Null(controller.Nodes[20].DeviceDescription);
+        Assert.Single(simulator.Nodes[20].Received, item => item.Command is ManufacturerSpecificGet);
+        Assert.NotNull(controller.Nodes[20].FirmwareVersion);
+    }
+
+    [Fact]
     public async Task WhenTheEndPointReportIsMissing_ThenTheNextAttemptResumesAtMultiChannelWithoutAskingForTheIdentityAndVersionsAgain()
     {
         // Arrange

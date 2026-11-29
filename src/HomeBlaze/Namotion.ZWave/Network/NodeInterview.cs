@@ -49,7 +49,7 @@ internal sealed class NodeInterview(ZWaveNetwork network, ZWaveController contro
                 var keepAwake = await NodeKeepAwake.AcquireAsync(network, node).ConfigureAwait(false);
                 await using (keepAwake.ConfigureAwait(false))
                 {
-                    await RunAttemptAsync(cancellationToken).ConfigureAwait(false);
+                    await RunAttemptAsync(attempt >= attempts, cancellationToken).ConfigureAwait(false);
                     return InterviewOutcome.Complete;
                 }
             }
@@ -78,7 +78,7 @@ internal sealed class NodeInterview(ZWaveNetwork network, ZWaveController contro
     // Each stage is skipped once it is complete, so a later attempt resumes after the last completed one. A failure throws.
     // The current values are read last, still while the node is kept awake, and their failure does not fail the attempt
     // unless the node was dead.
-    private async Task RunAttemptAsync(CancellationToken cancellationToken)
+    private async Task RunAttemptAsync(bool isLastAttempt, CancellationToken cancellationToken)
     {
         if (node.InterviewStage < ZWaveInterviewStage.NodeInfo)
         {
@@ -89,7 +89,7 @@ internal sealed class NodeInterview(ZWaveNetwork network, ZWaveController contro
 
         if (node.InterviewStage < ZWaveInterviewStage.CommandClasses)
         {
-            await new CommandClassInterview(network, node).RunAsync(cancellationToken).ConfigureAwait(false);
+            await new CommandClassInterview(network, node, isLastAttempt).RunAsync(cancellationToken).ConfigureAwait(false);
             await new CapabilityInterview(network, node).RunAsync(cancellationToken).ConfigureAwait(false);
             await SetStageAsync(ZWaveInterviewStage.CommandClasses).ConfigureAwait(false);
         }

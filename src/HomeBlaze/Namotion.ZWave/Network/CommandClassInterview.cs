@@ -7,9 +7,10 @@ namespace Namotion.ZWave.Network;
 /// <summary>
 /// The command class stage of a node's interview: Manufacturer Specific, the command class versions and the Multi Channel
 /// endpoints. A step whose result is known is skipped, so a later attempt resumes where the last one stopped. Every result
-/// is applied on the dispatch loop.
+/// is applied on the dispatch loop. In the <paramref name="isLastAttempt"/>, a missing Manufacturer Specific Report no
+/// longer fails the attempt.
 /// </summary>
-internal sealed class CommandClassInterview(ZWaveNetwork network, ZWaveNode node)
+internal sealed class CommandClassInterview(ZWaveNetwork network, ZWaveNode node, bool isLastAttempt)
 {
     private readonly ILogger _logger = network.Logger;
 
@@ -18,8 +19,8 @@ internal sealed class CommandClassInterview(ZWaveNetwork network, ZWaveNode node
 
     /// <summary>
     /// Runs the steps that are not complete. A transmission failure and a missing report the interview cannot continue
-    /// without (Manufacturer Specific, Multi Channel End Point and Capability Reports) throw; any other missing report has
-    /// a fallback.
+    /// without (Multi Channel End Point and Capability Reports, and Manufacturer Specific except in the last attempt) throw;
+    /// any other missing report has a fallback.
     /// </summary>
     /// <exception cref="ZWaveTimeoutException">A critical report did not arrive, or the controller did not answer in time.</exception>
     /// <exception cref="ZWaveTransmitException">The node did not acknowledge a Get.</exception>
@@ -41,8 +42,21 @@ internal sealed class CommandClassInterview(ZWaveNetwork network, ZWaveNode node
             return;
         }
 
-        var report = await _root.GetAsync<ManufacturerSpecificReport>(new ManufacturerSpecificGet(), cancellationToken: cancellationToken).ConfigureAwait(false);
-        await network.UpdateEndpointAsync(_root, state => state.WithCapabilityReports(ZWaveCommandClassId.ManufacturerSpecific, [report])).ConfigureAwait(false);
+        // Retried with the attempts, as the identity selects the device description; as in zwave-js, the interview then
+        // continues without it.
+        var report = await _root.GetOrNullAsync<ManufacturerSpecificReport>(new ManufacturerSpecificGet(), null, cancellationToken).ConfigureAwait(false);
+        if (report is null && !isLastAttempt)
+        {
+            throw new ZWaveTimeoutException($"Node {node.Id} did not answer Manufacturer Specific Get.");
+        }
+
+        if (report is null)
+        {
+            _logger.TryLog(LogLevel.Warning, null, "Node {NodeId} did not answer Manufacturer Specific Get in the last attempt; its identity is unknown.", node.Id);
+        }
+
+        ImmutableArray<IZWaveCommand> reports = report is null ? [] : [report];
+        await network.UpdateEndpointAsync(_root, state => state.WithCapabilityReports(ZWaveCommandClassId.ManufacturerSpecific, reports)).ConfigureAwait(false);
     }
 
     // As zwave-js: the version of Version first, then Version Get, then Basic, which no node information lists, and the
