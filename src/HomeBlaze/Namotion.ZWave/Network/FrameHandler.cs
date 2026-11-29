@@ -62,7 +62,9 @@ internal sealed class FrameHandler
     {
         if (!_network.Nodes.TryGetValue(sourceNodeId, out var node))
         {
-            _logger.TryLog(_unknownNodeWarnings.TakeLevel(), null, "Received a command from node {NodeId}, which is not in the network.", sourceNodeId);
+            // During the connect, before the nodes are known, a command of any node is expected.
+            var level = _network.AreNodesInitialized ? _unknownNodeWarnings.TakeLevel() : LogLevel.Debug;
+            _logger.TryLog(level, null, "Received a command from node {NodeId}, which is not in the network.", sourceNodeId);
             return;
         }
 

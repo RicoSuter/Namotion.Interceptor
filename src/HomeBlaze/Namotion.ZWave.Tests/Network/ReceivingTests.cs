@@ -465,6 +465,27 @@ public class ReceivingTests
     }
 
     [Fact]
+    public async Task WhenANodeSendsACommandBeforeTheNodesAreInitialized_ThenItIsLoggedAtDebugOnly()
+    {
+        // Arrange
+        var logger = new RecordingLogger();
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+        var handleRequest = simulator.Stick.RequestHandler!;
+        var command = new SwitchBinaryReport { CurrentValue = SwitchBinaryCurrentValue.On }.Encode(1);
+        // Before the answer to the protocol info of node 20, so that the dispatch loop handles it before it knows the nodes.
+        simulator.Stick.RequestHandler = request => request.Function == FunctionId.GetNodeProtocolInfo && request.Payload[0] == 20
+            ? [FrameEncoder.Encode(FrameType.Request, FunctionId.ApplicationCommandHandler, [0x00, 20, (byte)command.Length, .. command]), .. handleRequest(request)!]
+            : handleRequest(request);
+
+        // Act
+        await using var controller = await simulator.ConnectAsync(loggerFactory: new RecordingLoggerFactory(logger)).WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Contains(logger.Entries, entry => entry.Level == LogLevel.Debug && entry.Message.EndsWith("which is not in the network.", StringComparison.Ordinal));
+        Assert.DoesNotContain(logger.Entries, entry => entry.Level == LogLevel.Warning && entry.Message.EndsWith("which is not in the network.", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task WhenANodeInformationFrameArrives_ThenItsCommandClassesAreAddedToTheRootEndpoint()
     {
         // Arrange

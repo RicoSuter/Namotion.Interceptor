@@ -40,6 +40,9 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
     /// <summary>The nodes by node ID. Set once during the connect; the node objects are never replaced.</summary>
     public IReadOnlyDictionary<byte, ZWaveNode> Nodes => _nodes;
 
+    /// <summary>Whether <see cref="Nodes"/> was set; read on the dispatch loop, where it is set.</summary>
+    public bool AreNodesInitialized { get; private set; }
+
     /// <summary>
     /// Canceled when the network stopped: on disposal or when the connection failed. Once it is canceled,
     /// <see cref="InvokeAsync"/> fails with <see cref="CreateStoppedException"/>. Still valid after disposal.
@@ -73,7 +76,11 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
 
         // On the dispatch loop, so that every frame it handles afterwards sees the nodes.
         var frozenNodes = nodes.ToFrozenDictionary();
-        await InvokeAsync(() => _nodes = frozenNodes).ConfigureAwait(false);
+        await InvokeAsync(() =>
+        {
+            _nodes = frozenNodes;
+            AreNodesInitialized = true;
+        }).ConfigureAwait(false);
         foreach (var node in frozenNodes.Values)
         {
             node.SendQueue.Start();
