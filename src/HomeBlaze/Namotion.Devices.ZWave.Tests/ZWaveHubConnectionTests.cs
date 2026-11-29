@@ -209,7 +209,7 @@ public class ZWaveHubConnectionTests
         Assert.NotNull(hub.StatusMessage);
         Assert.Equal(0x12345678u, hub.HomeId);
         Assert.Equal("ZW090 (20)", hub.Devices[20].Title);
-        Assert.Equal(2, CountConnects(simulator));
+        Assert.Equal(2, simulator.CountConnects());
     }
 
     [Fact]
@@ -259,12 +259,10 @@ public class ZWaveHubConnectionTests
         await using var running = await ZWaveTestHost.StartAsync(hub);
         await AsyncTestHelpers.WaitUntilAsync(() => hub.IsConnected && hub.Devices.ContainsKey(30));
 
-        // Act
+        // Act & Assert
         var request = hub.Devices[30].SetConfigurationParameterAsync(1, 5, 1, CancellationToken.None);
         await simulator.Time.WaitForTimerAsync(ZWaveDevice.WakeUpTimeout);
         simulator.Time.Advance(ZWaveDevice.WakeUpTimeout);
-
-        // Act & Assert
         await Assert.ThrowsAsync<TimeoutException>(() => request.WaitAsync(TestTimeouts.Default));
     }
 
@@ -428,13 +426,15 @@ public class ZWaveHubConnectionTests
         hub.DeviceConfigurations = new() { [20] = new ZWaveDeviceConfiguration { Name = "Plug" } };
         await hub.ApplyConfigurationAsync(CancellationToken.None);
         var titleAfterRename = hub.Devices[20].Title;
+        await hub.Devices[20].PingAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
+        var connectsAfterRename = simulator.CountConnects();
         hub.ConfigureLifeline = false;
         await hub.ApplyConfigurationAsync(CancellationToken.None);
 
         // Assert
         Assert.Equal("Plug", titleAfterRename);
-        await AsyncTestHelpers.WaitUntilAsync(() => CountConnects(simulator) == 2 && hub.IsConnected);
-        Assert.Equal(2, CountConnects(simulator));
+        Assert.Equal(1, connectsAfterRename);
+        await AsyncTestHelpers.WaitUntilAsync(() => simulator.CountConnects() == 2 && hub.IsConnected);
     }
 
     [Fact]
@@ -576,7 +576,7 @@ public class ZWaveHubConnectionTests
 
         // Assert
         await AsyncTestHelpers.WaitUntilAsync(() => hub.IsConnected && hub.Devices[20].InterviewOutcome == ZWaveInterviewOutcome.Complete);
-        Assert.Equal(2, CountConnects(simulator));
+        Assert.Equal(2, simulator.CountConnects());
         Assert.Equal(TimeSpan.Zero, simulator.Time.Elapsed);
     }
 
@@ -599,7 +599,7 @@ public class ZWaveHubConnectionTests
         Assert.Null(hub.StatusMessage);
         Assert.False(hub.IsConnected);
         Assert.False(simulator.Stick.HasOpenStream);
-        Assert.Equal(1, CountConnects(simulator));
+        Assert.Equal(1, simulator.CountConnects());
     }
 
     [Fact]
@@ -749,10 +749,6 @@ public class ZWaveHubConnectionTests
     // Each interview reads the node's identity once.
     private static int CountIdentityReads(SimulatedController simulator, byte nodeId) =>
         simulator.Nodes[nodeId].Received.Count(item => item.Command is ManufacturerSpecificGet);
-
-    // Each connect reads the controller's home ID and own node ID once.
-    private static int CountConnects(SimulatedController simulator) =>
-        simulator.Stick.ReceivedDataFrames.Count(frame => frame.Function == FunctionId.GetControllerId);
 
     private sealed class FailingTransport : IZWaveTransport
     {

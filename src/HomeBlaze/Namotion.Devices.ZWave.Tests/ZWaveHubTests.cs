@@ -1,6 +1,9 @@
+using System.Reactive.Concurrency;
 using HomeBlaze.Abstractions;
 using Namotion.Devices.ZWave.Tests.Testing;
+using Namotion.Interceptor;
 using Namotion.Interceptor.Testing;
+using Namotion.Interceptor.Tracking;
 using Namotion.ZWave;
 using Namotion.ZWave.CommandClasses;
 using Namotion.ZWave.Tests.Testing.Simulation;
@@ -86,6 +89,32 @@ public class ZWaveHubTests
     }
 
     [Fact]
+    public async Task WhenTheConfigurationIsAppliedAsTheHubAdoptsTheHomeId_ThenTheHubDoesNotReconnect()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+        var host = ZWaveTestHost.Create(simulator);
+        var hub = host.Hub!;
+        using var applyOnAdoption = ((IInterceptorSubject)host).Context.GetPropertyChangeObservable(ImmediateScheduler.Instance).Subscribe(change =>
+        {
+            // A configuration writer that applies the configuration as soon as the home ID changes.
+            if (ReferenceEquals(change.Property.Subject, hub) && change.Property.Name == nameof(ZWaveHub.HomeId))
+            {
+                hub.ApplyConfigurationAsync(CancellationToken.None).GetAwaiter().GetResult();
+            }
+        });
+
+        // Act
+        await using var running = await ZWaveTestHost.StartAsync(hub);
+        await AsyncTestHelpers.WaitUntilAsync(() => hub.Devices.TryGetValue(20, out var device) && device.InterviewOutcome == ZWaveInterviewOutcome.Complete);
+        await hub.Devices[20].PingAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Equal(SimulatedController.HomeId, hub.HomeId);
+        Assert.Equal(1, simulator.CountConnects());
+    }
+
+    [Fact]
     public async Task WhenTheHubStops_ThenItIsStoppedAndDisconnected()
     {
         // Arrange
@@ -123,7 +152,8 @@ public class ZWaveHubTests
         Assert.Equal(1, host.WriteCount);
         Assert.Equal("Plug", device.Title);
         Assert.Equal("Plug", hub.DeviceConfigurations[20].Name);
-        Assert.True(hub.IsConnected);
+        await device.PingAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
+        Assert.Equal(1, simulator.CountConnects());
         Assert.Same(device, hub.Devices[20]);
     }
 

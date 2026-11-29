@@ -13,8 +13,10 @@ public partial class ZWaveHub
     private readonly SemaphoreSlim _configurationLock = new(1, 1);
 
     // Guarded by _attemptLock: the settings of the running attempt, and the source that ends the attempt (also its backoff
-    // wait) when the configuration changes so that they no longer match. The source is canceled only under the lock and
-    // set to null under the lock before it is disposed, so a cancellation never races its disposal.
+    // wait) when the configuration changes so that they no longer match. Its cancellation is requested only under the lock
+    // while it is current, and it is set to null under the lock before it is disposed, so it is never canceled once
+    // disposed; the callbacks of CancelAsync run on the thread pool and may still run after the disposal, which a
+    // CancellationTokenSource allows.
     private ZWaveHubSettings? _attemptSettings;
     private CancellationTokenSource? _attemptCancellation;
 
@@ -25,9 +27,10 @@ public partial class ZWaveHub
     /// </summary>
     public Task ApplyConfigurationAsync(CancellationToken cancellationToken)
     {
-        var settings = ZWaveHubSettings.From(this);
         lock (_attemptLock)
         {
+            // Under the lock, so that a home ID being adopted is either not read yet or read with its attempt settings.
+            var settings = ZWaveHubSettings.From(this);
             if (_attemptCancellation is { } attemptCancellation && settings != _attemptSettings)
             {
                 // Asynchronously, so that the background service does not continue (and open the port) on this thread.
@@ -130,11 +133,12 @@ public partial class ZWaveHub
                 return;
             }
 
-            HomeId = homeId;
             lock (_attemptLock)
             {
-                // The adopted home ID belongs to this connection, so applying it must not reconnect.
+                // The adopted home ID belongs to this connection, so applying it must not reconnect: the attempt settings
+                // take it first, as an observer of the home ID may apply the configuration on this thread.
                 _attemptSettings = _attemptSettings is { } attemptSettings ? attemptSettings with { HomeId = homeId } : null;
+                HomeId = homeId;
             }
 
             await TryWriteConfigurationAsync(cancellationToken);
