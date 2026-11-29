@@ -11,6 +11,11 @@ public sealed record ZWaveControllerOptions
     // The longest timeout Task.Delay and Task.WaitAsync accept.
     private static readonly TimeSpan MaximumTimeout = TimeSpan.FromMilliseconds(uint.MaxValue - 1);
 
+    // The ranges zwave-js enforces for these timeouts.
+    private static readonly TimeSpan MinimumCallbackTimeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan MinimumSendDataAbortTimeout = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan SendDataAbortMargin = TimeSpan.FromSeconds(5);
+
     /// <summary>
     /// How long to wait for the controller to acknowledge a frame, and for a write to complete; a write that takes longer
     /// fails the connection. Default: 1600 ms.
@@ -34,14 +39,15 @@ public sealed record ZWaveControllerOptions
     public int MaximumSendAttempts { get; init; } = 3;
 
     /// <summary>
-    /// How long to wait for the callback of a request after its response, such as the transmit report of SendData.
-    /// Default: 30 s. A slow 500-series controller may need up to 65 s.
+    /// How long to wait for the callback of a request after its response, such as the transmit report of SendData; at
+    /// least 10 s. Default: 30 s. A slow 500-series controller may need up to 65 s.
     /// </summary>
     public TimeSpan CallbackTimeout { get; init; } = TimeSpan.FromSeconds(30);
 
     /// <summary>
     /// How long after its response a SendData waits for its callback before SendDataAbort is written; the callback is still
-    /// awaited until <see cref="CallbackTimeout"/>. Must be below <see cref="CallbackTimeout"/>. Default: 20 s.
+    /// awaited until <see cref="CallbackTimeout"/>. At least 5 s and at most <see cref="CallbackTimeout"/> - 5 s.
+    /// Default: 20 s.
     /// </summary>
     public TimeSpan SendDataAbortTimeout { get; init; } = TimeSpan.FromSeconds(20);
 
@@ -85,7 +91,9 @@ public sealed record ZWaveControllerOptions
         ValidateTimeout(SendDataAbortTimeout);
         ValidateTimeout(ReportTimeout);
         ValidateTimeout(SendToSleepDelay);
-        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(SendDataAbortTimeout, CallbackTimeout);
+        ArgumentOutOfRangeException.ThrowIfLessThan(CallbackTimeout, MinimumCallbackTimeout);
+        ArgumentOutOfRangeException.ThrowIfLessThan(SendDataAbortTimeout, MinimumSendDataAbortTimeout);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(SendDataAbortTimeout, CallbackTimeout - SendDataAbortMargin);
         ArgumentOutOfRangeException.ThrowIfLessThan(SendDataAttempts, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(SendDataAttempts, 5);
         ArgumentNullException.ThrowIfNull(TimeProvider);

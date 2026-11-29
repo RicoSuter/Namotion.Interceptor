@@ -30,7 +30,10 @@ public class ZWaveControllerTests
         ["CallbackTimeout exceeds the timer limit"] = (new() { CallbackTimeout = TooLongTimeout }, nameof(ZWaveControllerOptions.CallbackTimeout), typeof(ArgumentOutOfRangeException)),
         ["ReportTimeout exceeds the timer limit"] = (new() { ReportTimeout = TooLongTimeout }, nameof(ZWaveControllerOptions.ReportTimeout), typeof(ArgumentOutOfRangeException)),
         ["SendToSleepDelay exceeds the timer limit"] = (new() { SendToSleepDelay = TooLongTimeout }, nameof(ZWaveControllerOptions.SendToSleepDelay), typeof(ArgumentOutOfRangeException)),
-        ["SendDataAbortTimeout is not below CallbackTimeout"] = (new() { CallbackTimeout = TimeSpan.FromSeconds(20), SendDataAbortTimeout = TimeSpan.FromSeconds(20) }, nameof(ZWaveControllerOptions.SendDataAbortTimeout), typeof(ArgumentOutOfRangeException)),
+        ["CallbackTimeout is below 10 s"] = (new() { CallbackTimeout = TimeSpan.FromMilliseconds(9999), SendDataAbortTimeout = TimeSpan.FromMilliseconds(4999) }, nameof(ZWaveControllerOptions.CallbackTimeout), typeof(ArgumentOutOfRangeException)),
+        ["SendDataAbortTimeout is below 5 s"] = (new() { CallbackTimeout = TimeSpan.FromSeconds(30), SendDataAbortTimeout = TimeSpan.FromMilliseconds(4999) }, nameof(ZWaveControllerOptions.SendDataAbortTimeout), typeof(ArgumentOutOfRangeException)),
+        ["SendDataAbortTimeout exceeds CallbackTimeout - 5 s"] = (new() { CallbackTimeout = TimeSpan.FromSeconds(30), SendDataAbortTimeout = TimeSpan.FromMilliseconds(25001) }, nameof(ZWaveControllerOptions.SendDataAbortTimeout), typeof(ArgumentOutOfRangeException)),
+        ["SendDataAbortTimeout equals CallbackTimeout"] = (new() { CallbackTimeout = TimeSpan.FromSeconds(20), SendDataAbortTimeout = TimeSpan.FromSeconds(20) }, nameof(ZWaveControllerOptions.SendDataAbortTimeout), typeof(ArgumentOutOfRangeException)),
         ["SendDataAttempts is 0"] = (new() { SendDataAttempts = 0 }, nameof(ZWaveControllerOptions.SendDataAttempts), typeof(ArgumentOutOfRangeException)),
         ["SendDataAttempts is 6"] = (new() { SendDataAttempts = 6 }, nameof(ZWaveControllerOptions.SendDataAttempts), typeof(ArgumentOutOfRangeException)),
         ["TimeProvider is null"] = (new() { TimeProvider = null! }, nameof(ZWaveControllerOptions.TimeProvider), typeof(ArgumentNullException))
@@ -108,6 +111,20 @@ public class ZWaveControllerTests
         Assert.IsType(exceptionType, exception);
         Assert.Equal(parameterName, ((ArgumentException)exception).ParamName);
         Assert.Empty(stick.ReceivedFrames);
+    }
+
+    [Fact]
+    public async Task WhenTheCallbackAndSendDataAbortTimeoutsAreAtTheirLimits_ThenConnectSucceeds()
+    {
+        // Arrange
+        var stick = FakeZWaveStick.CreateWithController();
+        var options = new ZWaveControllerOptions { CallbackTimeout = TimeSpan.FromSeconds(10), SendDataAbortTimeout = TimeSpan.FromSeconds(5) };
+
+        // Act
+        await using var controller = await ZWaveController.ConnectAsync(stick, options).WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.NotEmpty(controller.Nodes);
     }
 
     [Fact]
