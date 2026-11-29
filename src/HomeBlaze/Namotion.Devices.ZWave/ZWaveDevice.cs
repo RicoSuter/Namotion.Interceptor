@@ -19,6 +19,7 @@ namespace Namotion.Devices.ZWave;
 /// while the stick is disconnected and for a dead or unknown node.
 /// </summary>
 [InterceptorSubject]
+[System.Diagnostics.CodeAnalysis.SuppressMessage("SonarAnalyzer", "S1200", Justification = "A device root aggregates its function subjects and the capability interfaces it implements; splitting it would only spread the same dependencies across files.")]
 public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState, ILastUpdatedProvider, ITitleProvider, IIconProvider, IDisposable
 {
     /// <summary>How long a request to a node that can sleep waits for its wake-up.</summary>
