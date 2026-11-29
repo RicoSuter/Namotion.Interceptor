@@ -83,7 +83,7 @@ internal sealed class InterviewScheduler : IAsyncDisposable
             var outcome = await new NodeInterview(_network, _controller, node).RunAsync(_stoppingToken).ConfigureAwait(false);
             await _network.InvokeAsync(() => OnInterviewEnded(node, outcome)).ConfigureAwait(false);
         }
-        catch (Exception exception) when (_stoppingToken.IsCancellationRequested || exception is ObjectDisposedException or ZWaveConnectionException)
+        catch (Exception exception) when (_stoppingToken.IsCancellationRequested || _network.IsStoppedException(exception))
         {
             // Disposed or disconnected: the next connection interviews again.
         }

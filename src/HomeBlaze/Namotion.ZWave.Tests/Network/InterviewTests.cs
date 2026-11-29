@@ -319,6 +319,27 @@ public class InterviewTests
         Assert.DoesNotContain(logger.Entries, entry => entry.Level >= Microsoft.Extensions.Logging.LogLevel.Error);
     }
 
+    [Fact]
+    public async Task WhenTheConnectionFailsWhileASleepingNodesInterviewWaitsForTheWakeUp_ThenNoErrorIsLogged()
+    {
+        // Arrange
+        var logger = new RecordingLogger();
+        var simulator = new SimulatedController(SimulatedNodes.SleepingSensor(21));
+        var controller = await simulator.ConnectAsync(loggerFactory: new RecordingLoggerFactory(logger)).WaitAsync(TestTimeouts.Default);
+        // Believed awake, so that RequestNodeInfo fails and the interview waits for the wake-up in WaitUntilNotAsleepAsync.
+        await controller.Network.InvokeAsync(() => controller.Network.OnTransmitted(controller.Nodes[21])).WaitAsync(TestTimeouts.Default);
+        controller.StartInterview();
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[21].Status == ZWaveNodeStatus.Asleep);
+
+        // Act
+        simulator.Stick.FailReads(new IOException("Unplugged."));
+        await Assert.ThrowsAsync<ZWaveConnectionException>(() => controller.Completion.WaitAsync(TestTimeouts.Default));
+        await controller.DisposeAsync().AsTask().WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Empty(logger.Errors);
+    }
+
     // The transmit options of each No Operation sent to the node with SendData: node ID, length, command, options, callback ID.
     private static byte[] GetPingTransmitOptions(SimulatedController simulator, byte nodeId) =>
     [

@@ -136,9 +136,11 @@ internal sealed class NodeSendQueue
     public void OnKeepAwakeReleased() => _requests.Writer.TryWrite(Nudge);
 
     /// <summary>
-    /// Completes once the node is not <see cref="ZWaveNodeStatus.Asleep"/>, at once when it is not; canceled by the token or
-    /// when the network stops.
+    /// Completes once the node is not <see cref="ZWaveNodeStatus.Asleep"/>, at once when it is not.
     /// </summary>
+    /// <exception cref="OperationCanceledException">The <paramref name="cancellationToken"/> was canceled.</exception>
+    /// <exception cref="ZWaveConnectionException">The connection failed.</exception>
+    /// <exception cref="ObjectDisposedException">The network was disposed.</exception>
     public async Task WaitUntilNotAsleepAsync(CancellationToken cancellationToken)
     {
         var wakeUp = _wakeUp.Task;
@@ -148,7 +150,14 @@ internal sealed class NodeSendQueue
         }
 
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _stopping);
-        await wakeUp.WaitAsync(linked.Token).ConfigureAwait(false);
+        try
+        {
+            await wakeUp.WaitAsync(linked.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw _network.CreateStoppedException();
+        }
     }
 
     /// <summary>

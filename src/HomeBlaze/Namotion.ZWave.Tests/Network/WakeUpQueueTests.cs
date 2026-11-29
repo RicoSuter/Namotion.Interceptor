@@ -266,6 +266,36 @@ public class WakeUpQueueTests
     }
 
     [Fact]
+    public async Task WhenTheConnectionFailsWhileWaitingUntilTheNodeIsNotAsleep_ThenTheWaitFailsWithTheConnectionFailure()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.SleepingSensor(21));
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        var wait = controller.Nodes[21].SendQueue.WaitUntilNotAsleepAsync(CancellationToken.None);
+
+        // Act
+        simulator.Stick.FailReads(new IOException("Unplugged."));
+
+        // Assert
+        await Assert.ThrowsAsync<ZWaveConnectionException>(() => wait.WaitAsync(TestTimeouts.Default));
+    }
+
+    [Fact]
+    public async Task WhenTheControllerIsDisposedWhileWaitingUntilTheNodeIsNotAsleep_ThenTheWaitFailsWithObjectDisposedException()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.SleepingSensor(21));
+        var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        var wait = controller.Nodes[21].SendQueue.WaitUntilNotAsleepAsync(CancellationToken.None);
+
+        // Act
+        await controller.DisposeAsync().AsTask().WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => wait.WaitAsync(TestTimeouts.Default));
+    }
+
+    [Fact]
     public async Task WhenAnAsleepNodeIsPinged_ThenThePingIsSentAtOnce()
     {
         // Arrange
