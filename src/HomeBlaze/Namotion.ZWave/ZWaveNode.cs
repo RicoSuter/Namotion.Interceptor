@@ -33,10 +33,10 @@ public sealed class ZWaveNode
     /// <summary>
     /// The node sent a command: a report, a notification, a Get or a command that was not decoded, once per command of a
     /// frame, also the reports that answer <see cref="ZWaveEndpoint.GetAsync{TReport}"/>. Raised on the dispatch loop in the
-    /// order the commands arrived, before <see cref="ZWaveController.ReportReceived"/>; a handler that throws is logged and
+    /// order the commands arrived, before <see cref="ZWaveController.CommandReceived"/>; a handler that throws is logged and
     /// the next handlers still run. A handler must not block, as it delays every other state change and event.
     /// </summary>
-    public event EventHandler<ZWaveReportEventArgs>? ReportReceived;
+    public event EventHandler<ZWaveCommandReceivedEventArgs>? CommandReceived;
 
     /// <summary>
     /// Sends No Operation once, in the node's queue but also while the node is asleep, and returns whether the node
@@ -65,6 +65,6 @@ public sealed class ZWaveNode
         set => _state = value;
     }
 
-    /// <summary>Raises <see cref="ReportReceived"/>; called on the dispatch loop.</summary>
-    internal void OnReportReceived(ZWaveReportEventArgs args) => EventInvoker.Raise(ReportReceived, this, args, Network.Logger);
+    /// <summary>Raises <see cref="CommandReceived"/>; called on the dispatch loop.</summary>
+    internal void OnCommandReceived(ZWaveCommandReceivedEventArgs args) => EventInvoker.Raise(CommandReceived, this, args, Network.Logger);
 }

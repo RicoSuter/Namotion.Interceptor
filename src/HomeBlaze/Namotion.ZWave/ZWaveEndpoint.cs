@@ -61,7 +61,7 @@ public sealed class ZWaveEndpoint
     /// Sends a Get like <see cref="SendAsync"/> and returns the endpoint's report: the next <typeparamref name="TReport"/>
     /// from this node and endpoint that <paramref name="predicate"/> accepts, within
     /// <see cref="ZWaveControllerOptions.ReportTimeout"/> after the node acknowledged the Get. The node's next command is
-    /// written only after the report or the timeout. The report is raised as <see cref="ZWaveNode.ReportReceived"/> too. A Get
+    /// written only after the report or the timeout. The report is raised as <see cref="ZWaveNode.CommandReceived"/> too. A Get
     /// to a node that is asleep waits for its wake-up like <see cref="SendAsync"/>.
     /// </summary>
     /// <remarks>The predicate runs on the dispatch loop, so it must not block; when it throws, the Get fails with its exception.</remarks>

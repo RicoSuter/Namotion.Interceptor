@@ -190,7 +190,7 @@ public class ZWaveControllerTests
         await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
         var throwing = true;
         var observed = new ConcurrentQueue<SwitchBinaryCurrentValue>();
-        controller.ReportReceived += (_, _) =>
+        controller.CommandReceived += (_, _) =>
         {
             if (throwing)
             {
@@ -198,7 +198,7 @@ public class ZWaveControllerTests
                 throw new InvalidOperationException("The handler failed.");
             }
         };
-        controller.ReportReceived += (_, args) => observed.Enqueue(((SwitchBinaryReport)args.Report.Command).CurrentValue);
+        controller.CommandReceived += (_, args) => observed.Enqueue(((SwitchBinaryReport)args.Received.Command).CurrentValue);
 
         // Act
         simulator.SendCommand(20, new SwitchBinaryReport { CurrentValue = SwitchBinaryCurrentValue.On });

@@ -12472,6 +12472,12 @@ namespace Namotion.ZWave.Transport
 }
 namespace Namotion.ZWave
 {
+    public sealed class ZWaveCommandReceivedEventArgs : System.EventArgs
+    {
+        public ZWaveCommandReceivedEventArgs(Namotion.ZWave.ZWaveNode node, Namotion.ZWave.CommandClasses.ZWaveReceivedCommand received) { }
+        public Namotion.ZWave.ZWaveNode Node { get; }
+        public Namotion.ZWave.CommandClasses.ZWaveReceivedCommand Received { get; }
+    }
     public sealed class ZWaveConnectionException : Namotion.ZWave.ZWaveException
     {
         public ZWaveConnectionException() { }
@@ -12491,8 +12497,8 @@ namespace Namotion.ZWave
         public ushort ProductId { get; }
         public ushort ProductType { get; }
         public string SerialApiVersion { get; }
+        public event System.EventHandler<Namotion.ZWave.ZWaveCommandReceivedEventArgs>? CommandReceived;
         public event System.EventHandler<Namotion.ZWave.ZWaveNodeStatusChangedEventArgs>? NodeStatusChanged;
-        public event System.EventHandler<Namotion.ZWave.ZWaveReportEventArgs>? ReportReceived;
         public System.Threading.Tasks.ValueTask DisposeAsync() { }
         public static System.Threading.Tasks.Task<Namotion.ZWave.ZWaveController> ConnectAsync(Namotion.ZWave.Transport.IZWaveTransport transport, Namotion.ZWave.ZWaveControllerOptions? options = null, Microsoft.Extensions.Logging.ILoggerFactory? loggerFactory = null, System.Threading.CancellationToken cancellationToken = default) { }
     }
@@ -12566,7 +12572,7 @@ namespace Namotion.ZWave
         public byte Id { get; }
         public Namotion.ZWave.ZWaveProtocolInfo ProtocolInfo { get; }
         public Namotion.ZWave.ZWaveNodeStatus Status { get; }
-        public event System.EventHandler<Namotion.ZWave.ZWaveReportEventArgs>? ReportReceived;
+        public event System.EventHandler<Namotion.ZWave.ZWaveCommandReceivedEventArgs>? CommandReceived;
         public System.Threading.Tasks.Task<bool> PingAsync(System.Threading.CancellationToken cancellationToken = default) { }
     }
     public enum ZWaveNodeStatus
@@ -12598,12 +12604,6 @@ namespace Namotion.ZWave
         public byte SpecificDeviceClass { get; init; }
         public bool SupportsBeaming { get; init; }
         public bool SupportsSecurity { get; init; }
-    }
-    public sealed class ZWaveReportEventArgs : System.EventArgs
-    {
-        public ZWaveReportEventArgs(Namotion.ZWave.ZWaveNode node, Namotion.ZWave.CommandClasses.ZWaveReceivedCommand report) { }
-        public Namotion.ZWave.ZWaveNode Node { get; }
-        public Namotion.ZWave.CommandClasses.ZWaveReceivedCommand Report { get; }
     }
     public sealed class ZWaveTimeoutException : Namotion.ZWave.ZWaveException
     {

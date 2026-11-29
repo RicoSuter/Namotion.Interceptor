@@ -7,8 +7,8 @@ namespace Namotion.ZWave.Network;
 
 /// <summary>
 /// Applies the frames the controller sends on its own, on the dispatch loop: a received command updates its node's status,
-/// completes the node's waiting Get and raises <see cref="ZWaveNode.ReportReceived"/> and
-/// <see cref="ZWaveController.ReportReceived"/>; a supervised command is answered with a Supervision Report before any
+/// completes the node's waiting Get and raises <see cref="ZWaveNode.CommandReceived"/> and
+/// <see cref="ZWaveController.CommandReceived"/>; a supervised command is answered with a Supervision Report before any
 /// event is raised; a node information frame adds its command classes to the root endpoint, and a Wake Up Notification
 /// adds Wake Up when the root did not advertise it.
 /// </summary>
@@ -78,9 +78,9 @@ internal sealed class FrameHandler
             }
 
             node.SendQueue.CompleteWaiter(item);
-            var args = new ZWaveReportEventArgs(node, item);
-            node.OnReportReceived(args);
-            _controller.OnReportReceived(args);
+            var args = new ZWaveCommandReceivedEventArgs(node, item);
+            node.OnCommandReceived(args);
+            _controller.OnCommandReceived(args);
         }
     }
 

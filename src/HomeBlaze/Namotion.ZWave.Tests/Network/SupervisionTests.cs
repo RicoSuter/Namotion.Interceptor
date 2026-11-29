@@ -134,7 +134,7 @@ public class SupervisionTests
         var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
         await using var controller = await simulator.ConnectAsync(new ZWaveControllerOptions { ActiveNodeIds = new HashSet<byte>() }).WaitAsync(TestTimeouts.Default);
         var raised = false;
-        controller.ReportReceived += (_, _) => Volatile.Write(ref raised, true);
+        controller.CommandReceived += (_, _) => Volatile.Write(ref raised, true);
 
         // Act
         simulator.SendCommand(20, new SwitchBinaryReport { CurrentValue = SwitchBinaryCurrentValue.On }, supervisionSessionId: 5);

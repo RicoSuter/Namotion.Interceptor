@@ -13,14 +13,14 @@ public class ReceivingTests
     private static readonly TimeSpan ReportTimeout = TimeSpan.FromSeconds(1);
 
     [Fact]
-    public async Task WhenANodeSendsAReport_ThenTheNodeAndTheControllerRaiseReportReceivedInOrder()
+    public async Task WhenANodeSendsAReport_ThenTheNodeAndTheControllerRaiseCommandReceivedInOrder()
     {
         // Arrange
         var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
         await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
         var events = new ConcurrentQueue<string>();
-        controller.Nodes[20].ReportReceived += (_, args) => events.Enqueue($"node {args.Report.Command.GetType().Name}");
-        controller.ReportReceived += (_, args) => events.Enqueue($"controller {args.Node.Id} {args.Report.Endpoint}");
+        controller.Nodes[20].CommandReceived += (_, args) => events.Enqueue($"node {args.Received.Command.GetType().Name}");
+        controller.CommandReceived += (_, args) => events.Enqueue($"controller {args.Node.Id} {args.Received.Endpoint}");
 
         // Act
         simulator.SendCommand(20, new SwitchBinaryReport { CurrentValue = SwitchBinaryCurrentValue.On });
@@ -31,13 +31,13 @@ public class ReceivingTests
     }
 
     [Fact]
-    public async Task WhenAGetIsAnswered_ThenGetAsyncReturnsTheReportAndReportReceivedIsRaisedToo()
+    public async Task WhenAGetIsAnswered_ThenGetAsyncReturnsTheReportAndCommandReceivedIsRaisedToo()
     {
         // Arrange
         var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
         await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
         var raised = 0;
-        controller.ReportReceived += (_, _) => Interlocked.Increment(ref raised);
+        controller.CommandReceived += (_, _) => Interlocked.Increment(ref raised);
 
         // Act
         var report = await controller.Nodes[20].Endpoints[0].GetAsync<SwitchBinaryReport>(new SwitchBinaryGet()).WaitAsync(TestTimeouts.Default);
@@ -59,7 +59,7 @@ public class ReceivingTests
             .WaitAsync(TestTimeouts.Default);
         var endpoint = new ZWaveEndpoint(node, 2);
         ZWaveReceivedCommand? raised = null;
-        node.ReportReceived += (_, args) => raised = args.Report;
+        node.CommandReceived += (_, args) => raised = args.Received;
 
         // Act
         var report = await endpoint.GetAsync<SwitchBinaryReport>(new SwitchBinaryGet()).WaitAsync(TestTimeouts.Default);
@@ -124,7 +124,7 @@ public class ReceivingTests
         var transmitReport = new TaskCompletionSource<byte[]>(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
         var reportRaised = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        controller.ReportReceived += (_, _) => reportRaised.TrySetResult();
+        controller.CommandReceived += (_, _) => reportRaised.TrySetResult();
 
         // The simulator writes the response, the transmit report and the answer; the transmit report is held back here.
         simulator.Stick.RequestHandler = request =>
@@ -182,7 +182,7 @@ public class ReceivingTests
         var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
         await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
         var raised = 0;
-        controller.ReportReceived += (_, _) => Interlocked.Increment(ref raised);
+        controller.CommandReceived += (_, _) => Interlocked.Increment(ref raised);
 
         // Act
         var exception = await Record.ExceptionAsync(() => controller.Nodes[20].Endpoints[0]
@@ -292,7 +292,7 @@ public class ReceivingTests
         var simulator = new SimulatedController(SimulatedNodes.SleepingSensor(21));
         await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
         var raised = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        controller.ReportReceived += (_, _) => raised.TrySetResult();
+        controller.CommandReceived += (_, _) => raised.TrySetResult();
 
         // Act
         simulator.SendCommand(21, new BatteryReport { BatteryLevel = 50 });
@@ -310,7 +310,7 @@ public class ReceivingTests
         var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
         await using var controller = await simulator.ConnectAsync(loggerFactory: new RecordingLoggerFactory(logger)).WaitAsync(TestTimeouts.Default);
         var raised = new ConcurrentQueue<IZWaveCommand>();
-        controller.ReportReceived += (_, args) => raised.Enqueue(args.Report.Command);
+        controller.CommandReceived += (_, args) => raised.Enqueue(args.Received.Command);
 
         // Act
         simulator.Stick.SendFrame(FrameType.Request, FunctionId.ApplicationCommandHandler, 0x00, 20, 0x02, 0xF0, 0x01);
@@ -332,7 +332,7 @@ public class ReceivingTests
         var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
         await using var controller = await simulator.ConnectAsync(loggerFactory: new RecordingLoggerFactory(logger)).WaitAsync(TestTimeouts.Default);
         var raised = new TaskCompletionSource<IZWaveCommand>(TaskCreationOptions.RunContinuationsAsynchronously);
-        controller.ReportReceived += (_, args) => raised.TrySetResult(args.Report.Command);
+        controller.CommandReceived += (_, args) => raised.TrySetResult(args.Received.Command);
 
         // Act
         simulator.Stick.SendFrame(FrameType.Request, FunctionId.ApplicationCommandHandler, 0x00, 20, 0x01, (byte)ZWaveCommandClassId.SwitchBinary);
@@ -351,7 +351,7 @@ public class ReceivingTests
         var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
         await using var controller = await simulator.ConnectAsync(loggerFactory: new RecordingLoggerFactory(logger)).WaitAsync(TestTimeouts.Default);
         var raised = 0;
-        controller.ReportReceived += (_, _) => Interlocked.Increment(ref raised);
+        controller.CommandReceived += (_, _) => Interlocked.Increment(ref raised);
 
         // Act
         simulator.SendCommand(40, new SwitchBinaryReport { CurrentValue = SwitchBinaryCurrentValue.On });
