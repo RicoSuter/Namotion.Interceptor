@@ -97,7 +97,10 @@ public sealed class ZWaveController : IAsyncDisposable
 
     /// <summary>
     /// Opens the transport and reads the controller's version, identity, capabilities, node list and the protocol info of
-    /// every node, which the controller answers from its memory without sending anything to the nodes.
+    /// every node, which the controller answers from its memory without sending anything to the nodes. With a
+    /// <see cref="ZWaveControllerOptions.NodeCache"/>, then restores each cached node whose protocol info equals the
+    /// controller's, at its cached <see cref="ZWaveNode.InterviewStage"/>; a cache that fails to load is ignored with a
+    /// Warning.
     /// </summary>
     /// <exception cref="ArgumentNullException">The <paramref name="transport"/> or the time provider of the options is <c>null</c>.</exception>
     /// <exception cref="ArgumentOutOfRangeException">A timeout or the attempt count of the options is out of range.</exception>
@@ -140,6 +143,7 @@ public sealed class ZWaveController : IAsyncDisposable
             controller = new ZWaveController(driver, options, logger, version, id, serialApiCapabilities, capabilities);
             await controller._network.InitializeNodesAsync(nodeIds, cancellationToken).ConfigureAwait(false);
             await DeviceDescriptionLookup.ApplyOwnIdentityAsync(controller._network, serialApiCapabilities.ManufacturerId, serialApiCapabilities.ProductType, serialApiCapabilities.ProductId).ConfigureAwait(false);
+            await controller._network.OpenNodeCacheAsync(id.HomeId, cancellationToken).ConfigureAwait(false);
 
             logger.TryLog(
                 LogLevel.Information,
@@ -228,7 +232,8 @@ public sealed class ZWaveController : IAsyncDisposable
 
     /// <summary>
     /// Stops the interview, closes the transport and stops the dispatch loop once it ran the frames and work items received
-    /// before. Every call returns once the connection is closed.
+    /// before, then saves the <see cref="ZWaveControllerOptions.NodeCache"/>. Every call returns once the connection is
+    /// closed and the last save completed or failed.
     /// </summary>
     public async ValueTask DisposeAsync()
     {

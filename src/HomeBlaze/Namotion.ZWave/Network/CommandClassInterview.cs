@@ -139,6 +139,7 @@ internal sealed class CommandClassInterview(ZWaveNetwork network, ZWaveNode node
         }
 
         node.State = state with { Endpoints = endpoints.MoveToImmutable() };
+        network.RequestNodeCacheSave();
     }
 
     // A command class the root has a version for takes the root's version; the others are asked from the root, or are
@@ -179,7 +180,11 @@ internal sealed class CommandClassInterview(ZWaveNetwork network, ZWaveNode node
     }
 
     private Task ApplyAsync(ZWaveEndpoint endpoint, Func<EndpointState, EndpointState> update) =>
-        network.InvokeAsync(() => endpoint.State = update(endpoint.State));
+        network.InvokeAsync(() =>
+        {
+            endpoint.State = update(endpoint.State);
+            network.RequestNodeCacheSave();
+        });
 
     private static bool NeedsInterview(ZWaveEndpoint endpoint, ZWaveCommandClassId commandClass) =>
         endpoint.State.CommandClasses.TryGetValue(commandClass, out var state) && state.IsSupported && !state.IsInterviewed;

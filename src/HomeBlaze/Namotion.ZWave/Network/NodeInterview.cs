@@ -76,7 +76,8 @@ internal sealed class NodeInterview(ZWaveNetwork network, ZWaveController contro
     }
 
     // Each stage is skipped once it is complete, so a later attempt resumes after the last completed one. A failure throws.
-    // The current values are read last, still while the node is kept awake, and their failure does not fail the attempt.
+    // The current values are read last, still while the node is kept awake, and their failure does not fail the attempt
+    // unless the node was dead.
     private async Task RunAttemptAsync(CancellationToken cancellationToken)
     {
         if (node.InterviewStage < ZWaveInterviewStage.NodeInfo)
@@ -111,7 +112,16 @@ internal sealed class NodeInterview(ZWaveNetwork network, ZWaveController contro
 
         if (!node.State.IsDynamicRefreshDone)
         {
+            var before = node.State;
             await new DynamicRefresh(network, node).RunAsync(cancellationToken).ConfigureAwait(false);
+
+            // Ends as a dead interview, so that the values are read once the node is alive again; this is the only step a
+            // node restored from the node cache as complete runs.
+            if (WasDeadSince(before))
+            {
+                throw new ZWaveTransmitException(ZWaveTransmitStatus.NoAck, $"Node {node.Id} was dead while its current values were read.");
+            }
+
             await network.InvokeAsync(() => node.State = node.State with { IsDynamicRefreshDone = true }).ConfigureAwait(false);
         }
     }
@@ -225,6 +235,7 @@ internal sealed class NodeInterview(ZWaveNetwork network, ZWaveController contro
         }
 
         node.State = node.State with { InterviewStage = stage };
+        network.RequestNodeCacheSave();
         _logger.TryLog(LogLevel.Information, null, "Node {NodeId} completed the interview stage {Stage}.", node.Id, stage);
         controller.OnInterviewStageChanged(new ZWaveInterviewStageChangedEventArgs(node, stage));
     }

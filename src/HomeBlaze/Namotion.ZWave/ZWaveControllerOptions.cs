@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using Namotion.ZWave.NodeCache;
 
 namespace Namotion.ZWave;
 
@@ -87,6 +88,13 @@ public sealed record ZWaveControllerOptions
     /// Default: null.
     /// </summary>
     public IReadOnlySet<byte>? ActiveNodeIds { get; init; }
+
+    /// <summary>
+    /// Where the static facts of the network are kept between connections, or null to interview every node on every
+    /// connection. <see cref="ZWaveController.ConnectAsync"/> loads them, the interview saves them after each stage and
+    /// each result, one save at a time, and <see cref="ZWaveController.DisposeAsync"/> waits for the last save. Default: null.
+    /// </summary>
+    public IZWaveNodeCache? NodeCache { get; init; }
 
     /// <summary>
     /// The time provider of every timeout and delay.

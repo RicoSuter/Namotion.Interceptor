@@ -1,0 +1,279 @@
+using System.Collections.Frozen;
+using System.Collections.Immutable;
+using Microsoft.Extensions.Logging;
+using Namotion.ZWave.CommandClasses;
+using Namotion.ZWave.NodeCache;
+
+namespace Namotion.ZWave.Network;
+
+/// <summary>An endpoint's state as captured on the dispatch loop.</summary>
+internal readonly record struct EndpointCapture(byte Index, EndpointState State);
+
+/// <summary>A node's state as captured on the dispatch loop, turned into a <see cref="ZWaveNodeSnapshot"/> elsewhere.</summary>
+internal sealed record NodeCapture(byte Id, NodeState State, ImmutableArray<EndpointCapture> Endpoints);
+
+/// <summary>
+/// Converts between the nodes of a network and the <see cref="ZWaveNetworkSnapshot"/> of the node cache. Capability
+/// reports are stored as hexadecimal commands encoded in the latest version of their command class.
+/// </summary>
+internal static class NodeSnapshots
+{
+    private const byte MaximumEndpointIndex = 127;
+
+    /// <summary>
+    /// On the dispatch loop, or once the dispatch loop stopped: captures the state of every node except the controller's
+    /// own, in node ID order. Only references to the immutable states are taken, so the snapshot is built off the loop.
+    /// </summary>
+    public static ImmutableArray<NodeCapture> Capture(ZWaveNetwork network)
+    {
+        var nodes = ImmutableArray.CreateBuilder<NodeCapture>(network.Nodes.Count);
+        foreach (var node in network.Nodes.Values.OrderBy(node => node.Id))
+        {
+            if (node.Id == network.OwnNodeId)
+            {
+                continue;
+            }
+
+            var state = node.State;
+            var endpoints = ImmutableArray.CreateBuilder<EndpointCapture>(state.Endpoints.Length);
+            foreach (var endpoint in state.Endpoints)
+            {
+                endpoints.Add(new EndpointCapture(endpoint.Index, endpoint.State));
+            }
+
+            nodes.Add(new NodeCapture(node.Id, state, endpoints.MoveToImmutable()));
+        }
+
+        return nodes.ToImmutable();
+    }
+
+    /// <summary>
+    /// Creates the snapshot of captured nodes. A capability report that cannot be encoded is left out with a Warning, and
+    /// its command class is stored as not interviewed at the <see cref="ZWaveInterviewStage.NodeInfo"/> stage at most, so
+    /// the next connection asks for it again.
+    /// </summary>
+    public static ZWaveNetworkSnapshot Create(ImmutableArray<NodeCapture> nodes, ILogger logger)
+    {
+        var snapshots = ImmutableArray.CreateBuilder<ZWaveNodeSnapshot>(nodes.Length);
+        foreach (var node in nodes)
+        {
+            snapshots.Add(CreateNode(node, logger));
+        }
+
+        return new ZWaveNetworkSnapshot(ZWaveNetworkSnapshot.CurrentFormatVersion, snapshots.MoveToImmutable());
+    }
+
+    private static ZWaveNodeSnapshot CreateNode(NodeCapture node, ILogger logger)
+    {
+        var stage = node.State.InterviewStage;
+        var endpoints = ImmutableArray.CreateBuilder<ZWaveEndpointSnapshot>(node.Endpoints.Length);
+        foreach (var (index, state) in node.Endpoints)
+        {
+            HashSet<ZWaveCommandClassId>? notEncoded = null;
+            var reports = ImmutableArray.CreateBuilder<string>(state.CapabilityReports.Length);
+            foreach (var report in state.CapabilityReports)
+            {
+                if (TryEncode(report, out var hex))
+                {
+                    reports.Add(hex);
+                }
+                else
+                {
+                    logger.TryLog(LogLevel.Warning, null, "The {CommandClass} capability report of node {NodeId} endpoint {Endpoint} cannot be encoded for the node cache; it is interviewed again at the next connection.", report.CommandClass, node.Id, index);
+                    (notEncoded ??= []).Add(report.CommandClass);
+                }
+            }
+
+            if (notEncoded is not null && stage > ZWaveInterviewStage.NodeInfo)
+            {
+                stage = ZWaveInterviewStage.NodeInfo;
+            }
+
+            var commandClasses = state.CommandClasses
+                .OrderBy(entry => entry.Key)
+                .Select(entry => new ZWaveCommandClassSnapshot(
+                    entry.Key,
+                    entry.Value.Version,
+                    entry.Value.IsSupported,
+                    entry.Value.IsControlled,
+                    entry.Value.IsInterviewed && notEncoded?.Contains(entry.Key) != true))
+                .ToImmutableArray();
+            var isRoot = index == 0;
+            endpoints.Add(new ZWaveEndpointSnapshot(
+                index,
+                isRoot ? node.State.ProtocolInfo.GenericDeviceClass : state.GenericDeviceClass,
+                isRoot ? node.State.ProtocolInfo.SpecificDeviceClass : state.SpecificDeviceClass,
+                commandClasses,
+                reports.ToImmutable(),
+                [.. state.RemovedCommandClasses.Order()]));
+        }
+
+        return new ZWaveNodeSnapshot(node.Id, stage, node.State.ProtocolInfo, endpoints.MoveToImmutable());
+    }
+
+    // The latest version can carry every decoded record, as later versions only append fields.
+    private static bool TryEncode(IZWaveCommand report, out string hex)
+    {
+        try
+        {
+            hex = Convert.ToHexString(report.Encode(ZWaveCommandClasses.GetLatestVersion(report.CommandClass)));
+            return true;
+        }
+        catch (Exception exception) when (exception is ArgumentOutOfRangeException or InvalidOperationException)
+        {
+            hex = "";
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// On the dispatch loop: gives the node the stage, endpoints, command classes and capability reports of its snapshot
+    /// and returns true, when the snapshot's protocol info equals the node's and the snapshot is valid. Otherwise logs a
+    /// Warning, leaves the node unchanged and returns false. A capability report that decodes to an
+    /// <see cref="UnknownCommand"/> is left out, its command class is marked not interviewed and the stage is lowered to
+    /// <see cref="ZWaveInterviewStage.NodeInfo"/>, so the interview asks for it again without the node information.
+    /// </summary>
+    public static bool TryRestore(ZWaveNode node, ZWaveNodeSnapshot snapshot, ILogger logger)
+    {
+        if (snapshot.ProtocolInfo is not null && snapshot.ProtocolInfo != node.ProtocolInfo)
+        {
+            logger.TryLog(LogLevel.Warning, null, "The protocol info of node {NodeId} differs from the node cache; the node is interviewed again.", node.Id);
+            return false;
+        }
+
+        var error = Validate(snapshot);
+        if (error is not null)
+        {
+            logger.TryLog(LogLevel.Warning, null, "The node cache entry of node {NodeId} is broken ({Reason}); the node is interviewed again.", node.Id, error);
+            return false;
+        }
+
+        var stage = snapshot.InterviewStage;
+        var states = new List<EndpointCapture>(snapshot.Endpoints.Length);
+        foreach (var endpoint in snapshot.Endpoints)
+        {
+            var state = CreateEndpointState(endpoint, out var hasDroppedReports);
+            if (hasDroppedReports)
+            {
+                logger.TryLog(LogLevel.Warning, null, "The node cache holds capability reports of node {NodeId} endpoint {Endpoint} this version does not know; they are interviewed again.", node.Id, endpoint.Index);
+                stage = stage > ZWaveInterviewStage.NodeInfo ? ZWaveInterviewStage.NodeInfo : stage;
+            }
+
+            states.Add(new EndpointCapture(endpoint.Index, state));
+        }
+
+        var root = node.Endpoints[0];
+        var endpoints = ImmutableArray.CreateBuilder<ZWaveEndpoint>(states.Count);
+        foreach (var (index, state) in states)
+        {
+            var endpoint = index == 0 ? root : new ZWaveEndpoint(node, index);
+            endpoint.State = state;
+            endpoints.Add(endpoint);
+        }
+
+        node.State = node.State with
+        {
+            InterviewStage = stage > ZWaveInterviewStage.ProtocolInfo ? stage : ZWaveInterviewStage.ProtocolInfo,
+            Endpoints = endpoints.MoveToImmutable()
+        };
+        logger.TryLog(LogLevel.Debug, null, "Node {NodeId} was restored from the node cache at the interview stage {Stage}.", node.Id, node.InterviewStage);
+        return true;
+    }
+
+    private static EndpointState CreateEndpointState(ZWaveEndpointSnapshot endpoint, out bool hasDroppedReports)
+    {
+        var commandClasses = endpoint.CommandClasses.ToDictionary(
+            commandClass => commandClass.Id,
+            commandClass => new CommandClassState(commandClass.Version, commandClass.IsSupported, commandClass.IsControlled, commandClass.IsInterviewed));
+        var reports = ImmutableArray.CreateBuilder<IZWaveCommand>(endpoint.CapabilityReports.Length);
+        hasDroppedReports = false;
+        foreach (var hex in endpoint.CapabilityReports)
+        {
+            var report = ZWaveCommandDecoder.Decode(Convert.FromHexString(hex));
+            if (report is UnknownCommand unknown)
+            {
+                hasDroppedReports = true;
+                if (commandClasses.TryGetValue(unknown.CommandClass, out var state))
+                {
+                    commandClasses[unknown.CommandClass] = state with { IsInterviewed = false };
+                }
+            }
+            else
+            {
+                reports.Add(report);
+            }
+        }
+
+        var isRoot = endpoint.Index == 0;
+        return EndpointState.Create(commandClasses) with
+        {
+            CapabilityReports = reports.ToImmutable(),
+            GenericDeviceClass = isRoot ? (byte)0 : endpoint.GenericDeviceClass,
+            SpecificDeviceClass = isRoot ? (byte)0 : endpoint.SpecificDeviceClass,
+            RemovedCommandClasses = endpoint.RemovedCommandClasses.ToFrozenSet()
+        };
+    }
+
+    // The snapshot comes from a file, so nothing may be assumed; returns why it is broken, or null.
+    private static string? Validate(ZWaveNodeSnapshot snapshot)
+    {
+        if (snapshot.ProtocolInfo is null)
+        {
+            return "no protocol info";
+        }
+
+        if (snapshot.InterviewStage is < ZWaveInterviewStage.None or > ZWaveInterviewStage.Complete)
+        {
+            return "unknown interview stage";
+        }
+
+        if (snapshot.Endpoints.IsDefaultOrEmpty)
+        {
+            return "no endpoints";
+        }
+
+        var previousIndex = -1;
+        foreach (var endpoint in snapshot.Endpoints)
+        {
+            var error = ValidateEndpoint(endpoint, previousIndex);
+            if (error is not null)
+            {
+                return error;
+            }
+
+            previousIndex = endpoint.Index;
+        }
+
+        return null;
+    }
+
+    private static string? ValidateEndpoint(ZWaveEndpointSnapshot? endpoint, int previousIndex)
+    {
+        if (endpoint is null || !IsInOrder(endpoint, previousIndex))
+        {
+            return "endpoints not in ascending index order from 0";
+        }
+
+        return endpoint.CommandClasses.IsDefault || endpoint.CapabilityReports.IsDefault || endpoint.RemovedCommandClasses.IsDefault
+            ? "missing endpoint list"
+            : ValidateEntries(endpoint);
+    }
+
+    // The root first, then strictly ascending Multi Channel indexes.
+    private static bool IsInOrder(ZWaveEndpointSnapshot endpoint, int previousIndex) =>
+        previousIndex < 0 ? endpoint.Index == 0 : endpoint.Index > previousIndex && endpoint.Index <= MaximumEndpointIndex;
+
+    private static string? ValidateEntries(ZWaveEndpointSnapshot endpoint)
+    {
+        var ids = new HashSet<ZWaveCommandClassId>();
+        if (endpoint.CommandClasses.Any(commandClass => commandClass is null || !ids.Add(commandClass.Id)))
+        {
+            return "duplicate command class";
+        }
+
+        return endpoint.CapabilityReports.All(IsHex) ? null : "capability report not hexadecimal";
+    }
+
+    private static bool IsHex(string? value) =>
+        value is { Length: > 0 } && value.Length % 2 == 0 && value.All(char.IsAsciiHexDigit);
+}

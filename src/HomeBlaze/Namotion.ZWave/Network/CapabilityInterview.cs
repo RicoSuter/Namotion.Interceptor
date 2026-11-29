@@ -31,7 +31,11 @@ internal sealed class CapabilityInterview(ZWaveNetwork network, ZWaveNode node)
             foreach (var commandClass in pending)
             {
                 var reports = await InterviewAsync(endpoint, commandClass, cancellationToken).ConfigureAwait(false);
-                await network.InvokeAsync(() => endpoint.State = endpoint.State.WithCapabilityReports(commandClass, reports)).ConfigureAwait(false);
+                await network.InvokeAsync(() =>
+                {
+                    endpoint.State = endpoint.State.WithCapabilityReports(commandClass, reports);
+                    network.RequestNodeCacheSave();
+                }).ConfigureAwait(false);
             }
         }
     }

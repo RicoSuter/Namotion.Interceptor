@@ -13,6 +13,7 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
     private readonly ZWaveController _controller;
     private readonly DispatchLoop _dispatchLoop;
     private volatile FrozenDictionary<byte, ZWaveNode> _nodes = FrozenDictionary<byte, ZWaveNode>.Empty;
+    private volatile NodeCacheWriter? _nodeCacheWriter;
 
     public ZWaveNetwork(ZWaveController controller, SerialApiDriver driver, ZWaveControllerOptions options, ILogger logger, byte ownNodeId)
     {
@@ -174,6 +175,22 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
     }
 
     /// <summary>
+    /// On the dispatch loop: saves the node cache with the current state of the nodes, after a cached fact changed, such
+    /// as an interview stage, a command class version or a capability report; does nothing without a cache.
+    /// </summary>
+    public void RequestNodeCacheSave() => _nodeCacheWriter?.RequestSave();
+
+    /// <summary>
+    /// After <see cref="InitializeNodesAsync"/> and before the interview: loads <see cref="ZWaveControllerOptions.NodeCache"/>
+    /// and restores the nodes it knows, see <see cref="NodeCacheLoader.OpenAsync"/>; does nothing without a cache.
+    /// </summary>
+    /// <exception cref="ObjectDisposedException">The network was disposed.</exception>
+    /// <exception cref="ZWaveConnectionException">The connection failed.</exception>
+    /// <exception cref="OperationCanceledException">The <paramref name="cancellationToken"/> was canceled.</exception>
+    public async Task OpenNodeCacheAsync(uint homeId, CancellationToken cancellationToken) =>
+        _nodeCacheWriter = await NodeCacheLoader.OpenAsync(this, homeId, cancellationToken).ConfigureAwait(false);
+
+    /// <summary>
     /// Runs a work item on the dispatch loop, after the work items queued before it and after every frame the driver read
     /// before the call, so that a decision on a driver result sees the frames that preceded that result on the line. The
     /// task completes when the work item ran, and faults with its exception when it threw. Never await it from the dispatch
@@ -212,7 +229,8 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
 
     /// <summary>
     /// Disposes the driver, then waits until the dispatch loop ran the frames and work items queued before and every send
-    /// queue failed its requests. Every call returns once the network stopped.
+    /// queue failed its requests, then saves the node cache with the final state. Every call returns once the network
+    /// stopped and the last save completed or failed.
     /// </summary>
     public async ValueTask DisposeAsync()
     {
@@ -227,5 +245,11 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
 
         await Task.WhenAll(nodes.Select(node => node.SendQueue.Completion)).ConfigureAwait(false);
         _dispatchLoop.Dispose();
+
+        // Last, so that the saved state is final.
+        if (_nodeCacheWriter is { } writer)
+        {
+            await writer.CompleteAsync().ConfigureAwait(false);
+        }
     }
 }

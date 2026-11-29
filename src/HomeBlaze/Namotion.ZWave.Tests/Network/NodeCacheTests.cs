@@ -1,0 +1,344 @@
+using System.Collections.Immutable;
+using Namotion.Interceptor.Testing;
+using Namotion.ZWave.CommandClasses;
+using Namotion.ZWave.NodeCache;
+using Namotion.ZWave.SerialApi;
+using Namotion.ZWave.Tests.Testing.Simulation;
+
+namespace Namotion.ZWave.Tests.Network;
+
+public class NodeCacheTests
+{
+    [Fact]
+    public async Task WhenAnInterviewedNetworkIsConnectedAgainWithItsCache_ThenTheNodeIsCompleteAtOnceAndOnlyItsValuesAreRead()
+    {
+        // Arrange
+        var cache = new MemoryNodeCache();
+        await InterviewAsync(cache, SimulatedNodes.BinarySwitch(20));
+        var second = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+
+        // Act
+        await using var reconnected = await second.ConnectAsync(new ZWaveControllerOptions { NodeCache = cache }).WaitAsync(TestTimeouts.Default);
+        var stageAtConnect = reconnected.Nodes[20].InterviewStage;
+        var descriptionAtConnect = reconnected.Nodes[20].DeviceDescription;
+        reconnected.StartInterview();
+        await AsyncTestHelpers.WaitUntilAsync(() => second.Nodes[20].Received.Any(item => item.Command is SwitchBinaryGet));
+
+        // Assert
+        Assert.Equal(ZWaveInterviewStage.Complete, stageAtConnect);
+        Assert.Equal("ZW090", descriptionAtConnect?.Label);
+        Assert.Equal((ushort)0x0086, reconnected.Nodes[20].ManufacturerId);
+        Assert.Equal(1, reconnected.Nodes[20].Endpoints[0].SupportedCommandClasses[ZWaveCommandClassId.SwitchBinary]);
+        Assert.DoesNotContain(second.Stick.ReceivedDataFrames, frame => frame.Function == FunctionId.RequestNodeInfo);
+        Assert.DoesNotContain(second.Nodes[20].Received, item => item.Command.CommandClass == ZWaveCommandClassId.NoOperation || item.Command is ManufacturerSpecificGet or VersionGet or VersionCommandClassGet);
+    }
+
+    [Fact]
+    public async Task WhenACachedSleepingNodeIsConnectedAgain_ThenItIsCompleteAndRefreshedAtItsWakeUp()
+    {
+        // Arrange
+        var cache = new MemoryNodeCache();
+        var first = new SimulatedController(SimulatedNodes.SleepingSensor(21));
+        await using (var controller = await first.ConnectAsync(new ZWaveControllerOptions { NodeCache = cache }).WaitAsync(TestTimeouts.Default))
+        {
+            controller.StartInterview();
+            first.WakeUp(21);
+            await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[21].InterviewStage == ZWaveInterviewStage.Complete);
+        }
+
+        var second = new SimulatedController(SimulatedNodes.SleepingSensor(21));
+
+        // Act
+        await using var reconnected = await second.ConnectAsync(new ZWaveControllerOptions { NodeCache = cache }).WaitAsync(TestTimeouts.Default);
+        reconnected.StartInterview();
+        second.WakeUp(21);
+        await AsyncTestHelpers.WaitUntilAsync(() => second.Nodes[21].Received.Any(item => item.Command is BatteryGet));
+
+        // Assert
+        Assert.Equal(ZWaveInterviewStage.Complete, reconnected.Nodes[21].InterviewStage);
+        Assert.NotNull(reconnected.Nodes[21].Endpoints[0].SensorMultilevel.SupportedSensors);
+        Assert.Contains(second.Nodes[21].Received, item => item.Command is SensorMultilevelGet);
+        Assert.DoesNotContain(second.Nodes[21].Received, item => item.Command is SensorMultilevelSupportedGetSensor or WakeUpIntervalGet or ManufacturerSpecificGet);
+    }
+
+    [Fact]
+    public async Task WhenTheCachedProtocolInfoDiffers_ThenTheNodeIsInterviewedAgain()
+    {
+        // Arrange
+        var cache = new MemoryNodeCache();
+        await InterviewAsync(cache, SimulatedNodes.BinarySwitch(20));
+        var replaced = new SimulatedNode(20, [0xD3, 0x9C, 0x01, 0x04, 0x11, 0x01], ZWaveCommandClassId.SwitchMultilevel);
+        var second = new SimulatedController(replaced);
+
+        // Act
+        await using var reconnected = await second.ConnectAsync(new ZWaveControllerOptions { NodeCache = cache }).WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Equal(ZWaveInterviewStage.ProtocolInfo, reconnected.Nodes[20].InterviewStage);
+        Assert.Empty(reconnected.Nodes[20].Endpoints[0].CapabilityReports);
+        Assert.Null(reconnected.Nodes[20].DeviceDescription);
+    }
+
+    [Fact]
+    public async Task WhenACachedCapabilityReportIsNotAKnownCommand_ThenItsCommandClassIsInterviewedAgainWithoutTheNodeInformation()
+    {
+        // Arrange
+        var cache = new MemoryNodeCache();
+        await InterviewAsync(cache, SimulatedNodes.BinarySwitch(20));
+        cache.Replace(snapshot => WithCapabilityReports(snapshot, 20, reports => [.. reports.Select(report => report.StartsWith("72", StringComparison.Ordinal) ? "7205" : report)]));
+        var second = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+
+        // Act
+        await using var reconnected = await second.ConnectAsync(new ZWaveControllerOptions { NodeCache = cache }).WaitAsync(TestTimeouts.Default);
+        var stageAtConnect = reconnected.Nodes[20].InterviewStage;
+        var manufacturerIdAtConnect = reconnected.Nodes[20].ManufacturerId;
+        reconnected.StartInterview();
+        await AsyncTestHelpers.WaitUntilAsync(() => reconnected.Nodes[20].InterviewStage == ZWaveInterviewStage.Complete);
+
+        // Assert
+        Assert.Equal(ZWaveInterviewStage.NodeInfo, stageAtConnect);
+        Assert.Null(manufacturerIdAtConnect);
+        Assert.Equal((ushort)0x0086, reconnected.Nodes[20].ManufacturerId);
+        Assert.Equal("ZW090", reconnected.Nodes[20].DeviceDescription?.Label);
+        Assert.Single(second.Nodes[20].Received, item => item.Command is ManufacturerSpecificGet);
+        Assert.DoesNotContain(second.Nodes[20].Received, item => item.Command is VersionCommandClassGet);
+        Assert.DoesNotContain(second.Stick.ReceivedDataFrames, frame => frame.Function == FunctionId.RequestNodeInfo);
+    }
+
+    [Fact]
+    public async Task WhenACachedNodeIsBroken_ThenItIsInterviewedAgainAndTheOtherNodesAreRestored()
+    {
+        // Arrange
+        var cache = new MemoryNodeCache();
+        await InterviewAsync(cache, SimulatedNodes.BinarySwitch(20), SimulatedNodes.MultiChannelSwitch(22));
+        cache.Replace(snapshot => WithCapabilityReports(snapshot, 20, reports => [.. reports, "not hex"]));
+        var second = new SimulatedController(SimulatedNodes.BinarySwitch(20), SimulatedNodes.MultiChannelSwitch(22));
+
+        // Act
+        await using var reconnected = await second.ConnectAsync(new ZWaveControllerOptions { NodeCache = cache }).WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Equal(ZWaveInterviewStage.ProtocolInfo, reconnected.Nodes[20].InterviewStage);
+        Assert.Equal(ZWaveInterviewStage.Complete, reconnected.Nodes[22].InterviewStage);
+        Assert.Equal(new byte[] { 0, 1, 2 }, reconnected.Nodes[22].Endpoints.Select(endpoint => endpoint.Index));
+        Assert.Equal(0x10, reconnected.Nodes[22].Endpoints[1].GenericDeviceClass);
+        Assert.True(reconnected.Nodes[22].Endpoints[2].Supports(ZWaveCommandClassId.SwitchBinary));
+    }
+
+    [Fact]
+    public async Task WhenACommandClassWasRemovedByItsVersionAndTheRestoredNodeSendsItsNodeInformation_ThenTheCommandClassStaysRemoved()
+    {
+        // Arrange
+        var cache = new MemoryNodeCache();
+        await InterviewAsync(cache, CreateSwitchWithConfigurationInVersionZero(20));
+        var second = new SimulatedController(CreateSwitchWithConfigurationInVersionZero(20));
+        await using var reconnected = await second.ConnectAsync(new ZWaveControllerOptions { NodeCache = cache }).WaitAsync(TestTimeouts.Default);
+        var received = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        reconnected.Nodes[20].CommandReceived += (_, args) => { if (args.Received.Command is SwitchBinaryReport) received.TrySetResult(); };
+
+        // Act
+        second.Stick.SendFrame(FrameType.Request, FunctionId.ApplicationUpdate, [ApplicationUpdateType.NodeInfoReceived, 20, .. second.Nodes[20].NodeInformation]);
+        second.SendCommand(20, new SwitchBinaryReport { CurrentValue = SwitchBinaryCurrentValue.Off });
+        await received.Task.WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.False(reconnected.Nodes[20].Endpoints[0].Supports(ZWaveCommandClassId.Configuration));
+        Assert.True(reconnected.Nodes[20].Endpoints[0].Supports(ZWaveCommandClassId.SwitchBinary));
+    }
+
+    [Fact]
+    public async Task WhenACachedListeningNodeIsDeadAtTheConnect_ThenItsValuesAreReadOnceItIsAlive()
+    {
+        // Arrange
+        var cache = new MemoryNodeCache();
+        await InterviewAsync(cache, SimulatedNodes.BinarySwitch(20));
+        var node = SimulatedNodes.BinarySwitch(20);
+        node.IsDead = true;
+        var second = new SimulatedController(node);
+        await using var reconnected = await second.ConnectAsync(new ZWaveControllerOptions { NodeCache = cache }).WaitAsync(TestTimeouts.Default);
+        reconnected.StartInterview();
+        await AsyncTestHelpers.WaitUntilAsync(() => reconnected.Nodes[20].Status == ZWaveNodeStatus.Dead);
+
+        // Act
+        node.IsDead = false;
+        second.SendCommand(20, new SwitchBinaryReport { CurrentValue = SwitchBinaryCurrentValue.Off });
+        await AsyncTestHelpers.WaitUntilAsync(() => node.Received.Any(item => item.Command is SwitchBinaryGet));
+
+        // Assert
+        Assert.Equal(ZWaveInterviewStage.Complete, reconnected.Nodes[20].InterviewStage);
+        Assert.DoesNotContain(second.Stick.ReceivedDataFrames, frame => frame.Function == FunctionId.RequestNodeInfo);
+    }
+
+    [Fact]
+    public async Task WhenTheCacheCannotBeLoaded_ThenTheNetworkIsInterviewedAndSavedAgain()
+    {
+        // Arrange
+        var cache = new MemoryNodeCache { LoadFailure = new InvalidDataException("Broken.") };
+
+        // Act
+        await InterviewAsync(cache, SimulatedNodes.BinarySwitch(20));
+
+        // Assert
+        Assert.Equal(ZWaveInterviewStage.Complete, cache.Saved!.Nodes.Single(node => node.NodeId == 20).InterviewStage);
+    }
+
+    [Fact]
+    public async Task WhenTheNetworkIsDisposed_ThenTheLastSnapshotIsSavedWithoutTheOwnNodeAndWithoutNodesThatLeftTheNetwork()
+    {
+        // Arrange
+        var cache = new MemoryNodeCache();
+        await InterviewAsync(cache, SimulatedNodes.BinarySwitch(20), SimulatedNodes.BinarySwitch(23));
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+
+        // Act
+        var controller = await simulator.ConnectAsync(new ZWaveControllerOptions { NodeCache = cache }).WaitAsync(TestTimeouts.Default);
+        var saveCountAtConnect = cache.SaveCount;
+        await controller.DisposeAsync();
+
+        // Assert
+        Assert.Equal(saveCountAtConnect + 1, cache.SaveCount);
+        var saved = Assert.Single(cache.Saved!.Nodes);
+        Assert.Equal(20, saved.NodeId);
+        Assert.Equal(ZWaveInterviewStage.Complete, saved.InterviewStage);
+        Assert.Equal(ZWaveNetworkSnapshot.CurrentFormatVersion, cache.Saved.FormatVersion);
+        Assert.False(cache.HasFailedCheck);
+    }
+
+    [Fact]
+    public async Task WhenASaveIsSlow_ThenOnlyTheNewestSnapshotIsSavedAfterIt()
+    {
+        // Arrange
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var cache = new MemoryNodeCache { FirstSaveGate = gate.Task };
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+        await using var controller = await simulator.ConnectAsync(new ZWaveControllerOptions { NodeCache = cache }).WaitAsync(TestTimeouts.Default);
+        controller.StartInterview();
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[20].InterviewStage == ZWaveInterviewStage.Complete);
+        await AsyncTestHelpers.WaitUntilAsync(() => simulator.Nodes[20].Received.Any(item => item.Command is SwitchBinaryGet));
+
+        // Act
+        gate.SetResult();
+        await AsyncTestHelpers.WaitUntilAsync(() => cache.Saved?.Nodes.Single().InterviewStage == ZWaveInterviewStage.Complete);
+
+        // Assert
+        Assert.Equal(2, cache.SaveCount);
+        Assert.False(cache.HasFailedCheck);
+    }
+
+    [Fact]
+    public async Task WhenSavingFails_ThenTheConnectionIsNotAffected()
+    {
+        // Arrange
+        var cache = new MemoryNodeCache { SaveFailure = new IOException("Disk full.") };
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+
+        // Act
+        await using var controller = await simulator.ConnectAsync(new ZWaveControllerOptions { NodeCache = cache }).WaitAsync(TestTimeouts.Default);
+        controller.StartInterview();
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[20].InterviewStage == ZWaveInterviewStage.Complete);
+        await AsyncTestHelpers.WaitUntilAsync(() => cache.SaveCount > 0);
+
+        // Assert
+        Assert.False(controller.Completion.IsCompleted);
+    }
+
+    private static async Task InterviewAsync(MemoryNodeCache cache, params SimulatedNode[] nodes)
+    {
+        var simulator = new SimulatedController(nodes);
+        await using var controller = await simulator.ConnectAsync(new ZWaveControllerOptions { NodeCache = cache }).WaitAsync(TestTimeouts.Default);
+        controller.StartInterview();
+        foreach (var node in nodes)
+        {
+            await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[node.NodeId].InterviewStage == ZWaveInterviewStage.Complete);
+        }
+    }
+
+    // A binary switch whose node information lists Configuration, which it reports in version 0.
+    private static SimulatedNode CreateSwitchWithConfigurationInVersionZero(byte nodeId) =>
+        new SimulatedNode(nodeId, SimulatedNodes.ListeningSwitchProtocolInfo, ZWaveCommandClassId.SwitchBinary, ZWaveCommandClassId.Configuration, ZWaveCommandClassId.ManufacturerSpecific, ZWaveCommandClassId.Version)
+            .On<SwitchBinaryGet>(_ => new SwitchBinaryReport { CurrentValue = SwitchBinaryCurrentValue.Off })
+            .On<ManufacturerSpecificGet>(_ => new ManufacturerSpecificReport { ManufacturerId = 0x0086, ProductTypeId = 0x0001, ProductId = 0x005A })
+            .AnswersVersions(new() { [ZWaveCommandClassId.SwitchBinary] = 1, [ZWaveCommandClassId.ManufacturerSpecific] = 2, [ZWaveCommandClassId.Version] = 2 }, firmware: (1, 2));
+
+    private static ZWaveNetworkSnapshot WithCapabilityReports(ZWaveNetworkSnapshot snapshot, byte nodeId, Func<IEnumerable<string>, ImmutableArray<string>> replace) =>
+        snapshot with
+        {
+            Nodes = [.. snapshot.Nodes.Select(node => node.NodeId != nodeId ? node : node with
+            {
+                Endpoints = [.. node.Endpoints.Select(endpoint => endpoint.Index != 0 ? endpoint : endpoint with { CapabilityReports = replace(endpoint.CapabilityReports) })]
+            })]
+        };
+
+    // Keeps the latest snapshot in memory and records whether a save started before the previous one completed.
+    private sealed class MemoryNodeCache : IZWaveNodeCache
+    {
+        private readonly Lock _lock = new();
+        private int _saving;
+        private volatile bool _hasFailedCheck;
+        private ZWaveNetworkSnapshot? _saved;
+        private int _saveCount;
+
+        public ZWaveNetworkSnapshot? Saved
+        {
+            get { lock (_lock) { return _saved; } }
+        }
+
+        public int SaveCount
+        {
+            get { lock (_lock) { return _saveCount; } }
+        }
+
+        /// <summary>Whether a save overlapped another or had the wrong home ID.</summary>
+        public bool HasFailedCheck => _hasFailedCheck;
+
+        public Exception? LoadFailure { get; init; }
+
+        public Exception? SaveFailure { get; init; }
+
+        /// <summary>A task the first save waits for.</summary>
+        public Task? FirstSaveGate { get; init; }
+
+        public void Replace(Func<ZWaveNetworkSnapshot, ZWaveNetworkSnapshot> replace)
+        {
+            lock (_lock)
+            {
+                _saved = replace(_saved!);
+            }
+        }
+
+        public ValueTask<ZWaveNetworkSnapshot?> LoadAsync(uint homeId, CancellationToken cancellationToken) =>
+            LoadFailure is { } failure ? ValueTask.FromException<ZWaveNetworkSnapshot?>(failure) : ValueTask.FromResult(Saved);
+
+        public async ValueTask SaveAsync(uint homeId, ZWaveNetworkSnapshot snapshot, CancellationToken cancellationToken)
+        {
+            // Recorded instead of asserted, as the controller logs a failed save instead of throwing.
+            if (homeId != SimulatedController.HomeId || Interlocked.Exchange(ref _saving, 1) != 0)
+            {
+                _hasFailedCheck = true;
+            }
+
+            bool isFirst;
+            lock (_lock)
+            {
+                isFirst = _saveCount == 0;
+            }
+
+            if (isFirst && FirstSaveGate is not null)
+            {
+                await FirstSaveGate.ConfigureAwait(false);
+            }
+
+            lock (_lock)
+            {
+                _saveCount++;
+                _saved = SaveFailure is null ? snapshot : _saved;
+            }
+
+            Interlocked.Exchange(ref _saving, 0);
+            if (SaveFailure is not null)
+            {
+                throw SaveFailure;
+            }
+        }
+    }
+}

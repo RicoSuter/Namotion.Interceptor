@@ -1,0 +1,106 @@
+using Microsoft.Extensions.Logging;
+using Namotion.ZWave.DeviceDatabase;
+using Namotion.ZWave.NodeCache;
+
+namespace Namotion.ZWave.Network;
+
+/// <summary>
+/// Loads the node cache of a connection and restores the nodes it knows, before the interview starts.
+/// </summary>
+internal static class NodeCacheLoader
+{
+    /// <summary>
+    /// Loads the snapshot of <see cref="ZWaveControllerOptions.NodeCache"/>, restores each node whose protocol info equals
+    /// the controller's, looks up the device description of each restored node at the
+    /// <see cref="ZWaveInterviewStage.DeviceDatabase"/> stage or later, and returns the writer of the connection; null
+    /// without a cache. A cache that fails to load is ignored with a Warning, and its next save replaces it.
+    /// </summary>
+    /// <exception cref="ObjectDisposedException">The network was disposed.</exception>
+    /// <exception cref="ZWaveConnectionException">The connection failed.</exception>
+    /// <exception cref="OperationCanceledException">The <paramref name="cancellationToken"/> was canceled.</exception>
+    public static async Task<NodeCacheWriter?> OpenAsync(ZWaveNetwork network, uint homeId, CancellationToken cancellationToken)
+    {
+        if (network.Options.NodeCache is not { } cache)
+        {
+            return null;
+        }
+
+        var snapshot = await TryLoadAsync(network.Logger, cache, homeId, cancellationToken).ConfigureAwait(false);
+        if (snapshot is not null)
+        {
+            var restored = new List<ZWaveNode>();
+            await network.InvokeAsync(() => Restore(network, snapshot, restored)).ConfigureAwait(false);
+            await ApplyDeviceDescriptionsAsync(network, restored).ConfigureAwait(false);
+        }
+
+        return new NodeCacheWriter(network, cache, homeId);
+    }
+
+    private static async Task<ZWaveNetworkSnapshot?> TryLoadAsync(ILogger logger, IZWaveNodeCache cache, uint homeId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var snapshot = await cache.LoadAsync(homeId, cancellationToken).ConfigureAwait(false);
+            if (snapshot is not null && (snapshot.FormatVersion != ZWaveNetworkSnapshot.CurrentFormatVersion || snapshot.Nodes.IsDefault))
+            {
+                logger.TryLog(LogLevel.Warning, null, "The Z-Wave node cache returned a snapshot of format version {FormatVersion} or without nodes; every node is interviewed.", snapshot.FormatVersion);
+                return null;
+            }
+
+            return snapshot;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            // The details go to Debug only, as the message of a file cache may name the file, which holds the home ID.
+            logger.TryLog(LogLevel.Warning, null, "Loading the Z-Wave node cache failed with {ExceptionType}; every node is interviewed. The details are logged at Debug.", exception.GetType().Name);
+            logger.TryLog(LogLevel.Debug, exception, "Loading the Z-Wave node cache failed.");
+            return null;
+        }
+    }
+
+    // On the dispatch loop. The controller's own node is not cached; a cached node that is not in the network is dropped.
+    private static void Restore(ZWaveNetwork network, ZWaveNetworkSnapshot snapshot, List<ZWaveNode> restored)
+    {
+        var snapshots = new Dictionary<byte, ZWaveNodeSnapshot>(snapshot.Nodes.Length);
+        foreach (var nodeSnapshot in snapshot.Nodes)
+        {
+            if (nodeSnapshot is not null)
+            {
+                snapshots.TryAdd(nodeSnapshot.NodeId, nodeSnapshot);
+            }
+        }
+
+        foreach (var node in network.Nodes.Values)
+        {
+            if (node.Id != network.OwnNodeId
+                && snapshots.TryGetValue(node.Id, out var nodeSnapshot)
+                && NodeSnapshots.TryRestore(node, nodeSnapshot, network.Logger))
+            {
+                restored.Add(node);
+            }
+        }
+    }
+
+    // Off the dispatch loop, as the first lookup loads the embedded index; only the results are applied there.
+    private static async Task ApplyDeviceDescriptionsAsync(ZWaveNetwork network, List<ZWaveNode> restored)
+    {
+        var descriptions = new List<(ZWaveNode Node, ZWaveDeviceDescription? Description)>();
+        foreach (var node in restored.Where(node => node.InterviewStage >= ZWaveInterviewStage.DeviceDatabase))
+        {
+            var description = DeviceDescriptionLookup.Find(node);
+            DeviceDescriptionLookup.Log(network.Logger, node, description);
+            descriptions.Add((node, description));
+        }
+
+        if (descriptions.Count > 0)
+        {
+            await network.InvokeAsync(() =>
+            {
+                foreach (var (node, description) in descriptions)
+                {
+                    node.State = node.State with { DeviceDescription = description };
+                }
+            }).ConfigureAwait(false);
+        }
+    }
+}
