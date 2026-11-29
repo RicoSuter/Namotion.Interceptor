@@ -1,4 +1,6 @@
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.Logging;
+using Namotion.Interceptor.Testing;
 using Namotion.Matter;
 using Namotion.Matter.Tests.Server;
 
@@ -160,6 +162,66 @@ public class MatterCommissioningTests
         // Assert
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => saving);
         Assert.Equal("The connection to the Matter server was closed.", exception.Message);
+    }
+
+    [Fact]
+    public async Task WhenCodeIsNotValid_ThenTheFailureIsLoggedAsInformationWithoutStackTrace()
+    {
+        // Arrange
+        var logger = new RecordingLogger<MatterController>();
+        await using var session = await MatterTestSession.StartAsync(logger);
+        session.Server.Handler = request => request["command"]!.GetValue<string>() == "parse_onboarding_payload"
+            ? throw new FakeMatterServerErrorException(new JsonObject { ["error_code"] = 8, ["details"] = "Invalid pairing code checksum" })
+            : null;
+
+        // Act
+        await Assert.ThrowsAsync<InvalidOperationException>(() => session.Controller.PlanCommissioningAsync("12345678901", CancellationToken.None));
+
+        // Assert
+        var entry = Assert.Single(logger.Entries, entry => entry.Message.StartsWith("Commissioning", StringComparison.Ordinal));
+        Assert.Equal(LogLevel.Information, entry.Level);
+        Assert.Null(entry.Exception);
+        Assert.Contains("The pairing code is not valid.", entry.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task WhenCommissioningFailsUnexpectedly_ThenAWarningWithStackTraceIsLogged()
+    {
+        // Arrange
+        var logger = new RecordingLogger<MatterController>();
+        await using var session = await MatterTestSession.StartAsync(logger);
+        session.Server.Handler = request => request["command"]!.GetValue<string>() == "commission_with_code"
+            ? throw new FakeMatterServerErrorException(new JsonObject { ["error_code"] = 7, ["details"] = "Stack failure" })
+            : null;
+
+        // Act
+        await Assert.ThrowsAsync<InvalidOperationException>(() => session.Controller.CommissionAsync("34970112332", networkOnly: true, CancellationToken.None));
+
+        // Assert
+        var entry = Assert.Single(logger.Entries, entry => entry.Message.StartsWith("Commissioning", StringComparison.Ordinal));
+        Assert.Equal(LogLevel.Warning, entry.Level);
+        Assert.IsType<MatterException>(entry.Exception);
+    }
+
+    [Theory]
+    [InlineData(MatterErrorCode.InvalidArguments, null, true)]
+    [InlineData(MatterErrorCode.NodeCommissionFailed, MatterCommissioningFailureReason.InvalidPayload, true)]
+    [InlineData(MatterErrorCode.NodeCommissionFailed, MatterCommissioningFailureReason.NotDiscovered, true)]
+    [InlineData(MatterErrorCode.NodeCommissionFailed, MatterCommissioningFailureReason.PasscodeMismatch, true)]
+    [InlineData(MatterErrorCode.NodeCommissionFailed, MatterCommissioningFailureReason.AttestationRejected, false)]
+    [InlineData(MatterErrorCode.NodeCommissionFailed, MatterCommissioningFailureReason.Timeout, false)]
+    [InlineData(MatterErrorCode.NodeCommissionFailed, MatterCommissioningFailureReason.Other, false)]
+    [InlineData(MatterErrorCode.SdkStackError, null, false)]
+    public void WhenCommissioningFails_ThenOnlyCodeAndDeviceStateFailuresAreUserErrors(MatterErrorCode errorCode, MatterCommissioningFailureReason? reason, bool expected)
+    {
+        // Arrange
+        var exception = new MatterException(errorCode, "technical details", commissioningFailureReason: reason);
+
+        // Act
+        var isUserError = MatterCommissioning.IsUserError(exception);
+
+        // Assert
+        Assert.Equal(expected, isUserError);
     }
 
     [Theory]

@@ -45,6 +45,13 @@ internal static class MatterCommissioning
         return new MatterCommissioningPlan(!serverInfo.BluetoothEnabled || !bluetooth, IsMethodKnown: true, Problem: null, payloads);
     }
 
+    /// <summary>Gets whether a commissioning request failed because of the code or the device's state, which the user fixes.</summary>
+    public static bool IsUserError(MatterException exception)
+        => exception.ErrorCode == MatterErrorCode.InvalidArguments ||
+           exception.CommissioningFailureReason is MatterCommissioningFailureReason.InvalidPayload
+               or MatterCommissioningFailureReason.NotDiscovered
+               or MatterCommissioningFailureReason.PasscodeMismatch;
+
     /// <summary>Gets why a commissioning request failed, in plain words.</summary>
     public static string GetFailureMessage(MatterException exception)
         => exception.ErrorCode == MatterErrorCode.InvalidArguments

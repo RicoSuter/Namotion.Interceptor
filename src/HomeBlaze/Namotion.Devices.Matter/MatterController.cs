@@ -330,11 +330,23 @@ public partial class MatterController : BackgroundService,
         StatusMessage = exception.Message;
     }
 
-    /// <summary>Logs the server's technical error and returns the exception that explains it in plain words.</summary>
+    /// <summary>
+    /// Logs the server's technical error, a user error without the stack trace, and returns the exception that explains
+    /// it in plain words.
+    /// </summary>
     private InvalidOperationException CreateCommissioningException(MatterException exception)
     {
-        _logger.LogWarning(exception, "Commissioning a Matter device failed.");
-        return new InvalidOperationException(MatterCommissioning.GetFailureMessage(exception), exception);
+        var message = MatterCommissioning.GetFailureMessage(exception);
+        if (MatterCommissioning.IsUserError(exception))
+        {
+            _logger.LogInformation("Commissioning a Matter device failed: {Reason} The Matter server reported: {Details}", message, exception.Message);
+        }
+        else
+        {
+            _logger.LogWarning(exception, "Commissioning a Matter device failed.");
+        }
+
+        return new InvalidOperationException(message, exception);
     }
 
     /// <summary>Explains a request that the closing of the connection ended, such as a changed configuration or stopping.</summary>
