@@ -24,6 +24,18 @@ public partial class ZWaveDevice
         }, cancellationToken);
     }
 
+    /// <summary>Sets the Basic value of an endpoint, as <see cref="SendAsync"/> does, and reads it back.</summary>
+    internal Task SetBasicLevelAsync(byte endpointIndex, byte level, CancellationToken cancellationToken) => SendAsync(endpointIndex,
+        (endpoint, token) => endpoint.Basic.SetAsync(level, token),
+        static (endpoint, token) => endpoint.Basic.GetAsync(token),
+        cancellationToken);
+
+    /// <summary>Sets the Multilevel Switch level of an endpoint, as <see cref="SendAsync"/> does, and reads it back.</summary>
+    internal Task SetMultilevelSwitchLevelAsync(byte endpointIndex, byte level, CancellationToken cancellationToken) => SendAsync(endpointIndex,
+        (endpoint, token) => endpoint.SwitchMultilevel.SetAsync(level, cancellationToken: token),
+        static (endpoint, token) => endpoint.SwitchMultilevel.GetAsync(token),
+        cancellationToken);
+
     private async Task RunAsync(ZWaveNode node, Func<ZWaveNode, CancellationToken, Task> request, CancellationToken cancellationToken)
     {
         using var wakeUpTimeout = node.ProtocolInfo.CanSleep ? new CancellationTokenSource(WakeUpTimeout, _hub.TimeProvider) : null;

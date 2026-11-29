@@ -50,11 +50,11 @@ public partial class ZWaveRollerShutter : ZWaveComponent, IRollerShutter, ITitle
 
     /// <inheritdoc />
     [Operation(Title = "Open", Icon = "ArrowUpward", Position = 1)]
-    public Task OpenAsync(CancellationToken cancellationToken) => SetLevelAsync(ZWaveValueConversion.MaximumLevel, cancellationToken);
+    public Task OpenAsync(CancellationToken cancellationToken) => Device.SetMultilevelSwitchLevelAsync(Key.Endpoint, ZWaveValueConversion.MaximumLevel, cancellationToken);
 
     /// <inheritdoc />
     [Operation(Title = "Close", Icon = "ArrowDownward", Position = 2)]
-    public Task CloseAsync(CancellationToken cancellationToken) => SetLevelAsync(0, cancellationToken);
+    public Task CloseAsync(CancellationToken cancellationToken) => Device.SetMultilevelSwitchLevelAsync(Key.Endpoint, 0, cancellationToken);
 
     /// <inheritdoc />
     [Operation(Title = "Stop", Icon = "Stop", Position = 3)]
@@ -67,7 +67,7 @@ public partial class ZWaveRollerShutter : ZWaveComponent, IRollerShutter, ITitle
     /// <exception cref="ArgumentOutOfRangeException">The position is outside 0 to 1.</exception>
     [Operation(Title = "Set Position", Icon = "Height", Position = 4)]
     public Task SetPositionAsync([OperationParameter(Unit = StateUnit.Percent)] decimal position, CancellationToken cancellationToken) =>
-        SetLevelAsync(ZWaveValueConversion.PositionToLevel(position), cancellationToken);
+        Device.SetMultilevelSwitchLevelAsync(Key.Endpoint, ZWaveValueConversion.PositionToLevel(position), cancellationToken);
 
     internal void Apply(SwitchMultilevelReport report, DateTimeOffset timestamp)
     {
@@ -100,9 +100,4 @@ public partial class ZWaveRollerShutter : ZWaveComponent, IRollerShutter, ITitle
         ZWaveValueConversion.MaximumLevel => RollerShutterState.Open,
         _ => RollerShutterState.PartiallyOpen
     };
-
-    private Task SetLevelAsync(byte level, CancellationToken cancellationToken) => Device.SendAsync(Key.Endpoint,
-        (endpoint, token) => endpoint.SwitchMultilevel.SetAsync(level, cancellationToken: token),
-        static (endpoint, token) => endpoint.SwitchMultilevel.GetAsync(token),
-        cancellationToken);
 }

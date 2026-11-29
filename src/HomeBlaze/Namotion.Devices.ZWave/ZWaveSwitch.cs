@@ -47,13 +47,16 @@ public partial class ZWaveSwitch : ZWaveComponent, IPowerRelay, ITitleProvider, 
         LastUpdated = timestamp;
     }
 
-    private Task SetAsync(bool isOn, CancellationToken cancellationToken) => Source == ZWaveCommandClassId.Basic
-        ? Device.SendAsync(Key.Endpoint,
-            (endpoint, token) => endpoint.Basic.SetAsync(isOn ? ZWaveValueConversion.LastLevel : (byte)0, token),
-            static (endpoint, token) => endpoint.Basic.GetAsync(token),
-            cancellationToken)
-        : Device.SendAsync(Key.Endpoint,
+    private Task SetAsync(bool isOn, CancellationToken cancellationToken)
+    {
+        if (Source == ZWaveCommandClassId.Basic)
+        {
+            return Device.SetBasicLevelAsync(Key.Endpoint, isOn ? ZWaveValueConversion.LastLevel : (byte)0, cancellationToken);
+        }
+
+        return Device.SendAsync(Key.Endpoint,
             (endpoint, token) => endpoint.SwitchBinary.SetAsync(isOn, token),
             static (endpoint, token) => endpoint.SwitchBinary.GetAsync(token),
             cancellationToken);
+    }
 }

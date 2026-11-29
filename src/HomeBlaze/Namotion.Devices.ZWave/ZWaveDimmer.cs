@@ -61,12 +61,6 @@ public partial class ZWaveDimmer : ZWaveComponent, ISwitchDevice, IBrightnessCon
     }
 
     private Task SetLevelAsync(byte level, CancellationToken cancellationToken) => Source == ZWaveCommandClassId.Basic
-        ? Device.SendAsync(Key.Endpoint,
-            (endpoint, token) => endpoint.Basic.SetAsync(level, token),
-            static (endpoint, token) => endpoint.Basic.GetAsync(token),
-            cancellationToken)
-        : Device.SendAsync(Key.Endpoint,
-            (endpoint, token) => endpoint.SwitchMultilevel.SetAsync(level, cancellationToken: token),
-            static (endpoint, token) => endpoint.SwitchMultilevel.GetAsync(token),
-            cancellationToken);
+        ? Device.SetBasicLevelAsync(Key.Endpoint, level, cancellationToken)
+        : Device.SetMultilevelSwitchLevelAsync(Key.Endpoint, level, cancellationToken);
 }
