@@ -101,6 +101,38 @@ public sealed class ZWaveNode
     /// <exception cref="OperationCanceledException">The <paramref name="cancellationToken"/> was canceled.</exception>
     public Task<bool> PingAsync(CancellationToken cancellationToken = default) => SendQueue.PingAsync(CommandEncoding.PingTransmitOptions, cancellationToken);
 
+    /// <summary>
+    /// Interviews the node again from the start. Its interview facts are discarded: the stage goes back to
+    /// <see cref="ZWaveInterviewStage.ProtocolInfo"/>, and the command classes, capability reports, Multi Channel endpoints
+    /// and <see cref="DeviceDescription"/> are read again; an endpoint index found again keeps its endpoint object. The node
+    /// cache keeps the node's previous entry until the new interview reaches <see cref="ZWaveInterviewStage.Complete"/>,
+    /// and the current values are read again after it. The interview follows the scheduling of
+    /// <see cref="ZWaveController.StartInterview"/>: a listening node waits for the listening nodes interviewed before it,
+    /// and a sleeping node is interviewed at its next wake-up; the interviews of other nodes go on. An interview of this node
+    /// that is queued or runs is canceled first, while a reinterview that has not started yet is joined.
+    /// </summary>
+    /// <returns>
+    /// <see cref="ZWaveInterviewOutcome.Complete"/> once the interview is complete, or <see cref="ZWaveInterviewOutcome.GivenUp"/>
+    /// once every attempt failed; while the node is dead, the task waits until the node is alive and its interview ends.
+    /// </returns>
+    /// <param name="cancellationToken">Stops waiting for the interview; the interview goes on.</param>
+    /// <exception cref="InvalidOperationException">
+    /// The node is not active (see <see cref="ZWaveControllerOptions.ActiveNodeIds"/>), such as the controller's own node, or
+    /// <see cref="ZWaveController.StartInterview"/> was not called.
+    /// </exception>
+    /// <exception cref="ObjectDisposedException">
+    /// The controller was disposed; the task faults with it when the controller is disposed before the interview ended.
+    /// </exception>
+    /// <exception cref="ZWaveConnectionException">The task faults with it when the connection fails before the interview ended.</exception>
+    /// <exception cref="OperationCanceledException">The task faults with it when the <paramref name="cancellationToken"/> was canceled.</exception>
+    public Task<ZWaveInterviewOutcome> ReinterviewAsync(CancellationToken cancellationToken = default)
+    {
+        ThrowIfNotActive();
+        var scheduler = Network.Controller.GetInterviewScheduler()
+            ?? throw new InvalidOperationException("The interview was not started; call ZWaveController.StartInterview first.");
+        return scheduler.ReinterviewAsync(this, cancellationToken);
+    }
+
     internal ZWaveNetwork Network { get; }
 
     /// <summary>The node's requests, written one at a time in their order.</summary>
@@ -114,6 +146,14 @@ public sealed class ZWaveNode
     {
         get => _state;
         set => _state = value;
+    }
+
+    private void ThrowIfNotActive()
+    {
+        if (!Network.IsActive(this))
+        {
+            throw new InvalidOperationException($"Node {Id} is not active, so the controller sends it nothing on its own.");
+        }
     }
 
     /// <summary>Raises <see cref="CommandReceived"/>; called on the dispatch loop.</summary>

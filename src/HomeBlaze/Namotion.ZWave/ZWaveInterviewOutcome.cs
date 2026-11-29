@@ -21,6 +21,6 @@ public enum ZWaveInterviewOutcome
     /// <summary>The interview reached <see cref="ZWaveInterviewStage.Complete"/>; for a node restored as complete from the node cache from the connect on.</summary>
     Complete,
 
-    /// <summary>Every attempt failed; the next connection interviews the node again.</summary>
+    /// <summary>Every attempt failed; the next connection or <see cref="ZWaveNode.ReinterviewAsync"/> interviews the node again.</summary>
     GivenUp
 }

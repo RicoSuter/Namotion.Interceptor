@@ -16,6 +16,9 @@ namespace Namotion.ZWave.Network;
 /// <see cref="IsDynamicRefreshDone"/> is set once the interview read the node's current values in this connection.
 /// <see cref="ControllerProtocolInfo"/> is the protocol info as the controller reported it, which the node cache compares
 /// at the next connect, while <see cref="ProtocolInfo"/> takes the device classes of the node information frame.
+/// During a reinterview, <see cref="RetiredEndpoints"/> are the former Multi Channel endpoints, which the interview reuses
+/// for the indexes it finds again, and <see cref="HeldCacheEntry"/> is what the node cache keeps saving for the node until
+/// the new interview is complete.
 /// </summary>
 internal sealed record NodeState(
     ZWaveProtocolInfo ProtocolInfo,
@@ -32,6 +35,10 @@ internal sealed record NodeState(
     ZWaveDeviceDescription? DeviceDescription = null,
     bool IsDynamicRefreshDone = false)
 {
+    public ImmutableArray<ZWaveEndpoint> RetiredEndpoints { get; init; } = [];
+
+    public NodeCapture? HeldCacheEntry { get; init; }
+
     /// <summary>
     /// Whether the root's Wake Up Interval Report among its capability reports says 0 seconds: the node wakes up only when
     /// its user wakes it, and it is left awake until it falls asleep on its own instead of being sent back to sleep.

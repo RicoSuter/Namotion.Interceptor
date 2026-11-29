@@ -22,7 +22,8 @@ internal static class NodeSnapshots
 
     /// <summary>
     /// On the dispatch loop, or once the dispatch loop stopped: captures the state of every node except the controller's
-    /// own, in node ID order. Only references to the immutable states are taken, so the snapshot is built off the loop.
+    /// own, in node ID order, for a node in a reinterview its <see cref="NodeState.HeldCacheEntry"/>. Only references to the
+    /// immutable states are taken, so the snapshot is built off the loop.
     /// </summary>
     public static ImmutableArray<NodeCapture> Capture(ZWaveNetwork network)
     {
@@ -35,16 +36,22 @@ internal static class NodeSnapshots
             }
 
             var state = node.State;
-            var endpoints = ImmutableArray.CreateBuilder<EndpointCapture>(state.Endpoints.Length);
-            foreach (var endpoint in state.Endpoints)
-            {
-                endpoints.Add(new EndpointCapture(endpoint.Index, endpoint.State));
-            }
-
-            nodes.Add(new NodeCapture(node.Id, state, endpoints.MoveToImmutable()));
+            nodes.Add(state.HeldCacheEntry ?? CaptureNode(node.Id, state));
         }
 
         return nodes.ToImmutable();
+    }
+
+    /// <summary>On the dispatch loop: captures a node's state and the current state of its endpoints.</summary>
+    public static NodeCapture CaptureNode(byte nodeId, NodeState state)
+    {
+        var endpoints = ImmutableArray.CreateBuilder<EndpointCapture>(state.Endpoints.Length);
+        foreach (var endpoint in state.Endpoints)
+        {
+            endpoints.Add(new EndpointCapture(endpoint.Index, endpoint.State));
+        }
+
+        return new NodeCapture(nodeId, state, endpoints.MoveToImmutable());
     }
 
     /// <summary>

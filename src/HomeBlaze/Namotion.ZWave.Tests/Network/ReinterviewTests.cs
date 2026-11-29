@@ -1,0 +1,292 @@
+using System.Collections.Concurrent;
+using Namotion.Interceptor.Testing;
+using Namotion.ZWave.CommandClasses;
+using Namotion.ZWave.SerialApi;
+using Namotion.ZWave.Tests.Testing.Simulation;
+
+namespace Namotion.ZWave.Tests.Network;
+
+public class ReinterviewTests
+{
+    private static readonly TimeSpan SendToSleepDelay = TimeSpan.FromMilliseconds(250);
+
+    // So that no response or callback timer has the due time of a retry delay.
+    private static readonly ZWaveControllerOptions DistinctTimeouts = new() { ResponseTimeout = TimeSpan.FromSeconds(9), CallbackTimeout = TimeSpan.FromSeconds(40), SendDataAbortTimeout = TimeSpan.FromSeconds(33) };
+
+    [Fact]
+    public async Task WhenACompleteNodeIsReinterviewed_ThenItIsInterviewedFromTheStartAndItsValuesAreReadAgain()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        controller.StartInterview();
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[20].State.IsDynamicRefreshDone);
+        var stages = new ConcurrentQueue<ZWaveInterviewStage>();
+        controller.InterviewStageChanged += (_, args) => { if (args.Node.Id == 20) stages.Enqueue(args.Stage); };
+
+        // Act
+        var outcome = await controller.Nodes[20].ReinterviewAsync().WaitAsync(TestTimeouts.Default);
+        await AsyncTestHelpers.WaitUntilAsync(() => simulator.Nodes[20].Received.Count(item => item.Command is SwitchBinaryGet) == 2);
+
+        // Assert
+        Assert.Equal(ZWaveInterviewOutcome.Complete, outcome);
+        Assert.Equal(new[] { ZWaveInterviewStage.NodeInfo, ZWaveInterviewStage.CommandClasses, ZWaveInterviewStage.DeviceDatabase, ZWaveInterviewStage.Complete }, stages);
+        Assert.Equal(2, simulator.Stick.ReceivedDataFrames.Count(frame => frame.Function == FunctionId.RequestNodeInfo));
+        Assert.Equal(2, simulator.Nodes[20].Received.Count(item => item.Command is ManufacturerSpecificGet));
+        Assert.Equal("ZW090", controller.Nodes[20].DeviceDescription?.Label);
+        Assert.True(controller.Nodes[20].Endpoints[0].Supports(ZWaveCommandClassId.SwitchBinary));
+    }
+
+    [Fact]
+    public async Task WhenANodeIsReinterviewed_ThenItsFactsAreDiscardedUntilTheInterviewReadsThemAgain()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.MultiChannelSwitch(30));
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        controller.StartInterview();
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[30].State.IsDynamicRefreshDone);
+        var node = controller.Nodes[30];
+        var endpoint = node.Endpoints[1];
+        simulator.RejectedRequestNodeInfo = 1;
+
+        // Act
+        var reinterview = node.ReinterviewAsync();
+        await simulator.Time.WaitForTimerAsync(TimeSpan.FromSeconds(5));
+        var stageWhileWaiting = node.InterviewStage;
+        var endpointsWhileWaiting = node.Endpoints.Length;
+        var reportsWhileWaiting = node.Endpoints[0].CapabilityReports.Length;
+        var descriptionWhileWaiting = node.DeviceDescription;
+        simulator.Time.Advance(TimeSpan.FromSeconds(5));
+        await reinterview.WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Equal(ZWaveInterviewStage.ProtocolInfo, stageWhileWaiting);
+        Assert.Equal(1, endpointsWhileWaiting);
+        Assert.Equal(0, reportsWhileWaiting);
+        Assert.Null(descriptionWhileWaiting);
+        Assert.Equal(3, node.Endpoints.Length);
+        Assert.Same(endpoint, node.Endpoints[1]);
+        Assert.True(endpoint.Supports(ZWaveCommandClassId.SwitchBinary));
+    }
+
+    [Fact]
+    public async Task WhenANodeThatGaveUpIsReinterviewed_ThenItGetsFreshAttemptsAndCompletes()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20)) { RejectedRequestNodeInfo = int.MaxValue };
+        await using var controller = await simulator.ConnectAsync(DistinctTimeouts).WaitAsync(TestTimeouts.Default);
+        controller.StartInterview();
+        await AdvanceThroughRetryDelaysAsync(simulator);
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[20].InterviewOutcome == ZWaveInterviewOutcome.GivenUp);
+        simulator.RejectedRequestNodeInfo = 0;
+
+        // Act
+        var outcome = await controller.Nodes[20].ReinterviewAsync().WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Equal(ZWaveInterviewOutcome.Complete, outcome);
+        Assert.Equal(ZWaveInterviewStage.Complete, controller.Nodes[20].InterviewStage);
+    }
+
+    [Fact]
+    public async Task WhenTheReinterviewGivesUp_ThenItsTaskCompletesWithGivenUp()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+        await using var controller = await simulator.ConnectAsync(DistinctTimeouts).WaitAsync(TestTimeouts.Default);
+        controller.StartInterview();
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[20].State.IsDynamicRefreshDone);
+        simulator.RejectedRequestNodeInfo = int.MaxValue;
+
+        // Act
+        var reinterview = controller.Nodes[20].ReinterviewAsync();
+        await AdvanceThroughRetryDelaysAsync(simulator);
+        var outcome = await reinterview.WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Equal(ZWaveInterviewOutcome.GivenUp, outcome);
+        Assert.Equal(ZWaveInterviewOutcome.GivenUp, controller.Nodes[20].InterviewOutcome);
+        Assert.Equal(ZWaveInterviewStage.ProtocolInfo, controller.Nodes[20].InterviewStage);
+    }
+
+    [Fact]
+    public async Task WhenASleepingNodeIsReinterviewed_ThenItsInterviewWaitsForItsNextWakeUp()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.SleepingSensor(21));
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        await InterviewUntilAsleepAsync(simulator, controller, 21);
+        var framesBefore = simulator.Stick.ReceivedDataFrames.Count;
+
+        // Act
+        var reinterview = controller.Nodes[21].ReinterviewAsync();
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[21].InterviewOutcome == ZWaveInterviewOutcome.WaitingForNode);
+        var framesWhileAsleep = simulator.Stick.ReceivedDataFrames.Count - framesBefore;
+        simulator.WakeUp(21);
+        var outcome = await reinterview.WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Equal(0, framesWhileAsleep);
+        Assert.Equal(ZWaveInterviewOutcome.Complete, outcome);
+        Assert.Equal(2, simulator.Nodes[21].Received.Count(item => item.Command is WakeUpIntervalGet));
+    }
+
+    [Fact]
+    public async Task WhenTheWaitForTheReinterviewIsCanceled_ThenTheInterviewStillRuns()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.SleepingSensor(21));
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        await InterviewUntilAsleepAsync(simulator, controller, 21);
+        using var cancellation = new CancellationTokenSource();
+        var reinterview = controller.Nodes[21].ReinterviewAsync(cancellation.Token);
+
+        // Act
+        await cancellation.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => reinterview.WaitAsync(TestTimeouts.Default));
+        simulator.WakeUp(21);
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[21].InterviewOutcome == ZWaveInterviewOutcome.Complete);
+
+        // Assert
+        Assert.Equal(2, simulator.Stick.ReceivedDataFrames.Count(frame => frame.Function == FunctionId.RequestNodeInfo));
+    }
+
+    [Fact]
+    public async Task WhenANodeIsReinterviewedWhileItsInterviewWaitsForTheWakeUp_ThenItIsInterviewedOnceFromTheStart()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.SleepingSensor(21));
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        controller.StartInterview();
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[21].InterviewOutcome == ZWaveInterviewOutcome.WaitingForNode);
+
+        // Act
+        var reinterview = controller.Nodes[21].ReinterviewAsync();
+        var joined = controller.Nodes[21].ReinterviewAsync();
+        simulator.WakeUp(21);
+        var outcome = await reinterview.WaitAsync(TestTimeouts.Default);
+        await joined.WaitAsync(TestTimeouts.Default);
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[21].State.IsDynamicRefreshDone);
+
+        // Assert
+        Assert.Equal(ZWaveInterviewOutcome.Complete, outcome);
+        Assert.Single(simulator.Stick.ReceivedDataFrames, frame => frame.Function == FunctionId.RequestNodeInfo);
+        Assert.Single(simulator.Nodes[21].Received, item => item.Command is ManufacturerSpecificGet);
+    }
+
+    [Fact]
+    public async Task WhenAListeningNodeIsReinterviewedWhileAnotherWaitsForItsNextAttempt_ThenItWaitsAndTheOtherInterviewContinues()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20), SimulatedNodes.BinarySwitch(22));
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        controller.StartInterview();
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[20].State.IsDynamicRefreshDone && controller.Nodes[22].State.IsDynamicRefreshDone);
+        simulator.RejectedRequestNodeInfo = 1;
+        var other = controller.Nodes[22].ReinterviewAsync();
+        await simulator.Time.WaitForTimerAsync(TimeSpan.FromSeconds(5));
+
+        // Act
+        var reinterview = controller.Nodes[20].ReinterviewAsync();
+        await controller.Network.InvokeAsync(() => { }).WaitAsync(TestTimeouts.Default);
+        var framesToTheNodeWhileWaiting = simulator.Stick.ReceivedDataFrames.Count(frame => frame.Function == FunctionId.RequestNodeInfo && frame.Payload[0] == 20);
+        simulator.Time.Advance(TimeSpan.FromSeconds(5));
+        await Task.WhenAll(other, reinterview).WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Equal(1, framesToTheNodeWhileWaiting);
+        Assert.Equal(
+            new byte[] { 20, 22, 22, 22, 20 },
+            simulator.Stick.ReceivedDataFrames.Where(frame => frame.Function == FunctionId.RequestNodeInfo).Select(frame => frame.Payload[0]));
+        Assert.Equal(2, simulator.Nodes[22].Received.Count(item => item.Command is ManufacturerSpecificGet));
+    }
+
+    [Fact]
+    public async Task WhenTheNodeIsNotActive_ThenReinterviewThrows()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20), SimulatedNodes.BinarySwitch(30));
+        await using var controller = await simulator.ConnectAsync(new ZWaveControllerOptions { ActiveNodeIds = new HashSet<byte> { 30 } }).WaitAsync(TestTimeouts.Default);
+        controller.StartInterview();
+
+        // Act & Assert
+        Assert.Throws<InvalidOperationException>(() => { _ = controller.Nodes[20].ReinterviewAsync(); });
+        Assert.Throws<InvalidOperationException>(() => { _ = controller.Nodes[SimulatedController.OwnNodeId].ReinterviewAsync(); });
+    }
+
+    [Fact]
+    public async Task WhenTheInterviewWasNotStarted_ThenReinterviewThrows()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+
+        // Act & Assert
+        Assert.Throws<InvalidOperationException>(() => { _ = controller.Nodes[20].ReinterviewAsync(); });
+    }
+
+    [Fact]
+    public async Task WhenTheControllerIsDisposed_ThenReinterviewThrows()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+        var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        controller.StartInterview();
+        await controller.DisposeAsync().AsTask().WaitAsync(TestTimeouts.Default);
+
+        // Act & Assert
+        Assert.Throws<ObjectDisposedException>(() => { _ = controller.Nodes[20].ReinterviewAsync(); });
+    }
+
+    [Fact]
+    public async Task WhenTheControllerIsDisposedWhileAReinterviewWaitsForTheWakeUp_ThenItsTaskFailsAndTheDisposalCompletes()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.SleepingSensor(21));
+        var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        await InterviewUntilAsleepAsync(simulator, controller, 21);
+        var reinterview = controller.Nodes[21].ReinterviewAsync();
+
+        // Act
+        await controller.DisposeAsync().AsTask().WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => reinterview.WaitAsync(TestTimeouts.Default));
+    }
+
+    [Fact]
+    public async Task WhenTheConnectionFailsWhileAReinterviewWaitsForTheWakeUp_ThenItsTaskFailsWithTheConnectionFailure()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.SleepingSensor(21));
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        await InterviewUntilAsleepAsync(simulator, controller, 21);
+        var reinterview = controller.Nodes[21].ReinterviewAsync();
+
+        // Act
+        simulator.Stick.FailReads(new IOException("Unplugged."));
+
+        // Assert
+        await Assert.ThrowsAsync<ZWaveConnectionException>(() => reinterview.WaitAsync(TestTimeouts.Default));
+    }
+
+    private static async Task InterviewUntilAsleepAsync(SimulatedController simulator, ZWaveController controller, byte nodeId)
+    {
+        controller.StartInterview();
+        simulator.WakeUp(nodeId);
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[nodeId].State.IsDynamicRefreshDone);
+        await simulator.Time.WaitForTimerAsync(SendToSleepDelay);
+        simulator.Time.Advance(SendToSleepDelay);
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[nodeId].Status == ZWaveNodeStatus.Asleep);
+    }
+
+    private static async Task AdvanceThroughRetryDelaysAsync(SimulatedController simulator)
+    {
+        for (var attempt = 1; attempt <= 4; attempt++)
+        {
+            var delay = TimeSpan.FromSeconds(Math.Min(30, attempt * 5));
+            await simulator.Time.WaitForTimerAsync(delay);
+            simulator.Time.Advance(delay);
+        }
+    }
+}

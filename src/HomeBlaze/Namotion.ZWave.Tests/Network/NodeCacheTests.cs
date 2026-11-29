@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using Namotion.Interceptor.Testing;
 using Namotion.ZWave.CommandClasses;
+using Namotion.ZWave.DeviceDatabase;
 using Namotion.ZWave.NodeCache;
 using Namotion.ZWave.SerialApi;
 using Namotion.ZWave.Tests.Testing.Simulation;
@@ -54,6 +55,52 @@ public class NodeCacheTests
         Assert.Equal(ZWaveInterviewOutcome.Complete, outcomeAtConnect);
         Assert.Equal(ZWaveInterviewOutcome.Complete, reconnected.Nodes[21].InterviewOutcome);
         Assert.Equal(0, Volatile.Read(ref changes));
+    }
+
+    [Fact]
+    public async Task WhenANodeIsReinterviewed_ThenTheNodeCacheKeepsItsEntryUntilTheNewInterviewCompletes()
+    {
+        // Arrange
+        var cache = new MemoryNodeCache();
+        await InterviewAsync(cache, SimulatedNodes.SleepingSensor(21));
+        var second = new SimulatedController(SimulatedNodes.SleepingSensor(21));
+        var reconnected = await second.ConnectAsync(new ZWaveControllerOptions { NodeCache = cache }).WaitAsync(TestTimeouts.Default);
+        reconnected.StartInterview();
+        var reinterview = reconnected.Nodes[21].ReinterviewAsync();
+        await AsyncTestHelpers.WaitUntilAsync(() => reconnected.Nodes[21].InterviewStage == ZWaveInterviewStage.ProtocolInfo);
+
+        // Act
+        await reconnected.DisposeAsync().AsTask().WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => reinterview.WaitAsync(TestTimeouts.Default));
+        var entry = Assert.Single(cache.Saved!.Nodes);
+        Assert.Equal(ZWaveInterviewStage.Complete, entry.InterviewStage);
+        Assert.NotEmpty(entry.Endpoints[0].CapabilityReports);
+    }
+
+    [Fact]
+    public async Task WhenAReinterviewCompletes_ThenTheNodeCacheHoldsTheNewFacts()
+    {
+        // Arrange
+        var cache = new MemoryNodeCache();
+        await InterviewAsync(cache, SimulatedNodes.BinarySwitch(20));
+        var updated = SimulatedNodes.BinarySwitch(20)
+            .AnswersVersions(new() { [ZWaveCommandClassId.SwitchBinary] = 1, [ZWaveCommandClassId.ManufacturerSpecific] = 2, [ZWaveCommandClassId.Version] = 2 }, firmware: (3, 4));
+        var second = new SimulatedController(updated);
+        await using (var reconnected = await second.ConnectAsync(new ZWaveControllerOptions { NodeCache = cache }).WaitAsync(TestTimeouts.Default))
+        {
+            reconnected.StartInterview();
+
+            // Act
+            await reconnected.Nodes[20].ReinterviewAsync().WaitAsync(TestTimeouts.Default);
+        }
+
+        // Assert
+        var third = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+        await using var restored = await third.ConnectAsync(new ZWaveControllerOptions { NodeCache = cache }).WaitAsync(TestTimeouts.Default);
+        Assert.Equal(ZWaveInterviewStage.Complete, restored.Nodes[20].InterviewStage);
+        Assert.Equal(new ZWaveVersion(3, 4), restored.Nodes[20].FirmwareVersion);
     }
 
     [Fact]

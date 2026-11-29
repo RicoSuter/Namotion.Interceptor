@@ -31,6 +31,8 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
 
     public SerialApiDriver Driver { get; }
 
+    public ZWaveController Controller => _controller;
+
     public ZWaveControllerOptions Options { get; }
 
     public byte OwnNodeId { get; }

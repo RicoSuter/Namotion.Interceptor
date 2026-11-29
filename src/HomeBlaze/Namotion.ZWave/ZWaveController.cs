@@ -181,6 +181,17 @@ public sealed class ZWaveController : IAsyncDisposable
         }
     }
 
+    /// <summary>The scheduler of the started interview, or null when <see cref="StartInterview"/> was not called.</summary>
+    /// <exception cref="ObjectDisposedException">The controller was disposed.</exception>
+    internal InterviewScheduler? GetInterviewScheduler()
+    {
+        lock (_interviewLock)
+        {
+            ObjectDisposedException.ThrowIf(_isDisposed, this);
+            return _interviewScheduler;
+        }
+    }
+
     /// <summary>The nodes, the dispatch loop and the sending of this connection.</summary>
     internal ZWaveNetwork Network => _network;
 
@@ -208,6 +219,7 @@ public sealed class ZWaveController : IAsyncDisposable
         if (InterviewOutcomes.Update(node) is { } args)
         {
             EventInvoker.Raise(InterviewOutcomeChanged, this, args, _logger);
+            _interviewScheduler?.OnInterviewOutcomeChanged(node, args.Outcome);
         }
     }
 

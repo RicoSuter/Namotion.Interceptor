@@ -237,7 +237,10 @@ internal sealed class NodeInterview(ZWaveNetwork network, ZWaveController contro
             return;
         }
 
-        node.State = node.State with { InterviewStage = stage };
+        // At Complete, a reinterview's new facts replace the node cache entry and the endpoints not found again are dropped.
+        node.State = stage == ZWaveInterviewStage.Complete
+            ? node.State with { InterviewStage = stage, HeldCacheEntry = null, RetiredEndpoints = [] }
+            : node.State with { InterviewStage = stage };
         network.RequestNodeCacheSave(isImmediate: stage == ZWaveInterviewStage.Complete);
         _logger.TryLog(LogLevel.Information, null, "Node {NodeId} completed the interview stage {Stage}.", node.Id, stage);
         controller.OnInterviewStageChanged(new ZWaveInterviewStageChangedEventArgs(node, stage));
