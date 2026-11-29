@@ -34,6 +34,29 @@ public class NodeCacheTests
     }
 
     [Fact]
+    public async Task WhenACachedCompleteNodeIsConnectedAgain_ThenItsOutcomeIsCompleteFromTheConnectOnAlsoWhileItsValuesAreRead()
+    {
+        // Arrange
+        var cache = new MemoryNodeCache();
+        await InterviewAsync(cache, SimulatedNodes.SleepingSensor(21));
+        var second = new SimulatedController(SimulatedNodes.SleepingSensor(21));
+        await using var reconnected = await second.ConnectAsync(new ZWaveControllerOptions { NodeCache = cache }).WaitAsync(TestTimeouts.Default);
+        var outcomeAtConnect = reconnected.Nodes[21].InterviewOutcome;
+        var changes = 0;
+        reconnected.InterviewOutcomeChanged += (_, _) => Interlocked.Increment(ref changes);
+
+        // Act
+        reconnected.StartInterview();
+        second.WakeUp(21);
+        await AsyncTestHelpers.WaitUntilAsync(() => reconnected.Nodes[21].State.IsDynamicRefreshDone);
+
+        // Assert
+        Assert.Equal(ZWaveInterviewOutcome.Complete, outcomeAtConnect);
+        Assert.Equal(ZWaveInterviewOutcome.Complete, reconnected.Nodes[21].InterviewOutcome);
+        Assert.Equal(0, Volatile.Read(ref changes));
+    }
+
+    [Fact]
     public async Task WhenACachedSleepingNodeIsConnectedAgain_ThenItIsCompleteAndRefreshedAtItsWakeUp()
     {
         // Arrange

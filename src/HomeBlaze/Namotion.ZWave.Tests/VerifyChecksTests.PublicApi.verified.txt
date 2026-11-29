@@ -12645,6 +12645,7 @@ namespace Namotion.ZWave
         public ushort ProductType { get; }
         public string SerialApiVersion { get; }
         public event System.EventHandler<Namotion.ZWave.ZWaveCommandReceivedEventArgs>? CommandReceived;
+        public event System.EventHandler<Namotion.ZWave.ZWaveInterviewOutcomeChangedEventArgs>? InterviewOutcomeChanged;
         public event System.EventHandler<Namotion.ZWave.ZWaveInterviewStageChangedEventArgs>? InterviewStageChanged;
         public event System.EventHandler<Namotion.ZWave.ZWaveNodeStatusChangedEventArgs>? NodeStatusChanged;
         public System.Threading.Tasks.ValueTask DisposeAsync() { }
@@ -12724,6 +12725,21 @@ namespace Namotion.ZWave
         public ZWaveException(string message) { }
         public ZWaveException(string message, System.Exception innerException) { }
     }
+    public enum ZWaveInterviewOutcome
+    {
+        NotStarted = 0,
+        InProgress = 1,
+        WaitingForNode = 2,
+        Complete = 3,
+        GivenUp = 4,
+    }
+    public sealed class ZWaveInterviewOutcomeChangedEventArgs : System.EventArgs
+    {
+        public ZWaveInterviewOutcomeChangedEventArgs(Namotion.ZWave.ZWaveNode node, Namotion.ZWave.ZWaveInterviewOutcome previousOutcome, Namotion.ZWave.ZWaveInterviewOutcome outcome) { }
+        public Namotion.ZWave.ZWaveNode Node { get; }
+        public Namotion.ZWave.ZWaveInterviewOutcome Outcome { get; }
+        public Namotion.ZWave.ZWaveInterviewOutcome PreviousOutcome { get; }
+    }
     public enum ZWaveInterviewStage
     {
         None = 0,
@@ -12760,6 +12776,7 @@ namespace Namotion.ZWave
         public System.Collections.Immutable.ImmutableArray<Namotion.ZWave.ZWaveEndpoint> Endpoints { get; }
         public Namotion.ZWave.DeviceDatabase.ZWaveVersion? FirmwareVersion { get; }
         public byte Id { get; }
+        public Namotion.ZWave.ZWaveInterviewOutcome InterviewOutcome { get; }
         public Namotion.ZWave.ZWaveInterviewStage InterviewStage { get; }
         public ushort? ManufacturerId { get; }
         public ushort? ProductId { get; }

@@ -165,10 +165,9 @@ public class InterviewTests
             simulator.Time.Advance(delay);
         }
 
-        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[20].State.InterviewOutcome is not null);
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[20].InterviewOutcome == ZWaveInterviewOutcome.GivenUp);
 
         // Assert
-        Assert.Equal(InterviewOutcome.GaveUp, controller.Nodes[20].State.InterviewOutcome);
         Assert.Equal(5, simulator.Stick.ReceivedDataFrames.Count(frame => frame.Function == FunctionId.RequestNodeInfo));
         Assert.DoesNotContain(simulator.Time.Timers, timer => timer.DueTime == TimeSpan.FromSeconds(25));
         Assert.Equal(ZWaveInterviewStage.ProtocolInfo, controller.Nodes[20].InterviewStage);
@@ -196,10 +195,9 @@ public class InterviewTests
             simulator.Time.Advance(delay);
         }
 
-        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[20].State.InterviewOutcome is not null);
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[20].InterviewOutcome == ZWaveInterviewOutcome.GivenUp);
 
         // Assert
-        Assert.Equal(InterviewOutcome.GaveUp, controller.Nodes[20].State.InterviewOutcome);
         Assert.Equal(5, simulator.Stick.ReceivedDataFrames.Count(frame => frame.Function == FunctionId.RequestNodeInfo));
     }
 

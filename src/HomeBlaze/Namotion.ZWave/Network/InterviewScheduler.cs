@@ -18,6 +18,7 @@ internal sealed class InterviewScheduler : IAsyncDisposable
     private readonly List<Task> _sleeping = [];
     private readonly Lazy<Task> _disposal;
     private Task _listeningLoop = Task.CompletedTask;
+    private Task _marking = Task.CompletedTask;
 
     public InterviewScheduler(ZWaveNetwork network, ZWaveController controller)
     {
@@ -34,7 +35,11 @@ internal sealed class InterviewScheduler : IAsyncDisposable
     /// </summary>
     public void Start()
     {
-        foreach (var node in _network.Nodes.Values.Where(_network.IsActive).OrderBy(node => node.Id))
+        var nodes = _network.Nodes.Values.Where(_network.IsActive).OrderBy(node => node.Id).ToArray();
+
+        // Queued before the interviews' first work items, so that their progress follows it.
+        _marking = MarkScheduledAsync(nodes);
+        foreach (var node in nodes)
         {
             if (node.ProtocolInfo.CanSleep)
             {
@@ -54,9 +59,28 @@ internal sealed class InterviewScheduler : IAsyncDisposable
     /// <summary>On the dispatch loop: a node whose interview stopped because it was dead is interviewed again once alive.</summary>
     public void OnNodeStatusChanged(ZWaveNode node, ZWaveNodeStatus status)
     {
-        if (status == ZWaveNodeStatus.Alive && node.State.InterviewOutcome == InterviewOutcome.Dead)
+        if (status == ZWaveNodeStatus.Alive && node.State.InterviewProgress == InterviewProgress.Dead)
         {
             Requeue(node);
+        }
+    }
+
+    // Never throws.
+    private async Task MarkScheduledAsync(ZWaveNode[] nodes)
+    {
+        try
+        {
+            await _network.InvokeAsync(() =>
+            {
+                foreach (var node in nodes)
+                {
+                    SetProgress(node, InterviewProgress.Scheduled);
+                }
+            }).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (_network.IsStoppedException(exception))
+        {
+            // Disposed or disconnected: the next connection interviews again.
         }
     }
 
@@ -80,8 +104,8 @@ internal sealed class InterviewScheduler : IAsyncDisposable
     {
         try
         {
-            var outcome = await new NodeInterview(_network, _controller, node).RunAsync(_stoppingToken).ConfigureAwait(false);
-            await _network.InvokeAsync(() => OnInterviewEnded(node, outcome)).ConfigureAwait(false);
+            var result = await new NodeInterview(_network, _controller, node).RunAsync(_stoppingToken).ConfigureAwait(false);
+            await _network.InvokeAsync(() => OnInterviewEnded(node, result)).ConfigureAwait(false);
         }
         catch (Exception exception) when (_stoppingToken.IsCancellationRequested || _network.IsStoppedException(exception))
         {
@@ -95,22 +119,34 @@ internal sealed class InterviewScheduler : IAsyncDisposable
 
     // On the dispatch loop. A node that became alive since its interview found it dead is interviewed again at once, as the
     // status change that would requeue it is already past.
-    private void OnInterviewEnded(ZWaveNode node, InterviewOutcome outcome)
+    private void OnInterviewEnded(ZWaveNode node, InterviewResult result)
     {
-        if (outcome == InterviewOutcome.Dead && node.Status != ZWaveNodeStatus.Dead)
+        if (result == InterviewResult.Dead && node.Status != ZWaveNodeStatus.Dead)
         {
             Requeue(node);
             return;
         }
 
-        node.State = node.State with { InterviewOutcome = outcome };
+        SetProgress(node, result switch
+        {
+            InterviewResult.Complete => InterviewProgress.Complete,
+            InterviewResult.Dead => InterviewProgress.Dead,
+            _ => InterviewProgress.GaveUp
+        });
     }
 
     // On the dispatch loop. Only a node that cannot sleep is ever dead, so it goes to the listening queue.
     private void Requeue(ZWaveNode node)
     {
-        node.State = node.State with { InterviewOutcome = null };
+        SetProgress(node, InterviewProgress.Scheduled);
         _listening.Writer.TryWrite(node);
+    }
+
+    // On the dispatch loop.
+    private void SetProgress(ZWaveNode node, InterviewProgress progress)
+    {
+        node.State = node.State with { InterviewProgress = progress };
+        _controller.UpdateInterviewOutcome(node);
     }
 
     /// <summary>Cancels the interviews and waits until they ended. Every call returns once they ended.</summary>
@@ -122,6 +158,7 @@ internal sealed class InterviewScheduler : IAsyncDisposable
         await _stopping.CancelAsync().ConfigureAwait(false);
         await _listeningLoop.ConfigureAwait(false);
         await Task.WhenAll(_sleeping).ConfigureAwait(false);
+        await _marking.ConfigureAwait(false);
         _stopping.Dispose();
     }
 }

@@ -21,23 +21,16 @@ public sealed class ZWaveController : IAsyncDisposable
     private volatile InterviewScheduler? _interviewScheduler;
     private bool _isDisposed;
 
-    private ZWaveController(
-        SerialApiDriver driver,
-        ZWaveControllerOptions options,
-        ILogger logger,
-        (string LibraryVersion, ZWaveLibraryType LibraryType) version,
-        (uint HomeId, byte OwnNodeId) id,
-        SerialApiCapabilities serialApiCapabilities,
-        ZWaveControllerCapabilities capabilities)
+    private ZWaveController(SerialApiDriver driver, ZWaveControllerOptions options, ILogger logger, ControllerInfo info)
     {
         _logger = logger;
-        _serialApiCapabilities = serialApiCapabilities;
-        LibraryVersion = version.LibraryVersion;
-        LibraryType = version.LibraryType;
-        HomeId = id.HomeId;
-        OwnNodeId = id.OwnNodeId;
-        Capabilities = capabilities;
-        _network = new ZWaveNetwork(this, driver, options, logger, id.OwnNodeId);
+        _serialApiCapabilities = info.SerialApiCapabilities;
+        LibraryVersion = info.LibraryVersion;
+        LibraryType = info.LibraryType;
+        HomeId = info.HomeId;
+        OwnNodeId = info.OwnNodeId;
+        Capabilities = info.Capabilities;
+        _network = new ZWaveNetwork(this, driver, options, logger, info.OwnNodeId);
     }
 
     /// <summary>The version of the Z-Wave protocol library, such as "Z-Wave 4.05".</summary>
@@ -89,6 +82,14 @@ public sealed class ZWaveController : IAsyncDisposable
     public event EventHandler<ZWaveInterviewStageChangedEventArgs>? InterviewStageChanged;
 
     /// <summary>
+    /// A node's <see cref="ZWaveNode.InterviewOutcome"/> changed; raised after the <see cref="InterviewStageChanged"/> or
+    /// <see cref="NodeStatusChanged"/> event of the same change. Raised on the dispatch loop, one event at a time; a handler
+    /// that throws is logged and the next handlers still run. A handler must not block, as it delays every other state
+    /// change and event.
+    /// </summary>
+    public event EventHandler<ZWaveInterviewOutcomeChangedEventArgs>? InterviewOutcomeChanged;
+
+    /// <summary>
     /// Completes when the controller is disposed, and faults with <see cref="ZWaveConnectionException"/> when the connection fails.
     /// Each request the failure ends fails with its own <see cref="ZWaveConnectionException"/> with this failure as its inner
     /// exception.
@@ -125,31 +126,26 @@ public sealed class ZWaveController : IAsyncDisposable
             options = options with { ActiveNodeIds = activeNodeIds.ToFrozenSet() };
         }
         // Before the transport is opened, so that a factory that throws, such as one disposed at shutdown, leaves no stream open.
-        var (driverLogger, logger) = CreateLoggers(transport, loggerFactory ?? NullLoggerFactory.Instance);
+        var (driverLogger, logger) = ControllerStartup.CreateLoggers(transport, loggerFactory ?? NullLoggerFactory.Instance);
 
-        var stream = await OpenAsync(transport, cancellationToken).ConfigureAwait(false);
+        var stream = await ControllerStartup.OpenAsync(transport, cancellationToken).ConfigureAwait(false);
         var driver = new SerialApiDriver(stream, options, driverLogger);
         ZWaveController? controller = null;
         try
         {
             driver.Start();
+            var info = await ControllerStartup.ReadInfoAsync(driver, cancellationToken).ConfigureAwait(false);
 
-            var version = StartupResponses.ParseControllerVersion(await RequestAsync(FunctionId.GetControllerVersion).ConfigureAwait(false));
-            var id = StartupResponses.ParseControllerId(await RequestAsync(FunctionId.GetControllerId).ConfigureAwait(false));
-            var serialApiCapabilities = StartupResponses.ParseSerialApiCapabilities(await RequestAsync(FunctionId.GetSerialApiCapabilities).ConfigureAwait(false));
-            var nodeIds = StartupResponses.ParseNodeIds(await RequestAsync(FunctionId.GetSerialApiInitData).ConfigureAwait(false));
-            var capabilities = StartupResponses.ParseControllerCapabilities(await RequestAsync(FunctionId.GetControllerCapabilities).ConfigureAwait(false));
-
-            controller = new ZWaveController(driver, options, logger, version, id, serialApiCapabilities, capabilities);
-            await controller._network.InitializeNodesAsync(nodeIds, cancellationToken).ConfigureAwait(false);
-            await DeviceDescriptionLookup.ApplyOwnIdentityAsync(controller._network, serialApiCapabilities.ManufacturerId, serialApiCapabilities.ProductType, serialApiCapabilities.ProductId).ConfigureAwait(false);
-            await controller._network.OpenNodeCacheAsync(id.HomeId, cancellationToken).ConfigureAwait(false);
+            controller = new ZWaveController(driver, options, logger, info);
+            await controller._network.InitializeNodesAsync(info.NodeIds, cancellationToken).ConfigureAwait(false);
+            await DeviceDescriptionLookup.ApplyOwnIdentityAsync(controller._network, info.SerialApiCapabilities.ManufacturerId, info.SerialApiCapabilities.ProductType, info.SerialApiCapabilities.ProductId).ConfigureAwait(false);
+            await controller._network.OpenNodeCacheAsync(info.HomeId, cancellationToken).ConfigureAwait(false);
 
             logger.TryLog(
                 LogLevel.Information,
                 null,
                 "Connected to Z-Wave controller {LibraryVersion} with home ID 0x{HomeId:X8}, node ID {OwnNodeId} and {NodeCount} nodes.",
-                version.LibraryVersion, id.HomeId, id.OwnNodeId, controller.Nodes.Count);
+                info.LibraryVersion, info.HomeId, info.OwnNodeId, controller.Nodes.Count);
 
             return controller;
         }
@@ -158,35 +154,6 @@ public sealed class ZWaveController : IAsyncDisposable
             // Disposing the controller disposes the driver too.
             await (controller?.DisposeAsync() ?? driver.DisposeAsync()).ConfigureAwait(false);
             throw;
-        }
-
-        async Task<byte[]> RequestAsync(byte function) =>
-            (await driver.SendRequestAsync(function, default, cancellationToken).ConfigureAwait(false)).Payload;
-    }
-
-    private static (ILogger DriverLogger, ILogger ControllerLogger) CreateLoggers(IZWaveTransport transport, ILoggerFactory loggerFactory)
-    {
-        try
-        {
-            return (loggerFactory.CreateLogger<SerialApiDriver>(), loggerFactory.CreateLogger<ZWaveController>());
-        }
-        catch (Exception exception)
-        {
-            throw new ZWaveConnectionException($"Creating the loggers of the connection to the Z-Wave controller on {transport} failed.", exception);
-        }
-    }
-
-    private static async Task<Stream> OpenAsync(IZWaveTransport transport, CancellationToken cancellationToken)
-    {
-        try
-        {
-            return await transport.OpenAsync(cancellationToken).ConfigureAwait(false);
-        }
-        catch (Exception exception) when (exception is not ZWaveConnectionException
-            && (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested))
-        {
-            // Also an OperationCanceledException the caller did not cause, so that only the caller's cancellation ends a reconnect loop.
-            throw new ZWaveConnectionException($"Opening the connection to the Z-Wave controller on {transport} failed.", exception);
         }
     }
 
@@ -222,10 +189,27 @@ public sealed class ZWaveController : IAsyncDisposable
     {
         _interviewScheduler?.OnNodeStatusChanged(args.Node, args.Status);
         EventInvoker.Raise(NodeStatusChanged, this, args, _logger);
+        UpdateInterviewOutcome(args.Node);
     }
 
     /// <summary>Raises <see cref="InterviewStageChanged"/>; called on the dispatch loop.</summary>
-    internal void OnInterviewStageChanged(ZWaveInterviewStageChangedEventArgs args) => EventInvoker.Raise(InterviewStageChanged, this, args, _logger);
+    internal void OnInterviewStageChanged(ZWaveInterviewStageChangedEventArgs args)
+    {
+        EventInvoker.Raise(InterviewStageChanged, this, args, _logger);
+        UpdateInterviewOutcome(args.Node);
+    }
+
+    /// <summary>
+    /// On the dispatch loop, after a change of the node's interview stage, status or interview progress: raises
+    /// <see cref="InterviewOutcomeChanged"/> when its <see cref="ZWaveNode.InterviewOutcome"/> changed.
+    /// </summary>
+    internal void UpdateInterviewOutcome(ZWaveNode node)
+    {
+        if (InterviewOutcomes.Update(node) is { } args)
+        {
+            EventInvoker.Raise(InterviewOutcomeChanged, this, args, _logger);
+        }
+    }
 
     /// <summary>Raises <see cref="CommandReceived"/>; called on the dispatch loop.</summary>
     internal void OnCommandReceived(ZWaveCommandReceivedEventArgs args) => EventInvoker.Raise(CommandReceived, this, args, _logger);

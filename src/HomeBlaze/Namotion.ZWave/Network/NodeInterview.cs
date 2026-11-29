@@ -3,8 +3,8 @@ using Namotion.ZWave.SerialApi;
 
 namespace Namotion.ZWave.Network;
 
-/// <summary>How a node's interview ended.</summary>
-internal enum InterviewOutcome
+/// <summary>How a run of a node's interview ended.</summary>
+internal enum InterviewResult
 {
     Complete,
 
@@ -34,7 +34,7 @@ internal sealed class NodeInterview(ZWaveNetwork network, ZWaveController contro
     /// <exception cref="OperationCanceledException">The <paramref name="cancellationToken"/> was canceled.</exception>
     /// <exception cref="ObjectDisposedException">The network was disposed.</exception>
     /// <exception cref="ZWaveConnectionException">The connection failed.</exception>
-    public async Task<InterviewOutcome> RunAsync(CancellationToken cancellationToken)
+    public async Task<InterviewResult> RunAsync(CancellationToken cancellationToken)
     {
         var attempts = network.Options.InterviewAttempts;
         var attempt = 0;
@@ -50,7 +50,7 @@ internal sealed class NodeInterview(ZWaveNetwork network, ZWaveController contro
                 await using (keepAwake.ConfigureAwait(false))
                 {
                     await RunAttemptAsync(attempt >= attempts, cancellationToken).ConfigureAwait(false);
-                    return InterviewOutcome.Complete;
+                    return InterviewResult.Complete;
                 }
             }
             catch (Exception exception) when (IsAttemptFailure(exception) && !cancellationToken.IsCancellationRequested)
@@ -58,13 +58,13 @@ internal sealed class NodeInterview(ZWaveNetwork network, ZWaveController contro
                 if (WasDeadSince(before))
                 {
                     _logger.TryLog(LogLevel.Warning, exception, "The interview of node {NodeId} stopped until the node is alive again: the node was dead.", node.Id);
-                    return InterviewOutcome.Dead;
+                    return InterviewResult.Dead;
                 }
 
                 if (attempt >= attempts)
                 {
                     _logger.TryLog(LogLevel.Warning, exception, "The interview of node {NodeId} failed {Attempts} times; it is given up until the next connection.", node.Id, attempt);
-                    return InterviewOutcome.GaveUp;
+                    return InterviewResult.GaveUp;
                 }
 
                 _logger.TryLog(LogLevel.Warning, exception, "Interview attempt {Attempt} of {Attempts} of node {NodeId} failed.", attempt, attempts, node.Id);

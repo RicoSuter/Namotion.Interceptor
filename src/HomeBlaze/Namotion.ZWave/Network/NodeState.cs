@@ -11,7 +11,8 @@ namespace Namotion.ZWave.Network;
 /// information frame. <see cref="DeadSequence"/> counts the times the node became dead, so that a failure handled after
 /// the node is alive again is still recognized as one that happened while it was dead. While <see cref="KeepAwakeCount"/>
 /// is above 0, an awake node is not sent back to sleep.
-/// <see cref="InterviewOutcome"/> is how the node's last interview of this connection ended, null while none ended.
+/// <see cref="InterviewProgress"/> is where the scheduler stands with the node's interview, and <see cref="InterviewOutcome"/>
+/// the public outcome last derived from the state and raised, see <see cref="InterviewOutcomes.Compute"/>.
 /// <see cref="IsDynamicRefreshDone"/> is set once the interview read the node's current values in this connection.
 /// <see cref="ControllerProtocolInfo"/> is the protocol info as the controller reported it, which the node cache compares
 /// at the next connect, while <see cref="ProtocolInfo"/> takes the device classes of the node information frame.
@@ -26,7 +27,8 @@ internal sealed record NodeState(
     long DeadSequence = 0,
     int KeepAwakeCount = 0,
     ZWaveInterviewStage InterviewStage = ZWaveInterviewStage.None,
-    InterviewOutcome? InterviewOutcome = null,
+    InterviewProgress InterviewProgress = InterviewProgress.NotStarted,
+    ZWaveInterviewOutcome InterviewOutcome = ZWaveInterviewOutcome.NotStarted,
     ZWaveDeviceDescription? DeviceDescription = null,
     bool IsDynamicRefreshDone = false)
 {

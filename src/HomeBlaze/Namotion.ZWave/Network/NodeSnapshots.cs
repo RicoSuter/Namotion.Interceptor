@@ -185,6 +185,9 @@ internal static class NodeSnapshots
             InterviewStage = stage > ZWaveInterviewStage.ProtocolInfo ? stage : ZWaveInterviewStage.ProtocolInfo,
             Endpoints = endpoints.MoveToImmutable()
         };
+
+        // Before any handler can be subscribed, so without an event.
+        node.State = node.State with { InterviewOutcome = InterviewOutcomes.Compute(node.State) };
         logger.TryLog(LogLevel.Debug, null, "Node {NodeId} was restored from the node cache at the interview stage {Stage}.", node.Id, node.InterviewStage);
         return true;
     }

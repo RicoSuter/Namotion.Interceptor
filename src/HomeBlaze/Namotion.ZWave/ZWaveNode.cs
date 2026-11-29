@@ -19,7 +19,8 @@ public sealed class ZWaveNode
         Id = id;
         // The protocol info was just read; the controller itself needs no interview.
         var stage = id == network.OwnNodeId ? ZWaveInterviewStage.Complete : ZWaveInterviewStage.ProtocolInfo;
-        _state = new NodeState(protocolInfo, protocolInfo, status, [new ZWaveEndpoint(this, 0)], InterviewStage: stage);
+        var outcome = stage == ZWaveInterviewStage.Complete ? ZWaveInterviewOutcome.Complete : ZWaveInterviewOutcome.NotStarted;
+        _state = new NodeState(protocolInfo, protocolInfo, status, [new ZWaveEndpoint(this, 0)], InterviewStage: stage, InterviewOutcome: outcome);
         Warnings = new WarningLimiter(network.Options.TimeProvider, WarningLimiter.OneMinute);
         SendQueue = new NodeSendQueue(network, this);
     }
@@ -43,6 +44,13 @@ public sealed class ZWaveNode
     /// for the controller's own node.
     /// </summary>
     public ZWaveInterviewStage InterviewStage => _state.InterviewStage;
+
+    /// <summary>
+    /// Where the node's interview stands in this connection; <see cref="ZWaveController.InterviewOutcomeChanged"/> reports
+    /// each change. <see cref="ZWaveInterviewOutcome.Complete"/> from the connect on for the controller's own node and for a
+    /// node restored as complete from the node cache, also while its current values are read.
+    /// </summary>
+    public ZWaveInterviewOutcome InterviewOutcome => _state.InterviewOutcome;
 
     /// <summary>The manufacturer ID from the Manufacturer Specific report, or null until the interview read it.</summary>
     public ushort? ManufacturerId => Endpoints[0].GetCapabilityReport<ManufacturerSpecificReport>()?.ManufacturerId;
