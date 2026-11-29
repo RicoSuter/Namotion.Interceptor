@@ -1,5 +1,4 @@
 using System.Collections.Frozen;
-using System.Threading.Channels;
 using Microsoft.Extensions.Logging;
 using Namotion.ZWave.SerialApi;
 
@@ -12,12 +11,7 @@ namespace Namotion.ZWave.Network;
 internal sealed class ZWaveNetwork : IAsyncDisposable
 {
     private readonly ZWaveController _controller;
-    private readonly FrameHandler _frameHandler;
-    private readonly Channel<DispatchItem> _dispatch = Channel.CreateUnbounded<DispatchItem>(new UnboundedChannelOptions { SingleReader = true });
-    private readonly CancellationTokenSource _stopping = new();
-    private readonly CancellationToken _stoppingToken;
-    private readonly Task _forwarder;
-    private readonly Task _dispatchLoop;
+    private readonly DispatchLoop _dispatchLoop;
     private volatile FrozenDictionary<byte, ZWaveNode> _nodes = FrozenDictionary<byte, ZWaveNode>.Empty;
 
     public ZWaveNetwork(ZWaveController controller, SerialApiDriver driver, ZWaveControllerOptions options, ILogger logger, byte ownNodeId)
@@ -27,10 +21,11 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
         Options = options;
         Logger = logger;
         OwnNodeId = ownNodeId;
-        _frameHandler = new FrameHandler(this, controller);
-        _stoppingToken = _stopping.Token;
-        _forwarder = Task.Run(ForwardFramesAsync, CancellationToken.None);
-        _dispatchLoop = Task.Run(DispatchLoopAsync, CancellationToken.None);
+        var frameHandler = new FrameHandler(this, controller);
+
+        // The driver's completion is awaited before work items are rejected, so that they fail with the connection failure,
+        // not with ObjectDisposedException.
+        _dispatchLoop = new DispatchLoop(driver.UnsolicitedFrames, driver.Completion, frameHandler.Handle, CreateStoppedException, logger);
     }
 
     public SerialApiDriver Driver { get; }
@@ -48,7 +43,7 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
     /// Canceled when the network stopped: on disposal or when the connection failed. Once it is canceled,
     /// <see cref="InvokeAsync"/> fails with <see cref="CreateStoppedException"/>. Still valid after disposal.
     /// </summary>
-    public CancellationToken Stopping => _stoppingToken;
+    public CancellationToken Stopping => _dispatchLoop.Stopping;
 
     /// <summary>
     /// Reads the protocol info of every node from the controller's memory, creates the nodes and starts their send queues.
@@ -174,28 +169,21 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
     }
 
     /// <summary>
-    /// Runs a work item on the dispatch loop, after the frames and work items queued before it. The task completes when
-    /// the work item ran, and faults with its exception when it threw. Never await it from the dispatch loop.
+    /// Runs a work item on the dispatch loop, after the work items queued before it and after every frame the driver read
+    /// before the call, so that a decision on a driver result sees the frames that preceded that result on the line. The
+    /// task completes when the work item ran, and faults with its exception when it threw. Never await it from the dispatch
+    /// loop.
     /// </summary>
     /// <exception cref="ObjectDisposedException">The network was disposed.</exception>
     /// <exception cref="ZWaveConnectionException">The connection failed.</exception>
-    public Task InvokeAsync(Action work)
-    {
-        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        if (!_dispatch.Writer.TryWrite(new DispatchItem(default, work, completion)))
-        {
-            completion.TrySetException(CreateStoppedException());
-        }
-
-        return completion.Task;
-    }
+    public Task InvokeAsync(Action work) => _dispatchLoop.InvokeAsync(work);
 
     /// <summary>
     /// Whether an exception of a send that nobody awaits only says that the network stopped, which is reported where the
     /// network stops.
     /// </summary>
     public bool IsStoppedException(Exception exception) =>
-        _stoppingToken.IsCancellationRequested || exception is ObjectDisposedException or ZWaveConnectionException;
+        Stopping.IsCancellationRequested || exception is ObjectDisposedException or ZWaveConnectionException;
 
     /// <summary>
     /// A new exception for a request that fails because the network stopped: a <see cref="ZWaveConnectionException"/>
@@ -217,64 +205,15 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
         return protocolInfo.CanSleep ? ZWaveNodeStatus.Asleep : ZWaveNodeStatus.Unknown;
     }
 
-    private async Task ForwardFramesAsync()
-    {
-        await foreach (var frame in Driver.UnsolicitedFrames.ReadAllAsync(CancellationToken.None).ConfigureAwait(false))
-        {
-            _dispatch.Writer.TryWrite(new DispatchItem(frame, null, null));
-        }
-
-        // The driver failed or is being disposed. Its completion is awaited, so that a work item rejected from here on
-        // fails with the connection failure, not with ObjectDisposedException.
-        await Driver.Completion.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-        _dispatch.Writer.TryComplete();
-        await _stopping.CancelAsync().ConfigureAwait(false);
-    }
-
-    private async Task DispatchLoopAsync()
-    {
-        await foreach (var item in _dispatch.Reader.ReadAllAsync(CancellationToken.None).ConfigureAwait(false))
-        {
-            if (item.Work is { } work)
-            {
-                RunWork(work, item.Completion!);
-                continue;
-            }
-
-            try
-            {
-                _frameHandler.Handle(item.Frame);
-            }
-            catch (Exception exception)
-            {
-                Logger.TryLog(LogLevel.Warning, exception, "Handling function 0x{Function:X2} failed.", item.Frame.Function);
-            }
-        }
-    }
-
-    private static void RunWork(Action work, TaskCompletionSource completion)
-    {
-        try
-        {
-            work();
-            completion.TrySetResult();
-        }
-        catch (Exception exception)
-        {
-            completion.TrySetException(exception);
-        }
-    }
-
     /// <summary>
     /// Disposes the driver, then waits until the dispatch loop ran the frames and work items queued before and every send
     /// queue failed its requests. Every call returns once the network stopped.
     /// </summary>
     public async ValueTask DisposeAsync()
     {
-        // The forwarder ends only when the driver's unsolicited frames complete, so the driver goes first.
+        // The dispatch loop ends only when the driver's unsolicited frames complete, so the driver goes first.
         await Driver.DisposeAsync().ConfigureAwait(false);
-        await _forwarder.ConfigureAwait(false);
-        await _dispatchLoop.ConfigureAwait(false);
+        await _dispatchLoop.Completion.ConfigureAwait(false);
         var nodes = _nodes.Values;
         foreach (var node in nodes)
         {
@@ -282,6 +221,6 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
         }
 
         await Task.WhenAll(nodes.Select(node => node.SendQueue.Completion)).ConfigureAwait(false);
-        _stopping.Dispose();
+        _dispatchLoop.Dispose();
     }
 }

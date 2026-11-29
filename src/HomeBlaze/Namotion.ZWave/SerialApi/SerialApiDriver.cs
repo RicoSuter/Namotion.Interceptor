@@ -14,8 +14,7 @@ internal sealed class SerialApiDriver : IAsyncDisposable
     private readonly ZWaveControllerOptions _options;
     private readonly ILogger _logger;
     private readonly TransactionQueue _transactions = new();
-    private readonly Channel<DataFrame> _unsolicitedFrames = Channel.CreateUnbounded<DataFrame>(
-        new UnboundedChannelOptions { SingleReader = true });
+    private readonly Channel<DataFrame> _unsolicitedFrames = Channel.CreateUnbounded<DataFrame>();
     private readonly DriverLifetime _lifetime;
 
     // Set by the send loop before its frame is written; the read loop completes its acknowledgement, response and callback.
@@ -45,10 +44,11 @@ internal sealed class SerialApiDriver : IAsyncDisposable
     /// <summary>
     /// The request frames the controller sent on its own, in their order: ApplicationCommandHandler, its bridge variant and
     /// ApplicationUpdate, also when such a frame is the callback of the transaction in flight. Any other request frame that
-    /// no transaction expects is logged at Debug and dropped. Completes when the driver fails or is disposed.
+    /// no transaction expects is logged at Debug and dropped. A frame can be read here before the request whose callback
+    /// follows it on the line completes. Several readers may read at once. Completes when the driver fails or is disposed.
     /// </summary>
     /// <remarks>
-    /// The channel is unbounded: its single reader must keep up and must never block, or the frames accumulate in memory.
+    /// The channel is unbounded: its readers must keep up and must never block, or the frames accumulate in memory.
     /// </remarks>
     public ChannelReader<DataFrame> UnsolicitedFrames => _unsolicitedFrames.Reader;
 

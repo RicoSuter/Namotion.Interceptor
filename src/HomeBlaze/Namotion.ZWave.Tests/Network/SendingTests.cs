@@ -265,6 +265,36 @@ public class SendingTests
     }
 
     [Fact]
+    public async Task WhenAListeningNodeSendsAReportBeforeTheNoAckOfItsLastAttempt_ThenItIsNeverDead()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+        var handler = simulator.Stick.RequestHandler!;
+        // The node's report reaches the host before the transmit report, which says that the node acknowledged no attempt.
+        simulator.Stick.RequestHandler = request => request.Function == FunctionId.SendData && request.Payload[2] == (byte)ZWaveCommandClassId.SwitchBinary
+            ?
+            [
+                FrameEncoder.Encode(FrameType.Response, FunctionId.SendData, [0x01]),
+                FrameEncoder.Encode(FrameType.Request, FunctionId.ApplicationCommandHandler, [0x00, 20, 0x03, (byte)ZWaveCommandClassId.SwitchBinary, SwitchBinaryReport.CommandId, 0xFF]),
+                FrameEncoder.Encode(FrameType.Request, FunctionId.SendData, [request.Payload[^1], (byte)ZWaveTransmitStatus.NoAck, 0x00, 0x02])
+            ]
+            : handler(request);
+        await using var controller = await simulator.ConnectAsync(new ZWaveControllerOptions { SendDataAttempts = 1 }).WaitAsync(TestTimeouts.Default);
+        var statuses = new List<ZWaveNodeStatus>();
+        controller.NodeStatusChanged += (_, args) => statuses.Add(args.Status);
+
+        // Act
+        var exception = await Record.ExceptionAsync(() => controller.Nodes[20].Endpoints[0]
+            .SendAsync(new SwitchBinarySet { TargetValue = SwitchBinaryTargetValue.On }, CancellationToken.None)
+            .WaitAsync(TestTimeouts.Default));
+        await controller.Network.InvokeAsync(() => { }).WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Equal(ZWaveTransmitStatus.NoAck, Assert.IsType<ZWaveTransmitException>(exception).TransmitStatus);
+        Assert.Equal(new[] { ZWaveNodeStatus.Alive }, statuses);
+    }
+
+    [Fact]
     public async Task WhenANodeThatCanSleepAcknowledges_ThenItIsAwake()
     {
         // Arrange
