@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 namespace Namotion.ZWave.Network;
 
 /// <summary>Discards a node's interview facts, so that its interview starts again from the start.</summary>
@@ -16,8 +18,9 @@ internal static class InterviewReset
 
         // Captured before the endpoints are emptied; a reinterview that replaces one not complete yet keeps the first entry.
         var cacheEntry = state.HeldCacheEntry ?? NodeSnapshots.CaptureNode(node.Id, state);
-        var retired = state.Endpoints.Skip(1).Concat(state.RetiredEndpoints).OrderBy(endpoint => endpoint.Index).ToArray();
-        foreach (var endpoint in state.Endpoints.Concat(state.RetiredEndpoints))
+        ImmutableArray<ZWaveEndpoint> retired = [.. state.Endpoints[1..], .. state.RetiredEndpoints];
+        state.Endpoints[0].State = EndpointState.Empty;
+        foreach (var endpoint in retired)
         {
             endpoint.State = EndpointState.Empty;
         }
@@ -25,7 +28,7 @@ internal static class InterviewReset
         node.State = state with
         {
             Endpoints = [state.Endpoints[0]],
-            RetiredEndpoints = [.. retired],
+            RetiredEndpoints = retired,
             InterviewStage = ZWaveInterviewStage.ProtocolInfo,
             DeviceDescription = null,
             IsDynamicRefreshDone = false,
