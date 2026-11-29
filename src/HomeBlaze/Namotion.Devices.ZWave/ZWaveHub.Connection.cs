@@ -115,6 +115,12 @@ public partial class ZWaveHub
     private async Task<bool> RunConnectionAsync(ZWaveController controller, ZWaveHubSettings settings, bool appliesConfigurations, CancellationToken cancellationToken)
     {
         var matches = settings.HomeId is null || settings.HomeId == controller.HomeId;
+        if (ConnectedHomeId is { } previousHomeId && previousHomeId != controller.HomeId)
+        {
+            // Another stick or a reset one: its node IDs name other nodes, so no device of the old network may serve them.
+            RemoveDevices();
+        }
+
         ConnectedHomeId = controller.HomeId;
         if (matches != appliesConfigurations && !settings.HiddenNodeIds.IsEmpty)
         {

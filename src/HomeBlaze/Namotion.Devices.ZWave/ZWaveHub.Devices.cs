@@ -42,6 +42,18 @@ public partial class ZWaveHub
         }
     }
 
+    // Runs in the background service while no handler is subscribed.
+    private void RemoveDevices()
+    {
+        var removed = Devices;
+        Devices = [];
+        NetworkNodeIds = [];
+        foreach (var device in removed.Values)
+        {
+            device.Dispose();
+        }
+    }
+
     private void Subscribe(ZWaveController controller)
     {
         controller.CommandReceived += OnCommandReceived;

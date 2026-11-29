@@ -936,6 +936,69 @@ public class ZWaveHubConnectionTests
     }
 
     [Fact]
+    public async Task WhenTheStickBelongsToAnotherNetworkAtAReconnect_ThenEveryDeviceIsNewAndTheOldOnesAreDisposed()
+    {
+        // Arrange
+        var first = new SimulatedController(TestNodes.SceneSwitch(20));
+        var second = new SimulatedController(TestNodes.SceneSwitch(20));
+        second.Stick.SetResponse(FunctionId.GetControllerId, 0x0B, 0xAD, 0xF0, 0x0D, SimulatedController.OwnNodeId);
+        IZWaveTransport transport = first;
+        var hub = ZWaveTestHost.CreateHub(first, configure: hub => hub.TransportFactory = _ => transport);
+        await using var running = await ZWaveTestHost.StartAsync(hub);
+        var component = await WaitForSwitchAsync(hub, 20, 0);
+        var device = hub.Devices[20];
+        var isOldDeviceDisposed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var buttonSubscription = device.Buttons[1].Subscribe(_ => { }, isOldDeviceDisposed.SetResult);
+
+        // Act
+        transport = second;
+        first.Stick.Disconnect();
+        await first.Time.WaitForTimerAsync(ZWaveHub.InitialReconnectDelay);
+        first.Time.Advance(ZWaveHub.InitialReconnectDelay);
+        await AsyncTestHelpers.WaitUntilAsync(() =>
+            hub.Devices.TryGetValue(20, out var current) &&
+            !ReferenceEquals(current, device) &&
+            current.Switches.TryGetValue(0, out var currentSwitch) &&
+            currentSwitch.IsOn is not null);
+
+        // Assert
+        await isOldDeviceDisposed.Task.WaitAsync(TestTimeouts.Default);
+        Assert.NotSame(component, hub.Devices[20].Switches[0]);
+        Assert.Equal("******0D", hub.MaskedHomeId);
+    }
+
+    [Fact]
+    public async Task WhenTheStickBelongsToAnotherNetworkAtAReconnectWithHiddenDevices_ThenEveryDeviceIsNew()
+    {
+        // Arrange
+        var first = new SimulatedController(SimulatedNodes.BinarySwitch(20), SimulatedNodes.BinarySwitch(21));
+        var second = new SimulatedController(SimulatedNodes.BinarySwitch(20), SimulatedNodes.BinarySwitch(21));
+        second.Stick.SetResponse(FunctionId.GetControllerId, 0x0B, 0xAD, 0xF0, 0x0D, SimulatedController.OwnNodeId);
+        IZWaveTransport transport = first;
+        var hub = ZWaveTestHost.CreateHub(first, configure: hub =>
+        {
+            hub.TransportFactory = _ => transport;
+            hub.HomeId = SimulatedController.HomeId;
+            hub.DeviceConfigurations = new() { [21] = new ZWaveDeviceConfiguration { IsHidden = true } };
+        });
+        await using var running = await ZWaveTestHost.StartAsync(hub);
+        await WaitForSwitchAsync(hub, 20, 0);
+        var device = hub.Devices[20];
+
+        // Act
+        transport = second;
+        first.Stick.Disconnect();
+        await first.Time.WaitForTimerAsync(ZWaveHub.InitialReconnectDelay);
+        first.Time.Advance(ZWaveHub.InitialReconnectDelay);
+        await WaitForSwitchAsync(hub, 21, 0);
+
+        // Assert
+        Assert.True(hub.IsHomeIdMismatch);
+        Assert.NotSame(device, hub.Devices[20]);
+        Assert.Equal(2, second.CountConnects());
+    }
+
+    [Fact]
     public async Task WhenTheHubIsDisposedWithoutAStop_ThenTheConnectionIsClosed()
     {
         // Arrange

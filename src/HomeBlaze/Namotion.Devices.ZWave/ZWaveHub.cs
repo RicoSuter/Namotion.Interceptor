@@ -15,7 +15,8 @@ namespace Namotion.Devices.ZWave;
 /// <summary>
 /// A Z-Wave network on a USB stick or a network bridge (such as ser2net), with a <see cref="ZWaveDevice"/> per node except
 /// the controller's own node and the hidden ones. It reconnects with a backoff after a connection failure and keeps the
-/// device and component subjects across reconnects; the static facts of the nodes are kept in a node cache in
+/// device and component subjects across reconnects to the same network, but replaces them for a stick with another home
+/// ID; the static facts of the nodes are kept in a node cache in
 /// <c>ZWave/NodeCache</c> of the data directory, so that a restart needs no interview.
 /// </summary>
 [Category("Hardware")]
