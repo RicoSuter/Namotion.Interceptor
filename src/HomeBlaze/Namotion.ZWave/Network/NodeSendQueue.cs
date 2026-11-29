@@ -366,8 +366,9 @@ internal sealed class NodeSendQueue
                 await WaitForWakeUpAsync(request).ConfigureAwait(false);
             }
 
-            // Before each attempt, so that a report that arrives before the transmit report still counts. Only a Get sets it,
-            // as a ping runs beside the pump.
+            // Before each attempt, so that a report that arrives before the transmit report still counts; cleared while the
+            // Get waits for a wake-up or after the controller did not accept it. Only a Get sets it, as a ping runs beside
+            // the pump.
             if (request.Waiter is { } waiter)
             {
                 _waiter = waiter;
@@ -431,6 +432,12 @@ internal sealed class NodeSendQueue
         if (notAccepted >= NotAcceptedAttempts)
         {
             throw new ZWaveControllerException($"The Z-Wave controller did not accept SendData to node {_node.Id} in {NotAcceptedAttempts} attempts.");
+        }
+
+        // Nothing was transmitted, so a report during the delay must not answer the Get; the next attempt arms it again.
+        if (request.Waiter is not null)
+        {
+            _waiter = null;
         }
 
         LogRetry("the controller did not accept it", notAccepted, NotAcceptedAttempts);

@@ -11,6 +11,7 @@ namespace Namotion.ZWave.Tests.Network;
 public class ReceivingTests
 {
     private static readonly TimeSpan ReportTimeout = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan NotAcceptedDelay = TimeSpan.FromMilliseconds(500);
 
     [Fact]
     public async Task WhenANodeSendsAReport_ThenTheNodeAndTheControllerRaiseCommandReceivedInOrder()
@@ -134,6 +135,33 @@ public class ReceivingTests
         // Assert
         Assert.Equal(1, receivedBeforeTimeout);
         Assert.Equal(2, simulator.Nodes[20].Received.Count);
+    }
+
+    [Fact]
+    public async Task WhenAMatchingReportArrivesWhileTheControllerDidNotAcceptTheGet_ThenItDoesNotAnswerTheGet()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20)) { RejectedSendData = 1 };
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        var unsolicitedReceived = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        controller.CommandReceived += (_, args) =>
+        {
+            if (args.Received.Command is SwitchBinaryReport { CurrentValue: SwitchBinaryCurrentValue.On })
+            {
+                unsolicitedReceived.TrySetResult();
+            }
+        };
+        var get = controller.Nodes[20].Endpoints[0].GetAsync<SwitchBinaryReport>(new SwitchBinaryGet());
+        await simulator.Time.WaitForTimerAsync(NotAcceptedDelay);
+
+        // Act
+        simulator.SendCommand(20, new SwitchBinaryReport { CurrentValue = SwitchBinaryCurrentValue.On });
+        await unsolicitedReceived.Task.WaitAsync(TestTimeouts.Default);
+        simulator.Time.Advance(NotAcceptedDelay);
+        var report = await get.WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Equal(SwitchBinaryCurrentValue.Off, report.CurrentValue);
     }
 
     [Fact]
