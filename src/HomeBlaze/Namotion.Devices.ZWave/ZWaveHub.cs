@@ -177,8 +177,6 @@ public partial class ZWaveHub : BackgroundService, IConfigurable, IMonitoredServ
 
     internal ILogger Logger => _logger;
 
-    internal ILoggerFactory LoggerFactory => _loggerFactory;
-
     internal ZWaveController? Controller => Volatile.Read(ref _controller);
 
     internal string? GetConfiguredName(int nodeId) => IsHomeIdMismatch ? null : DeviceConfigurations.GetValueOrDefault(nodeId)?.Name;

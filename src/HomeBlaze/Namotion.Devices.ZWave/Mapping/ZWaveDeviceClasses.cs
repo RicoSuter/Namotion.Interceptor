@@ -9,9 +9,7 @@ internal static class ZWaveDeviceClasses
     /// <summary>Generic device class Multilevel Switch: Basic becomes a dimmer.</summary>
     public const byte GenericMultilevelSwitch = 0x11;
 
-    /// <summary>Generic device class Window Covering.</summary>
-    public const byte GenericWindowCovering = 0x09;
-
+    private const byte GenericWindowCovering = 0x09;
     private const byte SpecificMotorMultiposition = 0x03;
     private const byte SpecificClassAMotorControl = 0x05;
     private const byte SpecificClassBMotorControl = 0x06;
