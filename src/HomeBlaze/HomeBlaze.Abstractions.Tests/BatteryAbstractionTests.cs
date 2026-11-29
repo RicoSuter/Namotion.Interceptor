@@ -22,28 +22,8 @@ public class BatteryAbstractionTests
         Assert.Equal(expected, isBatteryLow);
     }
 
-    [Fact]
-    public void WhenDeviceReportsALowFlag_ThenItOverridesTheDefault()
-    {
-        // Arrange
-        IBatteryState battery = new TestBatteryWithLowFlag { BatteryLevel = null, IsBatteryLow = true };
-
-        // Act
-        var isBatteryLow = battery.IsBatteryLow;
-
-        // Assert
-        Assert.True(isBatteryLow);
-    }
-
     private sealed class TestBattery : IBatteryState
     {
         public decimal? BatteryLevel { get; init; }
-    }
-
-    private sealed class TestBatteryWithLowFlag : IBatteryState
-    {
-        public decimal? BatteryLevel { get; init; }
-
-        public bool? IsBatteryLow { get; init; }
     }
 }

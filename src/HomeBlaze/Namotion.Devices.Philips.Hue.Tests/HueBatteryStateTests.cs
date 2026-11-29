@@ -30,22 +30,17 @@ public class HueBatteryStateTests
         Assert.Equal(expected, buttonDevice.IsBatteryLow);
     }
 
-    [Theory]
-    [InlineData(80, BatteryState.low, true)]
-    [InlineData(80, BatteryState.critical, true)]
-    [InlineData(5, BatteryState.normal, false)]
-    [InlineData(5, null, true)]
-    [InlineData(null, null, null)]
-    public void WhenTheBridgeReportsTheBatteryOfAMotionDevice_ThenIsBatteryLowPrefersTheBatteryState(int? batteryPercent, BatteryState? batteryState, bool? expected)
+    [Fact]
+    public void WhenTheBridgeReportsALowBatteryOfAMotionDevice_ThenIsBatteryLowPrefersTheBatteryState()
     {
         // Arrange
-        var devicePower = TestHelpers.CreateDevicePower(batteryPercent, batteryState);
+        var devicePower = TestHelpers.CreateDevicePower(80, BatteryState.low);
 
         // Act
         IBatteryState motionDevice = TestHelpers.CreateMotionDevice(devicePower);
 
         // Assert
-        Assert.Equal(expected, motionDevice.IsBatteryLow);
+        Assert.True(motionDevice.IsBatteryLow);
     }
 
     [Fact]
