@@ -55,7 +55,7 @@ internal static class EncodeWriter
     private static void WriteConditional(CodeWriter writer, ScopePlan scope, int index, PresenceCondition condition)
     {
         var parameter = scope.Parameters[index];
-        var members = GetOwnMembers(scope, parameter);
+        var members = GetValueMembers(scope, parameter);
         if (members.Count == 0)
         {
             throw new InvalidDataException($"The conditional parameter '{parameter.XmlName}' of {scope.TypeName} has no member that says whether it is present.");
@@ -64,9 +64,8 @@ internal static class EncodeWriter
         // A decoded record of a truncated frame lacks the conditional parameter and everything after it; it encodes back to the same bytes.
         writer.Line($"if ({Expressions.Condition(scope, condition, Local(condition.ParameterKey))})");
         writer.Open();
-        var present = GetPresence(scope, parameter, members);
-        WriteStop(writer, scope, index, present);
-        WriteMissingFields(writer, scope, parameter, present);
+        WriteStop(writer, scope, index, members);
+        WriteMissingFields(writer, scope, parameter, members);
         WriteValue(writer, scope, parameter);
         writer.Close();
         writer.Line($"else if ({AnySet(members)}) throw ZWaveEncoding.UnexpectedParameter(nameof({scope.TypeName}), {NameLiteral(scope, parameter)});");
@@ -76,10 +75,10 @@ internal static class EncodeWriter
     private static bool WriteStopIfMissing(CodeWriter writer, ScopePlan scope, int index, HashSet<string> knownPresent)
     {
         var parameter = scope.Parameters[index];
-        var own = GetOwnMembers(scope, parameter);
+        var values = GetValueMembers(scope, parameter);
 
         // A parameter without members of its own (reserved, or a size field) is written when a later parameter is; a size field without its sized parameters stores 0.
-        var present = scope.GetMembers(parameter.Key).Any() ? GetPresence(scope, parameter, own) : own.Concat(GetLaterMembers(scope, index)).Distinct().ToList();
+        var present = scope.GetMembers(parameter.Key).Any() ? values : values.Concat(GetLaterMembers(scope, index)).Distinct().ToList();
         if (present.Count == 0)
         {
             writer.Line("return;");
@@ -99,21 +98,6 @@ internal static class EncodeWriter
         }
 
         return true;
-    }
-
-    // The fields of a STRUCT_BYTE and the parameters it sizes decide whether it is present, so a version that lacks
-    // its fields still writes the size of a parameter with a value.
-    private static List<MemberPlan> GetPresence(ScopePlan scope, ParameterModel parameter, List<MemberPlan> own)
-    {
-        if (parameter is not StructByteParameter structByte || scope.GetMembers(parameter.Key).ToList() is not { Count: > 0 } fields)
-        {
-            return own;
-        }
-
-        var sized = structByte.Fields
-            .SelectMany(field => scope.GetSizedBy(structByte.Key, field.Mask))
-            .SelectMany(sizedParameter => scope.GetMembers(sizedParameter.Key));
-        return fields.Concat(sized).Distinct().ToList();
     }
 
     // A STRUCT_BYTE is one byte, so its fields are set together or not at all, as decoding returns them, also with a
@@ -154,7 +138,7 @@ internal static class EncodeWriter
     }
 
     private static string NameLiteral(ScopePlan scope, ParameterModel parameter)
-        => CSharpText.Literal(GetOwnMembers(scope, parameter).FirstOrDefault()?.Name ?? parameter.XmlName);
+        => CSharpText.Literal(GetValueMembers(scope, parameter).FirstOrDefault()?.Name ?? parameter.XmlName);
 
     private static string NameArgument(ScopePlan scope, ParameterModel parameter)
         => scope.FindMember(parameter.Key) is { } member ? $"nameof({member.Name})" : CSharpText.Literal(parameter.XmlName);

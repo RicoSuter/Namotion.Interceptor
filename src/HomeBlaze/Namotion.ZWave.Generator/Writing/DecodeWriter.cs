@@ -112,7 +112,7 @@ internal static class DecodeWriter
     private static bool IsNeeded(ScopePlan scope, ParameterModel parameter) => parameter switch
     {
         BytesParameter or GroupParameter => true,
-        _ => GetOwnMembers(scope, parameter).Count > 0 || scope.IsConditionTarget(parameter.Key)
+        _ => GetValueMembers(scope, parameter).Count > 0 || scope.IsConditionTarget(parameter.Key)
     };
 
     private static string ReadCall(ScopePlan scope, ParameterModel parameter, string target) => parameter switch

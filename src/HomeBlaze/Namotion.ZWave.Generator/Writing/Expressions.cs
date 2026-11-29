@@ -24,7 +24,9 @@ internal static class Expressions
             : $"({targetValue} & {CSharpText.Hex(condition.Mask)}) != 0";
 
     /// <summary>The members that give a parameter its value: its own members, then the members of the parameters whose sizes it stores.</summary>
-    public static List<MemberPlan> GetOwnMembers(ScopePlan scope, ParameterModel parameter)
+    // They decide whether the parameter is present, so a version that lacks the fields of a STRUCT_BYTE still writes the
+    // size of a parameter with a value.
+    public static List<MemberPlan> GetValueMembers(ScopePlan scope, ParameterModel parameter)
     {
         IEnumerable<byte> sizeMasks = parameter switch
         {
