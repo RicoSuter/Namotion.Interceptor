@@ -9,6 +9,7 @@ public class SendingTests
 {
     private static readonly TimeSpan NotAcceptedDelay = TimeSpan.FromMilliseconds(500);
     private static readonly TimeSpan JammedDelay = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan ReportTimeout = TimeSpan.FromSeconds(1);
 
     [Fact]
     public async Task WhenACommandIsSentToAListeningNode_ThenTheNodeReceivesItAndBecomesAlive()
@@ -95,12 +96,46 @@ public class SendingTests
 
         // Assert
         Assert.All(exceptions, exception => Assert.Equal(ZWaveTransmitStatus.NoAck, Assert.IsType<ZWaveTransmitException>(exception).TransmitStatus));
-        Assert.Equal("Node 9 is presumed dead: it acknowledged no attempt of an earlier command, so this command was not sent.", exceptions[1]!.Message);
+        Assert.Equal("Node 9 is presumed dead: it acknowledged no attempt of an earlier command or ping, so this command was not sent.", exceptions[1]!.Message);
         Assert.Equal(exceptions[1]!.Message, exceptions[2]!.Message);
         Assert.Equal(3, framesBeforeLaterRequest);
         Assert.Equal(ZWaveTransmitStatus.NoAck, Assert.IsType<ZWaveTransmitException>(later).TransmitStatus);
         Assert.Equal(6, CountSendData(simulator));
         Assert.Equal(ZWaveNodeStatus.Dead, controller.Nodes[9].Status);
+    }
+
+    [Fact]
+    public async Task WhenAPingToAListeningNodeIsNotAcknowledged_ThenTheRequestsQueuedBeforeFailWithoutBeingSent()
+    {
+        // Arrange
+        var node = SimulatedNodes.BinarySwitch(20);
+        node.DroppedAnswers = 1;
+        var simulator = new SimulatedController(node);
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        var endpoint = controller.Nodes[20].Endpoints[0];
+        // The Get holds the queue while it waits for its report, so the commands behind it stay queued during the ping.
+        var get = endpoint.GetAsync<SwitchBinaryReport>(new SwitchBinaryGet());
+        await simulator.Time.WaitForTimerAsync(ReportTimeout);
+        var queued = Enumerable.Range(0, 2).Select(_ => endpoint.SendAsync(new SwitchBinarySet { TargetValue = SwitchBinaryTargetValue.On })).ToArray();
+        node.IsDead = true;
+
+        // Act
+        var alive = await controller.Nodes[20].PingAsync().WaitAsync(TestTimeouts.Default);
+        simulator.Time.Advance(ReportTimeout);
+        await Record.ExceptionAsync(() => get.WaitAsync(TestTimeouts.Default));
+        var exceptions = new List<Exception?>();
+        foreach (var send in queued)
+        {
+            exceptions.Add(await Record.ExceptionAsync(() => send.WaitAsync(TestTimeouts.Default)));
+        }
+
+        // Assert
+        Assert.False(alive);
+        Assert.Equal(ZWaveNodeStatus.Dead, controller.Nodes[20].Status);
+        Assert.All(exceptions, exception => Assert.Equal(
+            "Node 20 is presumed dead: it acknowledged no attempt of an earlier command or ping, so this command was not sent.",
+            Assert.IsType<ZWaveTransmitException>(exception).Message));
+        Assert.Equal(2, CountSendData(simulator));
     }
 
     [Fact]

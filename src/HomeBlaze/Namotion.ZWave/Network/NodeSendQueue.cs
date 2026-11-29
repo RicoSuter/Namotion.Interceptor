@@ -130,8 +130,8 @@ internal sealed class NodeSendQueue
     }
 
     /// <summary>
-    /// On the dispatch loop: the node acknowledged no attempt and is presumed dead, so every request queued until now fails
-    /// without being sent, as in zwave-js. Requests queued from here on are sent.
+    /// On the dispatch loop: the node acknowledged no attempt of a command or ping and is presumed dead, so every request
+    /// queued until now fails without being sent, as in zwave-js. Requests queued from here on are sent.
     /// </summary>
     public void RejectQueued() => Volatile.Write(ref _rejectThrough, Interlocked.Read(ref _lastSequence));
 
@@ -266,7 +266,7 @@ internal sealed class NodeSendQueue
         {
             request.Fail(new ZWaveTransmitException(
                 ZWaveTransmitStatus.NoAck,
-                $"Node {_node.Id} is presumed dead: it acknowledged no attempt of an earlier command, so this command was not sent."));
+                $"Node {_node.Id} is presumed dead: it acknowledged no attempt of an earlier command or ping, so this command was not sent."));
             return;
         }
 

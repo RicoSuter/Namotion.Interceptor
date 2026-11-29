@@ -42,7 +42,8 @@ public sealed class ZWaveNode
     /// Sends No Operation once and returns whether the node acknowledged it. The ping does not wait in the node's queue: it
     /// is written at once, also while the node is asleep, a command waits for the node's wake-up or a Get waits for its
     /// report. A node that does not acknowledge becomes <see cref="ZWaveNodeStatus.Dead"/>, or
-    /// <see cref="ZWaveNodeStatus.Asleep"/> when it can sleep, unless it sent a frame meanwhile.
+    /// <see cref="ZWaveNodeStatus.Asleep"/> when it can sleep, unless it sent a frame meanwhile. When a listening node
+    /// becomes dead, the commands queued for it fail as presumed dead.
     /// </summary>
     /// <exception cref="ZWaveTimeoutException">The controller did not acknowledge, answer or report the transmission in time.</exception>
     /// <exception cref="ZWaveControllerException">The controller rejected the request.</exception>
