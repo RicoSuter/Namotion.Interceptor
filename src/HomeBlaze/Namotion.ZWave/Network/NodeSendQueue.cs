@@ -301,16 +301,31 @@ internal sealed class NodeSendQueue
         }
         catch (Exception exception)
         {
-            // A predicate that threw is a fault of the caller, so it wins over a later transmission failure.
-            if (request.Waiter?.Report.Exception?.InnerException is { } predicateException)
+            await FailAsync(request, exception).ConfigureAwait(false);
+        }
+    }
+
+    // A predicate that threw is a fault of the caller, so it wins over a transmission failure. Never throws.
+    private async Task FailAsync(PendingRequest request, Exception exception)
+    {
+        if (request.Waiter is { } waiter)
+        {
+            // An empty work item runs after the frames read before the failure, such as a report that preceded the transmit
+            // report, so their predicate ran.
+            if (!waiter.Report.IsCompleted)
+            {
+                await UpdateStatusAsync(static () => { }).ConfigureAwait(false);
+            }
+
+            if (waiter.Report.Exception?.InnerException is { } predicateException)
             {
                 request.Fail(predicateException);
                 return;
             }
-
-            // The driver throws ObjectDisposedException once disposed, and a retry delay ends when the network stops.
-            request.Fail(exception is ObjectDisposedException or OperationCanceledException ? _network.CreateStoppedException() : exception);
         }
+
+        // The driver throws ObjectDisposedException once disposed, and a retry delay ends when the network stops.
+        request.Fail(exception is ObjectDisposedException or OperationCanceledException ? _network.CreateStoppedException() : exception);
     }
 
     // Ends early when the caller cancels or the network stops, so that disposal never waits for a report.
