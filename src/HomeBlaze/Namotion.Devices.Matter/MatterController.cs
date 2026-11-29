@@ -128,16 +128,12 @@ public partial class MatterController : BackgroundService,
     {
         try
         {
-            var node = await GetConnection().CommissionAsync(code, networkOnly, cancellationToken);
+            var node = await RequestAsync(connection => connection.CommissionAsync(code, networkOnly, cancellationToken), " The device can still appear in the list.");
             return node.NodeId;
         }
         catch (MatterException exception)
         {
             throw CreateCommissioningException(exception);
-        }
-        catch (ObjectDisposedException exception)
-        {
-            throw CreateConnectionClosedException(exception, " The device can still appear in the list.");
         }
     }
 
@@ -145,48 +141,26 @@ public partial class MatterController : BackgroundService,
     /// <exception cref="InvalidOperationException">The controller is not connected, its connection closed, or the code is not valid.</exception>
     public async Task<MatterCommissioningPlan> PlanCommissioningAsync(string code, CancellationToken cancellationToken)
     {
-        var connection = GetConnection();
         try
         {
-            return MatterCommissioning.Plan(await connection.ParseOnboardingPayloadAsync(code, cancellationToken), connection.ServerInfo);
+            return await RequestAsync(async connection => MatterCommissioning.Plan(
+                await connection.ParseOnboardingPayloadAsync(code, cancellationToken), connection.ServerInfo));
         }
         catch (MatterException exception)
         {
             throw CreateCommissioningException(exception);
         }
-        catch (ObjectDisposedException exception)
-        {
-            throw CreateConnectionClosedException(exception);
-        }
     }
 
     /// <summary>Sets the Wi-Fi credentials the server sends to Wi-Fi devices; HomeBlaze does not store them.</summary>
     /// <exception cref="InvalidOperationException">The controller is not connected, or its connection closed.</exception>
-    public async Task SetWifiCredentialsAsync(string ssid, string password, CancellationToken cancellationToken)
-    {
-        try
-        {
-            await GetConnection().SetWifiCredentialsAsync(ssid, password, cancellationToken);
-        }
-        catch (ObjectDisposedException exception)
-        {
-            throw CreateConnectionClosedException(exception);
-        }
-    }
+    public Task SetWifiCredentialsAsync(string ssid, string password, CancellationToken cancellationToken)
+        => RequestAsync(connection => connection.SetWifiCredentialsAsync(ssid, password, cancellationToken));
 
     /// <summary>Sets the Thread dataset, as hex TLV, the server sends to Thread devices; HomeBlaze does not store it.</summary>
     /// <exception cref="InvalidOperationException">The controller is not connected, or its connection closed.</exception>
-    public async Task SetThreadDatasetAsync(string dataset, CancellationToken cancellationToken)
-    {
-        try
-        {
-            await GetConnection().SetThreadDatasetAsync(dataset, cancellationToken);
-        }
-        catch (ObjectDisposedException exception)
-        {
-            throw CreateConnectionClosedException(exception);
-        }
-    }
+    public Task SetThreadDatasetAsync(string dataset, CancellationToken cancellationToken)
+        => RequestAsync(connection => connection.SetThreadDatasetAsync(dataset, cancellationToken));
 
     /// <inheritdoc />
     public Task ApplyConfigurationAsync(CancellationToken cancellationToken)
@@ -203,6 +177,32 @@ public partial class MatterController : BackgroundService,
 
         return Task.CompletedTask;
     }
+
+    /// <summary>Sends a request on the current connection.</summary>
+    /// <param name="request">The request.</param>
+    /// <param name="consequence">What the closing of the connection means for the request, appended to its message.</param>
+    /// <exception cref="InvalidOperationException">The controller is not connected, or its connection closed while the request waited.</exception>
+    internal async Task<T> RequestAsync<T>(Func<IMatterController, Task<T>> request, string? consequence = null)
+    {
+        var connection = GetConnection();
+        try
+        {
+            return await request(connection);
+        }
+        catch (ObjectDisposedException exception)
+        {
+            // A configuration change or stopping disposed the connection.
+            throw new InvalidOperationException("The connection to the Matter server was closed." + consequence, exception);
+        }
+    }
+
+    /// <inheritdoc cref="RequestAsync{T}"/>
+    internal Task RequestAsync(Func<IMatterController, Task> request)
+        => RequestAsync(async connection =>
+        {
+            await request(connection);
+            return true;
+        });
 
     /// <summary>Gets the current connection.</summary>
     /// <exception cref="InvalidOperationException">The controller is not connected.</exception>
@@ -348,10 +348,6 @@ public partial class MatterController : BackgroundService,
 
         return new InvalidOperationException(message, exception);
     }
-
-    /// <summary>Explains a request that the closing of the connection ended, such as a changed configuration or stopping.</summary>
-    private static InvalidOperationException CreateConnectionClosedException(ObjectDisposedException exception, string? consequence = null)
-        => new("The connection to the Matter server was closed." + consequence, exception);
 
     private TimeSpan GetEffectiveRetryInterval() => RetryInterval > TimeSpan.Zero ? RetryInterval : TimeSpan.FromSeconds(DefaultRetryIntervalSeconds);
 }

@@ -165,6 +165,23 @@ public class MatterCommissioningTests
     }
 
     [Fact]
+    public async Task WhenConnectionClosesWhileRemovingANode_ThenOperationSaysSoInPlainWords()
+    {
+        // Arrange
+        await using var session = await MatterTestSession.StartAsync(MatterNodeBuilder.CreateLight().Build());
+        session.Server.LeaveUnansweredRequestsOpen = true;
+        var removing = session.Controller.Nodes[7].RemoveAsync(CancellationToken.None);
+        await session.Server.ReadRequestAsync("remove_node");
+
+        // Act
+        await session.Controller.ApplyConfigurationAsync(CancellationToken.None);
+
+        // Assert
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => removing);
+        Assert.Equal("The connection to the Matter server was closed.", exception.Message);
+    }
+
+    [Fact]
     public async Task WhenCodeIsNotValid_ThenTheFailureIsLoggedAsInformationWithoutStackTrace()
     {
         // Arrange

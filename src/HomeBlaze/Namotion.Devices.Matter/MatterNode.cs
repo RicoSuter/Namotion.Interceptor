@@ -72,9 +72,10 @@ public partial class MatterNode : IDeviceInfo, IConnectionState, ITitleProvider,
     internal BasicInformationCluster? BasicInformation => Clusters.GetValueOrDefault(Namotion.Matter.Clusters.BasicInformation.Id) as BasicInformationCluster;
 
     /// <summary>Decommissions the node and removes it from the controller.</summary>
+    /// <exception cref="InvalidOperationException">The controller is not connected, or its connection closed.</exception>
     [Operation(Title = "Remove", Purpose = OperationPurpose.Delete, RequiresConfirmation = true)]
     public Task RemoveAsync(CancellationToken cancellationToken)
-        => GetConnection().RemoveNodeAsync(NodeId, cancellationToken);
+        => _controller.RequestAsync(connection => connection.RemoveNodeAsync(NodeId, cancellationToken));
 
     /// <summary>Gets the device or part on an endpoint, or null.</summary>
     internal MatterDevice? FindDevice(ushort endpoint) => _endpoints.GetValueOrDefault(endpoint);
