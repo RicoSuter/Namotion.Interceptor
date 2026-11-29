@@ -5,82 +5,100 @@
 @inject IDialogService DialogService
 @using Namotion.ZWave.DeviceDatabase
 
-<MudTextField T="string" @bind-Value="_name" @bind-Value:after="OnChanged" Immediate="true" Label="Name" HelperText="Empty for the model and node ID" />
-<MudCheckBox T="bool" @bind-Value="_isHidden" @bind-Value:after="OnChanged" Color="Color.Primary" Label="Hidden: no subject, and the hub sends the device nothing" Class="mt-2" />
+<MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" KeepPanelsAlive="true" TabPanelsClass="pa-4">
+    <MudTabPanel Text="General">
+        <div data-testid="zwave-device-edit-general-tab">
+            <MudTextField T="string" @bind-Value="_name" @bind-Value:after="OnChanged" Immediate="true" Label="Name" HelperText="Empty for the model and node ID" />
+            <MudCheckBox T="bool" @bind-Value="_isHidden" @bind-Value:after="OnChanged" Color="Color.Primary" Label="Hidden: no subject, and the hub sends the device nothing" Class="mt-2" />
 
-@if (Device is not null)
+            @if (Device is not null)
+            {
+                <MudDivider Class="my-4" />
+                <MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap">
+                    <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.NetworkPing" Disabled="@(_isBusy || !Device.Ping_IsEnabled)" OnClick="PingAsync">Ping</MudButton>
+                    <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Refresh" Disabled="@(_isBusy || !Device.Refresh_IsEnabled)" OnClick="RefreshAsync">Refresh</MudButton>
+                    <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Replay" Disabled="@(_isBusy || !Device.Reinterview_IsEnabled)" OnClick="ReinterviewAsync">Interview Again</MudButton>
+                </MudStack>
+            }
+        </div>
+    </MudTabPanel>
+    @if (Device is not null)
+    {
+        <MudTabPanel Text="Device">
+            <div data-testid="zwave-device-edit-device-tab">
+                <MudText Typo="Typo.subtitle2" Class="mb-1">Device database</MudText>
+                @if (Device.DeviceDescription is { } description)
+                {
+                    <MudText data-testid="zwave-device-edit-description">@description.Manufacturer @description.Label@(description.Description is { } text ? $": {text}" : "")</MudText>
+                }
+                else
+                {
+                    <MudText Typo="Typo.body2" data-testid="zwave-device-edit-description">The device database does not know this product.</MudText>
+                }
+
+                <MudText Typo="Typo.body2">Product code @(Device.ProductCode ?? "unknown"), firmware @(Device.SoftwareVersion ?? "unknown")</MudText>
+                @if (Device.DeviceDescription is { } entry)
+                {
+                    @if (entry.ManualUrl is { } manualUrl)
+                    {
+                        <MudLink Href="@manualUrl.ToString()" Target="_blank" Typo="Typo.body2">Manual</MudLink>
+                    }
+
+                    @foreach (var (title, instruction) in GetInstructions(entry))
+                    {
+                        <MudText Typo="Typo.body2" Class="mt-2"><strong>@title</strong></MudText>
+                        <MudText Typo="Typo.body2" Style="white-space: pre-line;">@instruction</MudText>
+                    }
+                }
+
+                @if (Device.IsLifelineMissing == true)
+                {
+                    <MudAlert Severity="Severity.Warning" Class="mt-2">
+                        The lifeline misses the controller, so the device sends no updates on its own. Turn on "Add the controller to a
+                        device's lifeline" in the hub and interview the device again on the General tab.
+                    </MudAlert>
+                }
+            </div>
+        </MudTabPanel>
+        <MudTabPanel Text="Configuration">
+            <div data-testid="zwave-device-edit-configuration-tab">
+                <MudText Typo="Typo.subtitle2">Configuration parameter</MudText>
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">Writes a parameter as the device's manual describes it.</MudText>
+                <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Start">
+                    <MudTextField T="string"
+                                  @bind-Value="_parameterNumberText"
+                                  Immediate="true"
+                                  Label="Number"
+                                  InputMode="InputMode.numeric"
+                                  Error="@(!string.IsNullOrEmpty(_parameterNumberText) && ParameterNumber is null)"
+                                  ErrorText="Set a number from 0 to 255" />
+                    <MudTextField T="string"
+                                  @bind-Value="_parameterValueText"
+                                  Immediate="true"
+                                  Label="Value"
+                                  InputMode="InputMode.numeric"
+                                  HelperText="@GetValueRangeText(_parameterSize)"
+                                  Error="@(!string.IsNullOrEmpty(_parameterValueText) && ParameterValue is null)"
+                                  ErrorText="@GetValueErrorText(_parameterSize)" />
+                    <MudSelect T="int" @bind-Value="_parameterSize" Label="Size (bytes)">
+                        <MudSelectItem T="int" Value="1">1</MudSelectItem>
+                        <MudSelectItem T="int" Value="2">2</MudSelectItem>
+                        <MudSelectItem T="int" Value="4">4</MudSelectItem>
+                    </MudSelect>
+                    <MudButton Variant="Variant.Outlined" Class="mt-4" Disabled="@(_isBusy || !Device.SetConfigurationParameter_IsEnabled || ParameterNumber is null || ParameterValue is null)" OnClick="SetParameterAsync">Set</MudButton>
+                </MudStack>
+            </div>
+        </MudTabPanel>
+    }
+</MudTabs>
+
+@* Below the tabs, as both a Set on the Configuration tab and a Refresh on the General tab wait for the wake-up. *@
+@if (_isWaitingForWakeUp)
 {
-    <MudDivider Class="my-4" />
-    <MudText Typo="Typo.subtitle2" Class="mb-1">Device database</MudText>
-    @if (Device.DeviceDescription is { } description)
-    {
-        <MudText data-testid="zwave-device-edit-description">@description.Manufacturer @description.Label@(description.Description is { } text ? $": {text}" : "")</MudText>
-        <MudText Typo="Typo.body2">Product code @(Device.ProductCode ?? "unknown"), firmware @(Device.SoftwareVersion ?? "unknown")</MudText>
-        @if (description.ManualUrl is { } manualUrl)
-        {
-            <MudLink Href="@manualUrl.ToString()" Target="_blank" Typo="Typo.body2">Manual</MudLink>
-        }
-
-        @foreach (var (title, instruction) in GetInstructions(description))
-        {
-            <MudText Typo="Typo.body2" Class="mt-2"><strong>@title</strong></MudText>
-            <MudText Typo="Typo.body2" Style="white-space: pre-line;">@instruction</MudText>
-        }
-    }
-    else
-    {
-        <MudText Typo="Typo.body2" data-testid="zwave-device-edit-description">The device database does not know this product (@(Device.ProductCode ?? "identity unknown")).</MudText>
-    }
-
-    @if (Device.IsLifelineMissing == true)
-    {
-        <MudAlert Severity="Severity.Warning" Class="mt-2">
-            The lifeline misses the controller, so the device sends no updates on its own. Turn on "Add the controller to a
-            device's lifeline" in the hub and interview the device again.
-        </MudAlert>
-    }
-
-    <MudDivider Class="my-4" />
-    <MudText Typo="Typo.subtitle2">Configuration parameter</MudText>
-    <MudText Typo="Typo.caption" Class="mud-text-secondary">Writes a parameter as the device's manual describes it.</MudText>
-    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Start">
-        <MudTextField T="string"
-                      @bind-Value="_parameterNumberText"
-                      Immediate="true"
-                      Label="Number"
-                      InputMode="InputMode.numeric"
-                      Error="@(!string.IsNullOrEmpty(_parameterNumberText) && ParameterNumber is null)"
-                      ErrorText="Set a number from 0 to 255" />
-        <MudTextField T="string"
-                      @bind-Value="_parameterValueText"
-                      Immediate="true"
-                      Label="Value"
-                      InputMode="InputMode.numeric"
-                      HelperText="@GetValueRangeText(_parameterSize)"
-                      Error="@(!string.IsNullOrEmpty(_parameterValueText) && ParameterValue is null)"
-                      ErrorText="@GetValueErrorText(_parameterSize)" />
-        <MudSelect T="int" @bind-Value="_parameterSize" Label="Size (bytes)">
-            <MudSelectItem T="int" Value="1">1</MudSelectItem>
-            <MudSelectItem T="int" Value="2">2</MudSelectItem>
-            <MudSelectItem T="int" Value="4">4</MudSelectItem>
-        </MudSelect>
-        <MudButton Variant="Variant.Outlined" Class="mt-4" Disabled="@(_isBusy || !Device.SetConfigurationParameter_IsEnabled || ParameterNumber is null || ParameterValue is null)" OnClick="SetParameterAsync">Set</MudButton>
+    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Class="mt-2 px-4" data-testid="zwave-device-edit-waiting">
+        <MudProgressCircular Size="Size.Small" Indeterminate="true" />
+        <MudText Typo="Typo.body2">Waiting for the device to wake up</MudText>
     </MudStack>
-
-    <MudDivider Class="my-4" />
-    <MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap">
-        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.NetworkPing" Disabled="@(_isBusy || !Device.Ping_IsEnabled)" OnClick="PingAsync">Ping</MudButton>
-        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Refresh" Disabled="@(_isBusy || !Device.Refresh_IsEnabled)" OnClick="RefreshAsync">Refresh</MudButton>
-        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Replay" Disabled="@(_isBusy || !Device.Reinterview_IsEnabled)" OnClick="ReinterviewAsync">Interview Again</MudButton>
-    </MudStack>
-
-    @if (_isWaitingForWakeUp)
-    {
-        <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Class="mt-2" data-testid="zwave-device-edit-waiting">
-            <MudProgressCircular Size="Size.Small" Indeterminate="true" />
-            <MudText Typo="Typo.body2">Waiting for the device to wake up</MudText>
-        </MudStack>
-    }
 }
 
 @code {

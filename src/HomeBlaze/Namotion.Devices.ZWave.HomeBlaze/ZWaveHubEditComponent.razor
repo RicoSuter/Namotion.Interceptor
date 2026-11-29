@@ -2,157 +2,174 @@
 @attribute [SubjectComponent(SubjectComponentType.Edit, typeof(ZWaveHub))]
 @implements ISubjectEditComponent
 
-@if (IsCreating)
+@if (IsCreating || Hub is null)
 {
-    <MudText Typo="Typo.body2" Class="mb-2">
-        Connect the hub to a Z-Wave USB stick, or to a stick behind a network bridge such as ser2net. Devices are added with
-        the stick's own inclusion for now; the hub shows every device of the stick's network.
-    </MudText>
-}
-
-<MudRadioGroup T="bool" @bind-Value="_model.IsNetworkBridge" @bind-Value:after="OnChanged">
-    <MudRadio T="bool" Value="false" Color="Color.Primary" data-testid="zwave-connection-serial">USB stick on this machine</MudRadio>
-    <MudRadio T="bool" Value="true" Color="Color.Primary" data-testid="zwave-connection-network">Network bridge (ser2net)</MudRadio>
-</MudRadioGroup>
-
-@if (!_model.IsNetworkBridge)
-{
-    <MudTextField T="string"
-                  @bind-Value="_model.PortName"
-                  @bind-Value:after="OnChanged"
-                  Immediate="true"
-                  Label="Serial port"
-                  HelperText="On Linux, prefer a /dev/serial/by-id/ path: it survives replugging the stick."
-                  Required="true"
-                  Class="mt-2"
-                  data-testid="zwave-connection-port-name" />
-
-    @if (_ports.Length > 0)
-    {
-        <MudSelect T="string"
-                   Value="@(_ports.Contains(_model.PortName ?? string.Empty) ? _model.PortName : null)"
-                   ValueChanged="@(value => Update(() => _model.PortName = value))"
-                   Label="Ports found"
-                   Class="mt-2"
-                   data-testid="zwave-connection-ports">
-            @foreach (var port in _ports)
-            {
-                <MudSelectItem T="string" Value="@port">@port</MudSelectItem>
-            }
-        </MudSelect>
-    }
-    else
-    {
-        <MudText Typo="Typo.caption" Class="mt-2 mud-text-secondary" data-testid="zwave-connection-no-ports">No serial port was found on this machine.</MudText>
-    }
+    @HubSettings
 }
 else
 {
-    <MudTextField T="string"
-                  @bind-Value="_model.Host"
-                  @bind-Value:after="OnChanged"
-                  Immediate="true"
-                  Label="Host"
-                  Required="true"
-                  Class="mt-2" />
-    <MudTextField T="string"
-                  Value="@_portText"
-                  ValueChanged="@(value => Update(() => SetPort(value)))"
-                  Immediate="true"
-                  Label="Port"
-                  InputMode="InputMode.numeric"
-                  Error="@(!string.IsNullOrEmpty(_portText) && !_model.IsPortValid)"
-                  ErrorText="Set a port from 1 to 65535"
-                  Class="mt-2" />
-}
-
-<MudSwitch T="bool"
-           @bind-Value="_model.SetWakeUpDestination"
-           @bind-Value:after="OnChanged"
-           Color="Color.Primary"
-           Label="Make the controller the wake-up destination of sleeping devices"
-           Class="mt-4" />
-<MudSwitch T="bool"
-           @bind-Value="_model.ConfigureLifeline"
-           @bind-Value:after="OnChanged"
-           Color="Color.Primary"
-           Label="Add the controller to a device's lifeline when it is missing"
-           Class="mt-1" />
-
-@if (!IsCreating && Hub is not null)
-{
-    <MudDivider Class="my-4" />
-    <MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-2">
-        <MudText Typo="Typo.subtitle2">Devices</MudText>
-        <MudSpacer />
-        @if (Hub.MaskedHomeId is { } maskedHomeId)
-        {
-            <MudText Typo="Typo.caption" Class="mud-text-secondary">Home ID @maskedHomeId</MudText>
-        }
-    </MudStack>
-
-    @if (Hub.IsHomeIdMismatch)
-    {
-        <MudAlert Severity="Severity.Warning" Class="mb-2" data-testid="zwave-hub-edit-home-id-mismatch">
-            The stick belongs to another network than these settings, so the names and hidden devices below are not applied.
-            <MudCheckBox T="bool" @bind-Value="_adoptsStickNetwork" @bind-Value:after="OnChanged" Dense="true"
-                         Label="Use the stick's network: the names and hidden devices then apply to its devices" />
-        </MudAlert>
-    }
-
-    @if (_rows.Count == 0)
-    {
-        <MudText Typo="Typo.body2" Class="mud-text-secondary">No devices: the table shows the devices of the stick's network at the hub's last connection, and the hub has not connected yet or found none.</MudText>
-    }
-    else
-    {
-        <MudSimpleTable Dense="true" data-testid="zwave-device-table">
-            <thead>
-                <tr><th>Node</th><th>Model</th><th>Status</th><th>Name</th><th>Hidden</th><th></th></tr>
-            </thead>
-            <tbody>
-                @foreach (var row in _rows)
+    <MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" KeepPanelsAlive="true" TabPanelsClass="pa-4">
+        <MudTabPanel Text="Hub">
+            <div data-testid="zwave-hub-edit-hub-tab">
+                @HubSettings
+            </div>
+        </MudTabPanel>
+        <MudTabPanel Text="Devices">
+            <div data-testid="zwave-hub-edit-devices-tab">
+                @if (_rows.Count == 0)
                 {
-                    var device = Hub.Devices.GetValueOrDefault(row.NodeId);
-                    // The node list is known only while the stick of the configured network is connected.
-                    var isNotInNetwork = Hub.IsConnected && !Hub.IsHomeIdMismatch && !Hub.NetworkNodeIds.Contains(row.NodeId);
-                    <tr>
-                        <td>@row.NodeId</td>
-                        <td>@(device?.Model ?? "-")</td>
-                        <td>
-                            @if (isNotInNetwork)
-                            {
-                                <MudChip T="string" Size="Size.Small" Color="Color.Warning">not in the network</MudChip>
-                            }
-                            else if (device is null && row.IsHiddenAtLoad)
-                            {
-                                @("hidden")
-                            }
-                            else
-                            {
-                                @(device?.Status?.ToString() ?? "-")
-                            }
-                        </td>
-                        <td>
-                            <MudTextField T="string" Value="@row.Name" ValueChanged="@(value => Update(() => row.Name = value))" Immediate="true" Margin="Margin.Dense" aria-label="@($"Name of node {row.NodeId}")" />
-                        </td>
-                        <td>
-                            <MudCheckBox T="bool" Value="@row.IsHidden" ValueChanged="@(value => Update(() => row.IsHidden = value))" aria-label="@($"Hide node {row.NodeId}")" />
-                        </td>
-                        <td>
-                            @if (isNotInNetwork)
-                            {
-                                <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" OnClick="@(() => Update(() => _rows.Remove(row)))" aria-label="@($"Remove node {row.NodeId}")" />
-                            }
-                        </td>
-                    </tr>
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">No devices: the table shows the devices of the stick's network at the hub's last connection, and the hub has not connected yet or found none.</MudText>
                 }
-            </tbody>
-        </MudSimpleTable>
-    }
+                else
+                {
+                    <MudSimpleTable Dense="true" data-testid="zwave-device-table">
+                        <thead>
+                            <tr><th>Node</th><th>Model</th><th>Status</th><th>Name</th><th>Hidden</th><th></th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var row in _rows)
+                            {
+                                var device = Hub.Devices.GetValueOrDefault(row.NodeId);
+                                // The node list is known only while the stick of the configured network is connected.
+                                var isNotInNetwork = Hub.IsConnected && !Hub.IsHomeIdMismatch && !Hub.NetworkNodeIds.Contains(row.NodeId);
+                                <tr>
+                                    <td>@row.NodeId</td>
+                                    <td>@(device?.Model ?? "-")</td>
+                                    <td>
+                                        @if (isNotInNetwork)
+                                        {
+                                            <MudChip T="string" Size="Size.Small" Color="Color.Warning">not in the network</MudChip>
+                                        }
+                                        else if (device is null && row.IsHiddenAtLoad)
+                                        {
+                                            @("hidden")
+                                        }
+                                        else
+                                        {
+                                            @(device?.Status?.ToString() ?? "-")
+                                        }
+                                    </td>
+                                    <td>
+                                        <MudTextField T="string" Value="@row.Name" ValueChanged="@(value => Update(() => row.Name = value))" Immediate="true" Margin="Margin.Dense" aria-label="@($"Name of node {row.NodeId}")" />
+                                    </td>
+                                    <td>
+                                        <MudCheckBox T="bool" Value="@row.IsHidden" ValueChanged="@(value => Update(() => row.IsHidden = value))" aria-label="@($"Hide node {row.NodeId}")" />
+                                    </td>
+                                    <td>
+                                        @if (isNotInNetwork)
+                                        {
+                                            <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" OnClick="@(() => Update(() => _rows.Remove(row)))" aria-label="@($"Remove node {row.NodeId}")" />
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </MudSimpleTable>
+                }
+            </div>
+        </MudTabPanel>
+    </MudTabs>
 }
 
 @code {
+    // Rendered alone while the hub is created, as it has no devices yet, and as the first tab otherwise.
+    // The panels are kept alive, so that a field keeps its validation message while another tab is shown.
+    private RenderFragment HubSettings => @<text>
+        @if (IsCreating)
+        {
+            <MudText Typo="Typo.body2" Class="mb-2">
+                Connect the hub to a Z-Wave USB stick, or to a stick behind a network bridge such as ser2net. Devices are added with
+                the stick's own inclusion for now; the hub shows every device of the stick's network.
+            </MudText>
+        }
+
+        <MudRadioGroup T="bool" @bind-Value="_model.IsNetworkBridge" @bind-Value:after="OnChanged">
+            <MudRadio T="bool" Value="false" Color="Color.Primary" data-testid="zwave-connection-serial">USB stick on this machine</MudRadio>
+            <MudRadio T="bool" Value="true" Color="Color.Primary" data-testid="zwave-connection-network">Network bridge (ser2net)</MudRadio>
+        </MudRadioGroup>
+
+        @if (!_model.IsNetworkBridge)
+        {
+            <MudTextField T="string"
+                          @bind-Value="_model.PortName"
+                          @bind-Value:after="OnChanged"
+                          Immediate="true"
+                          Label="Serial port"
+                          HelperText="On Linux, prefer a /dev/serial/by-id/ path: it survives replugging the stick."
+                          Required="true"
+                          Class="mt-2"
+                          data-testid="zwave-connection-port-name" />
+
+            @if (_ports.Length > 0)
+            {
+                <MudSelect T="string"
+                           Value="@(_ports.Contains(_model.PortName ?? string.Empty) ? _model.PortName : null)"
+                           ValueChanged="@(value => Update(() => _model.PortName = value))"
+                           Label="Ports found"
+                           Class="mt-2"
+                           data-testid="zwave-connection-ports">
+                    @foreach (var port in _ports)
+                    {
+                        <MudSelectItem T="string" Value="@port">@port</MudSelectItem>
+                    }
+                </MudSelect>
+            }
+            else
+            {
+                <MudText Typo="Typo.caption" Class="mt-2 mud-text-secondary" data-testid="zwave-connection-no-ports">No serial port was found on this machine.</MudText>
+            }
+        }
+        else
+        {
+            <MudTextField T="string"
+                          @bind-Value="_model.Host"
+                          @bind-Value:after="OnChanged"
+                          Immediate="true"
+                          Label="Host"
+                          Required="true"
+                          Class="mt-2" />
+            <MudTextField T="string"
+                          Value="@_portText"
+                          ValueChanged="@(value => Update(() => SetPort(value)))"
+                          Immediate="true"
+                          Label="Port"
+                          InputMode="InputMode.numeric"
+                          Error="@(!string.IsNullOrEmpty(_portText) && !_model.IsPortValid)"
+                          ErrorText="Set a port from 1 to 65535"
+                          Class="mt-2" />
+        }
+
+        <MudSwitch T="bool"
+                   @bind-Value="_model.SetWakeUpDestination"
+                   @bind-Value:after="OnChanged"
+                   Color="Color.Primary"
+                   Label="Make the controller the wake-up destination of sleeping devices"
+                   Class="mt-4" />
+        <MudSwitch T="bool"
+                   @bind-Value="_model.ConfigureLifeline"
+                   @bind-Value:after="OnChanged"
+                   Color="Color.Primary"
+                   Label="Add the controller to a device's lifeline when it is missing"
+                   Class="mt-1" />
+
+        @if (!IsCreating && Hub is not null)
+        {
+            @if (Hub.MaskedHomeId is { } maskedHomeId)
+            {
+                <MudText Typo="Typo.caption" Class="mt-4 mud-text-secondary">Home ID @maskedHomeId</MudText>
+            }
+
+            @if (Hub.IsHomeIdMismatch)
+            {
+                <MudAlert Severity="Severity.Warning" Class="mt-2" data-testid="zwave-hub-edit-home-id-mismatch">
+                    The stick belongs to another network than these settings, so the names and hidden devices on the Devices tab are not applied.
+                    <MudCheckBox T="bool" @bind-Value="_adoptsStickNetwork" @bind-Value:after="OnChanged" Dense="true"
+                                 Label="Use the stick's network: the names and hidden devices then apply to its devices" />
+                </MudAlert>
+            }
+        }
+    </text>;
+
     private ImmutableArray<string> _ports = [];
     private ZWaveConnectionModel _model = new();
     private ZWaveConnectionModel _original = new();

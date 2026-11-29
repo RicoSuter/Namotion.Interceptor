@@ -109,9 +109,11 @@ public class ZWaveHubTests
 
             // Act
             await pane.GetByRole(AriaRole.Button, new() { Name = "Edit", Exact = true }).ClickAsync();
+            var dialog = page.GetByRole(AriaRole.Dialog);
+            await ZWaveEditTests.OpenTabAsync(dialog, "Devices", ZWaveEditTests.DevicesTab);
 
             // Assert
-            var table = page.GetByRole(AriaRole.Dialog).Locator("[data-testid='zwave-device-table']");
+            var table = dialog.Locator("[data-testid='zwave-device-table']");
             var hiddenRow = table.Locator("tbody tr").Filter(new() { Has = page.GetByLabel("Hide node 31", new() { Exact = true }) });
             await Assertions.Expect(hiddenRow.Locator("td").Nth(1)).ToHaveTextAsync("-", new() { Timeout = Timeout });
             await Assertions.Expect(hiddenRow.Locator("td").Nth(2)).ToHaveTextAsync("hidden");
