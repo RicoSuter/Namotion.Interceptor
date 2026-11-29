@@ -10,7 +10,7 @@ namespace Namotion.Devices.Matter;
 public sealed record MatterCommissioningPlan(bool NetworkOnly, bool IsMethodKnown, string? Problem, IReadOnlyList<MatterOnboardingPayload> Payloads);
 
 /// <summary>Decides how to commission a device and explains commissioning failures.</summary>
-public static class MatterCommissioning
+internal static class MatterCommissioning
 {
     /// <summary>
     /// Plans commissioning from the decoded code and the controller's information: only on the network when the
@@ -41,37 +41,6 @@ public static class MatterCommissioning
         }
 
         return new MatterCommissioningPlan(!serverInfo.BluetoothEnabled || !bluetooth, IsMethodKnown: true, Problem: null, payloads);
-    }
-
-    /// <summary>Commissions a device; the node then arrives as a node added event. Canceling only stops waiting.</summary>
-    /// <exception cref="InvalidOperationException">Commissioning failed; the message says why in plain words.</exception>
-    public static async Task CommissionAsync(IMatterController connection, string code, bool networkOnly, CancellationToken cancellationToken)
-    {
-        try
-        {
-            await connection.CommissionAsync(code, networkOnly, cancellationToken);
-        }
-        catch (MatterException exception)
-        {
-            throw new InvalidOperationException(GetFailureMessage(exception.CommissioningFailureReason), exception);
-        }
-    }
-
-    /// <summary>Decodes a code without contacting the device and plans its commissioning.</summary>
-    public static async Task<MatterCommissioningPlan> PlanAsync(IMatterController connection, string code, CancellationToken cancellationToken)
-        => Plan(await connection.ParseOnboardingPayloadAsync(code, cancellationToken), connection.ServerInfo);
-
-    /// <summary>Plans commissioning from the code and commissions the device.</summary>
-    /// <exception cref="InvalidOperationException">The device cannot be commissioned yet, or commissioning failed.</exception>
-    public static async Task CommissionDeviceAsync(IMatterController connection, string code, CancellationToken cancellationToken)
-    {
-        var plan = await PlanAsync(connection, code, cancellationToken);
-        if (plan.Problem is { } problem)
-        {
-            throw new InvalidOperationException(problem);
-        }
-
-        await CommissionAsync(connection, code, plan.NetworkOnly, cancellationToken);
     }
 
     /// <summary>Gets a failed commissioning's reason in plain words.</summary>

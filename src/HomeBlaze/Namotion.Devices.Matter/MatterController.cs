@@ -109,17 +109,37 @@ public partial class MatterController : BackgroundService,
     /// <summary>Commissions a device with its QR code payload (<c>MT:...</c>) or manual pairing code; the node then appears in <see cref="Nodes"/>.</summary>
     /// <exception cref="InvalidOperationException">The controller is not connected, the device cannot be commissioned yet, or commissioning failed.</exception>
     [Operation(Title = "Commission device", Description = "Adds a Matter device with its QR code payload (MT:...) or its manual pairing code.")]
-    public Task CommissionDeviceAsync(string code, CancellationToken cancellationToken)
-        => MatterCommissioning.CommissionDeviceAsync(GetConnection(), code, cancellationToken);
+    public async Task CommissionDeviceAsync(string code, CancellationToken cancellationToken)
+    {
+        var plan = await PlanCommissioningAsync(code, cancellationToken);
+        if (plan.Problem is { } problem)
+        {
+            throw new InvalidOperationException(problem);
+        }
+
+        await CommissionAsync(code, plan.NetworkOnly, cancellationToken);
+    }
 
     /// <summary>Commissions a device; the node then appears in <see cref="Nodes"/>. Canceling only stops waiting.</summary>
     /// <exception cref="InvalidOperationException">The controller is not connected, or commissioning failed; the message says why in plain words.</exception>
-    public Task CommissionAsync(string code, bool networkOnly, CancellationToken cancellationToken)
-        => MatterCommissioning.CommissionAsync(GetConnection(), code, networkOnly, cancellationToken);
+    public async Task CommissionAsync(string code, bool networkOnly, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await GetConnection().CommissionAsync(code, networkOnly, cancellationToken);
+        }
+        catch (MatterException exception)
+        {
+            throw new InvalidOperationException(MatterCommissioning.GetFailureMessage(exception.CommissioningFailureReason), exception);
+        }
+    }
 
     /// <summary>Decodes a QR code payload or manual pairing code without contacting the device and plans its commissioning.</summary>
-    public Task<MatterCommissioningPlan> PlanCommissioningAsync(string code, CancellationToken cancellationToken)
-        => MatterCommissioning.PlanAsync(GetConnection(), code, cancellationToken);
+    public async Task<MatterCommissioningPlan> PlanCommissioningAsync(string code, CancellationToken cancellationToken)
+    {
+        var connection = GetConnection();
+        return MatterCommissioning.Plan(await connection.ParseOnboardingPayloadAsync(code, cancellationToken), connection.ServerInfo);
+    }
 
     /// <summary>Sets the Wi-Fi credentials the server sends to Wi-Fi devices; HomeBlaze does not store them.</summary>
     public Task SetWifiCredentialsAsync(string ssid, string password, CancellationToken cancellationToken)

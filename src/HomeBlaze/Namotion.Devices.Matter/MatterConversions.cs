@@ -5,7 +5,7 @@ using Namotion.Matter.Clusters;
 namespace Namotion.Devices.Matter;
 
 /// <summary>Converts Matter attribute values in specification units to HomeBlaze units and back.</summary>
-public static class MatterConversions
+internal static class MatterConversions
 {
     /// <summary>The largest level of the Level Control cluster.</summary>
     public const byte MaximumLevel = 254;

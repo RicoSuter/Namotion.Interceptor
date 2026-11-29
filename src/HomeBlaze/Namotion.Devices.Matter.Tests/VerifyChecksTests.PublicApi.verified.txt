@@ -31,14 +31,6 @@ namespace Namotion.Devices.Matter
         protected void RaisePropertyChanged(string propertyName) { }
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
     }
-    public static class MatterCommissioning
-    {
-        public static System.Threading.Tasks.Task CommissionAsync(Namotion.Matter.IMatterController connection, string code, bool networkOnly, System.Threading.CancellationToken cancellationToken) { }
-        public static System.Threading.Tasks.Task CommissionDeviceAsync(Namotion.Matter.IMatterController connection, string code, System.Threading.CancellationToken cancellationToken) { }
-        public static string GetFailureMessage(Namotion.Matter.MatterCommissioningFailureReason? reason) { }
-        public static Namotion.Devices.Matter.MatterCommissioningPlan Plan(System.Collections.Generic.IReadOnlyList<Namotion.Matter.MatterOnboardingPayload> payloads, Namotion.Matter.MatterServerInfo serverInfo) { }
-        public static System.Threading.Tasks.Task<Namotion.Devices.Matter.MatterCommissioningPlan> PlanAsync(Namotion.Matter.IMatterController connection, string code, System.Threading.CancellationToken cancellationToken) { }
-    }
     public sealed class MatterCommissioningPlan : System.IEquatable<Namotion.Devices.Matter.MatterCommissioningPlan>
     {
         public MatterCommissioningPlan(bool NetworkOnly, bool IsMethodKnown, string? Problem, System.Collections.Generic.IReadOnlyList<Namotion.Matter.MatterOnboardingPayload> Payloads) { }
@@ -107,31 +99,6 @@ namespace Namotion.Devices.Matter
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
         public System.Threading.Tasks.Task SetThreadDatasetAsync(string dataset, System.Threading.CancellationToken cancellationToken) { }
         public System.Threading.Tasks.Task SetWifiCredentialsAsync(string ssid, string password, System.Threading.CancellationToken cancellationToken) { }
-    }
-    public static class MatterConversions
-    {
-        public const ushort MaximumChromaticity = 65279;
-        public const byte MaximumLevel = 254;
-        public static string FromHueSaturation(double hueDegrees, double saturation) { }
-        public static string FromXy(double x, double y) { }
-        public static decimal ToBrightness(byte level) { }
-        public static ushort ToChromaticity(double value) { }
-        public static decimal? ToColorTemperature(ushort mireds, ushort? physicalMinimum, ushort? physicalMaximum) { }
-        public static HomeBlaze.Abstractions.Sensors.DoorState ToDoorState(bool stateValue) { }
-        [return: System.Runtime.CompilerServices.TupleElementNames(new string[] {
-                "HueDegrees",
-                "Saturation"})]
-        public static System.ValueTuple<double, double> ToHueSaturation(string color) { }
-        public static decimal ToHumidity(ushort measuredValue) { }
-        public static decimal ToIlluminance(ushort measuredValue) { }
-        public static bool ToIsPresent(Namotion.Matter.Clusters.OccupancySensing.OccupancyBitmap occupancy) { }
-        public static byte ToLevel(decimal brightness, byte? minLevel, byte? maxLevel) { }
-        public static ushort ToMireds(decimal colorTemperature, ushort physicalMinimum, ushort physicalMaximum) { }
-        public static decimal ToTemperature(short measuredValue) { }
-        [return: System.Runtime.CompilerServices.TupleElementNames(new string[] {
-                "X",
-                "Y"})]
-        public static System.ValueTuple<double, double> ToXy(string color) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
     public class MatterDevice : HomeBlaze.Abstractions.Devices.IDeviceInfo, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Networking.IConnectionState, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
