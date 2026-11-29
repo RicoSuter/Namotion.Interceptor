@@ -95,43 +95,55 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
         SetStatus(node, node.ProtocolInfo.CanSleep ? ZWaveNodeStatus.Awake : ZWaveNodeStatus.Alive);
 
     /// <summary>
-    /// On the dispatch loop: the node acknowledged no attempt of a command. Ignored when the node sent a frame since
-    /// <paramref name="sequence"/>, its <see cref="NodeState.ActivitySequence"/> before the last attempt.
+    /// On the dispatch loop: the node acknowledged no attempt of a command. <paramref name="before"/> is its state before
+    /// the last attempt; when it sent a frame since, the status is left as it is. Otherwise a node that can sleep becomes
+    /// <see cref="ZWaveNodeStatus.Asleep"/> and every other node <see cref="ZWaveNodeStatus.Dead"/>. Returns whether a node
+    /// that can sleep missed the attempt only because it was asleep: it is asleep now, or it sent a wake-up signal since.
     /// </summary>
-    public void OnNotAcknowledged(ZWaveNode node, long sequence)
+    public bool OnNotAcknowledged(ZWaveNode node, NodeState before)
     {
-        if (node.State.ActivitySequence == sequence)
+        var state = node.State;
+        if (state.ActivitySequence == before.ActivitySequence)
         {
             SetStatus(node, node.ProtocolInfo.CanSleep ? ZWaveNodeStatus.Asleep : ZWaveNodeStatus.Dead);
         }
+
+        return node.ProtocolInfo.CanSleep
+            && (node.State.Status == ZWaveNodeStatus.Asleep || state.WakeUpSequence != before.WakeUpSequence);
     }
 
     /// <summary>
     /// On the dispatch loop: Wake Up No More Information was sent to the node, whatever the result. The node becomes
-    /// <see cref="ZWaveNodeStatus.Asleep"/> unless it sent a frame since <paramref name="sequence"/>, its
-    /// <see cref="NodeState.ActivitySequence"/> before the transmission.
+    /// <see cref="ZWaveNodeStatus.Asleep"/> unless it sent a wake-up signal since <paramref name="before"/>, its state
+    /// before the transmission; a plain report that crossed the transmission does not keep it awake.
     /// </summary>
-    public void OnSentToSleep(ZWaveNode node, long sequence)
+    public void OnSentToSleep(ZWaveNode node, NodeState before)
     {
-        if (node.State.ActivitySequence == sequence)
+        if (node.State.WakeUpSequence == before.WakeUpSequence)
         {
             SetStatus(node, ZWaveNodeStatus.Asleep);
         }
     }
 
     /// <summary>
-    /// On the dispatch loop: the node sent a frame. Counts it in <see cref="NodeState.ActivitySequence"/>; a node that
-    /// cannot sleep becomes <see cref="ZWaveNodeStatus.Alive"/>, and a node that can becomes
-    /// <see cref="ZWaveNodeStatus.Awake"/> when <paramref name="marksAwake"/> is set.
+    /// On the dispatch loop: the node sent a frame. Counts it in <see cref="NodeState.ActivitySequence"/>, and in
+    /// <see cref="NodeState.WakeUpSequence"/> when <paramref name="isWakeUpSignal"/> is set. A node that cannot sleep
+    /// becomes <see cref="ZWaveNodeStatus.Alive"/>, and a node that can becomes <see cref="ZWaveNodeStatus.Awake"/> on a
+    /// wake-up signal.
     /// </summary>
-    public void OnFrameReceived(ZWaveNode node, bool marksAwake)
+    public void OnFrameReceived(ZWaveNode node, bool isWakeUpSignal)
     {
-        node.State = node.State with { ActivitySequence = node.State.ActivitySequence + 1 };
+        var state = node.State;
+        node.State = state with
+        {
+            ActivitySequence = state.ActivitySequence + 1,
+            WakeUpSequence = isWakeUpSignal ? state.WakeUpSequence + 1 : state.WakeUpSequence
+        };
         if (!node.ProtocolInfo.CanSleep)
         {
             SetStatus(node, ZWaveNodeStatus.Alive);
         }
-        else if (marksAwake)
+        else if (isWakeUpSignal)
         {
             SetStatus(node, ZWaveNodeStatus.Awake);
         }

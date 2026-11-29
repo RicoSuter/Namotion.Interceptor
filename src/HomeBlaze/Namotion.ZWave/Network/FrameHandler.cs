@@ -51,7 +51,7 @@ internal sealed class FrameHandler
                     // Merged first, so that a status change handler sees the command classes.
                     var root = node.Endpoints[0];
                     root.State = root.State.WithCommandClasses(information.CommandClasses);
-                    _network.OnFrameReceived(node, marksAwake: true);
+                    _network.OnFrameReceived(node, isWakeUpSignal: true);
                 }
 
                 break;
@@ -69,7 +69,7 @@ internal sealed class FrameHandler
         var received = ZWaveEncapsulation.Decode(command);
         SendSupervisionAnswers(node, received);
         AddWakeUpOnNotification(node, received);
-        _network.OnFrameReceived(node, marksAwake: received.Any(IsWakeUpSignal));
+        _network.OnFrameReceived(node, isWakeUpSignal: received.Any(IsWakeUpSignal));
         foreach (var item in received)
         {
             if (item.Command is UnknownCommand unknown)

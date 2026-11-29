@@ -134,6 +134,99 @@ public class WakeUpQueueTests
     }
 
     [Fact]
+    public async Task WhenAWakeUpNotificationArrivesBetweenAnAttemptAndItsNoAck_ThenTheAttemptIsNotCounted()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.SleepingSensor(21));
+        var handler = simulator.Stick.RequestHandler!;
+        var firstSendData = 0;
+        // The first SendData gets its response only; the test sends its callback.
+        simulator.Stick.RequestHandler = request => request.Function == FunctionId.SendData && Interlocked.Exchange(ref firstSendData, 1) == 0
+            ? [FrameEncoder.Encode(FrameType.Response, FunctionId.SendData, [0x01])]
+            : handler(request);
+        await using var controller = await simulator.ConnectAsync(new ZWaveControllerOptions { SendDataAttempts = 1 }).WaitAsync(TestTimeouts.Default);
+        var node = controller.Nodes[21];
+        await controller.Network.InvokeAsync(() => controller.Network.OnTransmitted(node)).WaitAsync(TestTimeouts.Default);
+        var battery = node.Endpoints[0].GetAsync<BatteryReport>(new BatteryGet());
+        await AsyncTestHelpers.WaitUntilAsync(() => CountBatteryFrames(simulator) == 1);
+        var callbackId = simulator.Stick.ReceivedDataFrames.Single(frame => frame.Function == FunctionId.SendData).Payload[^1];
+
+        // Act
+        simulator.WakeUp(21);
+        await AsyncTestHelpers.WaitUntilAsync(() => node.Endpoints[0].Supports(ZWaveCommandClassId.WakeUp));
+        simulator.Stick.SendFrame(FrameType.Request, FunctionId.SendData, callbackId, (byte)ZWaveTransmitStatus.NoAck, 0x00, 0x02);
+        var report = await battery.WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Equal(87, report.BatteryLevel);
+        Assert.Equal(2, CountBatteryFrames(simulator));
+    }
+
+    [Fact]
+    public async Task WhenAPlainReportCrossesAnAcknowledgedWakeUpNoMoreInformation_ThenTheNodeIsAsleep()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.SleepingSensor(21));
+        var handler = simulator.Stick.RequestHandler!;
+        // The sensor's last report reaches the host after the controller accepted Wake Up No More Information.
+        simulator.Stick.RequestHandler = request =>
+        {
+            var frames = handler(request);
+            return frames is not null && IsNoMoreInformation(request)
+                ? [frames[0], FrameEncoder.Encode(FrameType.Request, FunctionId.ApplicationCommandHandler, [0x00, 21, 0x03, (byte)ZWaveCommandClassId.Battery, BatteryReport.CommandId, 80]), .. frames.Skip(1)]
+                : frames;
+        };
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        simulator.WakeUp(21);
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[21].Status == ZWaveNodeStatus.Awake);
+        await simulator.Time.WaitForTimerAsync(SendToSleepDelay);
+
+        // Act
+        simulator.Time.Advance(SendToSleepDelay);
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[21].Status == ZWaveNodeStatus.Asleep);
+
+        // Assert
+        Assert.Equal(1, simulator.Stick.ReceivedDataFrames.Count(IsNoMoreInformation));
+    }
+
+    [Fact]
+    public async Task WhenAWakeUpNotificationCrossesWakeUpNoMoreInformation_ThenTheNodeStaysAwakeAndIsSentToSleepAgain()
+    {
+        // Arrange
+        var node = SimulatedNodes.SleepingSensor(21);
+        var simulator = new SimulatedController(node);
+        var handler = simulator.Stick.RequestHandler!;
+        var noMoreInformationCount = 0;
+        // The sensor wakes up again right after it received the first Wake Up No More Information.
+        simulator.Stick.RequestHandler = request =>
+        {
+            var frames = handler(request);
+            if (frames is null || !IsNoMoreInformation(request) || Interlocked.Increment(ref noMoreInformationCount) != 1)
+            {
+                return frames;
+            }
+
+            node.IsAwake = true;
+            return [frames[0], FrameEncoder.Encode(FrameType.Request, FunctionId.ApplicationCommandHandler, [0x00, 21, 0x02, (byte)ZWaveCommandClassId.WakeUp, WakeUpNotification.CommandId]), .. frames.Skip(1)];
+        };
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        simulator.WakeUp(21);
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[21].Status == ZWaveNodeStatus.Awake);
+        await simulator.Time.WaitForTimerAsync(SendToSleepDelay);
+
+        // Act
+        simulator.Time.Advance(SendToSleepDelay);
+        await simulator.Time.WaitForTimerAsync(SendToSleepDelay, occurrence: 2);
+        var statusAfterFirst = controller.Nodes[21].Status;
+        simulator.Time.Advance(SendToSleepDelay);
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[21].Status == ZWaveNodeStatus.Asleep);
+
+        // Assert
+        Assert.Equal(ZWaveNodeStatus.Awake, statusAfterFirst);
+        Assert.Equal(2, simulator.Stick.ReceivedDataFrames.Count(IsNoMoreInformation));
+    }
+
+    [Fact]
     public async Task WhenTheCallerCancelsWhileTheNodeIsAsleep_ThenTheRequestIsNeverWritten()
     {
         // Arrange
@@ -258,6 +351,9 @@ public class WakeUpQueueTests
         Assert.DoesNotContain(simulator.Time.Timers, timer => timer.DueTime == SendToSleepDelay);
         Assert.Empty(simulator.Nodes[21].Received);
     }
+
+    private static bool IsNoMoreInformation(DataFrame frame) =>
+        frame.Function == FunctionId.SendData && frame.Payload[2] == (byte)ZWaveCommandClassId.WakeUp && frame.Payload[3] == WakeUpNoMoreInformation.CommandId;
 
     private static int CountBatteryFrames(SimulatedController simulator) =>
         simulator.Stick.ReceivedDataFrames.Count(frame => frame.Function == FunctionId.SendData && frame.Payload[2] == (byte)ZWaveCommandClassId.Battery);

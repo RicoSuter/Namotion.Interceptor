@@ -198,11 +198,11 @@ public class SendingTests
         await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
         var network = controller.Network;
         var node = controller.Nodes[20];
-        var sequence = node.State.ActivitySequence;
-        await network.InvokeAsync(() => node.State = node.State with { ActivitySequence = sequence + 1 }).WaitAsync(TestTimeouts.Default);
+        var before = node.State;
+        await network.InvokeAsync(() => node.State = node.State with { ActivitySequence = before.ActivitySequence + 1 }).WaitAsync(TestTimeouts.Default);
 
         // Act
-        await network.InvokeAsync(() => network.OnNotAcknowledged(node, sequence)).WaitAsync(TestTimeouts.Default);
+        await network.InvokeAsync(() => network.OnNotAcknowledged(node, before)).WaitAsync(TestTimeouts.Default);
 
         // Assert
         Assert.Equal(ZWaveNodeStatus.Unknown, node.Status);

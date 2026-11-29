@@ -15,7 +15,7 @@ public sealed class ZWaveNode
     {
         Network = network;
         Id = id;
-        _state = new NodeState(protocolInfo, status, [new ZWaveEndpoint(this, 0)], 0);
+        _state = new NodeState(protocolInfo, status, [new ZWaveEndpoint(this, 0)]);
         Warnings = new WarningLimiter(network.Options.TimeProvider, WarningLimiter.OneMinute);
         SendQueue = new NodeSendQueue(network, this);
     }
