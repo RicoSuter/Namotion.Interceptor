@@ -128,6 +128,28 @@ public class SupervisionTests
     }
 
     [Fact]
+    public async Task WhenTheActiveNodesAreChangedAfterTheConnect_ThenTheControllerKeepsTheSetItConnectedWith()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+        var activeNodeIds = new HashSet<byte>();
+        await using var controller = await simulator.ConnectAsync(new ZWaveControllerOptions { ActiveNodeIds = activeNodeIds }).WaitAsync(TestTimeouts.Default);
+        activeNodeIds.Add(20);
+        var raised = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        controller.CommandReceived += (_, _) => raised.TrySetResult();
+
+        // Act
+        simulator.SendCommand(20, new SwitchBinaryReport { CurrentValue = SwitchBinaryCurrentValue.On }, supervisionSessionId: 5);
+        await raised.Task.WaitAsync(TestTimeouts.Default);
+        // An answer is queued before the event is raised, so it would be written before this ping.
+        await controller.Nodes[20].PingAsync().WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        var sendData = Assert.Single(simulator.Stick.ReceivedDataFrames, frame => frame.Function == FunctionId.SendData);
+        Assert.Equal((byte)ZWaveCommandClassId.NoOperation, sendData.Payload[2]);
+    }
+
+    [Fact]
     public async Task WhenTheNodeIsNotActive_ThenNoAnswerIsSentButTheReportIsRaised()
     {
         // Arrange

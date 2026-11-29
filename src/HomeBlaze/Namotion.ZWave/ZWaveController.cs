@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.ZWave.Network;
@@ -105,6 +106,11 @@ public sealed class ZWaveController : IAsyncDisposable
         ArgumentNullException.ThrowIfNull(transport);
         options ??= new ZWaveControllerOptions();
         options.Validate();
+        if (options.ActiveNodeIds is { } activeNodeIds and not FrozenSet<byte>)
+        {
+            // A snapshot, so that a caller that changes its set afterwards cannot change it under the dispatch loop.
+            options = options with { ActiveNodeIds = activeNodeIds.ToFrozenSet() };
+        }
         // Before the transport is opened, so that a factory that throws, such as one disposed at shutdown, leaves no stream open.
         var (driverLogger, logger) = CreateLoggers(transport, loggerFactory ?? NullLoggerFactory.Instance);
 

@@ -64,6 +64,7 @@ public sealed record ZWaveControllerOptions
     /// <summary>
     /// The nodes the controller sends frames to on its own, such as Supervision answers; null for all nodes. Reports of
     /// other nodes are still raised, and explicit calls such as <see cref="ZWaveEndpoint.SendAsync"/> are not restricted.
+    /// <see cref="ZWaveController.ConnectAsync"/> takes a snapshot of the set, so changing it afterwards has no effect.
     /// Default: null.
     /// </summary>
     public IReadOnlySet<byte>? ActiveNodeIds { get; init; }
