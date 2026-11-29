@@ -24,10 +24,12 @@ public interface IBatteryState
 
     /// <summary>
     /// Whether the battery that powers the device needs charging or replacing soon: by default true when
-    /// <see cref="BatteryLevel"/> is at most <see cref="LowBatteryLevel"/>, false above and null when the level is unknown. A device that reports
-    /// a low battery flag implements this property itself and may leave <see cref="BatteryLevel"/> null when it reports
-    /// no level. A stationary storage battery that is discharged to a reserve by design reports null.
+    /// <see cref="BatteryLevel"/> is at most <see cref="LowBatteryLevel"/>, false above and null when the level is unknown.
     /// </summary>
+    /// <remarks>
+    /// A device that reports a low battery flag implements this property itself and may leave <see cref="BatteryLevel"/>
+    /// null when it reports no level. A stationary storage battery that is discharged to a reserve by design reports null.
+    /// </remarks>
     [Derived]
     [State(IsDiscrete = true, Position = 344)]
     bool? IsBatteryLow => BatteryLevel is { } level ? level <= LowBatteryLevel : null;
