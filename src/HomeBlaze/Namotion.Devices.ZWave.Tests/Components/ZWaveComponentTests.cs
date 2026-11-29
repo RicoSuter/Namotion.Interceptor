@@ -122,20 +122,40 @@ public class ZWaveComponentTests
     }
 
     [Fact]
-    public void WhenAMeterReportsImportAndExportPower_ThenTheMeasuredPowerIsTheirDifference()
+    public void WhenAMeterReportsOnlyTheActiveDirection_ThenTheMeasuredPowerFollowsIt()
     {
         // Arrange
         var component = new ZWaveMeter(TestDevices.CreateDevice(), new(ZWaveComponentKind.Meter, 0), ZWaveCommandClassId.Meter);
 
         // Act
         component.Apply(ZWaveMeterTarget.Power, MeterReportRateType.Import, 100m, Timestamp);
-        component.Apply(ZWaveMeterTarget.Power, MeterReportRateType.Export, 30m, Timestamp);
+        var afterImport = component.MeasuredPower;
+        component.Apply(ZWaveMeterTarget.Power, MeterReportRateType.Export, 300m, Timestamp);
         var afterExport = component.MeasuredPower;
         component.Apply(ZWaveMeterTarget.Power, MeterReportRateType.Import, 120m, Timestamp);
 
         // Assert
-        Assert.Equal(70m, afterExport);
-        Assert.Equal(90m, component.MeasuredPower);
+        Assert.Equal(100m, afterImport);
+        Assert.Equal(-300m, afterExport);
+        Assert.Equal(120m, component.MeasuredPower);
+    }
+
+    [Fact]
+    public void WhenAMeterReportsBothDirections_ThenTheMeasuredPowerDoesNotFlipBetweenThem()
+    {
+        // Arrange
+        var component = new ZWaveMeter(TestDevices.CreateDevice(), new(ZWaveComponentKind.Meter, 0), ZWaveCommandClassId.Meter);
+
+        // Act
+        component.Apply(ZWaveMeterTarget.Power, MeterReportRateType.Import, 500m, Timestamp);
+        component.Apply(ZWaveMeterTarget.Power, MeterReportRateType.Export, 0m, Timestamp);
+        var whileImporting = component.MeasuredPower;
+        component.Apply(ZWaveMeterTarget.Power, MeterReportRateType.Export, 300m, Timestamp);
+        component.Apply(ZWaveMeterTarget.Power, MeterReportRateType.Import, 0m, Timestamp);
+
+        // Assert
+        Assert.Equal(500m, whileImporting);
+        Assert.Equal(-300m, component.MeasuredPower);
     }
 
     [Theory]

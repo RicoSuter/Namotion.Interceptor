@@ -9,15 +9,16 @@ namespace Namotion.Devices.ZWave;
 
 /// <summary>
 /// The electric meter of an endpoint: W is the measured power, the last imported W minus the last exported W (negative
-/// when the endpoint only exports), and kWh the imported or exported energy in Wh. The meter's other scales are generic
-/// entries of the device's sensors.
+/// when the endpoint exports), where a W report other than 0 in one direction sets the other direction to 0; and kWh
+/// the imported or exported energy in Wh. The meter's other scales are generic entries of the device's sensors.
 /// </summary>
 [InterceptorSubject]
 public partial class ZWaveMeter : ZWaveComponent, IPowerMeter, ITitleProvider, IIconProvider
 {
-    // Written and read only on the dispatch loop: a meter that reports both directions sends them in separate reports.
-    private decimal? _importedPower;
-    private decimal? _exportedPower;
+    // Written and read only on the dispatch loop. A meter that reports both directions sends them in separate reports, and
+    // one that reports only the active direction never reports the other one as 0, so a non-zero reading clears it.
+    private decimal _importedPower;
+    private decimal _exportedPower;
 
     internal ZWaveMeter(ZWaveDevice device, ZWaveComponentKey key, ZWaveCommandClassId source)
         : base(device, key, source)
@@ -59,11 +60,21 @@ public partial class ZWaveMeter : ZWaveComponent, IPowerMeter, ITitleProvider, I
                 break;
             case ZWaveMeterTarget.Power when rateType == MeterReportRateType.Export:
                 _exportedPower = value;
-                MeasuredPower = (_importedPower ?? 0m) - value;
+                if (value != 0m)
+                {
+                    _importedPower = 0m;
+                }
+
+                MeasuredPower = _importedPower - _exportedPower;
                 break;
             case ZWaveMeterTarget.Power:
                 _importedPower = value;
-                MeasuredPower = value - (_exportedPower ?? 0m);
+                if (value != 0m)
+                {
+                    _exportedPower = 0m;
+                }
+
+                MeasuredPower = _importedPower - _exportedPower;
                 break;
         }
 
