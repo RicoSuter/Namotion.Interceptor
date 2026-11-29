@@ -117,7 +117,7 @@ internal static class DecodeWriter
 
     private static string ReadCall(ScopePlan scope, ParameterModel parameter, string target) => parameter switch
     {
-        IntegerParameter integer => $"reader.{ReadMethod(integer.Width)}({target})",
+        IntegerParameter integer => $"reader.TryRead{IntegerWidth.Get(integer.Width).MethodSuffix}({target})",
         StructByteParameter => $"reader.TryReadByte({target})",
         BytesParameter bytes => $"reader.TryReadBytes({Size(scope, bytes.Size)}, {target})",
         GroupParameter group => $"{scope.Groups[group.Key].TypeName}.TryDecodeList(ref reader, {GroupCount(scope, group)}, {target})",
@@ -147,17 +147,9 @@ internal static class DecodeWriter
         _ => $"(({value} & {CSharpText.Hex(mask)}) >> {CSharpText.Integer(shift)})"
     };
 
-    private static string ReadMethod(int width) => width switch
-    {
-        1 => "TryReadByte",
-        2 => "TryReadUInt16",
-        3 => "TryReadUInt24",
-        _ => "TryReadUInt32"
-    };
-
     private static string GetLocalType(ScopePlan scope, ParameterModel parameter) => parameter switch
     {
-        IntegerParameter integer => CommandPlanner.GetIntegerType(integer.Width),
+        IntegerParameter integer => IntegerWidth.Get(integer.Width).TypeName,
         StructByteParameter => "byte",
         BytesParameter => "ReadOnlyMemory<byte>",
         GroupParameter group => $"ImmutableArray<{scope.Groups[group.Key].TypeName}>",

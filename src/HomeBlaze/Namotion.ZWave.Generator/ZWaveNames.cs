@@ -62,6 +62,11 @@ internal static partial class ZWaveNames
     /// </summary>
     public static bool IsReserved(string xmlName) => ReservedName().IsMatch(ToPascalCase(xmlName));
 
+    /// <summary>
+    /// Gets whether a STRUCT_BYTE is named only by its position ("Properties1", "Level2"), which tells nothing about its fields.
+    /// </summary>
+    public static bool IsContainerName(string xmlName) => ContainerName().IsMatch(xmlName);
+
     private static string NormalizeTail(string word)
     {
         var tail = word[1..];
@@ -82,4 +87,7 @@ internal static partial class ZWaveNames
 
     [GeneratedRegex("^(Reserved|Res)[0-9]*$")]
     private static partial Regex ReservedName();
+
+    [GeneratedRegex("^(Properties|Level)[0-9]*$")]
+    private static partial Regex ContainerName();
 }

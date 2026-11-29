@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using Namotion.ZWave.Generator.Model;
 
 namespace Namotion.ZWave.Generator.Planning;
@@ -6,7 +5,7 @@ namespace Namotion.ZWave.Generator.Planning;
 /// <summary>
 /// Plans the generated types of every command class.
 /// </summary>
-internal static partial class CommandPlanner
+internal static class CommandPlanner
 {
     private static readonly HashSet<string> RecordMemberNames = new(StringComparer.Ordinal)
     {
@@ -152,19 +151,12 @@ internal static partial class CommandPlanner
         {
             { Field: { Kind: FieldKind.Flag } } => "bool",
             { Field: { } } => enumName ?? "byte",
-            { Parameter: IntegerParameter integer } => enumName ?? (integer.IsCommandClassReference ? "ZWaveCommandClassId" : GetIntegerType(integer.Width)),
+            { Parameter: IntegerParameter integer } => enumName ?? (integer.IsCommandClassReference ? "ZWaveCommandClassId" : IntegerWidth.Get(integer.Width).TypeName),
             { Parameter: BytesParameter } => "ReadOnlyMemory<byte>",
             { Parameter: GroupParameter group } => $"ImmutableArray<{groups[group.Key].TypeName}>",
             _ => throw new InvalidOperationException($"No type for {candidate.Name}.")
         };
     }
-
-    public static string GetIntegerType(int width) => width switch
-    {
-        1 => "byte",
-        2 => "ushort",
-        _ => "uint"
-    };
 
     private static string GetSummary(Candidate candidate, byte baseVersion, IReadOnlyList<ParameterModel> parameters)
     {
@@ -184,7 +176,7 @@ internal static partial class CommandPlanner
     private static string GetSummaryName(Candidate candidate) => candidate.Field switch
     {
         null => candidate.Parameter.XmlName,
-        { } field when IsContainerName(candidate.Parameter.XmlName) => field.XmlName,
+        { } field when ZWaveNames.IsContainerName(candidate.Parameter.XmlName) => field.XmlName,
         { } field => $"{field.XmlName} ({candidate.Parameter.XmlName})"
     };
 
@@ -205,12 +197,6 @@ internal static partial class CommandPlanner
 
         return text;
     }
-
-    // A STRUCT_BYTE named only by its position ("Properties1", "Level2") tells the reader nothing about its field.
-    private static bool IsContainerName(string xmlName) => ContainerName().IsMatch(xmlName);
-
-    [GeneratedRegex("^(Properties|Level)[0-9]*$")]
-    private static partial Regex ContainerName();
 
     private static bool IsSizeField(IReadOnlyList<ParameterModel> parameters, int parameterKey, byte mask)
         => LayoutValidator.GetSizedBy(parameters, parameterKey, mask).Any();

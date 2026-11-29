@@ -152,7 +152,7 @@ internal static class EncodeWriter
         switch (parameter)
         {
             case IntegerParameter integer:
-                Write(writer, WriteMethod(integer.Width), GetIntegerValue(scope, integer), local,
+                Write(writer, "Write" + IntegerWidth.Get(integer.Width).MethodSuffix, GetIntegerValue(scope, integer), local,
                     integer.Width == 3 ? NameArgument(scope, integer) : null);
                 break;
             case StructByteParameter structByte:
@@ -173,14 +173,6 @@ internal static class EncodeWriter
                 break;
         }
     }
-
-    private static string WriteMethod(int width) => width switch
-    {
-        1 => "WriteByte",
-        2 => "WriteUInt16",
-        3 => "WriteUInt24",
-        _ => "WriteUInt32"
-    };
 
     private static void Write(CodeWriter writer, string method, string value, string? local, string? name = null)
     {
@@ -210,12 +202,7 @@ internal static class EncodeWriter
             return $"ZWaveEncoding.Field({GetSizeValue(scope, integer.Key, 0xFF, integer.XmlName)}, 0xFF, 0, {CSharpText.Literal(integer.XmlName)})";
         }
 
-        return integer.Width switch
-        {
-            1 => "(byte)0",
-            2 => "(ushort)0",
-            _ => "0u"
-        };
+        return IntegerWidth.Get(integer.Width).Zero;
     }
 
     private static string GetStructValue(ScopePlan scope, StructByteParameter structByte)
