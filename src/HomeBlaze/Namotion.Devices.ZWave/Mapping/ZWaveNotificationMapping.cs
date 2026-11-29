@@ -41,6 +41,10 @@ internal static class ZWaveNotificationMapping
         "DoorWindow", "Tilt", "Motion", "GlassBreak"
     ];
 
+    // Built once, as a sensor alarm or binary sensor names the generic entry of its reading on every report.
+    private static readonly string[] SensorAlarmNames = [.. SensorAlarmTypeNames.Select(name => "SensorAlarm" + name)];
+    private static readonly string?[] BinarySensorNames = [.. BinarySensorTypeNames.Select(name => name is null ? null : "Binary" + name)];
+
     /// <summary>
     /// Interprets a notification: an event sets its state; an idle report clears the state its first event parameter
     /// names, or every state of the type when it names none (also event 0xFE and status "no pending notifications").
@@ -117,7 +121,8 @@ internal static class ZWaveNotificationMapping
     };
 
     /// <summary>Gets the name of the generic entry of a sensor alarm type, such as <c>SensorAlarmHeat</c>.</summary>
-    public static string GetSensorAlarmName(byte sensorType) => "SensorAlarm" + GetSensorAlarmTypeName(sensorType);
+    public static string GetSensorAlarmName(byte sensorType) =>
+        sensorType < SensorAlarmNames.Length ? SensorAlarmNames[sensorType] : "SensorAlarm" + GetSensorAlarmTypeName(sensorType);
 
     /// <summary>Gets the name of a sensor alarm type, such as <c>Heat</c>, or <c>Type{n}</c>.</summary>
     public static string GetSensorAlarmTypeName(byte sensorType) =>
@@ -159,7 +164,8 @@ internal static class ZWaveNotificationMapping
     };
 
     /// <summary>Gets the name of the generic entry of a binary sensor type, such as <c>BinaryFreeze</c>; <c>BinarySensor</c> without a type.</summary>
-    public static string GetBinarySensorName(byte? sensorType) => "Binary" + GetBinarySensorTypeName(sensorType);
+    public static string GetBinarySensorName(byte? sensorType) =>
+        sensorType is { } type && type < BinarySensorNames.Length && BinarySensorNames[type] is { } name ? name : "Binary" + GetBinarySensorTypeName(sensorType);
 
     /// <summary>Gets the name of a binary sensor type, such as <c>Freeze</c>, <c>Type{n}</c>, or <c>Sensor</c> without a type.</summary>
     public static string GetBinarySensorTypeName(byte? sensorType)

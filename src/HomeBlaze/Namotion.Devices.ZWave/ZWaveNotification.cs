@@ -59,7 +59,8 @@ public partial class ZWaveNotification : ZWaveComponent, ITitleProvider, IIconPr
         }
         else
         {
-            NotificationType = $"Alarm {report.V1AlarmType}";
+            // The label depends only on the entry's key, and building it allocates, so it is built for the first report.
+            NotificationType ??= $"Alarm {report.V1AlarmType}";
             Event = null;
             EventLabel = null;
             Status = report.V1AlarmLevel;
@@ -70,7 +71,8 @@ public partial class ZWaveNotification : ZWaveComponent, ITitleProvider, IIconPr
 
     internal void Apply(SensorAlarmReport report, DateTimeOffset timestamp)
     {
-        NotificationType = $"Sensor alarm {ZWaveNotificationMapping.GetSensorAlarmTypeName(report.SensorType)}";
+        // As for a version 1 alarm, the label is built for the first report only.
+        NotificationType ??= $"Sensor alarm {ZWaveNotificationMapping.GetSensorAlarmTypeName(report.SensorType)}";
         Event = null;
         EventLabel = report.IsAlarm ? "Alarm" : IdleLabel;
         Status = report.SensorState;
