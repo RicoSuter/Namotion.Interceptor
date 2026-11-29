@@ -13,7 +13,9 @@ internal static class NodeCacheLoader
     /// Loads the snapshot of <see cref="ZWaveControllerOptions.NodeCache"/>, restores each node whose protocol info equals
     /// the controller's, looks up the device description of each restored node at the
     /// <see cref="ZWaveInterviewStage.DeviceDatabase"/> stage or later, and returns the writer of the connection; null
-    /// without a cache. A cache that fails to load is ignored with a Warning, and its next save replaces it.
+    /// without a cache. A cache that fails to load is ignored with a Warning: a broken one
+    /// (<see cref="InvalidDataException"/>) is replaced by the next save, while after any other failure, such as a file that
+    /// is locked for a moment, nothing is saved in this connection, so a good cache is not overwritten.
     /// </summary>
     /// <exception cref="ObjectDisposedException">The network was disposed.</exception>
     /// <exception cref="ZWaveConnectionException">The connection failed.</exception>
@@ -25,7 +27,7 @@ internal static class NodeCacheLoader
             return null;
         }
 
-        var snapshot = await TryLoadAsync(network.Logger, cache, homeId, cancellationToken).ConfigureAwait(false);
+        var (snapshot, canSave) = await TryLoadAsync(network.Logger, cache, homeId, cancellationToken).ConfigureAwait(false);
         if (snapshot is not null)
         {
             var restored = new List<ZWaveNode>();
@@ -33,10 +35,10 @@ internal static class NodeCacheLoader
             await ApplyDeviceDescriptionsAsync(network, restored).ConfigureAwait(false);
         }
 
-        return new NodeCacheWriter(network, cache, homeId);
+        return canSave ? new NodeCacheWriter(network, cache, homeId) : null;
     }
 
-    private static async Task<ZWaveNetworkSnapshot?> TryLoadAsync(ILogger logger, IZWaveNodeCache cache, uint homeId, CancellationToken cancellationToken)
+    private static async Task<(ZWaveNetworkSnapshot? Snapshot, bool CanSave)> TryLoadAsync(ILogger logger, IZWaveNodeCache cache, uint homeId, CancellationToken cancellationToken)
     {
         try
         {
@@ -45,17 +47,23 @@ internal static class NodeCacheLoader
             if (snapshot is not null && (snapshot.FormatVersion != ZWaveNetworkSnapshot.CurrentFormatVersion || snapshot.Nodes.IsDefault))
             {
                 logger.TryLog(LogLevel.Warning, null, "The Z-Wave node cache returned a snapshot of format version {FormatVersion} or without nodes; every node is interviewed.", snapshot.FormatVersion);
-                return null;
+                return (null, true);
             }
 
-            return snapshot;
+            return (snapshot, true);
+        }
+        catch (InvalidDataException exception)
+        {
+            // The details go to Debug only, as the message of a file cache may name the file, which holds the home ID.
+            logger.TryLog(LogLevel.Warning, null, "The Z-Wave node cache is broken; every node is interviewed and the cache is replaced. The details are logged at Debug.");
+            logger.TryLog(LogLevel.Debug, exception, "Loading the Z-Wave node cache failed.");
+            return (null, true);
         }
         catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
-            // The details go to Debug only, as the message of a file cache may name the file, which holds the home ID.
-            logger.TryLog(LogLevel.Warning, null, "Loading the Z-Wave node cache failed with {ExceptionType}; every node is interviewed. The details are logged at Debug.", exception.GetType().Name);
+            logger.TryLog(LogLevel.Warning, null, "Loading the Z-Wave node cache failed with {ExceptionType}; every node is interviewed, and the cache is not saved in this connection, so that it is not overwritten. The details are logged at Debug.", exception.GetType().Name);
             logger.TryLog(LogLevel.Debug, exception, "Loading the Z-Wave node cache failed.");
-            return null;
+            return (null, false);
         }
     }
 

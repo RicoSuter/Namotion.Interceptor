@@ -175,6 +175,28 @@ public class NodeCacheTests
         Assert.Equal(ZWaveInterviewStage.Complete, cache.Saved!.Nodes.Single(node => node.NodeId == 20).InterviewStage);
     }
 
+    [Theory]
+    [InlineData(typeof(IOException))]
+    [InlineData(typeof(UnauthorizedAccessException))]
+    public async Task WhenTheCacheFailsToLoadForAnotherReasonThanBrokenData_ThenTheNetworkIsInterviewedAndTheCacheIsNotOverwritten(Type exceptionType)
+    {
+        // Arrange
+        var logger = new RecordingLogger();
+        var cache = new MemoryNodeCache { LoadFailure = (Exception)Activator.CreateInstance(exceptionType, "Locked.")! };
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+
+        // Act
+        await using (var controller = await simulator.ConnectAsync(new ZWaveControllerOptions { NodeCache = cache }, new RecordingLoggerFactory(logger)).WaitAsync(TestTimeouts.Default))
+        {
+            controller.StartInterview();
+            await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[20].InterviewStage == ZWaveInterviewStage.Complete);
+        }
+
+        // Assert
+        Assert.Equal(0, cache.SaveCount);
+        Assert.Contains(logger.Warnings, message => message.Contains(exceptionType.Name, StringComparison.Ordinal) && message.Contains("not saved", StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task WhenTheNetworkIsDisposed_ThenTheLastSnapshotIsSavedWithoutTheOwnNodeAndWithoutNodesThatLeftTheNetwork()
     {
