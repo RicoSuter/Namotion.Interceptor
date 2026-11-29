@@ -5,8 +5,8 @@ using Xunit.Abstractions;
 namespace Namotion.ZWave.Tests.Hardware;
 
 /// <summary>
-/// Writes every log entry from Debug up to the test output, with the home ID redacted. Trace entries are left out, as their
-/// raw serial bytes include the home ID.
+/// Writes every log entry from Debug up to the test output, with the home ID and the node cache file names redacted. Trace
+/// entries are left out, as their raw serial bytes include the home ID.
 /// </summary>
 internal sealed partial class TestOutputLoggerFactory(ITestOutputHelper output) : ILoggerFactory
 {
@@ -23,6 +23,9 @@ internal sealed partial class TestOutputLoggerFactory(ITestOutputHelper output) 
     [GeneratedRegex("home ID 0x[0-9A-Fa-f]+", RegexOptions.IgnoreCase)]
     private static partial Regex HomeIdPattern();
 
+    [GeneratedRegex("[0-9A-Fa-f]{8}\\.json")]
+    private static partial Regex CacheFilePattern();
+
     private sealed class TestOutputLogger(ITestOutputHelper output, string categoryName) : ILogger
     {
         public IDisposable? BeginScope<TState>(TState state)
@@ -38,8 +41,8 @@ internal sealed partial class TestOutputLoggerFactory(ITestOutputHelper output) 
             }
 
             var category = categoryName[(categoryName.LastIndexOf('.') + 1)..];
-            var message = HomeIdPattern().Replace(formatter(state, exception), "home ID (redacted)");
-            output.WriteLine($"{logLevel,-11} {category}: {message}{(exception is null ? "" : $" {exception}")}");
+            var message = HomeIdPattern().Replace($"{formatter(state, exception)}{(exception is null ? "" : $" {exception}")}", "home ID (redacted)");
+            output.WriteLine($"{logLevel,-11} {category}: {CacheFilePattern().Replace(message, "(redacted).json")}");
         }
     }
 }
