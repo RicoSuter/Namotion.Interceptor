@@ -38,7 +38,7 @@ public class HueButtonStateTests
         var pressTimestamp = DateTimeOffset.UtcNow;
         var updatedResource = TestHelpers.CreateButtonResource(ButtonEvent.initial_press, pressTimestamp);
         updatedResource.Id = buttonResource.Id; // keep same ID for matching
-        button.Update(updatedResource, false);
+        button.Update(updatedResource);
 
         // Assert
         Assert.Equal(ButtonState.Down, button.ButtonState);
@@ -56,14 +56,14 @@ public class HueButtonStateTests
         var pressTimestamp = DateTimeOffset.UtcNow;
         var pressResource = TestHelpers.CreateButtonResource(ButtonEvent.initial_press, pressTimestamp);
         pressResource.Id = buttonResource.Id;
-        button.Update(pressResource, false);
+        button.Update(pressResource);
         Assert.Equal(ButtonState.Down, button.ButtonState);
 
         // Act - update with repeat event at a new timestamp
         var repeatTimestamp = pressTimestamp.AddMilliseconds(500);
         var repeatResource = TestHelpers.CreateButtonResource(ButtonEvent.repeat, repeatTimestamp);
         repeatResource.Id = buttonResource.Id;
-        button.Update(repeatResource, false);
+        button.Update(repeatResource);
 
         // Assert
         Assert.Equal(ButtonState.Repeat, button.ButtonState);
@@ -81,13 +81,13 @@ public class HueButtonStateTests
         var pressTimestamp = DateTimeOffset.UtcNow;
         var pressResource = TestHelpers.CreateButtonResource(ButtonEvent.initial_press, pressTimestamp);
         pressResource.Id = buttonResource.Id;
-        button.Update(pressResource, false);
+        button.Update(pressResource);
 
         // Act - update with short_release
         var releaseTimestamp = pressTimestamp.AddMilliseconds(200);
         var releaseResource = TestHelpers.CreateButtonResource(ButtonEvent.short_release, releaseTimestamp);
         releaseResource.Id = buttonResource.Id;
-        button.Update(releaseResource, false);
+        button.Update(releaseResource);
 
         // Assert - Release resets to None after processing
         Assert.Equal(ButtonState.None, button.ButtonState);
@@ -105,13 +105,13 @@ public class HueButtonStateTests
         var pressTimestamp = DateTimeOffset.UtcNow;
         var pressResource = TestHelpers.CreateButtonResource(ButtonEvent.initial_press, pressTimestamp);
         pressResource.Id = buttonResource.Id;
-        button.Update(pressResource, false);
+        button.Update(pressResource);
 
         // Act - update with long_release
         var releaseTimestamp = pressTimestamp.AddSeconds(2);
         var releaseResource = TestHelpers.CreateButtonResource(ButtonEvent.long_release, releaseTimestamp);
         releaseResource.Id = buttonResource.Id;
-        button.Update(releaseResource, false);
+        button.Update(releaseResource);
 
         // Assert - LongRelease resets to None after processing
         Assert.Equal(ButtonState.None, button.ButtonState);
@@ -129,13 +129,13 @@ public class HueButtonStateTests
         var pressTimestamp = DateTimeOffset.UtcNow;
         var pressResource = TestHelpers.CreateButtonResource(ButtonEvent.initial_press, pressTimestamp);
         pressResource.Id = buttonResource.Id;
-        button.Update(pressResource, false);
+        button.Update(pressResource);
 
         // Act - update with repeat
         var repeatTimestamp = pressTimestamp.AddMilliseconds(500);
         var repeatResource = TestHelpers.CreateButtonResource(ButtonEvent.repeat, repeatTimestamp);
         repeatResource.Id = buttonResource.Id;
-        button.Update(repeatResource, false);
+        button.Update(repeatResource);
 
         // Assert - Repeat stays as Repeat (does NOT reset to None)
         Assert.Equal(ButtonState.Repeat, button.ButtonState);
@@ -153,12 +153,12 @@ public class HueButtonStateTests
         var pressTimestamp = DateTimeOffset.UtcNow;
         var pressResource = TestHelpers.CreateButtonResource(ButtonEvent.initial_press, pressTimestamp);
         pressResource.Id = buttonResource.Id;
-        button.Update(pressResource, false);
+        button.Update(pressResource);
 
         var firstRepeatTimestamp = pressTimestamp.AddMilliseconds(500);
         var firstRepeatResource = TestHelpers.CreateButtonResource(ButtonEvent.repeat, firstRepeatTimestamp);
         firstRepeatResource.Id = buttonResource.Id;
-        button.Update(firstRepeatResource, false);
+        button.Update(firstRepeatResource);
         Assert.Equal(ButtonState.Repeat, button.ButtonState);
 
         // Act - send another repeat with a new timestamp
@@ -166,7 +166,7 @@ public class HueButtonStateTests
         var secondRepeatTimestamp = firstRepeatTimestamp.AddMilliseconds(500);
         var secondRepeatResource = TestHelpers.CreateButtonResource(ButtonEvent.repeat, secondRepeatTimestamp);
         secondRepeatResource.Id = buttonResource.Id;
-        button.Update(secondRepeatResource, false);
+        button.Update(secondRepeatResource);
 
         // Assert - still Repeat but the duplicate was suppressed (no new event fired)
         // The state remains Repeat because the duplicate check prevents re-setting
@@ -176,15 +176,12 @@ public class HueButtonStateTests
     [Fact]
     public void WhenInitialization_ThenButtonStateRemainsNone()
     {
-        // Arrange - create with initialization = true (via the constructor path in HueButtonDevice)
+        // Arrange - the report a button is created with is its baseline, not a press
         var buttonResource = TestHelpers.CreateButtonResource(ButtonEvent.initial_press, DateTimeOffset.UtcNow);
         var buttonDevice = TestHelpers.CreateButtonDevice([buttonResource]);
-
-        // The HueButtonDevice constructor calls Update with Buttons.Length == 0 for first time,
-        // which means initialization = true, so RefreshButtonState is NOT called
         var button = buttonDevice.Buttons[0];
 
-        // Assert - during initialization, button state should be None (no event processing)
+        // Assert
         Assert.Equal(ButtonState.None, button.ButtonState);
     }
 
@@ -430,7 +427,6 @@ public class HueButtonStateTests
         var timestamp = DateTimeOffset.UtcNow;
         Report(button, ButtonEvent.short_release, timestamp);
         ReportFromEventStream(button, ButtonEvent.short_release, timestamp.AddSeconds(1));
-        button.RefreshButtonState();
 
         // Assert
         Assert.Empty(events);
@@ -460,7 +456,7 @@ public class HueButtonStateTests
     {
         var resource = TestHelpers.CreateButtonResource(eventType, timestamp);
         resource.Id = button.ResourceId;
-        button.Update(resource, false);
+        button.Update(resource);
     }
 
     private static void ReportFromEventStream(HueButton button, ButtonEvent eventType, DateTimeOffset timestamp)

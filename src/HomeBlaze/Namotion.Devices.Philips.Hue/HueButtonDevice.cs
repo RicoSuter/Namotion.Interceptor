@@ -60,8 +60,8 @@ public partial class HueButtonDevice : HueDevice,
         var newButtons = buttons
             .Select((button, index) => oldButtons
                 .SingleOrDefault(existingButton => existingButton.ResourceId == button.Id)?
-                    .Update(button, oldButtons.Length == 0)
-                ?? new HueButton("Button " + (index + 1), button, this, oldButtons.Length == 0))
+                    .Update(button)
+                ?? new HueButton("Button " + (index + 1), button, this))
             .ToArray();
 
         // Dispose buttons that are no longer present
