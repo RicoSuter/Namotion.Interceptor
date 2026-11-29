@@ -86,6 +86,7 @@ services:
       LISTEN_ADDRESS: /data/matter.sock  # a Unix socket only, no network port; the image's health check reads this variable
       DEFAULT_FABRIC_LABEL: HomeBlaze    # the name other ecosystems show for this controller
       # BLUETOOTH_ADAPTER: "0"           # Bluetooth adapter hci0, with the D-Bus mount above
+      # NOBLE_BINDINGS: dbus             # reach the adapter through BlueZ over D-Bus, with BLUETOOTH_ADAPTER
 
   seq:
     image: datalust/seq
