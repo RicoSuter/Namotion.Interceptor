@@ -11,16 +11,20 @@ namespace Namotion.Matter.Server;
 /// </summary>
 internal sealed class MatterServerPendingRequests
 {
-    private readonly ConcurrentDictionary<string, TaskCompletionSource<JsonElement>> _requests = new();
+    private readonly ConcurrentDictionary<string, PendingRequest> _requests = new();
     private long _nextMessageId;
 
     /// <summary>Adds a request, whose task completes with its cloned <c>result</c> or fails with its error.</summary>
     /// <param name="messageId">The new request's unique message ID.</param>
-    public Task<JsonElement> Add(out string messageId)
+    /// <param name="handleResult">
+    /// Called on the receive loop with the successful result before the task completes, so that what it hands on is
+    /// ordered with the events; a read failure it throws fails the request. Null for none.
+    /// </param>
+    public Task<JsonElement> Add(out string messageId, Action<JsonElement>? handleResult = null)
     {
         messageId = Interlocked.Increment(ref _nextMessageId).ToString(CultureInfo.InvariantCulture);
         var completion = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
-        _requests[messageId] = completion;
+        _requests[messageId] = new PendingRequest(completion, handleResult);
         return completion.Task;
     }
 
@@ -51,11 +55,12 @@ internal sealed class MatterServerPendingRequests
     /// <param name="response">The response, which is only valid during the call.</param>
     public bool TryComplete(JsonElement messageId, JsonElement response)
     {
-        if (!_requests.TryRemove(messageId.GetString() ?? "", out var completion))
+        if (!_requests.TryRemove(messageId.GetString() ?? "", out var request))
         {
             return false;
         }
 
+        var completion = request.Completion;
         try
         {
             if (response.TryGetProperty("error_code", out _))
@@ -64,7 +69,9 @@ internal sealed class MatterServerPendingRequests
             }
             else
             {
-                completion.TrySetResult(response.TryGetProperty("result", out var result) ? result.Clone() : default);
+                var result = response.TryGetProperty("result", out var resultElement) ? resultElement : default;
+                request.HandleResult?.Invoke(result);
+                completion.TrySetResult(result.ValueKind == JsonValueKind.Undefined ? default : result.Clone());
             }
         }
         catch (Exception exception) when (MatterServerResults.IsReadFailure(exception))
@@ -80,9 +87,9 @@ internal sealed class MatterServerPendingRequests
     {
         foreach (var messageId in _requests.Keys)
         {
-            if (_requests.TryRemove(messageId, out var completion))
+            if (_requests.TryRemove(messageId, out var request))
             {
-                completion.TrySetException(CreateClosedException(connectionError));
+                request.Completion.TrySetException(CreateClosedException(connectionError));
             }
         }
     }
@@ -91,4 +98,6 @@ internal sealed class MatterServerPendingRequests
     public static Exception CreateClosedException(Exception? connectionError) => connectionError is null
         ? new ObjectDisposedException(nameof(MatterServerController))
         : new WebSocketException("The connection to the Matter server is closed.", connectionError);
+
+    private sealed record PendingRequest(TaskCompletionSource<JsonElement> Completion, Action<JsonElement>? HandleResult);
 }

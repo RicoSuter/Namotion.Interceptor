@@ -98,10 +98,12 @@ internal sealed class MatterServerConnection : IAsyncDisposable
     /// <param name="writeArguments">Writes the properties of <c>args</c>, or null for a request without arguments.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <param name="withoutTimeout">Whether to wait for the answer without the request timeout, which only commissioning does.</param>
+    /// <param name="handleResult">Called on the receive loop with the result before the request completes, see <see cref="MatterServerPendingRequests.Add"/>.</param>
     public async Task<JsonElement> SendRequestAsync(
-        string command, Action<Utf8JsonWriter>? writeArguments, CancellationToken cancellationToken, bool withoutTimeout = false)
+        string command, Action<Utf8JsonWriter>? writeArguments, CancellationToken cancellationToken, bool withoutTimeout = false,
+        Action<JsonElement>? handleResult = null)
     {
-        var answer = _pendingRequests.Add(out var messageId);
+        var answer = _pendingRequests.Add(out var messageId, handleResult);
         try
         {
             // Closing sets its state before it fails the pending requests, so a request registered after that fails here.
