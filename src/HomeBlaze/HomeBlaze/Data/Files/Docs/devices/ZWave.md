@@ -137,7 +137,7 @@ When a device has endpoints, the device itself (endpoint 0) gets components only
 
 ### Meters (`Meters`, `ZWaveMeter`)
 
-`IPowerMeter`, from electric Meter reports. `MeasuredPower` in W is the last import power minus the last export power. `TotalImportedEnergy` and `TotalExportedEnergy` are in Wh. Other meter types and scales, such as voltage, current or gas, go to `Sensors`.
+`IPowerMeter`, from electric Meter reports. `MeasuredPower` in W is the last import power minus the last export power, where a power report other than 0 in one direction sets the other direction to 0, so a meter that reports only the active direction shows no stale value of the other. `TotalImportedEnergy` and `TotalExportedEnergy` are in Wh. Other meter types and scales, such as voltage, current or gas, go to `Sensors`.
 
 ### Measurements
 
