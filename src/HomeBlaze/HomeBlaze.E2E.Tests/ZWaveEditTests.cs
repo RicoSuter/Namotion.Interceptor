@@ -4,6 +4,7 @@ using HomeBlaze.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Playwright;
 using Namotion.Devices.ZWave;
+using Namotion.ZWave.DeviceDatabase;
 
 namespace HomeBlaze.E2E.Tests;
 
@@ -23,6 +24,107 @@ public class ZWaveEditTests
     public ZWaveEditTests(PlaywrightFixture fixture)
     {
         _fixture = fixture;
+    }
+
+    [Fact]
+    public async Task WhenAConfigurationParameterIsEntered_ThenTheFormValidatesItAndCancelingTheConfirmationSendsNothing()
+    {
+        // Arrange
+        var (name, hub) = await _fixture.AddSubjectToRootAsync<ZWaveHub>();
+        try
+        {
+            hub.Devices = new Dictionary<int, ZWaveDevice>
+            {
+                [20] = new(hub, 20)
+                {
+                    DeviceDescription = new ZWaveDeviceDescription(
+                        0x0086, 0x0003, 0x0060, "Aeotec", "Smart Switch 6", "Plug-in switch", new(1, 0), new(255, 255),
+                        "Press the button once.", null, null, null, null, [])
+                }
+            };
+            hub.IsConnected = true;
+            var page = await _fixture.CreatePageAsync();
+            var dialog = await OpenEditDialogAsync(page, $"{name}/Devices/20", 3);
+            var setButton = dialog.GetByRole(AriaRole.Button, new() { Name = "Set", Exact = true });
+            var number = dialog.GetByLabel("Number", new() { Exact = true });
+            var value = dialog.GetByLabel("Value", new() { Exact = true });
+
+            // Act & Assert
+            await Assertions.Expect(dialog.Locator("[data-testid='zwave-device-edit-description']")).ToHaveTextAsync("Aeotec Smart Switch 6: Plug-in switch", new() { Timeout = Timeout });
+            await Assertions.Expect(dialog.GetByText("Press the button once.")).ToBeVisibleAsync();
+            await Assertions.Expect(dialog.GetByRole(AriaRole.Button, new() { Name = "Refresh", Exact = true })).ToBeDisabledAsync();
+            await Assertions.Expect(dialog.GetByRole(AriaRole.Button, new() { Name = "Interview Again", Exact = true })).ToBeEnabledAsync();
+            await Assertions.Expect(number).ToHaveValueAsync(string.Empty);
+            await Assertions.Expect(setButton).ToBeDisabledAsync();
+
+            await number.FillAsync("256");
+            await number.BlurAsync();
+            await Assertions.Expect(dialog.GetByText("Set a number from 0 to 255")).ToBeVisibleAsync(new() { Timeout = Timeout });
+            await Assertions.Expect(number).ToHaveValueAsync("256");
+
+            await number.FillAsync("5");
+            await value.FillAsync("128");
+            await value.BlurAsync();
+            await Assertions.Expect(dialog.GetByText("Set a value from -128 to 127")).ToBeVisibleAsync(new() { Timeout = Timeout });
+            await Assertions.Expect(value).ToHaveValueAsync("128");
+            await Assertions.Expect(setButton).ToBeDisabledAsync();
+
+            await value.FillAsync("-2");
+            await Assertions.Expect(dialog.GetByText("-128 to 127; a manual's 128 to 255 is entered minus 256")).ToBeVisibleAsync(new() { Timeout = Timeout });
+            await Assertions.Expect(setButton).ToBeEnabledAsync();
+
+            await setButton.ClickAsync();
+            var confirmation = page.GetByRole(AriaRole.Dialog).Filter(new() { HasText = "Set parameter 5 of Smart Switch 6 (20) to -2 (1 byte)?" });
+            await Assertions.Expect(confirmation).ToBeVisibleAsync(new() { Timeout = Timeout });
+            await confirmation.GetByRole(AriaRole.Button, new() { Name = "Cancel", Exact = true }).ClickAsync();
+            await Assertions.Expect(confirmation).ToHaveCountAsync(0, new() { Timeout = Timeout });
+            await Assertions.Expect(setButton).ToBeEnabledAsync();
+
+            // The confirmed request fails at once, as no stick is connected: its message is the only one, so the canceled
+            // request, which ran before it on the circuit, sent nothing.
+            await setButton.ClickAsync();
+            await Assertions.Expect(confirmation).ToBeVisibleAsync(new() { Timeout = Timeout });
+            await confirmation.GetByRole(AriaRole.Button, new() { Name = "Set", Exact = true }).ClickAsync();
+            var snackbars = page.Locator(".mud-snackbar-content-message");
+            await Assertions.Expect(snackbars).ToHaveTextAsync("The Z-Wave stick is not connected.", new() { Timeout = Timeout });
+            await Assertions.Expect(snackbars).ToHaveCountAsync(1);
+        }
+        finally
+        {
+            _fixture.RemoveSubjectFromRoot(name, hub);
+        }
+    }
+
+    [Fact]
+    public async Task WhenTheStickBelongsToAnotherNetwork_ThenTheDeviceDialogShowsNoNameAndRefusesToSave()
+    {
+        // Arrange
+        var (name, hub) = await _fixture.AddSubjectToRootAsync<ZWaveHub>();
+        try
+        {
+            hub.HomeId = 0x12345678;
+            hub.ConnectedHomeId = 0xC0FFEE01;
+            hub.DeviceConfigurations = new Dictionary<int, ZWaveDeviceConfiguration> { [20] = new() { Name = "Plug" } };
+            hub.Devices = new Dictionary<int, ZWaveDevice> { [20] = new(hub, 20) };
+            var page = await _fixture.CreatePageAsync();
+            var dialog = await OpenEditDialogAsync(page, $"{name}/Devices/20", 3);
+            var nameInput = dialog.GetByLabel("Name", new() { Exact = true });
+            await Assertions.Expect(nameInput).ToHaveValueAsync(string.Empty, new() { Timeout = Timeout });
+
+            // Act
+            await nameInput.FillAsync("Other");
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
+
+            // Assert
+            var snackbars = page.Locator(".mud-snackbar-content-message");
+            await Assertions.Expect(snackbars).ToContainTextAsync("The stick belongs to another network than the configured one", new() { Timeout = Timeout });
+            await Assertions.Expect(snackbars).ToHaveCountAsync(1);
+            Assert.Equal("Plug", hub.DeviceConfigurations[20].Name);
+        }
+        finally
+        {
+            _fixture.RemoveSubjectFromRoot(name, hub);
+        }
     }
 
     [Theory]

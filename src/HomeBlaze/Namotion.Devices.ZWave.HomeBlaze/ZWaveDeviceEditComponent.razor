@@ -2,6 +2,7 @@
 @implements ISubjectEditComponent
 @implements IDisposable
 @inject ISnackbar Snackbar
+@inject IDialogService DialogService
 @using Namotion.ZWave.DeviceDatabase
 
 <MudTextField T="string" @bind-Value="_name" @bind-Value:after="OnChanged" Immediate="true" Label="Name" HelperText="Empty for the model and node ID" />
@@ -42,23 +43,44 @@
     <MudDivider Class="my-4" />
     <MudText Typo="Typo.subtitle2">Configuration parameter</MudText>
     <MudText Typo="Typo.caption" Class="mud-text-secondary">Writes a parameter as the device's manual describes it.</MudText>
-    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.End">
-        <MudNumericField T="int" @bind-Value="_parameterNumber" Label="Number" Min="0" Max="255" />
-        <MudNumericField T="int" @bind-Value="_parameterValue" Label="Value" />
+    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Start">
+        <MudTextField T="string"
+                      @bind-Value="_parameterNumberText"
+                      Immediate="true"
+                      Label="Number"
+                      InputMode="InputMode.numeric"
+                      Error="@(!string.IsNullOrEmpty(_parameterNumberText) && ParameterNumber is null)"
+                      ErrorText="Set a number from 0 to 255" />
+        <MudTextField T="string"
+                      @bind-Value="_parameterValueText"
+                      Immediate="true"
+                      Label="Value"
+                      InputMode="InputMode.numeric"
+                      HelperText="@GetValueRangeText(_parameterSize)"
+                      Error="@(!string.IsNullOrEmpty(_parameterValueText) && ParameterValue is null)"
+                      ErrorText="@GetValueErrorText(_parameterSize)" />
         <MudSelect T="int" @bind-Value="_parameterSize" Label="Size (bytes)">
             <MudSelectItem T="int" Value="1">1</MudSelectItem>
             <MudSelectItem T="int" Value="2">2</MudSelectItem>
             <MudSelectItem T="int" Value="4">4</MudSelectItem>
         </MudSelect>
-        <MudButton Variant="Variant.Outlined" Disabled="@(_isBusy || !Device.SetConfigurationParameter_IsEnabled)" OnClick="SetParameterAsync">Set</MudButton>
+        <MudButton Variant="Variant.Outlined" Class="mt-4" Disabled="@(_isBusy || !Device.SetConfigurationParameter_IsEnabled || ParameterNumber is null || ParameterValue is null)" OnClick="SetParameterAsync">Set</MudButton>
     </MudStack>
 
     <MudDivider Class="my-4" />
     <MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap">
         <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.NetworkPing" Disabled="@(_isBusy || !Device.Ping_IsEnabled)" OnClick="PingAsync">Ping</MudButton>
         <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Refresh" Disabled="@(_isBusy || !Device.Refresh_IsEnabled)" OnClick="RefreshAsync">Refresh</MudButton>
-        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Replay" Disabled="@(_isBusy || !Device.Reinterview_IsEnabled)" OnClick="ReinterviewAsync">Interview again</MudButton>
+        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Replay" Disabled="@(_isBusy || !Device.Reinterview_IsEnabled)" OnClick="ReinterviewAsync">Interview Again</MudButton>
     </MudStack>
+
+    @if (_isWaitingForWakeUp)
+    {
+        <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Class="mt-2" data-testid="zwave-device-edit-waiting">
+            <MudProgressCircular Size="Size.Small" Indeterminate="true" />
+            <MudText Typo="Typo.body2">Waiting for the device to wake up</MudText>
+        </MudStack>
+    }
 }
 
 @code {
@@ -67,10 +89,11 @@
     private bool _isHidden;
     private string? _originalName;
     private bool _originalIsHidden;
-    private int _parameterNumber = 1;
-    private int _parameterValue;
+    private string? _parameterNumberText;
+    private string? _parameterValueText;
     private int _parameterSize = 1;
     private bool _isBusy;
+    private bool _isWaitingForWakeUp;
 
     [Parameter]
     public IInterceptorSubject? Subject { get; set; }
@@ -80,7 +103,7 @@
 
     public bool IsValid => true;
 
-    public bool IsDirty => _name != _originalName || _isHidden != _originalIsHidden;
+    public bool IsDirty => NormalizeName(_name) != _originalName || _isHidden != _originalIsHidden;
 
     public event Action<bool>? IsValidChanged;
 
@@ -88,11 +111,15 @@
 
     private ZWaveDevice? Device => Subject as ZWaveDevice;
 
+    private int? ParameterNumber => int.TryParse(_parameterNumberText, out var number) && number is >= 0 and <= 255 ? number : null;
+
+    private int? ParameterValue => int.TryParse(_parameterValueText, out var value) && value >= GetMinimum(_parameterSize) && value <= GetMaximum(_parameterSize) ? value : null;
+
     protected override void OnInitialized()
     {
         _name = Device?.Configuration?.Name;
         _isHidden = Device?.Configuration?.IsHidden == true;
-        _originalName = _name;
+        _originalName = NormalizeName(_name);
         _originalIsHidden = _isHidden;
     }
 
@@ -103,23 +130,38 @@
     }
 
     // The device is not a configurable subject, so the edit panel persists nothing: the device writes its hub's configuration.
+    // A failure is thrown, so that the panel shows it instead of its message that the configuration was saved.
     public async Task SaveAsync(CancellationToken cancellationToken)
     {
-        if (Device is null)
+        if (Device is null || !IsDirty)
         {
             return;
         }
 
-        var isWritten = await Device.UpdateConfigurationAsync(_name, _isHidden, cancellationToken);
-        if (!isWritten)
+        if (!await Device.UpdateConfigurationAsync(_name, _isHidden, cancellationToken))
         {
-            Snackbar.Add("The name and hidden flag were applied but not saved.", Severity.Warning);
+            throw new InvalidOperationException("The name and hidden flag were applied but not saved.");
         }
 
-        _originalName = _name;
+        _originalName = NormalizeName(_name);
         _originalIsHidden = _isHidden;
         IsDirtyChanged?.Invoke(false);
     }
+
+    private static string? NormalizeName(string? name) => string.IsNullOrWhiteSpace(name) ? null : name.Trim();
+
+    private static int GetMinimum(int size) => size switch { 1 => sbyte.MinValue, 2 => short.MinValue, _ => int.MinValue };
+
+    private static int GetMaximum(int size) => size switch { 1 => sbyte.MaxValue, 2 => short.MaxValue, _ => int.MaxValue };
+
+    private static string GetValueRangeText(int size) => size switch
+    {
+        1 => "-128 to 127; a manual's 128 to 255 is entered minus 256",
+        2 => "-32768 to 32767; a manual's 32768 to 65535 is entered minus 65536",
+        _ => "-2147483648 to 2147483647; a manual's larger values are entered minus 4294967296"
+    };
+
+    private static string GetValueErrorText(int size) => $"Set a value from {GetMinimum(size)} to {GetMaximum(size)}";
 
     private static IEnumerable<(string Title, string Instruction)> GetInstructions(ZWaveDeviceDescription description)
     {
@@ -140,35 +182,65 @@
         }
     }
 
-    private Task SetParameterAsync() => RunAsync(async (device, cancellationToken) =>
+    private async Task SetParameterAsync()
     {
-        await device.SetConfigurationParameterAsync(_parameterNumber, _parameterValue, _parameterSize, cancellationToken);
-        return $"Parameter {_parameterNumber} set.";
-    });
+        if (_isBusy || Device is not { } device || ParameterNumber is not { } number || ParameterValue is not { } value)
+        {
+            return;
+        }
+
+        var size = _parameterSize;
+        _isBusy = true;
+        bool? isConfirmed;
+        try
+        {
+            isConfirmed = await DialogService.ShowMessageBoxAsync(
+                "Set configuration parameter",
+                $"Set parameter {number} of {device.Title} to {value} ({size} {(size == 1 ? "byte" : "bytes")})? Check the device's manual; a wrong value can change how the device behaves or reset it.",
+                yesText: "Set",
+                cancelText: "Cancel");
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+
+        if (isConfirmed != true)
+        {
+            return;
+        }
+
+        await RunAsync(async (target, cancellationToken) =>
+        {
+            await target.SetConfigurationParameterAsync(number, value, size, cancellationToken);
+            return $"Parameter {number} set.";
+        }, waitsForWakeUp: true);
+    }
 
     private Task PingAsync() => RunAsync(async (device, cancellationToken) =>
-        await device.PingAsync(cancellationToken) ? "The device answered." : "The device did not answer.");
+        await device.PingAsync(cancellationToken) ? "The device answered." : "The device did not answer.", waitsForWakeUp: false);
 
     private Task RefreshAsync() => RunAsync(async (device, cancellationToken) =>
     {
         await device.RefreshAsync(cancellationToken);
         return "Values read again.";
-    });
+    }, waitsForWakeUp: true);
 
     private Task ReinterviewAsync() => RunAsync(async (device, cancellationToken) =>
     {
         await device.ReinterviewAsync(cancellationToken);
         return "Interview started; the interview stage shows its progress.";
-    });
+    }, waitsForWakeUp: false);
 
-    private async Task RunAsync(Func<ZWaveDevice, CancellationToken, Task<string>> operation)
+    private async Task RunAsync(Func<ZWaveDevice, CancellationToken, Task<string>> operation, bool waitsForWakeUp)
     {
-        if (Device is not { } device)
+        if (_isBusy || Device is not { } device)
         {
             return;
         }
 
         _isBusy = true;
+        _isWaitingForWakeUp = waitsForWakeUp && device.IsListening == false;
         try
         {
             Snackbar.Add(await operation(device, _disposeCancellation.Token), Severity.Info);
@@ -177,15 +249,26 @@
         {
             // The dialog was closed while the device was asleep or the request ran.
         }
-        catch (Exception exception) when (exception is InvalidOperationException or TimeoutException or ArgumentOutOfRangeException or ZWaveException)
+        catch (Exception exception)
         {
-            Snackbar.Add(exception.Message, Severity.Error);
+            // Every failure is shown: an exception that escaped this event handler would end the circuit.
+            Snackbar.Add(GetErrorMessage(exception), Severity.Error);
         }
         finally
         {
             _isBusy = false;
+            _isWaitingForWakeUp = false;
         }
     }
+
+    private static string GetErrorMessage(Exception exception) => exception switch
+    {
+        ObjectDisposedException or ZWaveConnectionException => "The stick disconnected while the request ran.",
+        ArgumentOutOfRangeException => "The number, value or size of the parameter is out of range.",
+        OperationCanceledException => "The request was canceled.",
+        InvalidOperationException or TimeoutException or ZWaveException => exception.Message,
+        _ => $"The request failed: {exception.Message}"
+    };
 
     public void Dispose()
     {
