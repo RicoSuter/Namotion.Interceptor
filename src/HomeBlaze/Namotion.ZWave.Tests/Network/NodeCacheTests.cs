@@ -38,14 +38,7 @@ public class NodeCacheTests
     {
         // Arrange
         var cache = new MemoryNodeCache();
-        var first = new SimulatedController(SimulatedNodes.SleepingSensor(21));
-        await using (var controller = await first.ConnectAsync(new ZWaveControllerOptions { NodeCache = cache }).WaitAsync(TestTimeouts.Default))
-        {
-            controller.StartInterview();
-            first.WakeUp(21);
-            await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[21].InterviewStage == ZWaveInterviewStage.Complete);
-        }
-
+        await InterviewAsync(cache, SimulatedNodes.SleepingSensor(21));
         var second = new SimulatedController(SimulatedNodes.SleepingSensor(21));
 
         // Act
@@ -249,6 +242,11 @@ public class NodeCacheTests
         controller.StartInterview();
         foreach (var node in nodes)
         {
+            if (!node.IsListening)
+            {
+                simulator.WakeUp(node.NodeId);
+            }
+
             await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[node.NodeId].InterviewStage == ZWaveInterviewStage.Complete);
         }
     }
