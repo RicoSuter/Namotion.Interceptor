@@ -35,7 +35,7 @@ public partial class ZWaveSwitch : ZWaveComponent, IPowerRelay, ITitleProvider, 
     public string? IconColor => IsOn == true ? "Success" : null;
 
     /// <inheritdoc />
-    /// <exception cref="InvalidOperationException">The stick is not connected, the node is presumed dead, or the endpoint is not available while the device is interviewed again.</exception>
+    /// <exception cref="InvalidOperationException">The stick is not connected, the node is presumed dead, or the endpoint is not available, as a reinterview set it aside or the node no longer has it.</exception>
     /// <exception cref="TimeoutException">A sleeping node did not wake up within <see cref="ZWaveDevice.WakeUpTimeout"/>.</exception>
     /// <exception cref="ZWaveException">The request failed in the SDK: <see cref="ZWaveConnectionException"/>, <see cref="ZWaveTransmitException"/> or <see cref="ZWaveTimeoutException"/>.</exception>
     [Operation(Title = "Turn On", Icon = "PowerSettingsNew", Position = 1)]

@@ -441,7 +441,8 @@ public class ZWaveHubConnectionTests
 
         // Assert
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => operation.WaitAsync(TestTimeouts.Default));
-        Assert.Contains("not available while the device is interviewed again", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("Endpoint 2 of node 22 is not available: a reinterview set it aside", exception.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(simulator.Nodes[22].Received, item => item is { Endpoint: 2, Command: SwitchBinarySet });
     }
 
     [Fact]
