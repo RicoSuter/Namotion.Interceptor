@@ -91,8 +91,9 @@ public sealed record ZWaveControllerOptions
 
     /// <summary>
     /// Where the static facts of the network are kept between connections, or null to interview every node on every
-    /// connection. <see cref="ZWaveController.ConnectAsync"/> loads them, the interview saves them after each stage and
-    /// each result, one save at a time, and <see cref="ZWaveController.DisposeAsync"/> waits for the last save up to
+    /// connection. <see cref="ZWaveController.ConnectAsync"/> loads them, the interview saves them once its stages and
+    /// results paused for 2 s and at once when a node is complete, one save at a time, and
+    /// <see cref="ZWaveController.DisposeAsync"/> waits for the last save up to
     /// <see cref="NodeCacheSaveTimeout"/>. Default: null.
     /// </summary>
     public IZWaveNodeCache? NodeCache { get; init; }

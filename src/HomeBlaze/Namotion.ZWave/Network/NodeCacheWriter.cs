@@ -6,22 +6,32 @@ using Namotion.ZWave.NodeCache;
 namespace Namotion.ZWave.Network;
 
 /// <summary>
-/// Saves the node cache of a connection: the newest captured state, one save at a time; a captured state that was not
-/// written yet when a newer one arrives is dropped. A failed save is logged and never affects the connection, and a save
-/// that does not complete in time never hangs the disposal.
+/// Saves the node cache of a connection: the newest captured state, one save at a time, once no change came for
+/// <see cref="SaveDelay"/>, at once for an immediate request; a captured state that was not written yet when a newer one
+/// arrives is dropped. A failed save is logged and never affects the connection, and a save that does not complete in time
+/// never hangs the disposal.
 /// </summary>
 internal sealed class NodeCacheWriter
 {
+    /// <summary>How long a save waits for further changes, so that a burst of interview results costs one save.</summary>
+    public static readonly TimeSpan SaveDelay = TimeSpan.FromSeconds(2);
+
     private readonly ZWaveNetwork _network;
     private readonly IZWaveNodeCache _cache;
     private readonly uint _homeId;
     private readonly WarningLimiter _warnings;
-    private readonly Channel<ImmutableArray<NodeCapture>> _captures = Channel.CreateBounded<ImmutableArray<NodeCapture>>(
-        new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropOldest, SingleReader = true });
     private readonly Task _writer;
+
+    // Wakes the writer up; one pending signal is enough, as the writer always takes the newest capture.
+    private readonly Channel<bool> _signals = Channel.CreateBounded<bool>(
+        new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite, SingleReader = true });
 
     // Canceled once disposal stops waiting for the saves; disposed by the writer when it ended.
     private readonly CancellationTokenSource _saveCancellation = new();
+
+    private readonly Lock _lock = new();
+    private ImmutableArray<NodeCapture> _pending;
+    private bool _isImmediate;
 
     public NodeCacheWriter(ZWaveNetwork network, IZWaveNodeCache cache, uint homeId)
     {
@@ -32,8 +42,11 @@ internal sealed class NodeCacheWriter
         _writer = Task.Run(WriteAsync, CancellationToken.None);
     }
 
-    /// <summary>On the dispatch loop: saves the current state of the nodes once the saves before it completed.</summary>
-    public void RequestSave() => _captures.Writer.TryWrite(NodeSnapshots.Capture(_network));
+    /// <summary>
+    /// On the dispatch loop: saves the current state of the nodes once the saves before it completed and no further
+    /// request came for <see cref="SaveDelay"/>, or without the delay when <paramref name="isImmediate"/> is set.
+    /// </summary>
+    public void RequestSave(bool isImmediate) => Request(NodeSnapshots.Capture(_network), isImmediate);
 
     /// <summary>
     /// Once the network stopped: saves the final state of the nodes and completes when it is saved or the save failed, at
@@ -42,10 +55,8 @@ internal sealed class NodeCacheWriter
     /// </summary>
     public async Task CompleteAsync()
     {
-        if (_captures.Writer.TryWrite(NodeSnapshots.Capture(_network)))
-        {
-            _captures.Writer.TryComplete();
-        }
+        Request(NodeSnapshots.Capture(_network), isImmediate: true);
+        _signals.Writer.TryComplete();
 
         var timeout = _network.Options.NodeCacheSaveTimeout;
         try
@@ -67,32 +78,88 @@ internal sealed class NodeCacheWriter
         }
     }
 
+    private void Request(ImmutableArray<NodeCapture> capture, bool isImmediate)
+    {
+        lock (_lock)
+        {
+            _pending = capture;
+            _isImmediate |= isImmediate;
+        }
+
+        _signals.Writer.TryWrite(true);
+    }
+
     // Never throws.
     private async Task WriteAsync()
     {
-        var logger = _network.Logger;
         using var saveCancellation = _saveCancellation;
-        await foreach (var capture in _captures.Reader.ReadAllAsync(CancellationToken.None).ConfigureAwait(false))
+        while (await _signals.Reader.WaitToReadAsync(CancellationToken.None).ConfigureAwait(false))
         {
-            try
+            _signals.Reader.TryRead(out _);
+            await WaitForQuietAsync().ConfigureAwait(false);
+            ImmutableArray<NodeCapture> capture;
+            lock (_lock)
             {
-                await _cache.SaveAsync(_homeId, NodeSnapshots.Create(capture, logger), _saveCancellation.Token).ConfigureAwait(false);
+                capture = _pending;
+                _pending = default;
+                _isImmediate = false;
             }
-            catch (OperationCanceledException exception) when (_saveCancellation.IsCancellationRequested)
-            {
-                // Disposal already logged that it stopped waiting.
-                logger.TryLog(LogLevel.Debug, exception, "Saving the Z-Wave node cache was canceled.");
-            }
-            catch (Exception exception)
-            {
-                // The details go to Debug only, as the message of a file cache may name the file, which holds the home ID.
-                if (_warnings.TryTake())
-                {
-                    logger.TryLog(LogLevel.Warning, null, "Saving the Z-Wave node cache failed with {ExceptionType}; the details are logged at Debug.", exception.GetType().Name);
-                }
 
-                logger.TryLog(LogLevel.Debug, exception, "Saving the Z-Wave node cache failed.");
+            if (!capture.IsDefault)
+            {
+                await SaveAsync(capture).ConfigureAwait(false);
             }
+        }
+    }
+
+    // Returns once no request came for SaveDelay, at once after an immediate request, and once disposal completed the signals.
+    private async Task WaitForQuietAsync()
+    {
+        while (!IsImmediate())
+        {
+            using var stop = new CancellationTokenSource();
+            var signaled = _signals.Reader.WaitToReadAsync(stop.Token).AsTask();
+            var delay = Task.Delay(SaveDelay, _network.Options.TimeProvider, stop.Token);
+            var first = await Task.WhenAny(signaled, delay).ConfigureAwait(false);
+            await stop.CancelAsync().ConfigureAwait(false);
+            if (first == delay || !await signaled.ConfigureAwait(false))
+            {
+                return;
+            }
+
+            _signals.Reader.TryRead(out _);
+        }
+    }
+
+    private bool IsImmediate()
+    {
+        lock (_lock)
+        {
+            return _isImmediate;
+        }
+    }
+
+    private async Task SaveAsync(ImmutableArray<NodeCapture> capture)
+    {
+        var logger = _network.Logger;
+        try
+        {
+            await _cache.SaveAsync(_homeId, NodeSnapshots.Create(capture, logger), _saveCancellation.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException exception) when (_saveCancellation.IsCancellationRequested)
+        {
+            // Disposal already logged that it stopped waiting.
+            logger.TryLog(LogLevel.Debug, exception, "Saving the Z-Wave node cache was canceled.");
+        }
+        catch (Exception exception)
+        {
+            // The details go to Debug only, as the message of a file cache may name the file, which holds the home ID.
+            if (_warnings.TryTake())
+            {
+                logger.TryLog(LogLevel.Warning, null, "Saving the Z-Wave node cache failed with {ExceptionType}; the details are logged at Debug.", exception.GetType().Name);
+            }
+
+            logger.TryLog(LogLevel.Debug, exception, "Saving the Z-Wave node cache failed.");
         }
     }
 }

@@ -238,7 +238,7 @@ internal sealed class NodeInterview(ZWaveNetwork network, ZWaveController contro
         }
 
         node.State = node.State with { InterviewStage = stage };
-        network.RequestNodeCacheSave();
+        network.RequestNodeCacheSave(isImmediate: stage == ZWaveInterviewStage.Complete);
         _logger.TryLog(LogLevel.Information, null, "Node {NodeId} completed the interview stage {Stage}.", node.Id, stage);
         controller.OnInterviewStageChanged(new ZWaveInterviewStageChangedEventArgs(node, stage));
     }

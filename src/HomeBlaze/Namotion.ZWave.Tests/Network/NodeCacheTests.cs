@@ -225,19 +225,42 @@ public class NodeCacheTests
         // Arrange
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var cache = new MemoryNodeCache { FirstSaveGate = gate.Task };
-        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20), SimulatedNodes.BinarySwitch(23));
         await using var controller = await simulator.ConnectAsync(new ZWaveControllerOptions { NodeCache = cache }).WaitAsync(TestTimeouts.Default);
         controller.StartInterview();
-        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[20].InterviewStage == ZWaveInterviewStage.Complete);
-        await AsyncTestHelpers.WaitUntilAsync(() => simulator.Nodes[20].Received.Any(item => item.Command is SwitchBinaryGet));
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[23].InterviewStage == ZWaveInterviewStage.Complete);
 
         // Act
         gate.SetResult();
-        await AsyncTestHelpers.WaitUntilAsync(() => cache.Saved?.Nodes.Single().InterviewStage == ZWaveInterviewStage.Complete);
+        await AsyncTestHelpers.WaitUntilAsync(() => cache.Saved?.Nodes.All(node => node.InterviewStage == ZWaveInterviewStage.Complete) == true);
 
         // Assert
         Assert.Equal(2, cache.SaveCount);
         Assert.False(cache.HasFailedCheck);
+    }
+
+    [Fact]
+    public async Task WhenACachedFactChangesOutsideAStageChangeToComplete_ThenTheSaveWaitsUntilNoChangeCameForTwoSeconds()
+    {
+        // Arrange
+        var cache = new MemoryNodeCache();
+        var simulator = new SimulatedController(SimulatedNodes.SleepingSensor(21));
+        await using var controller = await simulator.ConnectAsync(new ZWaveControllerOptions { NodeCache = cache }).WaitAsync(TestTimeouts.Default);
+        controller.StartInterview();
+        simulator.WakeUp(21);
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[21].InterviewStage == ZWaveInterviewStage.Complete && cache.SaveCount == 1);
+        var delayTimers = simulator.Time.Timers.Count(timer => timer.DueTime == TimeSpan.FromSeconds(2));
+
+        // Act
+        simulator.SendCommand(21, new WakeUpIntervalReport { Seconds = 0, NodeId = SimulatedController.OwnNodeId });
+        await simulator.Time.WaitForTimerAsync(TimeSpan.FromSeconds(2), delayTimers + 1);
+        var saveCountBeforeTheDelay = cache.SaveCount;
+        simulator.Time.Advance(TimeSpan.FromSeconds(2));
+        await AsyncTestHelpers.WaitUntilAsync(() => cache.SaveCount == 2);
+
+        // Assert
+        Assert.Equal(1, saveCountBeforeTheDelay);
+        Assert.Contains("840600000001", cache.Saved!.Nodes.Single().Endpoints[0].CapabilityReports);
     }
 
     [Fact]

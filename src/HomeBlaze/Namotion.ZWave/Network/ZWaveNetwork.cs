@@ -176,9 +176,11 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
 
     /// <summary>
     /// On the dispatch loop: saves the node cache with the current state of the nodes, after a cached fact changed, such
-    /// as an interview stage, a command class version or a capability report; does nothing without a cache.
+    /// as an interview stage, a command class version or a capability report, once no further change came for
+    /// <see cref="NodeCacheWriter.SaveDelay"/>, or without the delay when <paramref name="isImmediate"/> is set; does nothing
+    /// without a cache.
     /// </summary>
-    public void RequestNodeCacheSave() => _nodeCacheWriter?.RequestSave();
+    public void RequestNodeCacheSave(bool isImmediate = false) => _nodeCacheWriter?.RequestSave(isImmediate);
 
     /// <summary>
     /// Replaces the endpoint's state with the result of <paramref name="update"/> on the dispatch loop and saves the node
