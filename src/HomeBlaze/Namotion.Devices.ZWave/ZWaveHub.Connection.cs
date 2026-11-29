@@ -144,11 +144,13 @@ public partial class ZWaveHub
             await AdoptHomeIdAsync(controller.HomeId, cancellationToken);
         }
 
+        // Started before the controller is published, so that an operation never finds the interview not started; the
+        // handlers it raises meanwhile only wait for the dispatch lock, which is free here.
+        controller.StartInterview();
         Volatile.Write(ref _controller, controller);
         IsConnected = true;
         StatusMessage = matches ? null : HomeIdMismatchMessage;
         Status = ServiceStatus.Running;
-        controller.StartInterview();
 
         await controller.Completion.WaitAsync(cancellationToken);
         throw new ZWaveConnectionException("The Z-Wave connection ended.");

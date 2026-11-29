@@ -1,8 +1,10 @@
+using System.Reactive.Concurrency;
 using System.Reactive.Disposables;
 using HomeBlaze.Abstractions;
 using Namotion.Devices.ZWave.Tests.Testing;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Testing;
+using Namotion.Interceptor.Tracking;
 using Namotion.ZWave;
 using Namotion.ZWave.CommandClasses;
 using Namotion.ZWave.SerialApi;
@@ -673,6 +675,32 @@ public class ZWaveHubConnectionTests
             CountIdentityReads(simulator, 20) > identityReads && hub.Devices[20].InterviewOutcome == ZWaveInterviewOutcome.Complete);
         Assert.Same(component, hub.Devices[20].Switches[0]);
         Assert.Equal("ZW090 (20)", hub.Devices[20].Title);
+    }
+
+    [Fact]
+    public async Task WhenADeviceIsInterviewedAgainAsSoonAsTheHubIsConnected_ThenTheInterviewIsAccepted()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+        var host = ZWaveTestHost.Create(simulator);
+        var hub = host.Hub!;
+        var reinterview = new TaskCompletionSource<Task>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var reinterviewOnConnect = ((IInterceptorSubject)host).Context.GetPropertyChangeObservable(ImmediateScheduler.Instance).Subscribe(change =>
+        {
+            // Runs on the background service as it reports the connection, the earliest an operation can run.
+            if (ReferenceEquals(change.Property.Subject, hub) && change.Property.Name == nameof(ZWaveHub.IsConnected) && hub.IsConnected)
+            {
+                reinterview.TrySetResult(hub.Devices[20].ReinterviewAsync(CancellationToken.None));
+            }
+        });
+
+        // Act
+        await using var running = await ZWaveTestHost.StartAsync(hub);
+        var interview = await reinterview.Task.WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        await interview.WaitAsync(TestTimeouts.Default);
+        await WaitForSwitchAsync(hub, 20, 0);
     }
 
     [Fact]
