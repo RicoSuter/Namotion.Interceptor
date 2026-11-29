@@ -1,0 +1,180 @@
+using Microsoft.Extensions.Logging;
+using Namotion.Devices.Matter.Clusters;
+using Namotion.Matter;
+using Namotion.Matter.Clusters;
+using Namotion.Matter.Server;
+
+namespace Namotion.Devices.Matter;
+
+/// <summary>
+/// Applies the controller's events to the subject tree, one at a time on the consumer of the event channel, so subject
+/// updates never race each other. It only applies values and never waits on I/O.
+/// </summary>
+internal sealed class MatterEventApplier(MatterController controller, TimeProvider timeProvider, ILogger logger)
+{
+    /// <summary>
+    /// Connects, applies the node snapshot and then the buffered events in arrival order, until the connection ends
+    /// with the error that closed it or the token is canceled.
+    /// </summary>
+    public async Task RunAsync(Uri serverUrl, CancellationToken cancellationToken)
+    {
+        await using var connection = await MatterServerController.ConnectAsync(serverUrl, logger: logger, cancellationToken: cancellationToken);
+        var nodes = await connection.StartListeningAsync(cancellationToken);
+        try
+        {
+            controller.SetConnected(connection);
+            ApplyNodes(nodes);
+            controller.SetRunning();
+            await foreach (var controllerEvent in connection.Events.ReadAllAsync(cancellationToken))
+            {
+                Apply(controllerEvent);
+            }
+        }
+        finally
+        {
+            controller.ClearConnection();
+        }
+    }
+
+    /// <summary>Reconciles the full node list after connecting: missing nodes are created, removed ones dropped.</summary>
+    public void ApplyNodes(IReadOnlyList<Namotion.Matter.MatterNode> nodes)
+    {
+        var next = new Dictionary<ulong, MatterNode>(nodes.Count);
+        foreach (var node in nodes)
+        {
+            next[node.NodeId] = Reconcile(controller.Nodes.GetValueOrDefault(node.NodeId), node);
+        }
+
+        controller.Nodes = next;
+    }
+
+    /// <summary>Applies one event; an event that cannot be read is logged and skipped.</summary>
+    public void Apply(MatterControllerEvent controllerEvent)
+    {
+        try
+        {
+            switch (controllerEvent)
+            {
+                case MatterAttributeUpdatedEvent update:
+                    ApplyAttribute(update);
+                    break;
+                case MatterNodeEventReceivedEvent nodeEvent:
+                    ApplyNodeEvent(nodeEvent);
+                    break;
+                case MatterNodeAddedEvent added:
+                    ApplyNode(added.Node);
+                    break;
+                case MatterNodeUpdatedEvent updated:
+                    ApplyNode(updated.Node);
+                    break;
+                case MatterNodeRemovedEvent removed when controller.Nodes.ContainsKey(removed.NodeId):
+                    controller.Nodes = controller.Nodes.Where(entry => entry.Key != removed.NodeId).ToDictionary();
+                    break;
+                case MatterEndpointAddedEvent added:
+                    Refresh(added.NodeId);
+                    break;
+                case MatterEndpointRemovedEvent removed:
+                    Refresh(removed.NodeId);
+                    break;
+                case MatterServerInfoUpdatedEvent serverInfo:
+                    controller.ApplyServerInfo(serverInfo.ServerInfo);
+                    break;
+            }
+        }
+        catch (Exception exception) when (exception is FormatException or InvalidOperationException or OverflowException)
+        {
+            logger.LogWarning(exception, "Ignored a Matter event that could not be applied: {Event}.", controllerEvent);
+        }
+    }
+
+    /// <summary>Gets the time of a Matter event: the device's epoch time, else the receive time, since uptime and server time are no device time.</summary>
+    public static DateTimeOffset GetTimestamp(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset receivedAt)
+        => nodeEvent.TimestampType == MatterEventTimestampType.Epoch ? DateTimeOffset.FromUnixTimeMilliseconds(nodeEvent.Timestamp) : receivedAt;
+
+    private void ApplyNode(Namotion.Matter.MatterNode node)
+    {
+        var existing = controller.Nodes.GetValueOrDefault(node.NodeId);
+        var subject = Reconcile(existing, node);
+        if (existing is null)
+        {
+            controller.Nodes = new Dictionary<ulong, MatterNode>(controller.Nodes) { [node.NodeId] = subject };
+        }
+    }
+
+    private MatterNode Reconcile(MatterNode? subject, Namotion.Matter.MatterNode node)
+    {
+        subject ??= new MatterNode(controller, node.NodeId);
+        MatterNodeReconciler.Reconcile(subject, node, controller.IsConnected, logger);
+        return subject;
+    }
+
+    private void ApplyAttribute(MatterAttributeUpdatedEvent update)
+    {
+        if (!controller.Nodes.TryGetValue(update.NodeId, out var node) ||
+            node.FindCluster(update.Path.Endpoint, update.Path.Cluster) is not { } cluster)
+        {
+            return;
+        }
+
+        var device = node.FindDevice(update.Path.Endpoint);
+        var isAvailable = device?.IsConnected ?? node.IsConnected;
+
+        // While unavailable, readings stay null; the snapshot that marks the device available again carries them.
+        if (!isAvailable && !MatterNodeReconciler.IsIdentityCluster(update.Path.Cluster))
+        {
+            return;
+        }
+
+        cluster.Apply(update.Path.Attribute, update.Value);
+        if (device is not null && cluster is BridgedDeviceBasicInformationCluster bridged && update.Path.Attribute == BridgedDeviceBasicInformation.Attributes.Reachable)
+        {
+            ApplyReachable(node, device, bridged.Reachable != false);
+        }
+    }
+
+    private void ApplyReachable(MatterNode node, MatterDevice device, bool isReachable)
+    {
+        if (!isReachable)
+        {
+            MatterNodeReconciler.Disconnect(device);
+        }
+        else if (!device.IsConnected && node.IsConnected)
+        {
+            // The server does not resend unchanged attributes of a bridged device that is reachable again.
+            Refresh(node.NodeId);
+        }
+    }
+
+    private void ApplyNodeEvent(MatterNodeEventReceivedEvent nodeEvent)
+    {
+        if (!controller.Nodes.TryGetValue(nodeEvent.NodeId, out var node) ||
+            node.FindCluster(nodeEvent.Path.Endpoint, nodeEvent.Path.Cluster) is not { } cluster)
+        {
+            return;
+        }
+
+        var timestamp = GetTimestamp(nodeEvent, timeProvider.GetUtcNow());
+        if (cluster.HandleEvent(nodeEvent, timestamp) is { } matterEvent)
+        {
+            node.FindDevice(nodeEvent.Path.Endpoint)?.OnEvent(matterEvent);
+        }
+    }
+
+    private void Refresh(ulong nodeId)
+    {
+        // The node arrives as an update in the event channel, so this call does not wait for it.
+        _ = RefreshAsync(nodeId);
+    }
+
+    private async Task RefreshAsync(ulong nodeId)
+    {
+        try
+        {
+            await controller.GetConnection().RefreshNodeAsync(nodeId).ConfigureAwait(false);
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning(exception, "Refreshing Matter node {NodeId} failed.", nodeId);
+        }
+    }
+}

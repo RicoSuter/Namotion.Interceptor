@@ -1,0 +1,79 @@
+using System.Text.Json.Nodes;
+using Namotion.Matter;
+using Namotion.Matter.Tests.Server;
+
+namespace Namotion.Devices.Matter.Tests;
+
+public class MatterCommissioningTests
+{
+    private static MatterServerInfo CreateServerInfo(bool bluetooth, bool wifi = false, bool thread = false)
+        => new(1, 1, 15, 11, "test", wifi, thread, bluetooth);
+
+    private static MatterOnboardingPayload CreatePayload(MatterDiscoveryCapabilities? capabilities)
+        => new(20202021, 3840, null, 0xFFF1, 0x8000, capabilities);
+
+    [Theory]
+    [InlineData(MatterDiscoveryCapabilities.OnNetwork, true, true)]
+    [InlineData(MatterDiscoveryCapabilities.OnNetwork | MatterDiscoveryCapabilities.Bluetooth, true, false)]
+    [InlineData(MatterDiscoveryCapabilities.OnNetwork | MatterDiscoveryCapabilities.Bluetooth, false, true)]
+    public void WhenCodeNamesTheNetwork_ThenCommissioningUsesBluetoothOnlyWhenBothAllowIt(MatterDiscoveryCapabilities capabilities, bool bluetooth, bool expectedNetworkOnly)
+    {
+        // Act
+        var plan = MatterCommissioning.Plan([CreatePayload(capabilities)], CreateServerInfo(bluetooth));
+
+        // Assert
+        Assert.Null(plan.Problem);
+        Assert.True(plan.IsMethodKnown);
+        Assert.Equal(expectedNetworkOnly, plan.NetworkOnly);
+    }
+
+    [Theory]
+    [InlineData(false, false, false, true)]
+    [InlineData(true, false, false, true)]
+    [InlineData(true, true, false, false)]
+    [InlineData(true, false, true, false)]
+    public void WhenCodeNamesOnlyBluetooth_ThenBluetoothAndCredentialsAreRequired(bool bluetooth, bool wifi, bool thread, bool hasProblem)
+    {
+        // Act
+        var plan = MatterCommissioning.Plan([CreatePayload(MatterDiscoveryCapabilities.Bluetooth)], CreateServerInfo(bluetooth, wifi, thread));
+
+        // Assert
+        Assert.Equal(hasProblem, plan.Problem is not null);
+        Assert.False(plan.NetworkOnly);
+    }
+
+    [Fact]
+    public void WhenCodeIsManual_ThenMethodIsUnknown()
+    {
+        // Act
+        var plan = MatterCommissioning.Plan([CreatePayload(null)], CreateServerInfo(bluetooth: false));
+
+        // Assert
+        Assert.False(plan.IsMethodKnown);
+        Assert.True(plan.NetworkOnly);
+    }
+
+    [Fact]
+    public async Task WhenCommissioningFailsWithAReason_ThenOperationReportsItInPlainWords()
+    {
+        // Arrange
+        await using var session = await MatterTestSession.StartAsync();
+        session.Server.Handler = request => request["command"]!.GetValue<string>() switch
+        {
+            "parse_onboarding_payload" => new JsonObject { ["type"] = "manual", ["setup_pin_code"] = 20202021, ["short_discriminator"] = 15 },
+            "commission_with_code" => throw new FakeMatterServerErrorException(new JsonObject
+            {
+                ["error_code"] = 1, ["details"] = "PASE failed", ["reason"] = "passcode-mismatch"
+            }),
+            _ => null
+        };
+
+        // Act
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => session.Controller.CommissionDeviceAsync("34970112332", CancellationToken.None));
+
+        // Assert
+        Assert.Equal("Wrong pairing code.", exception.Message);
+        var request = await session.Server.ReadRequestAsync("commission_with_code");
+        Assert.False(request["args"]!["network_only"]!.GetValue<bool>());
+    }
+}
