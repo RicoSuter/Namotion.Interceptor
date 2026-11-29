@@ -34,7 +34,7 @@ internal static class CommandEncoding
     }
 
     /// <summary>The version the interview decides by: the reported one, or 1 while it is not known.</summary>
-    public static byte GetVersion(ZWaveEndpoint endpoint, ZWaveCommandClassId commandClass) =>
+    public static byte GetInterviewVersion(ZWaveEndpoint endpoint, ZWaveCommandClassId commandClass) =>
         Math.Max(GetReportedVersion(endpoint, commandClass), (byte)1);
 
     /// <summary>

@@ -30,7 +30,7 @@ internal static class WakeUpInterview
             return [];
         }
 
-        var capabilities = CommandEncoding.GetVersion(root, ZWaveCommandClassId.WakeUp) >= WakeUpIntervalCapabilitiesGet.MinimumVersion
+        var capabilities = CommandEncoding.GetInterviewVersion(root, ZWaveCommandClassId.WakeUp) >= WakeUpIntervalCapabilitiesGet.MinimumVersion
             ? await root.GetOrNullAsync<WakeUpIntervalCapabilitiesReport>(new WakeUpIntervalCapabilitiesGet(), null, cancellationToken).ConfigureAwait(false)
             : null;
         var interval = await root.GetOrNullAsync<WakeUpIntervalReport>(new WakeUpIntervalGet(), null, cancellationToken).ConfigureAwait(false);

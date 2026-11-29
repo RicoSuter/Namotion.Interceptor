@@ -127,7 +127,7 @@ internal sealed class DynamicRefresh(ZWaveNetwork network, ZWaveNode node)
             return;
         }
 
-        var maximumScale = MeterApi.GetMaximumScale(CommandEncoding.GetVersion(endpoint, ZWaveCommandClassId.Meter));
+        var maximumScale = MeterApi.GetMaximumScale(CommandEncoding.GetInterviewVersion(endpoint, ZWaveCommandClassId.Meter));
         foreach (var scale in supported.GetSupportedScales().Where(scale => scale <= maximumScale))
         {
             await endpoint.GetOrNullAsync<MeterReport>(api.CreateGet(scale), report => report.Scale == scale, cancellationToken).ConfigureAwait(false);

@@ -17,7 +17,7 @@ internal static class NotificationRefresh
     /// <exception cref="OperationCanceledException">The <paramref name="cancellationToken"/> was canceled.</exception>
     public static async Task RunAsync(ZWaveEndpoint endpoint, CancellationToken cancellationToken)
     {
-        if (CommandEncoding.GetVersion(endpoint, ZWaveCommandClassId.Notification) < NotificationSupportedGet.MinimumVersion
+        if (CommandEncoding.GetInterviewVersion(endpoint, ZWaveCommandClassId.Notification) < NotificationSupportedGet.MinimumVersion
             || endpoint.Notification.Supported is not { } supported)
         {
             return;

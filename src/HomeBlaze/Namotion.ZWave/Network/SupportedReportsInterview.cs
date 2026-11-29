@@ -50,7 +50,7 @@ internal static class SupportedReportsInterview
     private static async Task<ImmutableArray<IZWaveCommand>> InterviewNotificationAsync(ZWaveEndpoint endpoint, CancellationToken cancellationToken)
     {
         var reports = await GetSupportedAsync<NotificationSupportedReport>(endpoint, new NotificationSupportedGet(), cancellationToken).ConfigureAwait(false);
-        return reports.IsEmpty || CommandEncoding.GetVersion(endpoint, ZWaveCommandClassId.Notification) < NotificationEventSupportedGet.MinimumVersion
+        return reports.IsEmpty || CommandEncoding.GetInterviewVersion(endpoint, ZWaveCommandClassId.Notification) < NotificationEventSupportedGet.MinimumVersion
             ? reports
             : await AddPerTypeReportsAsync(
                 endpoint,
@@ -88,7 +88,7 @@ internal static class SupportedReportsInterview
     private static async Task<ImmutableArray<IZWaveCommand>> GetSupportedAsync<TReport>(ZWaveEndpoint endpoint, IZWaveCommand request, CancellationToken cancellationToken)
         where TReport : class, IZWaveCommand<TReport>
     {
-        if (CommandEncoding.GetVersion(endpoint, TReport.CommandClassId) < TReport.MinimumVersion)
+        if (CommandEncoding.GetInterviewVersion(endpoint, TReport.CommandClassId) < TReport.MinimumVersion)
         {
             return [];
         }

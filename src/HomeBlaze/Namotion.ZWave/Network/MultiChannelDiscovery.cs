@@ -49,7 +49,7 @@ internal static class MultiChannelDiscovery
     /// <exception cref="ObjectDisposedException">The network was disposed.</exception>
     /// <exception cref="OperationCanceledException">The <paramref name="cancellationToken"/> was canceled.</exception>
     public static Task<List<DiscoveredEndpoint>> DiscoverAsync(ZWaveEndpoint root, CancellationToken cancellationToken) =>
-        CommandEncoding.GetVersion(root, ZWaveCommandClassId.MultiChannel) >= MultiChannelEndPointGet.MinimumVersion
+        CommandEncoding.GetInterviewVersion(root, ZWaveCommandClassId.MultiChannel) >= MultiChannelEndPointGet.MinimumVersion
             ? DiscoverEndpointsAsync(root, cancellationToken)
             : DiscoverInstancesAsync(root, cancellationToken);
 

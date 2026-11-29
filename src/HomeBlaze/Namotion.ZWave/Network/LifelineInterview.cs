@@ -141,7 +141,7 @@ internal static class LifelineInterview
         var ownNodeId = network.OwnNodeId;
         if (commandClass == ZWaveCommandClassId.MultiChannelAssociation && NeedsEndpointAssociation(root))
         {
-            return CommandEncoding.GetVersion(root, ZWaveCommandClassId.MultiChannelAssociation) >= EndpointAssociationMinimumVersion
+            return CommandEncoding.GetInterviewVersion(root, ZWaveCommandClassId.MultiChannelAssociation) >= EndpointAssociationMinimumVersion
                 ? new MultiChannelAssociationSet { Payload = new byte[] { LifelineGroup, MultiChannelAssociationMarker, ownNodeId, 0 } }
                 : null;
         }
