@@ -6,7 +6,8 @@ namespace Namotion.ZWave;
 
 /// <summary>
 /// The root device (index 0) or a Multi Channel endpoint of a node. The object stays the same while the node is in the
-/// network; its command class sets are replaced, never changed.
+/// network, also when a reinterview sets a Multi Channel endpoint aside and finds its index again; its command class sets
+/// are replaced, never changed.
 /// </summary>
 public sealed class ZWaveEndpoint
 {
@@ -109,8 +110,10 @@ public sealed class ZWaveEndpoint
     public CentralSceneApi CentralScene => field ??= new CentralSceneApi(this);
 
     /// <summary>
-    /// Sends a command to the endpoint in the version the endpoint reported for its command class (version 1 until the
-    /// interview queried it) and completes when the node acknowledged it. The commands of one node are written in the
+    /// Sends a command to the endpoint in the version the endpoint reported for its command class (while that is not known,
+    /// the latest version this library has definitions for, see <see cref="ZWaveCommandClassApi"/>) and completes when the
+    /// node acknowledged it. A Multi Channel endpoint takes requests only while it is in <see cref="ZWaveNode.Endpoints"/>;
+    /// a request queued before is sent as it was encoded, also when a reinterview set the endpoint aside meanwhile. The commands of one node are written in the
     /// order they were sent; a node that does not acknowledge gets up to <see cref="ZWaveControllerOptions.SendDataAttempts"/>
     /// attempts. A command to a node that can sleep waits while the node is asleep, and when the node does not acknowledge
     /// it, the node is asleep and the command waits for its next wake-up without counting the attempt; only
@@ -119,7 +122,7 @@ public sealed class ZWaveEndpoint
     /// </summary>
     /// <exception cref="ArgumentNullException"><paramref name="command"/> is <c>null</c>.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The command needs a later command class version than the endpoint supports, or a value does not fit its field; thrown before anything is queued.</exception>
-    /// <exception cref="InvalidOperationException">The command's parameters are inconsistent, see <see cref="IZWaveCommand.EncodePayload"/>; thrown before anything is queued.</exception>
+    /// <exception cref="InvalidOperationException">The endpoint is not in <see cref="ZWaveNode.Endpoints"/>, as a reinterview set it aside until the interview finds it again or the node no longer has it; or the command's parameters are inconsistent, see <see cref="IZWaveCommand.EncodePayload"/>; thrown before anything is queued.</exception>
     /// <exception cref="ZWaveTransmitException">The node acknowledged no attempt, or the controller reported another transmission failure for the last attempt; or a listening node acknowledged no attempt of an earlier command or ping, so it is presumed dead and this one was not sent.</exception>
     /// <exception cref="ZWaveTimeoutException">The controller did not acknowledge, answer or report the transmission in time.</exception>
     /// <exception cref="ZWaveControllerException">The controller rejected the request.</exception>
@@ -144,7 +147,7 @@ public sealed class ZWaveEndpoint
     /// <remarks>Pass a <paramref name="predicate"/> when several reports can match, such as reports of different sensor types. The predicate runs on the dispatch loop, so it must not block; when it throws, the Get fails with its exception, also when the transmission fails afterwards.</remarks>
     /// <exception cref="ArgumentNullException"><paramref name="request"/> is <c>null</c>.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The Get needs a later command class version than the endpoint supports, or a value does not fit its field; thrown before anything is queued.</exception>
-    /// <exception cref="InvalidOperationException">The Get's parameters are inconsistent, see <see cref="IZWaveCommand.EncodePayload"/>; thrown before anything is queued.</exception>
+    /// <exception cref="InvalidOperationException">The endpoint is not in <see cref="ZWaveNode.Endpoints"/>, as a reinterview set it aside until the interview finds it again or the node no longer has it; or the Get's parameters are inconsistent, see <see cref="IZWaveCommand.EncodePayload"/>; thrown before anything is queued.</exception>
     /// <exception cref="ZWaveTimeoutException">No matching report arrived in time, or the controller did not acknowledge, answer or report the transmission in time.</exception>
     /// <exception cref="ZWaveTransmitException">The node acknowledged no attempt, or the controller reported another transmission failure for the last attempt; or a listening node acknowledged no attempt of an earlier command or ping, so it is presumed dead and this one was not sent.</exception>
     /// <exception cref="ZWaveControllerException">The controller rejected the request.</exception>

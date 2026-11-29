@@ -59,7 +59,7 @@ public sealed class MeterApi : ZWaveCommandClassApi
             return new MeterGet();
         }
 
-        var maximum = GetMaximumScale(CommandEncoding.GetVersion(Endpoint, CommandClass));
+        var maximum = GetMaximumScale(CommandEncoding.GetEncodingVersion(Endpoint, CommandClass));
         if (value < 0 || value > maximum)
         {
             throw new ArgumentOutOfRangeException(nameof(scale), value, $"The scale must be 0 to {maximum} in the endpoint's Meter version.");

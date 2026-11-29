@@ -165,7 +165,7 @@ public class ActuatorApiTests
     }
 
     [Fact]
-    public async Task WhenTheMultilevelVersionIsUnknown_ThenTheSetIsEncodedInVersion1WithoutTheDuration()
+    public async Task WhenTheMultilevelVersionIsUnknown_ThenTheSetIsEncodedInTheLatestVersionWithTheDuration()
     {
         // Arrange
         var node = SimulatedNodes.BinarySwitch(20).On<SwitchMultilevelSet>(_ => null);
@@ -178,7 +178,7 @@ public class ActuatorApiTests
         // Assert
         var set = Assert.IsType<SwitchMultilevelSet>(simulator.Nodes[20].Received[0].Command);
         Assert.Equal(42, set.Value);
-        Assert.Null(set.Duration);
+        Assert.Equal((byte)5, set.Duration);
     }
 
     [Fact]
@@ -217,15 +217,36 @@ public class ActuatorApiTests
     }
 
     [Fact]
-    public async Task WhenTheMultilevelSupportedReportIsReadWithAnUnknownVersion_ThenTheEncoderRejectsItBeforeSending()
+    public async Task WhenTheMultilevelSupportedReportIsReadFromAReportedVersion2_ThenTheEncoderRejectsItBeforeSending()
     {
         // Arrange
         var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
         await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        var endpoint = controller.Nodes[20].Endpoints[0];
+        await ApiTestState.SetVersionAsync(controller, endpoint, ZWaveCommandClassId.SwitchMultilevel, 2);
 
         // Act & Assert
-        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => controller.Nodes[20].Endpoints[0].SwitchMultilevel.GetSupportedAsync());
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => endpoint.SwitchMultilevel.GetSupportedAsync());
         Assert.Empty(simulator.Nodes[20].Received);
+    }
+
+    [Fact]
+    public async Task WhenTheMultilevelSupportedReportIsReadWithAnUnknownVersion_ThenTheGetIsSentInTheLatestVersion()
+    {
+        // Arrange
+        var node = SimulatedNodes.BinarySwitch(20).On<SwitchMultilevelSupportedGet>(_ => new SwitchMultilevelSupportedReport
+        {
+            PrimarySwitchType = 0x02, SecondarySwitchType = 0
+        });
+        var simulator = new SimulatedController(node);
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+
+        // Act
+        var report = await controller.Nodes[20].Endpoints[0].SwitchMultilevel.GetSupportedAsync().WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Equal(0x02, report.PrimarySwitchType);
+        Assert.IsType<SwitchMultilevelSupportedGet>(Assert.Single(simulator.Nodes[20].Received).Command);
     }
 
     [Fact]

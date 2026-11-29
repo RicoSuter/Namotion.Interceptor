@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Namotion.Interceptor.Testing;
 using Namotion.ZWave.CommandClasses;
+using Namotion.ZWave.Network;
 using Namotion.ZWave.SerialApi;
 using Namotion.ZWave.Tests.Testing.Simulation;
 
@@ -295,6 +296,138 @@ public class ReinterviewTests
 
         // Assert
         await Assert.ThrowsAsync<ZWaveConnectionException>(() => reinterview.WaitAsync(TestTimeouts.Default));
+    }
+
+    [Fact]
+    public async Task WhenACommandIsSentToAnEndpointThatAReinterviewSetAside_ThenItThrowsBeforeAnythingIsQueuedUntilTheInterviewFindsTheEndpointAgain()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.MultiChannelSwitch(30));
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        controller.StartInterview();
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[30].State.IsDynamicRefreshDone);
+        var node = controller.Nodes[30];
+        var endpoint = node.Endpoints[2];
+        simulator.RejectedRequestNodeInfo = 1;
+        var reinterview = node.ReinterviewAsync();
+        await simulator.Time.WaitForTimerAsync(TimeSpan.FromSeconds(5));
+
+        // Act
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => endpoint.SwitchBinary.SetAsync(true));
+        simulator.Time.Advance(TimeSpan.FromSeconds(5));
+        await reinterview.WaitAsync(TestTimeouts.Default);
+        await endpoint.SwitchBinary.SetAsync(true).WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Contains("not available", exception.Message);
+        Assert.Single(simulator.Nodes[30].Received, item => item is { Endpoint: 2, Command: SwitchBinarySet });
+    }
+
+    [Fact]
+    public async Task WhenAGetIsSentToAnEndpointThatAReinterviewSetAside_ThenItThrowsBeforeAnythingIsQueued()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.MultiChannelSwitch(30));
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        controller.StartInterview();
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[30].State.IsDynamicRefreshDone);
+        var node = controller.Nodes[30];
+        var endpoint = node.Endpoints[2];
+        simulator.RejectedRequestNodeInfo = 1;
+        var reinterview = node.ReinterviewAsync();
+        await simulator.Time.WaitForTimerAsync(TimeSpan.FromSeconds(5));
+        var getsWhileWaiting = simulator.Nodes[30].Received.Count(item => item is { Endpoint: 2, Command: SwitchBinaryGet });
+
+        // Act
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => endpoint.SwitchBinary.GetAsync());
+        simulator.Time.Advance(TimeSpan.FromSeconds(5));
+        await reinterview.WaitAsync(TestTimeouts.Default);
+        await AsyncTestHelpers.WaitUntilAsync(() => node.State.IsDynamicRefreshDone);
+        var report = await endpoint.SwitchBinary.GetAsync().WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Contains("not available", exception.Message);
+        Assert.False(report.IsOn);
+
+        // Once by the values read after the reinterview, once by the Get after it; none while the endpoint was set aside.
+        Assert.Equal(getsWhileWaiting + 2, simulator.Nodes[30].Received.Count(item => item is { Endpoint: 2, Command: SwitchBinaryGet }));
+    }
+
+    [Fact]
+    public async Task WhenACommandOfALaterVersionIsSentToTheRootDuringAReinterview_ThenItIsEncodedInTheLatestVersion()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        controller.StartInterview();
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[20].State.IsDynamicRefreshDone);
+        var root = controller.Nodes[20].Endpoints[0];
+        simulator.RejectedRequestNodeInfo = 1;
+        var reinterview = controller.Nodes[20].ReinterviewAsync();
+        await simulator.Time.WaitForTimerAsync(TimeSpan.FromSeconds(5));
+
+        // Act
+        await root.Meter.ResetAsync().WaitAsync(TestTimeouts.Default);
+        await root.SwitchMultilevel.SetAsync(42, duration: 5).WaitAsync(TestTimeouts.Default);
+        simulator.Time.Advance(TimeSpan.FromSeconds(5));
+        await reinterview.WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Single(simulator.Nodes[20].Received, item => item.Command is MeterReset);
+        var set = Assert.IsType<SwitchMultilevelSet>(Assert.Single(simulator.Nodes[20].Received, item => item.Command is SwitchMultilevelSet).Command);
+        Assert.Equal((byte)5, set.Duration);
+    }
+
+    [Fact]
+    public async Task WhenACommandToAnEndpointWasQueuedBeforeAReinterviewSetTheEndpointAside_ThenItIsSentAsItWasEncoded()
+    {
+        // Arrange
+        var simulatedNode = SimulatedNodes.MultiChannelSwitch(30);
+        var simulator = new SimulatedController(simulatedNode);
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        controller.StartInterview();
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[30].State.IsDynamicRefreshDone);
+        var node = controller.Nodes[30];
+        simulatedNode.On<SwitchBinaryGet>(_ => null, endpoint: 1);
+        var getsBefore = simulatedNode.Received.Count(item => item is { Endpoint: 1, Command: SwitchBinaryGet });
+
+        // The Get waits for its report, so the Set stays queued behind it.
+        var get = node.Endpoints[1].SwitchBinary.GetAsync();
+        await AsyncTestHelpers.WaitUntilAsync(() => simulatedNode.Received.Count(item => item is { Endpoint: 1, Command: SwitchBinaryGet }) == getsBefore + 1);
+        var set = node.Endpoints[2].SwitchBinary.SetAsync(true);
+
+        // Act
+        var reinterview = node.ReinterviewAsync();
+        await AsyncTestHelpers.WaitUntilAsync(() => node.Endpoints.Length == 1);
+        simulator.SendCommand(30, new SwitchBinaryReport { CurrentValue = SwitchBinaryCurrentValue.On }, endpoint: 1);
+        var report = await get.WaitAsync(TestTimeouts.Default);
+        await set.WaitAsync(TestTimeouts.Default);
+        await reinterview.WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.True(report.IsOn);
+        Assert.Single(simulatedNode.Received, item => item is { Endpoint: 2, Command: SwitchBinarySet });
+    }
+
+    [Fact]
+    public async Task WhenTheMultiChannelVersionOfTheRootIsNotKnown_ThenACommandToAnEndpointIsEncapsulatedInMultiChannel()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.MultiChannelSwitch(30));
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        controller.StartInterview();
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[30].State.IsDynamicRefreshDone);
+        var node = controller.Nodes[30];
+
+        // What a request sees when it found its endpoint just before a reinterview discarded the root's command classes.
+        await controller.Network.InvokeAsync(() => node.Endpoints[0].State = EndpointState.Empty).WaitAsync(TestTimeouts.Default);
+
+        // Act
+        await node.Endpoints[2].SwitchBinary.SetAsync(true).WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        byte[] multiChannelSet = [30, 7, (byte)ZWaveCommandClassId.MultiChannel, MultiChannelCmdEncap.CommandId, 0, 2, (byte)ZWaveCommandClassId.SwitchBinary, SwitchBinarySet.CommandId, 0xFF];
+        Assert.Single(simulator.Stick.ReceivedDataFrames, frame => frame.Function == FunctionId.SendData && frame.Payload.AsSpan().StartsWith(multiChannelSet));
     }
 
     private static async Task InterviewUntilAsleepAsync(SimulatedController simulator, ZWaveController controller, byte nodeId)

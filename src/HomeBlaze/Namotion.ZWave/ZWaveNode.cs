@@ -86,7 +86,10 @@ public sealed class ZWaveNode
     /// </summary>
     public ZWaveDeviceDescription? DeviceDescription => _state.DeviceDescription;
 
-    /// <summary>The root device at index 0, then the Multi Channel endpoints in ascending index order.</summary>
+    /// <summary>
+    /// The root device at index 0, then the Multi Channel endpoints in ascending index order. Only these endpoints take
+    /// requests, see <see cref="ZWaveEndpoint.SendAsync"/>.
+    /// </summary>
     public ImmutableArray<ZWaveEndpoint> Endpoints => _state.Endpoints;
 
     /// <summary>
@@ -120,6 +123,10 @@ public sealed class ZWaveNode
     /// <see cref="ZWaveController.StartInterview"/>: a listening node waits for the listening nodes interviewed before it,
     /// and a sleeping node is interviewed at its next wake-up; the interviews of other nodes go on. An interview of this node
     /// that is queued or runs is canceled first, while a reinterview that has not started yet is joined.
+    /// From the discard on, a request to a Multi Channel endpoint that is not in <see cref="Endpoints"/> throws
+    /// <see cref="InvalidOperationException"/> before anything is queued, until the interview finds its index again; a
+    /// request queued before is sent as it was encoded. Commands to the root, and to an endpoint found again, are encoded
+    /// in the latest version this library has definitions for until the interview read the command class versions again.
     /// </summary>
     /// <param name="cancellationToken">Stops waiting for the interview; the interview goes on.</param>
     /// <returns>
@@ -150,7 +157,8 @@ public sealed class ZWaveNode
     /// is ignored. For a sleeping node the requests wait for its wake-up, and the node is kept awake until they are done.
     /// </summary>
     /// <exception cref="InvalidOperationException">
-    /// The node is not active (see <see cref="ZWaveControllerOptions.ActiveNodeIds"/>), such as the controller's own node.
+    /// The node is not active (see <see cref="ZWaveControllerOptions.ActiveNodeIds"/>), such as the controller's own node;
+    /// or the task faults with it when a reinterview set aside an endpoint whose values were still to be read.
     /// </exception>
     /// <exception cref="ZWaveTransmitException">The task faults with it when the node did not acknowledge a request; the refresh ends there.</exception>
     /// <exception cref="ZWaveTimeoutException">The task faults with it when the controller did not answer in time.</exception>

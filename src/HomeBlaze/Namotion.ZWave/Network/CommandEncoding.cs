@@ -11,17 +11,31 @@ internal static class CommandEncoding
     public const byte PingTransmitOptions = 0x01;
 
     /// <summary>
-    /// Encodes a command for an endpoint in the version the endpoint reported for its command class (1 while it is not
-    /// known), wrapped for the endpoint in the node's Multi Channel version.
+    /// Encodes a command for an endpoint in <see cref="GetEncodingVersion"/>, wrapped for an endpoint above 0 in the node's
+    /// Multi Channel version, or in Multi Channel while that version is not known.
     /// </summary>
-    /// <exception cref="ArgumentOutOfRangeException">The command needs a later version than the endpoint supports, a value does not fit, or the node's Multi Channel version is not known for an endpoint above 0.</exception>
-    /// <exception cref="InvalidOperationException">The command's parameters are inconsistent, see <see cref="IZWaveCommand.EncodePayload"/>.</exception>
-    public static byte[] Encode(ZWaveEndpoint endpoint, IZWaveCommand command) =>
-        ZWaveEncapsulation.Encode(command, GetVersion(endpoint, command.CommandClass), endpoint.Index, GetMultiChannelVersion(endpoint.Node));
+    /// <exception cref="InvalidOperationException">The endpoint is not in <see cref="ZWaveNode.Endpoints"/>; or the command's parameters are inconsistent, see <see cref="IZWaveCommand.EncodePayload"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The command needs a later version than the endpoint reported, or a value does not fit.</exception>
+    public static byte[] Encode(ZWaveEndpoint endpoint, IZWaveCommand command)
+    {
+        ThrowIfNotAvailable(endpoint);
+        return ZWaveEncapsulation.Encode(command, GetEncodingVersion(endpoint, command.CommandClass), endpoint.Index, GetMultiChannelVersion(endpoint.Node));
+    }
 
-    /// <summary>The version a command of the command class is encoded in for the endpoint: the reported one, or 1 while it is not known.</summary>
+    /// <summary>
+    /// The version a command of the command class is encoded in for the endpoint: the reported one or, while it is not
+    /// known, the latest this library has definitions for (1 without any), as zwave-js does, since a node ignores the
+    /// fields of later versions.
+    /// </summary>
+    public static byte GetEncodingVersion(ZWaveEndpoint endpoint, ZWaveCommandClassId commandClass)
+    {
+        var version = GetReportedVersion(endpoint, commandClass);
+        return version > 0 ? version : Math.Max(ZWaveCommandClasses.GetLatestVersion(commandClass), (byte)1);
+    }
+
+    /// <summary>The version the interview decides by: the reported one, or 1 while it is not known.</summary>
     public static byte GetVersion(ZWaveEndpoint endpoint, ZWaveCommandClassId commandClass) =>
-        endpoint.State.CommandClasses.TryGetValue(commandClass, out var state) && state.Version > 0 ? state.Version : (byte)1;
+        Math.Max(GetReportedVersion(endpoint, commandClass), (byte)1);
 
     /// <summary>
     /// Encodes a Supervision Report in the encapsulations its Supervision Get came through: Multi Instance or Multi Channel
@@ -38,8 +52,26 @@ internal static class CommandEncoding
         return layers.HasFlag(ZWaveEncapsulationLayers.Crc16) ? WrapCrc16(bytes) : bytes;
     }
 
-    private static byte GetMultiChannelVersion(ZWaveNode node) =>
-        node.Endpoints[0].State.CommandClasses.GetValueOrDefault(ZWaveCommandClassId.MultiChannel).Version;
+    private static byte GetReportedVersion(ZWaveEndpoint endpoint, ZWaveCommandClassId commandClass) =>
+        endpoint.State.CommandClasses.GetValueOrDefault(commandClass).Version;
+
+    // Only a known version 1 selects Multi Instance, as in zwave-js. A request that found its endpoint just before a
+    // reinterview discarded the root's command classes sees version 0 here.
+    private static byte GetMultiChannelVersion(ZWaveNode node)
+    {
+        var version = GetReportedVersion(node.Endpoints[0], ZWaveCommandClassId.MultiChannel);
+        return version > 0 ? version : MultiChannelCmdEncap.MinimumVersion;
+    }
+
+    private static void ThrowIfNotAvailable(ZWaveEndpoint endpoint)
+    {
+        var node = endpoint.Node;
+        if (endpoint.Index > 0 && !node.Endpoints.Contains(endpoint))
+        {
+            throw new InvalidOperationException(
+                $"Endpoint {endpoint.Index} of node {node.Id} is not available: a reinterview set it aside until the interview finds it again, or the node no longer has it.");
+        }
+    }
 
     private static byte[] WrapCrc16(byte[] command) => new Crc16Encap
     {

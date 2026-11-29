@@ -24,7 +24,7 @@ public sealed class SensorMultilevelApi : ZWaveCommandClassApi
     /// type is given, only a report of that type answers.
     /// </summary>
     /// <exception cref="ArgumentException"><paramref name="scale"/> is given without <paramref name="sensorType"/>; thrown before anything is queued.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">A type is given and the endpoint's Multilevel Sensor version is below 5 or not known; thrown before anything is queued.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A type is given and the endpoint reported a Multilevel Sensor version below 5; thrown before anything is queued.</exception>
     /// <inheritdoc cref="ZWaveEndpoint.GetAsync{TReport}" path="/exception"/>
     public Task<SensorMultilevelReport> GetAsync(SensorMultilevelSensorType? sensorType = null, byte? scale = null, CancellationToken cancellationToken = default)
     {
@@ -34,7 +34,7 @@ public sealed class SensorMultilevelApi : ZWaveCommandClassApi
         }
 
         // An older version would drop the type silently and answer with its default sensor.
-        if (sensorType is not null && CommandEncoding.GetVersion(Endpoint, CommandClass) < MinimumTypeVersion)
+        if (sensorType is not null && CommandEncoding.GetEncodingVersion(Endpoint, CommandClass) < MinimumTypeVersion)
         {
             throw new ArgumentOutOfRangeException(nameof(sensorType), sensorType, "Multilevel Sensor Get with a sensor type exists from command class version 5.");
         }

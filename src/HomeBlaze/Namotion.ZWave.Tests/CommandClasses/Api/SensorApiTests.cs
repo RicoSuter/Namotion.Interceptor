@@ -56,7 +56,7 @@ public class SensorApiTests
     }
 
     [Theory]
-    [InlineData(0)]
+    [InlineData(1)]
     [InlineData(4)]
     public async Task WhenAMultilevelSensorTypeIsGivenBelowVersion5_ThenGetThrowsBeforeSending(byte version)
     {
@@ -64,10 +64,7 @@ public class SensorApiTests
         var simulator = new SimulatedController(SimulatedNodes.SleepingSensor(21));
         await using var controller = await ConnectAwakeSensorAsync(simulator);
         var endpoint = controller.Nodes[21].Endpoints[0];
-        if (version > 0)
-        {
-            await ApiTestState.SetVersionAsync(controller, endpoint, ZWaveCommandClassId.SensorMultilevel, version);
-        }
+        await ApiTestState.SetVersionAsync(controller, endpoint, ZWaveCommandClassId.SensorMultilevel, version);
 
         // Act & Assert
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => endpoint.SensorMultilevel.GetAsync(SensorMultilevelSensorType.Temperature));
@@ -180,18 +177,36 @@ public class SensorApiTests
     }
 
     [Fact]
-    public async Task WhenTheMeterVersionIsUnknown_ThenTheGetIsEncodedInVersion1WithoutAScale()
+    public async Task WhenTheMeterVersionIsReportedAs1_ThenTheGetIsEncodedWithoutAScale()
+    {
+        // Arrange
+        var simulator = new SimulatedController(Meter(20));
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        var endpoint = controller.Nodes[20].Endpoints[0];
+        await ApiTestState.SetVersionAsync(controller, endpoint, ZWaveCommandClassId.Meter, 1);
+
+        // Act
+        var report = await endpoint.Meter.GetAsync(scale: 0).WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        var get = Assert.IsType<MeterGet>(simulator.Nodes[20].Received[0].Command);
+        Assert.Null(get.Scale);
+        Assert.Equal(5m, report.Value);
+    }
+
+    [Fact]
+    public async Task WhenTheMeterVersionIsUnknown_ThenTheGetIsEncodedInTheLatestVersionWithTheScale()
     {
         // Arrange
         var simulator = new SimulatedController(Meter(20));
         await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
 
         // Act
-        var report = await controller.Nodes[20].Endpoints[0].Meter.GetAsync().WaitAsync(TestTimeouts.Default);
+        var report = await controller.Nodes[20].Endpoints[0].Meter.GetAsync(scale: 0).WaitAsync(TestTimeouts.Default);
 
         // Assert
         var get = Assert.IsType<MeterGet>(simulator.Nodes[20].Received[0].Command);
-        Assert.Null(get.Scale);
+        Assert.Equal((byte)0, get.Scale);
         Assert.Equal(5m, report.Value);
     }
 
@@ -219,15 +234,38 @@ public class SensorApiTests
     }
 
     [Fact]
-    public async Task WhenANotificationTypeIsReadWithAnUnknownVersion_ThenGetThrowsBeforeSending()
+    public async Task WhenANotificationTypeIsReadFromAReportedVersion1_ThenGetThrowsBeforeSending()
     {
         // Arrange
         var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
         await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        var endpoint = controller.Nodes[20].Endpoints[0];
+        await ApiTestState.SetVersionAsync(controller, endpoint, ZWaveCommandClassId.Notification, 1);
 
         // Act & Assert
-        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => controller.Nodes[20].Endpoints[0].Notification.GetAsync(NotificationType.HomeSecurity));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => endpoint.Notification.GetAsync(NotificationType.HomeSecurity));
         Assert.Empty(simulator.Nodes[20].Received);
+    }
+
+    [Fact]
+    public async Task WhenANotificationTypeIsReadWithAnUnknownVersion_ThenTheGetCarriesTheTypeAndEvent()
+    {
+        // Arrange
+        var node = SimulatedNodes.BinarySwitch(20).On<NotificationGet>(get => new NotificationReport
+        {
+            V1AlarmType = 0, V1AlarmLevel = 0, NotificationStatus = NotificationStatus.On, NotificationType = get.NotificationType, Event = get.Event
+        });
+        var simulator = new SimulatedController(node);
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+
+        // Act
+        var report = await controller.Nodes[20].Endpoints[0].Notification.GetAsync(NotificationType.HomeSecurity, 8).WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        var get = Assert.IsType<NotificationGet>(simulator.Nodes[20].Received[0].Command);
+        Assert.Equal(NotificationType.HomeSecurity, get.NotificationType);
+        Assert.Equal((byte)8, get.Event);
+        Assert.Equal(NotificationType.HomeSecurity, report.NotificationType);
     }
 
     [Fact]
@@ -281,9 +319,11 @@ public class SensorApiTests
         var node = SimulatedNodes.BinarySwitch(20).On<SensorBinaryGet>(_ => new SensorBinaryReport { SensorValue = SensorBinarySensorValue.Idle });
         var simulator = new SimulatedController(node);
         await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        var endpoint = controller.Nodes[20].Endpoints[0];
+        await ApiTestState.SetVersionAsync(controller, endpoint, ZWaveCommandClassId.SensorBinary, 1);
 
         // Act
-        var report = await controller.Nodes[20].Endpoints[0].SensorBinary.GetAsync(sensorType: 6).WaitAsync(TestTimeouts.Default);
+        var report = await endpoint.SensorBinary.GetAsync(sensorType: 6).WaitAsync(TestTimeouts.Default);
 
         // Assert
         Assert.Null(Assert.IsType<SensorBinaryGet>(simulator.Nodes[20].Received[0].Command).SensorType);

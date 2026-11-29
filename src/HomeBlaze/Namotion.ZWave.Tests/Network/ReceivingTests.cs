@@ -55,10 +55,14 @@ public class ReceivingTests
         var simulator = new SimulatedController(SimulatedNodes.MultiChannelSwitch(30));
         await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
         var node = controller.Nodes[30];
-        await controller.Network.InvokeAsync(() => node.Endpoints[0].State = EndpointState.Create(
-            [new(ZWaveCommandClassId.MultiChannel, new CommandClassState(4, IsSupported: true, IsControlled: false, IsInterviewed: false))]))
-            .WaitAsync(TestTimeouts.Default);
         var endpoint = new ZWaveEndpoint(node, 2);
+        await controller.Network.InvokeAsync(() =>
+            {
+                node.Endpoints[0].State = EndpointState.Create(
+                    [new(ZWaveCommandClassId.MultiChannel, new CommandClassState(4, IsSupported: true, IsControlled: false, IsInterviewed: false))]);
+                node.State = node.State with { Endpoints = [node.Endpoints[0], endpoint] };
+            })
+            .WaitAsync(TestTimeouts.Default);
         ZWaveReceivedCommand? raised = null;
         node.CommandReceived += (_, args) => raised = args.Received;
 

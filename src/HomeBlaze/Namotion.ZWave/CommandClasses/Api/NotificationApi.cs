@@ -21,12 +21,12 @@ public sealed class NotificationApi : ZWaveCommandClassApi
     /// Reads the state of a notification type (version 2); only a report of that type answers. The
     /// <paramref name="notificationEvent"/> is sent from version 3.
     /// </summary>
-    /// <exception cref="ArgumentOutOfRangeException">The endpoint's Notification version is below 2 or not known; thrown before anything is queued.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The endpoint reported a Notification version below 2; thrown before anything is queued.</exception>
     /// <inheritdoc cref="ZWaveEndpoint.GetAsync{TReport}" path="/exception"/>
     public Task<NotificationReport> GetAsync(NotificationType notificationType, byte? notificationEvent = null, CancellationToken cancellationToken = default)
     {
         // Version 1 would drop the type silently and ask for alarm type 0 instead.
-        if (CommandEncoding.GetVersion(Endpoint, CommandClass) < 2)
+        if (CommandEncoding.GetEncodingVersion(Endpoint, CommandClass) < 2)
         {
             throw new ArgumentOutOfRangeException(nameof(notificationType), notificationType, "Notification Get with a notification type exists from command class version 2.");
         }

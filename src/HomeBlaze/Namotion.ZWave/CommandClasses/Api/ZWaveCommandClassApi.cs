@@ -3,8 +3,11 @@ namespace Namotion.ZWave.CommandClasses;
 /// <summary>
 /// The base of the typed command class APIs of an endpoint: thin wrappers of <see cref="ZWaveEndpoint.SendAsync"/> and
 /// <see cref="ZWaveEndpoint.GetAsync{TReport}"/> that do not check whether the endpoint supports the command class, so a
-/// command can probe an endpoint. A command is encoded in the version the endpoint reported for the command class, 1 while
-/// it is not known; a command that version lacks throws <see cref="ArgumentOutOfRangeException"/> before anything is sent.
+/// command can probe an endpoint. A command is encoded in the version the endpoint reported for the command class or,
+/// while that is not known (before the interview read it, during <see cref="ZWaveNode.ReinterviewAsync"/>, or for a
+/// command class the endpoint does not list), in the latest version this library has definitions for (see
+/// <see cref="ZWaveCommandClasses.GetLatestVersion"/>), whose added fields a node of an earlier version ignores. So only a
+/// command that a reported version lacks throws <see cref="ArgumentOutOfRangeException"/>, before anything is sent.
 /// </summary>
 public abstract class ZWaveCommandClassApi
 {
