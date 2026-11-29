@@ -7,7 +7,7 @@ namespace Namotion.Devices.ZWave.HomeBlaze;
 public sealed record ZWaveConnectionModel
 {
     /// <summary>Gets or sets whether the stick is behind a network bridge instead of on a serial port.</summary>
-    public bool IsNetwork { get; set; }
+    public bool IsNetworkBridge { get; set; }
 
     /// <summary>Gets or sets the serial port.</summary>
     public string? PortName { get; set; }
@@ -25,14 +25,14 @@ public sealed record ZWaveConnectionModel
     public bool ConfigureLifeline { get; set; } = true;
 
     /// <summary>Gets whether the hub can connect with these values.</summary>
-    public bool IsValid => IsNetwork
+    public bool IsValid => IsNetworkBridge
         ? !string.IsNullOrWhiteSpace(Host) && Port is >= 1 and <= 65535
         : !string.IsNullOrWhiteSpace(PortName);
 
     /// <summary>Reads the connection of a hub.</summary>
     public static ZWaveConnectionModel From(ZWaveHub hub) => new()
     {
-        IsNetwork = string.IsNullOrWhiteSpace(hub.PortName) && !string.IsNullOrWhiteSpace(hub.Host),
+        IsNetworkBridge = string.IsNullOrWhiteSpace(hub.PortName) && !string.IsNullOrWhiteSpace(hub.Host),
         PortName = hub.PortName,
         Host = hub.Host,
         Port = hub.Port,
@@ -43,9 +43,9 @@ public sealed record ZWaveConnectionModel
     /// <summary>Writes the connection to a hub; the kind of connection not chosen is cleared.</summary>
     public void ApplyTo(ZWaveHub hub)
     {
-        hub.PortName = IsNetwork ? null : PortName?.Trim();
-        hub.Host = IsNetwork ? Host?.Trim() : null;
-        hub.Port = IsNetwork ? Port : 0;
+        hub.PortName = IsNetworkBridge ? null : PortName?.Trim();
+        hub.Host = IsNetworkBridge ? Host?.Trim() : null;
+        hub.Port = IsNetworkBridge ? Port : 0;
         hub.SetWakeUpDestination = SetWakeUpDestination;
         hub.ConfigureLifeline = ConfigureLifeline;
     }

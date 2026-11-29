@@ -1,7 +1,82 @@
+@using System.Collections.Immutable
 @attribute [SubjectComponent(SubjectComponentType.Edit, typeof(ZWaveHub))]
 @implements ISubjectEditComponent
 
-<ZWaveConnectionFields Model="_model" Changed="OnChanged" />
+@if (IsCreating)
+{
+    <MudText Typo="Typo.body2" Class="mb-2">
+        Connect the hub to a Z-Wave USB stick, or to a stick behind a network bridge such as ser2net. Devices are added with
+        the stick's own inclusion for now; the hub shows every device of the stick's network.
+    </MudText>
+}
+
+<MudRadioGroup T="bool" @bind-Value="_model.IsNetworkBridge" @bind-Value:after="OnChanged">
+    <MudRadio T="bool" Value="false" Color="Color.Primary" data-testid="zwave-connection-serial">USB stick on this machine</MudRadio>
+    <MudRadio T="bool" Value="true" Color="Color.Primary" data-testid="zwave-connection-network">Network bridge (ser2net)</MudRadio>
+</MudRadioGroup>
+
+@if (!_model.IsNetworkBridge)
+{
+    <MudTextField T="string"
+                  @bind-Value="_model.PortName"
+                  @bind-Value:after="OnChanged"
+                  Immediate="true"
+                  Label="Serial port"
+                  HelperText="On Linux, prefer a /dev/serial/by-id/ path: it survives replugging the stick."
+                  Required="true"
+                  Class="mt-2"
+                  data-testid="zwave-connection-port-name" />
+
+    @if (_ports.Length > 0)
+    {
+        <MudSelect T="string"
+                   Value="@(_ports.Contains(_model.PortName ?? string.Empty) ? _model.PortName : null)"
+                   ValueChanged="@(value => Update(() => _model.PortName = value))"
+                   Label="Ports found"
+                   Class="mt-2"
+                   data-testid="zwave-connection-ports">
+            @foreach (var port in _ports)
+            {
+                <MudSelectItem T="string" Value="@port">@port</MudSelectItem>
+            }
+        </MudSelect>
+    }
+    else
+    {
+        <MudText Typo="Typo.caption" Class="mt-2 mud-text-secondary" data-testid="zwave-connection-no-ports">No serial port was found on this machine.</MudText>
+    }
+}
+else
+{
+    <MudTextField T="string"
+                  @bind-Value="_model.Host"
+                  @bind-Value:after="OnChanged"
+                  Immediate="true"
+                  Label="Host"
+                  Required="true"
+                  Class="mt-2" />
+    <MudNumericField T="int"
+                     @bind-Value="_model.Port"
+                     @bind-Value:after="OnChanged"
+                     Immediate="true"
+                     Label="Port"
+                     Min="0"
+                     Max="65535"
+                     Class="mt-2" />
+}
+
+<MudSwitch T="bool"
+           @bind-Value="_model.SetWakeUpDestination"
+           @bind-Value:after="OnChanged"
+           Color="Color.Primary"
+           Label="Make the controller the wake-up destination of sleeping devices"
+           Class="mt-4" />
+<MudSwitch T="bool"
+           @bind-Value="_model.ConfigureLifeline"
+           @bind-Value:after="OnChanged"
+           Color="Color.Primary"
+           Label="Add the controller to a device's lifeline when it is missing"
+           Class="mt-1" />
 
 @if (!IsCreating && Hub is not null)
 {
@@ -75,6 +150,7 @@
 }
 
 @code {
+    private ImmutableArray<string> _ports = [];
     private ZWaveConnectionModel _model = new();
     private ZWaveConnectionModel _original = new();
     private List<DeviceRow> _rows = [];
@@ -99,6 +175,7 @@
 
     protected override void OnInitialized()
     {
+        _ports = ZWaveSerialPorts.GetPortNames();
         if (Hub is null)
         {
             return;
