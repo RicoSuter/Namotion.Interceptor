@@ -25,4 +25,14 @@ public class ZWaveSerialPortsTests
         // Assert
         Assert.Equal(new[] { "COM3", "COM7" }, ports);
     }
+
+    [Fact]
+    public void WhenPortsHaveNumbersOfDifferentLengths_ThenTheyAreSortedByTheirNumber()
+    {
+        // Act
+        var ports = ZWaveSerialPorts.Order([], ["COM10", "COM3", "COM1", "/dev/ttyUSB10", "/dev/ttyUSB2"]);
+
+        // Assert
+        Assert.Equal(new[] { "/dev/ttyUSB2", "/dev/ttyUSB10", "COM1", "COM3", "COM10" }, ports);
+    }
 }
