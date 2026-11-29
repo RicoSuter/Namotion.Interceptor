@@ -2,6 +2,7 @@ using System.Reactive.Subjects;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Inputs;
+using ButtonStateValue = HomeBlaze.Abstractions.Inputs.ButtonState;
 using Namotion.Devices.ZWave.Mapping;
 using Namotion.Interceptor.Attributes;
 using Namotion.ZWave.CommandClasses;
@@ -9,11 +10,10 @@ using Namotion.ZWave.CommandClasses;
 namespace Namotion.Devices.ZWave;
 
 /// <summary>
-/// A scene of Central Scene. Key Pressed 1x to 5x is a <see cref="HomeBlaze.Abstractions.Inputs.ButtonState.Release"/>
-/// with that press count; the first Key Held Down is <see cref="HomeBlaze.Abstractions.Inputs.ButtonState.Down"/>, the
-/// next one <see cref="HomeBlaze.Abstractions.Inputs.ButtonState.Repeat"/>, and Key Released, or no further Key Held
-/// Down within <see cref="HeldTimeout"/> (<see cref="SlowRefreshHeldTimeout"/> with Slow Refresh), is a
-/// <see cref="HomeBlaze.Abstractions.Inputs.ButtonState.LongRelease"/>.
+/// A scene of Central Scene. Key Pressed 1x to 5x is a <see cref="ButtonStateValue.Release"/> with that press count;
+/// the first Key Held Down is <see cref="ButtonStateValue.Down"/>, the next one <see cref="ButtonStateValue.Repeat"/>,
+/// and Key Released, or no further Key Held Down within <see cref="HeldTimeout"/> (<see cref="SlowRefreshHeldTimeout"/>
+/// with Slow Refresh), is a <see cref="ButtonStateValue.LongRelease"/>.
 /// </summary>
 [InterceptorSubject]
 public partial class ZWaveButton : ZWaveComponent, IMultiPressButtonDevice, IObservable<ButtonEvent>, ITitleProvider, IIconProvider
@@ -35,7 +35,7 @@ public partial class ZWaveButton : ZWaveComponent, IMultiPressButtonDevice, IObs
     internal ZWaveButton(ZWaveDevice device, ZWaveComponentKey key, ZWaveCommandClassId source)
         : base(device, key, source)
     {
-        ButtonState = HomeBlaze.Abstractions.Inputs.ButtonState.None;
+        ButtonState = ButtonStateValue.None;
         PressCount = null;
     }
 
@@ -56,7 +56,7 @@ public partial class ZWaveButton : ZWaveComponent, IMultiPressButtonDevice, IObs
 
     /// <inheritdoc />
     [Derived]
-    public string IconName => ButtonState is null or HomeBlaze.Abstractions.Inputs.ButtonState.None ? "RadioButtonUnchecked" : "RadioButtonChecked";
+    public string IconName => ButtonState is null or ButtonStateValue.None ? "RadioButtonUnchecked" : "RadioButtonChecked";
 
     /// <inheritdoc />
     public IDisposable Subscribe(IObserver<ButtonEvent> observer) => _events.Subscribe(observer);
@@ -74,13 +74,13 @@ public partial class ZWaveButton : ZWaveComponent, IMultiPressButtonDevice, IObs
             switch (notification.KeyAttributes)
             {
                 case CentralSceneKeyAttributes.KeyHeldDown:
-                    if (ButtonState == HomeBlaze.Abstractions.Inputs.ButtonState.Down)
+                    if (ButtonState == ButtonStateValue.Down)
                     {
-                        SetAndEmit(HomeBlaze.Abstractions.Inputs.ButtonState.Repeat, pressCount: null);
+                        SetAndEmit(ButtonStateValue.Repeat, pressCount: null);
                     }
                     else if (!IsHeld)
                     {
-                        SetAndEmit(HomeBlaze.Abstractions.Inputs.ButtonState.Down, pressCount: null);
+                        SetAndEmit(ButtonStateValue.Down, pressCount: null);
                     }
 
                     StartHeldTimer(notification.SlowRefresh ? SlowRefreshHeldTimeout : HeldTimeout);
@@ -100,7 +100,7 @@ public partial class ZWaveButton : ZWaveComponent, IMultiPressButtonDevice, IObs
                             EndHold();
                         }
 
-                        SetAndEmit(HomeBlaze.Abstractions.Inputs.ButtonState.Release, pressCount);
+                        SetAndEmit(ButtonStateValue.Release, pressCount);
                         ResetToNone();
                     }
 
@@ -130,7 +130,7 @@ public partial class ZWaveButton : ZWaveComponent, IMultiPressButtonDevice, IObs
         base.Dispose(disposing);
     }
 
-    private bool IsHeld => ButtonState is HomeBlaze.Abstractions.Inputs.ButtonState.Down or HomeBlaze.Abstractions.Inputs.ButtonState.Repeat;
+    private bool IsHeld => ButtonState is ButtonStateValue.Down or ButtonStateValue.Repeat;
 
     // Called under _lock.
     private void StartHeldTimer(TimeSpan timeout)
@@ -157,7 +157,7 @@ public partial class ZWaveButton : ZWaveComponent, IMultiPressButtonDevice, IObs
         _heldTimer?.Dispose();
         _heldTimer = null;
         _heldGeneration++;
-        SetAndEmit(HomeBlaze.Abstractions.Inputs.ButtonState.LongRelease, pressCount: null);
+        SetAndEmit(ButtonStateValue.LongRelease, pressCount: null);
         ResetToNone();
     }
 
@@ -180,6 +180,6 @@ public partial class ZWaveButton : ZWaveComponent, IMultiPressButtonDevice, IObs
     private void ResetToNone()
     {
         PressCount = null;
-        ButtonState = HomeBlaze.Abstractions.Inputs.ButtonState.None;
+        ButtonState = ButtonStateValue.None;
     }
 }
