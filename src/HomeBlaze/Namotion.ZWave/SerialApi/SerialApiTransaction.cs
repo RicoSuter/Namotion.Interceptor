@@ -14,8 +14,9 @@ internal sealed class SerialApiTransaction
     // Set by the read loop when any attempt got an ACK, NAK or CAN, also one that came after its attempt timed out.
     private volatile bool _answered;
 
-    // Read and written only by the read loop, which handles the ACK and the response in their order on the line.
-    private bool _acknowledged;
+    // Written only by the read loop, which handles the ACK and the response in their order on the line; the send loop
+    // reads it after a retransmission delay.
+    private volatile bool _acknowledged;
 
     public SerialApiTransaction(byte function, byte[] frame, bool expectsResponse, CancellationToken cancellationToken)
     {
@@ -54,6 +55,11 @@ internal sealed class SerialApiTransaction
     /// Whether the controller answered any attempt with an ACK, NAK or CAN, also after the attempt timed out.
     /// </summary>
     public bool WasAnswered => _answered;
+
+    /// <summary>
+    /// Whether the controller acknowledged any attempt, also after the attempt timed out.
+    /// </summary>
+    public bool WasAcknowledged => _acknowledged;
 
     public void Complete(DataFrame response)
     {
@@ -102,7 +108,11 @@ internal sealed class SerialApiTransaction
         }
 
         _answered = true;
-        _acknowledged |= kind == FrameKind.Ack;
+        if (kind == FrameKind.Ack)
+        {
+            _acknowledged = true;
+        }
+
         return acknowledgement.IsExpired ? AcknowledgementMatch.Late : AcknowledgementMatch.Current;
     }
 

@@ -121,7 +121,7 @@ public class SerialApiDriverRetransmissionTests
     }
 
     [Fact]
-    public async Task WhenLateAcksArriveDuringTheRetransmissionDelays_ThenTheyCountAsAnswersAndTheRequestTimesOut()
+    public async Task WhenALateAckArrivesDuringTheRetransmissionDelay_ThenTheFrameIsNotWrittenAgainAndTheResponseIsReturned()
     {
         // Arrange
         var time = new TimerRecordingTimeProvider();
@@ -134,13 +134,42 @@ public class SerialApiDriverRetransmissionTests
         await time.WaitForTimerAsync(AcknowledgementTimeout);
         time.Advance(AcknowledgementTimeout);
         await time.WaitForTimerAsync(FirstRetransmissionDelay);
-        await SendLateAckAsync(occurrence: 1);
+        await SendLateAcknowledgementAsync(stick, logger, FrameHeader.Ack, occurrence: 1);
+        time.Advance(FirstRetransmissionDelay);
+
+        var responseTimer = await time.WaitForTimerAsync(ResponseTimeout);
+        stick.SendFrame(FrameType.Response, FunctionId.GetControllerId, 0xC0, 0xFF, 0xEE, 0x01, 0x01);
+        var response = await request.WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Equal(FunctionId.GetControllerId, response.Function);
+        Assert.Single(stick.ReceivedDataFrames);
+        Assert.Single(time.Timers, timer => timer.DueTime == AcknowledgementTimeout);
+        Assert.Equal(AcknowledgementTimeout + FirstRetransmissionDelay, responseTimer.StartedAt);
+        Assert.DoesNotContain(logger.Entries, entry => entry.Message.Contains("unexpected"));
+    }
+
+    [Fact]
+    public async Task WhenLateNaksArriveDuringTheRetransmissionDelays_ThenTheyCountAsAnswersAndTheRequestTimesOut()
+    {
+        // Arrange
+        var time = new TimerRecordingTimeProvider();
+        var logger = new RecordingLogger();
+        var stick = new FakeZWaveStick { AcknowledgesFrames = false };
+        await using var driver = await stick.StartDriverAsync(time, logger);
+
+        // Act
+        var request = driver.SendRequestAsync(FunctionId.GetControllerId, default, CancellationToken.None);
+        await time.WaitForTimerAsync(AcknowledgementTimeout);
+        time.Advance(AcknowledgementTimeout);
+        await time.WaitForTimerAsync(FirstRetransmissionDelay);
+        await SendLateAcknowledgementAsync(stick, logger, FrameHeader.Nak, occurrence: 1);
         time.Advance(FirstRetransmissionDelay);
 
         await time.WaitForTimerAsync(AcknowledgementTimeout, occurrence: 2);
         time.Advance(AcknowledgementTimeout);
         await time.WaitForTimerAsync(SecondRetransmissionDelay);
-        await SendLateAckAsync(occurrence: 2);
+        await SendLateAcknowledgementAsync(stick, logger, FrameHeader.Nak, occurrence: 2);
         time.Advance(SecondRetransmissionDelay);
 
         await time.WaitForTimerAsync(AcknowledgementTimeout, occurrence: 3);
@@ -152,13 +181,6 @@ public class SerialApiDriverRetransmissionTests
         Assert.False(driver.Completion.IsCompleted);
         Assert.Equal(3, stick.ReceivedDataFrames.Count);
         Assert.DoesNotContain(logger.Entries, entry => entry.Message.Contains("unexpected"));
-
-        async Task SendLateAckAsync(int occurrence)
-        {
-            stick.SendToHost(FrameHeader.Ack);
-            await AsyncTestHelpers.WaitUntilAsync(() => logger.Entries.Count(entry => entry.Level == LogLevel.Debug
-                && entry.Message == "Received a late Ack to function 0x20 after its attempt timed out.") == occurrence);
-        }
     }
 
     [Fact]
@@ -233,5 +255,13 @@ public class SerialApiDriverRetransmissionTests
         Assert.False(completedBeforeTimeout);
         Assert.IsType<ZWaveTimeoutException>(exception);
         Assert.Single(stick.ReceivedDataFrames);
+    }
+
+    private static async Task SendLateAcknowledgementAsync(FakeZWaveStick stick, RecordingLogger logger, byte header, int occurrence)
+    {
+        var kind = header == FrameHeader.Ack ? "Ack" : "Nak";
+        stick.SendToHost(header);
+        await AsyncTestHelpers.WaitUntilAsync(() => logger.Entries.Count(entry => entry.Level == LogLevel.Debug
+            && entry.Message == $"Received a late {kind} to function 0x20 after its attempt timed out.") == occurrence);
     }
 }

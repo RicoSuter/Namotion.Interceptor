@@ -191,6 +191,13 @@ internal sealed class SerialApiDriver : IAsyncDisposable
             {
                 _logger.TryLog(LogLevel.Debug, null, "Retransmitting function 0x{Function:X2} after {Result}.", transaction.Function, result?.ToString() ?? "a timeout");
                 await Task.Delay(TimeSpan.FromMilliseconds(100 + (attempt - 1) * 1000), _options.TimeProvider, stopping).ConfigureAwait(false);
+
+                // The controller executes an acknowledged request, also one acknowledged late, so another write would run it twice.
+                if (transaction.WasAcknowledged)
+                {
+                    _logger.TryLog(LogLevel.Debug, null, "Not retransmitting function 0x{Function:X2}: an earlier attempt was acknowledged late.", transaction.Function);
+                    return;
+                }
             }
         }
 
