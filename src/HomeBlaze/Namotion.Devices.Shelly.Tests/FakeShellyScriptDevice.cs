@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace Namotion.Devices.Shelly.Tests;
@@ -75,13 +76,28 @@ internal sealed class FakeShellyScriptDevice : HttpMessageHandler
         if (Find(parameters) is not { } script)
             return NotFound(parameters);
 
-        var start = Math.Min(parameters["offset"]?.GetValue<int>() ?? 0, script.Code.Length);
+        var requestedOffset = parameters["offset"]?.GetValue<int>() ?? 0;
+        if (script.UndecodableFromOffset is { } undecodableOffset
+            && requestedOffset + (parameters["len"]?.GetValue<int>() ?? script.Code.Length) > undecodableOffset)
+            return SplitCharacterPage(script, undecodableOffset);
+
+        var start = Math.Min(requestedOffset, script.Code.Length);
         var length = Math.Min(parameters["len"]?.GetValue<int>() ?? script.Code.Length, script.Code.Length - start);
         return Result(new JsonObject
         {
             ["data"] = script.Code.Substring(start, length),
             ["left"] = script.Code.Length - start - length
         });
+    }
+
+    // A page boundary can cut a multi-byte UTF-8 character in half; the page then holds a lone lead byte, which no C# string can carry.
+    private static HttpResponseMessage SplitCharacterPage(FakeScript script, int offset)
+    {
+        var prefix = JsonSerializer.Serialize(script.Code[..Math.Min(offset, script.Code.Length)]);
+        var body = new List<byte>(Encoding.UTF8.GetBytes($"{{\"id\":1,\"src\":\"shellytest\",\"result\":{{\"data\":{prefix[..^1]}"));
+        body.Add(0xC3);
+        body.AddRange(Encoding.UTF8.GetBytes("\",\"left\":1}}"));
+        return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(body.ToArray()) };
     }
 
     private HttpResponseMessage Create(JsonObject parameters)
@@ -180,4 +196,7 @@ internal sealed class FakeScript
     public bool IsEnabled { get; set; }
 
     public bool IsRunning { get; set; }
+
+    /// <summary>When set, a Script.GetCode that reaches past this offset returns a page ending in half a UTF-8 character.</summary>
+    public int? UndecodableFromOffset { get; set; }
 }

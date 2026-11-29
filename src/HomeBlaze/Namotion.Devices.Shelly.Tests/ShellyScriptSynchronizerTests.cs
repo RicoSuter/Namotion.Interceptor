@@ -47,7 +47,7 @@ public class ShellyScriptSynchronizerTests
         AssertInstalled(device, script);
         Assert.Equal(new ShellyScriptSyncResult(ShellyScriptState.Running, script.Id, null), result);
         Assert.Equal(
-            new[] { "Script.Create", "Script.PutCode", "Script.PutCode", "Script.PutCode", "Script.PutCode", "Script.SetConfig", "Script.Start" },
+            new[] { "Script.Create", "Script.PutCode", "Script.PutCode", "Script.PutCode", "Script.PutCode", "Script.Start", "Script.SetConfig" },
             device.WriteCalls);
     }
 
@@ -78,7 +78,7 @@ public class ShellyScriptSynchronizerTests
 
         // Assert
         AssertInstalled(device, script);
-        Assert.Equal(new[] { "Script.SetConfig", "Script.Start" }, device.WriteCalls);
+        Assert.Equal(new[] { "Script.Start", "Script.SetConfig" }, device.WriteCalls);
     }
 
     [Fact]
@@ -89,12 +89,12 @@ public class ShellyScriptSynchronizerTests
         var script = device.Add(Definition.Name, ShellyScriptDefinition.ManagedHeader + "\n// older code\n");
 
         // Act
-        await InstallAsync(device);
+        var result = await InstallAsync(device);
 
         // Assert
         AssertInstalled(device, script);
-        Assert.Equal("Script.Stop", device.WriteCalls.First());
-        Assert.Equal("Script.Start", device.WriteCalls.Last());
+        Assert.Equal(new ShellyScriptSyncResult(ShellyScriptState.Running, script.Id, null), result);
+        Assert.Equal(new[] { "Script.Stop", "Script.PutCode", "Script.PutCode", "Script.PutCode", "Script.PutCode", "Script.Start" }, device.WriteCalls);
     }
 
     [Fact]
@@ -111,7 +111,7 @@ public class ShellyScriptSynchronizerTests
         AssertInstalled(device, copy);
         Assert.Single(device.Scripts);
         Assert.Equal(copy.Id, result.ScriptId);
-        Assert.Equal(new[] { "Script.SetConfig", "Script.Stop" }, device.WriteCalls.Take(2));
+        Assert.Equal(new[] { "Script.SetConfig", "Script.Stop", "Script.PutCode", "Script.PutCode", "Script.PutCode", "Script.PutCode", "Script.Start" }, device.WriteCalls);
     }
 
     [Fact]
@@ -122,11 +122,13 @@ public class ShellyScriptSynchronizerTests
         var renamed = device.Add("My renamed script", Definition.UploadedCode);
 
         // Act
-        await InstallAsync(device);
+        var result = await InstallAsync(device);
 
         // Assert
         AssertInstalled(device, renamed);
         Assert.Single(device.Scripts);
+        Assert.Equal(new ShellyScriptSyncResult(ShellyScriptState.Running, renamed.Id, null), result);
+        Assert.Equal(new[] { "Script.SetConfig" }, device.WriteCalls);
     }
 
     [Fact]
@@ -267,6 +269,101 @@ public class ShellyScriptSynchronizerTests
         // Act & Assert
         var exception = await Assert.ThrowsAsync<ShellyRpcException>(() => InstallAsync(device));
         Assert.Contains("Injected failure of Script.Start", exception.Message);
+    }
+
+    [Fact]
+    public async Task WhenHomeBlazeScriptIsCurrentAndEnabledButStopped_ThenOnlyStarts()
+    {
+        // Arrange
+        var device = new FakeShellyScriptDevice();
+        var script = device.Add(Definition.Name, Definition.UploadedCode, isRunning: false);
+
+        // Act
+        await InstallAsync(device);
+
+        // Assert
+        AssertInstalled(device, script);
+        Assert.Equal(new[] { "Script.Start" }, device.WriteCalls);
+    }
+
+    [Fact]
+    public async Task WhenHomeBlazeScriptIsCurrentAndRunningButNotEnabled_ThenOnlyEnables()
+    {
+        // Arrange
+        var device = new FakeShellyScriptDevice();
+        var script = device.Add(Definition.Name, Definition.UploadedCode, isEnabled: false);
+
+        // Act
+        await InstallAsync(device);
+
+        // Assert
+        AssertInstalled(device, script);
+        Assert.Equal(new[] { "Script.SetConfig" }, device.WriteCalls);
+    }
+
+    [Fact]
+    public async Task WhenForeignScriptHeadIsUndecodable_ThenItDoesNotBlockTheInstall()
+    {
+        // Arrange
+        var device = new FakeShellyScriptDevice();
+        var foreign = device.Add("Garage door", "// my own script\n");
+        foreign.UndecodableFromOffset = 0;
+
+        // Act
+        var result = await InstallAsync(device);
+
+        // Assert
+        Assert.Equal(ShellyScriptState.Running, result.State);
+        Assert.Equal(2, device.Scripts.Count);
+        Assert.Equal("// my own script\n", foreign.Code);
+        AssertInstalled(device, device.Scripts.Single(script => script.Name == Definition.Name));
+    }
+
+    [Fact]
+    public async Task WhenHomeBlazeScriptCodeReadIsUndecodable_ThenItIsUploadedAgain()
+    {
+        // Arrange
+        var device = new FakeShellyScriptDevice();
+        var script = device.Add(Definition.Name, Definition.UploadedCode);
+        script.UndecodableFromOffset = 500;
+
+        // Act
+        var result = await InstallAsync(device);
+
+        // Assert
+        AssertInstalled(device, script);
+        Assert.Equal(new ShellyScriptSyncResult(ShellyScriptState.Running, script.Id, null), result);
+        Assert.Equal(new[] { "Script.Stop", "Script.PutCode", "Script.PutCode", "Script.PutCode", "Script.PutCode", "Script.Start" }, device.WriteCalls);
+    }
+
+    [Theory]
+    [InlineData("Script.List")]
+    [InlineData("Script.GetCode")]
+    [InlineData("Script.Create")]
+    [InlineData("Script.SetConfig")]
+    [InlineData("Script.Stop")]
+    public async Task WhenRpcStepFails_ThenThrowsWithDeviceMessage(string failingMethod)
+    {
+        // Arrange
+        var device = new FakeShellyScriptDevice { FailWhen = (method, _) => method == failingMethod };
+        if (failingMethod is "Script.GetCode" or "Script.Stop")
+            device.Add(Definition.Name, ShellyScriptDefinition.ManagedHeader + "\n// older code\n");
+
+        // Act & Assert
+        var exception = await Assert.ThrowsAsync<ShellyRpcException>(() => InstallAsync(device));
+        Assert.Contains($"Injected failure of {failingMethod}", exception.Message);
+    }
+
+    [Fact]
+    public async Task WhenDeleteFailsWhileRemoving_ThenThrowsWithDeviceMessage()
+    {
+        // Arrange
+        var device = new FakeShellyScriptDevice { FailWhen = (method, _) => method == "Script.Delete" };
+        device.Add(Definition.Name, Definition.UploadedCode, isRunning: false);
+
+        // Act & Assert
+        var exception = await Assert.ThrowsAsync<ShellyRpcException>(() => RemoveAsync(device));
+        Assert.Contains("Injected failure of Script.Delete", exception.Message);
     }
 
     [Fact]

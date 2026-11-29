@@ -61,15 +61,15 @@ internal static class ShellyScriptSynchronizer
             var created = await rpc.CallAsync("Script.Create", new JsonObject { ["name"] = definition.Name }, cancellationToken);
             var id = created.GetProperty("id").GetInt32();
             await UploadAsync(rpc, id, definition.UploadedCode, cancellationToken);
-            await SetConfigAsync(rpc, id, new JsonObject { ["enable"] = true }, cancellationToken);
             await rpc.CallAsync("Script.Start", IdParameters(id), cancellationToken);
+            await SetConfigAsync(rpc, id, new JsonObject { ["enable"] = true }, cancellationToken);
             return new ShellyScriptSyncResult(ShellyScriptState.Running, id, null);
         }
 
         var (existing, isCopy) = candidates[0];
         var isRunning = existing.IsRunning;
 
-        // Renaming first makes an interrupted takeover look like a HomeBlaze script with differing code.
+        // Renaming first means an interrupted takeover is found again on the next sync, as HomeBlaze's or as a copy.
         if (isCopy)
             await SetConfigAsync(rpc, existing.Id, new JsonObject { ["name"] = definition.Name }, cancellationToken);
 
@@ -85,11 +85,12 @@ internal static class ShellyScriptSynchronizer
             await UploadAsync(rpc, existing.Id, definition.UploadedCode, cancellationToken);
         }
 
-        if (!existing.IsEnabled)
-            await SetConfigAsync(rpc, existing.Id, new JsonObject { ["enable"] = true }, cancellationToken);
-
+        // Start first: a start refused at the device's limit of running scripts must not leave an enabled script behind.
         if (!isRunning)
             await rpc.CallAsync("Script.Start", IdParameters(existing.Id), cancellationToken);
+
+        if (!existing.IsEnabled)
+            await SetConfigAsync(rpc, existing.Id, new JsonObject { ["enable"] = true }, cancellationToken);
 
         return new ShellyScriptSyncResult(ShellyScriptState.Running, existing.Id, null);
     }
@@ -152,12 +153,17 @@ internal static class ShellyScriptSynchronizer
             ["len"] = HeadLength
         }, cancellationToken);
 
-        var data = head.GetProperty("data").GetString() ?? string.Empty;
-        var left = head.GetProperty("left").GetInt32();
+        var data = ReadData(head);
+        var left = ReadLeft(head);
+        var isNamed = script.Name == definition.Name;
+
+        // A page boundary can split a multi-byte character, so the head of a user's own script may be undecodable.
+        if (data == null)
+            return isNamed ? ScriptKind.ForeignWithHomeBlazeName : ScriptKind.Foreign;
+
         var newLineIndex = data.IndexOf('\n');
         var firstLine = newLineIndex >= 0 ? data[..newLineIndex] : data;
         var hasManagedHeader = firstLine == ShellyScriptDefinition.ManagedHeader;
-        var isNamed = script.Name == definition.Name;
 
         if (isNamed && (hasManagedHeader || (data.Length == 0 && left == 0)))
             return ScriptKind.HomeBlaze;
@@ -166,7 +172,8 @@ internal static class ShellyScriptSynchronizer
         return isNamed ? ScriptKind.ForeignWithHomeBlazeName : ScriptKind.Foreign;
     }
 
-    private static async Task<string> ReadCodeAsync(ShellyRpcClient rpc, int id, CancellationToken cancellationToken)
+    /// <returns>The code, or null when a page could not be decoded (the code then counts as differing).</returns>
+    private static async Task<string?> ReadCodeAsync(ShellyRpcClient rpc, int id, CancellationToken cancellationToken)
     {
         var code = new StringBuilder();
         var offset = 0;
@@ -179,15 +186,37 @@ internal static class ShellyScriptSynchronizer
                 ["len"] = ReadPageSize
             }, cancellationToken);
 
-            var data = page.GetProperty("data").GetString() ?? string.Empty;
+            var data = ReadData(page);
+            if (data == null)
+                return null;
+
             code.Append(data);
             offset += Encoding.UTF8.GetByteCount(data);
 
             // An empty page with bytes left would loop forever; the partial code then differs and is uploaded again.
-            if (page.GetProperty("left").GetInt32() <= 0 || data.Length == 0)
+            if (ReadLeft(page) <= 0 || data.Length == 0)
                 return code.ToString();
         }
     }
+
+    /// <returns>The page data, an empty string when absent, or null when it is not valid UTF-8.</returns>
+    private static string? ReadData(JsonElement page)
+    {
+        if (page.ValueKind != JsonValueKind.Object || !page.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.String)
+            return string.Empty;
+
+        try
+        {
+            return data.GetString();
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
+    private static int ReadLeft(JsonElement page) =>
+        page.ValueKind == JsonValueKind.Object && page.TryGetProperty("left", out var left) && left.TryGetInt32(out var value) ? value : 0;
 
     private static async Task UploadAsync(ShellyRpcClient rpc, int id, string code, CancellationToken cancellationToken)
     {
