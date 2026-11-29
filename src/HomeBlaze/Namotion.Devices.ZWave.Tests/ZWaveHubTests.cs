@@ -134,6 +134,20 @@ public class ZWaveHubTests
     }
 
     [Fact]
+    public async Task WhenTheHubIsStartedAfterItsDisposal_ThenItThrowsAndOpensNothing()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+        var hub = ZWaveTestHost.CreateHub(simulator);
+        hub.Dispose();
+
+        // Act & Assert
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => hub.StartAsync(CancellationToken.None));
+        Assert.Null(hub.ExecuteTask);
+        Assert.Equal(0, simulator.CountConnects());
+    }
+
+    [Fact]
     public async Task WhenADeviceConfigurationIsUpdated_ThenItIsWrittenAndTheNameAppliesWithoutAReconnect()
     {
         // Arrange

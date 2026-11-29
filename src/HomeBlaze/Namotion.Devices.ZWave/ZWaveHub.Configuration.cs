@@ -20,6 +20,8 @@ public partial class ZWaveHub
     private ZWaveHubSettings? _attemptSettings;
     private CancellationTokenSource? _attemptCancellation;
 
+    private volatile bool _isDisposed;
+
     /// <summary>
     /// Applies the configuration: a changed name applies at once; a changed connection, SDK option, home ID or hidden
     /// device ends the current connection attempt, also its backoff wait, and connects again at once. Returns without
@@ -41,12 +43,21 @@ public partial class ZWaveHub
         return Task.CompletedTask;
     }
 
+    /// <summary>Starts the background service, which connects and reconnects to the stick until it is stopped.</summary>
+    /// <exception cref="ObjectDisposedException">The hub is disposed.</exception>
+    public override Task StartAsync(CancellationToken cancellationToken)
+    {
+        ObjectDisposedException.ThrowIf(_isDisposed, this);
+        return base.StartAsync(cancellationToken);
+    }
+
     /// <summary>
     /// Stops the background service without waiting for it, and disposes the devices once it ended, as a handler that still
     /// runs may create a component until the SDK controller is disposed.
     /// </summary>
     public override void Dispose()
     {
+        _isDisposed = true;
         base.Dispose();
         if (ExecuteTask is { IsCompleted: false } executeTask)
         {
