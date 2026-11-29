@@ -472,6 +472,80 @@ public class SubjectBrowserLayoutTests
     }
 
     [Theory]
+    [InlineData(1280, 720)]
+    [InlineData(390, 844)]
+    public async Task WhenTheTitleOfAChildIsLongerThanThePane_ThenItsRowStaysOnOneLineWithTheTitleCutAndShownInFullOnHover(int width, int height)
+    {
+        // Arrange
+        const string longTitle = "Z-Wave hub (usb-0658_0200-if00) of the controller in the basement next to the heating";
+        var (name, subject) = await _fixture.AddSubjectToRootAsync<KeyedChildListsSubject>();
+        try
+        {
+            subject.Items = new Dictionary<string, ChildListSubject>
+            {
+                [longTitle] = CreateChildList(),
+                ["Short"] = CreateChildList()
+            };
+
+            // Act
+            var page = await OpenAsync($"browser/{name}", width, height, paneCount: 2);
+            // The second pane, which stays the pane of the subject once a child opens a pane after it.
+            var pane = page.Locator("#scrollContainer [data-testid='subject-pane']").Nth(1);
+            var longRow = ChildRow(pane, longTitle);
+            var shortRow = ChildRow(pane, "Short");
+            await Assertions.Expect(longRow.Locator(".mud-chip")).ToHaveTextAsync("9", new() { Timeout = PageLoadTimeout });
+            await Assertions.Expect(shortRow.Locator(".mud-chip")).ToHaveTextAsync("9", new() { Timeout = PageLoadTimeout });
+
+            // Assert
+            await Assertions.Expect(longRow.Locator(".subject-pane-child-name")).ToHaveAttributeAsync("title", longTitle);
+            await AssertChildRowOnOneLineAsync(longRow, shortRow);
+
+            // Act: the selected row also shows the chevron.
+            await longRow.ClickAsync();
+            await WaitUntilSettledAsync(page, paneCount: 3);
+
+            // Assert
+            await Assertions.Expect(longRow.Locator(".mud-icon-root")).ToHaveCountAsync(2, new() { Timeout = PageLoadTimeout });
+            await AssertChildRowOnOneLineAsync(longRow, shortRow);
+        }
+        finally
+        {
+            _fixture.RemoveSubjectFromRoot(name, subject);
+        }
+
+        static ChildListSubject CreateChildList() => new()
+        {
+            Items = Enumerable.Range(0, 9).Select(_ => new NestedConfigurationSubject()).ToArray()
+        };
+    }
+
+    // The row of a child in the lists of a pane, by the whole title the pane shows for it.
+    private static ILocator ChildRow(ILocator pane, string title) =>
+        pane.Locator(".mud-list-item").Filter(new()
+        {
+            Has = pane.Page.Locator(".subject-pane-child-name")
+                .Filter(new() { HasTextRegex = new Regex($"^{Regex.Escape(title)}$") })
+        });
+
+    // The count of a row with a long title stays beside the cut title and inside the row, which is as high as a row with
+    // a short title.
+    private static async Task AssertChildRowOnOneLineAsync(ILocator longRow, ILocator shortRow)
+    {
+        var name = longRow.Locator(".subject-pane-child-name");
+        var nameBox = (await name.BoundingBoxAsync())!;
+        var countBox = (await longRow.Locator(".mud-chip").BoundingBoxAsync())!;
+        var rowBox = (await longRow.BoundingBoxAsync())!;
+        var shortRowBox = (await shortRow.BoundingBoxAsync())!;
+
+        Assert.True(countBox.Y < nameBox.Y + nameBox.Height && countBox.Y + countBox.Height > nameBox.Y,
+            $"The count at {countBox.Y}..{countBox.Y + countBox.Height} is not on the line of the title at {nameBox.Y}..{nameBox.Y + nameBox.Height}.");
+        Assert.True(countBox.X >= nameBox.X + nameBox.Width - 1, "The count is not right of the title.");
+        Assert.True(countBox.X + countBox.Width <= rowBox.X + rowBox.Width + 1, "The count runs past the end of the row.");
+        Assert.Equal(shortRowBox.Height, rowBox.Height, 1.0);
+        Assert.True(await name.EvaluateAsync<bool>("element => element.scrollWidth > element.clientWidth"), "The title is not cut.");
+    }
+
+    [Theory]
     [InlineData("https://example.com/page", UriKind.Absolute, true)]
     [InlineData("javascript:alert(1)", UriKind.Absolute, false)]
     [InlineData("page", UriKind.Relative, false)]
