@@ -77,9 +77,13 @@ internal sealed class DeviceFileReader(string devicesDirectory)
         {
             if (name == ImportProperty)
             {
-                foreach (var (importedName, importedValue) in ResolveImport(value, path, depth, properties))
+                var imported = ResolveImport(value, path, depth, properties);
+                var importedProperties = imported.ToArray();
+                // Clear detaches the values from the resolved import, so they can move into the result without a copy.
+                imported.Clear();
+                foreach (var (importedName, importedValue) in importedProperties)
                 {
-                    result[importedName] = importedValue?.DeepClone();
+                    result[importedName] = importedValue;
                 }
             }
             else if (properties is null || properties.Contains(name))

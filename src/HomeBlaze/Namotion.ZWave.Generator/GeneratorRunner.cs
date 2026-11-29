@@ -1,3 +1,4 @@
+using Namotion.ZWave.DeviceDatabase;
 using Namotion.ZWave.Generator.DeviceDatabase;
 
 namespace Namotion.ZWave.Generator;
@@ -23,14 +24,13 @@ internal static class GeneratorRunner
         {
             var root = Path.GetFullPath(options.Root);
             var files = ZWaveCodeGenerator.Generate();
-            var index = options is { ZWaveJsConfigDirectory: { } configDirectory, ZWaveJsCommit: { } commit }
-                ? DeviceIndexBuilder.Build(configDirectory, DeviceIndexBuilder.ZWaveJsSourcePrefix + commit)
+            (ZWaveDeviceIndex Index, byte[] Bytes)? deviceIndex = options is { ZWaveJsConfigDirectory: { } configDirectory, ZWaveJsCommit: { } commit }
+                ? BuildIndex(configDirectory, commit)
                 : null;
-            var indexBytes = index is null ? null : DeviceIndexBuilder.Serialize(index);
 
             await WriteCodeAsync(root, files);
             await output.WriteLineAsync($"Generated {files.Count} files into {root}.");
-            if (index is not null && indexBytes is not null)
+            if (deviceIndex is var (index, indexBytes))
             {
                 var indexPath = Path.Combine(root, "Namotion.ZWave", "DeviceDatabase", "devices.json.gz");
                 Directory.CreateDirectory(Path.GetDirectoryName(indexPath)!);
@@ -46,6 +46,12 @@ internal static class GeneratorRunner
             await error.WriteLineAsync("Generation failed: " + exception.Message.ReplaceLineEndings(" "));
             return 1;
         }
+    }
+
+    private static (ZWaveDeviceIndex Index, byte[] Bytes) BuildIndex(string configDirectory, string commit)
+    {
+        var index = DeviceIndexBuilder.Build(configDirectory, DeviceIndexBuilder.ZWaveJsSourcePrefix + commit);
+        return (index, DeviceIndexBuilder.Serialize(index));
     }
 
     private static async Task WriteCodeAsync(string root, IReadOnlyDictionary<string, string> files)

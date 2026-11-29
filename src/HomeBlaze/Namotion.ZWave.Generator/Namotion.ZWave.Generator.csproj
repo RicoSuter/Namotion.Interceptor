@@ -16,7 +16,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- The index contract and the condition parser are shared with the library; compiling them in keeps the generator independent of the library build. -->
     <Compile Include="..\Namotion.ZWave\DeviceDatabase\ZWaveDeviceIndex.cs" LinkBase="Shared" />
     <Compile Include="..\Namotion.ZWave\DeviceDatabase\ZWaveDeviceCondition.cs" LinkBase="Shared" />
     <Compile Include="..\Namotion.ZWave\DeviceDatabase\ZWaveVersion.cs" LinkBase="Shared" />
