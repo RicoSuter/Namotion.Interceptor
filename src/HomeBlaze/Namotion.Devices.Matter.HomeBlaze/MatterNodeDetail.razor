@@ -1,45 +1,64 @@
-@* A node with the raw clusters of endpoint 0 and its devices with their parts and raw clusters. *@
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
 <div class="mt-4" data-testid="matter-node-detail">
     <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Spacing="2">
         <MudText Typo="Typo.h6">@(Node.Title ?? "Unnamed node")</MudText>
         <MudText Typo="Typo.body2" Class="mud-text-secondary">Node @Node.NodeId</MudText>
+        @if (Node.SerialNumber is { } serialNumber)
+        {
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">Serial @serialNumber</MudText>
+        }
         @if (MatterLinks.GetBrowserUrl(Node) is { } browserUrl)
         {
             <MudLink Href="@browserUrl" Typo="Typo.body2" data-testid="matter-node-open">Open in the browser</MudLink>
         }
+        <MudButton Variant="Variant.Outlined" Color="Color.Error" Size="Size.Small" StartIcon="@Icons.Material.Filled.Delete"
+                   Disabled="@_isRemoving" OnClick="RemoveAsync" data-testid="matter-node-remove">Remove</MudButton>
     </MudStack>
-    <MudText Typo="Typo.body2" Class="mud-text-secondary">@string.Join(" · ", GetIdentity())</MudText>
 
     <MudText Typo="Typo.subtitle2" Class="mt-3">Node (endpoint 0)</MudText>
     <MatterClusterList Clusters="Node.Clusters" />
 
     @foreach (var device in Node.Devices.Values.OrderBy(static device => device.EndpointNumber))
     {
-        <MatterDeviceSection @key="device" Device="device" Depth="0" />
+        <MatterDeviceSection @key="device" Device="device" />
     }
 </div>
 
 @code {
+    private bool _isRemoving;
+
     [Parameter, EditorRequired]
     public MatterNode Node { get; set; } = default!;
 
-    private IEnumerable<string> GetIdentity()
+    private async Task RemoveAsync()
     {
-        if (Node.Manufacturer is { } manufacturer)
+        var node = Node;
+        var confirmed = await DialogService.ShowMessageBoxAsync(
+            "Remove",
+            $"Remove '{node.Title ?? "Unnamed node"}' from Matter?",
+            yesText: "Remove",
+            cancelText: "Cancel");
+        if (confirmed != true)
         {
-            yield return manufacturer;
+            return;
         }
 
-        if (Node.Model is { } model)
+        _isRemoving = true;
+        try
         {
-            yield return model;
+            // The node leaves the list when the server reports it removed.
+            await node.RemoveAsync(CancellationToken.None);
         }
-
-        if (Node.SerialNumber is { } serialNumber)
+        catch (Exception exception)
         {
-            yield return "Serial " + serialNumber;
+            // Caught, because an exception of an event handler ends the user's connection to HomeBlaze.
+            Snackbar.Add($"'{node.Title ?? "Unnamed node"}' was not removed: {exception.Message}", Severity.Error);
         }
-
-        yield return Node.IsConnected ? "Connected" : "Not connected";
+        finally
+        {
+            _isRemoving = false;
+        }
     }
 }
