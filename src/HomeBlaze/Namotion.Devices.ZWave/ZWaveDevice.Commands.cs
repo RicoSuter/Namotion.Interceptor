@@ -158,7 +158,8 @@ public partial class ZWaveDevice
         var name = ZWaveSensorMapping.GetMeterName(report.MeterType, report.Scale);
         if (GetOrCreate(new(ZWaveComponentKind.Sensor, endpoint, Name: name), ZWaveCommandClassId.Meter) is ZWaveSensor sensor)
         {
-            sensor.Apply(ZWaveSensorMapping.GetMeterLabel(report.MeterType, report.Scale), value, report.ScaleDefinition?.Unit, timestamp);
+            // The label depends only on the entry's key, and building it allocates, so it is built for the first reading.
+            sensor.Apply(sensor.SensorType ?? ZWaveSensorMapping.GetMeterLabel(report.MeterType, report.Scale), value, report.ScaleDefinition?.Unit, timestamp);
         }
     }
 
@@ -205,7 +206,8 @@ public partial class ZWaveDevice
         var name = ZWaveNotificationMapping.GetBinarySensorName(report.SensorType);
         if (GetOrCreate(new(ZWaveComponentKind.Sensor, endpoint, Name: name), ZWaveCommandClassId.SensorBinary) is ZWaveSensor sensor)
         {
-            sensor.Apply($"Binary sensor {name["Binary".Length..]}", isDetected ? 1m : 0m, null, timestamp);
+            // As for a meter entry, the label is built for the first reading only.
+            sensor.Apply(sensor.SensorType ?? $"Binary sensor {ZWaveNotificationMapping.GetBinarySensorTypeName(report.SensorType)}", isDetected ? 1m : 0m, null, timestamp);
         }
     }
 

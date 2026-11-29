@@ -86,6 +86,24 @@ public class ZWaveDeviceTests
     }
 
     [Fact]
+    public void WhenUnmappedMeterReadingsArrive_ThenTheGenericEntryHasTheRegistryLabelAndTheLastValue()
+    {
+        // Arrange
+        var device = CreateReconciled(Facts.Node(Facts.Endpoint(0, 0x10, 0x01, (ZWaveCommandClassId.Meter, 3)).WithReports(
+            new MeterSupportedReport { MeterType = MeterType.ElectricMeter, RateType = MeterSupportedReportRateType.ImportOnly, MeterReset = false, MST = false, ScaleSupported0 = 0x10 })));
+
+        // Act
+        device.ApplyCommand(Received(Volts(230.1m)), Timestamp);
+        device.ApplyCommand(Received(Volts(229.8m)), Timestamp);
+
+        // Assert
+        var sensor = device.Sensors["0-ElectricVoltage"];
+        Assert.Equal("Electric V", sensor.SensorType);
+        Assert.Equal(229.8m, sensor.Value);
+        Assert.Equal("V", sensor.Unit);
+    }
+
+    [Fact]
     public void WhenTheFactsNoLongerContainAComponent_ThenReconciliationRemovesAndDisposesIt()
     {
         // Arrange
@@ -315,4 +333,6 @@ public class ZWaveDeviceTests
         ScaleBit2 = false,
         MeterValue = new byte[] { (byte)((int)(value * 10) >> 8), (byte)(int)(value * 10) }
     };
+
+    private static MeterReport Volts(decimal value) => Watts(value) with { ScaleBits10 = 0, ScaleBit2 = true };
 }

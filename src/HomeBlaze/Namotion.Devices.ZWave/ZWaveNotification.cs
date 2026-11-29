@@ -70,7 +70,7 @@ public partial class ZWaveNotification : ZWaveComponent, ITitleProvider, IIconPr
 
     internal void Apply(SensorAlarmReport report, DateTimeOffset timestamp)
     {
-        NotificationType = $"Sensor alarm {ZWaveNotificationMapping.GetSensorAlarmName(report.SensorType)["SensorAlarm".Length..]}";
+        NotificationType = $"Sensor alarm {ZWaveNotificationMapping.GetSensorAlarmTypeName(report.SensorType)}";
         Event = null;
         EventLabel = report.IsAlarm ? "Alarm" : IdleLabel;
         Status = report.SensorState;

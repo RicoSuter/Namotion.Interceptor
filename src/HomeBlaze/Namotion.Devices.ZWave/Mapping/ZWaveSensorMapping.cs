@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using Namotion.ZWave.CommandClasses;
 
 namespace Namotion.Devices.ZWave.Mapping;
@@ -37,6 +38,12 @@ internal static class ZWaveSensorMapping
     private static readonly string?[] WaterQuantities = ["Volume", "VolumeCubicFeet", "VolumeGallons", "PulseCount"];
     private static readonly string?[] ThermalQuantities = ["Energy", null, null, "PulseCount"];
     private static readonly string?[] UnknownQuantities = [null, null, null, "PulseCount"];
+
+    // Built once, as a meter names the generic entry of its reading on every report.
+    private static readonly FrozenDictionary<(MeterType MeterType, int Scale), string> MeterNames = (
+        from meterType in new[] { MeterType.ElectricMeter, MeterType.GasMeter, MeterType.WaterMeter, MeterType.HeatingMeter, MeterType.CoolingMeter }
+        from scale in Enumerable.Range(0, ElectricQuantities.Length)
+        select (meterType, scale)).ToFrozenDictionary(key => key, key => BuildMeterName(key.meterType, key.scale));
 
     /// <summary>
     /// Classifies a reading: Air temperature in °C or °F, relative humidity in percent, illuminance in lux, rain rate in
@@ -93,7 +100,19 @@ internal static class ZWaveSensorMapping
         };
 
     /// <summary>Gets the name of a generic meter entry: the meter type and the quantity, such as <c>ElectricVoltage</c>.</summary>
-    public static string GetMeterName(MeterType meterType, int scale)
+    public static string GetMeterName(MeterType meterType, int scale) =>
+        MeterNames.TryGetValue((meterType, scale), out var name) ? name : BuildMeterName(meterType, scale);
+
+    /// <summary>Gets the label of a meter scale from the meter registry, such as "Electric V".</summary>
+    public static string GetMeterLabel(MeterType meterType, int scale)
+    {
+        var definition = ZWaveMeterTypes.Get((byte)meterType);
+        return definition is null
+            ? GetMeterName(meterType, scale)
+            : $"{definition.Name} {definition.GetScale(scale)?.Label ?? $"scale {scale}"}";
+    }
+
+    private static string BuildMeterName(MeterType meterType, int scale)
     {
         var (type, quantities) = meterType switch
         {
@@ -107,14 +126,5 @@ internal static class ZWaveSensorMapping
 
         var quantity = scale >= 0 && scale < quantities.Length ? quantities[scale] : null;
         return type + (quantity ?? $"Scale{scale}");
-    }
-
-    /// <summary>Gets the label of a meter scale from the meter registry, such as "Electric V".</summary>
-    public static string GetMeterLabel(MeterType meterType, int scale)
-    {
-        var definition = ZWaveMeterTypes.Get((byte)meterType);
-        return definition is null
-            ? GetMeterName(meterType, scale)
-            : $"{definition.Name} {definition.GetScale(scale)?.Label ?? $"scale {scale}"}";
     }
 }

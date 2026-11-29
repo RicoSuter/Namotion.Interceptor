@@ -34,8 +34,8 @@ internal static class ZWaveNotificationMapping
     private const byte BinaryMotion = 12;
 
     // Names of the Sensor Alarm and Binary Sensor types, indexed by type; Binary Sensor type 0 is reserved.
-    private static readonly string[] SensorAlarmNames = ["GeneralPurpose", "Smoke", "CarbonMonoxide", "CarbonDioxide", "Heat", "Water"];
-    private static readonly string?[] BinarySensorNames =
+    private static readonly string[] SensorAlarmTypeNames = ["GeneralPurpose", "Smoke", "CarbonMonoxide", "CarbonDioxide", "Heat", "Water"];
+    private static readonly string?[] BinarySensorTypeNames =
     [
         null, "GeneralPurpose", "Smoke", "CarbonMonoxide", "CarbonDioxide", "Heat", "Water", "Freeze", "Tamper", "Auxiliary",
         "DoorWindow", "Tilt", "Motion", "GlassBreak"
@@ -117,8 +117,11 @@ internal static class ZWaveNotificationMapping
     };
 
     /// <summary>Gets the name of the generic entry of a sensor alarm type, such as <c>SensorAlarmHeat</c>.</summary>
-    public static string GetSensorAlarmName(byte sensorType) =>
-        "SensorAlarm" + (sensorType < SensorAlarmNames.Length ? SensorAlarmNames[sensorType] : $"Type{sensorType}");
+    public static string GetSensorAlarmName(byte sensorType) => "SensorAlarm" + GetSensorAlarmTypeName(sensorType);
+
+    /// <summary>Gets the name of a sensor alarm type, such as <c>Heat</c>, or <c>Type{n}</c>.</summary>
+    public static string GetSensorAlarmTypeName(byte sensorType) =>
+        sensorType < SensorAlarmTypeNames.Length ? SensorAlarmTypeNames[sensorType] : $"Type{sensorType}";
 
     /// <summary>
     /// Interprets a binary sensor: smoke, carbon monoxide, water, tamper, door or window (detected is open) and motion
@@ -156,14 +159,17 @@ internal static class ZWaveNotificationMapping
     };
 
     /// <summary>Gets the name of the generic entry of a binary sensor type, such as <c>BinaryFreeze</c>; <c>BinarySensor</c> without a type.</summary>
-    public static string GetBinarySensorName(byte? sensorType)
+    public static string GetBinarySensorName(byte? sensorType) => "Binary" + GetBinarySensorTypeName(sensorType);
+
+    /// <summary>Gets the name of a binary sensor type, such as <c>Freeze</c>, <c>Type{n}</c>, or <c>Sensor</c> without a type.</summary>
+    public static string GetBinarySensorTypeName(byte? sensorType)
     {
         if (sensorType is not { } type)
         {
-            return "BinarySensor";
+            return "Sensor";
         }
 
-        return "Binary" + (type < BinarySensorNames.Length && BinarySensorNames[type] is { } name ? name : $"Type{type}");
+        return type < BinarySensorTypeNames.Length && BinarySensorTypeNames[type] is { } name ? name : $"Type{type}";
     }
 
     // The state an idle report ends, from its first event parameter; null when it ends every state of the type.
