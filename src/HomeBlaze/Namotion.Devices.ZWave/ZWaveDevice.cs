@@ -270,7 +270,9 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
             throw new ArgumentOutOfRangeException(nameof(size), size, "The size must be 1, 2 or 4 bytes.");
         }
 
-        return SendAsync(0, (endpoint, token) => endpoint.Configuration.SetAsync((byte)number, value, (byte)size, token), readBack: null, cancellationToken);
+        // Created before the endpoint is resolved, so that a value that does not fit throws also while not connected.
+        var command = ConfigurationSet.Create((byte)number, value, (byte)size);
+        return SendAsync(0, (endpoint, token) => endpoint.SendAsync(command, token), readBack: null, cancellationToken);
     }
 
     /// <summary>

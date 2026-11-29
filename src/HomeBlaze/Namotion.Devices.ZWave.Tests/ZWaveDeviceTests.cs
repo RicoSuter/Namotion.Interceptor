@@ -390,6 +390,20 @@ public class ZWaveDeviceTests
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => device.SetConfigurationParameterAsync(number, 1, size, CancellationToken.None));
     }
 
+    [Theory]
+    [InlineData(128, 1)]
+    [InlineData(-129, 1)]
+    [InlineData(32768, 2)]
+    public async Task WhenAConfigurationValueDoesNotFitItsSize_ThenTheOperationThrowsAlsoWhileTheStickIsNotConnected(int value, int size)
+    {
+        // Arrange
+        var device = TestDevices.CreateDevice();
+
+        // Act & Assert
+        var exception = await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => device.SetConfigurationParameterAsync(1, value, size, CancellationToken.None));
+        Assert.Equal("value", exception.ParamName);
+    }
+
     private static ZWaveDevice CreateReconciled(ZWaveNodeFacts facts)
     {
         var device = TestDevices.CreateDevice();
