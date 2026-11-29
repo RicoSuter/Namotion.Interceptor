@@ -435,15 +435,34 @@ public class NodeCacheTests
         // Act
         await using var reconnected = await second.ConnectAsync(new ZWaveControllerOptions { NodeCache = cache }).WaitAsync(TestTimeouts.Default);
         var stageAtConnect = reconnected.Nodes[20].InterviewStage;
+        var isControllerInLifelineAtConnect = reconnected.Nodes[20].IsControllerInLifeline;
         reconnected.StartInterview();
         await AsyncTestHelpers.WaitUntilAsync(() => reconnected.Nodes[20].InterviewStage == ZWaveInterviewStage.Complete);
 
         // Assert
         Assert.Equal(ZWaveInterviewStage.NodeInfo, stageAtConnect);
+        Assert.False(isControllerInLifelineAtConnect);
+        Assert.True(reconnected.Nodes[20].IsControllerInLifeline);
         Assert.Contains(node.Received, item => item.Command is AssociationSet { GroupingIdentifier: 1 });
         Assert.Equal(new byte[] { 7, SimulatedController.OwnNodeId }, reconnected.Nodes[20].Endpoints[0].GetCapabilityReport<AssociationReport>()!.NodeId.ToArray());
         Assert.DoesNotContain(node.Received, item => item.Command is ManufacturerSpecificGet or VersionCommandClassGet);
         Assert.DoesNotContain(second.Stick.ReceivedDataFrames, frame => frame.Function == FunctionId.RequestNodeInfo);
+    }
+
+    [Fact]
+    public async Task WhenTheCachedLifelineHoldsTheController_ThenTheRestoredNodeHasTheControllerInItsLifelineAtTheConnect()
+    {
+        // Arrange
+        var cache = new MemoryNodeCache();
+        await InterviewAsync(cache, SimulatedNodes.ZWavePlusSwitchWithLifeline(20, 5, SimulatedController.OwnNodeId));
+        var second = new SimulatedController(SimulatedNodes.ZWavePlusSwitchWithLifeline(20, 5, SimulatedController.OwnNodeId));
+
+        // Act
+        await using var reconnected = await second.ConnectAsync(new ZWaveControllerOptions { NodeCache = cache }).WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Equal(ZWaveInterviewStage.Complete, reconnected.Nodes[20].InterviewStage);
+        Assert.True(reconnected.Nodes[20].IsControllerInLifeline);
     }
 
     [Fact]
@@ -459,6 +478,7 @@ public class NodeCacheTests
 
         // Assert
         Assert.Equal(ZWaveInterviewStage.Complete, reconnected.Nodes[20].InterviewStage);
+        Assert.False(reconnected.Nodes[20].IsControllerInLifeline);
     }
 
     [Fact]

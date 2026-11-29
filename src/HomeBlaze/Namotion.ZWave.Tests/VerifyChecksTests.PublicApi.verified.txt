@@ -12778,6 +12778,7 @@ namespace Namotion.ZWave
         public byte Id { get; }
         public Namotion.ZWave.ZWaveInterviewOutcome InterviewOutcome { get; }
         public Namotion.ZWave.ZWaveInterviewStage InterviewStage { get; }
+        public bool? IsControllerInLifeline { get; }
         public ushort? ManufacturerId { get; }
         public ushort? ProductId { get; }
         public ushort? ProductType { get; }

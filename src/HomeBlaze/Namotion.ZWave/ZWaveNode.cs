@@ -69,6 +69,16 @@ public sealed class ZWaveNode
         Endpoints[0].GetCapabilityReport<VersionReport>() is { } report ? new ZWaveVersion(report.Firmware0Version, report.Firmware0SubVersion) : null;
 
     /// <summary>
+    /// Whether the node's lifeline, association group 1 of Multi Channel Association when the root supports it and
+    /// otherwise of Association, holds the controller, as a node ID or, in Multi Channel Association, as endpoint 0 of the
+    /// controller. Null for a node without either command class, until the interview read the group, when the node did not
+    /// answer, and when the group continues in reports that were not read. Follows the report the interview stored: the
+    /// one read again after <see cref="ZWaveControllerOptions.ConfigureLifeline"/> added the controller, the cached one for
+    /// a node restored from the node cache, and none from the start of <see cref="ReinterviewAsync"/> on.
+    /// </summary>
+    public bool? IsControllerInLifeline => LifelineInterview.IsControllerInLifeline(Endpoints[0].State, Network.OwnNodeId);
+
+    /// <summary>
     /// The device database's description of the product, found by <see cref="ManufacturerId"/>, <see cref="ProductType"/>,
     /// <see cref="ProductId"/> and <see cref="FirmwareVersion"/> in the interview's
     /// <see cref="ZWaveInterviewStage.DeviceDatabase"/> stage; for the controller's own node, by the controller's

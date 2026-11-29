@@ -282,6 +282,7 @@ public class CommandClassInterviewTests
         Assert.Equal(2, node.Received.Count(item => item.Command is AssociationGet { GroupingIdentifier: 1 }));
         Assert.DoesNotContain(node.Received, item => item.Command is AssociationRemove or MultiChannelAssociationSet or MultiChannelAssociationRemove);
         Assert.Equal(new byte[] { 7, SimulatedController.OwnNodeId }, controller.Nodes[20].Endpoints[0].GetCapabilityReport<AssociationReport>()!.NodeId.ToArray());
+        Assert.True(controller.Nodes[20].IsControllerInLifeline);
         Assert.DoesNotContain(logger.Warnings, message => message.Contains("lifeline", StringComparison.Ordinal));
     }
 
@@ -303,6 +304,7 @@ public class CommandClassInterviewTests
         Assert.Equal((byte?)1, report?.GroupingIdentifier);
         Assert.Single(node.Received, item => item.Command is AssociationGet { GroupingIdentifier: 1 });
         Assert.DoesNotContain(node.Received, item => item.Command is AssociationSet or AssociationRemove);
+        Assert.False(controller.Nodes[20].IsControllerInLifeline);
         Assert.Contains(logger.Warnings, message => message.Contains("lifeline", StringComparison.Ordinal) && message.Contains("20", StringComparison.Ordinal));
     }
 
@@ -342,6 +344,7 @@ public class CommandClassInterviewTests
         Assert.NotNull(controller.Nodes[20].Endpoints[0].GetCapabilityReport<AssociationReport>());
         Assert.Single(node.Received, item => item.Command is AssociationGet);
         Assert.DoesNotContain(node.Received, item => item.Command is AssociationSet or AssociationRemove);
+        Assert.True(controller.Nodes[20].IsControllerInLifeline);
         Assert.DoesNotContain(logger.Warnings, message => message.Contains("lifeline", StringComparison.Ordinal));
     }
 
@@ -361,6 +364,7 @@ public class CommandClassInterviewTests
         // Assert
         Assert.DoesNotContain(node.Received, item => item.Command is AssociationSet or AssociationRemove);
         Assert.Equal(new byte[] { 7, 8 }, controller.Nodes[20].Endpoints[0].GetCapabilityReport<AssociationReport>()!.NodeId.ToArray());
+        Assert.False(controller.Nodes[20].IsControllerInLifeline);
         Assert.Contains(logger.Warnings, message => message.Contains("lifeline", StringComparison.Ordinal) && message.Contains("full", StringComparison.Ordinal));
     }
 
@@ -380,6 +384,7 @@ public class CommandClassInterviewTests
         // Assert
         Assert.Single(node.Received, item => item.Command is AssociationSet);
         Assert.Equal(new byte[] { 7 }, controller.Nodes[20].Endpoints[0].GetCapabilityReport<AssociationReport>()!.NodeId.ToArray());
+        Assert.False(controller.Nodes[20].IsControllerInLifeline);
         Assert.Contains(logger.Warnings, message => message.Contains("lifeline", StringComparison.Ordinal) && message.Contains("20", StringComparison.Ordinal));
     }
 
@@ -402,6 +407,7 @@ public class CommandClassInterviewTests
         Assert.DoesNotContain(node.Received, item => item.Command is AssociationSet or AssociationRemove or MultiChannelAssociationRemove);
         Assert.Equal(2, node.Received.Count(item => item.Command is MultiChannelAssociationGet { GroupingIdentifier: 1 }));
         Assert.Equal(new byte[] { 1, 5, 0, 7, 0x00, SimulatedController.OwnNodeId, 0 }, controller.Nodes[20].Endpoints[0].GetCapabilityReport<MultiChannelAssociationReport>()!.Payload.ToArray());
+        Assert.True(controller.Nodes[20].IsControllerInLifeline);
         Assert.DoesNotContain(logger.Warnings, message => message.Contains("lifeline", StringComparison.Ordinal));
     }
 
@@ -445,6 +451,7 @@ public class CommandClassInterviewTests
         Assert.DoesNotContain(node.Received, item => item.Command is MultiChannelAssociationSet);
         Assert.Equal(2, node.Received.Count(item => item.Command is MultiChannelAssociationGet { GroupingIdentifier: 1 }));
         Assert.Equal(new byte[] { 1, 5, 0, 7, SimulatedController.OwnNodeId }, controller.Nodes[20].Endpoints[0].GetCapabilityReport<MultiChannelAssociationReport>()!.Payload.ToArray());
+        Assert.True(controller.Nodes[20].IsControllerInLifeline);
     }
 
     [Fact]
@@ -486,7 +493,55 @@ public class CommandClassInterviewTests
         Assert.Single(node.Received, item => item.Command is MultiChannelAssociationGet { GroupingIdentifier: 1 });
         Assert.DoesNotContain(node.Received, item => item.Command is AssociationGet);
         Assert.NotNull(controller.Nodes[20].Endpoints[0].GetCapabilityReport<MultiChannelAssociationReport>());
+        Assert.True(controller.Nodes[20].IsControllerInLifeline);
         Assert.DoesNotContain(logger.Warnings, message => message.Contains("lifeline", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task WhenTheInterviewDidNotReadTheLifelineYet_ThenWhetherTheControllerIsInItIsUnknown()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.ZWavePlusSwitchWithLifeline(20, maxNodes: 5, SimulatedController.OwnNodeId));
+
+        // Act
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Null(controller.Nodes[20].IsControllerInLifeline);
+        Assert.Null(controller.Nodes[SimulatedController.OwnNodeId].IsControllerInLifeline);
+    }
+
+    [Fact]
+    public async Task WhenTheNodeHasNoAssociation_ThenWhetherTheControllerIsInItsLifelineStaysUnknownAfterTheInterview()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+
+        // Act
+        controller.StartInterview();
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[20].InterviewStage == ZWaveInterviewStage.Complete);
+
+        // Assert
+        Assert.Null(controller.Nodes[20].IsControllerInLifeline);
+    }
+
+    [Fact]
+    public async Task WhenTheLifelineContinuesInReportsThatWereNotRead_ThenWhetherTheControllerIsInItIsUnknown()
+    {
+        // Arrange
+        var node = CreateSwitchWithAssociation(20)
+            .On<AssociationGet>(get => new AssociationReport { GroupingIdentifier = get.GroupingIdentifier, MaxNodesSupported = 10, ReportsToFollow = 1, NodeId = new byte[] { 7 } });
+        var simulator = new SimulatedController(node);
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+
+        // Act
+        controller.StartInterview();
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[20].InterviewStage == ZWaveInterviewStage.Complete);
+
+        // Assert
+        Assert.NotNull(controller.Nodes[20].Endpoints[0].GetCapabilityReport<AssociationReport>());
+        Assert.Null(controller.Nodes[20].IsControllerInLifeline);
     }
 
     [Fact]

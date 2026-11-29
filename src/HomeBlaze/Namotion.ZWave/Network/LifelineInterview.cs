@@ -47,6 +47,13 @@ internal static class LifelineInterview
     }
 
     /// <summary>
+    /// Returns whether the lifeline report among the capability reports of <paramref name="root"/> holds the controller,
+    /// see <see cref="ZWaveNode.IsControllerInLifeline"/>.
+    /// </summary>
+    public static bool? IsControllerInLifeline(EndpointState root, byte ownNodeId) =>
+        FindReport(root) is { } report ? Read(report, ownNodeId).HasController : null;
+
+    /// <summary>
     /// Returns the lifeline command class of a restored root whose static part would add the controller to the cached
     /// lifeline, so that it is interviewed again; otherwise null.
     /// </summary>
@@ -57,10 +64,23 @@ internal static class LifelineInterview
             return null;
         }
 
-        IZWaveCommand? report = root.Supported.ContainsKey(ZWaveCommandClassId.MultiChannelAssociation)
-            ? root.CapabilityReports.OfType<MultiChannelAssociationReport>().FirstOrDefault()
-            : root.CapabilityReports.OfType<AssociationReport>().FirstOrDefault();
+        var report = FindReport(root);
         return report is not null && Read(report, network.OwnNodeId) is { HasController: false, IsFull: false } ? report.CommandClass : null;
+    }
+
+    // The report that RunAsync stored: of Multi Channel Association when the root supports it, otherwise of Association.
+    private static IZWaveCommand? FindReport(EndpointState root)
+    {
+        var isMultiChannel = root.Supported.ContainsKey(ZWaveCommandClassId.MultiChannelAssociation);
+        foreach (var report in root.CapabilityReports)
+        {
+            if (isMultiChannel ? report is MultiChannelAssociationReport : report is AssociationReport)
+            {
+                return report;
+            }
+        }
+
+        return null;
     }
 
     private static async Task<IZWaveCommand?> ReadAsync(ZWaveEndpoint root, ZWaveCommandClassId commandClass, CancellationToken cancellationToken) =>

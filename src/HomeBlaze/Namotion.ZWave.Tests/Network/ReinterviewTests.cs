@@ -70,6 +70,32 @@ public class ReinterviewTests
     }
 
     [Fact]
+    public async Task WhenANodeIsReinterviewed_ThenWhetherTheControllerIsInItsLifelineIsUnknownUntilTheInterviewReadsTheLifelineAgain()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.ZWavePlusSwitchWithLifeline(20, maxNodes: 5, 7));
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        controller.StartInterview();
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[20].State.IsDynamicRefreshDone);
+        var node = controller.Nodes[20];
+        var isControllerInLifelineBefore = node.IsControllerInLifeline;
+        simulator.RejectedRequestNodeInfo = 1;
+
+        // Act
+        var reinterview = node.ReinterviewAsync();
+        await simulator.Time.WaitForTimerAsync(TimeSpan.FromSeconds(5));
+        var isControllerInLifelineWhileWaiting = node.IsControllerInLifeline;
+        simulator.Time.Advance(TimeSpan.FromSeconds(5));
+        await reinterview.WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.True(isControllerInLifelineBefore);
+        Assert.Null(isControllerInLifelineWhileWaiting);
+        Assert.True(node.IsControllerInLifeline);
+        Assert.Single(simulator.Nodes[20].Received, item => item.Command is AssociationSet);
+    }
+
+    [Fact]
     public async Task WhenANodeThatGaveUpIsReinterviewed_ThenItGetsFreshAttemptsAndCompletes()
     {
         // Arrange
