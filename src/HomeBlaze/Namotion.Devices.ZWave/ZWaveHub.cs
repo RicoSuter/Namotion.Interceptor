@@ -133,7 +133,8 @@ public partial class ZWaveHub : BackgroundService, IConfigurable, IMonitoredServ
     [Category("Network")]
     public partial string? LibraryVersion { get; internal set; }
 
-    // The home ID of the stick at the last connect; tracked so that the derived properties that read it change.
+    // The home ID of the stick at the last connect, written only by the background service; tracked so that the derived
+    // properties that read it change.
     internal partial uint? ConnectedHomeId { get; set; }
 
     /// <summary>Gets the home ID of the stick with all but its last byte masked, or null before the first connect.</summary>

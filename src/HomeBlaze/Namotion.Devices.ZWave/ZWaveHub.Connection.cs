@@ -19,9 +19,6 @@ public partial class ZWaveHub
     /// <summary>Gets or sets a test hook that runs under the dispatch lock once the devices of a new connection are bound.</summary>
     internal Action<ZWaveController>? DevicesBound { get; set; }
 
-    // Read and written only by the background service: the home ID of the stick at the last connect.
-    private uint? _lastHomeId;
-
     /// <summary>Gets the delay before the next connect after the given number of failures in a row: 3 s, doubled per failure, at most 5 minutes.</summary>
     internal static TimeSpan GetReconnectDelay(int failureCount)
     {
@@ -82,7 +79,7 @@ public partial class ZWaveHub
         {
             StatusMessage = null;
             Status = ServiceStatus.Starting;
-            var appliesConfigurations = settings.HomeId is null || _lastHomeId is null || _lastHomeId == settings.HomeId;
+            var appliesConfigurations = settings.HomeId is null || ConnectedHomeId is null || ConnectedHomeId == settings.HomeId;
             controller = await ZWaveController.ConnectAsync(
                 TransportFactory(settings),
                 settings.CreateOptions(appliesConfigurations, CreateNodeCache(), TimeProvider),
@@ -118,7 +115,7 @@ public partial class ZWaveHub
     private async Task<bool> RunConnectionAsync(ZWaveController controller, ZWaveHubSettings settings, bool appliesConfigurations, CancellationToken cancellationToken)
     {
         var matches = settings.HomeId is null || settings.HomeId == controller.HomeId;
-        _lastHomeId = controller.HomeId;
+        ConnectedHomeId = controller.HomeId;
         if (matches != appliesConfigurations && !settings.HiddenNodeIds.IsEmpty)
         {
             // The connect read only the controller's memory, and the interview has not started, so no node got a frame.
@@ -126,7 +123,6 @@ public partial class ZWaveHub
             return true;
         }
 
-        ConnectedHomeId = controller.HomeId;
         UpdateControllerState(controller);
         lock (_dispatchLock)
         {
