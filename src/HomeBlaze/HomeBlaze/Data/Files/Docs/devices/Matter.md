@@ -52,7 +52,7 @@ Run the controller's **Commission device** operation with the device's QR code p
 - A manual code does not say how the device can be found, so the server tries Bluetooth when it has an adapter.
 - HomeBlaze cannot set Wi-Fi credentials or a Thread dataset yet, so in this version commission devices that are already on the network.
 
-The operation reports a failure in plain words, such as "Wrong pairing code." or "Device not found, is it in pairing mode?".
+The operation reports a failure in plain words, such as "The pairing code is not valid.", "No device found. Is it in pairing mode and on the same network?" or "The device rejected the pairing code."; the log holds the server's technical error.
 
 ### Philips Hue Bridge
 

@@ -72,8 +72,43 @@ public class MatterCommissioningTests
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => session.Controller.CommissionDeviceAsync("34970112332", CancellationToken.None));
 
         // Assert
-        Assert.Equal("Wrong pairing code.", exception.Message);
+        Assert.Equal("The device rejected the pairing code.", exception.Message);
         var request = await session.Server.ReadRequestAsync("commission_with_code");
         Assert.False(request["args"]!["network_only"]!.GetValue<bool>());
+    }
+
+    [Fact]
+    public async Task WhenCodeCannotBeDecoded_ThenOperationSaysTheCodeIsNotValid()
+    {
+        // Arrange
+        await using var session = await MatterTestSession.StartAsync();
+        session.Server.Handler = request => request["command"]!.GetValue<string>() == "parse_onboarding_payload"
+            ? throw new FakeMatterServerErrorException(new JsonObject { ["error_code"] = 8, ["details"] = "Invalid pairing code checksum" })
+            : null;
+
+        // Act
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => session.Controller.CommissionDeviceAsync("12345678901", CancellationToken.None));
+
+        // Assert
+        Assert.Equal("The pairing code is not valid.", exception.Message);
+    }
+
+    [Theory]
+    [InlineData(MatterCommissioningFailureReason.NotDiscovered, "No device found. Is it in pairing mode and on the same network?")]
+    [InlineData(MatterCommissioningFailureReason.PasscodeMismatch, "The device rejected the pairing code.")]
+    [InlineData(MatterCommissioningFailureReason.InvalidPayload, "The pairing code is not valid.")]
+    [InlineData(MatterCommissioningFailureReason.AttestationRejected, "The device's certificates were not accepted.")]
+    [InlineData(MatterCommissioningFailureReason.Timeout, "The device did not respond in time.")]
+    [InlineData(MatterCommissioningFailureReason.Other, "The device could not be added.")]
+    public void WhenCommissioningFails_ThenTheReasonIsExplainedInPlainWords(MatterCommissioningFailureReason reason, string expected)
+    {
+        // Arrange
+        var exception = new MatterException(MatterErrorCode.NodeCommissionFailed, "technical details", commissioningFailureReason: reason);
+
+        // Act
+        var message = MatterCommissioning.GetFailureMessage(exception);
+
+        // Assert
+        Assert.Equal(expected, message);
     }
 }

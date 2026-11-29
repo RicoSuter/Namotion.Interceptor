@@ -12,6 +12,8 @@ public sealed record MatterCommissioningPlan(bool NetworkOnly, bool IsMethodKnow
 /// <summary>Decides how to commission a device and explains commissioning failures.</summary>
 internal static class MatterCommissioning
 {
+    private const string InvalidCodeMessage = "The pairing code is not valid.";
+
     /// <summary>
     /// Plans commissioning from the decoded code and the controller's information: only on the network when the
     /// controller has no Bluetooth or the code names only the network; a code that names only Bluetooth needs Bluetooth
@@ -43,14 +45,17 @@ internal static class MatterCommissioning
         return new MatterCommissioningPlan(!serverInfo.BluetoothEnabled || !bluetooth, IsMethodKnown: true, Problem: null, payloads);
     }
 
-    /// <summary>Gets a failed commissioning's reason in plain words.</summary>
-    public static string GetFailureMessage(MatterCommissioningFailureReason? reason) => reason switch
-    {
-        MatterCommissioningFailureReason.NotDiscovered => "Device not found, is it in pairing mode?",
-        MatterCommissioningFailureReason.PasscodeMismatch => "Wrong pairing code.",
-        MatterCommissioningFailureReason.InvalidPayload => "The pairing code is not valid.",
-        MatterCommissioningFailureReason.AttestationRejected => "The device's certificates were not accepted.",
-        MatterCommissioningFailureReason.Timeout => "The device was found but did not answer in time.",
-        _ => "Commissioning failed."
-    };
+    /// <summary>Gets why a commissioning request failed, in plain words.</summary>
+    public static string GetFailureMessage(MatterException exception)
+        => exception.ErrorCode == MatterErrorCode.InvalidArguments
+            ? InvalidCodeMessage
+            : exception.CommissioningFailureReason switch
+            {
+                MatterCommissioningFailureReason.InvalidPayload => InvalidCodeMessage,
+                MatterCommissioningFailureReason.NotDiscovered => "No device found. Is it in pairing mode and on the same network?",
+                MatterCommissioningFailureReason.PasscodeMismatch => "The device rejected the pairing code.",
+                MatterCommissioningFailureReason.AttestationRejected => "The device's certificates were not accepted.",
+                MatterCommissioningFailureReason.Timeout => "The device did not respond in time.",
+                _ => "The device could not be added."
+            };
 }

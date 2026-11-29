@@ -130,15 +130,23 @@ public partial class MatterController : BackgroundService,
         }
         catch (MatterException exception)
         {
-            throw new InvalidOperationException(MatterCommissioning.GetFailureMessage(exception.CommissioningFailureReason), exception);
+            throw CreateCommissioningException(exception);
         }
     }
 
     /// <summary>Decodes a QR code payload or manual pairing code without contacting the device and plans its commissioning.</summary>
+    /// <exception cref="InvalidOperationException">The controller is not connected, or the code is not valid.</exception>
     public async Task<MatterCommissioningPlan> PlanCommissioningAsync(string code, CancellationToken cancellationToken)
     {
         var connection = GetConnection();
-        return MatterCommissioning.Plan(await connection.ParseOnboardingPayloadAsync(code, cancellationToken), connection.ServerInfo);
+        try
+        {
+            return MatterCommissioning.Plan(await connection.ParseOnboardingPayloadAsync(code, cancellationToken), connection.ServerInfo);
+        }
+        catch (MatterException exception)
+        {
+            throw CreateCommissioningException(exception);
+        }
     }
 
     /// <summary>Sets the Wi-Fi credentials the server sends to Wi-Fi devices; HomeBlaze does not store them.</summary>
@@ -281,6 +289,13 @@ public partial class MatterController : BackgroundService,
         {
             // Stopping: the loop checks the token.
         }
+    }
+
+    /// <summary>Logs the server's technical error and returns the exception that explains it in plain words.</summary>
+    private InvalidOperationException CreateCommissioningException(MatterException exception)
+    {
+        _logger.LogWarning(exception, "Commissioning a Matter device failed.");
+        return new InvalidOperationException(MatterCommissioning.GetFailureMessage(exception), exception);
     }
 
     private TimeSpan GetEffectiveRetryInterval() => RetryInterval > TimeSpan.Zero ? RetryInterval : TimeSpan.FromSeconds(DefaultRetryIntervalSeconds);
