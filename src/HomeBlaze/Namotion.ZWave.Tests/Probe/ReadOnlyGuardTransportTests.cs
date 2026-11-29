@@ -24,6 +24,21 @@ public class ReadOnlyGuardTransportTests
     }
 
     [Fact]
+    public async Task WhenSendDataCarriesANotificationGet_ThenItIsWritten()
+    {
+        // Arrange
+        var (stream, inner, sent) = await OpenGuardAsync(20);
+        var frame = SendData(20, new NotificationGet { V1AlarmType = 0, NotificationType = NotificationType.AccessControl, Event = 0 }.Encode(8));
+
+        // Act
+        await stream.WriteAsync(frame);
+
+        // Assert
+        Assert.Equal(frame, inner.ToArray());
+        Assert.Single(sent);
+    }
+
+    [Fact]
     public async Task WhenSendDataCarriesASet_ThenNothingIsWritten()
     {
         // Arrange

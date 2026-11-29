@@ -55,6 +55,7 @@ internal static class ReadOnlyCommands
             typeof(SensorMultilevelGet),
             typeof(MeterGet),
             typeof(SensorAlarmGet),
+            typeof(NotificationGet),
             typeof(BatteryGet),
             typeof(WakeUpNoMoreInformation),
             typeof(SupervisionReport)

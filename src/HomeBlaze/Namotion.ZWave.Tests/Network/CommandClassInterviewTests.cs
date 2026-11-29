@@ -170,6 +170,7 @@ public class CommandClassInterviewTests
             .On<MeterGet>(get => new MeterReport { MeterType = MeterType.ElectricMeter, RateType = MeterReportRateType.Import, ScaleBit2 = false, ScaleBits10 = get.Scale!.Value, Precision = 0, MeterValue = new byte[] { 0x01 } })
             .On<NotificationSupportedGet>(_ => new NotificationSupportedReport { V1Alarm = false, BitMask = new byte[] { 0b0100_0000 } })
             .On<NotificationEventSupportedGet>(get => new NotificationEventSupportedReport { NotificationType = get.NotificationType, BitMask = new byte[] { 0b0001_0000 } })
+            .On<NotificationGet>(get => new NotificationReport { V1AlarmType = 0, V1AlarmLevel = 0, NotificationStatus = NotificationStatus.On, NotificationType = get.NotificationType, Event = 0xFE })
             .AnswersVersions(new() { [ZWaveCommandClassId.Meter] = 3, [ZWaveCommandClassId.Notification] = 3, [ZWaveCommandClassId.ManufacturerSpecific] = 1, [ZWaveCommandClassId.Version] = 2 }, firmware: (1, 0));
         var simulator = new SimulatedController(node);
         await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
@@ -186,6 +187,58 @@ public class CommandClassInterviewTests
         Assert.Equal(
             new byte?[] { 0, 2 },
             node.Received.Select(item => item.Command).OfType<MeterGet>().Select(get => get.Scale));
+    }
+
+    [Fact]
+    public async Task WhenANodeSupportsNotificationVersion2OrLater_ThenTheDynamicPartReadsTheStateOfEachSupportedTypeWithStateVariables()
+    {
+        // Arrange
+        var node = new SimulatedNode(20, SimulatedNodes.ListeningSwitchProtocolInfo, ZWaveCommandClassId.Notification, ZWaveCommandClassId.ManufacturerSpecific, ZWaveCommandClassId.Version)
+            .On<ManufacturerSpecificGet>(_ => new ManufacturerSpecificReport { ManufacturerId = 1, ProductTypeId = 2, ProductId = 3 })
+            // Water (5) and Access Control (6), then Emergency Alarm (10), which has stateless events only.
+            .On<NotificationSupportedGet>(_ => new NotificationSupportedReport { V1Alarm = false, BitMask = new byte[] { 0b0110_0000, 0b0000_0100 } })
+            .On<NotificationEventSupportedGet>(get => new NotificationEventSupportedReport { NotificationType = get.NotificationType, BitMask = new byte[] { 0b0000_0110 } })
+            .On<NotificationGet>(get => new NotificationReport
+            {
+                V1AlarmType = 0,
+                V1AlarmLevel = 0,
+                NotificationStatus = NotificationStatus.On,
+                NotificationType = get.NotificationType,
+                // Access Control: the door is open (0x16); Water: no notification pending.
+                Event = get.NotificationType == NotificationType.AccessControl ? (byte)0x16 : (byte)0xFE
+            })
+            .AnswersVersions(new() { [ZWaveCommandClassId.Notification] = 8, [ZWaveCommandClassId.ManufacturerSpecific] = 1, [ZWaveCommandClassId.Version] = 2 }, firmware: (1, 0));
+        var simulator = new SimulatedController(node);
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        var reports = new ConcurrentQueue<NotificationReport>();
+        controller.CommandReceived += (_, args) => { if (args.Received.Command is NotificationReport report) reports.Enqueue(report); };
+
+        // Act
+        controller.StartInterview();
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[20].State.IsDynamicRefreshDone);
+
+        // Assert
+        var gets = node.Received.Select(item => item.Command).OfType<NotificationGet>().ToArray();
+        Assert.Equal(new NotificationType?[] { NotificationType.Water, NotificationType.AccessControl }, gets.Select(get => get.NotificationType));
+        Assert.All(gets, get => Assert.Equal((byte)0, get.Event));
+        Assert.Equal("Door state", Assert.Single(reports, report => report.NotificationType == NotificationType.AccessControl).Variable?.Name);
+    }
+
+    [Fact]
+    public async Task WhenANodeHasNotificationVersion1_ThenTheDynamicPartReadsNoNotification()
+    {
+        // Arrange
+        var node = new SimulatedNode(20, SimulatedNodes.ListeningSwitchProtocolInfo, ZWaveCommandClassId.Notification, ZWaveCommandClassId.ManufacturerSpecific, ZWaveCommandClassId.Version)
+            .On<ManufacturerSpecificGet>(_ => new ManufacturerSpecificReport { ManufacturerId = 1, ProductTypeId = 2, ProductId = 3 })
+            .AnswersVersions(new() { [ZWaveCommandClassId.Notification] = 1, [ZWaveCommandClassId.ManufacturerSpecific] = 1, [ZWaveCommandClassId.Version] = 2 }, firmware: (1, 0));
+        var simulator = new SimulatedController(node);
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+
+        // Act
+        controller.StartInterview();
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[20].State.IsDynamicRefreshDone);
+
+        // Assert
         Assert.DoesNotContain(node.Received, item => item.Command is NotificationGet);
     }
 

@@ -4,10 +4,9 @@ using Namotion.ZWave.CommandClasses;
 namespace Namotion.ZWave.Network;
 
 /// <summary>
-/// Reads the current values of a node, once per connection in the interview and on request: switches, battery, sensors, meters and sensor alarms, per
-/// endpoint, in the types and scales of the capability reports. The reports reach consumers as
-/// <see cref="ZWaveNode.CommandReceived"/> like any other; a missing report is ignored. Notifications are pushed by the
-/// devices and not read.
+/// Reads the current values of a node, once per connection in the interview and on request: switches, battery, sensors,
+/// meters, sensor alarms and notification states, per endpoint, in the types and scales of the capability reports. The
+/// reports reach consumers as <see cref="ZWaveNode.CommandReceived"/> like any other; a missing report is ignored.
 /// </summary>
 internal sealed class DynamicRefresh(ZWaveNetwork network, ZWaveNode node)
 {
@@ -70,6 +69,7 @@ internal sealed class DynamicRefresh(ZWaveNetwork network, ZWaveNode node)
         ZWaveCommandClassId.SensorMultilevel => RefreshSensorMultilevelAsync(endpoint, cancellationToken),
         ZWaveCommandClassId.Meter => RefreshMeterAsync(endpoint, cancellationToken),
         ZWaveCommandClassId.SensorAlarm => RefreshSensorAlarmAsync(endpoint, cancellationToken),
+        ZWaveCommandClassId.Notification => NotificationRefresh.RunAsync(endpoint, cancellationToken),
         _ => Task.CompletedTask
     };
 
