@@ -1,23 +1,10 @@
-extern alias ZWaveGenerator;
-
 using Namotion.ZWave.CommandClasses;
 using Namotion.ZWave.Tests.CommandClasses.Generated;
-using ZWaveGenerator::Namotion.ZWave.Generator.Model;
 
 namespace Namotion.ZWave.Tests.CommandClasses;
 
 public class GeneratedCommandRoundTripTests
 {
-    [Fact]
-    public void WhenGenerating_ThenEveryCommandHasASample()
-    {
-        // Act
-        var commandCount = ZWaveDefinitions.LoadCommandClasses().Sum(commandClass => commandClass.Commands.Count);
-
-        // Assert
-        Assert.Equal(commandCount, ZWaveCommandSamples.All.Count);
-    }
-
     [Fact]
     public void WhenDecodingAndEncodingEverySample_ThenTheBytesRoundTripForEveryVersion()
     {

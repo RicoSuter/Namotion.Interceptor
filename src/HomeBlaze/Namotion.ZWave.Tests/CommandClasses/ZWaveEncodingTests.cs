@@ -70,17 +70,4 @@ public class ZWaveEncodingTests
         // Assert
         Assert.Equal(expected, length);
     }
-
-    [Fact]
-    public void WhenAFrameIsShorterThanTwoBytes_ThenTheUnknownCommandIsMalformed()
-    {
-        // Act
-        var command = UnknownCommand.Create([0x20], UnknownCommandReason.Unknown);
-
-        // Assert
-        Assert.Equal((ZWaveCommandClassId)0x20, command.CommandClass);
-        Assert.Equal(UnknownCommandReason.Malformed, command.Reason);
-        Assert.True(command.Payload.IsEmpty);
-        Assert.Equal(new byte[] { 0x20, 0x00 }, command.Encode(1));
-    }
 }

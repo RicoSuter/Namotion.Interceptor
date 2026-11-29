@@ -1,6 +1,4 @@
-using System.Reflection;
 using Namotion.ZWave.CommandClasses;
-using Namotion.ZWave.Tests.CommandClasses.Generated;
 
 namespace Namotion.ZWave.Tests.CommandClasses;
 
@@ -251,81 +249,6 @@ public class SemanticTests
         // Assert
         Assert.Equal<ZWaveCommandClassId>([(ZWaveCommandClassId)0x5E, ZWaveCommandClassId.SwitchBinary, ZWaveCommandClassId.Version], list.Supported);
         Assert.Equal<ZWaveCommandClassId>([ZWaveCommandClassId.Basic], list.Controlled);
-    }
-
-    [Fact]
-    public void WhenAnyCommandIsDecoded_ThenNoMemberThrows()
-    {
-        // Arrange
-        var random = new Random(20261128);
-        var frames = new List<byte[]>();
-        foreach (var sample in ZWaveCommandSamples.All)
-        {
-            for (var length = 0; length <= sample.Payload.Length; length++)
-            {
-                frames.Add([sample.CommandClass, sample.Command, .. sample.Payload.AsSpan(0, length)]);
-            }
-
-            for (var index = 0; index < 50; index++)
-            {
-                var frame = new byte[2 + random.Next(24)];
-                random.NextBytes(frame);
-                frame[0] = sample.CommandClass;
-                frame[1] = sample.Command;
-                frames.Add(frame);
-            }
-        }
-
-        var failures = new List<string>();
-
-        // Act
-        foreach (var frame in frames)
-        {
-            var command = ZWaveCommandDecoder.Decode(frame);
-            if (ReadEveryMember(command) is { } failure)
-            {
-                failures.Add($"{Convert.ToHexString(frame)} ({command.GetType().Name}): {failure}");
-            }
-        }
-
-        // Assert
-        Assert.True(failures.Count == 0, $"{failures.Count} frames failed:\n{string.Join("\n", failures.Take(20))}");
-    }
-
-    private static string? ReadEveryMember(IZWaveCommand command)
-    {
-        var type = command.GetType();
-        try
-        {
-            foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance))
-            {
-                _ = property.GetValue(command);
-            }
-
-            foreach (var method in type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
-            {
-                var parameters = method.GetParameters();
-                if (method.Name.StartsWith("GetSupported", StringComparison.Ordinal) && parameters.Length == 0)
-                {
-                    _ = method.Invoke(command, null);
-                }
-            }
-
-            if (command is CentralSceneSupportedReport report)
-            {
-                for (var scene = -1; scene <= 256; scene++)
-                {
-                    _ = report.GetSupportedKeyAttributes(scene);
-                }
-            }
-
-            return null;
-        }
-        catch (Exception exception)
-        {
-            var inner = exception is TargetInvocationException { InnerException: { } innerException } ? innerException : exception;
-            return $"{inner.GetType().Name}: {inner.Message}";
-        }
     }
 
     private static T Decode<T>(params byte[] frame) where T : class, IZWaveCommand

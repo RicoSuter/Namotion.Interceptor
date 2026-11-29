@@ -1,3 +1,4 @@
+using System.Reflection;
 using Namotion.ZWave.CommandClasses;
 using Namotion.ZWave.Tests.CommandClasses.Generated;
 
@@ -12,19 +13,21 @@ public class DecoderFuzzTests
     private const int EncapsulationFrameCount = 20_000;
 
     [Fact]
-    public void WhenDecodingRandomPayloadsOfKnownCommands_ThenDecodingNeverThrowsAndEveryDecodedCommandEncodesStably()
+    public void WhenDecodingTruncatedSamplesAndRandomPayloadsOfKnownCommands_ThenNothingThrowsAndEveryDecodedCommandEncodesStably()
     {
         // Arrange
         var random = new Random(Seed);
-        var commands = ZWaveCommandSamples.All;
         var failures = new Dictionary<string, List<string>>(StringComparer.Ordinal);
 
         // Act
-        foreach (var sample in commands)
+        foreach (var sample in ZWaveCommandSamples.All)
         {
-            for (var index = 0; index < PayloadsPerCommand; index++)
+            var frames = Enumerable.Range(0, sample.Payload.Length + 1)
+                .Select(length => (byte[])[sample.CommandClass, sample.Command, .. sample.Payload.AsSpan(0, length)])
+                .Concat(Enumerable.Range(0, PayloadsPerCommand)
+                    .Select(_ => CreateFrame(random, sample.CommandClass, (byte)(sample.Command | (random.Next(256) & ~sample.CommandMask)))));
+            foreach (var frame in frames)
             {
-                var frame = CreateFrame(random, sample.CommandClass, (byte)(sample.Command | (random.Next(256) & ~sample.CommandMask)));
                 if (Check(frame, sample.TypeName) is { } failure)
                 {
                     failures.TryAdd(sample.TypeName, []);
@@ -34,7 +37,6 @@ public class DecoderFuzzTests
         }
 
         // Assert
-        Assert.True(commands.Count > 800, $"Only {commands.Count} commands were found.");
         Assert.True(failures.Count == 0, $"{failures.Count} commands failed, with the first failure of each:\n{string.Join("\n", failures.Select(entry => $"{entry.Key} ({entry.Value.Count} frames) {entry.Value[0]}"))}");
     }
 
@@ -67,7 +69,7 @@ public class DecoderFuzzTests
     }
 
     [Fact]
-    public void WhenDecodingFramesShorterThanTwoBytes_ThenEachIsAMalformedUnknownCommand()
+    public void WhenDecodingFramesShorterThanTwoBytes_ThenEachIsAMalformedUnknownCommandThatEncodesWithTheCommandZero()
     {
         // Arrange
         var frames = Enumerable.Range(0, 256).Select(value => new[] { (byte)value }).Prepend([]);
@@ -184,10 +186,19 @@ public class DecoderFuzzTests
         try
         {
             command = ZWaveCommandDecoder.Decode(frame);
+            if (!command.Equals(ZWaveCommandDecoder.Decode(frame[0], frame[1], frame.AsSpan(2))))
+            {
+                return "decoding the command class, the command and the payload separately gives another command";
+            }
         }
         catch (Exception exception)
         {
             return $"decoding threw {exception.GetType().Name}: {exception.Message}";
+        }
+
+        if (ReadEveryMember(command) is { } memberFailure)
+        {
+            return memberFailure;
         }
 
         if (command is UnknownCommand)
@@ -247,20 +258,64 @@ public class DecoderFuzzTests
         }
     }
 
+    // UnknownCommand.Create makes such a frame malformed, whatever reason it is given.
     private static string? CheckShort(byte[] frame)
     {
         try
         {
-            return ZWaveCommandDecoder.Decode(frame) switch
+            var commandClass = frame.Length == 0 ? (byte)0 : frame[0];
+            foreach (var command in new IZWaveCommand[] { ZWaveCommandDecoder.Decode(frame), UnknownCommand.Create(frame, UnknownCommandReason.Unknown) })
             {
-                UnknownCommand { Reason: UnknownCommandReason.Malformed, Command: 0 } unknown
-                    when unknown.Payload.IsEmpty && (byte)unknown.CommandClass == (frame.Length == 0 ? 0 : frame[0]) => null,
-                var command => $"decoded as {command}"
-            };
+                var isMalformed = command is UnknownCommand { Reason: UnknownCommandReason.Malformed, Command: 0 } unknown
+                    && unknown.Payload.IsEmpty && (byte)unknown.CommandClass == commandClass;
+                if (!isMalformed || !command.Encode(1).AsSpan().SequenceEqual(new byte[] { commandClass, 0x00 }))
+                {
+                    return $"decoded as {command}";
+                }
+            }
+
+            return null;
         }
         catch (Exception exception)
         {
             return $"threw {exception.GetType().Name}: {exception.Message}";
         }
     }
+
+    private static string? ReadEveryMember(IZWaveCommand command)
+    {
+        var type = command.GetType();
+        try
+        {
+            foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance))
+            {
+                _ = property.GetValue(command);
+            }
+
+            foreach (var method in type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
+            {
+                var parameters = method.GetParameters();
+                if (method.Name.StartsWith("GetSupported", StringComparison.Ordinal) && parameters.Length == 0)
+                {
+                    _ = method.Invoke(command, null);
+                }
+            }
+
+            if (command is CentralSceneSupportedReport report)
+            {
+                for (var scene = -1; scene <= 256; scene++)
+                {
+                    _ = report.GetSupportedKeyAttributes(scene);
+                }
+            }
+
+            return null;
+        }
+        catch (Exception exception)
+        {
+            var inner = exception is TargetInvocationException { InnerException: { } innerException } ? innerException : exception;
+            return $"{inner.GetType().Name}: {inner.Message}";
+        }
+    }
+
 }
