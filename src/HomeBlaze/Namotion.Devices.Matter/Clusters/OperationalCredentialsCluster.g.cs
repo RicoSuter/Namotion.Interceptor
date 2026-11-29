@@ -3,10 +3,10 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.OperationalCredentials;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,29 +14,19 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class OperationalCredentialsCluster : MatterCluster
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-        0x0002,
-        0x0003,
-        0x0004,
-        0x0005,
-    ];
-
     internal OperationalCredentialsCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.OperationalCredentials.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>Nocs (0x0000), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.OperationalCredentials.NocStruct>? Nocs { get; internal set; }
+    public partial IReadOnlyList<Definition.NocStruct>? Nocs { get; internal set; }
 
     /// <summary>Fabrics (0x0001), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.OperationalCredentials.FabricDescriptorStruct>? Fabrics { get; internal set; }
+    public partial IReadOnlyList<Definition.FabricDescriptorStruct>? Fabrics { get; internal set; }
 
     /// <summary>SupportedFabrics (0x0002), or null when not reported.</summary>
     public partial byte? SupportedFabrics { get; internal set; }
@@ -51,18 +41,26 @@ public partial class OperationalCredentialsCluster : MatterCluster
     public partial byte? CurrentFabricIndex { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001,
+        0x0002,
+        0x0003,
+        0x0004,
+        0x0005
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
             case 0x0000:
-                Nocs = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.OperationalCredentials.NocStruct.Read);
+                Nocs = value.IsNull ? null : value.GetList(Definition.NocStruct.Read);
                 break;
             case 0x0001:
-                Fabrics = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.OperationalCredentials.FabricDescriptorStruct.Read);
+                Fabrics = value.IsNull ? null : value.GetList(Definition.FabricDescriptorStruct.Read);
                 break;
             case 0x0002:
                 SupportedFabrics = value.IsNull ? null : value.GetByte();
@@ -83,46 +81,46 @@ public partial class OperationalCredentialsCluster : MatterCluster
     }
 
     /// <summary>Invokes the AttestationRequest command (0x0000).</summary>
-    public async Task<global::Namotion.Matter.Clusters.OperationalCredentials.AttestationResponse> AttestationRequestAsync(global::Namotion.Matter.Clusters.OperationalCredentials.AttestationRequest request, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.OperationalCredentials.AttestationResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.OperationalCredentials.Commands.AttestationRequest, global::Namotion.Matter.Clusters.OperationalCredentials.CommandNames.AttestationRequest, request, isTimed: false, cancellationToken));
+    public async Task<Definition.AttestationResponse> AttestationRequestAsync(Definition.AttestationRequest request, CancellationToken cancellationToken = default)
+        => Definition.AttestationResponse.Read(await InvokeAsync(Definition.Commands.AttestationRequest, Definition.CommandNames.AttestationRequest, request, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the CertificateChainRequest command (0x0002).</summary>
-    public async Task<global::Namotion.Matter.Clusters.OperationalCredentials.CertificateChainResponse> CertificateChainRequestAsync(global::Namotion.Matter.Clusters.OperationalCredentials.CertificateChainTypeEnum certificateType, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.OperationalCredentials.CertificateChainResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.OperationalCredentials.Commands.CertificateChainRequest, global::Namotion.Matter.Clusters.OperationalCredentials.CommandNames.CertificateChainRequest, new global::Namotion.Matter.Clusters.OperationalCredentials.CertificateChainRequest { CertificateType = certificateType }, isTimed: false, cancellationToken));
+    public async Task<Definition.CertificateChainResponse> CertificateChainRequestAsync(Definition.CertificateChainTypeEnum certificateType, CancellationToken cancellationToken = default)
+        => Definition.CertificateChainResponse.Read(await InvokeAsync(Definition.Commands.CertificateChainRequest, Definition.CommandNames.CertificateChainRequest, new Definition.CertificateChainRequest { CertificateType = certificateType }, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the CsrRequest command (0x0004).</summary>
-    public async Task<global::Namotion.Matter.Clusters.OperationalCredentials.CsrResponse> CsrRequestAsync(global::Namotion.Matter.Clusters.OperationalCredentials.CsrRequest request, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.OperationalCredentials.CsrResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.OperationalCredentials.Commands.CsrRequest, global::Namotion.Matter.Clusters.OperationalCredentials.CommandNames.CsrRequest, request, isTimed: false, cancellationToken));
+    public async Task<Definition.CsrResponse> CsrRequestAsync(Definition.CsrRequest request, CancellationToken cancellationToken = default)
+        => Definition.CsrResponse.Read(await InvokeAsync(Definition.Commands.CsrRequest, Definition.CommandNames.CsrRequest, request, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the AddNoc command (0x0006).</summary>
-    public async Task<global::Namotion.Matter.Clusters.OperationalCredentials.NocResponse> AddNocAsync(global::Namotion.Matter.Clusters.OperationalCredentials.AddNocRequest request, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.OperationalCredentials.NocResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.OperationalCredentials.Commands.AddNoc, global::Namotion.Matter.Clusters.OperationalCredentials.CommandNames.AddNoc, request, isTimed: false, cancellationToken));
+    public async Task<Definition.NocResponse> AddNocAsync(Definition.AddNocRequest request, CancellationToken cancellationToken = default)
+        => Definition.NocResponse.Read(await InvokeAsync(Definition.Commands.AddNoc, Definition.CommandNames.AddNoc, request, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the UpdateNoc command (0x0007).</summary>
-    public async Task<global::Namotion.Matter.Clusters.OperationalCredentials.NocResponse> UpdateNocAsync(global::Namotion.Matter.Clusters.OperationalCredentials.UpdateNocRequest request, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.OperationalCredentials.NocResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.OperationalCredentials.Commands.UpdateNoc, global::Namotion.Matter.Clusters.OperationalCredentials.CommandNames.UpdateNoc, request, isTimed: false, cancellationToken));
+    public async Task<Definition.NocResponse> UpdateNocAsync(Definition.UpdateNocRequest request, CancellationToken cancellationToken = default)
+        => Definition.NocResponse.Read(await InvokeAsync(Definition.Commands.UpdateNoc, Definition.CommandNames.UpdateNoc, request, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the UpdateFabricLabel command (0x0009).</summary>
-    public async Task<global::Namotion.Matter.Clusters.OperationalCredentials.NocResponse> UpdateFabricLabelAsync(string label, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.OperationalCredentials.NocResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.OperationalCredentials.Commands.UpdateFabricLabel, global::Namotion.Matter.Clusters.OperationalCredentials.CommandNames.UpdateFabricLabel, new global::Namotion.Matter.Clusters.OperationalCredentials.UpdateFabricLabelRequest { Label = label }, isTimed: false, cancellationToken));
+    public async Task<Definition.NocResponse> UpdateFabricLabelAsync(string label, CancellationToken cancellationToken = default)
+        => Definition.NocResponse.Read(await InvokeAsync(Definition.Commands.UpdateFabricLabel, Definition.CommandNames.UpdateFabricLabel, new Definition.UpdateFabricLabelRequest { Label = label }, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the RemoveFabric command (0x000A).</summary>
-    public async Task<global::Namotion.Matter.Clusters.OperationalCredentials.NocResponse> RemoveFabricAsync(int fabricIndex, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.OperationalCredentials.NocResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.OperationalCredentials.Commands.RemoveFabric, global::Namotion.Matter.Clusters.OperationalCredentials.CommandNames.RemoveFabric, new global::Namotion.Matter.Clusters.OperationalCredentials.RemoveFabricRequest { FabricIndex = ToUInt8(fabricIndex, nameof(fabricIndex)) }, isTimed: false, cancellationToken));
+    public async Task<Definition.NocResponse> RemoveFabricAsync(int fabricIndex, CancellationToken cancellationToken = default)
+        => Definition.NocResponse.Read(await InvokeAsync(Definition.Commands.RemoveFabric, Definition.CommandNames.RemoveFabric, new Definition.RemoveFabricRequest { FabricIndex = ToUInt8(fabricIndex, nameof(fabricIndex)) }, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the AddTrustedRootCertificate command (0x000B).</summary>
-    public Task AddTrustedRootCertificateAsync(global::Namotion.Matter.Clusters.OperationalCredentials.AddTrustedRootCertificateRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.OperationalCredentials.Commands.AddTrustedRootCertificate, global::Namotion.Matter.Clusters.OperationalCredentials.CommandNames.AddTrustedRootCertificate, request, isTimed: false, cancellationToken);
+    public Task AddTrustedRootCertificateAsync(Definition.AddTrustedRootCertificateRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.AddTrustedRootCertificate, Definition.CommandNames.AddTrustedRootCertificate, request, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the SetVidVerificationStatement command (0x000C).</summary>
     public Task SetVidVerificationStatementAsync(int? vendorId, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.OperationalCredentials.Commands.SetVidVerificationStatement, global::Namotion.Matter.Clusters.OperationalCredentials.CommandNames.SetVidVerificationStatement, new global::Namotion.Matter.Clusters.OperationalCredentials.SetVidVerificationStatementRequest { VendorId = ToUInt16(vendorId, nameof(vendorId)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.SetVidVerificationStatement, Definition.CommandNames.SetVidVerificationStatement, new Definition.SetVidVerificationStatementRequest { VendorId = ToUInt16(vendorId, nameof(vendorId)) }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the SetVidVerificationStatement command (0x000C).</summary>
-    public Task SetVidVerificationStatementAsync(global::Namotion.Matter.Clusters.OperationalCredentials.SetVidVerificationStatementRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.OperationalCredentials.Commands.SetVidVerificationStatement, global::Namotion.Matter.Clusters.OperationalCredentials.CommandNames.SetVidVerificationStatement, request, isTimed: false, cancellationToken);
+    public Task SetVidVerificationStatementAsync(Definition.SetVidVerificationStatementRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.SetVidVerificationStatement, Definition.CommandNames.SetVidVerificationStatement, request, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the SignVidVerificationRequest command (0x000D).</summary>
-    public async Task<global::Namotion.Matter.Clusters.OperationalCredentials.SignVidVerificationResponse> SignVidVerificationRequestAsync(global::Namotion.Matter.Clusters.OperationalCredentials.SignVidVerificationRequest request, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.OperationalCredentials.SignVidVerificationResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.OperationalCredentials.Commands.SignVidVerificationRequest, global::Namotion.Matter.Clusters.OperationalCredentials.CommandNames.SignVidVerificationRequest, request, isTimed: false, cancellationToken));
+    public async Task<Definition.SignVidVerificationResponse> SignVidVerificationRequestAsync(Definition.SignVidVerificationRequest request, CancellationToken cancellationToken = default)
+        => Definition.SignVidVerificationResponse.Read(await InvokeAsync(Definition.Commands.SignVidVerificationRequest, Definition.CommandNames.SignVidVerificationRequest, request, isTimed: false, cancellationToken));
 }

@@ -3,10 +3,10 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.LevelControl;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,31 +14,13 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class LevelControlCluster : MatterCluster
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-        0x0002,
-        0x0003,
-        0x0004,
-        0x0005,
-        0x0006,
-        0x000F,
-        0x0010,
-        0x0011,
-        0x0012,
-        0x0013,
-        0x0014,
-        0x4000,
-    ];
-
     internal LevelControlCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.LevelControl.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>CurrentLevel (0x0000), or null when not reported.</summary>
     public partial byte? CurrentLevel { get; internal set; }
@@ -62,7 +44,7 @@ public partial class LevelControlCluster : MatterCluster
     public partial ushort? MaxFrequency { get; internal set; }
 
     /// <summary>Options (0x000F), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.LevelControl.OptionsBitmap? Options { get; internal set; }
+    public partial Definition.OptionsBitmap? Options { get; internal set; }
 
     /// <summary>OnOffTransitionTime (0x0010), or null when not reported.</summary>
     public partial ushort? OnOffTransitionTime { get; internal set; }
@@ -83,10 +65,26 @@ public partial class LevelControlCluster : MatterCluster
     public partial byte? StartUpCurrentLevel { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001,
+        0x0002,
+        0x0003,
+        0x0004,
+        0x0005,
+        0x0006,
+        0x000F,
+        0x0010,
+        0x0011,
+        0x0012,
+        0x0013,
+        0x0014,
+        0x4000
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
@@ -112,7 +110,7 @@ public partial class LevelControlCluster : MatterCluster
                 MaxFrequency = value.IsNull ? null : value.GetUInt16();
                 break;
             case 0x000F:
-                Options = value.IsNull ? null : (global::Namotion.Matter.Clusters.LevelControl.OptionsBitmap)value.GetUInt64();
+                Options = value.IsNull ? null : (Definition.OptionsBitmap)value.GetUInt64();
                 break;
             case 0x0010:
                 OnOffTransitionTime = value.IsNull ? null : value.GetUInt16();
@@ -140,125 +138,74 @@ public partial class LevelControlCluster : MatterCluster
 
     /// <summary>Invokes the MoveToLevel command (0x0000).</summary>
     [Operation]
-    public Task MoveToLevelAsync(int level, int? transitionTime, global::Namotion.Matter.Clusters.LevelControl.OptionsBitmap optionsMask, global::Namotion.Matter.Clusters.LevelControl.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.LevelControl.Commands.MoveToLevel, global::Namotion.Matter.Clusters.LevelControl.CommandNames.MoveToLevel, new global::Namotion.Matter.Clusters.LevelControl.MoveToLevelRequest { Level = ToUInt8(level, nameof(level)), TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask, OptionsOverride = optionsOverride }, isTimed: false, cancellationToken);
+    public Task MoveToLevelAsync(int level, int? transitionTime, Definition.OptionsBitmap optionsMask, Definition.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.MoveToLevel, Definition.CommandNames.MoveToLevel, new Definition.MoveToLevelRequest { Level = ToUInt8(level, nameof(level)), TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask, OptionsOverride = optionsOverride }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the Move command (0x0001).</summary>
     [Operation]
-    public Task MoveAsync(global::Namotion.Matter.Clusters.LevelControl.MoveModeEnum moveMode, int? rate, global::Namotion.Matter.Clusters.LevelControl.OptionsBitmap optionsMask, global::Namotion.Matter.Clusters.LevelControl.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.LevelControl.Commands.Move, global::Namotion.Matter.Clusters.LevelControl.CommandNames.Move, new global::Namotion.Matter.Clusters.LevelControl.MoveRequest { MoveMode = moveMode, Rate = ToUInt8(rate, nameof(rate)), OptionsMask = optionsMask, OptionsOverride = optionsOverride }, isTimed: false, cancellationToken);
+    public Task MoveAsync(Definition.MoveModeEnum moveMode, int? rate, Definition.OptionsBitmap optionsMask, Definition.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.Move, Definition.CommandNames.Move, new Definition.MoveRequest { MoveMode = moveMode, Rate = ToUInt8(rate, nameof(rate)), OptionsMask = optionsMask, OptionsOverride = optionsOverride }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the Step command (0x0002).</summary>
     [Operation]
-    public Task StepAsync(global::Namotion.Matter.Clusters.LevelControl.StepModeEnum stepMode, int stepSize, int? transitionTime, global::Namotion.Matter.Clusters.LevelControl.OptionsBitmap optionsMask, global::Namotion.Matter.Clusters.LevelControl.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.LevelControl.Commands.Step, global::Namotion.Matter.Clusters.LevelControl.CommandNames.Step, new global::Namotion.Matter.Clusters.LevelControl.StepRequest { StepMode = stepMode, StepSize = ToUInt8(stepSize, nameof(stepSize)), TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask, OptionsOverride = optionsOverride }, isTimed: false, cancellationToken);
+    public Task StepAsync(Definition.StepModeEnum stepMode, int stepSize, int? transitionTime, Definition.OptionsBitmap optionsMask, Definition.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.Step, Definition.CommandNames.Step, new Definition.StepRequest { StepMode = stepMode, StepSize = ToUInt8(stepSize, nameof(stepSize)), TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask, OptionsOverride = optionsOverride }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the Stop command (0x0003).</summary>
     [Operation]
-    public Task StopAsync(global::Namotion.Matter.Clusters.LevelControl.OptionsBitmap optionsMask, global::Namotion.Matter.Clusters.LevelControl.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.LevelControl.Commands.Stop, global::Namotion.Matter.Clusters.LevelControl.CommandNames.Stop, new global::Namotion.Matter.Clusters.LevelControl.StopRequest { OptionsMask = optionsMask, OptionsOverride = optionsOverride }, isTimed: false, cancellationToken);
+    public Task StopAsync(Definition.OptionsBitmap optionsMask, Definition.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.Stop, Definition.CommandNames.Stop, new Definition.StopRequest { OptionsMask = optionsMask, OptionsOverride = optionsOverride }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the MoveToLevelWithOnOff command (0x0004).</summary>
     [Operation]
-    public Task MoveToLevelWithOnOffAsync(int level, int? transitionTime, global::Namotion.Matter.Clusters.LevelControl.OptionsBitmap optionsMask, global::Namotion.Matter.Clusters.LevelControl.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.LevelControl.Commands.MoveToLevelWithOnOff, global::Namotion.Matter.Clusters.LevelControl.CommandNames.MoveToLevelWithOnOff, new global::Namotion.Matter.Clusters.LevelControl.MoveToLevelRequest { Level = ToUInt8(level, nameof(level)), TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask, OptionsOverride = optionsOverride }, isTimed: false, cancellationToken);
+    public Task MoveToLevelWithOnOffAsync(int level, int? transitionTime, Definition.OptionsBitmap optionsMask, Definition.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.MoveToLevelWithOnOff, Definition.CommandNames.MoveToLevelWithOnOff, new Definition.MoveToLevelRequest { Level = ToUInt8(level, nameof(level)), TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask, OptionsOverride = optionsOverride }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the MoveWithOnOff command (0x0005).</summary>
     [Operation]
-    public Task MoveWithOnOffAsync(global::Namotion.Matter.Clusters.LevelControl.MoveModeEnum moveMode, int? rate, global::Namotion.Matter.Clusters.LevelControl.OptionsBitmap optionsMask, global::Namotion.Matter.Clusters.LevelControl.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.LevelControl.Commands.MoveWithOnOff, global::Namotion.Matter.Clusters.LevelControl.CommandNames.MoveWithOnOff, new global::Namotion.Matter.Clusters.LevelControl.MoveRequest { MoveMode = moveMode, Rate = ToUInt8(rate, nameof(rate)), OptionsMask = optionsMask, OptionsOverride = optionsOverride }, isTimed: false, cancellationToken);
+    public Task MoveWithOnOffAsync(Definition.MoveModeEnum moveMode, int? rate, Definition.OptionsBitmap optionsMask, Definition.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.MoveWithOnOff, Definition.CommandNames.MoveWithOnOff, new Definition.MoveRequest { MoveMode = moveMode, Rate = ToUInt8(rate, nameof(rate)), OptionsMask = optionsMask, OptionsOverride = optionsOverride }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the StepWithOnOff command (0x0006).</summary>
     [Operation]
-    public Task StepWithOnOffAsync(global::Namotion.Matter.Clusters.LevelControl.StepModeEnum stepMode, int stepSize, int? transitionTime, global::Namotion.Matter.Clusters.LevelControl.OptionsBitmap optionsMask, global::Namotion.Matter.Clusters.LevelControl.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.LevelControl.Commands.StepWithOnOff, global::Namotion.Matter.Clusters.LevelControl.CommandNames.StepWithOnOff, new global::Namotion.Matter.Clusters.LevelControl.StepRequest { StepMode = stepMode, StepSize = ToUInt8(stepSize, nameof(stepSize)), TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask, OptionsOverride = optionsOverride }, isTimed: false, cancellationToken);
+    public Task StepWithOnOffAsync(Definition.StepModeEnum stepMode, int stepSize, int? transitionTime, Definition.OptionsBitmap optionsMask, Definition.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.StepWithOnOff, Definition.CommandNames.StepWithOnOff, new Definition.StepRequest { StepMode = stepMode, StepSize = ToUInt8(stepSize, nameof(stepSize)), TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask, OptionsOverride = optionsOverride }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the StopWithOnOff command (0x0007).</summary>
     [Operation]
-    public Task StopWithOnOffAsync(global::Namotion.Matter.Clusters.LevelControl.OptionsBitmap optionsMask, global::Namotion.Matter.Clusters.LevelControl.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.LevelControl.Commands.StopWithOnOff, global::Namotion.Matter.Clusters.LevelControl.CommandNames.StopWithOnOff, new global::Namotion.Matter.Clusters.LevelControl.StopRequest { OptionsMask = optionsMask, OptionsOverride = optionsOverride }, isTimed: false, cancellationToken);
+    public Task StopWithOnOffAsync(Definition.OptionsBitmap optionsMask, Definition.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.StopWithOnOff, Definition.CommandNames.StopWithOnOff, new Definition.StopRequest { OptionsMask = optionsMask, OptionsOverride = optionsOverride }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the MoveToClosestFrequency command (0x0008).</summary>
     [Operation]
     public Task MoveToClosestFrequencyAsync(int frequency, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.LevelControl.Commands.MoveToClosestFrequency, global::Namotion.Matter.Clusters.LevelControl.CommandNames.MoveToClosestFrequency, new global::Namotion.Matter.Clusters.LevelControl.MoveToClosestFrequencyRequest { Frequency = ToUInt16(frequency, nameof(frequency)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.MoveToClosestFrequency, Definition.CommandNames.MoveToClosestFrequency, new Definition.MoveToClosestFrequencyRequest { Frequency = ToUInt16(frequency, nameof(frequency)) }, isTimed: false, cancellationToken);
 
     /// <summary>Writes the Options attribute (0x000F); the new value arrives as an attribute update.</summary>
-    public Task SetOptionsAsync(global::Namotion.Matter.Clusters.LevelControl.OptionsBitmap value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x000F, MatterPayload.Create(writer =>
-        {
-            writer.WriteUInt64((ulong)value);
-        }), cancellationToken);
+    public Task SetOptionsAsync(Definition.OptionsBitmap value, CancellationToken cancellationToken = default)
+        => WriteAttributeAsync(0x000F, (ulong?)value, cancellationToken);
 
     /// <summary>Writes the OnOffTransitionTime attribute (0x0010); the new value arrives as an attribute update.</summary>
     public Task SetOnOffTransitionTimeAsync(ushort value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0010, MatterPayload.Create(writer =>
-        {
-            writer.WriteUInt64(value);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x0010, (ulong?)value, cancellationToken);
 
     /// <summary>Writes the OnLevel attribute (0x0011); the new value arrives as an attribute update.</summary>
     public Task SetOnLevelAsync(byte? value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0011, MatterPayload.Create(writer =>
-        {
-            if (value is not { } item)
-            {
-                writer.WriteNull();
-                return;
-            }
-
-            writer.WriteUInt64(item);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x0011, (ulong?)value, cancellationToken);
 
     /// <summary>Writes the OnTransitionTime attribute (0x0012); the new value arrives as an attribute update.</summary>
     public Task SetOnTransitionTimeAsync(ushort? value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0012, MatterPayload.Create(writer =>
-        {
-            if (value is not { } item)
-            {
-                writer.WriteNull();
-                return;
-            }
-
-            writer.WriteUInt64(item);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x0012, (ulong?)value, cancellationToken);
 
     /// <summary>Writes the OffTransitionTime attribute (0x0013); the new value arrives as an attribute update.</summary>
     public Task SetOffTransitionTimeAsync(ushort? value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0013, MatterPayload.Create(writer =>
-        {
-            if (value is not { } item)
-            {
-                writer.WriteNull();
-                return;
-            }
-
-            writer.WriteUInt64(item);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x0013, (ulong?)value, cancellationToken);
 
     /// <summary>Writes the DefaultMoveRate attribute (0x0014); the new value arrives as an attribute update.</summary>
     public Task SetDefaultMoveRateAsync(byte? value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0014, MatterPayload.Create(writer =>
-        {
-            if (value is not { } item)
-            {
-                writer.WriteNull();
-                return;
-            }
-
-            writer.WriteUInt64(item);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x0014, (ulong?)value, cancellationToken);
 
     /// <summary>Writes the StartUpCurrentLevel attribute (0x4000); the new value arrives as an attribute update.</summary>
     public Task SetStartUpCurrentLevelAsync(byte? value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x4000, MatterPayload.Create(writer =>
-        {
-            if (value is not { } item)
-            {
-                writer.WriteNull();
-                return;
-            }
-
-            writer.WriteUInt64(item);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x4000, (ulong?)value, cancellationToken);
 }

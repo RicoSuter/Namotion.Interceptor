@@ -3,10 +3,10 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.TlsClientManagement;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,31 +14,29 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class TlsClientManagementCluster : MatterCluster
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-    ];
-
     internal TlsClientManagementCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.TlsClientManagement.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>MaxProvisioned (0x0000), or null when not reported.</summary>
     public partial byte? MaxProvisioned { get; internal set; }
 
     /// <summary>ProvisionedEndpoints (0x0001), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.TlsClientManagement.TlsEndpointStruct>? ProvisionedEndpoints { get; internal set; }
+    public partial IReadOnlyList<Definition.TlsEndpointStruct>? ProvisionedEndpoints { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
@@ -46,7 +44,7 @@ public partial class TlsClientManagementCluster : MatterCluster
                 MaxProvisioned = value.IsNull ? null : value.GetByte();
                 break;
             case 0x0001:
-                ProvisionedEndpoints = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.TlsClientManagement.TlsEndpointStruct.Read);
+                ProvisionedEndpoints = value.IsNull ? null : value.GetList(Definition.TlsEndpointStruct.Read);
                 break;
             default:
                 ApplyGlobalAttribute(attributeId, value);
@@ -55,15 +53,15 @@ public partial class TlsClientManagementCluster : MatterCluster
     }
 
     /// <summary>Invokes the ProvisionEndpoint command (0x0000).</summary>
-    public async Task<global::Namotion.Matter.Clusters.TlsClientManagement.ProvisionEndpointResponse> ProvisionEndpointAsync(global::Namotion.Matter.Clusters.TlsClientManagement.ProvisionEndpointRequest request, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.TlsClientManagement.ProvisionEndpointResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.TlsClientManagement.Commands.ProvisionEndpoint, global::Namotion.Matter.Clusters.TlsClientManagement.CommandNames.ProvisionEndpoint, request, isTimed: false, cancellationToken));
+    public async Task<Definition.ProvisionEndpointResponse> ProvisionEndpointAsync(Definition.ProvisionEndpointRequest request, CancellationToken cancellationToken = default)
+        => Definition.ProvisionEndpointResponse.Read(await InvokeAsync(Definition.Commands.ProvisionEndpoint, Definition.CommandNames.ProvisionEndpoint, request, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the FindEndpoint command (0x0002).</summary>
-    public async Task<global::Namotion.Matter.Clusters.TlsClientManagement.FindEndpointResponse> FindEndpointAsync(int endpointId, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.TlsClientManagement.FindEndpointResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.TlsClientManagement.Commands.FindEndpoint, global::Namotion.Matter.Clusters.TlsClientManagement.CommandNames.FindEndpoint, new global::Namotion.Matter.Clusters.TlsClientManagement.FindEndpointRequest { EndpointId = ToUInt16(endpointId, nameof(endpointId)) }, isTimed: false, cancellationToken));
+    public async Task<Definition.FindEndpointResponse> FindEndpointAsync(int endpointId, CancellationToken cancellationToken = default)
+        => Definition.FindEndpointResponse.Read(await InvokeAsync(Definition.Commands.FindEndpoint, Definition.CommandNames.FindEndpoint, new Definition.FindEndpointRequest { EndpointId = ToUInt16(endpointId, nameof(endpointId)) }, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the RemoveEndpoint command (0x0004).</summary>
     [Operation]
     public Task RemoveEndpointAsync(int endpointId, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.TlsClientManagement.Commands.RemoveEndpoint, global::Namotion.Matter.Clusters.TlsClientManagement.CommandNames.RemoveEndpoint, new global::Namotion.Matter.Clusters.TlsClientManagement.RemoveEndpointRequest { EndpointId = ToUInt16(endpointId, nameof(endpointId)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.RemoveEndpoint, Definition.CommandNames.RemoveEndpoint, new Definition.RemoveEndpointRequest { EndpointId = ToUInt16(endpointId, nameof(endpointId)) }, isTimed: false, cancellationToken);
 }

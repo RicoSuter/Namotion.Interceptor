@@ -3,10 +3,10 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.ApplicationLauncher;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,31 +14,29 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class ApplicationLauncherCluster : MatterCluster
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-    ];
-
     internal ApplicationLauncherCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.ApplicationLauncher.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>CatalogList (0x0000), or null when not reported.</summary>
     public partial IReadOnlyList<ushort>? CatalogList { get; internal set; }
 
     /// <summary>CurrentApp (0x0001), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.ApplicationLauncher.ApplicationEpStruct? CurrentApp { get; internal set; }
+    public partial Definition.ApplicationEpStruct? CurrentApp { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
@@ -46,7 +44,7 @@ public partial class ApplicationLauncherCluster : MatterCluster
                 CatalogList = value.IsNull ? null : value.GetList(static item => item.GetUInt16());
                 break;
             case 0x0001:
-                CurrentApp = value.IsNull ? null : global::Namotion.Matter.Clusters.ApplicationLauncher.ApplicationEpStruct.Read(value);
+                CurrentApp = value.IsNull ? null : Definition.ApplicationEpStruct.Read(value);
                 break;
             default:
                 ApplyGlobalAttribute(attributeId, value);
@@ -55,26 +53,26 @@ public partial class ApplicationLauncherCluster : MatterCluster
     }
 
     /// <summary>Invokes the LaunchApp command (0x0000).</summary>
-    public async Task<global::Namotion.Matter.Clusters.ApplicationLauncher.LauncherResponse> LaunchAppAsync(CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.ApplicationLauncher.LauncherResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.ApplicationLauncher.Commands.LaunchApp, global::Namotion.Matter.Clusters.ApplicationLauncher.CommandNames.LaunchApp, new global::Namotion.Matter.Clusters.ApplicationLauncher.LaunchAppRequest {  }, isTimed: false, cancellationToken));
+    public async Task<Definition.LauncherResponse> LaunchAppAsync(CancellationToken cancellationToken = default)
+        => Definition.LauncherResponse.Read(await InvokeAsync(Definition.Commands.LaunchApp, Definition.CommandNames.LaunchApp, new Definition.LaunchAppRequest {  }, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the LaunchApp command (0x0000).</summary>
-    public async Task<global::Namotion.Matter.Clusters.ApplicationLauncher.LauncherResponse> LaunchAppAsync(global::Namotion.Matter.Clusters.ApplicationLauncher.LaunchAppRequest request, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.ApplicationLauncher.LauncherResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.ApplicationLauncher.Commands.LaunchApp, global::Namotion.Matter.Clusters.ApplicationLauncher.CommandNames.LaunchApp, request, isTimed: false, cancellationToken));
+    public async Task<Definition.LauncherResponse> LaunchAppAsync(Definition.LaunchAppRequest request, CancellationToken cancellationToken = default)
+        => Definition.LauncherResponse.Read(await InvokeAsync(Definition.Commands.LaunchApp, Definition.CommandNames.LaunchApp, request, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the StopApp command (0x0001).</summary>
-    public async Task<global::Namotion.Matter.Clusters.ApplicationLauncher.LauncherResponse> StopAppAsync(CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.ApplicationLauncher.LauncherResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.ApplicationLauncher.Commands.StopApp, global::Namotion.Matter.Clusters.ApplicationLauncher.CommandNames.StopApp, new global::Namotion.Matter.Clusters.ApplicationLauncher.StopAppRequest {  }, isTimed: false, cancellationToken));
+    public async Task<Definition.LauncherResponse> StopAppAsync(CancellationToken cancellationToken = default)
+        => Definition.LauncherResponse.Read(await InvokeAsync(Definition.Commands.StopApp, Definition.CommandNames.StopApp, new Definition.StopAppRequest {  }, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the StopApp command (0x0001).</summary>
-    public async Task<global::Namotion.Matter.Clusters.ApplicationLauncher.LauncherResponse> StopAppAsync(global::Namotion.Matter.Clusters.ApplicationLauncher.StopAppRequest request, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.ApplicationLauncher.LauncherResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.ApplicationLauncher.Commands.StopApp, global::Namotion.Matter.Clusters.ApplicationLauncher.CommandNames.StopApp, request, isTimed: false, cancellationToken));
+    public async Task<Definition.LauncherResponse> StopAppAsync(Definition.StopAppRequest request, CancellationToken cancellationToken = default)
+        => Definition.LauncherResponse.Read(await InvokeAsync(Definition.Commands.StopApp, Definition.CommandNames.StopApp, request, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the HideApp command (0x0002).</summary>
-    public async Task<global::Namotion.Matter.Clusters.ApplicationLauncher.LauncherResponse> HideAppAsync(CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.ApplicationLauncher.LauncherResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.ApplicationLauncher.Commands.HideApp, global::Namotion.Matter.Clusters.ApplicationLauncher.CommandNames.HideApp, new global::Namotion.Matter.Clusters.ApplicationLauncher.HideAppRequest {  }, isTimed: false, cancellationToken));
+    public async Task<Definition.LauncherResponse> HideAppAsync(CancellationToken cancellationToken = default)
+        => Definition.LauncherResponse.Read(await InvokeAsync(Definition.Commands.HideApp, Definition.CommandNames.HideApp, new Definition.HideAppRequest {  }, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the HideApp command (0x0002).</summary>
-    public async Task<global::Namotion.Matter.Clusters.ApplicationLauncher.LauncherResponse> HideAppAsync(global::Namotion.Matter.Clusters.ApplicationLauncher.HideAppRequest request, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.ApplicationLauncher.LauncherResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.ApplicationLauncher.Commands.HideApp, global::Namotion.Matter.Clusters.ApplicationLauncher.CommandNames.HideApp, request, isTimed: false, cancellationToken));
+    public async Task<Definition.LauncherResponse> HideAppAsync(Definition.HideAppRequest request, CancellationToken cancellationToken = default)
+        => Definition.LauncherResponse.Read(await InvokeAsync(Definition.Commands.HideApp, Definition.CommandNames.HideApp, request, isTimed: false, cancellationToken));
 }

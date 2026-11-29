@@ -3,10 +3,10 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.MicrowaveOvenControl;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,26 +14,13 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class MicrowaveOvenControlCluster : MatterCluster
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-        0x0002,
-        0x0003,
-        0x0004,
-        0x0005,
-        0x0006,
-        0x0007,
-        0x0008,
-    ];
-
     internal MicrowaveOvenControlCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.MicrowaveOvenControl.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>CookTime (0x0000), or null when not reported.</summary>
     public partial uint? CookTime { get; internal set; }
@@ -63,10 +50,21 @@ public partial class MicrowaveOvenControlCluster : MatterCluster
     public partial ushort? WattRating { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001,
+        0x0002,
+        0x0003,
+        0x0004,
+        0x0005,
+        0x0006,
+        0x0007,
+        0x0008
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
@@ -106,10 +104,10 @@ public partial class MicrowaveOvenControlCluster : MatterCluster
     /// <summary>Invokes the SetCookingParameters command (0x0000).</summary>
     [Operation]
     public Task SetCookingParametersAsync(int? cookMode, long? cookTime, int? powerSetting, int? wattSettingIndex, bool? startAfterSetting, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.MicrowaveOvenControl.Commands.SetCookingParameters, global::Namotion.Matter.Clusters.MicrowaveOvenControl.CommandNames.SetCookingParameters, new global::Namotion.Matter.Clusters.MicrowaveOvenControl.SetCookingParametersRequest { CookMode = ToUInt8(cookMode, nameof(cookMode)), CookTime = ToUInt32(cookTime, nameof(cookTime)), PowerSetting = ToUInt8(powerSetting, nameof(powerSetting)), WattSettingIndex = ToUInt8(wattSettingIndex, nameof(wattSettingIndex)), StartAfterSetting = startAfterSetting }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.SetCookingParameters, Definition.CommandNames.SetCookingParameters, new Definition.SetCookingParametersRequest { CookMode = ToUInt8(cookMode, nameof(cookMode)), CookTime = ToUInt32(cookTime, nameof(cookTime)), PowerSetting = ToUInt8(powerSetting, nameof(powerSetting)), WattSettingIndex = ToUInt8(wattSettingIndex, nameof(wattSettingIndex)), StartAfterSetting = startAfterSetting }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the AddMoreTime command (0x0001).</summary>
     [Operation]
     public Task AddMoreTimeAsync(long timeToAdd, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.MicrowaveOvenControl.Commands.AddMoreTime, global::Namotion.Matter.Clusters.MicrowaveOvenControl.CommandNames.AddMoreTime, new global::Namotion.Matter.Clusters.MicrowaveOvenControl.AddMoreTimeRequest { TimeToAdd = ToUInt32(timeToAdd, nameof(timeToAdd)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.AddMoreTime, Definition.CommandNames.AddMoreTime, new Definition.AddMoreTimeRequest { TimeToAdd = ToUInt32(timeToAdd, nameof(timeToAdd)) }, isTimed: false, cancellationToken);
 }

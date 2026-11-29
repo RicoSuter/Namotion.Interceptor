@@ -3,10 +3,11 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
+using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.OccupancySensing;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,48 +15,28 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class OccupancySensingCluster : MatterCluster, IObservable<OccupancySensingOccupancyChangedEvent>
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-        0x0002,
-        0x0003,
-        0x0004,
-        0x0010,
-        0x0011,
-        0x0012,
-        0x0020,
-        0x0021,
-        0x0022,
-        0x0030,
-        0x0031,
-        0x0032,
-    ];
-
-    private Subject<OccupancySensingOccupancyChangedEvent>? _occupancyChangedEvents;
-
     internal OccupancySensingCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.OccupancySensing.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>Occupancy (0x0000), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.OccupancySensing.OccupancyBitmap? Occupancy { get; internal set; }
+    public partial Definition.OccupancyBitmap? Occupancy { get; internal set; }
 
     /// <summary>OccupancySensorType (0x0001), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.OccupancySensing.OccupancySensorTypeEnum? OccupancySensorType { get; internal set; }
+    public partial Definition.OccupancySensorTypeEnum? OccupancySensorType { get; internal set; }
 
     /// <summary>OccupancySensorTypeBitmap (0x0002), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.OccupancySensing.OccupancySensorTypeBitmap? OccupancySensorTypeBitmap { get; internal set; }
+    public partial Definition.OccupancySensorTypeBitmap? OccupancySensorTypeBitmap { get; internal set; }
 
     /// <summary>HoldTime (0x0003), or null when not reported.</summary>
     public partial ushort? HoldTime { get; internal set; }
 
     /// <summary>HoldTimeLimits (0x0004), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.OccupancySensing.HoldTimeLimitsStruct? HoldTimeLimits { get; internal set; }
+    public partial Definition.HoldTimeLimitsStruct? HoldTimeLimits { get; internal set; }
 
     /// <summary>PirOccupiedToUnoccupiedDelay (0x0010), or null when not reported.</summary>
     public partial ushort? PirOccupiedToUnoccupiedDelay { get; internal set; }
@@ -85,27 +66,43 @@ public partial class OccupancySensingCluster : MatterCluster, IObservable<Occupa
     public partial byte? PhysicalContactUnoccupiedToOccupiedThreshold { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001,
+        0x0002,
+        0x0003,
+        0x0004,
+        0x0010,
+        0x0011,
+        0x0012,
+        0x0020,
+        0x0021,
+        0x0022,
+        0x0030,
+        0x0031,
+        0x0032
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
             case 0x0000:
-                Occupancy = value.IsNull ? null : (global::Namotion.Matter.Clusters.OccupancySensing.OccupancyBitmap)value.GetUInt64();
+                Occupancy = value.IsNull ? null : (Definition.OccupancyBitmap)value.GetUInt64();
                 break;
             case 0x0001:
-                OccupancySensorType = value.IsNull ? null : (global::Namotion.Matter.Clusters.OccupancySensing.OccupancySensorTypeEnum)value.GetInt32();
+                OccupancySensorType = value.IsNull ? null : (Definition.OccupancySensorTypeEnum)value.GetInt32();
                 break;
             case 0x0002:
-                OccupancySensorTypeBitmap = value.IsNull ? null : (global::Namotion.Matter.Clusters.OccupancySensing.OccupancySensorTypeBitmap)value.GetUInt64();
+                OccupancySensorTypeBitmap = value.IsNull ? null : (Definition.OccupancySensorTypeBitmap)value.GetUInt64();
                 break;
             case 0x0003:
                 HoldTime = value.IsNull ? null : value.GetUInt16();
                 break;
             case 0x0004:
-                HoldTimeLimits = value.IsNull ? null : global::Namotion.Matter.Clusters.OccupancySensing.HoldTimeLimitsStruct.Read(value);
+                HoldTimeLimits = value.IsNull ? null : Definition.HoldTimeLimitsStruct.Read(value);
                 break;
             case 0x0010:
                 PirOccupiedToUnoccupiedDelay = value.IsNull ? null : value.GetUInt16();
@@ -140,106 +137,63 @@ public partial class OccupancySensingCluster : MatterCluster, IObservable<Occupa
         }
     }
 
-    IDisposable IObservable<OccupancySensingOccupancyChangedEvent>.Subscribe(IObserver<OccupancySensingOccupancyChangedEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _occupancyChangedEvents).Subscribe(observer);
+    IDisposable IObservable<OccupancySensingOccupancyChangedEvent>.Subscribe(IObserver<OccupancySensingOccupancyChangedEvent> observer) => Events.OfType<OccupancySensingOccupancyChangedEvent>().Subscribe(observer);
 
     /// <inheritdoc />
-    protected override MatterEvent? ApplyEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp)
+    private protected override MatterEvent? CreateEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp) => nodeEvent.Path.Event switch
     {
-        switch (nodeEvent.Path.Event)
+        0x0000 => new OccupancySensingOccupancyChangedEvent
         {
-            case 0x0000:
-            {
-                var matterEvent = new OccupancySensingOccupancyChangedEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.OccupancySensing.OccupancyChangedEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _occupancyChangedEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            default:
-                return null;
-        }
-    }
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.OccupancyChangedEvent.Read(nodeEvent.Data)
+        },
+        _ => null
+    };
 
     /// <summary>Writes the HoldTime attribute (0x0003); the new value arrives as an attribute update.</summary>
     public Task SetHoldTimeAsync(ushort value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0003, MatterPayload.Create(writer =>
-        {
-            writer.WriteUInt64(value);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x0003, (ulong?)value, cancellationToken);
 
     /// <summary>Writes the PirOccupiedToUnoccupiedDelay attribute (0x0010); the new value arrives as an attribute update.</summary>
     public Task SetPirOccupiedToUnoccupiedDelayAsync(ushort value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0010, MatterPayload.Create(writer =>
-        {
-            writer.WriteUInt64(value);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x0010, (ulong?)value, cancellationToken);
 
     /// <summary>Writes the PirUnoccupiedToOccupiedDelay attribute (0x0011); the new value arrives as an attribute update.</summary>
     public Task SetPirUnoccupiedToOccupiedDelayAsync(ushort value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0011, MatterPayload.Create(writer =>
-        {
-            writer.WriteUInt64(value);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x0011, (ulong?)value, cancellationToken);
 
     /// <summary>Writes the PirUnoccupiedToOccupiedThreshold attribute (0x0012); the new value arrives as an attribute update.</summary>
     public Task SetPirUnoccupiedToOccupiedThresholdAsync(byte value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0012, MatterPayload.Create(writer =>
-        {
-            writer.WriteUInt64(value);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x0012, (ulong?)value, cancellationToken);
 
     /// <summary>Writes the UltrasonicOccupiedToUnoccupiedDelay attribute (0x0020); the new value arrives as an attribute update.</summary>
     public Task SetUltrasonicOccupiedToUnoccupiedDelayAsync(ushort value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0020, MatterPayload.Create(writer =>
-        {
-            writer.WriteUInt64(value);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x0020, (ulong?)value, cancellationToken);
 
     /// <summary>Writes the UltrasonicUnoccupiedToOccupiedDelay attribute (0x0021); the new value arrives as an attribute update.</summary>
     public Task SetUltrasonicUnoccupiedToOccupiedDelayAsync(ushort value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0021, MatterPayload.Create(writer =>
-        {
-            writer.WriteUInt64(value);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x0021, (ulong?)value, cancellationToken);
 
     /// <summary>Writes the UltrasonicUnoccupiedToOccupiedThreshold attribute (0x0022); the new value arrives as an attribute update.</summary>
     public Task SetUltrasonicUnoccupiedToOccupiedThresholdAsync(byte value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0022, MatterPayload.Create(writer =>
-        {
-            writer.WriteUInt64(value);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x0022, (ulong?)value, cancellationToken);
 
     /// <summary>Writes the PhysicalContactOccupiedToUnoccupiedDelay attribute (0x0030); the new value arrives as an attribute update.</summary>
     public Task SetPhysicalContactOccupiedToUnoccupiedDelayAsync(ushort value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0030, MatterPayload.Create(writer =>
-        {
-            writer.WriteUInt64(value);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x0030, (ulong?)value, cancellationToken);
 
     /// <summary>Writes the PhysicalContactUnoccupiedToOccupiedDelay attribute (0x0031); the new value arrives as an attribute update.</summary>
     public Task SetPhysicalContactUnoccupiedToOccupiedDelayAsync(ushort value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0031, MatterPayload.Create(writer =>
-        {
-            writer.WriteUInt64(value);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x0031, (ulong?)value, cancellationToken);
 
     /// <summary>Writes the PhysicalContactUnoccupiedToOccupiedThreshold attribute (0x0032); the new value arrives as an attribute update.</summary>
     public Task SetPhysicalContactUnoccupiedToOccupiedThresholdAsync(byte value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0032, MatterPayload.Create(writer =>
-        {
-            writer.WriteUInt64(value);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x0032, (ulong?)value, cancellationToken);
 }
 
 /// <summary>The OccupancyChanged event (0x0000) of the OccupancySensing cluster.</summary>
 public sealed record OccupancySensingOccupancyChangedEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.OccupancySensing.OccupancyChangedEvent Data { get; init; }
+    public required Definition.OccupancyChangedEvent Data { get; init; }
 }

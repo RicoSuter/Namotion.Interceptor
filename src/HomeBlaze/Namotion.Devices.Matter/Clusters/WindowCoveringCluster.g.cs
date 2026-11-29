@@ -3,10 +3,10 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.WindowCovering;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,7 +14,58 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class WindowCoveringCluster : MatterCluster
 {
-    private static readonly uint[] AttributeIdList =
+    internal WindowCoveringCluster(MatterNode node, ushort endpoint)
+        : base(node, endpoint)
+    {
+    }
+
+    /// <inheritdoc />
+    public override uint ClusterId => Definition.Id;
+
+    /// <summary>Type (0x0000), or null when not reported.</summary>
+    public partial Definition.TypeEnum? Type { get; internal set; }
+
+    /// <summary>NumberOfActuationsLift (0x0005), or null when not reported.</summary>
+    public partial ushort? NumberOfActuationsLift { get; internal set; }
+
+    /// <summary>NumberOfActuationsTilt (0x0006), or null when not reported.</summary>
+    public partial ushort? NumberOfActuationsTilt { get; internal set; }
+
+    /// <summary>ConfigStatus (0x0007), or null when not reported.</summary>
+    public partial Definition.ConfigStatusBitmap? ConfigStatus { get; internal set; }
+
+    /// <summary>CurrentPositionLiftPercentage (0x0008), or null when not reported.</summary>
+    public partial byte? CurrentPositionLiftPercentage { get; internal set; }
+
+    /// <summary>CurrentPositionTiltPercentage (0x0009), or null when not reported.</summary>
+    public partial byte? CurrentPositionTiltPercentage { get; internal set; }
+
+    /// <summary>OperationalStatus (0x000A), or null when not reported.</summary>
+    public partial Definition.OperationalStatusBitmap? OperationalStatus { get; internal set; }
+
+    /// <summary>TargetPositionLiftPercent100ths (0x000B), or null when not reported.</summary>
+    public partial ushort? TargetPositionLiftPercent100ths { get; internal set; }
+
+    /// <summary>TargetPositionTiltPercent100ths (0x000C), or null when not reported.</summary>
+    public partial ushort? TargetPositionTiltPercent100ths { get; internal set; }
+
+    /// <summary>EndProductType (0x000D), or null when not reported.</summary>
+    public partial Definition.EndProductTypeEnum? EndProductType { get; internal set; }
+
+    /// <summary>CurrentPositionLiftPercent100ths (0x000E), or null when not reported.</summary>
+    public partial ushort? CurrentPositionLiftPercent100ths { get; internal set; }
+
+    /// <summary>CurrentPositionTiltPercent100ths (0x000F), or null when not reported.</summary>
+    public partial ushort? CurrentPositionTiltPercent100ths { get; internal set; }
+
+    /// <summary>Mode (0x0017), or null when not reported.</summary>
+    public partial Definition.ModeBitmap? Mode { get; internal set; }
+
+    /// <summary>SafetyStatus (0x001A), or null when not reported.</summary>
+    public partial Definition.SafetyStatusBitmap? SafetyStatus { get; internal set; }
+
+    /// <inheritdoc />
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
     [
         0x0000,
         0x0005,
@@ -29,69 +80,16 @@ public partial class WindowCoveringCluster : MatterCluster
         0x000E,
         0x000F,
         0x0017,
-        0x001A,
+        0x001A
     ];
 
-    internal WindowCoveringCluster(MatterNode node, ushort endpoint)
-        : base(node, endpoint)
-    {
-    }
-
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.WindowCovering.Id;
-
-    /// <summary>Type (0x0000), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.WindowCovering.TypeEnum? Type { get; internal set; }
-
-    /// <summary>NumberOfActuationsLift (0x0005), or null when not reported.</summary>
-    public partial ushort? NumberOfActuationsLift { get; internal set; }
-
-    /// <summary>NumberOfActuationsTilt (0x0006), or null when not reported.</summary>
-    public partial ushort? NumberOfActuationsTilt { get; internal set; }
-
-    /// <summary>ConfigStatus (0x0007), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.WindowCovering.ConfigStatusBitmap? ConfigStatus { get; internal set; }
-
-    /// <summary>CurrentPositionLiftPercentage (0x0008), or null when not reported.</summary>
-    public partial byte? CurrentPositionLiftPercentage { get; internal set; }
-
-    /// <summary>CurrentPositionTiltPercentage (0x0009), or null when not reported.</summary>
-    public partial byte? CurrentPositionTiltPercentage { get; internal set; }
-
-    /// <summary>OperationalStatus (0x000A), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.WindowCovering.OperationalStatusBitmap? OperationalStatus { get; internal set; }
-
-    /// <summary>TargetPositionLiftPercent100ths (0x000B), or null when not reported.</summary>
-    public partial ushort? TargetPositionLiftPercent100ths { get; internal set; }
-
-    /// <summary>TargetPositionTiltPercent100ths (0x000C), or null when not reported.</summary>
-    public partial ushort? TargetPositionTiltPercent100ths { get; internal set; }
-
-    /// <summary>EndProductType (0x000D), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.WindowCovering.EndProductTypeEnum? EndProductType { get; internal set; }
-
-    /// <summary>CurrentPositionLiftPercent100ths (0x000E), or null when not reported.</summary>
-    public partial ushort? CurrentPositionLiftPercent100ths { get; internal set; }
-
-    /// <summary>CurrentPositionTiltPercent100ths (0x000F), or null when not reported.</summary>
-    public partial ushort? CurrentPositionTiltPercent100ths { get; internal set; }
-
-    /// <summary>Mode (0x0017), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.WindowCovering.ModeBitmap? Mode { get; internal set; }
-
-    /// <summary>SafetyStatus (0x001A), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.WindowCovering.SafetyStatusBitmap? SafetyStatus { get; internal set; }
-
-    /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
-
-    /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
             case 0x0000:
-                Type = value.IsNull ? null : (global::Namotion.Matter.Clusters.WindowCovering.TypeEnum)value.GetInt32();
+                Type = value.IsNull ? null : (Definition.TypeEnum)value.GetInt32();
                 break;
             case 0x0005:
                 NumberOfActuationsLift = value.IsNull ? null : value.GetUInt16();
@@ -100,7 +98,7 @@ public partial class WindowCoveringCluster : MatterCluster
                 NumberOfActuationsTilt = value.IsNull ? null : value.GetUInt16();
                 break;
             case 0x0007:
-                ConfigStatus = value.IsNull ? null : (global::Namotion.Matter.Clusters.WindowCovering.ConfigStatusBitmap)value.GetUInt64();
+                ConfigStatus = value.IsNull ? null : (Definition.ConfigStatusBitmap)value.GetUInt64();
                 break;
             case 0x0008:
                 CurrentPositionLiftPercentage = value.IsNull ? null : value.GetByte();
@@ -109,7 +107,7 @@ public partial class WindowCoveringCluster : MatterCluster
                 CurrentPositionTiltPercentage = value.IsNull ? null : value.GetByte();
                 break;
             case 0x000A:
-                OperationalStatus = value.IsNull ? null : (global::Namotion.Matter.Clusters.WindowCovering.OperationalStatusBitmap)value.GetUInt64();
+                OperationalStatus = value.IsNull ? null : (Definition.OperationalStatusBitmap)value.GetUInt64();
                 break;
             case 0x000B:
                 TargetPositionLiftPercent100ths = value.IsNull ? null : value.GetUInt16();
@@ -118,7 +116,7 @@ public partial class WindowCoveringCluster : MatterCluster
                 TargetPositionTiltPercent100ths = value.IsNull ? null : value.GetUInt16();
                 break;
             case 0x000D:
-                EndProductType = value.IsNull ? null : (global::Namotion.Matter.Clusters.WindowCovering.EndProductTypeEnum)value.GetInt32();
+                EndProductType = value.IsNull ? null : (Definition.EndProductTypeEnum)value.GetInt32();
                 break;
             case 0x000E:
                 CurrentPositionLiftPercent100ths = value.IsNull ? null : value.GetUInt16();
@@ -127,10 +125,10 @@ public partial class WindowCoveringCluster : MatterCluster
                 CurrentPositionTiltPercent100ths = value.IsNull ? null : value.GetUInt16();
                 break;
             case 0x0017:
-                Mode = value.IsNull ? null : (global::Namotion.Matter.Clusters.WindowCovering.ModeBitmap)value.GetUInt64();
+                Mode = value.IsNull ? null : (Definition.ModeBitmap)value.GetUInt64();
                 break;
             case 0x001A:
-                SafetyStatus = value.IsNull ? null : (global::Namotion.Matter.Clusters.WindowCovering.SafetyStatusBitmap)value.GetUInt64();
+                SafetyStatus = value.IsNull ? null : (Definition.SafetyStatusBitmap)value.GetUInt64();
                 break;
             default:
                 ApplyGlobalAttribute(attributeId, value);
@@ -141,32 +139,29 @@ public partial class WindowCoveringCluster : MatterCluster
     /// <summary>Invokes the UpOrOpen command (0x0000).</summary>
     [Operation]
     public Task UpOrOpenAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.WindowCovering.Commands.UpOrOpen, global::Namotion.Matter.Clusters.WindowCovering.CommandNames.UpOrOpen, null, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.UpOrOpen, Definition.CommandNames.UpOrOpen, null, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the DownOrClose command (0x0001).</summary>
     [Operation]
     public Task DownOrCloseAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.WindowCovering.Commands.DownOrClose, global::Namotion.Matter.Clusters.WindowCovering.CommandNames.DownOrClose, null, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.DownOrClose, Definition.CommandNames.DownOrClose, null, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the StopMotion command (0x0002).</summary>
     [Operation]
     public Task StopMotionAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.WindowCovering.Commands.StopMotion, global::Namotion.Matter.Clusters.WindowCovering.CommandNames.StopMotion, null, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.StopMotion, Definition.CommandNames.StopMotion, null, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the GoToLiftPercentage command (0x0005).</summary>
     [Operation]
     public Task GoToLiftPercentageAsync(int liftPercent100thsValue, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.WindowCovering.Commands.GoToLiftPercentage, global::Namotion.Matter.Clusters.WindowCovering.CommandNames.GoToLiftPercentage, new global::Namotion.Matter.Clusters.WindowCovering.GoToLiftPercentageRequest { LiftPercent100thsValue = ToUInt16(liftPercent100thsValue, nameof(liftPercent100thsValue)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.GoToLiftPercentage, Definition.CommandNames.GoToLiftPercentage, new Definition.GoToLiftPercentageRequest { LiftPercent100thsValue = ToUInt16(liftPercent100thsValue, nameof(liftPercent100thsValue)) }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the GoToTiltPercentage command (0x0008).</summary>
     [Operation]
     public Task GoToTiltPercentageAsync(int tiltPercent100thsValue, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.WindowCovering.Commands.GoToTiltPercentage, global::Namotion.Matter.Clusters.WindowCovering.CommandNames.GoToTiltPercentage, new global::Namotion.Matter.Clusters.WindowCovering.GoToTiltPercentageRequest { TiltPercent100thsValue = ToUInt16(tiltPercent100thsValue, nameof(tiltPercent100thsValue)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.GoToTiltPercentage, Definition.CommandNames.GoToTiltPercentage, new Definition.GoToTiltPercentageRequest { TiltPercent100thsValue = ToUInt16(tiltPercent100thsValue, nameof(tiltPercent100thsValue)) }, isTimed: false, cancellationToken);
 
     /// <summary>Writes the Mode attribute (0x0017); the new value arrives as an attribute update.</summary>
-    public Task SetModeAsync(global::Namotion.Matter.Clusters.WindowCovering.ModeBitmap value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0017, MatterPayload.Create(writer =>
-        {
-            writer.WriteUInt64((ulong)value);
-        }), cancellationToken);
+    public Task SetModeAsync(Definition.ModeBitmap value, CancellationToken cancellationToken = default)
+        => WriteAttributeAsync(0x0017, (ulong?)value, cancellationToken);
 }

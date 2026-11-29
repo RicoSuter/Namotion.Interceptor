@@ -3,10 +3,11 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
+using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.SmokeCoAlarm;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,7 +15,58 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class SmokeCoAlarmCluster : MatterCluster, IObservable<SmokeCoAlarmSmokeAlarmEvent>, IObservable<SmokeCoAlarmCoAlarmEvent>, IObservable<SmokeCoAlarmLowBatteryEvent>, IObservable<SmokeCoAlarmHardwareFaultEvent>, IObservable<SmokeCoAlarmEndOfServiceEvent>, IObservable<SmokeCoAlarmSelfTestCompleteEvent>, IObservable<SmokeCoAlarmAlarmMutedEvent>, IObservable<SmokeCoAlarmMuteEndedEvent>, IObservable<SmokeCoAlarmInterconnectSmokeAlarmEvent>, IObservable<SmokeCoAlarmInterconnectCoAlarmEvent>, IObservable<SmokeCoAlarmAllClearEvent>
 {
-    private static readonly uint[] AttributeIdList =
+    internal SmokeCoAlarmCluster(MatterNode node, ushort endpoint)
+        : base(node, endpoint)
+    {
+    }
+
+    /// <inheritdoc />
+    public override uint ClusterId => Definition.Id;
+
+    /// <summary>ExpressedState (0x0000), or null when not reported.</summary>
+    public partial Definition.ExpressedStateEnum? ExpressedState { get; internal set; }
+
+    /// <summary>SmokeState (0x0001), or null when not reported.</summary>
+    public partial Definition.AlarmStateEnum? SmokeState { get; internal set; }
+
+    /// <summary>CoState (0x0002), or null when not reported.</summary>
+    public partial Definition.AlarmStateEnum? CoState { get; internal set; }
+
+    /// <summary>BatteryAlert (0x0003), or null when not reported.</summary>
+    public partial Definition.AlarmStateEnum? BatteryAlert { get; internal set; }
+
+    /// <summary>DeviceMuted (0x0004), or null when not reported.</summary>
+    public partial Definition.MuteStateEnum? DeviceMuted { get; internal set; }
+
+    /// <summary>TestInProgress (0x0005), or null when not reported.</summary>
+    public partial bool? TestInProgress { get; internal set; }
+
+    /// <summary>HardwareFaultAlert (0x0006), or null when not reported.</summary>
+    public partial bool? HardwareFaultAlert { get; internal set; }
+
+    /// <summary>EndOfServiceAlert (0x0007), or null when not reported.</summary>
+    public partial Definition.EndOfServiceEnum? EndOfServiceAlert { get; internal set; }
+
+    /// <summary>InterconnectSmokeAlarm (0x0008), or null when not reported.</summary>
+    public partial Definition.AlarmStateEnum? InterconnectSmokeAlarm { get; internal set; }
+
+    /// <summary>InterconnectCoAlarm (0x0009), or null when not reported.</summary>
+    public partial Definition.AlarmStateEnum? InterconnectCoAlarm { get; internal set; }
+
+    /// <summary>ContaminationState (0x000A), or null when not reported.</summary>
+    public partial Definition.ContaminationStateEnum? ContaminationState { get; internal set; }
+
+    /// <summary>SmokeSensitivityLevel (0x000B), or null when not reported.</summary>
+    public partial Definition.SensitivityEnum? SmokeSensitivityLevel { get; internal set; }
+
+    /// <summary>ExpiryDate (0x000C), or null when not reported.</summary>
+    public partial DateTimeOffset? ExpiryDate { get; internal set; }
+
+    /// <summary>Unmounted (0x000D), or null when not reported.</summary>
+    public partial bool? Unmounted { get; internal set; }
+
+    /// <inheritdoc />
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
     [
         0x0000,
         0x0001,
@@ -29,103 +81,28 @@ public partial class SmokeCoAlarmCluster : MatterCluster, IObservable<SmokeCoAla
         0x000A,
         0x000B,
         0x000C,
-        0x000D,
+        0x000D
     ];
 
-    private Subject<SmokeCoAlarmSmokeAlarmEvent>? _smokeAlarmEvents;
-
-    private Subject<SmokeCoAlarmCoAlarmEvent>? _coAlarmEvents;
-
-    private Subject<SmokeCoAlarmLowBatteryEvent>? _lowBatteryEvents;
-
-    private Subject<SmokeCoAlarmHardwareFaultEvent>? _hardwareFaultEvents;
-
-    private Subject<SmokeCoAlarmEndOfServiceEvent>? _endOfServiceEvents;
-
-    private Subject<SmokeCoAlarmSelfTestCompleteEvent>? _selfTestCompleteEvents;
-
-    private Subject<SmokeCoAlarmAlarmMutedEvent>? _alarmMutedEvents;
-
-    private Subject<SmokeCoAlarmMuteEndedEvent>? _muteEndedEvents;
-
-    private Subject<SmokeCoAlarmInterconnectSmokeAlarmEvent>? _interconnectSmokeAlarmEvents;
-
-    private Subject<SmokeCoAlarmInterconnectCoAlarmEvent>? _interconnectCoAlarmEvents;
-
-    private Subject<SmokeCoAlarmAllClearEvent>? _allClearEvents;
-
-    internal SmokeCoAlarmCluster(MatterNode node, ushort endpoint)
-        : base(node, endpoint)
-    {
-    }
-
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.SmokeCoAlarm.Id;
-
-    /// <summary>ExpressedState (0x0000), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.SmokeCoAlarm.ExpressedStateEnum? ExpressedState { get; internal set; }
-
-    /// <summary>SmokeState (0x0001), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.SmokeCoAlarm.AlarmStateEnum? SmokeState { get; internal set; }
-
-    /// <summary>CoState (0x0002), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.SmokeCoAlarm.AlarmStateEnum? CoState { get; internal set; }
-
-    /// <summary>BatteryAlert (0x0003), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.SmokeCoAlarm.AlarmStateEnum? BatteryAlert { get; internal set; }
-
-    /// <summary>DeviceMuted (0x0004), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.SmokeCoAlarm.MuteStateEnum? DeviceMuted { get; internal set; }
-
-    /// <summary>TestInProgress (0x0005), or null when not reported.</summary>
-    public partial bool? TestInProgress { get; internal set; }
-
-    /// <summary>HardwareFaultAlert (0x0006), or null when not reported.</summary>
-    public partial bool? HardwareFaultAlert { get; internal set; }
-
-    /// <summary>EndOfServiceAlert (0x0007), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.SmokeCoAlarm.EndOfServiceEnum? EndOfServiceAlert { get; internal set; }
-
-    /// <summary>InterconnectSmokeAlarm (0x0008), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.SmokeCoAlarm.AlarmStateEnum? InterconnectSmokeAlarm { get; internal set; }
-
-    /// <summary>InterconnectCoAlarm (0x0009), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.SmokeCoAlarm.AlarmStateEnum? InterconnectCoAlarm { get; internal set; }
-
-    /// <summary>ContaminationState (0x000A), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.SmokeCoAlarm.ContaminationStateEnum? ContaminationState { get; internal set; }
-
-    /// <summary>SmokeSensitivityLevel (0x000B), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.SmokeCoAlarm.SensitivityEnum? SmokeSensitivityLevel { get; internal set; }
-
-    /// <summary>ExpiryDate (0x000C), or null when not reported.</summary>
-    public partial DateTimeOffset? ExpiryDate { get; internal set; }
-
-    /// <summary>Unmounted (0x000D), or null when not reported.</summary>
-    public partial bool? Unmounted { get; internal set; }
-
-    /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
-
-    /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
             case 0x0000:
-                ExpressedState = value.IsNull ? null : (global::Namotion.Matter.Clusters.SmokeCoAlarm.ExpressedStateEnum)value.GetInt32();
+                ExpressedState = value.IsNull ? null : (Definition.ExpressedStateEnum)value.GetInt32();
                 break;
             case 0x0001:
-                SmokeState = value.IsNull ? null : (global::Namotion.Matter.Clusters.SmokeCoAlarm.AlarmStateEnum)value.GetInt32();
+                SmokeState = value.IsNull ? null : (Definition.AlarmStateEnum)value.GetInt32();
                 break;
             case 0x0002:
-                CoState = value.IsNull ? null : (global::Namotion.Matter.Clusters.SmokeCoAlarm.AlarmStateEnum)value.GetInt32();
+                CoState = value.IsNull ? null : (Definition.AlarmStateEnum)value.GetInt32();
                 break;
             case 0x0003:
-                BatteryAlert = value.IsNull ? null : (global::Namotion.Matter.Clusters.SmokeCoAlarm.AlarmStateEnum)value.GetInt32();
+                BatteryAlert = value.IsNull ? null : (Definition.AlarmStateEnum)value.GetInt32();
                 break;
             case 0x0004:
-                DeviceMuted = value.IsNull ? null : (global::Namotion.Matter.Clusters.SmokeCoAlarm.MuteStateEnum)value.GetInt32();
+                DeviceMuted = value.IsNull ? null : (Definition.MuteStateEnum)value.GetInt32();
                 break;
             case 0x0005:
                 TestInProgress = value.IsNull ? null : value.GetBoolean();
@@ -134,19 +111,19 @@ public partial class SmokeCoAlarmCluster : MatterCluster, IObservable<SmokeCoAla
                 HardwareFaultAlert = value.IsNull ? null : value.GetBoolean();
                 break;
             case 0x0007:
-                EndOfServiceAlert = value.IsNull ? null : (global::Namotion.Matter.Clusters.SmokeCoAlarm.EndOfServiceEnum)value.GetInt32();
+                EndOfServiceAlert = value.IsNull ? null : (Definition.EndOfServiceEnum)value.GetInt32();
                 break;
             case 0x0008:
-                InterconnectSmokeAlarm = value.IsNull ? null : (global::Namotion.Matter.Clusters.SmokeCoAlarm.AlarmStateEnum)value.GetInt32();
+                InterconnectSmokeAlarm = value.IsNull ? null : (Definition.AlarmStateEnum)value.GetInt32();
                 break;
             case 0x0009:
-                InterconnectCoAlarm = value.IsNull ? null : (global::Namotion.Matter.Clusters.SmokeCoAlarm.AlarmStateEnum)value.GetInt32();
+                InterconnectCoAlarm = value.IsNull ? null : (Definition.AlarmStateEnum)value.GetInt32();
                 break;
             case 0x000A:
-                ContaminationState = value.IsNull ? null : (global::Namotion.Matter.Clusters.SmokeCoAlarm.ContaminationStateEnum)value.GetInt32();
+                ContaminationState = value.IsNull ? null : (Definition.ContaminationStateEnum)value.GetInt32();
                 break;
             case 0x000B:
-                SmokeSensitivityLevel = value.IsNull ? null : (global::Namotion.Matter.Clusters.SmokeCoAlarm.SensitivityEnum)value.GetInt32();
+                SmokeSensitivityLevel = value.IsNull ? null : (Definition.SensitivityEnum)value.GetInt32();
                 break;
             case 0x000C:
                 ExpiryDate = value.IsNull ? null : value.GetEpochSeconds();
@@ -160,218 +137,112 @@ public partial class SmokeCoAlarmCluster : MatterCluster, IObservable<SmokeCoAla
         }
     }
 
-    IDisposable IObservable<SmokeCoAlarmSmokeAlarmEvent>.Subscribe(IObserver<SmokeCoAlarmSmokeAlarmEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _smokeAlarmEvents).Subscribe(observer);
+    IDisposable IObservable<SmokeCoAlarmSmokeAlarmEvent>.Subscribe(IObserver<SmokeCoAlarmSmokeAlarmEvent> observer) => Events.OfType<SmokeCoAlarmSmokeAlarmEvent>().Subscribe(observer);
 
-    IDisposable IObservable<SmokeCoAlarmCoAlarmEvent>.Subscribe(IObserver<SmokeCoAlarmCoAlarmEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _coAlarmEvents).Subscribe(observer);
+    IDisposable IObservable<SmokeCoAlarmCoAlarmEvent>.Subscribe(IObserver<SmokeCoAlarmCoAlarmEvent> observer) => Events.OfType<SmokeCoAlarmCoAlarmEvent>().Subscribe(observer);
 
-    IDisposable IObservable<SmokeCoAlarmLowBatteryEvent>.Subscribe(IObserver<SmokeCoAlarmLowBatteryEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _lowBatteryEvents).Subscribe(observer);
+    IDisposable IObservable<SmokeCoAlarmLowBatteryEvent>.Subscribe(IObserver<SmokeCoAlarmLowBatteryEvent> observer) => Events.OfType<SmokeCoAlarmLowBatteryEvent>().Subscribe(observer);
 
-    IDisposable IObservable<SmokeCoAlarmHardwareFaultEvent>.Subscribe(IObserver<SmokeCoAlarmHardwareFaultEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _hardwareFaultEvents).Subscribe(observer);
+    IDisposable IObservable<SmokeCoAlarmHardwareFaultEvent>.Subscribe(IObserver<SmokeCoAlarmHardwareFaultEvent> observer) => Events.OfType<SmokeCoAlarmHardwareFaultEvent>().Subscribe(observer);
 
-    IDisposable IObservable<SmokeCoAlarmEndOfServiceEvent>.Subscribe(IObserver<SmokeCoAlarmEndOfServiceEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _endOfServiceEvents).Subscribe(observer);
+    IDisposable IObservable<SmokeCoAlarmEndOfServiceEvent>.Subscribe(IObserver<SmokeCoAlarmEndOfServiceEvent> observer) => Events.OfType<SmokeCoAlarmEndOfServiceEvent>().Subscribe(observer);
 
-    IDisposable IObservable<SmokeCoAlarmSelfTestCompleteEvent>.Subscribe(IObserver<SmokeCoAlarmSelfTestCompleteEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _selfTestCompleteEvents).Subscribe(observer);
+    IDisposable IObservable<SmokeCoAlarmSelfTestCompleteEvent>.Subscribe(IObserver<SmokeCoAlarmSelfTestCompleteEvent> observer) => Events.OfType<SmokeCoAlarmSelfTestCompleteEvent>().Subscribe(observer);
 
-    IDisposable IObservable<SmokeCoAlarmAlarmMutedEvent>.Subscribe(IObserver<SmokeCoAlarmAlarmMutedEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _alarmMutedEvents).Subscribe(observer);
+    IDisposable IObservable<SmokeCoAlarmAlarmMutedEvent>.Subscribe(IObserver<SmokeCoAlarmAlarmMutedEvent> observer) => Events.OfType<SmokeCoAlarmAlarmMutedEvent>().Subscribe(observer);
 
-    IDisposable IObservable<SmokeCoAlarmMuteEndedEvent>.Subscribe(IObserver<SmokeCoAlarmMuteEndedEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _muteEndedEvents).Subscribe(observer);
+    IDisposable IObservable<SmokeCoAlarmMuteEndedEvent>.Subscribe(IObserver<SmokeCoAlarmMuteEndedEvent> observer) => Events.OfType<SmokeCoAlarmMuteEndedEvent>().Subscribe(observer);
 
-    IDisposable IObservable<SmokeCoAlarmInterconnectSmokeAlarmEvent>.Subscribe(IObserver<SmokeCoAlarmInterconnectSmokeAlarmEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _interconnectSmokeAlarmEvents).Subscribe(observer);
+    IDisposable IObservable<SmokeCoAlarmInterconnectSmokeAlarmEvent>.Subscribe(IObserver<SmokeCoAlarmInterconnectSmokeAlarmEvent> observer) => Events.OfType<SmokeCoAlarmInterconnectSmokeAlarmEvent>().Subscribe(observer);
 
-    IDisposable IObservable<SmokeCoAlarmInterconnectCoAlarmEvent>.Subscribe(IObserver<SmokeCoAlarmInterconnectCoAlarmEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _interconnectCoAlarmEvents).Subscribe(observer);
+    IDisposable IObservable<SmokeCoAlarmInterconnectCoAlarmEvent>.Subscribe(IObserver<SmokeCoAlarmInterconnectCoAlarmEvent> observer) => Events.OfType<SmokeCoAlarmInterconnectCoAlarmEvent>().Subscribe(observer);
 
-    IDisposable IObservable<SmokeCoAlarmAllClearEvent>.Subscribe(IObserver<SmokeCoAlarmAllClearEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _allClearEvents).Subscribe(observer);
+    IDisposable IObservable<SmokeCoAlarmAllClearEvent>.Subscribe(IObserver<SmokeCoAlarmAllClearEvent> observer) => Events.OfType<SmokeCoAlarmAllClearEvent>().Subscribe(observer);
 
     /// <inheritdoc />
-    protected override MatterEvent? ApplyEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp)
+    private protected override MatterEvent? CreateEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp) => nodeEvent.Path.Event switch
     {
-        switch (nodeEvent.Path.Event)
+        0x0000 => new SmokeCoAlarmSmokeAlarmEvent
         {
-            case 0x0000:
-            {
-                var matterEvent = new SmokeCoAlarmSmokeAlarmEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.SmokeCoAlarm.SmokeAlarmEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _smokeAlarmEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0001:
-            {
-                var matterEvent = new SmokeCoAlarmCoAlarmEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.SmokeCoAlarm.CoAlarmEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _coAlarmEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0002:
-            {
-                var matterEvent = new SmokeCoAlarmLowBatteryEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.SmokeCoAlarm.LowBatteryEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _lowBatteryEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0003:
-            {
-                var matterEvent = new SmokeCoAlarmHardwareFaultEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                };
-                Volatile.Read(ref _hardwareFaultEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0004:
-            {
-                var matterEvent = new SmokeCoAlarmEndOfServiceEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                };
-                Volatile.Read(ref _endOfServiceEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0005:
-            {
-                var matterEvent = new SmokeCoAlarmSelfTestCompleteEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                };
-                Volatile.Read(ref _selfTestCompleteEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0006:
-            {
-                var matterEvent = new SmokeCoAlarmAlarmMutedEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                };
-                Volatile.Read(ref _alarmMutedEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0007:
-            {
-                var matterEvent = new SmokeCoAlarmMuteEndedEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                };
-                Volatile.Read(ref _muteEndedEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0008:
-            {
-                var matterEvent = new SmokeCoAlarmInterconnectSmokeAlarmEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.SmokeCoAlarm.InterconnectSmokeAlarmEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _interconnectSmokeAlarmEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0009:
-            {
-                var matterEvent = new SmokeCoAlarmInterconnectCoAlarmEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.SmokeCoAlarm.InterconnectCoAlarmEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _interconnectCoAlarmEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x000A:
-            {
-                var matterEvent = new SmokeCoAlarmAllClearEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                };
-                Volatile.Read(ref _allClearEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            default:
-                return null;
-        }
-    }
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.SmokeAlarmEvent.Read(nodeEvent.Data)
+        },
+        0x0001 => new SmokeCoAlarmCoAlarmEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.CoAlarmEvent.Read(nodeEvent.Data)
+        },
+        0x0002 => new SmokeCoAlarmLowBatteryEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.LowBatteryEvent.Read(nodeEvent.Data)
+        },
+        0x0003 => new SmokeCoAlarmHardwareFaultEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority
+        },
+        0x0004 => new SmokeCoAlarmEndOfServiceEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority
+        },
+        0x0005 => new SmokeCoAlarmSelfTestCompleteEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority
+        },
+        0x0006 => new SmokeCoAlarmAlarmMutedEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority
+        },
+        0x0007 => new SmokeCoAlarmMuteEndedEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority
+        },
+        0x0008 => new SmokeCoAlarmInterconnectSmokeAlarmEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.InterconnectSmokeAlarmEvent.Read(nodeEvent.Data)
+        },
+        0x0009 => new SmokeCoAlarmInterconnectCoAlarmEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.InterconnectCoAlarmEvent.Read(nodeEvent.Data)
+        },
+        0x000A => new SmokeCoAlarmAllClearEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority
+        },
+        _ => null
+    };
 
     /// <summary>Invokes the SelfTestRequest command (0x0000).</summary>
     [Operation]
     public Task SelfTestRequestAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.SmokeCoAlarm.Commands.SelfTestRequest, global::Namotion.Matter.Clusters.SmokeCoAlarm.CommandNames.SelfTestRequest, null, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.SelfTestRequest, Definition.CommandNames.SelfTestRequest, null, isTimed: false, cancellationToken);
 
     /// <summary>Writes the SmokeSensitivityLevel attribute (0x000B); the new value arrives as an attribute update.</summary>
-    public Task SetSmokeSensitivityLevelAsync(global::Namotion.Matter.Clusters.SmokeCoAlarm.SensitivityEnum value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x000B, MatterPayload.Create(writer =>
-        {
-            writer.WriteUInt64((ulong)value);
-        }), cancellationToken);
+    public Task SetSmokeSensitivityLevelAsync(Definition.SensitivityEnum value, CancellationToken cancellationToken = default)
+        => WriteAttributeAsync(0x000B, (ulong?)value, cancellationToken);
 }
 
 /// <summary>The SmokeAlarm event (0x0000) of the SmokeCoAlarm cluster.</summary>
 public sealed record SmokeCoAlarmSmokeAlarmEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.SmokeCoAlarm.SmokeAlarmEvent Data { get; init; }
+    public required Definition.SmokeAlarmEvent Data { get; init; }
 }
 
 /// <summary>The CoAlarm event (0x0001) of the SmokeCoAlarm cluster.</summary>
 public sealed record SmokeCoAlarmCoAlarmEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.SmokeCoAlarm.CoAlarmEvent Data { get; init; }
+    public required Definition.CoAlarmEvent Data { get; init; }
 }
 
 /// <summary>The LowBattery event (0x0002) of the SmokeCoAlarm cluster.</summary>
 public sealed record SmokeCoAlarmLowBatteryEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.SmokeCoAlarm.LowBatteryEvent Data { get; init; }
+    public required Definition.LowBatteryEvent Data { get; init; }
 }
 
 /// <summary>The HardwareFault event (0x0003) of the SmokeCoAlarm cluster.</summary>
@@ -403,14 +274,14 @@ public sealed record SmokeCoAlarmMuteEndedEvent : MatterEvent
 public sealed record SmokeCoAlarmInterconnectSmokeAlarmEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.SmokeCoAlarm.InterconnectSmokeAlarmEvent Data { get; init; }
+    public required Definition.InterconnectSmokeAlarmEvent Data { get; init; }
 }
 
 /// <summary>The InterconnectCoAlarm event (0x0009) of the SmokeCoAlarm cluster.</summary>
 public sealed record SmokeCoAlarmInterconnectCoAlarmEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.SmokeCoAlarm.InterconnectCoAlarmEvent Data { get; init; }
+    public required Definition.InterconnectCoAlarmEvent Data { get; init; }
 }
 
 /// <summary>The AllClear event (0x000A) of the SmokeCoAlarm cluster.</summary>

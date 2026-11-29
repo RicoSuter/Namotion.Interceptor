@@ -18,34 +18,17 @@ namespace Namotion.Devices.Matter
         public System.Collections.Generic.IReadOnlyList<uint>? AttributeList { get; }
         public abstract uint ClusterId { get; }
         public ushort? ClusterRevision { get; }
-        protected string DeviceId { get; }
         public ushort EndpointNumber { get; }
         public uint? FeatureMap { get; }
         public System.Collections.Generic.IReadOnlyList<uint>? GeneratedCommandList { get; }
         public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
         public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
-        protected abstract void ApplyAttribute(uint attributeId, Namotion.Matter.MatterValue value);
-        protected virtual Namotion.Devices.Matter.MatterEvent? ApplyEvent(Namotion.Matter.MatterNodeEventReceivedEvent nodeEvent, System.DateTimeOffset timestamp) { }
-        protected void ApplyGlobalAttribute(uint attributeId, Namotion.Matter.MatterValue value) { }
-        protected abstract System.ReadOnlySpan<uint> GetAttributeIds();
         protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }
         protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }
         public bool HasFeature(uint feature) { }
-        protected System.Threading.Tasks.Task<Namotion.Matter.MatterValue> InvokeAsync(uint commandId, string commandName, Namotion.Matter.IMatterPayload? payload, bool isTimed, System.Threading.CancellationToken cancellationToken) { }
         protected object? InvokeMethod(string methodName, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod, params object?[] parameters) { }
         protected void RaisePropertyChanged(string propertyName) { }
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
-        protected System.Threading.Tasks.Task WriteAttributeAsync(uint attributeId, Namotion.Matter.IMatterPayload value, System.Threading.CancellationToken cancellationToken) { }
-        protected static short ToInt16(int value, string parameterName) { }
-        protected static short? ToInt16(int? value, string parameterName) { }
-        protected static sbyte ToInt8(int value, string parameterName) { }
-        protected static sbyte? ToInt8(int? value, string parameterName) { }
-        protected static ushort ToUInt16(int value, string parameterName) { }
-        protected static ushort? ToUInt16(int? value, string parameterName) { }
-        protected static uint ToUInt32(long value, string parameterName) { }
-        protected static uint? ToUInt32(long? value, string parameterName) { }
-        protected static byte ToUInt8(int value, string parameterName) { }
-        protected static byte? ToUInt8(int? value, string parameterName) { }
     }
     public static class MatterCommissioning
     {
@@ -179,8 +162,6 @@ namespace Namotion.Devices.Matter
         public string? Title { get; }
         public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
         public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
-        protected T? GetCluster<T>(uint clusterId)
-            where T : Namotion.Devices.Matter.MatterCluster { }
         protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }
         protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }
         [HomeBlaze.Abstractions.Attributes.Operation]

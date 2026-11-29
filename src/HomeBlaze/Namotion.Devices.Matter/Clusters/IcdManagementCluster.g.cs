@@ -3,10 +3,10 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.IcdManagement;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,27 +14,13 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class IcdManagementCluster : MatterCluster
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-        0x0002,
-        0x0003,
-        0x0004,
-        0x0005,
-        0x0006,
-        0x0007,
-        0x0008,
-        0x0009,
-    ];
-
     internal IcdManagementCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.IcdManagement.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>IdleModeDuration (0x0000), or null when not reported.</summary>
     public partial uint? IdleModeDuration { get; internal set; }
@@ -46,7 +32,7 @@ public partial class IcdManagementCluster : MatterCluster
     public partial ushort? ActiveModeThreshold { get; internal set; }
 
     /// <summary>RegisteredClients (0x0003), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.IcdManagement.MonitoringRegistrationStruct>? RegisteredClients { get; internal set; }
+    public partial IReadOnlyList<Definition.MonitoringRegistrationStruct>? RegisteredClients { get; internal set; }
 
     /// <summary>IcdCounter (0x0004), or null when not reported.</summary>
     public partial uint? IcdCounter { get; internal set; }
@@ -55,22 +41,34 @@ public partial class IcdManagementCluster : MatterCluster
     public partial ushort? ClientsSupportedPerFabric { get; internal set; }
 
     /// <summary>UserActiveModeTriggerHint (0x0006), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.IcdManagement.UserActiveModeTriggerBitmap? UserActiveModeTriggerHint { get; internal set; }
+    public partial Definition.UserActiveModeTriggerBitmap? UserActiveModeTriggerHint { get; internal set; }
 
     /// <summary>UserActiveModeTriggerInstruction (0x0007), or null when not reported.</summary>
     public partial string? UserActiveModeTriggerInstruction { get; internal set; }
 
     /// <summary>OperatingMode (0x0008), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.IcdManagement.OperatingModeEnum? OperatingMode { get; internal set; }
+    public partial Definition.OperatingModeEnum? OperatingMode { get; internal set; }
 
     /// <summary>MaximumCheckInBackoff (0x0009), or null when not reported.</summary>
     public partial uint? MaximumCheckInBackoff { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001,
+        0x0002,
+        0x0003,
+        0x0004,
+        0x0005,
+        0x0006,
+        0x0007,
+        0x0008,
+        0x0009
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
@@ -84,7 +82,7 @@ public partial class IcdManagementCluster : MatterCluster
                 ActiveModeThreshold = value.IsNull ? null : value.GetUInt16();
                 break;
             case 0x0003:
-                RegisteredClients = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.IcdManagement.MonitoringRegistrationStruct.Read);
+                RegisteredClients = value.IsNull ? null : value.GetList(Definition.MonitoringRegistrationStruct.Read);
                 break;
             case 0x0004:
                 IcdCounter = value.IsNull ? null : value.GetUInt32();
@@ -93,13 +91,13 @@ public partial class IcdManagementCluster : MatterCluster
                 ClientsSupportedPerFabric = value.IsNull ? null : value.GetUInt16();
                 break;
             case 0x0006:
-                UserActiveModeTriggerHint = value.IsNull ? null : (global::Namotion.Matter.Clusters.IcdManagement.UserActiveModeTriggerBitmap)value.GetUInt64();
+                UserActiveModeTriggerHint = value.IsNull ? null : (Definition.UserActiveModeTriggerBitmap)value.GetUInt64();
                 break;
             case 0x0007:
                 UserActiveModeTriggerInstruction = value.IsNull ? null : value.GetString();
                 break;
             case 0x0008:
-                OperatingMode = value.IsNull ? null : (global::Namotion.Matter.Clusters.IcdManagement.OperatingModeEnum)value.GetInt32();
+                OperatingMode = value.IsNull ? null : (Definition.OperatingModeEnum)value.GetInt32();
                 break;
             case 0x0009:
                 MaximumCheckInBackoff = value.IsNull ? null : value.GetUInt32();
@@ -111,14 +109,14 @@ public partial class IcdManagementCluster : MatterCluster
     }
 
     /// <summary>Invokes the RegisterClient command (0x0000).</summary>
-    public async Task<global::Namotion.Matter.Clusters.IcdManagement.RegisterClientResponse> RegisterClientAsync(global::Namotion.Matter.Clusters.IcdManagement.RegisterClientRequest request, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.IcdManagement.RegisterClientResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.IcdManagement.Commands.RegisterClient, global::Namotion.Matter.Clusters.IcdManagement.CommandNames.RegisterClient, request, isTimed: false, cancellationToken));
+    public async Task<Definition.RegisterClientResponse> RegisterClientAsync(Definition.RegisterClientRequest request, CancellationToken cancellationToken = default)
+        => Definition.RegisterClientResponse.Read(await InvokeAsync(Definition.Commands.RegisterClient, Definition.CommandNames.RegisterClient, request, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the UnregisterClient command (0x0002).</summary>
-    public Task UnregisterClientAsync(global::Namotion.Matter.Clusters.IcdManagement.UnregisterClientRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.IcdManagement.Commands.UnregisterClient, global::Namotion.Matter.Clusters.IcdManagement.CommandNames.UnregisterClient, request, isTimed: false, cancellationToken);
+    public Task UnregisterClientAsync(Definition.UnregisterClientRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.UnregisterClient, Definition.CommandNames.UnregisterClient, request, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the StayActiveRequest command (0x0003).</summary>
-    public async Task<global::Namotion.Matter.Clusters.IcdManagement.StayActiveResponse> StayActiveRequestAsync(long stayActiveDuration, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.IcdManagement.StayActiveResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.IcdManagement.Commands.StayActiveRequest, global::Namotion.Matter.Clusters.IcdManagement.CommandNames.StayActiveRequest, new global::Namotion.Matter.Clusters.IcdManagement.StayActiveRequest { StayActiveDuration = ToUInt32(stayActiveDuration, nameof(stayActiveDuration)) }, isTimed: false, cancellationToken));
+    public async Task<Definition.StayActiveResponse> StayActiveRequestAsync(long stayActiveDuration, CancellationToken cancellationToken = default)
+        => Definition.StayActiveResponse.Read(await InvokeAsync(Definition.Commands.StayActiveRequest, Definition.CommandNames.StayActiveRequest, new Definition.StayActiveRequest { StayActiveDuration = ToUInt32(stayActiveDuration, nameof(stayActiveDuration)) }, isTimed: false, cancellationToken));
 }

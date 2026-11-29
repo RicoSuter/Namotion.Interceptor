@@ -3,10 +3,11 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
+using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.BridgedDeviceBasicInformation;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,45 +15,13 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class BridgedDeviceBasicInformationCluster : MatterCluster, IObservable<BridgedDeviceBasicInformationStartUpEvent>, IObservable<BridgedDeviceBasicInformationShutDownEvent>, IObservable<BridgedDeviceBasicInformationLeaveEvent>, IObservable<BridgedDeviceBasicInformationReachableChangedEvent>, IObservable<BridgedDeviceBasicInformationActiveChangedEvent>
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0001,
-        0x0002,
-        0x0003,
-        0x0004,
-        0x0005,
-        0x0007,
-        0x0008,
-        0x0009,
-        0x000A,
-        0x000B,
-        0x000C,
-        0x000D,
-        0x000E,
-        0x000F,
-        0x0011,
-        0x0012,
-        0x0014,
-        0x0018,
-    ];
-
-    private Subject<BridgedDeviceBasicInformationStartUpEvent>? _startUpEvents;
-
-    private Subject<BridgedDeviceBasicInformationShutDownEvent>? _shutDownEvents;
-
-    private Subject<BridgedDeviceBasicInformationLeaveEvent>? _leaveEvents;
-
-    private Subject<BridgedDeviceBasicInformationReachableChangedEvent>? _reachableChangedEvents;
-
-    private Subject<BridgedDeviceBasicInformationActiveChangedEvent>? _activeChangedEvents;
-
     internal BridgedDeviceBasicInformationCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.BridgedDeviceBasicInformation.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>VendorName (0x0001), or null when not reported.</summary>
     public partial string? VendorName { get; internal set; }
@@ -109,10 +78,30 @@ public partial class BridgedDeviceBasicInformationCluster : MatterCluster, IObse
     public partial uint? ConfigurationVersion { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0001,
+        0x0002,
+        0x0003,
+        0x0004,
+        0x0005,
+        0x0007,
+        0x0008,
+        0x0009,
+        0x000A,
+        0x000B,
+        0x000C,
+        0x000D,
+        0x000E,
+        0x000F,
+        0x0011,
+        0x0012,
+        0x0014,
+        0x0018
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
@@ -176,104 +165,52 @@ public partial class BridgedDeviceBasicInformationCluster : MatterCluster, IObse
         }
     }
 
-    IDisposable IObservable<BridgedDeviceBasicInformationStartUpEvent>.Subscribe(IObserver<BridgedDeviceBasicInformationStartUpEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _startUpEvents).Subscribe(observer);
+    IDisposable IObservable<BridgedDeviceBasicInformationStartUpEvent>.Subscribe(IObserver<BridgedDeviceBasicInformationStartUpEvent> observer) => Events.OfType<BridgedDeviceBasicInformationStartUpEvent>().Subscribe(observer);
 
-    IDisposable IObservable<BridgedDeviceBasicInformationShutDownEvent>.Subscribe(IObserver<BridgedDeviceBasicInformationShutDownEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _shutDownEvents).Subscribe(observer);
+    IDisposable IObservable<BridgedDeviceBasicInformationShutDownEvent>.Subscribe(IObserver<BridgedDeviceBasicInformationShutDownEvent> observer) => Events.OfType<BridgedDeviceBasicInformationShutDownEvent>().Subscribe(observer);
 
-    IDisposable IObservable<BridgedDeviceBasicInformationLeaveEvent>.Subscribe(IObserver<BridgedDeviceBasicInformationLeaveEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _leaveEvents).Subscribe(observer);
+    IDisposable IObservable<BridgedDeviceBasicInformationLeaveEvent>.Subscribe(IObserver<BridgedDeviceBasicInformationLeaveEvent> observer) => Events.OfType<BridgedDeviceBasicInformationLeaveEvent>().Subscribe(observer);
 
-    IDisposable IObservable<BridgedDeviceBasicInformationReachableChangedEvent>.Subscribe(IObserver<BridgedDeviceBasicInformationReachableChangedEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _reachableChangedEvents).Subscribe(observer);
+    IDisposable IObservable<BridgedDeviceBasicInformationReachableChangedEvent>.Subscribe(IObserver<BridgedDeviceBasicInformationReachableChangedEvent> observer) => Events.OfType<BridgedDeviceBasicInformationReachableChangedEvent>().Subscribe(observer);
 
-    IDisposable IObservable<BridgedDeviceBasicInformationActiveChangedEvent>.Subscribe(IObserver<BridgedDeviceBasicInformationActiveChangedEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _activeChangedEvents).Subscribe(observer);
+    IDisposable IObservable<BridgedDeviceBasicInformationActiveChangedEvent>.Subscribe(IObserver<BridgedDeviceBasicInformationActiveChangedEvent> observer) => Events.OfType<BridgedDeviceBasicInformationActiveChangedEvent>().Subscribe(observer);
 
     /// <inheritdoc />
-    protected override MatterEvent? ApplyEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp)
+    private protected override MatterEvent? CreateEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp) => nodeEvent.Path.Event switch
     {
-        switch (nodeEvent.Path.Event)
+        0x0000 => new BridgedDeviceBasicInformationStartUpEvent
         {
-            case 0x0000:
-            {
-                var matterEvent = new BridgedDeviceBasicInformationStartUpEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.BasicInformation.StartUpEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _startUpEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0001:
-            {
-                var matterEvent = new BridgedDeviceBasicInformationShutDownEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                };
-                Volatile.Read(ref _shutDownEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0002:
-            {
-                var matterEvent = new BridgedDeviceBasicInformationLeaveEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                };
-                Volatile.Read(ref _leaveEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0003:
-            {
-                var matterEvent = new BridgedDeviceBasicInformationReachableChangedEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.BasicInformation.ReachableChangedEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _reachableChangedEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0080:
-            {
-                var matterEvent = new BridgedDeviceBasicInformationActiveChangedEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.BridgedDeviceBasicInformation.ActiveChangedEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _activeChangedEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            default:
-                return null;
-        }
-    }
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = global::Namotion.Matter.Clusters.BasicInformation.StartUpEvent.Read(nodeEvent.Data)
+        },
+        0x0001 => new BridgedDeviceBasicInformationShutDownEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority
+        },
+        0x0002 => new BridgedDeviceBasicInformationLeaveEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority
+        },
+        0x0003 => new BridgedDeviceBasicInformationReachableChangedEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = global::Namotion.Matter.Clusters.BasicInformation.ReachableChangedEvent.Read(nodeEvent.Data)
+        },
+        0x0080 => new BridgedDeviceBasicInformationActiveChangedEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.ActiveChangedEvent.Read(nodeEvent.Data)
+        },
+        _ => null
+    };
 
     /// <summary>Invokes the KeepActive command (0x0080).</summary>
     public Task KeepActiveAsync(long stayActiveDuration, long timeoutMs, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.BridgedDeviceBasicInformation.Commands.KeepActive, global::Namotion.Matter.Clusters.BridgedDeviceBasicInformation.CommandNames.KeepActive, new global::Namotion.Matter.Clusters.BridgedDeviceBasicInformation.KeepActiveRequest { StayActiveDuration = ToUInt32(stayActiveDuration, nameof(stayActiveDuration)), TimeoutMs = ToUInt32(timeoutMs, nameof(timeoutMs)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.KeepActive, Definition.CommandNames.KeepActive, new Definition.KeepActiveRequest { StayActiveDuration = ToUInt32(stayActiveDuration, nameof(stayActiveDuration)), TimeoutMs = ToUInt32(timeoutMs, nameof(timeoutMs)) }, isTimed: false, cancellationToken);
 
     /// <summary>Writes the NodeLabel attribute (0x0005); the new value arrives as an attribute update.</summary>
     public Task SetNodeLabelAsync(string value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0005, MatterPayload.Create(writer =>
-        {
-            writer.WriteString(value);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x0005, value, cancellationToken);
 }
 
 /// <summary>The StartUp event (0x0000) of the BridgedDeviceBasicInformation cluster.</summary>
@@ -304,5 +241,5 @@ public sealed record BridgedDeviceBasicInformationReachableChangedEvent : Matter
 public sealed record BridgedDeviceBasicInformationActiveChangedEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.BridgedDeviceBasicInformation.ActiveChangedEvent Data { get; init; }
+    public required Definition.ActiveChangedEvent Data { get; init; }
 }

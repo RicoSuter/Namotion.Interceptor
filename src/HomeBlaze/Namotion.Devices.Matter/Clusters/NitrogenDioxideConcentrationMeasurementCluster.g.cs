@@ -3,10 +3,10 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.NitrogenDioxideConcentrationMeasurement;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,28 +14,13 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class NitrogenDioxideConcentrationMeasurementCluster : MatterCluster
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-        0x0002,
-        0x0003,
-        0x0004,
-        0x0005,
-        0x0006,
-        0x0007,
-        0x0008,
-        0x0009,
-        0x000A,
-    ];
-
     internal NitrogenDioxideConcentrationMeasurementCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.NitrogenDioxideConcentrationMeasurement.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>MeasuredValue (0x0000), or null when not reported.</summary>
     public partial float? MeasuredValue { get; internal set; }
@@ -71,10 +56,23 @@ public partial class NitrogenDioxideConcentrationMeasurementCluster : MatterClus
     public partial global::Namotion.Matter.Clusters.ConcentrationMeasurement.LevelValueEnum? LevelValue { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001,
+        0x0002,
+        0x0003,
+        0x0004,
+        0x0005,
+        0x0006,
+        0x0007,
+        0x0008,
+        0x0009,
+        0x000A
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {

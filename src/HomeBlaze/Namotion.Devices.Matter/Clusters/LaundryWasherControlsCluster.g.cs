@@ -3,10 +3,10 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.LaundryWasherControls;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,21 +14,13 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class LaundryWasherControlsCluster : MatterCluster
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-        0x0002,
-        0x0003,
-    ];
-
     internal LaundryWasherControlsCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.LaundryWasherControls.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>SpinSpeeds (0x0000), or null when not reported.</summary>
     public partial IReadOnlyList<string>? SpinSpeeds { get; internal set; }
@@ -37,16 +29,22 @@ public partial class LaundryWasherControlsCluster : MatterCluster
     public partial byte? SpinSpeedCurrent { get; internal set; }
 
     /// <summary>NumberOfRinses (0x0002), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.LaundryWasherControls.NumberOfRinsesEnum? NumberOfRinses { get; internal set; }
+    public partial Definition.NumberOfRinsesEnum? NumberOfRinses { get; internal set; }
 
     /// <summary>SupportedRinses (0x0003), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.LaundryWasherControls.NumberOfRinsesEnum>? SupportedRinses { get; internal set; }
+    public partial IReadOnlyList<Definition.NumberOfRinsesEnum>? SupportedRinses { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001,
+        0x0002,
+        0x0003
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
@@ -57,10 +55,10 @@ public partial class LaundryWasherControlsCluster : MatterCluster
                 SpinSpeedCurrent = value.IsNull ? null : value.GetByte();
                 break;
             case 0x0002:
-                NumberOfRinses = value.IsNull ? null : (global::Namotion.Matter.Clusters.LaundryWasherControls.NumberOfRinsesEnum)value.GetInt32();
+                NumberOfRinses = value.IsNull ? null : (Definition.NumberOfRinsesEnum)value.GetInt32();
                 break;
             case 0x0003:
-                SupportedRinses = value.IsNull ? null : value.GetList(static item => (global::Namotion.Matter.Clusters.LaundryWasherControls.NumberOfRinsesEnum)item.GetInt32());
+                SupportedRinses = value.IsNull ? null : value.GetList(static item => (Definition.NumberOfRinsesEnum)item.GetInt32());
                 break;
             default:
                 ApplyGlobalAttribute(attributeId, value);
@@ -70,21 +68,9 @@ public partial class LaundryWasherControlsCluster : MatterCluster
 
     /// <summary>Writes the SpinSpeedCurrent attribute (0x0001); the new value arrives as an attribute update.</summary>
     public Task SetSpinSpeedCurrentAsync(byte? value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0001, MatterPayload.Create(writer =>
-        {
-            if (value is not { } item)
-            {
-                writer.WriteNull();
-                return;
-            }
-
-            writer.WriteUInt64(item);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x0001, (ulong?)value, cancellationToken);
 
     /// <summary>Writes the NumberOfRinses attribute (0x0002); the new value arrives as an attribute update.</summary>
-    public Task SetNumberOfRinsesAsync(global::Namotion.Matter.Clusters.LaundryWasherControls.NumberOfRinsesEnum value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0002, MatterPayload.Create(writer =>
-        {
-            writer.WriteUInt64((ulong)value);
-        }), cancellationToken);
+    public Task SetNumberOfRinsesAsync(Definition.NumberOfRinsesEnum value, CancellationToken cancellationToken = default)
+        => WriteAttributeAsync(0x0002, (ulong?)value, cancellationToken);
 }

@@ -3,10 +3,10 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.AudioOutput;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,36 +14,34 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class AudioOutputCluster : MatterCluster
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-    ];
-
     internal AudioOutputCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.AudioOutput.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>OutputList (0x0000), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.AudioOutput.OutputInfoStruct>? OutputList { get; internal set; }
+    public partial IReadOnlyList<Definition.OutputInfoStruct>? OutputList { get; internal set; }
 
     /// <summary>CurrentOutput (0x0001), or null when not reported.</summary>
     public partial byte? CurrentOutput { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
             case 0x0000:
-                OutputList = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.AudioOutput.OutputInfoStruct.Read);
+                OutputList = value.IsNull ? null : value.GetList(Definition.OutputInfoStruct.Read);
                 break;
             case 0x0001:
                 CurrentOutput = value.IsNull ? null : value.GetByte();
@@ -57,10 +55,10 @@ public partial class AudioOutputCluster : MatterCluster
     /// <summary>Invokes the SelectOutput command (0x0000).</summary>
     [Operation]
     public Task SelectOutputAsync(int index, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.AudioOutput.Commands.SelectOutput, global::Namotion.Matter.Clusters.AudioOutput.CommandNames.SelectOutput, new global::Namotion.Matter.Clusters.AudioOutput.SelectOutputRequest { Index = ToUInt8(index, nameof(index)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.SelectOutput, Definition.CommandNames.SelectOutput, new Definition.SelectOutputRequest { Index = ToUInt8(index, nameof(index)) }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the RenameOutput command (0x0001).</summary>
     [Operation]
     public Task RenameOutputAsync(int index, string name, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.AudioOutput.Commands.RenameOutput, global::Namotion.Matter.Clusters.AudioOutput.CommandNames.RenameOutput, new global::Namotion.Matter.Clusters.AudioOutput.RenameOutputRequest { Index = ToUInt8(index, nameof(index)), Name = name }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.RenameOutput, Definition.CommandNames.RenameOutput, new Definition.RenameOutputRequest { Index = ToUInt8(index, nameof(index)), Name = name }, isTimed: false, cancellationToken);
 }

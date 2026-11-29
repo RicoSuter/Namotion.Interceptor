@@ -3,10 +3,11 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
+using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.OtaSoftwareUpdateRequestor;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,56 +15,48 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class OtaSoftwareUpdateRequestorCluster : MatterCluster, IObservable<OtaSoftwareUpdateRequestorStateTransitionEvent>, IObservable<OtaSoftwareUpdateRequestorVersionAppliedEvent>, IObservable<OtaSoftwareUpdateRequestorDownloadErrorEvent>
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-        0x0002,
-        0x0003,
-    ];
-
-    private Subject<OtaSoftwareUpdateRequestorStateTransitionEvent>? _stateTransitionEvents;
-
-    private Subject<OtaSoftwareUpdateRequestorVersionAppliedEvent>? _versionAppliedEvents;
-
-    private Subject<OtaSoftwareUpdateRequestorDownloadErrorEvent>? _downloadErrorEvents;
-
     internal OtaSoftwareUpdateRequestorCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.OtaSoftwareUpdateRequestor.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>DefaultOtaProviders (0x0000), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.OtaSoftwareUpdateRequestor.ProviderLocation>? DefaultOtaProviders { get; internal set; }
+    public partial IReadOnlyList<Definition.ProviderLocation>? DefaultOtaProviders { get; internal set; }
 
     /// <summary>UpdatePossible (0x0001), or null when not reported.</summary>
     public partial bool? UpdatePossible { get; internal set; }
 
     /// <summary>UpdateState (0x0002), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.OtaSoftwareUpdateRequestor.UpdateStateEnum? UpdateState { get; internal set; }
+    public partial Definition.UpdateStateEnum? UpdateState { get; internal set; }
 
     /// <summary>UpdateStateProgress (0x0003), or null when not reported.</summary>
     public partial byte? UpdateStateProgress { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001,
+        0x0002,
+        0x0003
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
             case 0x0000:
-                DefaultOtaProviders = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.OtaSoftwareUpdateRequestor.ProviderLocation.Read);
+                DefaultOtaProviders = value.IsNull ? null : value.GetList(Definition.ProviderLocation.Read);
                 break;
             case 0x0001:
                 UpdatePossible = value.IsNull ? null : value.GetBoolean();
                 break;
             case 0x0002:
-                UpdateState = value.IsNull ? null : (global::Namotion.Matter.Clusters.OtaSoftwareUpdateRequestor.UpdateStateEnum)value.GetInt32();
+                UpdateState = value.IsNull ? null : (Definition.UpdateStateEnum)value.GetInt32();
                 break;
             case 0x0003:
                 UpdateStateProgress = value.IsNull ? null : value.GetByte();
@@ -74,70 +67,39 @@ public partial class OtaSoftwareUpdateRequestorCluster : MatterCluster, IObserva
         }
     }
 
-    IDisposable IObservable<OtaSoftwareUpdateRequestorStateTransitionEvent>.Subscribe(IObserver<OtaSoftwareUpdateRequestorStateTransitionEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _stateTransitionEvents).Subscribe(observer);
+    IDisposable IObservable<OtaSoftwareUpdateRequestorStateTransitionEvent>.Subscribe(IObserver<OtaSoftwareUpdateRequestorStateTransitionEvent> observer) => Events.OfType<OtaSoftwareUpdateRequestorStateTransitionEvent>().Subscribe(observer);
 
-    IDisposable IObservable<OtaSoftwareUpdateRequestorVersionAppliedEvent>.Subscribe(IObserver<OtaSoftwareUpdateRequestorVersionAppliedEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _versionAppliedEvents).Subscribe(observer);
+    IDisposable IObservable<OtaSoftwareUpdateRequestorVersionAppliedEvent>.Subscribe(IObserver<OtaSoftwareUpdateRequestorVersionAppliedEvent> observer) => Events.OfType<OtaSoftwareUpdateRequestorVersionAppliedEvent>().Subscribe(observer);
 
-    IDisposable IObservable<OtaSoftwareUpdateRequestorDownloadErrorEvent>.Subscribe(IObserver<OtaSoftwareUpdateRequestorDownloadErrorEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _downloadErrorEvents).Subscribe(observer);
+    IDisposable IObservable<OtaSoftwareUpdateRequestorDownloadErrorEvent>.Subscribe(IObserver<OtaSoftwareUpdateRequestorDownloadErrorEvent> observer) => Events.OfType<OtaSoftwareUpdateRequestorDownloadErrorEvent>().Subscribe(observer);
 
     /// <inheritdoc />
-    protected override MatterEvent? ApplyEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp)
+    private protected override MatterEvent? CreateEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp) => nodeEvent.Path.Event switch
     {
-        switch (nodeEvent.Path.Event)
+        0x0000 => new OtaSoftwareUpdateRequestorStateTransitionEvent
         {
-            case 0x0000:
-            {
-                var matterEvent = new OtaSoftwareUpdateRequestorStateTransitionEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.OtaSoftwareUpdateRequestor.StateTransitionEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _stateTransitionEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0001:
-            {
-                var matterEvent = new OtaSoftwareUpdateRequestorVersionAppliedEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.OtaSoftwareUpdateRequestor.VersionAppliedEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _versionAppliedEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0002:
-            {
-                var matterEvent = new OtaSoftwareUpdateRequestorDownloadErrorEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.OtaSoftwareUpdateRequestor.DownloadErrorEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _downloadErrorEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            default:
-                return null;
-        }
-    }
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.StateTransitionEvent.Read(nodeEvent.Data)
+        },
+        0x0001 => new OtaSoftwareUpdateRequestorVersionAppliedEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.VersionAppliedEvent.Read(nodeEvent.Data)
+        },
+        0x0002 => new OtaSoftwareUpdateRequestorDownloadErrorEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.DownloadErrorEvent.Read(nodeEvent.Data)
+        },
+        _ => null
+    };
 
     /// <summary>Invokes the AnnounceOtaProvider command (0x0000).</summary>
-    public Task AnnounceOtaProviderAsync(global::Namotion.Matter.Clusters.OtaSoftwareUpdateRequestor.AnnounceOtaProviderRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.OtaSoftwareUpdateRequestor.Commands.AnnounceOtaProvider, global::Namotion.Matter.Clusters.OtaSoftwareUpdateRequestor.CommandNames.AnnounceOtaProvider, request, isTimed: false, cancellationToken);
+    public Task AnnounceOtaProviderAsync(Definition.AnnounceOtaProviderRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.AnnounceOtaProvider, Definition.CommandNames.AnnounceOtaProvider, request, isTimed: false, cancellationToken);
 
     /// <summary>Writes the DefaultOtaProviders attribute (0x0000); the new value arrives as an attribute update.</summary>
-    public Task SetDefaultOtaProvidersAsync(IReadOnlyList<global::Namotion.Matter.Clusters.OtaSoftwareUpdateRequestor.ProviderLocation> value, CancellationToken cancellationToken = default)
+    public Task SetDefaultOtaProvidersAsync(IReadOnlyList<Definition.ProviderLocation> value, CancellationToken cancellationToken = default)
         => WriteAttributeAsync(0x0000, MatterPayload.Create(writer =>
         {
             writer.WriteStartList();
@@ -153,19 +115,19 @@ public partial class OtaSoftwareUpdateRequestorCluster : MatterCluster, IObserva
 public sealed record OtaSoftwareUpdateRequestorStateTransitionEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.OtaSoftwareUpdateRequestor.StateTransitionEvent Data { get; init; }
+    public required Definition.StateTransitionEvent Data { get; init; }
 }
 
 /// <summary>The VersionApplied event (0x0001) of the OtaSoftwareUpdateRequestor cluster.</summary>
 public sealed record OtaSoftwareUpdateRequestorVersionAppliedEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.OtaSoftwareUpdateRequestor.VersionAppliedEvent Data { get; init; }
+    public required Definition.VersionAppliedEvent Data { get; init; }
 }
 
 /// <summary>The DownloadError event (0x0002) of the OtaSoftwareUpdateRequestor cluster.</summary>
 public sealed record OtaSoftwareUpdateRequestorDownloadErrorEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.OtaSoftwareUpdateRequestor.DownloadErrorEvent Data { get; init; }
+    public required Definition.DownloadErrorEvent Data { get; init; }
 }

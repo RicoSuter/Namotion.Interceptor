@@ -3,10 +3,11 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
+using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.CommodityPrice;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,23 +15,13 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class CommodityPriceCluster : MatterCluster, IObservable<CommodityPricePriceChangeEvent>
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-        0x0002,
-        0x0003,
-    ];
-
-    private Subject<CommodityPricePriceChangeEvent>? _priceChangeEvents;
-
     internal CommodityPriceCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.CommodityPrice.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>TariffUnit (0x0000), or null when not reported.</summary>
     public partial global::Namotion.Matter.Clusters.Globals.TariffUnitEnum? TariffUnit { get; internal set; }
@@ -39,16 +30,22 @@ public partial class CommodityPriceCluster : MatterCluster, IObservable<Commodit
     public partial global::Namotion.Matter.Clusters.Globals.CurrencyStruct? Currency { get; internal set; }
 
     /// <summary>CurrentPrice (0x0002), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.CommodityPrice.CommodityPriceStruct? CurrentPrice { get; internal set; }
+    public partial Definition.CommodityPriceStruct? CurrentPrice { get; internal set; }
 
     /// <summary>PriceForecast (0x0003), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.CommodityPrice.CommodityPriceStruct>? PriceForecast { get; internal set; }
+    public partial IReadOnlyList<Definition.CommodityPriceStruct>? PriceForecast { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001,
+        0x0002,
+        0x0003
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
@@ -59,10 +56,10 @@ public partial class CommodityPriceCluster : MatterCluster, IObservable<Commodit
                 Currency = value.IsNull ? null : global::Namotion.Matter.Clusters.Globals.CurrencyStruct.Read(value);
                 break;
             case 0x0002:
-                CurrentPrice = value.IsNull ? null : global::Namotion.Matter.Clusters.CommodityPrice.CommodityPriceStruct.Read(value);
+                CurrentPrice = value.IsNull ? null : Definition.CommodityPriceStruct.Read(value);
                 break;
             case 0x0003:
-                PriceForecast = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.CommodityPrice.CommodityPriceStruct.Read);
+                PriceForecast = value.IsNull ? null : value.GetList(Definition.CommodityPriceStruct.Read);
                 break;
             default:
                 ApplyGlobalAttribute(attributeId, value);
@@ -70,44 +67,31 @@ public partial class CommodityPriceCluster : MatterCluster, IObservable<Commodit
         }
     }
 
-    IDisposable IObservable<CommodityPricePriceChangeEvent>.Subscribe(IObserver<CommodityPricePriceChangeEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _priceChangeEvents).Subscribe(observer);
+    IDisposable IObservable<CommodityPricePriceChangeEvent>.Subscribe(IObserver<CommodityPricePriceChangeEvent> observer) => Events.OfType<CommodityPricePriceChangeEvent>().Subscribe(observer);
 
     /// <inheritdoc />
-    protected override MatterEvent? ApplyEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp)
+    private protected override MatterEvent? CreateEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp) => nodeEvent.Path.Event switch
     {
-        switch (nodeEvent.Path.Event)
+        0x0000 => new CommodityPricePriceChangeEvent
         {
-            case 0x0000:
-            {
-                var matterEvent = new CommodityPricePriceChangeEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.CommodityPrice.PriceChangeEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _priceChangeEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            default:
-                return null;
-        }
-    }
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.PriceChangeEvent.Read(nodeEvent.Data)
+        },
+        _ => null
+    };
 
     /// <summary>Invokes the GetDetailedPriceRequest command (0x0000).</summary>
-    public async Task<global::Namotion.Matter.Clusters.CommodityPrice.GetDetailedPriceResponse> GetDetailedPriceRequestAsync(global::Namotion.Matter.Clusters.CommodityPrice.CommodityPriceDetailBitmap details, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.CommodityPrice.GetDetailedPriceResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.CommodityPrice.Commands.GetDetailedPriceRequest, global::Namotion.Matter.Clusters.CommodityPrice.CommandNames.GetDetailedPriceRequest, new global::Namotion.Matter.Clusters.CommodityPrice.GetDetailedPriceRequest { Details = details }, isTimed: false, cancellationToken));
+    public async Task<Definition.GetDetailedPriceResponse> GetDetailedPriceRequestAsync(Definition.CommodityPriceDetailBitmap details, CancellationToken cancellationToken = default)
+        => Definition.GetDetailedPriceResponse.Read(await InvokeAsync(Definition.Commands.GetDetailedPriceRequest, Definition.CommandNames.GetDetailedPriceRequest, new Definition.GetDetailedPriceRequest { Details = details }, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the GetDetailedForecastRequest command (0x0002).</summary>
-    public async Task<global::Namotion.Matter.Clusters.CommodityPrice.GetDetailedForecastResponse> GetDetailedForecastRequestAsync(global::Namotion.Matter.Clusters.CommodityPrice.CommodityPriceDetailBitmap details, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.CommodityPrice.GetDetailedForecastResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.CommodityPrice.Commands.GetDetailedForecastRequest, global::Namotion.Matter.Clusters.CommodityPrice.CommandNames.GetDetailedForecastRequest, new global::Namotion.Matter.Clusters.CommodityPrice.GetDetailedForecastRequest { Details = details }, isTimed: false, cancellationToken));
+    public async Task<Definition.GetDetailedForecastResponse> GetDetailedForecastRequestAsync(Definition.CommodityPriceDetailBitmap details, CancellationToken cancellationToken = default)
+        => Definition.GetDetailedForecastResponse.Read(await InvokeAsync(Definition.Commands.GetDetailedForecastRequest, Definition.CommandNames.GetDetailedForecastRequest, new Definition.GetDetailedForecastRequest { Details = details }, isTimed: false, cancellationToken));
 }
 
 /// <summary>The PriceChange event (0x0000) of the CommodityPrice cluster.</summary>
 public sealed record CommodityPricePriceChangeEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.CommodityPrice.PriceChangeEvent Data { get; init; }
+    public required Definition.PriceChangeEvent Data { get; init; }
 }

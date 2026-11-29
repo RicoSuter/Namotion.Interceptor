@@ -3,10 +3,10 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.DiagnosticLogs;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,23 +14,19 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class DiagnosticLogsCluster : MatterCluster
 {
-    private static readonly uint[] AttributeIdList =
-    [
-    ];
-
     internal DiagnosticLogsCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.DiagnosticLogs.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() => [];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
@@ -41,6 +37,6 @@ public partial class DiagnosticLogsCluster : MatterCluster
     }
 
     /// <summary>Invokes the RetrieveLogsRequest command (0x0000).</summary>
-    public async Task<global::Namotion.Matter.Clusters.DiagnosticLogs.RetrieveLogsResponse> RetrieveLogsRequestAsync(global::Namotion.Matter.Clusters.DiagnosticLogs.IntentEnum intent, global::Namotion.Matter.Clusters.DiagnosticLogs.TransferProtocolEnum requestedProtocol, string? transferFileDesignator, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.DiagnosticLogs.RetrieveLogsResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.DiagnosticLogs.Commands.RetrieveLogsRequest, global::Namotion.Matter.Clusters.DiagnosticLogs.CommandNames.RetrieveLogsRequest, new global::Namotion.Matter.Clusters.DiagnosticLogs.RetrieveLogsRequest { Intent = intent, RequestedProtocol = requestedProtocol, TransferFileDesignator = transferFileDesignator }, isTimed: false, cancellationToken));
+    public async Task<Definition.RetrieveLogsResponse> RetrieveLogsRequestAsync(Definition.IntentEnum intent, Definition.TransferProtocolEnum requestedProtocol, string? transferFileDesignator, CancellationToken cancellationToken = default)
+        => Definition.RetrieveLogsResponse.Read(await InvokeAsync(Definition.Commands.RetrieveLogsRequest, Definition.CommandNames.RetrieveLogsRequest, new Definition.RetrieveLogsRequest { Intent = intent, RequestedProtocol = requestedProtocol, TransferFileDesignator = transferFileDesignator }, isTimed: false, cancellationToken));
 }

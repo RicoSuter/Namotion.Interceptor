@@ -3,10 +3,10 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.AdministratorCommissioning;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,23 +14,16 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class AdministratorCommissioningCluster : MatterCluster
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-        0x0002,
-    ];
-
     internal AdministratorCommissioningCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.AdministratorCommissioning.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>WindowStatus (0x0000), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.AdministratorCommissioning.CommissioningWindowStatusEnum? WindowStatus { get; internal set; }
+    public partial Definition.CommissioningWindowStatusEnum? WindowStatus { get; internal set; }
 
     /// <summary>AdminFabricIndex (0x0001), or null when not reported.</summary>
     public partial byte? AdminFabricIndex { get; internal set; }
@@ -39,15 +32,20 @@ public partial class AdministratorCommissioningCluster : MatterCluster
     public partial ushort? AdminVendorId { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001,
+        0x0002
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
             case 0x0000:
-                WindowStatus = value.IsNull ? null : (global::Namotion.Matter.Clusters.AdministratorCommissioning.CommissioningWindowStatusEnum)value.GetInt32();
+                WindowStatus = value.IsNull ? null : (Definition.CommissioningWindowStatusEnum)value.GetInt32();
                 break;
             case 0x0001:
                 AdminFabricIndex = value.IsNull ? null : value.GetByte();
@@ -62,14 +60,14 @@ public partial class AdministratorCommissioningCluster : MatterCluster
     }
 
     /// <summary>Invokes the OpenCommissioningWindow command (0x0000).</summary>
-    public Task OpenCommissioningWindowAsync(global::Namotion.Matter.Clusters.AdministratorCommissioning.OpenCommissioningWindowRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.AdministratorCommissioning.Commands.OpenCommissioningWindow, global::Namotion.Matter.Clusters.AdministratorCommissioning.CommandNames.OpenCommissioningWindow, request, isTimed: true, cancellationToken);
+    public Task OpenCommissioningWindowAsync(Definition.OpenCommissioningWindowRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.OpenCommissioningWindow, Definition.CommandNames.OpenCommissioningWindow, request, isTimed: true, cancellationToken);
 
     /// <summary>Invokes the OpenBasicCommissioningWindow command (0x0001).</summary>
     public Task OpenBasicCommissioningWindowAsync(int commissioningTimeout, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.AdministratorCommissioning.Commands.OpenBasicCommissioningWindow, global::Namotion.Matter.Clusters.AdministratorCommissioning.CommandNames.OpenBasicCommissioningWindow, new global::Namotion.Matter.Clusters.AdministratorCommissioning.OpenBasicCommissioningWindowRequest { CommissioningTimeout = ToUInt16(commissioningTimeout, nameof(commissioningTimeout)) }, isTimed: true, cancellationToken);
+        => InvokeAsync(Definition.Commands.OpenBasicCommissioningWindow, Definition.CommandNames.OpenBasicCommissioningWindow, new Definition.OpenBasicCommissioningWindowRequest { CommissioningTimeout = ToUInt16(commissioningTimeout, nameof(commissioningTimeout)) }, isTimed: true, cancellationToken);
 
     /// <summary>Invokes the RevokeCommissioning command (0x0002).</summary>
     public Task RevokeCommissioningAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.AdministratorCommissioning.Commands.RevokeCommissioning, global::Namotion.Matter.Clusters.AdministratorCommissioning.CommandNames.RevokeCommissioning, null, isTimed: true, cancellationToken);
+        => InvokeAsync(Definition.Commands.RevokeCommissioning, Definition.CommandNames.RevokeCommissioning, null, isTimed: true, cancellationToken);
 }

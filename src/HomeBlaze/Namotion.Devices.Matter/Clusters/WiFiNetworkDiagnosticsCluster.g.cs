@@ -3,10 +3,11 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
+using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.WiFiNetworkDiagnostics;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,45 +15,22 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class WiFiNetworkDiagnosticsCluster : MatterCluster, IObservable<WiFiNetworkDiagnosticsDisconnectionEvent>, IObservable<WiFiNetworkDiagnosticsAssociationFailureEvent>, IObservable<WiFiNetworkDiagnosticsConnectionStatusEvent>
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-        0x0002,
-        0x0003,
-        0x0004,
-        0x0005,
-        0x0006,
-        0x0007,
-        0x0008,
-        0x0009,
-        0x000A,
-        0x000B,
-        0x000C,
-    ];
-
-    private Subject<WiFiNetworkDiagnosticsDisconnectionEvent>? _disconnectionEvents;
-
-    private Subject<WiFiNetworkDiagnosticsAssociationFailureEvent>? _associationFailureEvents;
-
-    private Subject<WiFiNetworkDiagnosticsConnectionStatusEvent>? _connectionStatusEvents;
-
     internal WiFiNetworkDiagnosticsCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.WiFiNetworkDiagnostics.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>Bssid (0x0000), or null when not reported.</summary>
     public partial byte[]? Bssid { get; internal set; }
 
     /// <summary>SecurityType (0x0001), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.WiFiNetworkDiagnostics.SecurityTypeEnum? SecurityType { get; internal set; }
+    public partial Definition.SecurityTypeEnum? SecurityType { get; internal set; }
 
     /// <summary>WiFiVersion (0x0002), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.WiFiNetworkDiagnostics.WiFiVersionEnum? WiFiVersion { get; internal set; }
+    public partial Definition.WiFiVersionEnum? WiFiVersion { get; internal set; }
 
     /// <summary>ChannelNumber (0x0003), or null when not reported.</summary>
     public partial ushort? ChannelNumber { get; internal set; }
@@ -85,10 +63,25 @@ public partial class WiFiNetworkDiagnosticsCluster : MatterCluster, IObservable<
     public partial ulong? OverrunCount { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001,
+        0x0002,
+        0x0003,
+        0x0004,
+        0x0005,
+        0x0006,
+        0x0007,
+        0x0008,
+        0x0009,
+        0x000A,
+        0x000B,
+        0x000C
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
@@ -96,10 +89,10 @@ public partial class WiFiNetworkDiagnosticsCluster : MatterCluster, IObservable<
                 Bssid = value.IsNull ? null : value.GetBytes();
                 break;
             case 0x0001:
-                SecurityType = value.IsNull ? null : (global::Namotion.Matter.Clusters.WiFiNetworkDiagnostics.SecurityTypeEnum)value.GetInt32();
+                SecurityType = value.IsNull ? null : (Definition.SecurityTypeEnum)value.GetInt32();
                 break;
             case 0x0002:
-                WiFiVersion = value.IsNull ? null : (global::Namotion.Matter.Clusters.WiFiNetworkDiagnostics.WiFiVersionEnum)value.GetInt32();
+                WiFiVersion = value.IsNull ? null : (Definition.WiFiVersionEnum)value.GetInt32();
                 break;
             case 0x0003:
                 ChannelNumber = value.IsNull ? null : value.GetUInt16();
@@ -137,86 +130,55 @@ public partial class WiFiNetworkDiagnosticsCluster : MatterCluster, IObservable<
         }
     }
 
-    IDisposable IObservable<WiFiNetworkDiagnosticsDisconnectionEvent>.Subscribe(IObserver<WiFiNetworkDiagnosticsDisconnectionEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _disconnectionEvents).Subscribe(observer);
+    IDisposable IObservable<WiFiNetworkDiagnosticsDisconnectionEvent>.Subscribe(IObserver<WiFiNetworkDiagnosticsDisconnectionEvent> observer) => Events.OfType<WiFiNetworkDiagnosticsDisconnectionEvent>().Subscribe(observer);
 
-    IDisposable IObservable<WiFiNetworkDiagnosticsAssociationFailureEvent>.Subscribe(IObserver<WiFiNetworkDiagnosticsAssociationFailureEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _associationFailureEvents).Subscribe(observer);
+    IDisposable IObservable<WiFiNetworkDiagnosticsAssociationFailureEvent>.Subscribe(IObserver<WiFiNetworkDiagnosticsAssociationFailureEvent> observer) => Events.OfType<WiFiNetworkDiagnosticsAssociationFailureEvent>().Subscribe(observer);
 
-    IDisposable IObservable<WiFiNetworkDiagnosticsConnectionStatusEvent>.Subscribe(IObserver<WiFiNetworkDiagnosticsConnectionStatusEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _connectionStatusEvents).Subscribe(observer);
+    IDisposable IObservable<WiFiNetworkDiagnosticsConnectionStatusEvent>.Subscribe(IObserver<WiFiNetworkDiagnosticsConnectionStatusEvent> observer) => Events.OfType<WiFiNetworkDiagnosticsConnectionStatusEvent>().Subscribe(observer);
 
     /// <inheritdoc />
-    protected override MatterEvent? ApplyEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp)
+    private protected override MatterEvent? CreateEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp) => nodeEvent.Path.Event switch
     {
-        switch (nodeEvent.Path.Event)
+        0x0000 => new WiFiNetworkDiagnosticsDisconnectionEvent
         {
-            case 0x0000:
-            {
-                var matterEvent = new WiFiNetworkDiagnosticsDisconnectionEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.WiFiNetworkDiagnostics.DisconnectionEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _disconnectionEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0001:
-            {
-                var matterEvent = new WiFiNetworkDiagnosticsAssociationFailureEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.WiFiNetworkDiagnostics.AssociationFailureEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _associationFailureEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0002:
-            {
-                var matterEvent = new WiFiNetworkDiagnosticsConnectionStatusEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.WiFiNetworkDiagnostics.ConnectionStatusEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _connectionStatusEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            default:
-                return null;
-        }
-    }
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.DisconnectionEvent.Read(nodeEvent.Data)
+        },
+        0x0001 => new WiFiNetworkDiagnosticsAssociationFailureEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.AssociationFailureEvent.Read(nodeEvent.Data)
+        },
+        0x0002 => new WiFiNetworkDiagnosticsConnectionStatusEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.ConnectionStatusEvent.Read(nodeEvent.Data)
+        },
+        _ => null
+    };
 
     /// <summary>Invokes the ResetCounts command (0x0000).</summary>
     public Task ResetCountsAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.WiFiNetworkDiagnostics.Commands.ResetCounts, global::Namotion.Matter.Clusters.WiFiNetworkDiagnostics.CommandNames.ResetCounts, null, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.ResetCounts, Definition.CommandNames.ResetCounts, null, isTimed: false, cancellationToken);
 }
 
 /// <summary>The Disconnection event (0x0000) of the WiFiNetworkDiagnostics cluster.</summary>
 public sealed record WiFiNetworkDiagnosticsDisconnectionEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.WiFiNetworkDiagnostics.DisconnectionEvent Data { get; init; }
+    public required Definition.DisconnectionEvent Data { get; init; }
 }
 
 /// <summary>The AssociationFailure event (0x0001) of the WiFiNetworkDiagnostics cluster.</summary>
 public sealed record WiFiNetworkDiagnosticsAssociationFailureEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.WiFiNetworkDiagnostics.AssociationFailureEvent Data { get; init; }
+    public required Definition.AssociationFailureEvent Data { get; init; }
 }
 
 /// <summary>The ConnectionStatus event (0x0002) of the WiFiNetworkDiagnostics cluster.</summary>
 public sealed record WiFiNetworkDiagnosticsConnectionStatusEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.WiFiNetworkDiagnostics.ConnectionStatusEvent Data { get; init; }
+    public required Definition.ConnectionStatusEvent Data { get; init; }
 }

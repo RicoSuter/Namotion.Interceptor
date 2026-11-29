@@ -3,10 +3,11 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
+using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.AccountLogin;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,25 +15,19 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class AccountLoginCluster : MatterCluster, IObservable<AccountLoginLoggedOutEvent>
 {
-    private static readonly uint[] AttributeIdList =
-    [
-    ];
-
-    private Subject<AccountLoginLoggedOutEvent>? _loggedOutEvents;
-
     internal AccountLoginCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.AccountLogin.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() => [];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
@@ -42,58 +37,45 @@ public partial class AccountLoginCluster : MatterCluster, IObservable<AccountLog
         }
     }
 
-    IDisposable IObservable<AccountLoginLoggedOutEvent>.Subscribe(IObserver<AccountLoginLoggedOutEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _loggedOutEvents).Subscribe(observer);
+    IDisposable IObservable<AccountLoginLoggedOutEvent>.Subscribe(IObserver<AccountLoginLoggedOutEvent> observer) => Events.OfType<AccountLoginLoggedOutEvent>().Subscribe(observer);
 
     /// <inheritdoc />
-    protected override MatterEvent? ApplyEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp)
+    private protected override MatterEvent? CreateEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp) => nodeEvent.Path.Event switch
     {
-        switch (nodeEvent.Path.Event)
+        0x0000 => new AccountLoginLoggedOutEvent
         {
-            case 0x0000:
-            {
-                var matterEvent = new AccountLoginLoggedOutEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.AccountLogin.LoggedOutEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _loggedOutEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            default:
-                return null;
-        }
-    }
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.LoggedOutEvent.Read(nodeEvent.Data)
+        },
+        _ => null
+    };
 
     /// <summary>Invokes the GetSetupPin command (0x0000).</summary>
-    public async Task<global::Namotion.Matter.Clusters.AccountLogin.GetSetupPinResponse> GetSetupPinAsync(string tempAccountIdentifier, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.AccountLogin.GetSetupPinResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.AccountLogin.Commands.GetSetupPin, global::Namotion.Matter.Clusters.AccountLogin.CommandNames.GetSetupPin, new global::Namotion.Matter.Clusters.AccountLogin.GetSetupPinRequest { TempAccountIdentifier = tempAccountIdentifier }, isTimed: true, cancellationToken));
+    public async Task<Definition.GetSetupPinResponse> GetSetupPinAsync(string tempAccountIdentifier, CancellationToken cancellationToken = default)
+        => Definition.GetSetupPinResponse.Read(await InvokeAsync(Definition.Commands.GetSetupPin, Definition.CommandNames.GetSetupPin, new Definition.GetSetupPinRequest { TempAccountIdentifier = tempAccountIdentifier }, isTimed: true, cancellationToken));
 
     /// <summary>Invokes the Login command (0x0002).</summary>
     [Operation]
     public Task LoginAsync(string tempAccountIdentifier, string setupPin, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.AccountLogin.Commands.Login, global::Namotion.Matter.Clusters.AccountLogin.CommandNames.Login, new global::Namotion.Matter.Clusters.AccountLogin.LoginRequest { TempAccountIdentifier = tempAccountIdentifier, SetupPin = setupPin }, isTimed: true, cancellationToken);
+        => InvokeAsync(Definition.Commands.Login, Definition.CommandNames.Login, new Definition.LoginRequest { TempAccountIdentifier = tempAccountIdentifier, SetupPin = setupPin }, isTimed: true, cancellationToken);
 
     /// <summary>Invokes the Login command (0x0002).</summary>
-    public Task LoginAsync(global::Namotion.Matter.Clusters.AccountLogin.LoginRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.AccountLogin.Commands.Login, global::Namotion.Matter.Clusters.AccountLogin.CommandNames.Login, request, isTimed: true, cancellationToken);
+    public Task LoginAsync(Definition.LoginRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.Login, Definition.CommandNames.Login, request, isTimed: true, cancellationToken);
 
     /// <summary>Invokes the Logout command (0x0003).</summary>
     [Operation]
     public Task LogoutAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.AccountLogin.Commands.Logout, global::Namotion.Matter.Clusters.AccountLogin.CommandNames.Logout, new global::Namotion.Matter.Clusters.AccountLogin.LogoutRequest {  }, isTimed: true, cancellationToken);
+        => InvokeAsync(Definition.Commands.Logout, Definition.CommandNames.Logout, new Definition.LogoutRequest {  }, isTimed: true, cancellationToken);
 
     /// <summary>Invokes the Logout command (0x0003).</summary>
-    public Task LogoutAsync(global::Namotion.Matter.Clusters.AccountLogin.LogoutRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.AccountLogin.Commands.Logout, global::Namotion.Matter.Clusters.AccountLogin.CommandNames.Logout, request, isTimed: true, cancellationToken);
+    public Task LogoutAsync(Definition.LogoutRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.Logout, Definition.CommandNames.Logout, request, isTimed: true, cancellationToken);
 }
 
 /// <summary>The LoggedOut event (0x0000) of the AccountLogin cluster.</summary>
 public sealed record AccountLoginLoggedOutEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.AccountLogin.LoggedOutEvent Data { get; init; }
+    public required Definition.LoggedOutEvent Data { get; init; }
 }

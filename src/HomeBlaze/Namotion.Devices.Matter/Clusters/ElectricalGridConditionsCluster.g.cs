@@ -3,10 +3,11 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
+using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.ElectricalGridConditions;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,37 +15,33 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class ElectricalGridConditionsCluster : MatterCluster, IObservable<ElectricalGridConditionsCurrentConditionsChangedEvent>
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-        0x0002,
-    ];
-
-    private Subject<ElectricalGridConditionsCurrentConditionsChangedEvent>? _currentConditionsChangedEvents;
-
     internal ElectricalGridConditionsCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.ElectricalGridConditions.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>LocalGenerationAvailable (0x0000), or null when not reported.</summary>
     public partial bool? LocalGenerationAvailable { get; internal set; }
 
     /// <summary>CurrentConditions (0x0001), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.ElectricalGridConditions.ElectricalGridConditionsStruct? CurrentConditions { get; internal set; }
+    public partial Definition.ElectricalGridConditionsStruct? CurrentConditions { get; internal set; }
 
     /// <summary>ForecastConditions (0x0002), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.ElectricalGridConditions.ElectricalGridConditionsStruct>? ForecastConditions { get; internal set; }
+    public partial IReadOnlyList<Definition.ElectricalGridConditionsStruct>? ForecastConditions { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001,
+        0x0002
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
@@ -52,10 +49,10 @@ public partial class ElectricalGridConditionsCluster : MatterCluster, IObservabl
                 LocalGenerationAvailable = value.IsNull ? null : value.GetBoolean();
                 break;
             case 0x0001:
-                CurrentConditions = value.IsNull ? null : global::Namotion.Matter.Clusters.ElectricalGridConditions.ElectricalGridConditionsStruct.Read(value);
+                CurrentConditions = value.IsNull ? null : Definition.ElectricalGridConditionsStruct.Read(value);
                 break;
             case 0x0002:
-                ForecastConditions = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.ElectricalGridConditions.ElectricalGridConditionsStruct.Read);
+                ForecastConditions = value.IsNull ? null : value.GetList(Definition.ElectricalGridConditionsStruct.Read);
                 break;
             default:
                 ApplyGlobalAttribute(attributeId, value);
@@ -63,49 +60,27 @@ public partial class ElectricalGridConditionsCluster : MatterCluster, IObservabl
         }
     }
 
-    IDisposable IObservable<ElectricalGridConditionsCurrentConditionsChangedEvent>.Subscribe(IObserver<ElectricalGridConditionsCurrentConditionsChangedEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _currentConditionsChangedEvents).Subscribe(observer);
+    IDisposable IObservable<ElectricalGridConditionsCurrentConditionsChangedEvent>.Subscribe(IObserver<ElectricalGridConditionsCurrentConditionsChangedEvent> observer) => Events.OfType<ElectricalGridConditionsCurrentConditionsChangedEvent>().Subscribe(observer);
 
     /// <inheritdoc />
-    protected override MatterEvent? ApplyEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp)
+    private protected override MatterEvent? CreateEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp) => nodeEvent.Path.Event switch
     {
-        switch (nodeEvent.Path.Event)
+        0x0000 => new ElectricalGridConditionsCurrentConditionsChangedEvent
         {
-            case 0x0000:
-            {
-                var matterEvent = new ElectricalGridConditionsCurrentConditionsChangedEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.ElectricalGridConditions.CurrentConditionsChangedEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _currentConditionsChangedEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            default:
-                return null;
-        }
-    }
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.CurrentConditionsChangedEvent.Read(nodeEvent.Data)
+        },
+        _ => null
+    };
 
     /// <summary>Writes the LocalGenerationAvailable attribute (0x0000); the new value arrives as an attribute update.</summary>
     public Task SetLocalGenerationAvailableAsync(bool? value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0000, MatterPayload.Create(writer =>
-        {
-            if (value is not { } item)
-            {
-                writer.WriteNull();
-                return;
-            }
-
-            writer.WriteBoolean(item);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x0000, value, cancellationToken);
 }
 
 /// <summary>The CurrentConditionsChanged event (0x0000) of the ElectricalGridConditions cluster.</summary>
 public sealed record ElectricalGridConditionsCurrentConditionsChangedEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.ElectricalGridConditions.CurrentConditionsChangedEvent Data { get; init; }
+    public required Definition.CurrentConditionsChangedEvent Data { get; init; }
 }

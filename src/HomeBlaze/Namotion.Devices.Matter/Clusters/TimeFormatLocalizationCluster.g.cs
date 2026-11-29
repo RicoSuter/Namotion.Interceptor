@@ -3,10 +3,10 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.TimeFormatLocalization;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,46 +14,44 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class TimeFormatLocalizationCluster : MatterCluster
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-        0x0002,
-    ];
-
     internal TimeFormatLocalizationCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.TimeFormatLocalization.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>HourFormat (0x0000), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.TimeFormatLocalization.HourFormatEnum? HourFormat { get; internal set; }
+    public partial Definition.HourFormatEnum? HourFormat { get; internal set; }
 
     /// <summary>ActiveCalendarType (0x0001), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.TimeFormatLocalization.CalendarTypeEnum? ActiveCalendarType { get; internal set; }
+    public partial Definition.CalendarTypeEnum? ActiveCalendarType { get; internal set; }
 
     /// <summary>SupportedCalendarTypes (0x0002), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.TimeFormatLocalization.CalendarTypeEnum>? SupportedCalendarTypes { get; internal set; }
+    public partial IReadOnlyList<Definition.CalendarTypeEnum>? SupportedCalendarTypes { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001,
+        0x0002
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
             case 0x0000:
-                HourFormat = value.IsNull ? null : (global::Namotion.Matter.Clusters.TimeFormatLocalization.HourFormatEnum)value.GetInt32();
+                HourFormat = value.IsNull ? null : (Definition.HourFormatEnum)value.GetInt32();
                 break;
             case 0x0001:
-                ActiveCalendarType = value.IsNull ? null : (global::Namotion.Matter.Clusters.TimeFormatLocalization.CalendarTypeEnum)value.GetInt32();
+                ActiveCalendarType = value.IsNull ? null : (Definition.CalendarTypeEnum)value.GetInt32();
                 break;
             case 0x0002:
-                SupportedCalendarTypes = value.IsNull ? null : value.GetList(static item => (global::Namotion.Matter.Clusters.TimeFormatLocalization.CalendarTypeEnum)item.GetInt32());
+                SupportedCalendarTypes = value.IsNull ? null : value.GetList(static item => (Definition.CalendarTypeEnum)item.GetInt32());
                 break;
             default:
                 ApplyGlobalAttribute(attributeId, value);
@@ -62,16 +60,10 @@ public partial class TimeFormatLocalizationCluster : MatterCluster
     }
 
     /// <summary>Writes the HourFormat attribute (0x0000); the new value arrives as an attribute update.</summary>
-    public Task SetHourFormatAsync(global::Namotion.Matter.Clusters.TimeFormatLocalization.HourFormatEnum value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0000, MatterPayload.Create(writer =>
-        {
-            writer.WriteUInt64((ulong)value);
-        }), cancellationToken);
+    public Task SetHourFormatAsync(Definition.HourFormatEnum value, CancellationToken cancellationToken = default)
+        => WriteAttributeAsync(0x0000, (ulong?)value, cancellationToken);
 
     /// <summary>Writes the ActiveCalendarType attribute (0x0001); the new value arrives as an attribute update.</summary>
-    public Task SetActiveCalendarTypeAsync(global::Namotion.Matter.Clusters.TimeFormatLocalization.CalendarTypeEnum value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0001, MatterPayload.Create(writer =>
-        {
-            writer.WriteUInt64((ulong)value);
-        }), cancellationToken);
+    public Task SetActiveCalendarTypeAsync(Definition.CalendarTypeEnum value, CancellationToken cancellationToken = default)
+        => WriteAttributeAsync(0x0001, (ulong?)value, cancellationToken);
 }

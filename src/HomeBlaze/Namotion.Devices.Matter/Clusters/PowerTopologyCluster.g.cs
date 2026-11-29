@@ -3,10 +3,10 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.PowerTopology;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,19 +14,13 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class PowerTopologyCluster : MatterCluster
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-    ];
-
     internal PowerTopologyCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.PowerTopology.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>AvailableEndpoints (0x0000), or null when not reported.</summary>
     public partial IReadOnlyList<ushort>? AvailableEndpoints { get; internal set; }
@@ -35,10 +29,14 @@ public partial class PowerTopologyCluster : MatterCluster
     public partial IReadOnlyList<ushort>? ActiveEndpoints { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {

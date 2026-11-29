@@ -3,10 +3,10 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.Descriptor;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,26 +14,16 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class DescriptorCluster : MatterCluster
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-        0x0002,
-        0x0003,
-        0x0004,
-        0x0005,
-    ];
-
     internal DescriptorCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.Descriptor.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>DeviceTypeList (0x0000), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.Descriptor.DeviceTypeStruct>? DeviceTypeList { get; internal set; }
+    public partial IReadOnlyList<Definition.DeviceTypeStruct>? DeviceTypeList { get; internal set; }
 
     /// <summary>ServerList (0x0001), or null when not reported.</summary>
     public partial IReadOnlyList<uint>? ServerList { get; internal set; }
@@ -51,15 +41,23 @@ public partial class DescriptorCluster : MatterCluster
     public partial string? EndpointUniqueId { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001,
+        0x0002,
+        0x0003,
+        0x0004,
+        0x0005
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
             case 0x0000:
-                DeviceTypeList = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.Descriptor.DeviceTypeStruct.Read);
+                DeviceTypeList = value.IsNull ? null : value.GetList(Definition.DeviceTypeStruct.Read);
                 break;
             case 0x0001:
                 ServerList = value.IsNull ? null : value.GetList(static item => item.GetUInt32());

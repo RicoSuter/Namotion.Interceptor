@@ -3,10 +3,11 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
+using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.ValveConfigurationAndControl;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,32 +15,13 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class ValveConfigurationAndControlCluster : MatterCluster, IObservable<ValveConfigurationAndControlValveStateChangedEvent>, IObservable<ValveConfigurationAndControlValveFaultEvent>
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-        0x0002,
-        0x0003,
-        0x0004,
-        0x0005,
-        0x0006,
-        0x0007,
-        0x0008,
-        0x0009,
-        0x000A,
-    ];
-
-    private Subject<ValveConfigurationAndControlValveStateChangedEvent>? _valveStateChangedEvents;
-
-    private Subject<ValveConfigurationAndControlValveFaultEvent>? _valveFaultEvents;
-
     internal ValveConfigurationAndControlCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.ValveConfigurationAndControl.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>OpenDuration (0x0000), or null when not reported.</summary>
     public partial uint? OpenDuration { get; internal set; }
@@ -54,10 +36,10 @@ public partial class ValveConfigurationAndControlCluster : MatterCluster, IObser
     public partial uint? RemainingDuration { get; internal set; }
 
     /// <summary>CurrentState (0x0004), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.ValveConfigurationAndControl.ValveStateEnum? CurrentState { get; internal set; }
+    public partial Definition.ValveStateEnum? CurrentState { get; internal set; }
 
     /// <summary>TargetState (0x0005), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.ValveConfigurationAndControl.ValveStateEnum? TargetState { get; internal set; }
+    public partial Definition.ValveStateEnum? TargetState { get; internal set; }
 
     /// <summary>CurrentLevel (0x0006), or null when not reported.</summary>
     public partial byte? CurrentLevel { get; internal set; }
@@ -69,16 +51,29 @@ public partial class ValveConfigurationAndControlCluster : MatterCluster, IObser
     public partial byte? DefaultOpenLevel { get; internal set; }
 
     /// <summary>ValveFault (0x0009), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.ValveConfigurationAndControl.ValveFaultBitmap? ValveFault { get; internal set; }
+    public partial Definition.ValveFaultBitmap? ValveFault { get; internal set; }
 
     /// <summary>LevelStep (0x000A), or null when not reported.</summary>
     public partial byte? LevelStep { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001,
+        0x0002,
+        0x0003,
+        0x0004,
+        0x0005,
+        0x0006,
+        0x0007,
+        0x0008,
+        0x0009,
+        0x000A
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
@@ -95,10 +90,10 @@ public partial class ValveConfigurationAndControlCluster : MatterCluster, IObser
                 RemainingDuration = value.IsNull ? null : value.GetUInt32();
                 break;
             case 0x0004:
-                CurrentState = value.IsNull ? null : (global::Namotion.Matter.Clusters.ValveConfigurationAndControl.ValveStateEnum)value.GetInt32();
+                CurrentState = value.IsNull ? null : (Definition.ValveStateEnum)value.GetInt32();
                 break;
             case 0x0005:
-                TargetState = value.IsNull ? null : (global::Namotion.Matter.Clusters.ValveConfigurationAndControl.ValveStateEnum)value.GetInt32();
+                TargetState = value.IsNull ? null : (Definition.ValveStateEnum)value.GetInt32();
                 break;
             case 0x0006:
                 CurrentLevel = value.IsNull ? null : value.GetByte();
@@ -110,7 +105,7 @@ public partial class ValveConfigurationAndControlCluster : MatterCluster, IObser
                 DefaultOpenLevel = value.IsNull ? null : value.GetByte();
                 break;
             case 0x0009:
-                ValveFault = value.IsNull ? null : (global::Namotion.Matter.Clusters.ValveConfigurationAndControl.ValveFaultBitmap)value.GetUInt64();
+                ValveFault = value.IsNull ? null : (Definition.ValveFaultBitmap)value.GetUInt64();
                 break;
             case 0x000A:
                 LevelStep = value.IsNull ? null : value.GetByte();
@@ -121,89 +116,55 @@ public partial class ValveConfigurationAndControlCluster : MatterCluster, IObser
         }
     }
 
-    IDisposable IObservable<ValveConfigurationAndControlValveStateChangedEvent>.Subscribe(IObserver<ValveConfigurationAndControlValveStateChangedEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _valveStateChangedEvents).Subscribe(observer);
+    IDisposable IObservable<ValveConfigurationAndControlValveStateChangedEvent>.Subscribe(IObserver<ValveConfigurationAndControlValveStateChangedEvent> observer) => Events.OfType<ValveConfigurationAndControlValveStateChangedEvent>().Subscribe(observer);
 
-    IDisposable IObservable<ValveConfigurationAndControlValveFaultEvent>.Subscribe(IObserver<ValveConfigurationAndControlValveFaultEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _valveFaultEvents).Subscribe(observer);
+    IDisposable IObservable<ValveConfigurationAndControlValveFaultEvent>.Subscribe(IObserver<ValveConfigurationAndControlValveFaultEvent> observer) => Events.OfType<ValveConfigurationAndControlValveFaultEvent>().Subscribe(observer);
 
     /// <inheritdoc />
-    protected override MatterEvent? ApplyEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp)
+    private protected override MatterEvent? CreateEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp) => nodeEvent.Path.Event switch
     {
-        switch (nodeEvent.Path.Event)
+        0x0000 => new ValveConfigurationAndControlValveStateChangedEvent
         {
-            case 0x0000:
-            {
-                var matterEvent = new ValveConfigurationAndControlValveStateChangedEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.ValveConfigurationAndControl.ValveStateChangedEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _valveStateChangedEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0001:
-            {
-                var matterEvent = new ValveConfigurationAndControlValveFaultEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.ValveConfigurationAndControl.ValveFaultEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _valveFaultEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            default:
-                return null;
-        }
-    }
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.ValveStateChangedEvent.Read(nodeEvent.Data)
+        },
+        0x0001 => new ValveConfigurationAndControlValveFaultEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.ValveFaultEvent.Read(nodeEvent.Data)
+        },
+        _ => null
+    };
 
     /// <summary>Invokes the Open command (0x0000).</summary>
     [Operation]
     public Task OpenAsync(long? openDuration, int? targetLevel, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.ValveConfigurationAndControl.Commands.Open, global::Namotion.Matter.Clusters.ValveConfigurationAndControl.CommandNames.Open, new global::Namotion.Matter.Clusters.ValveConfigurationAndControl.OpenRequest { OpenDuration = ToUInt32(openDuration, nameof(openDuration)), TargetLevel = ToUInt8(targetLevel, nameof(targetLevel)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.Open, Definition.CommandNames.Open, new Definition.OpenRequest { OpenDuration = ToUInt32(openDuration, nameof(openDuration)), TargetLevel = ToUInt8(targetLevel, nameof(targetLevel)) }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the Close command (0x0001).</summary>
     [Operation]
     public Task CloseAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.ValveConfigurationAndControl.Commands.Close, global::Namotion.Matter.Clusters.ValveConfigurationAndControl.CommandNames.Close, null, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.Close, Definition.CommandNames.Close, null, isTimed: false, cancellationToken);
 
     /// <summary>Writes the DefaultOpenDuration attribute (0x0001); the new value arrives as an attribute update.</summary>
     public Task SetDefaultOpenDurationAsync(uint? value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0001, MatterPayload.Create(writer =>
-        {
-            if (value is not { } item)
-            {
-                writer.WriteNull();
-                return;
-            }
-
-            writer.WriteUInt64(item);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x0001, (ulong?)value, cancellationToken);
 
     /// <summary>Writes the DefaultOpenLevel attribute (0x0008); the new value arrives as an attribute update.</summary>
     public Task SetDefaultOpenLevelAsync(byte value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0008, MatterPayload.Create(writer =>
-        {
-            writer.WriteUInt64(value);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x0008, (ulong?)value, cancellationToken);
 }
 
 /// <summary>The ValveStateChanged event (0x0000) of the ValveConfigurationAndControl cluster.</summary>
 public sealed record ValveConfigurationAndControlValveStateChangedEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.ValveConfigurationAndControl.ValveStateChangedEvent Data { get; init; }
+    public required Definition.ValveStateChangedEvent Data { get; init; }
 }
 
 /// <summary>The ValveFault event (0x0001) of the ValveConfigurationAndControl cluster.</summary>
 public sealed record ValveConfigurationAndControlValveFaultEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.ValveConfigurationAndControl.ValveFaultEvent Data { get; init; }
+    public required Definition.ValveFaultEvent Data { get; init; }
 }

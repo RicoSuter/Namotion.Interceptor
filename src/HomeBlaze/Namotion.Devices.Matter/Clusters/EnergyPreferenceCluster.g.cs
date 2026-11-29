@@ -3,10 +3,10 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.EnergyPreference;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,57 +14,55 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class EnergyPreferenceCluster : MatterCluster
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-        0x0002,
-        0x0003,
-        0x0004,
-    ];
-
     internal EnergyPreferenceCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.EnergyPreference.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>EnergyBalances (0x0000), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.EnergyPreference.BalanceStruct>? EnergyBalances { get; internal set; }
+    public partial IReadOnlyList<Definition.BalanceStruct>? EnergyBalances { get; internal set; }
 
     /// <summary>CurrentEnergyBalance (0x0001), or null when not reported.</summary>
     public partial byte? CurrentEnergyBalance { get; internal set; }
 
     /// <summary>EnergyPriorities (0x0002), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.EnergyPreference.EnergyPriorityEnum>? EnergyPriorities { get; internal set; }
+    public partial IReadOnlyList<Definition.EnergyPriorityEnum>? EnergyPriorities { get; internal set; }
 
     /// <summary>LowPowerModeSensitivities (0x0003), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.EnergyPreference.BalanceStruct>? LowPowerModeSensitivities { get; internal set; }
+    public partial IReadOnlyList<Definition.BalanceStruct>? LowPowerModeSensitivities { get; internal set; }
 
     /// <summary>CurrentLowPowerModeSensitivity (0x0004), or null when not reported.</summary>
     public partial byte? CurrentLowPowerModeSensitivity { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001,
+        0x0002,
+        0x0003,
+        0x0004
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
             case 0x0000:
-                EnergyBalances = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.EnergyPreference.BalanceStruct.Read);
+                EnergyBalances = value.IsNull ? null : value.GetList(Definition.BalanceStruct.Read);
                 break;
             case 0x0001:
                 CurrentEnergyBalance = value.IsNull ? null : value.GetByte();
                 break;
             case 0x0002:
-                EnergyPriorities = value.IsNull ? null : value.GetList(static item => (global::Namotion.Matter.Clusters.EnergyPreference.EnergyPriorityEnum)item.GetInt32());
+                EnergyPriorities = value.IsNull ? null : value.GetList(static item => (Definition.EnergyPriorityEnum)item.GetInt32());
                 break;
             case 0x0003:
-                LowPowerModeSensitivities = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.EnergyPreference.BalanceStruct.Read);
+                LowPowerModeSensitivities = value.IsNull ? null : value.GetList(Definition.BalanceStruct.Read);
                 break;
             case 0x0004:
                 CurrentLowPowerModeSensitivity = value.IsNull ? null : value.GetByte();
@@ -77,15 +75,9 @@ public partial class EnergyPreferenceCluster : MatterCluster
 
     /// <summary>Writes the CurrentEnergyBalance attribute (0x0001); the new value arrives as an attribute update.</summary>
     public Task SetCurrentEnergyBalanceAsync(byte value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0001, MatterPayload.Create(writer =>
-        {
-            writer.WriteUInt64(value);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x0001, (ulong?)value, cancellationToken);
 
     /// <summary>Writes the CurrentLowPowerModeSensitivity attribute (0x0004); the new value arrives as an attribute update.</summary>
     public Task SetCurrentLowPowerModeSensitivityAsync(byte value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0004, MatterPayload.Create(writer =>
-        {
-            writer.WriteUInt64(value);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x0004, (ulong?)value, cancellationToken);
 }

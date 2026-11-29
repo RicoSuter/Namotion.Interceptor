@@ -3,10 +3,10 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.LowPower;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,23 +14,19 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class LowPowerCluster : MatterCluster
 {
-    private static readonly uint[] AttributeIdList =
-    [
-    ];
-
     internal LowPowerCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.LowPower.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() => [];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
@@ -43,5 +39,5 @@ public partial class LowPowerCluster : MatterCluster
     /// <summary>Invokes the Sleep command (0x0000).</summary>
     [Operation]
     public Task SleepAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.LowPower.Commands.Sleep, global::Namotion.Matter.Clusters.LowPower.CommandNames.Sleep, null, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.Sleep, Definition.CommandNames.Sleep, null, isTimed: false, cancellationToken);
 }

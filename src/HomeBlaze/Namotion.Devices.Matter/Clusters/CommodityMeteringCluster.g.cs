@@ -3,10 +3,10 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.CommodityMetering;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,24 +14,16 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class CommodityMeteringCluster : MatterCluster
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-        0x0002,
-        0x0003,
-    ];
-
     internal CommodityMeteringCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.CommodityMetering.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>MeteredQuantity (0x0000), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.CommodityMetering.MeteredQuantityStruct>? MeteredQuantity { get; internal set; }
+    public partial IReadOnlyList<Definition.MeteredQuantityStruct>? MeteredQuantity { get; internal set; }
 
     /// <summary>MeteredQuantityTimestamp (0x0001), or null when not reported.</summary>
     public partial DateTimeOffset? MeteredQuantityTimestamp { get; internal set; }
@@ -43,15 +35,21 @@ public partial class CommodityMeteringCluster : MatterCluster
     public partial ushort? MaximumMeteredQuantities { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001,
+        0x0002,
+        0x0003
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
             case 0x0000:
-                MeteredQuantity = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.CommodityMetering.MeteredQuantityStruct.Read);
+                MeteredQuantity = value.IsNull ? null : value.GetList(Definition.MeteredQuantityStruct.Read);
                 break;
             case 0x0001:
                 MeteredQuantityTimestamp = value.IsNull ? null : value.GetEpochSeconds();

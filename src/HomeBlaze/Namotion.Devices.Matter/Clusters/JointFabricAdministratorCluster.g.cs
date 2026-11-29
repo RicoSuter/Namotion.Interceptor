@@ -3,10 +3,10 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.JointFabricAdministrator;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,27 +14,25 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class JointFabricAdministratorCluster : MatterCluster
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-    ];
-
     internal JointFabricAdministratorCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.JointFabricAdministrator.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>AdministratorFabricIndex (0x0000), or null when not reported.</summary>
     public partial byte? AdministratorFabricIndex { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
@@ -48,26 +46,26 @@ public partial class JointFabricAdministratorCluster : MatterCluster
     }
 
     /// <summary>Invokes the IcaccsrRequest command (0x0000).</summary>
-    public async Task<global::Namotion.Matter.Clusters.JointFabricAdministrator.IcaccsrResponse> IcaccsrRequestAsync(CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.JointFabricAdministrator.IcaccsrResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.JointFabricAdministrator.Commands.IcaccsrRequest, global::Namotion.Matter.Clusters.JointFabricAdministrator.CommandNames.IcaccsrRequest, null, isTimed: false, cancellationToken));
+    public async Task<Definition.IcaccsrResponse> IcaccsrRequestAsync(CancellationToken cancellationToken = default)
+        => Definition.IcaccsrResponse.Read(await InvokeAsync(Definition.Commands.IcaccsrRequest, Definition.CommandNames.IcaccsrRequest, null, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the AddIcac command (0x0002).</summary>
-    public async Task<global::Namotion.Matter.Clusters.JointFabricAdministrator.IcacResponse> AddIcacAsync(global::Namotion.Matter.Clusters.JointFabricAdministrator.AddIcacRequest request, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.JointFabricAdministrator.IcacResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.JointFabricAdministrator.Commands.AddIcac, global::Namotion.Matter.Clusters.JointFabricAdministrator.CommandNames.AddIcac, request, isTimed: false, cancellationToken));
+    public async Task<Definition.IcacResponse> AddIcacAsync(Definition.AddIcacRequest request, CancellationToken cancellationToken = default)
+        => Definition.IcacResponse.Read(await InvokeAsync(Definition.Commands.AddIcac, Definition.CommandNames.AddIcac, request, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the OpenJointCommissioningWindow command (0x0004).</summary>
-    public Task OpenJointCommissioningWindowAsync(global::Namotion.Matter.Clusters.JointFabricAdministrator.OpenJointCommissioningWindowRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.JointFabricAdministrator.Commands.OpenJointCommissioningWindow, global::Namotion.Matter.Clusters.JointFabricAdministrator.CommandNames.OpenJointCommissioningWindow, request, isTimed: false, cancellationToken);
+    public Task OpenJointCommissioningWindowAsync(Definition.OpenJointCommissioningWindowRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.OpenJointCommissioningWindow, Definition.CommandNames.OpenJointCommissioningWindow, request, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the TransferAnchorRequest command (0x0005).</summary>
-    public async Task<global::Namotion.Matter.Clusters.JointFabricAdministrator.TransferAnchorResponse> TransferAnchorRequestAsync(CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.JointFabricAdministrator.TransferAnchorResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.JointFabricAdministrator.Commands.TransferAnchorRequest, global::Namotion.Matter.Clusters.JointFabricAdministrator.CommandNames.TransferAnchorRequest, null, isTimed: false, cancellationToken));
+    public async Task<Definition.TransferAnchorResponse> TransferAnchorRequestAsync(CancellationToken cancellationToken = default)
+        => Definition.TransferAnchorResponse.Read(await InvokeAsync(Definition.Commands.TransferAnchorRequest, Definition.CommandNames.TransferAnchorRequest, null, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the TransferAnchorComplete command (0x0007).</summary>
     public Task TransferAnchorCompleteAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.JointFabricAdministrator.Commands.TransferAnchorComplete, global::Namotion.Matter.Clusters.JointFabricAdministrator.CommandNames.TransferAnchorComplete, null, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.TransferAnchorComplete, Definition.CommandNames.TransferAnchorComplete, null, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the AnnounceJointFabricAdministrator command (0x0008).</summary>
     public Task AnnounceJointFabricAdministratorAsync(int endpointId, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.JointFabricAdministrator.Commands.AnnounceJointFabricAdministrator, global::Namotion.Matter.Clusters.JointFabricAdministrator.CommandNames.AnnounceJointFabricAdministrator, new global::Namotion.Matter.Clusters.JointFabricAdministrator.AnnounceJointFabricAdministratorRequest { EndpointId = ToUInt16(endpointId, nameof(endpointId)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.AnnounceJointFabricAdministrator, Definition.CommandNames.AnnounceJointFabricAdministrator, new Definition.AnnounceJointFabricAdministratorRequest { EndpointId = ToUInt16(endpointId, nameof(endpointId)) }, isTimed: false, cancellationToken);
 }

@@ -3,10 +3,10 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.GeneralCommissioning;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,42 +14,25 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class GeneralCommissioningCluster : MatterCluster
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-        0x0002,
-        0x0003,
-        0x0004,
-        0x0005,
-        0x0006,
-        0x0007,
-        0x0008,
-        0x0009,
-        0x000A,
-        0x000B,
-        0x000C,
-    ];
-
     internal GeneralCommissioningCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.GeneralCommissioning.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>Breadcrumb (0x0000), or null when not reported.</summary>
     public partial ulong? Breadcrumb { get; internal set; }
 
     /// <summary>BasicCommissioningInfo (0x0001), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.GeneralCommissioning.BasicCommissioningInfo? BasicCommissioningInfo { get; internal set; }
+    public partial Definition.BasicCommissioningInfo? BasicCommissioningInfo { get; internal set; }
 
     /// <summary>RegulatoryConfig (0x0002), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.GeneralCommissioning.RegulatoryLocationTypeEnum? RegulatoryConfig { get; internal set; }
+    public partial Definition.RegulatoryLocationTypeEnum? RegulatoryConfig { get; internal set; }
 
     /// <summary>LocationCapability (0x0003), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.GeneralCommissioning.RegulatoryLocationTypeEnum? LocationCapability { get; internal set; }
+    public partial Definition.RegulatoryLocationTypeEnum? LocationCapability { get; internal set; }
 
     /// <summary>SupportsConcurrentConnection (0x0004), or null when not reported.</summary>
     public partial bool? SupportsConcurrentConnection { get; internal set; }
@@ -73,16 +56,31 @@ public partial class GeneralCommissioningCluster : MatterCluster
     public partial byte[]? RecoveryIdentifier { get; internal set; }
 
     /// <summary>NetworkRecoveryReason (0x000B), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.GeneralCommissioning.NetworkRecoveryReasonEnum? NetworkRecoveryReason { get; internal set; }
+    public partial Definition.NetworkRecoveryReasonEnum? NetworkRecoveryReason { get; internal set; }
 
     /// <summary>IsCommissioningWithoutPower (0x000C), or null when not reported.</summary>
     public partial bool? IsCommissioningWithoutPower { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001,
+        0x0002,
+        0x0003,
+        0x0004,
+        0x0005,
+        0x0006,
+        0x0007,
+        0x0008,
+        0x0009,
+        0x000A,
+        0x000B,
+        0x000C
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
@@ -90,13 +88,13 @@ public partial class GeneralCommissioningCluster : MatterCluster
                 Breadcrumb = value.IsNull ? null : value.GetUInt64();
                 break;
             case 0x0001:
-                BasicCommissioningInfo = value.IsNull ? null : global::Namotion.Matter.Clusters.GeneralCommissioning.BasicCommissioningInfo.Read(value);
+                BasicCommissioningInfo = value.IsNull ? null : Definition.BasicCommissioningInfo.Read(value);
                 break;
             case 0x0002:
-                RegulatoryConfig = value.IsNull ? null : (global::Namotion.Matter.Clusters.GeneralCommissioning.RegulatoryLocationTypeEnum)value.GetInt32();
+                RegulatoryConfig = value.IsNull ? null : (Definition.RegulatoryLocationTypeEnum)value.GetInt32();
                 break;
             case 0x0003:
-                LocationCapability = value.IsNull ? null : (global::Namotion.Matter.Clusters.GeneralCommissioning.RegulatoryLocationTypeEnum)value.GetInt32();
+                LocationCapability = value.IsNull ? null : (Definition.RegulatoryLocationTypeEnum)value.GetInt32();
                 break;
             case 0x0004:
                 SupportsConcurrentConnection = value.IsNull ? null : value.GetBoolean();
@@ -120,7 +118,7 @@ public partial class GeneralCommissioningCluster : MatterCluster
                 RecoveryIdentifier = value.IsNull ? null : value.GetBytes();
                 break;
             case 0x000B:
-                NetworkRecoveryReason = value.IsNull ? null : (global::Namotion.Matter.Clusters.GeneralCommissioning.NetworkRecoveryReasonEnum)value.GetInt32();
+                NetworkRecoveryReason = value.IsNull ? null : (Definition.NetworkRecoveryReasonEnum)value.GetInt32();
                 break;
             case 0x000C:
                 IsCommissioningWithoutPower = value.IsNull ? null : value.GetBoolean();
@@ -132,25 +130,22 @@ public partial class GeneralCommissioningCluster : MatterCluster
     }
 
     /// <summary>Invokes the ArmFailSafe command (0x0000).</summary>
-    public async Task<global::Namotion.Matter.Clusters.GeneralCommissioning.ArmFailSafeResponse> ArmFailSafeAsync(global::Namotion.Matter.Clusters.GeneralCommissioning.ArmFailSafeRequest request, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.GeneralCommissioning.ArmFailSafeResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.GeneralCommissioning.Commands.ArmFailSafe, global::Namotion.Matter.Clusters.GeneralCommissioning.CommandNames.ArmFailSafe, request, isTimed: false, cancellationToken));
+    public async Task<Definition.ArmFailSafeResponse> ArmFailSafeAsync(Definition.ArmFailSafeRequest request, CancellationToken cancellationToken = default)
+        => Definition.ArmFailSafeResponse.Read(await InvokeAsync(Definition.Commands.ArmFailSafe, Definition.CommandNames.ArmFailSafe, request, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the SetRegulatoryConfig command (0x0002).</summary>
-    public async Task<global::Namotion.Matter.Clusters.GeneralCommissioning.SetRegulatoryConfigResponse> SetRegulatoryConfigAsync(global::Namotion.Matter.Clusters.GeneralCommissioning.SetRegulatoryConfigRequest request, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.GeneralCommissioning.SetRegulatoryConfigResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.GeneralCommissioning.Commands.SetRegulatoryConfig, global::Namotion.Matter.Clusters.GeneralCommissioning.CommandNames.SetRegulatoryConfig, request, isTimed: false, cancellationToken));
+    public async Task<Definition.SetRegulatoryConfigResponse> SetRegulatoryConfigAsync(Definition.SetRegulatoryConfigRequest request, CancellationToken cancellationToken = default)
+        => Definition.SetRegulatoryConfigResponse.Read(await InvokeAsync(Definition.Commands.SetRegulatoryConfig, Definition.CommandNames.SetRegulatoryConfig, request, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the CommissioningComplete command (0x0004).</summary>
-    public async Task<global::Namotion.Matter.Clusters.GeneralCommissioning.CommissioningCompleteResponse> CommissioningCompleteAsync(CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.GeneralCommissioning.CommissioningCompleteResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.GeneralCommissioning.Commands.CommissioningComplete, global::Namotion.Matter.Clusters.GeneralCommissioning.CommandNames.CommissioningComplete, null, isTimed: false, cancellationToken));
+    public async Task<Definition.CommissioningCompleteResponse> CommissioningCompleteAsync(CancellationToken cancellationToken = default)
+        => Definition.CommissioningCompleteResponse.Read(await InvokeAsync(Definition.Commands.CommissioningComplete, Definition.CommandNames.CommissioningComplete, null, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the SetTcAcknowledgements command (0x0006).</summary>
-    public async Task<global::Namotion.Matter.Clusters.GeneralCommissioning.SetTcAcknowledgementsResponse> SetTcAcknowledgementsAsync(int tcVersion, int tcUserResponse, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.GeneralCommissioning.SetTcAcknowledgementsResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.GeneralCommissioning.Commands.SetTcAcknowledgements, global::Namotion.Matter.Clusters.GeneralCommissioning.CommandNames.SetTcAcknowledgements, new global::Namotion.Matter.Clusters.GeneralCommissioning.SetTcAcknowledgementsRequest { TcVersion = ToUInt16(tcVersion, nameof(tcVersion)), TcUserResponse = ToUInt16(tcUserResponse, nameof(tcUserResponse)) }, isTimed: false, cancellationToken));
+    public async Task<Definition.SetTcAcknowledgementsResponse> SetTcAcknowledgementsAsync(int tcVersion, int tcUserResponse, CancellationToken cancellationToken = default)
+        => Definition.SetTcAcknowledgementsResponse.Read(await InvokeAsync(Definition.Commands.SetTcAcknowledgements, Definition.CommandNames.SetTcAcknowledgements, new Definition.SetTcAcknowledgementsRequest { TcVersion = ToUInt16(tcVersion, nameof(tcVersion)), TcUserResponse = ToUInt16(tcUserResponse, nameof(tcUserResponse)) }, isTimed: false, cancellationToken));
 
     /// <summary>Writes the Breadcrumb attribute (0x0000); the new value arrives as an attribute update.</summary>
     public Task SetBreadcrumbAsync(ulong value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0000, MatterPayload.Create(writer =>
-        {
-            writer.WriteUInt64(value);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x0000, value, cancellationToken);
 }

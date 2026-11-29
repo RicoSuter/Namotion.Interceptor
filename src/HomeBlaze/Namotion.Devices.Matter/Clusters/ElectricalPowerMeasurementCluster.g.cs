@@ -3,10 +3,11 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
+using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.ElectricalPowerMeasurement;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,41 +15,16 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class ElectricalPowerMeasurementCluster : MatterCluster, IObservable<ElectricalPowerMeasurementMeasurementPeriodRangesEvent>
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-        0x0002,
-        0x0003,
-        0x0004,
-        0x0005,
-        0x0006,
-        0x0007,
-        0x0008,
-        0x0009,
-        0x000A,
-        0x000B,
-        0x000C,
-        0x000D,
-        0x000E,
-        0x000F,
-        0x0010,
-        0x0011,
-        0x0012,
-    ];
-
-    private Subject<ElectricalPowerMeasurementMeasurementPeriodRangesEvent>? _measurementPeriodRangesEvents;
-
     internal ElectricalPowerMeasurementCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.ElectricalPowerMeasurement.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>PowerMode (0x0000), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.ElectricalPowerMeasurement.PowerModeEnum? PowerMode { get; internal set; }
+    public partial Definition.PowerModeEnum? PowerMode { get; internal set; }
 
     /// <summary>NumberOfMeasurementTypes (0x0001), or null when not reported.</summary>
     public partial byte? NumberOfMeasurementTypes { get; internal set; }
@@ -57,7 +33,7 @@ public partial class ElectricalPowerMeasurementCluster : MatterCluster, IObserva
     public partial IReadOnlyList<global::Namotion.Matter.Clusters.Globals.MeasurementAccuracyStruct>? Accuracy { get; internal set; }
 
     /// <summary>Ranges (0x0003), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.ElectricalPowerMeasurement.MeasurementRangeStruct>? Ranges { get; internal set; }
+    public partial IReadOnlyList<Definition.MeasurementRangeStruct>? Ranges { get; internal set; }
 
     /// <summary>Voltage (0x0004), or null when not reported.</summary>
     public partial long? Voltage { get; internal set; }
@@ -93,10 +69,10 @@ public partial class ElectricalPowerMeasurementCluster : MatterCluster, IObserva
     public partial long? Frequency { get; internal set; }
 
     /// <summary>HarmonicCurrents (0x000F), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.ElectricalPowerMeasurement.HarmonicMeasurementStruct>? HarmonicCurrents { get; internal set; }
+    public partial IReadOnlyList<Definition.HarmonicMeasurementStruct>? HarmonicCurrents { get; internal set; }
 
     /// <summary>HarmonicPhases (0x0010), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.ElectricalPowerMeasurement.HarmonicMeasurementStruct>? HarmonicPhases { get; internal set; }
+    public partial IReadOnlyList<Definition.HarmonicMeasurementStruct>? HarmonicPhases { get; internal set; }
 
     /// <summary>PowerFactor (0x0011), or null when not reported.</summary>
     public partial long? PowerFactor { get; internal set; }
@@ -105,15 +81,36 @@ public partial class ElectricalPowerMeasurementCluster : MatterCluster, IObserva
     public partial long? NeutralCurrent { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001,
+        0x0002,
+        0x0003,
+        0x0004,
+        0x0005,
+        0x0006,
+        0x0007,
+        0x0008,
+        0x0009,
+        0x000A,
+        0x000B,
+        0x000C,
+        0x000D,
+        0x000E,
+        0x000F,
+        0x0010,
+        0x0011,
+        0x0012
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
             case 0x0000:
-                PowerMode = value.IsNull ? null : (global::Namotion.Matter.Clusters.ElectricalPowerMeasurement.PowerModeEnum)value.GetInt32();
+                PowerMode = value.IsNull ? null : (Definition.PowerModeEnum)value.GetInt32();
                 break;
             case 0x0001:
                 NumberOfMeasurementTypes = value.IsNull ? null : value.GetByte();
@@ -122,7 +119,7 @@ public partial class ElectricalPowerMeasurementCluster : MatterCluster, IObserva
                 Accuracy = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.Globals.MeasurementAccuracyStruct.Read);
                 break;
             case 0x0003:
-                Ranges = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.ElectricalPowerMeasurement.MeasurementRangeStruct.Read);
+                Ranges = value.IsNull ? null : value.GetList(Definition.MeasurementRangeStruct.Read);
                 break;
             case 0x0004:
                 Voltage = value.IsNull ? null : value.GetInt64();
@@ -158,10 +155,10 @@ public partial class ElectricalPowerMeasurementCluster : MatterCluster, IObserva
                 Frequency = value.IsNull ? null : value.GetInt64();
                 break;
             case 0x000F:
-                HarmonicCurrents = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.ElectricalPowerMeasurement.HarmonicMeasurementStruct.Read);
+                HarmonicCurrents = value.IsNull ? null : value.GetList(Definition.HarmonicMeasurementStruct.Read);
                 break;
             case 0x0010:
-                HarmonicPhases = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.ElectricalPowerMeasurement.HarmonicMeasurementStruct.Read);
+                HarmonicPhases = value.IsNull ? null : value.GetList(Definition.HarmonicMeasurementStruct.Read);
                 break;
             case 0x0011:
                 PowerFactor = value.IsNull ? null : value.GetInt64();
@@ -175,36 +172,23 @@ public partial class ElectricalPowerMeasurementCluster : MatterCluster, IObserva
         }
     }
 
-    IDisposable IObservable<ElectricalPowerMeasurementMeasurementPeriodRangesEvent>.Subscribe(IObserver<ElectricalPowerMeasurementMeasurementPeriodRangesEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _measurementPeriodRangesEvents).Subscribe(observer);
+    IDisposable IObservable<ElectricalPowerMeasurementMeasurementPeriodRangesEvent>.Subscribe(IObserver<ElectricalPowerMeasurementMeasurementPeriodRangesEvent> observer) => Events.OfType<ElectricalPowerMeasurementMeasurementPeriodRangesEvent>().Subscribe(observer);
 
     /// <inheritdoc />
-    protected override MatterEvent? ApplyEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp)
+    private protected override MatterEvent? CreateEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp) => nodeEvent.Path.Event switch
     {
-        switch (nodeEvent.Path.Event)
+        0x0000 => new ElectricalPowerMeasurementMeasurementPeriodRangesEvent
         {
-            case 0x0000:
-            {
-                var matterEvent = new ElectricalPowerMeasurementMeasurementPeriodRangesEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.ElectricalPowerMeasurement.MeasurementPeriodRangesEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _measurementPeriodRangesEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            default:
-                return null;
-        }
-    }
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.MeasurementPeriodRangesEvent.Read(nodeEvent.Data)
+        },
+        _ => null
+    };
 }
 
 /// <summary>The MeasurementPeriodRanges event (0x0000) of the ElectricalPowerMeasurement cluster.</summary>
 public sealed record ElectricalPowerMeasurementMeasurementPeriodRangesEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.ElectricalPowerMeasurement.MeasurementPeriodRangesEvent Data { get; init; }
+    public required Definition.MeasurementPeriodRangesEvent Data { get; init; }
 }

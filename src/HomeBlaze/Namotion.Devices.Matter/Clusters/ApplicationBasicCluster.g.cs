@@ -3,10 +3,10 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.ApplicationBasic;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,25 +14,13 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class ApplicationBasicCluster : MatterCluster
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-        0x0002,
-        0x0003,
-        0x0004,
-        0x0005,
-        0x0006,
-        0x0007,
-    ];
-
     internal ApplicationBasicCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.ApplicationBasic.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>VendorName (0x0000), or null when not reported.</summary>
     public partial string? VendorName { get; internal set; }
@@ -47,10 +35,10 @@ public partial class ApplicationBasicCluster : MatterCluster
     public partial ushort? ProductId { get; internal set; }
 
     /// <summary>Application (0x0004), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.ApplicationBasic.ApplicationStruct? Application { get; internal set; }
+    public partial Definition.ApplicationStruct? Application { get; internal set; }
 
     /// <summary>Status (0x0005), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.ApplicationBasic.ApplicationStatusEnum? Status { get; internal set; }
+    public partial Definition.ApplicationStatusEnum? Status { get; internal set; }
 
     /// <summary>ApplicationVersion (0x0006), or null when not reported.</summary>
     public partial string? ApplicationVersion { get; internal set; }
@@ -59,10 +47,20 @@ public partial class ApplicationBasicCluster : MatterCluster
     public partial IReadOnlyList<ushort>? AllowedVendorList { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001,
+        0x0002,
+        0x0003,
+        0x0004,
+        0x0005,
+        0x0006,
+        0x0007
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
@@ -79,10 +77,10 @@ public partial class ApplicationBasicCluster : MatterCluster
                 ProductId = value.IsNull ? null : value.GetUInt16();
                 break;
             case 0x0004:
-                Application = value.IsNull ? null : global::Namotion.Matter.Clusters.ApplicationBasic.ApplicationStruct.Read(value);
+                Application = value.IsNull ? null : Definition.ApplicationStruct.Read(value);
                 break;
             case 0x0005:
-                Status = value.IsNull ? null : (global::Namotion.Matter.Clusters.ApplicationBasic.ApplicationStatusEnum)value.GetInt32();
+                Status = value.IsNull ? null : (Definition.ApplicationStatusEnum)value.GetInt32();
                 break;
             case 0x0006:
                 ApplicationVersion = value.IsNull ? null : value.GetString();

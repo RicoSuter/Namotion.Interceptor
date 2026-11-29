@@ -3,10 +3,11 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
+using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.DishwasherAlarm;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,55 +15,51 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class DishwasherAlarmCluster : MatterCluster, IObservable<DishwasherAlarmNotifyEvent>
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-        0x0002,
-        0x0003,
-    ];
-
-    private Subject<DishwasherAlarmNotifyEvent>? _notifyEvents;
-
     internal DishwasherAlarmCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.DishwasherAlarm.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>Mask (0x0000), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.DishwasherAlarm.AlarmBitmap? Mask { get; internal set; }
+    public partial Definition.AlarmBitmap? Mask { get; internal set; }
 
     /// <summary>Latch (0x0001), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.DishwasherAlarm.AlarmBitmap? Latch { get; internal set; }
+    public partial Definition.AlarmBitmap? Latch { get; internal set; }
 
     /// <summary>State (0x0002), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.DishwasherAlarm.AlarmBitmap? State { get; internal set; }
+    public partial Definition.AlarmBitmap? State { get; internal set; }
 
     /// <summary>Supported (0x0003), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.DishwasherAlarm.AlarmBitmap? Supported { get; internal set; }
+    public partial Definition.AlarmBitmap? Supported { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001,
+        0x0002,
+        0x0003
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
             case 0x0000:
-                Mask = value.IsNull ? null : (global::Namotion.Matter.Clusters.DishwasherAlarm.AlarmBitmap)value.GetUInt64();
+                Mask = value.IsNull ? null : (Definition.AlarmBitmap)value.GetUInt64();
                 break;
             case 0x0001:
-                Latch = value.IsNull ? null : (global::Namotion.Matter.Clusters.DishwasherAlarm.AlarmBitmap)value.GetUInt64();
+                Latch = value.IsNull ? null : (Definition.AlarmBitmap)value.GetUInt64();
                 break;
             case 0x0002:
-                State = value.IsNull ? null : (global::Namotion.Matter.Clusters.DishwasherAlarm.AlarmBitmap)value.GetUInt64();
+                State = value.IsNull ? null : (Definition.AlarmBitmap)value.GetUInt64();
                 break;
             case 0x0003:
-                Supported = value.IsNull ? null : (global::Namotion.Matter.Clusters.DishwasherAlarm.AlarmBitmap)value.GetUInt64();
+                Supported = value.IsNull ? null : (Definition.AlarmBitmap)value.GetUInt64();
                 break;
             default:
                 ApplyGlobalAttribute(attributeId, value);
@@ -70,46 +67,33 @@ public partial class DishwasherAlarmCluster : MatterCluster, IObservable<Dishwas
         }
     }
 
-    IDisposable IObservable<DishwasherAlarmNotifyEvent>.Subscribe(IObserver<DishwasherAlarmNotifyEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _notifyEvents).Subscribe(observer);
+    IDisposable IObservable<DishwasherAlarmNotifyEvent>.Subscribe(IObserver<DishwasherAlarmNotifyEvent> observer) => Events.OfType<DishwasherAlarmNotifyEvent>().Subscribe(observer);
 
     /// <inheritdoc />
-    protected override MatterEvent? ApplyEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp)
+    private protected override MatterEvent? CreateEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp) => nodeEvent.Path.Event switch
     {
-        switch (nodeEvent.Path.Event)
+        0x0000 => new DishwasherAlarmNotifyEvent
         {
-            case 0x0000:
-            {
-                var matterEvent = new DishwasherAlarmNotifyEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.DishwasherAlarm.NotifyEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _notifyEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            default:
-                return null;
-        }
-    }
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.NotifyEvent.Read(nodeEvent.Data)
+        },
+        _ => null
+    };
 
     /// <summary>Invokes the Reset command (0x0000).</summary>
     [Operation]
-    public Task ResetAsync(global::Namotion.Matter.Clusters.DishwasherAlarm.AlarmBitmap alarms, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.DishwasherAlarm.Commands.Reset, global::Namotion.Matter.Clusters.DishwasherAlarm.CommandNames.Reset, new global::Namotion.Matter.Clusters.DishwasherAlarm.ResetRequest { Alarms = alarms }, isTimed: false, cancellationToken);
+    public Task ResetAsync(Definition.AlarmBitmap alarms, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.Reset, Definition.CommandNames.Reset, new Definition.ResetRequest { Alarms = alarms }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the ModifyEnabledAlarms command (0x0001).</summary>
     [Operation]
-    public Task ModifyEnabledAlarmsAsync(global::Namotion.Matter.Clusters.DishwasherAlarm.AlarmBitmap mask, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.DishwasherAlarm.Commands.ModifyEnabledAlarms, global::Namotion.Matter.Clusters.DishwasherAlarm.CommandNames.ModifyEnabledAlarms, new global::Namotion.Matter.Clusters.DishwasherAlarm.ModifyEnabledAlarmsRequest { Mask = mask }, isTimed: false, cancellationToken);
+    public Task ModifyEnabledAlarmsAsync(Definition.AlarmBitmap mask, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.ModifyEnabledAlarms, Definition.CommandNames.ModifyEnabledAlarms, new Definition.ModifyEnabledAlarmsRequest { Mask = mask }, isTimed: false, cancellationToken);
 }
 
 /// <summary>The Notify event (0x0000) of the DishwasherAlarm cluster.</summary>
 public sealed record DishwasherAlarmNotifyEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.DishwasherAlarm.NotifyEvent Data { get; init; }
+    public required Definition.NotifyEvent Data { get; init; }
 }

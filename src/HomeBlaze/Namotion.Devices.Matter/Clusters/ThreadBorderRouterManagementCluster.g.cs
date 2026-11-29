@@ -3,10 +3,10 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.ThreadBorderRouterManagement;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,23 +14,13 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class ThreadBorderRouterManagementCluster : MatterCluster
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-        0x0002,
-        0x0003,
-        0x0004,
-        0x0005,
-    ];
-
     internal ThreadBorderRouterManagementCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.ThreadBorderRouterManagement.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>BorderRouterName (0x0000), or null when not reported.</summary>
     public partial string? BorderRouterName { get; internal set; }
@@ -51,10 +41,18 @@ public partial class ThreadBorderRouterManagementCluster : MatterCluster
     public partial ulong? PendingDatasetTimestamp { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001,
+        0x0002,
+        0x0003,
+        0x0004,
+        0x0005
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
@@ -83,18 +81,18 @@ public partial class ThreadBorderRouterManagementCluster : MatterCluster
     }
 
     /// <summary>Invokes the GetActiveDatasetRequest command (0x0000).</summary>
-    public async Task<global::Namotion.Matter.Clusters.ThreadBorderRouterManagement.DatasetResponse> GetActiveDatasetRequestAsync(CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.ThreadBorderRouterManagement.DatasetResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.ThreadBorderRouterManagement.Commands.GetActiveDatasetRequest, global::Namotion.Matter.Clusters.ThreadBorderRouterManagement.CommandNames.GetActiveDatasetRequest, null, isTimed: false, cancellationToken));
+    public async Task<Definition.DatasetResponse> GetActiveDatasetRequestAsync(CancellationToken cancellationToken = default)
+        => Definition.DatasetResponse.Read(await InvokeAsync(Definition.Commands.GetActiveDatasetRequest, Definition.CommandNames.GetActiveDatasetRequest, null, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the GetPendingDatasetRequest command (0x0001).</summary>
-    public async Task<global::Namotion.Matter.Clusters.ThreadBorderRouterManagement.DatasetResponse> GetPendingDatasetRequestAsync(CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.ThreadBorderRouterManagement.DatasetResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.ThreadBorderRouterManagement.Commands.GetPendingDatasetRequest, global::Namotion.Matter.Clusters.ThreadBorderRouterManagement.CommandNames.GetPendingDatasetRequest, null, isTimed: false, cancellationToken));
+    public async Task<Definition.DatasetResponse> GetPendingDatasetRequestAsync(CancellationToken cancellationToken = default)
+        => Definition.DatasetResponse.Read(await InvokeAsync(Definition.Commands.GetPendingDatasetRequest, Definition.CommandNames.GetPendingDatasetRequest, null, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the SetActiveDatasetRequest command (0x0003).</summary>
-    public Task SetActiveDatasetRequestAsync(global::Namotion.Matter.Clusters.ThreadBorderRouterManagement.SetActiveDatasetRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.ThreadBorderRouterManagement.Commands.SetActiveDatasetRequest, global::Namotion.Matter.Clusters.ThreadBorderRouterManagement.CommandNames.SetActiveDatasetRequest, request, isTimed: true, cancellationToken);
+    public Task SetActiveDatasetRequestAsync(Definition.SetActiveDatasetRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.SetActiveDatasetRequest, Definition.CommandNames.SetActiveDatasetRequest, request, isTimed: true, cancellationToken);
 
     /// <summary>Invokes the SetPendingDatasetRequest command (0x0004).</summary>
-    public Task SetPendingDatasetRequestAsync(global::Namotion.Matter.Clusters.ThreadBorderRouterManagement.SetPendingDatasetRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.ThreadBorderRouterManagement.Commands.SetPendingDatasetRequest, global::Namotion.Matter.Clusters.ThreadBorderRouterManagement.CommandNames.SetPendingDatasetRequest, request, isTimed: true, cancellationToken);
+    public Task SetPendingDatasetRequestAsync(Definition.SetPendingDatasetRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.SetPendingDatasetRequest, Definition.CommandNames.SetPendingDatasetRequest, request, isTimed: true, cancellationToken);
 }

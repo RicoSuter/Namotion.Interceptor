@@ -3,10 +3,10 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.JointFabricDatastore;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,31 +14,13 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class JointFabricDatastoreCluster : MatterCluster
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-        0x0002,
-        0x0003,
-        0x0004,
-        0x0005,
-        0x0006,
-        0x0007,
-        0x0008,
-        0x0009,
-        0x000A,
-        0x000B,
-        0x000C,
-        0x000D,
-    ];
-
     internal JointFabricDatastoreCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.JointFabricDatastore.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>AnchorRootCa (0x0000), or null when not reported.</summary>
     public partial byte[]? AnchorRootCa { get; internal set; }
@@ -53,40 +35,56 @@ public partial class JointFabricDatastoreCluster : MatterCluster
     public partial string? FriendlyName { get; internal set; }
 
     /// <summary>GroupKeySetList (0x0004), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.JointFabricDatastore.DatastoreGroupKeySetStruct>? GroupKeySetList { get; internal set; }
+    public partial IReadOnlyList<Definition.DatastoreGroupKeySetStruct>? GroupKeySetList { get; internal set; }
 
     /// <summary>GroupList (0x0005), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.JointFabricDatastore.DatastoreGroupInformationEntryStruct>? GroupList { get; internal set; }
+    public partial IReadOnlyList<Definition.DatastoreGroupInformationEntryStruct>? GroupList { get; internal set; }
 
     /// <summary>NodeList (0x0006), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.JointFabricDatastore.DatastoreNodeInformationEntryStruct>? NodeList { get; internal set; }
+    public partial IReadOnlyList<Definition.DatastoreNodeInformationEntryStruct>? NodeList { get; internal set; }
 
     /// <summary>AdminList (0x0007), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.JointFabricDatastore.DatastoreAdministratorInformationEntryStruct>? AdminList { get; internal set; }
+    public partial IReadOnlyList<Definition.DatastoreAdministratorInformationEntryStruct>? AdminList { get; internal set; }
 
     /// <summary>Status (0x0008), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.JointFabricDatastore.DatastoreStatusEntryStruct? Status { get; internal set; }
+    public partial Definition.DatastoreStatusEntryStruct? Status { get; internal set; }
 
     /// <summary>EndpointGroupIdList (0x0009), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.JointFabricDatastore.DatastoreEndpointGroupIdEntryStruct>? EndpointGroupIdList { get; internal set; }
+    public partial IReadOnlyList<Definition.DatastoreEndpointGroupIdEntryStruct>? EndpointGroupIdList { get; internal set; }
 
     /// <summary>EndpointBindingList (0x000A), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.JointFabricDatastore.DatastoreEndpointBindingEntryStruct>? EndpointBindingList { get; internal set; }
+    public partial IReadOnlyList<Definition.DatastoreEndpointBindingEntryStruct>? EndpointBindingList { get; internal set; }
 
     /// <summary>NodeKeySetList (0x000B), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.JointFabricDatastore.DatastoreNodeKeySetEntryStruct>? NodeKeySetList { get; internal set; }
+    public partial IReadOnlyList<Definition.DatastoreNodeKeySetEntryStruct>? NodeKeySetList { get; internal set; }
 
     /// <summary>NodeAclList (0x000C), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.JointFabricDatastore.DatastoreAclEntryStruct>? NodeAclList { get; internal set; }
+    public partial IReadOnlyList<Definition.DatastoreAclEntryStruct>? NodeAclList { get; internal set; }
 
     /// <summary>NodeEndpointList (0x000D), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.JointFabricDatastore.DatastoreEndpointEntryStruct>? NodeEndpointList { get; internal set; }
+    public partial IReadOnlyList<Definition.DatastoreEndpointEntryStruct>? NodeEndpointList { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001,
+        0x0002,
+        0x0003,
+        0x0004,
+        0x0005,
+        0x0006,
+        0x0007,
+        0x0008,
+        0x0009,
+        0x000A,
+        0x000B,
+        0x000C,
+        0x000D
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
@@ -103,34 +101,34 @@ public partial class JointFabricDatastoreCluster : MatterCluster
                 FriendlyName = value.IsNull ? null : value.GetString();
                 break;
             case 0x0004:
-                GroupKeySetList = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.JointFabricDatastore.DatastoreGroupKeySetStruct.Read);
+                GroupKeySetList = value.IsNull ? null : value.GetList(Definition.DatastoreGroupKeySetStruct.Read);
                 break;
             case 0x0005:
-                GroupList = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.JointFabricDatastore.DatastoreGroupInformationEntryStruct.Read);
+                GroupList = value.IsNull ? null : value.GetList(Definition.DatastoreGroupInformationEntryStruct.Read);
                 break;
             case 0x0006:
-                NodeList = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.JointFabricDatastore.DatastoreNodeInformationEntryStruct.Read);
+                NodeList = value.IsNull ? null : value.GetList(Definition.DatastoreNodeInformationEntryStruct.Read);
                 break;
             case 0x0007:
-                AdminList = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.JointFabricDatastore.DatastoreAdministratorInformationEntryStruct.Read);
+                AdminList = value.IsNull ? null : value.GetList(Definition.DatastoreAdministratorInformationEntryStruct.Read);
                 break;
             case 0x0008:
-                Status = value.IsNull ? null : global::Namotion.Matter.Clusters.JointFabricDatastore.DatastoreStatusEntryStruct.Read(value);
+                Status = value.IsNull ? null : Definition.DatastoreStatusEntryStruct.Read(value);
                 break;
             case 0x0009:
-                EndpointGroupIdList = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.JointFabricDatastore.DatastoreEndpointGroupIdEntryStruct.Read);
+                EndpointGroupIdList = value.IsNull ? null : value.GetList(Definition.DatastoreEndpointGroupIdEntryStruct.Read);
                 break;
             case 0x000A:
-                EndpointBindingList = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.JointFabricDatastore.DatastoreEndpointBindingEntryStruct.Read);
+                EndpointBindingList = value.IsNull ? null : value.GetList(Definition.DatastoreEndpointBindingEntryStruct.Read);
                 break;
             case 0x000B:
-                NodeKeySetList = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.JointFabricDatastore.DatastoreNodeKeySetEntryStruct.Read);
+                NodeKeySetList = value.IsNull ? null : value.GetList(Definition.DatastoreNodeKeySetEntryStruct.Read);
                 break;
             case 0x000C:
-                NodeAclList = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.JointFabricDatastore.DatastoreAclEntryStruct.Read);
+                NodeAclList = value.IsNull ? null : value.GetList(Definition.DatastoreAclEntryStruct.Read);
                 break;
             case 0x000D:
-                NodeEndpointList = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.JointFabricDatastore.DatastoreEndpointEntryStruct.Read);
+                NodeEndpointList = value.IsNull ? null : value.GetList(Definition.DatastoreEndpointEntryStruct.Read);
                 break;
             default:
                 ApplyGlobalAttribute(attributeId, value);
@@ -139,82 +137,82 @@ public partial class JointFabricDatastoreCluster : MatterCluster
     }
 
     /// <summary>Invokes the AddKeySet command (0x0000).</summary>
-    public Task AddKeySetAsync(global::Namotion.Matter.Clusters.JointFabricDatastore.AddKeySetRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.JointFabricDatastore.Commands.AddKeySet, global::Namotion.Matter.Clusters.JointFabricDatastore.CommandNames.AddKeySet, request, isTimed: false, cancellationToken);
+    public Task AddKeySetAsync(Definition.AddKeySetRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.AddKeySet, Definition.CommandNames.AddKeySet, request, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the UpdateKeySet command (0x0001).</summary>
-    public Task UpdateKeySetAsync(global::Namotion.Matter.Clusters.JointFabricDatastore.UpdateKeySetRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.JointFabricDatastore.Commands.UpdateKeySet, global::Namotion.Matter.Clusters.JointFabricDatastore.CommandNames.UpdateKeySet, request, isTimed: false, cancellationToken);
+    public Task UpdateKeySetAsync(Definition.UpdateKeySetRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.UpdateKeySet, Definition.CommandNames.UpdateKeySet, request, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the RemoveKeySet command (0x0002).</summary>
     public Task RemoveKeySetAsync(int groupKeySetId, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.JointFabricDatastore.Commands.RemoveKeySet, global::Namotion.Matter.Clusters.JointFabricDatastore.CommandNames.RemoveKeySet, new global::Namotion.Matter.Clusters.JointFabricDatastore.RemoveKeySetRequest { GroupKeySetId = ToUInt16(groupKeySetId, nameof(groupKeySetId)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.RemoveKeySet, Definition.CommandNames.RemoveKeySet, new Definition.RemoveKeySetRequest { GroupKeySetId = ToUInt16(groupKeySetId, nameof(groupKeySetId)) }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the AddGroup command (0x0003).</summary>
-    public Task AddGroupAsync(int groupId, string friendlyName, int? groupKeySetId, int? groupCat, int? groupCatVersion, global::Namotion.Matter.Clusters.JointFabricDatastore.DatastoreAccessControlEntryPrivilegeEnum groupPermission, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.JointFabricDatastore.Commands.AddGroup, global::Namotion.Matter.Clusters.JointFabricDatastore.CommandNames.AddGroup, new global::Namotion.Matter.Clusters.JointFabricDatastore.AddGroupRequest { GroupId = ToUInt16(groupId, nameof(groupId)), FriendlyName = friendlyName, GroupKeySetId = ToUInt16(groupKeySetId, nameof(groupKeySetId)), GroupCat = ToUInt16(groupCat, nameof(groupCat)), GroupCatVersion = ToUInt16(groupCatVersion, nameof(groupCatVersion)), GroupPermission = groupPermission }, isTimed: false, cancellationToken);
+    public Task AddGroupAsync(int groupId, string friendlyName, int? groupKeySetId, int? groupCat, int? groupCatVersion, Definition.DatastoreAccessControlEntryPrivilegeEnum groupPermission, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.AddGroup, Definition.CommandNames.AddGroup, new Definition.AddGroupRequest { GroupId = ToUInt16(groupId, nameof(groupId)), FriendlyName = friendlyName, GroupKeySetId = ToUInt16(groupKeySetId, nameof(groupKeySetId)), GroupCat = ToUInt16(groupCat, nameof(groupCat)), GroupCatVersion = ToUInt16(groupCatVersion, nameof(groupCatVersion)), GroupPermission = groupPermission }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the UpdateGroup command (0x0004).</summary>
-    public Task UpdateGroupAsync(int groupId, string? friendlyName, int? groupKeySetId, int? groupCat, int? groupCatVersion, global::Namotion.Matter.Clusters.JointFabricDatastore.DatastoreAccessControlEntryPrivilegeEnum? groupPermission, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.JointFabricDatastore.Commands.UpdateGroup, global::Namotion.Matter.Clusters.JointFabricDatastore.CommandNames.UpdateGroup, new global::Namotion.Matter.Clusters.JointFabricDatastore.UpdateGroupRequest { GroupId = ToUInt16(groupId, nameof(groupId)), FriendlyName = friendlyName, GroupKeySetId = ToUInt16(groupKeySetId, nameof(groupKeySetId)), GroupCat = ToUInt16(groupCat, nameof(groupCat)), GroupCatVersion = ToUInt16(groupCatVersion, nameof(groupCatVersion)), GroupPermission = groupPermission }, isTimed: false, cancellationToken);
+    public Task UpdateGroupAsync(int groupId, string? friendlyName, int? groupKeySetId, int? groupCat, int? groupCatVersion, Definition.DatastoreAccessControlEntryPrivilegeEnum? groupPermission, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.UpdateGroup, Definition.CommandNames.UpdateGroup, new Definition.UpdateGroupRequest { GroupId = ToUInt16(groupId, nameof(groupId)), FriendlyName = friendlyName, GroupKeySetId = ToUInt16(groupKeySetId, nameof(groupKeySetId)), GroupCat = ToUInt16(groupCat, nameof(groupCat)), GroupCatVersion = ToUInt16(groupCatVersion, nameof(groupCatVersion)), GroupPermission = groupPermission }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the RemoveGroup command (0x0005).</summary>
     public Task RemoveGroupAsync(int groupId, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.JointFabricDatastore.Commands.RemoveGroup, global::Namotion.Matter.Clusters.JointFabricDatastore.CommandNames.RemoveGroup, new global::Namotion.Matter.Clusters.JointFabricDatastore.RemoveGroupRequest { GroupId = ToUInt16(groupId, nameof(groupId)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.RemoveGroup, Definition.CommandNames.RemoveGroup, new Definition.RemoveGroupRequest { GroupId = ToUInt16(groupId, nameof(groupId)) }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the AddAdmin command (0x0006).</summary>
-    public Task AddAdminAsync(global::Namotion.Matter.Clusters.JointFabricDatastore.AddAdminRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.JointFabricDatastore.Commands.AddAdmin, global::Namotion.Matter.Clusters.JointFabricDatastore.CommandNames.AddAdmin, request, isTimed: false, cancellationToken);
+    public Task AddAdminAsync(Definition.AddAdminRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.AddAdmin, Definition.CommandNames.AddAdmin, request, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the UpdateAdmin command (0x0007).</summary>
-    public Task UpdateAdminAsync(global::Namotion.Matter.Clusters.JointFabricDatastore.UpdateAdminRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.JointFabricDatastore.Commands.UpdateAdmin, global::Namotion.Matter.Clusters.JointFabricDatastore.CommandNames.UpdateAdmin, request, isTimed: false, cancellationToken);
+    public Task UpdateAdminAsync(Definition.UpdateAdminRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.UpdateAdmin, Definition.CommandNames.UpdateAdmin, request, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the RemoveAdmin command (0x0008).</summary>
-    public Task RemoveAdminAsync(global::Namotion.Matter.Clusters.JointFabricDatastore.RemoveAdminRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.JointFabricDatastore.Commands.RemoveAdmin, global::Namotion.Matter.Clusters.JointFabricDatastore.CommandNames.RemoveAdmin, request, isTimed: false, cancellationToken);
+    public Task RemoveAdminAsync(Definition.RemoveAdminRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.RemoveAdmin, Definition.CommandNames.RemoveAdmin, request, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the AddPendingNode command (0x0009).</summary>
-    public Task AddPendingNodeAsync(global::Namotion.Matter.Clusters.JointFabricDatastore.AddPendingNodeRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.JointFabricDatastore.Commands.AddPendingNode, global::Namotion.Matter.Clusters.JointFabricDatastore.CommandNames.AddPendingNode, request, isTimed: false, cancellationToken);
+    public Task AddPendingNodeAsync(Definition.AddPendingNodeRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.AddPendingNode, Definition.CommandNames.AddPendingNode, request, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the RefreshNode command (0x000A).</summary>
-    public Task RefreshNodeAsync(global::Namotion.Matter.Clusters.JointFabricDatastore.RefreshNodeRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.JointFabricDatastore.Commands.RefreshNode, global::Namotion.Matter.Clusters.JointFabricDatastore.CommandNames.RefreshNode, request, isTimed: false, cancellationToken);
+    public Task RefreshNodeAsync(Definition.RefreshNodeRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.RefreshNode, Definition.CommandNames.RefreshNode, request, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the UpdateNode command (0x000B).</summary>
-    public Task UpdateNodeAsync(global::Namotion.Matter.Clusters.JointFabricDatastore.UpdateNodeRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.JointFabricDatastore.Commands.UpdateNode, global::Namotion.Matter.Clusters.JointFabricDatastore.CommandNames.UpdateNode, request, isTimed: false, cancellationToken);
+    public Task UpdateNodeAsync(Definition.UpdateNodeRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.UpdateNode, Definition.CommandNames.UpdateNode, request, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the RemoveNode command (0x000C).</summary>
-    public Task RemoveNodeAsync(global::Namotion.Matter.Clusters.JointFabricDatastore.RemoveNodeRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.JointFabricDatastore.Commands.RemoveNode, global::Namotion.Matter.Clusters.JointFabricDatastore.CommandNames.RemoveNode, request, isTimed: false, cancellationToken);
+    public Task RemoveNodeAsync(Definition.RemoveNodeRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.RemoveNode, Definition.CommandNames.RemoveNode, request, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the UpdateEndpointForNode command (0x000D).</summary>
-    public Task UpdateEndpointForNodeAsync(global::Namotion.Matter.Clusters.JointFabricDatastore.UpdateEndpointForNodeRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.JointFabricDatastore.Commands.UpdateEndpointForNode, global::Namotion.Matter.Clusters.JointFabricDatastore.CommandNames.UpdateEndpointForNode, request, isTimed: false, cancellationToken);
+    public Task UpdateEndpointForNodeAsync(Definition.UpdateEndpointForNodeRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.UpdateEndpointForNode, Definition.CommandNames.UpdateEndpointForNode, request, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the AddGroupIdToEndpointForNode command (0x000E).</summary>
-    public Task AddGroupIdToEndpointForNodeAsync(global::Namotion.Matter.Clusters.JointFabricDatastore.AddGroupIdToEndpointForNodeRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.JointFabricDatastore.Commands.AddGroupIdToEndpointForNode, global::Namotion.Matter.Clusters.JointFabricDatastore.CommandNames.AddGroupIdToEndpointForNode, request, isTimed: false, cancellationToken);
+    public Task AddGroupIdToEndpointForNodeAsync(Definition.AddGroupIdToEndpointForNodeRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.AddGroupIdToEndpointForNode, Definition.CommandNames.AddGroupIdToEndpointForNode, request, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the RemoveGroupIdFromEndpointForNode command (0x000F).</summary>
-    public Task RemoveGroupIdFromEndpointForNodeAsync(global::Namotion.Matter.Clusters.JointFabricDatastore.RemoveGroupIdFromEndpointForNodeRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.JointFabricDatastore.Commands.RemoveGroupIdFromEndpointForNode, global::Namotion.Matter.Clusters.JointFabricDatastore.CommandNames.RemoveGroupIdFromEndpointForNode, request, isTimed: false, cancellationToken);
+    public Task RemoveGroupIdFromEndpointForNodeAsync(Definition.RemoveGroupIdFromEndpointForNodeRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.RemoveGroupIdFromEndpointForNode, Definition.CommandNames.RemoveGroupIdFromEndpointForNode, request, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the AddBindingToEndpointForNode command (0x0010).</summary>
-    public Task AddBindingToEndpointForNodeAsync(global::Namotion.Matter.Clusters.JointFabricDatastore.AddBindingToEndpointForNodeRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.JointFabricDatastore.Commands.AddBindingToEndpointForNode, global::Namotion.Matter.Clusters.JointFabricDatastore.CommandNames.AddBindingToEndpointForNode, request, isTimed: false, cancellationToken);
+    public Task AddBindingToEndpointForNodeAsync(Definition.AddBindingToEndpointForNodeRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.AddBindingToEndpointForNode, Definition.CommandNames.AddBindingToEndpointForNode, request, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the RemoveBindingFromEndpointForNode command (0x0011).</summary>
-    public Task RemoveBindingFromEndpointForNodeAsync(global::Namotion.Matter.Clusters.JointFabricDatastore.RemoveBindingFromEndpointForNodeRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.JointFabricDatastore.Commands.RemoveBindingFromEndpointForNode, global::Namotion.Matter.Clusters.JointFabricDatastore.CommandNames.RemoveBindingFromEndpointForNode, request, isTimed: false, cancellationToken);
+    public Task RemoveBindingFromEndpointForNodeAsync(Definition.RemoveBindingFromEndpointForNodeRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.RemoveBindingFromEndpointForNode, Definition.CommandNames.RemoveBindingFromEndpointForNode, request, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the AddAclToNode command (0x0012).</summary>
-    public Task AddAclToNodeAsync(global::Namotion.Matter.Clusters.JointFabricDatastore.AddAclToNodeRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.JointFabricDatastore.Commands.AddAclToNode, global::Namotion.Matter.Clusters.JointFabricDatastore.CommandNames.AddAclToNode, request, isTimed: false, cancellationToken);
+    public Task AddAclToNodeAsync(Definition.AddAclToNodeRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.AddAclToNode, Definition.CommandNames.AddAclToNode, request, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the RemoveAclFromNode command (0x0013).</summary>
-    public Task RemoveAclFromNodeAsync(global::Namotion.Matter.Clusters.JointFabricDatastore.RemoveAclFromNodeRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.JointFabricDatastore.Commands.RemoveAclFromNode, global::Namotion.Matter.Clusters.JointFabricDatastore.CommandNames.RemoveAclFromNode, request, isTimed: false, cancellationToken);
+    public Task RemoveAclFromNodeAsync(Definition.RemoveAclFromNodeRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.RemoveAclFromNode, Definition.CommandNames.RemoveAclFromNode, request, isTimed: false, cancellationToken);
 }

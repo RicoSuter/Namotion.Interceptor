@@ -3,10 +3,11 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
+using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.AmbientContextSensing;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,7 +15,52 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class AmbientContextSensingCluster : MatterCluster, IObservable<AmbientContextSensingAmbientContextDetectStartedEvent>, IObservable<AmbientContextSensingAmbientContextDetectEndedEvent>
 {
-    private static readonly uint[] AttributeIdList =
+    internal AmbientContextSensingCluster(MatterNode node, ushort endpoint)
+        : base(node, endpoint)
+    {
+    }
+
+    /// <inheritdoc />
+    public override uint ClusterId => Definition.Id;
+
+    /// <summary>HumanActivityDetected (0x0000), or null when not reported.</summary>
+    public partial bool? HumanActivityDetected { get; internal set; }
+
+    /// <summary>ObjectIdentified (0x0001), or null when not reported.</summary>
+    public partial bool? ObjectIdentified { get; internal set; }
+
+    /// <summary>AudioContextDetected (0x0002), or null when not reported.</summary>
+    public partial bool? AudioContextDetected { get; internal set; }
+
+    /// <summary>AmbientContextType (0x0003), or null when not reported.</summary>
+    public partial IReadOnlyList<Definition.AmbientContextTypeStruct>? AmbientContextType { get; internal set; }
+
+    /// <summary>AmbientContextTypeSupported (0x0004), or null when not reported.</summary>
+    public partial IReadOnlyList<global::Namotion.Matter.Clusters.Globals.SemanticTagStruct>? AmbientContextTypeSupported { get; internal set; }
+
+    /// <summary>ObjectCountThresholdReached (0x0005), or null when not reported.</summary>
+    public partial bool? ObjectCountThresholdReached { get; internal set; }
+
+    /// <summary>ObjectCountConfig (0x0006), or null when not reported.</summary>
+    public partial Definition.ObjectCountConfigStruct? ObjectCountConfig { get; internal set; }
+
+    /// <summary>ObjectCount (0x0007), or null when not reported.</summary>
+    public partial ushort? ObjectCount { get; internal set; }
+
+    /// <summary>SimultaneousDetectionLimit (0x0008), or null when not reported.</summary>
+    public partial byte? SimultaneousDetectionLimit { get; internal set; }
+
+    /// <summary>HoldTime (0x0009), or null when not reported.</summary>
+    public partial ushort? HoldTime { get; internal set; }
+
+    /// <summary>HoldTimeLimits (0x000A), or null when not reported.</summary>
+    public partial Definition.HoldTimeLimitsStruct? HoldTimeLimits { get; internal set; }
+
+    /// <summary>PredictedActivity (0x000B), or null when not reported.</summary>
+    public partial IReadOnlyList<Definition.PredictedActivityStruct>? PredictedActivity { get; internal set; }
+
+    /// <inheritdoc />
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
     [
         0x0000,
         0x0001,
@@ -27,62 +73,11 @@ public partial class AmbientContextSensingCluster : MatterCluster, IObservable<A
         0x0008,
         0x0009,
         0x000A,
-        0x000B,
+        0x000B
     ];
 
-    private Subject<AmbientContextSensingAmbientContextDetectStartedEvent>? _ambientContextDetectStartedEvents;
-
-    private Subject<AmbientContextSensingAmbientContextDetectEndedEvent>? _ambientContextDetectEndedEvents;
-
-    internal AmbientContextSensingCluster(MatterNode node, ushort endpoint)
-        : base(node, endpoint)
-    {
-    }
-
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.AmbientContextSensing.Id;
-
-    /// <summary>HumanActivityDetected (0x0000), or null when not reported.</summary>
-    public partial bool? HumanActivityDetected { get; internal set; }
-
-    /// <summary>ObjectIdentified (0x0001), or null when not reported.</summary>
-    public partial bool? ObjectIdentified { get; internal set; }
-
-    /// <summary>AudioContextDetected (0x0002), or null when not reported.</summary>
-    public partial bool? AudioContextDetected { get; internal set; }
-
-    /// <summary>AmbientContextType (0x0003), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.AmbientContextSensing.AmbientContextTypeStruct>? AmbientContextType { get; internal set; }
-
-    /// <summary>AmbientContextTypeSupported (0x0004), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.Globals.SemanticTagStruct>? AmbientContextTypeSupported { get; internal set; }
-
-    /// <summary>ObjectCountThresholdReached (0x0005), or null when not reported.</summary>
-    public partial bool? ObjectCountThresholdReached { get; internal set; }
-
-    /// <summary>ObjectCountConfig (0x0006), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.AmbientContextSensing.ObjectCountConfigStruct? ObjectCountConfig { get; internal set; }
-
-    /// <summary>ObjectCount (0x0007), or null when not reported.</summary>
-    public partial ushort? ObjectCount { get; internal set; }
-
-    /// <summary>SimultaneousDetectionLimit (0x0008), or null when not reported.</summary>
-    public partial byte? SimultaneousDetectionLimit { get; internal set; }
-
-    /// <summary>HoldTime (0x0009), or null when not reported.</summary>
-    public partial ushort? HoldTime { get; internal set; }
-
-    /// <summary>HoldTimeLimits (0x000A), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.AmbientContextSensing.HoldTimeLimitsStruct? HoldTimeLimits { get; internal set; }
-
-    /// <summary>PredictedActivity (0x000B), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.AmbientContextSensing.PredictedActivityStruct>? PredictedActivity { get; internal set; }
-
-    /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
-
-    /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
@@ -96,7 +91,7 @@ public partial class AmbientContextSensingCluster : MatterCluster, IObservable<A
                 AudioContextDetected = value.IsNull ? null : value.GetBoolean();
                 break;
             case 0x0003:
-                AmbientContextType = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.AmbientContextSensing.AmbientContextTypeStruct.Read);
+                AmbientContextType = value.IsNull ? null : value.GetList(Definition.AmbientContextTypeStruct.Read);
                 break;
             case 0x0004:
                 AmbientContextTypeSupported = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.Globals.SemanticTagStruct.Read);
@@ -105,7 +100,7 @@ public partial class AmbientContextSensingCluster : MatterCluster, IObservable<A
                 ObjectCountThresholdReached = value.IsNull ? null : value.GetBoolean();
                 break;
             case 0x0006:
-                ObjectCountConfig = value.IsNull ? null : global::Namotion.Matter.Clusters.AmbientContextSensing.ObjectCountConfigStruct.Read(value);
+                ObjectCountConfig = value.IsNull ? null : Definition.ObjectCountConfigStruct.Read(value);
                 break;
             case 0x0007:
                 ObjectCount = value.IsNull ? null : value.GetUInt16();
@@ -117,10 +112,10 @@ public partial class AmbientContextSensingCluster : MatterCluster, IObservable<A
                 HoldTime = value.IsNull ? null : value.GetUInt16();
                 break;
             case 0x000A:
-                HoldTimeLimits = value.IsNull ? null : global::Namotion.Matter.Clusters.AmbientContextSensing.HoldTimeLimitsStruct.Read(value);
+                HoldTimeLimits = value.IsNull ? null : Definition.HoldTimeLimitsStruct.Read(value);
                 break;
             case 0x000B:
-                PredictedActivity = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.AmbientContextSensing.PredictedActivityStruct.Read);
+                PredictedActivity = value.IsNull ? null : value.GetList(Definition.PredictedActivityStruct.Read);
                 break;
             default:
                 ApplyGlobalAttribute(attributeId, value);
@@ -128,73 +123,45 @@ public partial class AmbientContextSensingCluster : MatterCluster, IObservable<A
         }
     }
 
-    IDisposable IObservable<AmbientContextSensingAmbientContextDetectStartedEvent>.Subscribe(IObserver<AmbientContextSensingAmbientContextDetectStartedEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _ambientContextDetectStartedEvents).Subscribe(observer);
+    IDisposable IObservable<AmbientContextSensingAmbientContextDetectStartedEvent>.Subscribe(IObserver<AmbientContextSensingAmbientContextDetectStartedEvent> observer) => Events.OfType<AmbientContextSensingAmbientContextDetectStartedEvent>().Subscribe(observer);
 
-    IDisposable IObservable<AmbientContextSensingAmbientContextDetectEndedEvent>.Subscribe(IObserver<AmbientContextSensingAmbientContextDetectEndedEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _ambientContextDetectEndedEvents).Subscribe(observer);
+    IDisposable IObservable<AmbientContextSensingAmbientContextDetectEndedEvent>.Subscribe(IObserver<AmbientContextSensingAmbientContextDetectEndedEvent> observer) => Events.OfType<AmbientContextSensingAmbientContextDetectEndedEvent>().Subscribe(observer);
 
     /// <inheritdoc />
-    protected override MatterEvent? ApplyEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp)
+    private protected override MatterEvent? CreateEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp) => nodeEvent.Path.Event switch
     {
-        switch (nodeEvent.Path.Event)
+        0x0000 => new AmbientContextSensingAmbientContextDetectStartedEvent
         {
-            case 0x0000:
-            {
-                var matterEvent = new AmbientContextSensingAmbientContextDetectStartedEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.AmbientContextSensing.AmbientContextDetectStartedEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _ambientContextDetectStartedEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0001:
-            {
-                var matterEvent = new AmbientContextSensingAmbientContextDetectEndedEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.AmbientContextSensing.AmbientContextDetectEndedEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _ambientContextDetectEndedEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            default:
-                return null;
-        }
-    }
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.AmbientContextDetectStartedEvent.Read(nodeEvent.Data)
+        },
+        0x0001 => new AmbientContextSensingAmbientContextDetectEndedEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.AmbientContextDetectEndedEvent.Read(nodeEvent.Data)
+        },
+        _ => null
+    };
 
     /// <summary>Writes the ObjectCountConfig attribute (0x0006); the new value arrives as an attribute update.</summary>
-    public Task SetObjectCountConfigAsync(global::Namotion.Matter.Clusters.AmbientContextSensing.ObjectCountConfigStruct value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0006, MatterPayload.Create(writer =>
-        {
-            value.Write(writer);
-        }), cancellationToken);
+    public Task SetObjectCountConfigAsync(Definition.ObjectCountConfigStruct value, CancellationToken cancellationToken = default)
+        => WriteAttributeAsync(0x0006, value, cancellationToken);
 
     /// <summary>Writes the HoldTime attribute (0x0009); the new value arrives as an attribute update.</summary>
     public Task SetHoldTimeAsync(ushort value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0009, MatterPayload.Create(writer =>
-        {
-            writer.WriteUInt64(value);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x0009, (ulong?)value, cancellationToken);
 }
 
 /// <summary>The AmbientContextDetectStarted event (0x0000) of the AmbientContextSensing cluster.</summary>
 public sealed record AmbientContextSensingAmbientContextDetectStartedEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.AmbientContextSensing.AmbientContextDetectStartedEvent Data { get; init; }
+    public required Definition.AmbientContextDetectStartedEvent Data { get; init; }
 }
 
 /// <summary>The AmbientContextDetectEnded event (0x0001) of the AmbientContextSensing cluster.</summary>
 public sealed record AmbientContextSensingAmbientContextDetectEndedEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.AmbientContextSensing.AmbientContextDetectEndedEvent Data { get; init; }
+    public required Definition.AmbientContextDetectEndedEvent Data { get; init; }
 }

@@ -3,10 +3,11 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
+using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.Switch;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,34 +15,13 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class SwitchCluster : MatterCluster, IObservable<SwitchSwitchLatchedEvent>, IObservable<SwitchInitialPressEvent>, IObservable<SwitchLongPressEvent>, IObservable<SwitchShortReleaseEvent>, IObservable<SwitchLongReleaseEvent>, IObservable<SwitchMultiPressOngoingEvent>, IObservable<SwitchMultiPressCompleteEvent>
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-        0x0002,
-    ];
-
-    private Subject<SwitchSwitchLatchedEvent>? _switchLatchedEvents;
-
-    private Subject<SwitchInitialPressEvent>? _initialPressEvents;
-
-    private Subject<SwitchLongPressEvent>? _longPressEvents;
-
-    private Subject<SwitchShortReleaseEvent>? _shortReleaseEvents;
-
-    private Subject<SwitchLongReleaseEvent>? _longReleaseEvents;
-
-    private Subject<SwitchMultiPressOngoingEvent>? _multiPressOngoingEvents;
-
-    private Subject<SwitchMultiPressCompleteEvent>? _multiPressCompleteEvents;
-
     internal SwitchCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.Switch.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>NumberOfPositions (0x0000), or null when not reported.</summary>
     public partial byte? NumberOfPositions { get; internal set; }
@@ -53,10 +33,15 @@ public partial class SwitchCluster : MatterCluster, IObservable<SwitchSwitchLatc
     public partial byte? MultiPressMax { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001,
+        0x0002
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
@@ -75,174 +60,107 @@ public partial class SwitchCluster : MatterCluster, IObservable<SwitchSwitchLatc
         }
     }
 
-    IDisposable IObservable<SwitchSwitchLatchedEvent>.Subscribe(IObserver<SwitchSwitchLatchedEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _switchLatchedEvents).Subscribe(observer);
+    IDisposable IObservable<SwitchSwitchLatchedEvent>.Subscribe(IObserver<SwitchSwitchLatchedEvent> observer) => Events.OfType<SwitchSwitchLatchedEvent>().Subscribe(observer);
 
-    IDisposable IObservable<SwitchInitialPressEvent>.Subscribe(IObserver<SwitchInitialPressEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _initialPressEvents).Subscribe(observer);
+    IDisposable IObservable<SwitchInitialPressEvent>.Subscribe(IObserver<SwitchInitialPressEvent> observer) => Events.OfType<SwitchInitialPressEvent>().Subscribe(observer);
 
-    IDisposable IObservable<SwitchLongPressEvent>.Subscribe(IObserver<SwitchLongPressEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _longPressEvents).Subscribe(observer);
+    IDisposable IObservable<SwitchLongPressEvent>.Subscribe(IObserver<SwitchLongPressEvent> observer) => Events.OfType<SwitchLongPressEvent>().Subscribe(observer);
 
-    IDisposable IObservable<SwitchShortReleaseEvent>.Subscribe(IObserver<SwitchShortReleaseEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _shortReleaseEvents).Subscribe(observer);
+    IDisposable IObservable<SwitchShortReleaseEvent>.Subscribe(IObserver<SwitchShortReleaseEvent> observer) => Events.OfType<SwitchShortReleaseEvent>().Subscribe(observer);
 
-    IDisposable IObservable<SwitchLongReleaseEvent>.Subscribe(IObserver<SwitchLongReleaseEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _longReleaseEvents).Subscribe(observer);
+    IDisposable IObservable<SwitchLongReleaseEvent>.Subscribe(IObserver<SwitchLongReleaseEvent> observer) => Events.OfType<SwitchLongReleaseEvent>().Subscribe(observer);
 
-    IDisposable IObservable<SwitchMultiPressOngoingEvent>.Subscribe(IObserver<SwitchMultiPressOngoingEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _multiPressOngoingEvents).Subscribe(observer);
+    IDisposable IObservable<SwitchMultiPressOngoingEvent>.Subscribe(IObserver<SwitchMultiPressOngoingEvent> observer) => Events.OfType<SwitchMultiPressOngoingEvent>().Subscribe(observer);
 
-    IDisposable IObservable<SwitchMultiPressCompleteEvent>.Subscribe(IObserver<SwitchMultiPressCompleteEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _multiPressCompleteEvents).Subscribe(observer);
+    IDisposable IObservable<SwitchMultiPressCompleteEvent>.Subscribe(IObserver<SwitchMultiPressCompleteEvent> observer) => Events.OfType<SwitchMultiPressCompleteEvent>().Subscribe(observer);
 
     /// <inheritdoc />
-    protected override MatterEvent? ApplyEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp)
+    private protected override MatterEvent? CreateEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp) => nodeEvent.Path.Event switch
     {
-        switch (nodeEvent.Path.Event)
+        0x0000 => new SwitchSwitchLatchedEvent
         {
-            case 0x0000:
-            {
-                var matterEvent = new SwitchSwitchLatchedEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.Switch.SwitchLatchedEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _switchLatchedEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0001:
-            {
-                var matterEvent = new SwitchInitialPressEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.Switch.InitialPressEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _initialPressEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0002:
-            {
-                var matterEvent = new SwitchLongPressEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.Switch.LongPressEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _longPressEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0003:
-            {
-                var matterEvent = new SwitchShortReleaseEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.Switch.ShortReleaseEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _shortReleaseEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0004:
-            {
-                var matterEvent = new SwitchLongReleaseEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.Switch.LongReleaseEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _longReleaseEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0005:
-            {
-                var matterEvent = new SwitchMultiPressOngoingEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.Switch.MultiPressOngoingEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _multiPressOngoingEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0006:
-            {
-                var matterEvent = new SwitchMultiPressCompleteEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.Switch.MultiPressCompleteEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _multiPressCompleteEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            default:
-                return null;
-        }
-    }
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.SwitchLatchedEvent.Read(nodeEvent.Data)
+        },
+        0x0001 => new SwitchInitialPressEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.InitialPressEvent.Read(nodeEvent.Data)
+        },
+        0x0002 => new SwitchLongPressEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.LongPressEvent.Read(nodeEvent.Data)
+        },
+        0x0003 => new SwitchShortReleaseEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.ShortReleaseEvent.Read(nodeEvent.Data)
+        },
+        0x0004 => new SwitchLongReleaseEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.LongReleaseEvent.Read(nodeEvent.Data)
+        },
+        0x0005 => new SwitchMultiPressOngoingEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.MultiPressOngoingEvent.Read(nodeEvent.Data)
+        },
+        0x0006 => new SwitchMultiPressCompleteEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.MultiPressCompleteEvent.Read(nodeEvent.Data)
+        },
+        _ => null
+    };
 }
 
 /// <summary>The SwitchLatched event (0x0000) of the Switch cluster.</summary>
 public sealed record SwitchSwitchLatchedEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.Switch.SwitchLatchedEvent Data { get; init; }
+    public required Definition.SwitchLatchedEvent Data { get; init; }
 }
 
 /// <summary>The InitialPress event (0x0001) of the Switch cluster.</summary>
 public sealed record SwitchInitialPressEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.Switch.InitialPressEvent Data { get; init; }
+    public required Definition.InitialPressEvent Data { get; init; }
 }
 
 /// <summary>The LongPress event (0x0002) of the Switch cluster.</summary>
 public sealed record SwitchLongPressEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.Switch.LongPressEvent Data { get; init; }
+    public required Definition.LongPressEvent Data { get; init; }
 }
 
 /// <summary>The ShortRelease event (0x0003) of the Switch cluster.</summary>
 public sealed record SwitchShortReleaseEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.Switch.ShortReleaseEvent Data { get; init; }
+    public required Definition.ShortReleaseEvent Data { get; init; }
 }
 
 /// <summary>The LongRelease event (0x0004) of the Switch cluster.</summary>
 public sealed record SwitchLongReleaseEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.Switch.LongReleaseEvent Data { get; init; }
+    public required Definition.LongReleaseEvent Data { get; init; }
 }
 
 /// <summary>The MultiPressOngoing event (0x0005) of the Switch cluster.</summary>
 public sealed record SwitchMultiPressOngoingEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.Switch.MultiPressOngoingEvent Data { get; init; }
+    public required Definition.MultiPressOngoingEvent Data { get; init; }
 }
 
 /// <summary>The MultiPressComplete event (0x0006) of the Switch cluster.</summary>
 public sealed record SwitchMultiPressCompleteEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.Switch.MultiPressCompleteEvent Data { get; init; }
+    public required Definition.MultiPressCompleteEvent Data { get; init; }
 }

@@ -3,10 +3,11 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
+using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.Groupcast;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,27 +15,16 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class GroupcastCluster : MatterCluster, IObservable<GroupcastGroupcastTestingEvent>
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-        0x0002,
-        0x0003,
-        0x0004,
-    ];
-
-    private Subject<GroupcastGroupcastTestingEvent>? _groupcastTestingEvents;
-
     internal GroupcastCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.Groupcast.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>Membership (0x0000), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.Groupcast.MembershipStruct>? Membership { get; internal set; }
+    public partial IReadOnlyList<Definition.MembershipStruct>? Membership { get; internal set; }
 
     /// <summary>MaxMembershipCount (0x0001), or null when not reported.</summary>
     public partial ushort? MaxMembershipCount { get; internal set; }
@@ -49,15 +39,22 @@ public partial class GroupcastCluster : MatterCluster, IObservable<GroupcastGrou
     public partial byte? FabricUnderTest { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001,
+        0x0002,
+        0x0003,
+        0x0004
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
             case 0x0000:
-                Membership = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.Groupcast.MembershipStruct.Read);
+                Membership = value.IsNull ? null : value.GetList(Definition.MembershipStruct.Read);
                 break;
             case 0x0001:
                 MaxMembershipCount = value.IsNull ? null : value.GetUInt16();
@@ -77,67 +74,54 @@ public partial class GroupcastCluster : MatterCluster, IObservable<GroupcastGrou
         }
     }
 
-    IDisposable IObservable<GroupcastGroupcastTestingEvent>.Subscribe(IObserver<GroupcastGroupcastTestingEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _groupcastTestingEvents).Subscribe(observer);
+    IDisposable IObservable<GroupcastGroupcastTestingEvent>.Subscribe(IObserver<GroupcastGroupcastTestingEvent> observer) => Events.OfType<GroupcastGroupcastTestingEvent>().Subscribe(observer);
 
     /// <inheritdoc />
-    protected override MatterEvent? ApplyEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp)
+    private protected override MatterEvent? CreateEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp) => nodeEvent.Path.Event switch
     {
-        switch (nodeEvent.Path.Event)
+        0x0000 => new GroupcastGroupcastTestingEvent
         {
-            case 0x0000:
-            {
-                var matterEvent = new GroupcastGroupcastTestingEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.Groupcast.GroupcastTestingEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _groupcastTestingEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            default:
-                return null;
-        }
-    }
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.GroupcastTestingEvent.Read(nodeEvent.Data)
+        },
+        _ => null
+    };
 
     /// <summary>Invokes the JoinGroup command (0x0000).</summary>
-    public Task JoinGroupAsync(global::Namotion.Matter.Clusters.Groupcast.JoinGroupRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.Groupcast.Commands.JoinGroup, global::Namotion.Matter.Clusters.Groupcast.CommandNames.JoinGroup, request, isTimed: false, cancellationToken);
+    public Task JoinGroupAsync(Definition.JoinGroupRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.JoinGroup, Definition.CommandNames.JoinGroup, request, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the LeaveGroup command (0x0001).</summary>
-    public async Task<global::Namotion.Matter.Clusters.Groupcast.LeaveGroupResponse> LeaveGroupAsync(int groupId, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.Groupcast.LeaveGroupResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.Groupcast.Commands.LeaveGroup, global::Namotion.Matter.Clusters.Groupcast.CommandNames.LeaveGroup, new global::Namotion.Matter.Clusters.Groupcast.LeaveGroupRequest { GroupId = ToUInt16(groupId, nameof(groupId)) }, isTimed: false, cancellationToken));
+    public async Task<Definition.LeaveGroupResponse> LeaveGroupAsync(int groupId, CancellationToken cancellationToken = default)
+        => Definition.LeaveGroupResponse.Read(await InvokeAsync(Definition.Commands.LeaveGroup, Definition.CommandNames.LeaveGroup, new Definition.LeaveGroupRequest { GroupId = ToUInt16(groupId, nameof(groupId)) }, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the LeaveGroup command (0x0001).</summary>
-    public async Task<global::Namotion.Matter.Clusters.Groupcast.LeaveGroupResponse> LeaveGroupAsync(global::Namotion.Matter.Clusters.Groupcast.LeaveGroupRequest request, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.Groupcast.LeaveGroupResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.Groupcast.Commands.LeaveGroup, global::Namotion.Matter.Clusters.Groupcast.CommandNames.LeaveGroup, request, isTimed: false, cancellationToken));
+    public async Task<Definition.LeaveGroupResponse> LeaveGroupAsync(Definition.LeaveGroupRequest request, CancellationToken cancellationToken = default)
+        => Definition.LeaveGroupResponse.Read(await InvokeAsync(Definition.Commands.LeaveGroup, Definition.CommandNames.LeaveGroup, request, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the UpdateGroupKey command (0x0003).</summary>
     [Operation]
     public Task UpdateGroupKeyAsync(int groupId, int keySetId, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.Groupcast.Commands.UpdateGroupKey, global::Namotion.Matter.Clusters.Groupcast.CommandNames.UpdateGroupKey, new global::Namotion.Matter.Clusters.Groupcast.UpdateGroupKeyRequest { GroupId = ToUInt16(groupId, nameof(groupId)), KeySetId = ToUInt16(keySetId, nameof(keySetId)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.UpdateGroupKey, Definition.CommandNames.UpdateGroupKey, new Definition.UpdateGroupKeyRequest { GroupId = ToUInt16(groupId, nameof(groupId)), KeySetId = ToUInt16(keySetId, nameof(keySetId)) }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the UpdateGroupKey command (0x0003).</summary>
-    public Task UpdateGroupKeyAsync(global::Namotion.Matter.Clusters.Groupcast.UpdateGroupKeyRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.Groupcast.Commands.UpdateGroupKey, global::Namotion.Matter.Clusters.Groupcast.CommandNames.UpdateGroupKey, request, isTimed: false, cancellationToken);
+    public Task UpdateGroupKeyAsync(Definition.UpdateGroupKeyRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.UpdateGroupKey, Definition.CommandNames.UpdateGroupKey, request, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the ConfigureAuxiliaryAcl command (0x0004).</summary>
     [Operation]
     public Task ConfigureAuxiliaryAclAsync(int groupId, bool useAuxiliaryAcl, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.Groupcast.Commands.ConfigureAuxiliaryAcl, global::Namotion.Matter.Clusters.Groupcast.CommandNames.ConfigureAuxiliaryAcl, new global::Namotion.Matter.Clusters.Groupcast.ConfigureAuxiliaryAclRequest { GroupId = ToUInt16(groupId, nameof(groupId)), UseAuxiliaryAcl = useAuxiliaryAcl }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.ConfigureAuxiliaryAcl, Definition.CommandNames.ConfigureAuxiliaryAcl, new Definition.ConfigureAuxiliaryAclRequest { GroupId = ToUInt16(groupId, nameof(groupId)), UseAuxiliaryAcl = useAuxiliaryAcl }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the GroupcastTesting command (0x0005).</summary>
     [Operation]
-    public Task GroupcastTestingAsync(global::Namotion.Matter.Clusters.Groupcast.GroupcastTestingEnum testOperation, int? durationSeconds, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.Groupcast.Commands.GroupcastTesting, global::Namotion.Matter.Clusters.Groupcast.CommandNames.GroupcastTesting, new global::Namotion.Matter.Clusters.Groupcast.GroupcastTestingRequest { TestOperation = testOperation, DurationSeconds = ToUInt16(durationSeconds, nameof(durationSeconds)) }, isTimed: false, cancellationToken);
+    public Task GroupcastTestingAsync(Definition.GroupcastTestingEnum testOperation, int? durationSeconds, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.GroupcastTesting, Definition.CommandNames.GroupcastTesting, new Definition.GroupcastTestingRequest { TestOperation = testOperation, DurationSeconds = ToUInt16(durationSeconds, nameof(durationSeconds)) }, isTimed: false, cancellationToken);
 }
 
 /// <summary>The GroupcastTesting event (0x0000) of the Groupcast cluster.</summary>
 public sealed record GroupcastGroupcastTestingEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.Groupcast.GroupcastTestingEvent Data { get; init; }
+    public required Definition.GroupcastTestingEvent Data { get; init; }
 }

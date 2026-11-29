@@ -137,7 +137,7 @@ internal sealed class MatterEventApplier(MatterController controller, ILogger lo
             return;
         }
 
-        cluster.Apply(update.Path.Attribute, update.Value);
+        cluster.ApplyAttribute(update.Path.Attribute, update.Value);
         if (device is not null && cluster is BridgedDeviceBasicInformationCluster bridged && update.Path.Attribute == BridgedDeviceBasicInformation.Attributes.Reachable)
         {
             ApplyReachable(node, device, bridged.Reachable != false);
@@ -166,7 +166,7 @@ internal sealed class MatterEventApplier(MatterController controller, ILogger lo
         }
 
         var timestamp = GetTimestamp(nodeEvent, TimeProvider.System.GetUtcNow());
-        if (cluster.HandleEvent(nodeEvent, timestamp) is { } matterEvent)
+        if (cluster.ApplyEvent(nodeEvent, timestamp) is { } matterEvent)
         {
             node.FindDevice(nodeEvent.Path.Endpoint)?.OnEvent(matterEvent);
         }

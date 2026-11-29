@@ -3,10 +3,11 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
+using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.TargetNavigator;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,38 +15,34 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class TargetNavigatorCluster : MatterCluster, IObservable<TargetNavigatorTargetUpdatedEvent>
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-    ];
-
-    private Subject<TargetNavigatorTargetUpdatedEvent>? _targetUpdatedEvents;
-
     internal TargetNavigatorCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.TargetNavigator.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>TargetList (0x0000), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.TargetNavigator.TargetInfoStruct>? TargetList { get; internal set; }
+    public partial IReadOnlyList<Definition.TargetInfoStruct>? TargetList { get; internal set; }
 
     /// <summary>CurrentTarget (0x0001), or null when not reported.</summary>
     public partial byte? CurrentTarget { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
             case 0x0000:
-                TargetList = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.TargetNavigator.TargetInfoStruct.Read);
+                TargetList = value.IsNull ? null : value.GetList(Definition.TargetInfoStruct.Read);
                 break;
             case 0x0001:
                 CurrentTarget = value.IsNull ? null : value.GetByte();
@@ -56,40 +53,27 @@ public partial class TargetNavigatorCluster : MatterCluster, IObservable<TargetN
         }
     }
 
-    IDisposable IObservable<TargetNavigatorTargetUpdatedEvent>.Subscribe(IObserver<TargetNavigatorTargetUpdatedEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _targetUpdatedEvents).Subscribe(observer);
+    IDisposable IObservable<TargetNavigatorTargetUpdatedEvent>.Subscribe(IObserver<TargetNavigatorTargetUpdatedEvent> observer) => Events.OfType<TargetNavigatorTargetUpdatedEvent>().Subscribe(observer);
 
     /// <inheritdoc />
-    protected override MatterEvent? ApplyEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp)
+    private protected override MatterEvent? CreateEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp) => nodeEvent.Path.Event switch
     {
-        switch (nodeEvent.Path.Event)
+        0x0000 => new TargetNavigatorTargetUpdatedEvent
         {
-            case 0x0000:
-            {
-                var matterEvent = new TargetNavigatorTargetUpdatedEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.TargetNavigator.TargetUpdatedEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _targetUpdatedEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            default:
-                return null;
-        }
-    }
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.TargetUpdatedEvent.Read(nodeEvent.Data)
+        },
+        _ => null
+    };
 
     /// <summary>Invokes the NavigateTarget command (0x0000).</summary>
-    public async Task<global::Namotion.Matter.Clusters.TargetNavigator.NavigateTargetResponse> NavigateTargetAsync(int target, string? data, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.TargetNavigator.NavigateTargetResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.TargetNavigator.Commands.NavigateTarget, global::Namotion.Matter.Clusters.TargetNavigator.CommandNames.NavigateTarget, new global::Namotion.Matter.Clusters.TargetNavigator.NavigateTargetRequest { Target = ToUInt8(target, nameof(target)), Data = data }, isTimed: false, cancellationToken));
+    public async Task<Definition.NavigateTargetResponse> NavigateTargetAsync(int target, string? data, CancellationToken cancellationToken = default)
+        => Definition.NavigateTargetResponse.Read(await InvokeAsync(Definition.Commands.NavigateTarget, Definition.CommandNames.NavigateTarget, new Definition.NavigateTargetRequest { Target = ToUInt8(target, nameof(target)), Data = data }, isTimed: false, cancellationToken));
 }
 
 /// <summary>The TargetUpdated event (0x0000) of the TargetNavigator cluster.</summary>
 public sealed record TargetNavigatorTargetUpdatedEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.TargetNavigator.TargetUpdatedEvent Data { get; init; }
+    public required Definition.TargetUpdatedEvent Data { get; init; }
 }

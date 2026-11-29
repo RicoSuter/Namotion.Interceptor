@@ -3,10 +3,11 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
+using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.ContentControl;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,44 +15,25 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class ContentControlCluster : MatterCluster, IObservable<ContentControlRemainingScreenTimeExpiredEvent>, IObservable<ContentControlEnteringBlockContentTimeWindowEvent>
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-        0x0002,
-        0x0003,
-        0x0004,
-        0x0005,
-        0x0006,
-        0x0007,
-        0x0008,
-        0x0009,
-        0x000A,
-    ];
-
-    private Subject<ContentControlRemainingScreenTimeExpiredEvent>? _remainingScreenTimeExpiredEvents;
-
-    private Subject<ContentControlEnteringBlockContentTimeWindowEvent>? _enteringBlockContentTimeWindowEvents;
-
     internal ContentControlCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.ContentControl.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>Enabled (0x0000), or null when not reported.</summary>
     public partial bool? Enabled { get; internal set; }
 
     /// <summary>OnDemandRatings (0x0001), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.ContentControl.RatingNameStruct>? OnDemandRatings { get; internal set; }
+    public partial IReadOnlyList<Definition.RatingNameStruct>? OnDemandRatings { get; internal set; }
 
     /// <summary>OnDemandRatingThreshold (0x0002), or null when not reported.</summary>
     public partial string? OnDemandRatingThreshold { get; internal set; }
 
     /// <summary>ScheduledContentRatings (0x0003), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.ContentControl.RatingNameStruct>? ScheduledContentRatings { get; internal set; }
+    public partial IReadOnlyList<Definition.RatingNameStruct>? ScheduledContentRatings { get; internal set; }
 
     /// <summary>ScheduledContentRatingThreshold (0x0004), or null when not reported.</summary>
     public partial string? ScheduledContentRatingThreshold { get; internal set; }
@@ -66,19 +48,32 @@ public partial class ContentControlCluster : MatterCluster, IObservable<ContentC
     public partial bool? BlockUnrated { get; internal set; }
 
     /// <summary>BlockChannelList (0x0008), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.ContentControl.BlockChannelStruct>? BlockChannelList { get; internal set; }
+    public partial IReadOnlyList<Definition.BlockChannelStruct>? BlockChannelList { get; internal set; }
 
     /// <summary>BlockApplicationList (0x0009), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.ContentControl.AppInfoStruct>? BlockApplicationList { get; internal set; }
+    public partial IReadOnlyList<Definition.AppInfoStruct>? BlockApplicationList { get; internal set; }
 
     /// <summary>BlockContentTimeWindow (0x000A), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.ContentControl.TimeWindowStruct>? BlockContentTimeWindow { get; internal set; }
+    public partial IReadOnlyList<Definition.TimeWindowStruct>? BlockContentTimeWindow { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001,
+        0x0002,
+        0x0003,
+        0x0004,
+        0x0005,
+        0x0006,
+        0x0007,
+        0x0008,
+        0x0009,
+        0x000A
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
@@ -86,13 +81,13 @@ public partial class ContentControlCluster : MatterCluster, IObservable<ContentC
                 Enabled = value.IsNull ? null : value.GetBoolean();
                 break;
             case 0x0001:
-                OnDemandRatings = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.ContentControl.RatingNameStruct.Read);
+                OnDemandRatings = value.IsNull ? null : value.GetList(Definition.RatingNameStruct.Read);
                 break;
             case 0x0002:
                 OnDemandRatingThreshold = value.IsNull ? null : value.GetString();
                 break;
             case 0x0003:
-                ScheduledContentRatings = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.ContentControl.RatingNameStruct.Read);
+                ScheduledContentRatings = value.IsNull ? null : value.GetList(Definition.RatingNameStruct.Read);
                 break;
             case 0x0004:
                 ScheduledContentRatingThreshold = value.IsNull ? null : value.GetString();
@@ -107,13 +102,13 @@ public partial class ContentControlCluster : MatterCluster, IObservable<ContentC
                 BlockUnrated = value.IsNull ? null : value.GetBoolean();
                 break;
             case 0x0008:
-                BlockChannelList = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.ContentControl.BlockChannelStruct.Read);
+                BlockChannelList = value.IsNull ? null : value.GetList(Definition.BlockChannelStruct.Read);
                 break;
             case 0x0009:
-                BlockApplicationList = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.ContentControl.AppInfoStruct.Read);
+                BlockApplicationList = value.IsNull ? null : value.GetList(Definition.AppInfoStruct.Read);
                 break;
             case 0x000A:
-                BlockContentTimeWindow = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.ContentControl.TimeWindowStruct.Read);
+                BlockContentTimeWindow = value.IsNull ? null : value.GetList(Definition.TimeWindowStruct.Read);
                 break;
             default:
                 ApplyGlobalAttribute(attributeId, value);
@@ -121,118 +116,96 @@ public partial class ContentControlCluster : MatterCluster, IObservable<ContentC
         }
     }
 
-    IDisposable IObservable<ContentControlRemainingScreenTimeExpiredEvent>.Subscribe(IObserver<ContentControlRemainingScreenTimeExpiredEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _remainingScreenTimeExpiredEvents).Subscribe(observer);
+    IDisposable IObservable<ContentControlRemainingScreenTimeExpiredEvent>.Subscribe(IObserver<ContentControlRemainingScreenTimeExpiredEvent> observer) => Events.OfType<ContentControlRemainingScreenTimeExpiredEvent>().Subscribe(observer);
 
-    IDisposable IObservable<ContentControlEnteringBlockContentTimeWindowEvent>.Subscribe(IObserver<ContentControlEnteringBlockContentTimeWindowEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _enteringBlockContentTimeWindowEvents).Subscribe(observer);
+    IDisposable IObservable<ContentControlEnteringBlockContentTimeWindowEvent>.Subscribe(IObserver<ContentControlEnteringBlockContentTimeWindowEvent> observer) => Events.OfType<ContentControlEnteringBlockContentTimeWindowEvent>().Subscribe(observer);
 
     /// <inheritdoc />
-    protected override MatterEvent? ApplyEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp)
+    private protected override MatterEvent? CreateEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp) => nodeEvent.Path.Event switch
     {
-        switch (nodeEvent.Path.Event)
+        0x0000 => new ContentControlRemainingScreenTimeExpiredEvent
         {
-            case 0x0000:
-            {
-                var matterEvent = new ContentControlRemainingScreenTimeExpiredEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                };
-                Volatile.Read(ref _remainingScreenTimeExpiredEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0001:
-            {
-                var matterEvent = new ContentControlEnteringBlockContentTimeWindowEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                };
-                Volatile.Read(ref _enteringBlockContentTimeWindowEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            default:
-                return null;
-        }
-    }
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority
+        },
+        0x0001 => new ContentControlEnteringBlockContentTimeWindowEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority
+        },
+        _ => null
+    };
 
     /// <summary>Invokes the UpdatePin command (0x0000).</summary>
     [Operation]
     public Task UpdatePinAsync(string oldPin, string newPin, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.ContentControl.Commands.UpdatePin, global::Namotion.Matter.Clusters.ContentControl.CommandNames.UpdatePin, new global::Namotion.Matter.Clusters.ContentControl.UpdatePinRequest { OldPin = oldPin, NewPin = newPin }, isTimed: true, cancellationToken);
+        => InvokeAsync(Definition.Commands.UpdatePin, Definition.CommandNames.UpdatePin, new Definition.UpdatePinRequest { OldPin = oldPin, NewPin = newPin }, isTimed: true, cancellationToken);
 
     /// <summary>Invokes the ResetPin command (0x0001).</summary>
-    public async Task<global::Namotion.Matter.Clusters.ContentControl.ResetPinResponse> ResetPinAsync(CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.ContentControl.ResetPinResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.ContentControl.Commands.ResetPin, global::Namotion.Matter.Clusters.ContentControl.CommandNames.ResetPin, null, isTimed: true, cancellationToken));
+    public async Task<Definition.ResetPinResponse> ResetPinAsync(CancellationToken cancellationToken = default)
+        => Definition.ResetPinResponse.Read(await InvokeAsync(Definition.Commands.ResetPin, Definition.CommandNames.ResetPin, null, isTimed: true, cancellationToken));
 
     /// <summary>Invokes the Enable command (0x0003).</summary>
     [Operation]
     public Task EnableAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.ContentControl.Commands.Enable, global::Namotion.Matter.Clusters.ContentControl.CommandNames.Enable, null, isTimed: true, cancellationToken);
+        => InvokeAsync(Definition.Commands.Enable, Definition.CommandNames.Enable, null, isTimed: true, cancellationToken);
 
     /// <summary>Invokes the Disable command (0x0004).</summary>
     [Operation]
     public Task DisableAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.ContentControl.Commands.Disable, global::Namotion.Matter.Clusters.ContentControl.CommandNames.Disable, null, isTimed: true, cancellationToken);
+        => InvokeAsync(Definition.Commands.Disable, Definition.CommandNames.Disable, null, isTimed: true, cancellationToken);
 
     /// <summary>Invokes the AddBonusTime command (0x0005).</summary>
     [Operation]
     public Task AddBonusTimeAsync(string? pinCode, long bonusTime, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.ContentControl.Commands.AddBonusTime, global::Namotion.Matter.Clusters.ContentControl.CommandNames.AddBonusTime, new global::Namotion.Matter.Clusters.ContentControl.AddBonusTimeRequest { PinCode = pinCode, BonusTime = ToUInt32(bonusTime, nameof(bonusTime)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.AddBonusTime, Definition.CommandNames.AddBonusTime, new Definition.AddBonusTimeRequest { PinCode = pinCode, BonusTime = ToUInt32(bonusTime, nameof(bonusTime)) }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the SetScreenDailyTime command (0x0006).</summary>
     [Operation]
     public Task SetScreenDailyTimeAsync(long screenTime, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.ContentControl.Commands.SetScreenDailyTime, global::Namotion.Matter.Clusters.ContentControl.CommandNames.SetScreenDailyTime, new global::Namotion.Matter.Clusters.ContentControl.SetScreenDailyTimeRequest { ScreenTime = ToUInt32(screenTime, nameof(screenTime)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.SetScreenDailyTime, Definition.CommandNames.SetScreenDailyTime, new Definition.SetScreenDailyTimeRequest { ScreenTime = ToUInt32(screenTime, nameof(screenTime)) }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the BlockUnratedContent command (0x0007).</summary>
     [Operation]
     public Task BlockUnratedContentAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.ContentControl.Commands.BlockUnratedContent, global::Namotion.Matter.Clusters.ContentControl.CommandNames.BlockUnratedContent, null, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.BlockUnratedContent, Definition.CommandNames.BlockUnratedContent, null, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the UnblockUnratedContent command (0x0008).</summary>
     [Operation]
     public Task UnblockUnratedContentAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.ContentControl.Commands.UnblockUnratedContent, global::Namotion.Matter.Clusters.ContentControl.CommandNames.UnblockUnratedContent, null, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.UnblockUnratedContent, Definition.CommandNames.UnblockUnratedContent, null, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the SetOnDemandRatingThreshold command (0x0009).</summary>
     [Operation]
     public Task SetOnDemandRatingThresholdAsync(string rating, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.ContentControl.Commands.SetOnDemandRatingThreshold, global::Namotion.Matter.Clusters.ContentControl.CommandNames.SetOnDemandRatingThreshold, new global::Namotion.Matter.Clusters.ContentControl.SetOnDemandRatingThresholdRequest { Rating = rating }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.SetOnDemandRatingThreshold, Definition.CommandNames.SetOnDemandRatingThreshold, new Definition.SetOnDemandRatingThresholdRequest { Rating = rating }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the SetScheduledContentRatingThreshold command (0x000A).</summary>
     [Operation]
     public Task SetScheduledContentRatingThresholdAsync(string rating, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.ContentControl.Commands.SetScheduledContentRatingThreshold, global::Namotion.Matter.Clusters.ContentControl.CommandNames.SetScheduledContentRatingThreshold, new global::Namotion.Matter.Clusters.ContentControl.SetScheduledContentRatingThresholdRequest { Rating = rating }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.SetScheduledContentRatingThreshold, Definition.CommandNames.SetScheduledContentRatingThreshold, new Definition.SetScheduledContentRatingThresholdRequest { Rating = rating }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the AddBlockChannels command (0x000B).</summary>
-    public Task AddBlockChannelsAsync(global::Namotion.Matter.Clusters.ContentControl.AddBlockChannelsRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.ContentControl.Commands.AddBlockChannels, global::Namotion.Matter.Clusters.ContentControl.CommandNames.AddBlockChannels, request, isTimed: false, cancellationToken);
+    public Task AddBlockChannelsAsync(Definition.AddBlockChannelsRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.AddBlockChannels, Definition.CommandNames.AddBlockChannels, request, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the RemoveBlockChannels command (0x000C).</summary>
-    public Task RemoveBlockChannelsAsync(global::Namotion.Matter.Clusters.ContentControl.RemoveBlockChannelsRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.ContentControl.Commands.RemoveBlockChannels, global::Namotion.Matter.Clusters.ContentControl.CommandNames.RemoveBlockChannels, request, isTimed: false, cancellationToken);
+    public Task RemoveBlockChannelsAsync(Definition.RemoveBlockChannelsRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.RemoveBlockChannels, Definition.CommandNames.RemoveBlockChannels, request, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the AddBlockApplications command (0x000D).</summary>
-    public Task AddBlockApplicationsAsync(global::Namotion.Matter.Clusters.ContentControl.AddBlockApplicationsRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.ContentControl.Commands.AddBlockApplications, global::Namotion.Matter.Clusters.ContentControl.CommandNames.AddBlockApplications, request, isTimed: false, cancellationToken);
+    public Task AddBlockApplicationsAsync(Definition.AddBlockApplicationsRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.AddBlockApplications, Definition.CommandNames.AddBlockApplications, request, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the RemoveBlockApplications command (0x000E).</summary>
-    public Task RemoveBlockApplicationsAsync(global::Namotion.Matter.Clusters.ContentControl.RemoveBlockApplicationsRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.ContentControl.Commands.RemoveBlockApplications, global::Namotion.Matter.Clusters.ContentControl.CommandNames.RemoveBlockApplications, request, isTimed: false, cancellationToken);
+    public Task RemoveBlockApplicationsAsync(Definition.RemoveBlockApplicationsRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.RemoveBlockApplications, Definition.CommandNames.RemoveBlockApplications, request, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the SetBlockContentTimeWindow command (0x000F).</summary>
-    public Task SetBlockContentTimeWindowAsync(global::Namotion.Matter.Clusters.ContentControl.SetBlockContentTimeWindowRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.ContentControl.Commands.SetBlockContentTimeWindow, global::Namotion.Matter.Clusters.ContentControl.CommandNames.SetBlockContentTimeWindow, request, isTimed: false, cancellationToken);
+    public Task SetBlockContentTimeWindowAsync(Definition.SetBlockContentTimeWindowRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.SetBlockContentTimeWindow, Definition.CommandNames.SetBlockContentTimeWindow, request, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the RemoveBlockContentTimeWindow command (0x0010).</summary>
-    public Task RemoveBlockContentTimeWindowAsync(global::Namotion.Matter.Clusters.ContentControl.RemoveBlockContentTimeWindowRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.ContentControl.Commands.RemoveBlockContentTimeWindow, global::Namotion.Matter.Clusters.ContentControl.CommandNames.RemoveBlockContentTimeWindow, request, isTimed: false, cancellationToken);
+    public Task RemoveBlockContentTimeWindowAsync(Definition.RemoveBlockContentTimeWindowRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.RemoveBlockContentTimeWindow, Definition.CommandNames.RemoveBlockContentTimeWindow, request, isTimed: false, cancellationToken);
 }
 
 /// <summary>The RemainingScreenTimeExpired event (0x0000) of the ContentControl cluster.</summary>

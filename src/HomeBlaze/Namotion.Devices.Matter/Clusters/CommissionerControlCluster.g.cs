@@ -3,10 +3,11 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
+using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.CommissionerControl;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,34 +15,30 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class CommissionerControlCluster : MatterCluster, IObservable<CommissionerControlCommissioningRequestResultEvent>
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-    ];
-
-    private Subject<CommissionerControlCommissioningRequestResultEvent>? _commissioningRequestResultEvents;
-
     internal CommissionerControlCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.CommissionerControl.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>SupportedDeviceCategories (0x0000), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.CommissionerControl.SupportedDeviceCategoryBitmap? SupportedDeviceCategories { get; internal set; }
+    public partial Definition.SupportedDeviceCategoryBitmap? SupportedDeviceCategories { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
             case 0x0000:
-                SupportedDeviceCategories = value.IsNull ? null : (global::Namotion.Matter.Clusters.CommissionerControl.SupportedDeviceCategoryBitmap)value.GetUInt64();
+                SupportedDeviceCategories = value.IsNull ? null : (Definition.SupportedDeviceCategoryBitmap)value.GetUInt64();
                 break;
             default:
                 ApplyGlobalAttribute(attributeId, value);
@@ -49,44 +46,31 @@ public partial class CommissionerControlCluster : MatterCluster, IObservable<Com
         }
     }
 
-    IDisposable IObservable<CommissionerControlCommissioningRequestResultEvent>.Subscribe(IObserver<CommissionerControlCommissioningRequestResultEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _commissioningRequestResultEvents).Subscribe(observer);
+    IDisposable IObservable<CommissionerControlCommissioningRequestResultEvent>.Subscribe(IObserver<CommissionerControlCommissioningRequestResultEvent> observer) => Events.OfType<CommissionerControlCommissioningRequestResultEvent>().Subscribe(observer);
 
     /// <inheritdoc />
-    protected override MatterEvent? ApplyEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp)
+    private protected override MatterEvent? CreateEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp) => nodeEvent.Path.Event switch
     {
-        switch (nodeEvent.Path.Event)
+        0x0000 => new CommissionerControlCommissioningRequestResultEvent
         {
-            case 0x0000:
-            {
-                var matterEvent = new CommissionerControlCommissioningRequestResultEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.CommissionerControl.CommissioningRequestResultEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _commissioningRequestResultEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            default:
-                return null;
-        }
-    }
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.CommissioningRequestResultEvent.Read(nodeEvent.Data)
+        },
+        _ => null
+    };
 
     /// <summary>Invokes the RequestCommissioningApproval command (0x0000).</summary>
-    public Task RequestCommissioningApprovalAsync(global::Namotion.Matter.Clusters.CommissionerControl.RequestCommissioningApprovalRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.CommissionerControl.Commands.RequestCommissioningApproval, global::Namotion.Matter.Clusters.CommissionerControl.CommandNames.RequestCommissioningApproval, request, isTimed: false, cancellationToken);
+    public Task RequestCommissioningApprovalAsync(Definition.RequestCommissioningApprovalRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.RequestCommissioningApproval, Definition.CommandNames.RequestCommissioningApproval, request, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the CommissionNode command (0x0001).</summary>
-    public async Task<global::Namotion.Matter.Clusters.CommissionerControl.ReverseOpenCommissioningWindowResponse> CommissionNodeAsync(global::Namotion.Matter.Clusters.CommissionerControl.CommissionNodeRequest request, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.CommissionerControl.ReverseOpenCommissioningWindowResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.CommissionerControl.Commands.CommissionNode, global::Namotion.Matter.Clusters.CommissionerControl.CommandNames.CommissionNode, request, isTimed: false, cancellationToken));
+    public async Task<Definition.ReverseOpenCommissioningWindowResponse> CommissionNodeAsync(Definition.CommissionNodeRequest request, CancellationToken cancellationToken = default)
+        => Definition.ReverseOpenCommissioningWindowResponse.Read(await InvokeAsync(Definition.Commands.CommissionNode, Definition.CommandNames.CommissionNode, request, isTimed: false, cancellationToken));
 }
 
 /// <summary>The CommissioningRequestResult event (0x0000) of the CommissionerControl cluster.</summary>
 public sealed record CommissionerControlCommissioningRequestResultEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.CommissionerControl.CommissioningRequestResultEvent Data { get; init; }
+    public required Definition.CommissioningRequestResultEvent Data { get; init; }
 }

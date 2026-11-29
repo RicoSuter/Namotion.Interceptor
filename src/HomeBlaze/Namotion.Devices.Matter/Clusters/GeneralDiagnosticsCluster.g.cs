@@ -3,10 +3,11 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
+using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.GeneralDiagnostics;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,38 +15,16 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class GeneralDiagnosticsCluster : MatterCluster, IObservable<GeneralDiagnosticsHardwareFaultChangeEvent>, IObservable<GeneralDiagnosticsRadioFaultChangeEvent>, IObservable<GeneralDiagnosticsNetworkFaultChangeEvent>, IObservable<GeneralDiagnosticsBootReasonEvent>
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-        0x0002,
-        0x0003,
-        0x0004,
-        0x0005,
-        0x0006,
-        0x0007,
-        0x0008,
-        0x000A,
-    ];
-
-    private Subject<GeneralDiagnosticsHardwareFaultChangeEvent>? _hardwareFaultChangeEvents;
-
-    private Subject<GeneralDiagnosticsRadioFaultChangeEvent>? _radioFaultChangeEvents;
-
-    private Subject<GeneralDiagnosticsNetworkFaultChangeEvent>? _networkFaultChangeEvents;
-
-    private Subject<GeneralDiagnosticsBootReasonEvent>? _bootReasonEvents;
-
     internal GeneralDiagnosticsCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.GeneralDiagnostics.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>NetworkInterfaces (0x0000), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.GeneralDiagnostics.NetworkInterface>? NetworkInterfaces { get; internal set; }
+    public partial IReadOnlyList<Definition.NetworkInterface>? NetworkInterfaces { get; internal set; }
 
     /// <summary>RebootCount (0x0001), or null when not reported.</summary>
     public partial ushort? RebootCount { get; internal set; }
@@ -57,33 +36,45 @@ public partial class GeneralDiagnosticsCluster : MatterCluster, IObservable<Gene
     public partial uint? TotalOperationalHours { get; internal set; }
 
     /// <summary>BootReason (0x0004), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.GeneralDiagnostics.BootReasonEnum? BootReason { get; internal set; }
+    public partial Definition.BootReasonEnum? BootReason { get; internal set; }
 
     /// <summary>ActiveHardwareFaults (0x0005), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.GeneralDiagnostics.HardwareFaultEnum>? ActiveHardwareFaults { get; internal set; }
+    public partial IReadOnlyList<Definition.HardwareFaultEnum>? ActiveHardwareFaults { get; internal set; }
 
     /// <summary>ActiveRadioFaults (0x0006), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.GeneralDiagnostics.RadioFaultEnum>? ActiveRadioFaults { get; internal set; }
+    public partial IReadOnlyList<Definition.RadioFaultEnum>? ActiveRadioFaults { get; internal set; }
 
     /// <summary>ActiveNetworkFaults (0x0007), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.GeneralDiagnostics.NetworkFaultEnum>? ActiveNetworkFaults { get; internal set; }
+    public partial IReadOnlyList<Definition.NetworkFaultEnum>? ActiveNetworkFaults { get; internal set; }
 
     /// <summary>TestEventTriggersEnabled (0x0008), or null when not reported.</summary>
     public partial bool? TestEventTriggersEnabled { get; internal set; }
 
     /// <summary>DeviceLoadStatus (0x000A), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.GeneralDiagnostics.DeviceLoadStruct? DeviceLoadStatus { get; internal set; }
+    public partial Definition.DeviceLoadStruct? DeviceLoadStatus { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001,
+        0x0002,
+        0x0003,
+        0x0004,
+        0x0005,
+        0x0006,
+        0x0007,
+        0x0008,
+        0x000A
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
             case 0x0000:
-                NetworkInterfaces = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.GeneralDiagnostics.NetworkInterface.Read);
+                NetworkInterfaces = value.IsNull ? null : value.GetList(Definition.NetworkInterface.Read);
                 break;
             case 0x0001:
                 RebootCount = value.IsNull ? null : value.GetUInt16();
@@ -95,22 +86,22 @@ public partial class GeneralDiagnosticsCluster : MatterCluster, IObservable<Gene
                 TotalOperationalHours = value.IsNull ? null : value.GetUInt32();
                 break;
             case 0x0004:
-                BootReason = value.IsNull ? null : (global::Namotion.Matter.Clusters.GeneralDiagnostics.BootReasonEnum)value.GetInt32();
+                BootReason = value.IsNull ? null : (Definition.BootReasonEnum)value.GetInt32();
                 break;
             case 0x0005:
-                ActiveHardwareFaults = value.IsNull ? null : value.GetList(static item => (global::Namotion.Matter.Clusters.GeneralDiagnostics.HardwareFaultEnum)item.GetInt32());
+                ActiveHardwareFaults = value.IsNull ? null : value.GetList(static item => (Definition.HardwareFaultEnum)item.GetInt32());
                 break;
             case 0x0006:
-                ActiveRadioFaults = value.IsNull ? null : value.GetList(static item => (global::Namotion.Matter.Clusters.GeneralDiagnostics.RadioFaultEnum)item.GetInt32());
+                ActiveRadioFaults = value.IsNull ? null : value.GetList(static item => (Definition.RadioFaultEnum)item.GetInt32());
                 break;
             case 0x0007:
-                ActiveNetworkFaults = value.IsNull ? null : value.GetList(static item => (global::Namotion.Matter.Clusters.GeneralDiagnostics.NetworkFaultEnum)item.GetInt32());
+                ActiveNetworkFaults = value.IsNull ? null : value.GetList(static item => (Definition.NetworkFaultEnum)item.GetInt32());
                 break;
             case 0x0008:
                 TestEventTriggersEnabled = value.IsNull ? null : value.GetBoolean();
                 break;
             case 0x000A:
-                DeviceLoadStatus = value.IsNull ? null : global::Namotion.Matter.Clusters.GeneralDiagnostics.DeviceLoadStruct.Read(value);
+                DeviceLoadStatus = value.IsNull ? null : Definition.DeviceLoadStruct.Read(value);
                 break;
             default:
                 ApplyGlobalAttribute(attributeId, value);
@@ -118,117 +109,77 @@ public partial class GeneralDiagnosticsCluster : MatterCluster, IObservable<Gene
         }
     }
 
-    IDisposable IObservable<GeneralDiagnosticsHardwareFaultChangeEvent>.Subscribe(IObserver<GeneralDiagnosticsHardwareFaultChangeEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _hardwareFaultChangeEvents).Subscribe(observer);
+    IDisposable IObservable<GeneralDiagnosticsHardwareFaultChangeEvent>.Subscribe(IObserver<GeneralDiagnosticsHardwareFaultChangeEvent> observer) => Events.OfType<GeneralDiagnosticsHardwareFaultChangeEvent>().Subscribe(observer);
 
-    IDisposable IObservable<GeneralDiagnosticsRadioFaultChangeEvent>.Subscribe(IObserver<GeneralDiagnosticsRadioFaultChangeEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _radioFaultChangeEvents).Subscribe(observer);
+    IDisposable IObservable<GeneralDiagnosticsRadioFaultChangeEvent>.Subscribe(IObserver<GeneralDiagnosticsRadioFaultChangeEvent> observer) => Events.OfType<GeneralDiagnosticsRadioFaultChangeEvent>().Subscribe(observer);
 
-    IDisposable IObservable<GeneralDiagnosticsNetworkFaultChangeEvent>.Subscribe(IObserver<GeneralDiagnosticsNetworkFaultChangeEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _networkFaultChangeEvents).Subscribe(observer);
+    IDisposable IObservable<GeneralDiagnosticsNetworkFaultChangeEvent>.Subscribe(IObserver<GeneralDiagnosticsNetworkFaultChangeEvent> observer) => Events.OfType<GeneralDiagnosticsNetworkFaultChangeEvent>().Subscribe(observer);
 
-    IDisposable IObservable<GeneralDiagnosticsBootReasonEvent>.Subscribe(IObserver<GeneralDiagnosticsBootReasonEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _bootReasonEvents).Subscribe(observer);
+    IDisposable IObservable<GeneralDiagnosticsBootReasonEvent>.Subscribe(IObserver<GeneralDiagnosticsBootReasonEvent> observer) => Events.OfType<GeneralDiagnosticsBootReasonEvent>().Subscribe(observer);
 
     /// <inheritdoc />
-    protected override MatterEvent? ApplyEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp)
+    private protected override MatterEvent? CreateEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp) => nodeEvent.Path.Event switch
     {
-        switch (nodeEvent.Path.Event)
+        0x0000 => new GeneralDiagnosticsHardwareFaultChangeEvent
         {
-            case 0x0000:
-            {
-                var matterEvent = new GeneralDiagnosticsHardwareFaultChangeEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.GeneralDiagnostics.HardwareFaultChangeEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _hardwareFaultChangeEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0001:
-            {
-                var matterEvent = new GeneralDiagnosticsRadioFaultChangeEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.GeneralDiagnostics.RadioFaultChangeEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _radioFaultChangeEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0002:
-            {
-                var matterEvent = new GeneralDiagnosticsNetworkFaultChangeEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.GeneralDiagnostics.NetworkFaultChangeEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _networkFaultChangeEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0003:
-            {
-                var matterEvent = new GeneralDiagnosticsBootReasonEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.GeneralDiagnostics.BootReasonEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _bootReasonEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            default:
-                return null;
-        }
-    }
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.HardwareFaultChangeEvent.Read(nodeEvent.Data)
+        },
+        0x0001 => new GeneralDiagnosticsRadioFaultChangeEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.RadioFaultChangeEvent.Read(nodeEvent.Data)
+        },
+        0x0002 => new GeneralDiagnosticsNetworkFaultChangeEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.NetworkFaultChangeEvent.Read(nodeEvent.Data)
+        },
+        0x0003 => new GeneralDiagnosticsBootReasonEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.BootReasonEvent.Read(nodeEvent.Data)
+        },
+        _ => null
+    };
 
     /// <summary>Invokes the TestEventTrigger command (0x0000).</summary>
-    public Task TestEventTriggerAsync(global::Namotion.Matter.Clusters.GeneralDiagnostics.TestEventTriggerRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.GeneralDiagnostics.Commands.TestEventTrigger, global::Namotion.Matter.Clusters.GeneralDiagnostics.CommandNames.TestEventTrigger, request, isTimed: false, cancellationToken);
+    public Task TestEventTriggerAsync(Definition.TestEventTriggerRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.TestEventTrigger, Definition.CommandNames.TestEventTrigger, request, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the TimeSnapshot command (0x0001).</summary>
-    public async Task<global::Namotion.Matter.Clusters.GeneralDiagnostics.TimeSnapshotResponse> TimeSnapshotAsync(CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.GeneralDiagnostics.TimeSnapshotResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.GeneralDiagnostics.Commands.TimeSnapshot, global::Namotion.Matter.Clusters.GeneralDiagnostics.CommandNames.TimeSnapshot, null, isTimed: false, cancellationToken));
+    public async Task<Definition.TimeSnapshotResponse> TimeSnapshotAsync(CancellationToken cancellationToken = default)
+        => Definition.TimeSnapshotResponse.Read(await InvokeAsync(Definition.Commands.TimeSnapshot, Definition.CommandNames.TimeSnapshot, null, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the PayloadTestRequest command (0x0003).</summary>
-    public async Task<global::Namotion.Matter.Clusters.GeneralDiagnostics.PayloadTestResponse> PayloadTestRequestAsync(global::Namotion.Matter.Clusters.GeneralDiagnostics.PayloadTestRequest request, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.GeneralDiagnostics.PayloadTestResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.GeneralDiagnostics.Commands.PayloadTestRequest, global::Namotion.Matter.Clusters.GeneralDiagnostics.CommandNames.PayloadTestRequest, request, isTimed: false, cancellationToken));
+    public async Task<Definition.PayloadTestResponse> PayloadTestRequestAsync(Definition.PayloadTestRequest request, CancellationToken cancellationToken = default)
+        => Definition.PayloadTestResponse.Read(await InvokeAsync(Definition.Commands.PayloadTestRequest, Definition.CommandNames.PayloadTestRequest, request, isTimed: false, cancellationToken));
 }
 
 /// <summary>The HardwareFaultChange event (0x0000) of the GeneralDiagnostics cluster.</summary>
 public sealed record GeneralDiagnosticsHardwareFaultChangeEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.GeneralDiagnostics.HardwareFaultChangeEvent Data { get; init; }
+    public required Definition.HardwareFaultChangeEvent Data { get; init; }
 }
 
 /// <summary>The RadioFaultChange event (0x0001) of the GeneralDiagnostics cluster.</summary>
 public sealed record GeneralDiagnosticsRadioFaultChangeEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.GeneralDiagnostics.RadioFaultChangeEvent Data { get; init; }
+    public required Definition.RadioFaultChangeEvent Data { get; init; }
 }
 
 /// <summary>The NetworkFaultChange event (0x0002) of the GeneralDiagnostics cluster.</summary>
 public sealed record GeneralDiagnosticsNetworkFaultChangeEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.GeneralDiagnostics.NetworkFaultChangeEvent Data { get; init; }
+    public required Definition.NetworkFaultChangeEvent Data { get; init; }
 }
 
 /// <summary>The BootReason event (0x0003) of the GeneralDiagnostics cluster.</summary>
 public sealed record GeneralDiagnosticsBootReasonEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.GeneralDiagnostics.BootReasonEvent Data { get; init; }
+    public required Definition.BootReasonEvent Data { get; init; }
 }

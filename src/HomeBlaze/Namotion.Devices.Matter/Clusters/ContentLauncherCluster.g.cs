@@ -3,10 +3,10 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.ContentLauncher;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,31 +14,29 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class ContentLauncherCluster : MatterCluster
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-    ];
-
     internal ContentLauncherCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.ContentLauncher.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>AcceptHeader (0x0000), or null when not reported.</summary>
     public partial IReadOnlyList<string>? AcceptHeader { get; internal set; }
 
     /// <summary>SupportedStreamingProtocols (0x0001), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.ContentLauncher.SupportedProtocolsBitmap? SupportedStreamingProtocols { get; internal set; }
+    public partial Definition.SupportedProtocolsBitmap? SupportedStreamingProtocols { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
@@ -46,7 +44,7 @@ public partial class ContentLauncherCluster : MatterCluster
                 AcceptHeader = value.IsNull ? null : value.GetList(static item => item.GetString());
                 break;
             case 0x0001:
-                SupportedStreamingProtocols = value.IsNull ? null : (global::Namotion.Matter.Clusters.ContentLauncher.SupportedProtocolsBitmap)value.GetUInt64();
+                SupportedStreamingProtocols = value.IsNull ? null : (Definition.SupportedProtocolsBitmap)value.GetUInt64();
                 break;
             default:
                 ApplyGlobalAttribute(attributeId, value);
@@ -55,14 +53,14 @@ public partial class ContentLauncherCluster : MatterCluster
     }
 
     /// <summary>Invokes the LaunchContent command (0x0000).</summary>
-    public async Task<global::Namotion.Matter.Clusters.ContentLauncher.LauncherResponse> LaunchContentAsync(global::Namotion.Matter.Clusters.ContentLauncher.LaunchContentRequest request, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.ContentLauncher.LauncherResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.ContentLauncher.Commands.LaunchContent, global::Namotion.Matter.Clusters.ContentLauncher.CommandNames.LaunchContent, request, isTimed: false, cancellationToken));
+    public async Task<Definition.LauncherResponse> LaunchContentAsync(Definition.LaunchContentRequest request, CancellationToken cancellationToken = default)
+        => Definition.LauncherResponse.Read(await InvokeAsync(Definition.Commands.LaunchContent, Definition.CommandNames.LaunchContent, request, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the LaunchUrl command (0x0001).</summary>
-    public async Task<global::Namotion.Matter.Clusters.ContentLauncher.LauncherResponse> LaunchUrlAsync(string contentUrl, string? displayString, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.ContentLauncher.LauncherResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.ContentLauncher.Commands.LaunchUrl, global::Namotion.Matter.Clusters.ContentLauncher.CommandNames.LaunchUrl, new global::Namotion.Matter.Clusters.ContentLauncher.LaunchUrlRequest { ContentUrl = contentUrl, DisplayString = displayString }, isTimed: false, cancellationToken));
+    public async Task<Definition.LauncherResponse> LaunchUrlAsync(string contentUrl, string? displayString, CancellationToken cancellationToken = default)
+        => Definition.LauncherResponse.Read(await InvokeAsync(Definition.Commands.LaunchUrl, Definition.CommandNames.LaunchUrl, new Definition.LaunchUrlRequest { ContentUrl = contentUrl, DisplayString = displayString }, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the LaunchUrl command (0x0001).</summary>
-    public async Task<global::Namotion.Matter.Clusters.ContentLauncher.LauncherResponse> LaunchUrlAsync(global::Namotion.Matter.Clusters.ContentLauncher.LaunchUrlRequest request, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.ContentLauncher.LauncherResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.ContentLauncher.Commands.LaunchUrl, global::Namotion.Matter.Clusters.ContentLauncher.CommandNames.LaunchUrl, request, isTimed: false, cancellationToken));
+    public async Task<Definition.LauncherResponse> LaunchUrlAsync(Definition.LaunchUrlRequest request, CancellationToken cancellationToken = default)
+        => Definition.LauncherResponse.Read(await InvokeAsync(Definition.Commands.LaunchUrl, Definition.CommandNames.LaunchUrl, request, isTimed: false, cancellationToken));
 }

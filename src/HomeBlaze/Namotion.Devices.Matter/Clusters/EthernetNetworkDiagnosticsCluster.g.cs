@@ -3,10 +3,10 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.EthernetNetworkDiagnostics;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,29 +14,16 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class EthernetNetworkDiagnosticsCluster : MatterCluster
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-        0x0002,
-        0x0003,
-        0x0004,
-        0x0005,
-        0x0006,
-        0x0007,
-        0x0008,
-    ];
-
     internal EthernetNetworkDiagnosticsCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.EthernetNetworkDiagnostics.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>PhyRate (0x0000), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.EthernetNetworkDiagnostics.PhyRateEnum? PhyRate { get; internal set; }
+    public partial Definition.PhyRateEnum? PhyRate { get; internal set; }
 
     /// <summary>FullDuplex (0x0001), or null when not reported.</summary>
     public partial bool? FullDuplex { get; internal set; }
@@ -63,15 +50,26 @@ public partial class EthernetNetworkDiagnosticsCluster : MatterCluster
     public partial ulong? TimeSinceReset { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001,
+        0x0002,
+        0x0003,
+        0x0004,
+        0x0005,
+        0x0006,
+        0x0007,
+        0x0008
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
             case 0x0000:
-                PhyRate = value.IsNull ? null : (global::Namotion.Matter.Clusters.EthernetNetworkDiagnostics.PhyRateEnum)value.GetInt32();
+                PhyRate = value.IsNull ? null : (Definition.PhyRateEnum)value.GetInt32();
                 break;
             case 0x0001:
                 FullDuplex = value.IsNull ? null : value.GetBoolean();
@@ -105,5 +103,5 @@ public partial class EthernetNetworkDiagnosticsCluster : MatterCluster
 
     /// <summary>Invokes the ResetCounts command (0x0000).</summary>
     public Task ResetCountsAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.EthernetNetworkDiagnostics.Commands.ResetCounts, global::Namotion.Matter.Clusters.EthernetNetworkDiagnostics.CommandNames.ResetCounts, null, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.ResetCounts, Definition.CommandNames.ResetCounts, null, isTimed: false, cancellationToken);
 }

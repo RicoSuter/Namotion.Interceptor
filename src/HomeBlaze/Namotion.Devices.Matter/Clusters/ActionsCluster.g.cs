@@ -3,10 +3,11 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
+using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.Actions;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,47 +15,41 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class ActionsCluster : MatterCluster, IObservable<ActionsStateChangedEvent>, IObservable<ActionsActionFailedEvent>
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-        0x0002,
-    ];
-
-    private Subject<ActionsStateChangedEvent>? _stateChangedEvents;
-
-    private Subject<ActionsActionFailedEvent>? _actionFailedEvents;
-
     internal ActionsCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.Actions.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>ActionList (0x0000), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.Actions.ActionStruct>? ActionList { get; internal set; }
+    public partial IReadOnlyList<Definition.ActionStruct>? ActionList { get; internal set; }
 
     /// <summary>EndpointLists (0x0001), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.Actions.EndpointListStruct>? EndpointLists { get; internal set; }
+    public partial IReadOnlyList<Definition.EndpointListStruct>? EndpointLists { get; internal set; }
 
     /// <summary>SetupUrl (0x0002), or null when not reported.</summary>
     public partial string? SetupUrl { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001,
+        0x0002
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
             case 0x0000:
-                ActionList = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.Actions.ActionStruct.Read);
+                ActionList = value.IsNull ? null : value.GetList(Definition.ActionStruct.Read);
                 break;
             case 0x0001:
-                EndpointLists = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.Actions.EndpointListStruct.Read);
+                EndpointLists = value.IsNull ? null : value.GetList(Definition.EndpointListStruct.Read);
                 break;
             case 0x0002:
                 SetupUrl = value.IsNull ? null : value.GetString();
@@ -65,119 +60,97 @@ public partial class ActionsCluster : MatterCluster, IObservable<ActionsStateCha
         }
     }
 
-    IDisposable IObservable<ActionsStateChangedEvent>.Subscribe(IObserver<ActionsStateChangedEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _stateChangedEvents).Subscribe(observer);
+    IDisposable IObservable<ActionsStateChangedEvent>.Subscribe(IObserver<ActionsStateChangedEvent> observer) => Events.OfType<ActionsStateChangedEvent>().Subscribe(observer);
 
-    IDisposable IObservable<ActionsActionFailedEvent>.Subscribe(IObserver<ActionsActionFailedEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _actionFailedEvents).Subscribe(observer);
+    IDisposable IObservable<ActionsActionFailedEvent>.Subscribe(IObserver<ActionsActionFailedEvent> observer) => Events.OfType<ActionsActionFailedEvent>().Subscribe(observer);
 
     /// <inheritdoc />
-    protected override MatterEvent? ApplyEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp)
+    private protected override MatterEvent? CreateEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp) => nodeEvent.Path.Event switch
     {
-        switch (nodeEvent.Path.Event)
+        0x0000 => new ActionsStateChangedEvent
         {
-            case 0x0000:
-            {
-                var matterEvent = new ActionsStateChangedEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.Actions.StateChangedEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _stateChangedEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0001:
-            {
-                var matterEvent = new ActionsActionFailedEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.Actions.ActionFailedEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _actionFailedEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            default:
-                return null;
-        }
-    }
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.StateChangedEvent.Read(nodeEvent.Data)
+        },
+        0x0001 => new ActionsActionFailedEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.ActionFailedEvent.Read(nodeEvent.Data)
+        },
+        _ => null
+    };
 
     /// <summary>Invokes the InstantAction command (0x0000).</summary>
     [Operation]
     public Task InstantActionAsync(int actionId, long? invokeId, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.Actions.Commands.InstantAction, global::Namotion.Matter.Clusters.Actions.CommandNames.InstantAction, new global::Namotion.Matter.Clusters.Actions.InstantActionRequest { ActionId = ToUInt16(actionId, nameof(actionId)), InvokeId = ToUInt32(invokeId, nameof(invokeId)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.InstantAction, Definition.CommandNames.InstantAction, new Definition.InstantActionRequest { ActionId = ToUInt16(actionId, nameof(actionId)), InvokeId = ToUInt32(invokeId, nameof(invokeId)) }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the InstantActionWithTransition command (0x0001).</summary>
     [Operation]
     public Task InstantActionWithTransitionAsync(int actionId, long? invokeId, int transitionTime, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.Actions.Commands.InstantActionWithTransition, global::Namotion.Matter.Clusters.Actions.CommandNames.InstantActionWithTransition, new global::Namotion.Matter.Clusters.Actions.InstantActionWithTransitionRequest { ActionId = ToUInt16(actionId, nameof(actionId)), InvokeId = ToUInt32(invokeId, nameof(invokeId)), TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.InstantActionWithTransition, Definition.CommandNames.InstantActionWithTransition, new Definition.InstantActionWithTransitionRequest { ActionId = ToUInt16(actionId, nameof(actionId)), InvokeId = ToUInt32(invokeId, nameof(invokeId)), TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)) }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the StartAction command (0x0002).</summary>
     [Operation]
     public Task StartActionAsync(int actionId, long? invokeId, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.Actions.Commands.StartAction, global::Namotion.Matter.Clusters.Actions.CommandNames.StartAction, new global::Namotion.Matter.Clusters.Actions.StartActionRequest { ActionId = ToUInt16(actionId, nameof(actionId)), InvokeId = ToUInt32(invokeId, nameof(invokeId)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.StartAction, Definition.CommandNames.StartAction, new Definition.StartActionRequest { ActionId = ToUInt16(actionId, nameof(actionId)), InvokeId = ToUInt32(invokeId, nameof(invokeId)) }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the StartActionWithDuration command (0x0003).</summary>
     [Operation]
     public Task StartActionWithDurationAsync(int actionId, long? invokeId, long duration, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.Actions.Commands.StartActionWithDuration, global::Namotion.Matter.Clusters.Actions.CommandNames.StartActionWithDuration, new global::Namotion.Matter.Clusters.Actions.StartActionWithDurationRequest { ActionId = ToUInt16(actionId, nameof(actionId)), InvokeId = ToUInt32(invokeId, nameof(invokeId)), Duration = ToUInt32(duration, nameof(duration)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.StartActionWithDuration, Definition.CommandNames.StartActionWithDuration, new Definition.StartActionWithDurationRequest { ActionId = ToUInt16(actionId, nameof(actionId)), InvokeId = ToUInt32(invokeId, nameof(invokeId)), Duration = ToUInt32(duration, nameof(duration)) }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the StopAction command (0x0004).</summary>
     [Operation]
     public Task StopActionAsync(int actionId, long? invokeId, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.Actions.Commands.StopAction, global::Namotion.Matter.Clusters.Actions.CommandNames.StopAction, new global::Namotion.Matter.Clusters.Actions.StopActionRequest { ActionId = ToUInt16(actionId, nameof(actionId)), InvokeId = ToUInt32(invokeId, nameof(invokeId)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.StopAction, Definition.CommandNames.StopAction, new Definition.StopActionRequest { ActionId = ToUInt16(actionId, nameof(actionId)), InvokeId = ToUInt32(invokeId, nameof(invokeId)) }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the PauseAction command (0x0005).</summary>
     [Operation]
     public Task PauseActionAsync(int actionId, long? invokeId, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.Actions.Commands.PauseAction, global::Namotion.Matter.Clusters.Actions.CommandNames.PauseAction, new global::Namotion.Matter.Clusters.Actions.PauseActionRequest { ActionId = ToUInt16(actionId, nameof(actionId)), InvokeId = ToUInt32(invokeId, nameof(invokeId)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.PauseAction, Definition.CommandNames.PauseAction, new Definition.PauseActionRequest { ActionId = ToUInt16(actionId, nameof(actionId)), InvokeId = ToUInt32(invokeId, nameof(invokeId)) }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the PauseActionWithDuration command (0x0006).</summary>
     [Operation]
     public Task PauseActionWithDurationAsync(int actionId, long? invokeId, long duration, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.Actions.Commands.PauseActionWithDuration, global::Namotion.Matter.Clusters.Actions.CommandNames.PauseActionWithDuration, new global::Namotion.Matter.Clusters.Actions.PauseActionWithDurationRequest { ActionId = ToUInt16(actionId, nameof(actionId)), InvokeId = ToUInt32(invokeId, nameof(invokeId)), Duration = ToUInt32(duration, nameof(duration)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.PauseActionWithDuration, Definition.CommandNames.PauseActionWithDuration, new Definition.PauseActionWithDurationRequest { ActionId = ToUInt16(actionId, nameof(actionId)), InvokeId = ToUInt32(invokeId, nameof(invokeId)), Duration = ToUInt32(duration, nameof(duration)) }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the ResumeAction command (0x0007).</summary>
     [Operation]
     public Task ResumeActionAsync(int actionId, long? invokeId, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.Actions.Commands.ResumeAction, global::Namotion.Matter.Clusters.Actions.CommandNames.ResumeAction, new global::Namotion.Matter.Clusters.Actions.ResumeActionRequest { ActionId = ToUInt16(actionId, nameof(actionId)), InvokeId = ToUInt32(invokeId, nameof(invokeId)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.ResumeAction, Definition.CommandNames.ResumeAction, new Definition.ResumeActionRequest { ActionId = ToUInt16(actionId, nameof(actionId)), InvokeId = ToUInt32(invokeId, nameof(invokeId)) }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the EnableAction command (0x0008).</summary>
     [Operation]
     public Task EnableActionAsync(int actionId, long? invokeId, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.Actions.Commands.EnableAction, global::Namotion.Matter.Clusters.Actions.CommandNames.EnableAction, new global::Namotion.Matter.Clusters.Actions.EnableActionRequest { ActionId = ToUInt16(actionId, nameof(actionId)), InvokeId = ToUInt32(invokeId, nameof(invokeId)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.EnableAction, Definition.CommandNames.EnableAction, new Definition.EnableActionRequest { ActionId = ToUInt16(actionId, nameof(actionId)), InvokeId = ToUInt32(invokeId, nameof(invokeId)) }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the EnableActionWithDuration command (0x0009).</summary>
     [Operation]
     public Task EnableActionWithDurationAsync(int actionId, long? invokeId, long duration, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.Actions.Commands.EnableActionWithDuration, global::Namotion.Matter.Clusters.Actions.CommandNames.EnableActionWithDuration, new global::Namotion.Matter.Clusters.Actions.EnableActionWithDurationRequest { ActionId = ToUInt16(actionId, nameof(actionId)), InvokeId = ToUInt32(invokeId, nameof(invokeId)), Duration = ToUInt32(duration, nameof(duration)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.EnableActionWithDuration, Definition.CommandNames.EnableActionWithDuration, new Definition.EnableActionWithDurationRequest { ActionId = ToUInt16(actionId, nameof(actionId)), InvokeId = ToUInt32(invokeId, nameof(invokeId)), Duration = ToUInt32(duration, nameof(duration)) }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the DisableAction command (0x000A).</summary>
     [Operation]
     public Task DisableActionAsync(int actionId, long? invokeId, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.Actions.Commands.DisableAction, global::Namotion.Matter.Clusters.Actions.CommandNames.DisableAction, new global::Namotion.Matter.Clusters.Actions.DisableActionRequest { ActionId = ToUInt16(actionId, nameof(actionId)), InvokeId = ToUInt32(invokeId, nameof(invokeId)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.DisableAction, Definition.CommandNames.DisableAction, new Definition.DisableActionRequest { ActionId = ToUInt16(actionId, nameof(actionId)), InvokeId = ToUInt32(invokeId, nameof(invokeId)) }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the DisableActionWithDuration command (0x000B).</summary>
     [Operation]
     public Task DisableActionWithDurationAsync(int actionId, long? invokeId, long duration, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.Actions.Commands.DisableActionWithDuration, global::Namotion.Matter.Clusters.Actions.CommandNames.DisableActionWithDuration, new global::Namotion.Matter.Clusters.Actions.DisableActionWithDurationRequest { ActionId = ToUInt16(actionId, nameof(actionId)), InvokeId = ToUInt32(invokeId, nameof(invokeId)), Duration = ToUInt32(duration, nameof(duration)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.DisableActionWithDuration, Definition.CommandNames.DisableActionWithDuration, new Definition.DisableActionWithDurationRequest { ActionId = ToUInt16(actionId, nameof(actionId)), InvokeId = ToUInt32(invokeId, nameof(invokeId)), Duration = ToUInt32(duration, nameof(duration)) }, isTimed: false, cancellationToken);
 }
 
 /// <summary>The StateChanged event (0x0000) of the Actions cluster.</summary>
 public sealed record ActionsStateChangedEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.Actions.StateChangedEvent Data { get; init; }
+    public required Definition.StateChangedEvent Data { get; init; }
 }
 
 /// <summary>The ActionFailed event (0x0001) of the Actions cluster.</summary>
 public sealed record ActionsActionFailedEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.Actions.ActionFailedEvent Data { get; init; }
+    public required Definition.ActionFailedEvent Data { get; init; }
 }

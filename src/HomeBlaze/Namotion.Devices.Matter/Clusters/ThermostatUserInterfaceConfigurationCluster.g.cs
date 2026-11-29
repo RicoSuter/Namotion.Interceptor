@@ -3,10 +3,10 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.ThermostatUserInterfaceConfiguration;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,46 +14,44 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class ThermostatUserInterfaceConfigurationCluster : MatterCluster
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-        0x0002,
-    ];
-
     internal ThermostatUserInterfaceConfigurationCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.ThermostatUserInterfaceConfiguration.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>TemperatureDisplayMode (0x0000), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.ThermostatUserInterfaceConfiguration.TemperatureDisplayModeEnum? TemperatureDisplayMode { get; internal set; }
+    public partial Definition.TemperatureDisplayModeEnum? TemperatureDisplayMode { get; internal set; }
 
     /// <summary>KeypadLockout (0x0001), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.ThermostatUserInterfaceConfiguration.KeypadLockoutEnum? KeypadLockout { get; internal set; }
+    public partial Definition.KeypadLockoutEnum? KeypadLockout { get; internal set; }
 
     /// <summary>ScheduleProgrammingVisibility (0x0002), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.ThermostatUserInterfaceConfiguration.ScheduleProgrammingVisibilityEnum? ScheduleProgrammingVisibility { get; internal set; }
+    public partial Definition.ScheduleProgrammingVisibilityEnum? ScheduleProgrammingVisibility { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001,
+        0x0002
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
             case 0x0000:
-                TemperatureDisplayMode = value.IsNull ? null : (global::Namotion.Matter.Clusters.ThermostatUserInterfaceConfiguration.TemperatureDisplayModeEnum)value.GetInt32();
+                TemperatureDisplayMode = value.IsNull ? null : (Definition.TemperatureDisplayModeEnum)value.GetInt32();
                 break;
             case 0x0001:
-                KeypadLockout = value.IsNull ? null : (global::Namotion.Matter.Clusters.ThermostatUserInterfaceConfiguration.KeypadLockoutEnum)value.GetInt32();
+                KeypadLockout = value.IsNull ? null : (Definition.KeypadLockoutEnum)value.GetInt32();
                 break;
             case 0x0002:
-                ScheduleProgrammingVisibility = value.IsNull ? null : (global::Namotion.Matter.Clusters.ThermostatUserInterfaceConfiguration.ScheduleProgrammingVisibilityEnum)value.GetInt32();
+                ScheduleProgrammingVisibility = value.IsNull ? null : (Definition.ScheduleProgrammingVisibilityEnum)value.GetInt32();
                 break;
             default:
                 ApplyGlobalAttribute(attributeId, value);
@@ -62,23 +60,14 @@ public partial class ThermostatUserInterfaceConfigurationCluster : MatterCluster
     }
 
     /// <summary>Writes the TemperatureDisplayMode attribute (0x0000); the new value arrives as an attribute update.</summary>
-    public Task SetTemperatureDisplayModeAsync(global::Namotion.Matter.Clusters.ThermostatUserInterfaceConfiguration.TemperatureDisplayModeEnum value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0000, MatterPayload.Create(writer =>
-        {
-            writer.WriteUInt64((ulong)value);
-        }), cancellationToken);
+    public Task SetTemperatureDisplayModeAsync(Definition.TemperatureDisplayModeEnum value, CancellationToken cancellationToken = default)
+        => WriteAttributeAsync(0x0000, (ulong?)value, cancellationToken);
 
     /// <summary>Writes the KeypadLockout attribute (0x0001); the new value arrives as an attribute update.</summary>
-    public Task SetKeypadLockoutAsync(global::Namotion.Matter.Clusters.ThermostatUserInterfaceConfiguration.KeypadLockoutEnum value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0001, MatterPayload.Create(writer =>
-        {
-            writer.WriteUInt64((ulong)value);
-        }), cancellationToken);
+    public Task SetKeypadLockoutAsync(Definition.KeypadLockoutEnum value, CancellationToken cancellationToken = default)
+        => WriteAttributeAsync(0x0001, (ulong?)value, cancellationToken);
 
     /// <summary>Writes the ScheduleProgrammingVisibility attribute (0x0002); the new value arrives as an attribute update.</summary>
-    public Task SetScheduleProgrammingVisibilityAsync(global::Namotion.Matter.Clusters.ThermostatUserInterfaceConfiguration.ScheduleProgrammingVisibilityEnum value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0002, MatterPayload.Create(writer =>
-        {
-            writer.WriteUInt64((ulong)value);
-        }), cancellationToken);
+    public Task SetScheduleProgrammingVisibilityAsync(Definition.ScheduleProgrammingVisibilityEnum value, CancellationToken cancellationToken = default)
+        => WriteAttributeAsync(0x0002, (ulong?)value, cancellationToken);
 }

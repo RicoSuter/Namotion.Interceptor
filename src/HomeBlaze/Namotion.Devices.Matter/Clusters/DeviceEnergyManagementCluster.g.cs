@@ -3,10 +3,11 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
+using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.DeviceEnergyManagement;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,42 +15,22 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class DeviceEnergyManagementCluster : MatterCluster, IObservable<DeviceEnergyManagementPowerAdjustStartEvent>, IObservable<DeviceEnergyManagementPowerAdjustEndEvent>, IObservable<DeviceEnergyManagementPausedEvent>, IObservable<DeviceEnergyManagementResumedEvent>
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-        0x0002,
-        0x0003,
-        0x0004,
-        0x0005,
-        0x0006,
-        0x0007,
-    ];
-
-    private Subject<DeviceEnergyManagementPowerAdjustStartEvent>? _powerAdjustStartEvents;
-
-    private Subject<DeviceEnergyManagementPowerAdjustEndEvent>? _powerAdjustEndEvents;
-
-    private Subject<DeviceEnergyManagementPausedEvent>? _pausedEvents;
-
-    private Subject<DeviceEnergyManagementResumedEvent>? _resumedEvents;
-
     internal DeviceEnergyManagementCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.DeviceEnergyManagement.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>EsaType (0x0000), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.DeviceEnergyManagement.EsaTypeEnum? EsaType { get; internal set; }
+    public partial Definition.EsaTypeEnum? EsaType { get; internal set; }
 
     /// <summary>EsaCanGenerate (0x0001), or null when not reported.</summary>
     public partial bool? EsaCanGenerate { get; internal set; }
 
     /// <summary>EsaState (0x0002), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.DeviceEnergyManagement.EsaStateEnum? EsaState { get; internal set; }
+    public partial Definition.EsaStateEnum? EsaState { get; internal set; }
 
     /// <summary>AbsMinPower (0x0003), or null when not reported.</summary>
     public partial long? AbsMinPower { get; internal set; }
@@ -58,30 +39,40 @@ public partial class DeviceEnergyManagementCluster : MatterCluster, IObservable<
     public partial long? AbsMaxPower { get; internal set; }
 
     /// <summary>PowerAdjustmentCapability (0x0005), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.DeviceEnergyManagement.PowerAdjustCapabilityStruct? PowerAdjustmentCapability { get; internal set; }
+    public partial Definition.PowerAdjustCapabilityStruct? PowerAdjustmentCapability { get; internal set; }
 
     /// <summary>Forecast (0x0006), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.DeviceEnergyManagement.ForecastStruct? Forecast { get; internal set; }
+    public partial Definition.ForecastStruct? Forecast { get; internal set; }
 
     /// <summary>OptOutState (0x0007), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.DeviceEnergyManagement.OptOutStateEnum? OptOutState { get; internal set; }
+    public partial Definition.OptOutStateEnum? OptOutState { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001,
+        0x0002,
+        0x0003,
+        0x0004,
+        0x0005,
+        0x0006,
+        0x0007
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
             case 0x0000:
-                EsaType = value.IsNull ? null : (global::Namotion.Matter.Clusters.DeviceEnergyManagement.EsaTypeEnum)value.GetInt32();
+                EsaType = value.IsNull ? null : (Definition.EsaTypeEnum)value.GetInt32();
                 break;
             case 0x0001:
                 EsaCanGenerate = value.IsNull ? null : value.GetBoolean();
                 break;
             case 0x0002:
-                EsaState = value.IsNull ? null : (global::Namotion.Matter.Clusters.DeviceEnergyManagement.EsaStateEnum)value.GetInt32();
+                EsaState = value.IsNull ? null : (Definition.EsaStateEnum)value.GetInt32();
                 break;
             case 0x0003:
                 AbsMinPower = value.IsNull ? null : value.GetInt64();
@@ -90,13 +81,13 @@ public partial class DeviceEnergyManagementCluster : MatterCluster, IObservable<
                 AbsMaxPower = value.IsNull ? null : value.GetInt64();
                 break;
             case 0x0005:
-                PowerAdjustmentCapability = value.IsNull ? null : global::Namotion.Matter.Clusters.DeviceEnergyManagement.PowerAdjustCapabilityStruct.Read(value);
+                PowerAdjustmentCapability = value.IsNull ? null : Definition.PowerAdjustCapabilityStruct.Read(value);
                 break;
             case 0x0006:
-                Forecast = value.IsNull ? null : global::Namotion.Matter.Clusters.DeviceEnergyManagement.ForecastStruct.Read(value);
+                Forecast = value.IsNull ? null : Definition.ForecastStruct.Read(value);
                 break;
             case 0x0007:
-                OptOutState = value.IsNull ? null : (global::Namotion.Matter.Clusters.DeviceEnergyManagement.OptOutStateEnum)value.GetInt32();
+                OptOutState = value.IsNull ? null : (Definition.OptOutStateEnum)value.GetInt32();
                 break;
             default:
                 ApplyGlobalAttribute(attributeId, value);
@@ -104,114 +95,74 @@ public partial class DeviceEnergyManagementCluster : MatterCluster, IObservable<
         }
     }
 
-    IDisposable IObservable<DeviceEnergyManagementPowerAdjustStartEvent>.Subscribe(IObserver<DeviceEnergyManagementPowerAdjustStartEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _powerAdjustStartEvents).Subscribe(observer);
+    IDisposable IObservable<DeviceEnergyManagementPowerAdjustStartEvent>.Subscribe(IObserver<DeviceEnergyManagementPowerAdjustStartEvent> observer) => Events.OfType<DeviceEnergyManagementPowerAdjustStartEvent>().Subscribe(observer);
 
-    IDisposable IObservable<DeviceEnergyManagementPowerAdjustEndEvent>.Subscribe(IObserver<DeviceEnergyManagementPowerAdjustEndEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _powerAdjustEndEvents).Subscribe(observer);
+    IDisposable IObservable<DeviceEnergyManagementPowerAdjustEndEvent>.Subscribe(IObserver<DeviceEnergyManagementPowerAdjustEndEvent> observer) => Events.OfType<DeviceEnergyManagementPowerAdjustEndEvent>().Subscribe(observer);
 
-    IDisposable IObservable<DeviceEnergyManagementPausedEvent>.Subscribe(IObserver<DeviceEnergyManagementPausedEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _pausedEvents).Subscribe(observer);
+    IDisposable IObservable<DeviceEnergyManagementPausedEvent>.Subscribe(IObserver<DeviceEnergyManagementPausedEvent> observer) => Events.OfType<DeviceEnergyManagementPausedEvent>().Subscribe(observer);
 
-    IDisposable IObservable<DeviceEnergyManagementResumedEvent>.Subscribe(IObserver<DeviceEnergyManagementResumedEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _resumedEvents).Subscribe(observer);
+    IDisposable IObservable<DeviceEnergyManagementResumedEvent>.Subscribe(IObserver<DeviceEnergyManagementResumedEvent> observer) => Events.OfType<DeviceEnergyManagementResumedEvent>().Subscribe(observer);
 
     /// <inheritdoc />
-    protected override MatterEvent? ApplyEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp)
+    private protected override MatterEvent? CreateEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp) => nodeEvent.Path.Event switch
     {
-        switch (nodeEvent.Path.Event)
+        0x0000 => new DeviceEnergyManagementPowerAdjustStartEvent
         {
-            case 0x0000:
-            {
-                var matterEvent = new DeviceEnergyManagementPowerAdjustStartEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                };
-                Volatile.Read(ref _powerAdjustStartEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0001:
-            {
-                var matterEvent = new DeviceEnergyManagementPowerAdjustEndEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.DeviceEnergyManagement.PowerAdjustEndEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _powerAdjustEndEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0002:
-            {
-                var matterEvent = new DeviceEnergyManagementPausedEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                };
-                Volatile.Read(ref _pausedEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0003:
-            {
-                var matterEvent = new DeviceEnergyManagementResumedEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.DeviceEnergyManagement.ResumedEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _resumedEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            default:
-                return null;
-        }
-    }
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority
+        },
+        0x0001 => new DeviceEnergyManagementPowerAdjustEndEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.PowerAdjustEndEvent.Read(nodeEvent.Data)
+        },
+        0x0002 => new DeviceEnergyManagementPausedEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority
+        },
+        0x0003 => new DeviceEnergyManagementResumedEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.ResumedEvent.Read(nodeEvent.Data)
+        },
+        _ => null
+    };
 
     /// <summary>Invokes the PowerAdjustRequest command (0x0000).</summary>
     [Operation]
-    public Task PowerAdjustRequestAsync(long power, long duration, global::Namotion.Matter.Clusters.DeviceEnergyManagement.AdjustmentCauseEnum cause, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.DeviceEnergyManagement.Commands.PowerAdjustRequest, global::Namotion.Matter.Clusters.DeviceEnergyManagement.CommandNames.PowerAdjustRequest, new global::Namotion.Matter.Clusters.DeviceEnergyManagement.PowerAdjustRequest { Power = power, Duration = ToUInt32(duration, nameof(duration)), Cause = cause }, isTimed: false, cancellationToken);
+    public Task PowerAdjustRequestAsync(long power, long duration, Definition.AdjustmentCauseEnum cause, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.PowerAdjustRequest, Definition.CommandNames.PowerAdjustRequest, new Definition.PowerAdjustRequest { Power = power, Duration = ToUInt32(duration, nameof(duration)), Cause = cause }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the CancelPowerAdjustRequest command (0x0001).</summary>
     [Operation]
     public Task CancelPowerAdjustRequestAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.DeviceEnergyManagement.Commands.CancelPowerAdjustRequest, global::Namotion.Matter.Clusters.DeviceEnergyManagement.CommandNames.CancelPowerAdjustRequest, null, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.CancelPowerAdjustRequest, Definition.CommandNames.CancelPowerAdjustRequest, null, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the StartTimeAdjustRequest command (0x0002).</summary>
-    public Task StartTimeAdjustRequestAsync(global::Namotion.Matter.Clusters.DeviceEnergyManagement.StartTimeAdjustRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.DeviceEnergyManagement.Commands.StartTimeAdjustRequest, global::Namotion.Matter.Clusters.DeviceEnergyManagement.CommandNames.StartTimeAdjustRequest, request, isTimed: false, cancellationToken);
+    public Task StartTimeAdjustRequestAsync(Definition.StartTimeAdjustRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.StartTimeAdjustRequest, Definition.CommandNames.StartTimeAdjustRequest, request, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the PauseRequest command (0x0003).</summary>
     [Operation]
-    public Task PauseRequestAsync(long duration, global::Namotion.Matter.Clusters.DeviceEnergyManagement.AdjustmentCauseEnum cause, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.DeviceEnergyManagement.Commands.PauseRequest, global::Namotion.Matter.Clusters.DeviceEnergyManagement.CommandNames.PauseRequest, new global::Namotion.Matter.Clusters.DeviceEnergyManagement.PauseRequest { Duration = ToUInt32(duration, nameof(duration)), Cause = cause }, isTimed: false, cancellationToken);
+    public Task PauseRequestAsync(long duration, Definition.AdjustmentCauseEnum cause, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.PauseRequest, Definition.CommandNames.PauseRequest, new Definition.PauseRequest { Duration = ToUInt32(duration, nameof(duration)), Cause = cause }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the ResumeRequest command (0x0004).</summary>
     [Operation]
     public Task ResumeRequestAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.DeviceEnergyManagement.Commands.ResumeRequest, global::Namotion.Matter.Clusters.DeviceEnergyManagement.CommandNames.ResumeRequest, null, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.ResumeRequest, Definition.CommandNames.ResumeRequest, null, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the ModifyForecastRequest command (0x0005).</summary>
-    public Task ModifyForecastRequestAsync(global::Namotion.Matter.Clusters.DeviceEnergyManagement.ModifyForecastRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.DeviceEnergyManagement.Commands.ModifyForecastRequest, global::Namotion.Matter.Clusters.DeviceEnergyManagement.CommandNames.ModifyForecastRequest, request, isTimed: false, cancellationToken);
+    public Task ModifyForecastRequestAsync(Definition.ModifyForecastRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.ModifyForecastRequest, Definition.CommandNames.ModifyForecastRequest, request, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the RequestConstraintBasedForecast command (0x0006).</summary>
-    public Task RequestConstraintBasedForecastAsync(global::Namotion.Matter.Clusters.DeviceEnergyManagement.RequestConstraintBasedForecastRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.DeviceEnergyManagement.Commands.RequestConstraintBasedForecast, global::Namotion.Matter.Clusters.DeviceEnergyManagement.CommandNames.RequestConstraintBasedForecast, request, isTimed: false, cancellationToken);
+    public Task RequestConstraintBasedForecastAsync(Definition.RequestConstraintBasedForecastRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.RequestConstraintBasedForecast, Definition.CommandNames.RequestConstraintBasedForecast, request, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the CancelRequest command (0x0007).</summary>
     [Operation]
     public Task CancelRequestAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.DeviceEnergyManagement.Commands.CancelRequest, global::Namotion.Matter.Clusters.DeviceEnergyManagement.CommandNames.CancelRequest, null, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.CancelRequest, Definition.CommandNames.CancelRequest, null, isTimed: false, cancellationToken);
 }
 
 /// <summary>The PowerAdjustStart event (0x0000) of the DeviceEnergyManagement cluster.</summary>
@@ -223,7 +174,7 @@ public sealed record DeviceEnergyManagementPowerAdjustStartEvent : MatterEvent
 public sealed record DeviceEnergyManagementPowerAdjustEndEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.DeviceEnergyManagement.PowerAdjustEndEvent Data { get; init; }
+    public required Definition.PowerAdjustEndEvent Data { get; init; }
 }
 
 /// <summary>The Paused event (0x0002) of the DeviceEnergyManagement cluster.</summary>
@@ -235,5 +186,5 @@ public sealed record DeviceEnergyManagementPausedEvent : MatterEvent
 public sealed record DeviceEnergyManagementResumedEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.DeviceEnergyManagement.ResumedEvent Data { get; init; }
+    public required Definition.ResumedEvent Data { get; init; }
 }

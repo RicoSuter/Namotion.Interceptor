@@ -3,10 +3,11 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
+using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.ElectricalEnergyMeasurement;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,51 +15,45 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class ElectricalEnergyMeasurementCluster : MatterCluster, IObservable<ElectricalEnergyMeasurementCumulativeEnergyMeasuredEvent>, IObservable<ElectricalEnergyMeasurementPeriodicEnergyMeasuredEvent>
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-        0x0002,
-        0x0003,
-        0x0004,
-        0x0005,
-    ];
-
-    private Subject<ElectricalEnergyMeasurementCumulativeEnergyMeasuredEvent>? _cumulativeEnergyMeasuredEvents;
-
-    private Subject<ElectricalEnergyMeasurementPeriodicEnergyMeasuredEvent>? _periodicEnergyMeasuredEvents;
-
     internal ElectricalEnergyMeasurementCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.ElectricalEnergyMeasurement.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>Accuracy (0x0000), or null when not reported.</summary>
     public partial global::Namotion.Matter.Clusters.Globals.MeasurementAccuracyStruct? Accuracy { get; internal set; }
 
     /// <summary>CumulativeEnergyImported (0x0001), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.ElectricalEnergyMeasurement.EnergyMeasurementStruct? CumulativeEnergyImported { get; internal set; }
+    public partial Definition.EnergyMeasurementStruct? CumulativeEnergyImported { get; internal set; }
 
     /// <summary>CumulativeEnergyExported (0x0002), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.ElectricalEnergyMeasurement.EnergyMeasurementStruct? CumulativeEnergyExported { get; internal set; }
+    public partial Definition.EnergyMeasurementStruct? CumulativeEnergyExported { get; internal set; }
 
     /// <summary>PeriodicEnergyImported (0x0003), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.ElectricalEnergyMeasurement.EnergyMeasurementStruct? PeriodicEnergyImported { get; internal set; }
+    public partial Definition.EnergyMeasurementStruct? PeriodicEnergyImported { get; internal set; }
 
     /// <summary>PeriodicEnergyExported (0x0004), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.ElectricalEnergyMeasurement.EnergyMeasurementStruct? PeriodicEnergyExported { get; internal set; }
+    public partial Definition.EnergyMeasurementStruct? PeriodicEnergyExported { get; internal set; }
 
     /// <summary>CumulativeEnergyReset (0x0005), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.ElectricalEnergyMeasurement.CumulativeEnergyResetStruct? CumulativeEnergyReset { get; internal set; }
+    public partial Definition.CumulativeEnergyResetStruct? CumulativeEnergyReset { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001,
+        0x0002,
+        0x0003,
+        0x0004,
+        0x0005
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
@@ -66,19 +61,19 @@ public partial class ElectricalEnergyMeasurementCluster : MatterCluster, IObserv
                 Accuracy = value.IsNull ? null : global::Namotion.Matter.Clusters.Globals.MeasurementAccuracyStruct.Read(value);
                 break;
             case 0x0001:
-                CumulativeEnergyImported = value.IsNull ? null : global::Namotion.Matter.Clusters.ElectricalEnergyMeasurement.EnergyMeasurementStruct.Read(value);
+                CumulativeEnergyImported = value.IsNull ? null : Definition.EnergyMeasurementStruct.Read(value);
                 break;
             case 0x0002:
-                CumulativeEnergyExported = value.IsNull ? null : global::Namotion.Matter.Clusters.ElectricalEnergyMeasurement.EnergyMeasurementStruct.Read(value);
+                CumulativeEnergyExported = value.IsNull ? null : Definition.EnergyMeasurementStruct.Read(value);
                 break;
             case 0x0003:
-                PeriodicEnergyImported = value.IsNull ? null : global::Namotion.Matter.Clusters.ElectricalEnergyMeasurement.EnergyMeasurementStruct.Read(value);
+                PeriodicEnergyImported = value.IsNull ? null : Definition.EnergyMeasurementStruct.Read(value);
                 break;
             case 0x0004:
-                PeriodicEnergyExported = value.IsNull ? null : global::Namotion.Matter.Clusters.ElectricalEnergyMeasurement.EnergyMeasurementStruct.Read(value);
+                PeriodicEnergyExported = value.IsNull ? null : Definition.EnergyMeasurementStruct.Read(value);
                 break;
             case 0x0005:
-                CumulativeEnergyReset = value.IsNull ? null : global::Namotion.Matter.Clusters.ElectricalEnergyMeasurement.CumulativeEnergyResetStruct.Read(value);
+                CumulativeEnergyReset = value.IsNull ? null : Definition.CumulativeEnergyResetStruct.Read(value);
                 break;
             default:
                 ApplyGlobalAttribute(attributeId, value);
@@ -86,59 +81,37 @@ public partial class ElectricalEnergyMeasurementCluster : MatterCluster, IObserv
         }
     }
 
-    IDisposable IObservable<ElectricalEnergyMeasurementCumulativeEnergyMeasuredEvent>.Subscribe(IObserver<ElectricalEnergyMeasurementCumulativeEnergyMeasuredEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _cumulativeEnergyMeasuredEvents).Subscribe(observer);
+    IDisposable IObservable<ElectricalEnergyMeasurementCumulativeEnergyMeasuredEvent>.Subscribe(IObserver<ElectricalEnergyMeasurementCumulativeEnergyMeasuredEvent> observer) => Events.OfType<ElectricalEnergyMeasurementCumulativeEnergyMeasuredEvent>().Subscribe(observer);
 
-    IDisposable IObservable<ElectricalEnergyMeasurementPeriodicEnergyMeasuredEvent>.Subscribe(IObserver<ElectricalEnergyMeasurementPeriodicEnergyMeasuredEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _periodicEnergyMeasuredEvents).Subscribe(observer);
+    IDisposable IObservable<ElectricalEnergyMeasurementPeriodicEnergyMeasuredEvent>.Subscribe(IObserver<ElectricalEnergyMeasurementPeriodicEnergyMeasuredEvent> observer) => Events.OfType<ElectricalEnergyMeasurementPeriodicEnergyMeasuredEvent>().Subscribe(observer);
 
     /// <inheritdoc />
-    protected override MatterEvent? ApplyEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp)
+    private protected override MatterEvent? CreateEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp) => nodeEvent.Path.Event switch
     {
-        switch (nodeEvent.Path.Event)
+        0x0000 => new ElectricalEnergyMeasurementCumulativeEnergyMeasuredEvent
         {
-            case 0x0000:
-            {
-                var matterEvent = new ElectricalEnergyMeasurementCumulativeEnergyMeasuredEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.ElectricalEnergyMeasurement.CumulativeEnergyMeasuredEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _cumulativeEnergyMeasuredEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0001:
-            {
-                var matterEvent = new ElectricalEnergyMeasurementPeriodicEnergyMeasuredEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.ElectricalEnergyMeasurement.PeriodicEnergyMeasuredEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _periodicEnergyMeasuredEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            default:
-                return null;
-        }
-    }
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.CumulativeEnergyMeasuredEvent.Read(nodeEvent.Data)
+        },
+        0x0001 => new ElectricalEnergyMeasurementPeriodicEnergyMeasuredEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.PeriodicEnergyMeasuredEvent.Read(nodeEvent.Data)
+        },
+        _ => null
+    };
 }
 
 /// <summary>The CumulativeEnergyMeasured event (0x0000) of the ElectricalEnergyMeasurement cluster.</summary>
 public sealed record ElectricalEnergyMeasurementCumulativeEnergyMeasuredEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.ElectricalEnergyMeasurement.CumulativeEnergyMeasuredEvent Data { get; init; }
+    public required Definition.CumulativeEnergyMeasuredEvent Data { get; init; }
 }
 
 /// <summary>The PeriodicEnergyMeasured event (0x0001) of the ElectricalEnergyMeasurement cluster.</summary>
 public sealed record ElectricalEnergyMeasurementPeriodicEnergyMeasuredEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.ElectricalEnergyMeasurement.PeriodicEnergyMeasuredEvent Data { get; init; }
+    public required Definition.PeriodicEnergyMeasuredEvent Data { get; init; }
 }

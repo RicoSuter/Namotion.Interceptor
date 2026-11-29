@@ -3,10 +3,10 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.TlsCertificateManagement;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,39 +14,37 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class TlsCertificateManagementCluster : MatterCluster
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-        0x0002,
-        0x0003,
-    ];
-
     internal TlsCertificateManagementCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.TlsCertificateManagement.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>MaxRootCertificates (0x0000), or null when not reported.</summary>
     public partial byte? MaxRootCertificates { get; internal set; }
 
     /// <summary>ProvisionedRootCertificates (0x0001), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.TlsCertificateManagement.TlsCertStruct>? ProvisionedRootCertificates { get; internal set; }
+    public partial IReadOnlyList<Definition.TlsCertStruct>? ProvisionedRootCertificates { get; internal set; }
 
     /// <summary>MaxClientCertificates (0x0002), or null when not reported.</summary>
     public partial byte? MaxClientCertificates { get; internal set; }
 
     /// <summary>ProvisionedClientCertificates (0x0003), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.TlsCertificateManagement.TlsClientCertificateDetailStruct>? ProvisionedClientCertificates { get; internal set; }
+    public partial IReadOnlyList<Definition.TlsClientCertificateDetailStruct>? ProvisionedClientCertificates { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001,
+        0x0002,
+        0x0003
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
@@ -54,13 +52,13 @@ public partial class TlsCertificateManagementCluster : MatterCluster
                 MaxRootCertificates = value.IsNull ? null : value.GetByte();
                 break;
             case 0x0001:
-                ProvisionedRootCertificates = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.TlsCertificateManagement.TlsCertStruct.Read);
+                ProvisionedRootCertificates = value.IsNull ? null : value.GetList(Definition.TlsCertStruct.Read);
                 break;
             case 0x0002:
                 MaxClientCertificates = value.IsNull ? null : value.GetByte();
                 break;
             case 0x0003:
-                ProvisionedClientCertificates = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.TlsCertificateManagement.TlsClientCertificateDetailStruct.Read);
+                ProvisionedClientCertificates = value.IsNull ? null : value.GetList(Definition.TlsClientCertificateDetailStruct.Read);
                 break;
             default:
                 ApplyGlobalAttribute(attributeId, value);
@@ -69,40 +67,40 @@ public partial class TlsCertificateManagementCluster : MatterCluster
     }
 
     /// <summary>Invokes the ProvisionRootCertificate command (0x0000).</summary>
-    public async Task<global::Namotion.Matter.Clusters.TlsCertificateManagement.ProvisionRootCertificateResponse> ProvisionRootCertificateAsync(global::Namotion.Matter.Clusters.TlsCertificateManagement.ProvisionRootCertificateRequest request, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.TlsCertificateManagement.ProvisionRootCertificateResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.TlsCertificateManagement.Commands.ProvisionRootCertificate, global::Namotion.Matter.Clusters.TlsCertificateManagement.CommandNames.ProvisionRootCertificate, request, isTimed: false, cancellationToken));
+    public async Task<Definition.ProvisionRootCertificateResponse> ProvisionRootCertificateAsync(Definition.ProvisionRootCertificateRequest request, CancellationToken cancellationToken = default)
+        => Definition.ProvisionRootCertificateResponse.Read(await InvokeAsync(Definition.Commands.ProvisionRootCertificate, Definition.CommandNames.ProvisionRootCertificate, request, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the FindRootCertificate command (0x0002).</summary>
-    public async Task<global::Namotion.Matter.Clusters.TlsCertificateManagement.FindRootCertificateResponse> FindRootCertificateAsync(int? caid, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.TlsCertificateManagement.FindRootCertificateResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.TlsCertificateManagement.Commands.FindRootCertificate, global::Namotion.Matter.Clusters.TlsCertificateManagement.CommandNames.FindRootCertificate, new global::Namotion.Matter.Clusters.TlsCertificateManagement.FindRootCertificateRequest { Caid = ToUInt16(caid, nameof(caid)) }, isTimed: false, cancellationToken));
+    public async Task<Definition.FindRootCertificateResponse> FindRootCertificateAsync(int? caid, CancellationToken cancellationToken = default)
+        => Definition.FindRootCertificateResponse.Read(await InvokeAsync(Definition.Commands.FindRootCertificate, Definition.CommandNames.FindRootCertificate, new Definition.FindRootCertificateRequest { Caid = ToUInt16(caid, nameof(caid)) }, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the LookupRootCertificate command (0x0004).</summary>
-    public async Task<global::Namotion.Matter.Clusters.TlsCertificateManagement.LookupRootCertificateResponse> LookupRootCertificateAsync(global::Namotion.Matter.Clusters.TlsCertificateManagement.LookupRootCertificateRequest request, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.TlsCertificateManagement.LookupRootCertificateResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.TlsCertificateManagement.Commands.LookupRootCertificate, global::Namotion.Matter.Clusters.TlsCertificateManagement.CommandNames.LookupRootCertificate, request, isTimed: false, cancellationToken));
+    public async Task<Definition.LookupRootCertificateResponse> LookupRootCertificateAsync(Definition.LookupRootCertificateRequest request, CancellationToken cancellationToken = default)
+        => Definition.LookupRootCertificateResponse.Read(await InvokeAsync(Definition.Commands.LookupRootCertificate, Definition.CommandNames.LookupRootCertificate, request, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the RemoveRootCertificate command (0x0006).</summary>
     [Operation]
     public Task RemoveRootCertificateAsync(int caid, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.TlsCertificateManagement.Commands.RemoveRootCertificate, global::Namotion.Matter.Clusters.TlsCertificateManagement.CommandNames.RemoveRootCertificate, new global::Namotion.Matter.Clusters.TlsCertificateManagement.RemoveRootCertificateRequest { Caid = ToUInt16(caid, nameof(caid)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.RemoveRootCertificate, Definition.CommandNames.RemoveRootCertificate, new Definition.RemoveRootCertificateRequest { Caid = ToUInt16(caid, nameof(caid)) }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the ClientCsr command (0x0007).</summary>
-    public async Task<global::Namotion.Matter.Clusters.TlsCertificateManagement.ClientCsrResponse> ClientCsrAsync(global::Namotion.Matter.Clusters.TlsCertificateManagement.ClientCsrRequest request, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.TlsCertificateManagement.ClientCsrResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.TlsCertificateManagement.Commands.ClientCsr, global::Namotion.Matter.Clusters.TlsCertificateManagement.CommandNames.ClientCsr, request, isTimed: false, cancellationToken));
+    public async Task<Definition.ClientCsrResponse> ClientCsrAsync(Definition.ClientCsrRequest request, CancellationToken cancellationToken = default)
+        => Definition.ClientCsrResponse.Read(await InvokeAsync(Definition.Commands.ClientCsr, Definition.CommandNames.ClientCsr, request, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the ProvisionClientCertificate command (0x0009).</summary>
-    public Task ProvisionClientCertificateAsync(global::Namotion.Matter.Clusters.TlsCertificateManagement.ProvisionClientCertificateRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.TlsCertificateManagement.Commands.ProvisionClientCertificate, global::Namotion.Matter.Clusters.TlsCertificateManagement.CommandNames.ProvisionClientCertificate, request, isTimed: false, cancellationToken);
+    public Task ProvisionClientCertificateAsync(Definition.ProvisionClientCertificateRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.ProvisionClientCertificate, Definition.CommandNames.ProvisionClientCertificate, request, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the FindClientCertificate command (0x000A).</summary>
-    public async Task<global::Namotion.Matter.Clusters.TlsCertificateManagement.FindClientCertificateResponse> FindClientCertificateAsync(int? ccdid, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.TlsCertificateManagement.FindClientCertificateResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.TlsCertificateManagement.Commands.FindClientCertificate, global::Namotion.Matter.Clusters.TlsCertificateManagement.CommandNames.FindClientCertificate, new global::Namotion.Matter.Clusters.TlsCertificateManagement.FindClientCertificateRequest { Ccdid = ToUInt16(ccdid, nameof(ccdid)) }, isTimed: false, cancellationToken));
+    public async Task<Definition.FindClientCertificateResponse> FindClientCertificateAsync(int? ccdid, CancellationToken cancellationToken = default)
+        => Definition.FindClientCertificateResponse.Read(await InvokeAsync(Definition.Commands.FindClientCertificate, Definition.CommandNames.FindClientCertificate, new Definition.FindClientCertificateRequest { Ccdid = ToUInt16(ccdid, nameof(ccdid)) }, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the LookupClientCertificate command (0x000C).</summary>
-    public async Task<global::Namotion.Matter.Clusters.TlsCertificateManagement.LookupClientCertificateResponse> LookupClientCertificateAsync(global::Namotion.Matter.Clusters.TlsCertificateManagement.LookupClientCertificateRequest request, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.TlsCertificateManagement.LookupClientCertificateResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.TlsCertificateManagement.Commands.LookupClientCertificate, global::Namotion.Matter.Clusters.TlsCertificateManagement.CommandNames.LookupClientCertificate, request, isTimed: false, cancellationToken));
+    public async Task<Definition.LookupClientCertificateResponse> LookupClientCertificateAsync(Definition.LookupClientCertificateRequest request, CancellationToken cancellationToken = default)
+        => Definition.LookupClientCertificateResponse.Read(await InvokeAsync(Definition.Commands.LookupClientCertificate, Definition.CommandNames.LookupClientCertificate, request, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the RemoveClientCertificate command (0x000E).</summary>
     [Operation]
     public Task RemoveClientCertificateAsync(int ccdid, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.TlsCertificateManagement.Commands.RemoveClientCertificate, global::Namotion.Matter.Clusters.TlsCertificateManagement.CommandNames.RemoveClientCertificate, new global::Namotion.Matter.Clusters.TlsCertificateManagement.RemoveClientCertificateRequest { Ccdid = ToUInt16(ccdid, nameof(ccdid)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.RemoveClientCertificate, Definition.CommandNames.RemoveClientCertificate, new Definition.RemoveClientCertificateRequest { Ccdid = ToUInt16(ccdid, nameof(ccdid)) }, isTimed: false, cancellationToken);
 }

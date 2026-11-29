@@ -3,10 +3,10 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.Channel;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,46 +14,44 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class ChannelCluster : MatterCluster
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-        0x0002,
-    ];
-
     internal ChannelCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.Channel.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>ChannelList (0x0000), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.Channel.ChannelInfoStruct>? ChannelList { get; internal set; }
+    public partial IReadOnlyList<Definition.ChannelInfoStruct>? ChannelList { get; internal set; }
 
     /// <summary>Lineup (0x0001), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.Channel.LineupInfoStruct? Lineup { get; internal set; }
+    public partial Definition.LineupInfoStruct? Lineup { get; internal set; }
 
     /// <summary>CurrentChannel (0x0002), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.Channel.ChannelInfoStruct? CurrentChannel { get; internal set; }
+    public partial Definition.ChannelInfoStruct? CurrentChannel { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001,
+        0x0002
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
             case 0x0000:
-                ChannelList = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.Channel.ChannelInfoStruct.Read);
+                ChannelList = value.IsNull ? null : value.GetList(Definition.ChannelInfoStruct.Read);
                 break;
             case 0x0001:
-                Lineup = value.IsNull ? null : global::Namotion.Matter.Clusters.Channel.LineupInfoStruct.Read(value);
+                Lineup = value.IsNull ? null : Definition.LineupInfoStruct.Read(value);
                 break;
             case 0x0002:
-                CurrentChannel = value.IsNull ? null : global::Namotion.Matter.Clusters.Channel.ChannelInfoStruct.Read(value);
+                CurrentChannel = value.IsNull ? null : Definition.ChannelInfoStruct.Read(value);
                 break;
             default:
                 ApplyGlobalAttribute(attributeId, value);
@@ -62,38 +60,38 @@ public partial class ChannelCluster : MatterCluster
     }
 
     /// <summary>Invokes the ChangeChannel command (0x0000).</summary>
-    public async Task<global::Namotion.Matter.Clusters.Channel.ChangeChannelResponse> ChangeChannelAsync(string match, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.Channel.ChangeChannelResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.Channel.Commands.ChangeChannel, global::Namotion.Matter.Clusters.Channel.CommandNames.ChangeChannel, new global::Namotion.Matter.Clusters.Channel.ChangeChannelRequest { Match = match }, isTimed: false, cancellationToken));
+    public async Task<Definition.ChangeChannelResponse> ChangeChannelAsync(string match, CancellationToken cancellationToken = default)
+        => Definition.ChangeChannelResponse.Read(await InvokeAsync(Definition.Commands.ChangeChannel, Definition.CommandNames.ChangeChannel, new Definition.ChangeChannelRequest { Match = match }, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the ChangeChannelByNumber command (0x0002).</summary>
     [Operation]
     public Task ChangeChannelByNumberAsync(int majorNumber, int minorNumber, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.Channel.Commands.ChangeChannelByNumber, global::Namotion.Matter.Clusters.Channel.CommandNames.ChangeChannelByNumber, new global::Namotion.Matter.Clusters.Channel.ChangeChannelByNumberRequest { MajorNumber = ToUInt16(majorNumber, nameof(majorNumber)), MinorNumber = ToUInt16(minorNumber, nameof(minorNumber)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.ChangeChannelByNumber, Definition.CommandNames.ChangeChannelByNumber, new Definition.ChangeChannelByNumberRequest { MajorNumber = ToUInt16(majorNumber, nameof(majorNumber)), MinorNumber = ToUInt16(minorNumber, nameof(minorNumber)) }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the SkipChannel command (0x0003).</summary>
     [Operation]
     public Task SkipChannelAsync(int count, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.Channel.Commands.SkipChannel, global::Namotion.Matter.Clusters.Channel.CommandNames.SkipChannel, new global::Namotion.Matter.Clusters.Channel.SkipChannelRequest { Count = ToInt16(count, nameof(count)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.SkipChannel, Definition.CommandNames.SkipChannel, new Definition.SkipChannelRequest { Count = ToInt16(count, nameof(count)) }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the GetProgramGuide command (0x0004).</summary>
-    public async Task<global::Namotion.Matter.Clusters.Channel.ProgramGuideResponse> GetProgramGuideAsync(global::Namotion.Matter.Clusters.Channel.GetProgramGuideRequest request, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.Channel.ProgramGuideResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.Channel.Commands.GetProgramGuide, global::Namotion.Matter.Clusters.Channel.CommandNames.GetProgramGuide, request, isTimed: false, cancellationToken));
+    public async Task<Definition.ProgramGuideResponse> GetProgramGuideAsync(Definition.GetProgramGuideRequest request, CancellationToken cancellationToken = default)
+        => Definition.ProgramGuideResponse.Read(await InvokeAsync(Definition.Commands.GetProgramGuide, Definition.CommandNames.GetProgramGuide, request, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the RecordProgram command (0x0006).</summary>
     [Operation]
     public Task RecordProgramAsync(string programIdentifier, bool shouldRecordSeries, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.Channel.Commands.RecordProgram, global::Namotion.Matter.Clusters.Channel.CommandNames.RecordProgram, new global::Namotion.Matter.Clusters.Channel.RecordProgramRequest { ProgramIdentifier = programIdentifier, ShouldRecordSeries = shouldRecordSeries }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.RecordProgram, Definition.CommandNames.RecordProgram, new Definition.RecordProgramRequest { ProgramIdentifier = programIdentifier, ShouldRecordSeries = shouldRecordSeries }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the RecordProgram command (0x0006).</summary>
-    public Task RecordProgramAsync(global::Namotion.Matter.Clusters.Channel.RecordProgramRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.Channel.Commands.RecordProgram, global::Namotion.Matter.Clusters.Channel.CommandNames.RecordProgram, request, isTimed: false, cancellationToken);
+    public Task RecordProgramAsync(Definition.RecordProgramRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.RecordProgram, Definition.CommandNames.RecordProgram, request, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the CancelRecordProgram command (0x0007).</summary>
     [Operation]
     public Task CancelRecordProgramAsync(string programIdentifier, bool shouldRecordSeries, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.Channel.Commands.CancelRecordProgram, global::Namotion.Matter.Clusters.Channel.CommandNames.CancelRecordProgram, new global::Namotion.Matter.Clusters.Channel.CancelRecordProgramRequest { ProgramIdentifier = programIdentifier, ShouldRecordSeries = shouldRecordSeries }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.CancelRecordProgram, Definition.CommandNames.CancelRecordProgram, new Definition.CancelRecordProgramRequest { ProgramIdentifier = programIdentifier, ShouldRecordSeries = shouldRecordSeries }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the CancelRecordProgram command (0x0007).</summary>
-    public Task CancelRecordProgramAsync(global::Namotion.Matter.Clusters.Channel.CancelRecordProgramRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.Channel.Commands.CancelRecordProgram, global::Namotion.Matter.Clusters.Channel.CommandNames.CancelRecordProgram, request, isTimed: false, cancellationToken);
+    public Task CancelRecordProgramAsync(Definition.CancelRecordProgramRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.CancelRecordProgram, Definition.CommandNames.CancelRecordProgram, request, isTimed: false, cancellationToken);
 }

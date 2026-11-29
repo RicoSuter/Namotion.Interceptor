@@ -3,10 +3,10 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.TemperatureControl;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,23 +14,13 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class TemperatureControlCluster : MatterCluster
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-        0x0002,
-        0x0003,
-        0x0004,
-        0x0005,
-    ];
-
     internal TemperatureControlCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.TemperatureControl.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>TemperatureSetpoint (0x0000), or null when not reported.</summary>
     public partial short? TemperatureSetpoint { get; internal set; }
@@ -51,10 +41,18 @@ public partial class TemperatureControlCluster : MatterCluster
     public partial IReadOnlyList<string>? SupportedTemperatureLevels { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001,
+        0x0002,
+        0x0003,
+        0x0004,
+        0x0005
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
@@ -85,5 +83,5 @@ public partial class TemperatureControlCluster : MatterCluster
     /// <summary>Invokes the SetTemperature command (0x0000).</summary>
     [Operation]
     public Task SetTemperatureAsync(int? targetTemperature, int? targetTemperatureLevel, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.TemperatureControl.Commands.SetTemperature, global::Namotion.Matter.Clusters.TemperatureControl.CommandNames.SetTemperature, new global::Namotion.Matter.Clusters.TemperatureControl.SetTemperatureRequest { TargetTemperature = ToInt16(targetTemperature, nameof(targetTemperature)), TargetTemperatureLevel = ToUInt8(targetTemperatureLevel, nameof(targetTemperatureLevel)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.SetTemperature, Definition.CommandNames.SetTemperature, new Definition.SetTemperatureRequest { TargetTemperature = ToInt16(targetTemperature, nameof(targetTemperature)), TargetTemperatureLevel = ToUInt8(targetTemperatureLevel, nameof(targetTemperatureLevel)) }, isTimed: false, cancellationToken);
 }

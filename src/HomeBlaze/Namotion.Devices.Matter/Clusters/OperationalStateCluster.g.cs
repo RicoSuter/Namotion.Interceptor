@@ -3,10 +3,11 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
+using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.OperationalState;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,27 +15,13 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class OperationalStateCluster : MatterCluster, IObservable<OperationalStateOperationalErrorEvent>, IObservable<OperationalStateOperationCompletionEvent>
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-        0x0002,
-        0x0003,
-        0x0004,
-        0x0005,
-    ];
-
-    private Subject<OperationalStateOperationalErrorEvent>? _operationalErrorEvents;
-
-    private Subject<OperationalStateOperationCompletionEvent>? _operationCompletionEvents;
-
     internal OperationalStateCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.OperationalState.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>PhaseList (0x0000), or null when not reported.</summary>
     public partial IReadOnlyList<string>? PhaseList { get; internal set; }
@@ -46,19 +33,27 @@ public partial class OperationalStateCluster : MatterCluster, IObservable<Operat
     public partial uint? CountdownTime { get; internal set; }
 
     /// <summary>OperationalStateList (0x0003), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.OperationalState.OperationalStateStruct>? OperationalStateList { get; internal set; }
+    public partial IReadOnlyList<Definition.OperationalStateStruct>? OperationalStateList { get; internal set; }
 
     /// <summary>OperationalState (0x0004), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.OperationalState.OperationalStateEnum? OperationalState { get; internal set; }
+    public partial Definition.OperationalStateEnum? OperationalState { get; internal set; }
 
     /// <summary>OperationalError (0x0005), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.OperationalState.ErrorStateStruct? OperationalError { get; internal set; }
+    public partial Definition.ErrorStateStruct? OperationalError { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001,
+        0x0002,
+        0x0003,
+        0x0004,
+        0x0005
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
@@ -72,13 +67,13 @@ public partial class OperationalStateCluster : MatterCluster, IObservable<Operat
                 CountdownTime = value.IsNull ? null : value.GetUInt32();
                 break;
             case 0x0003:
-                OperationalStateList = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.OperationalState.OperationalStateStruct.Read);
+                OperationalStateList = value.IsNull ? null : value.GetList(Definition.OperationalStateStruct.Read);
                 break;
             case 0x0004:
-                OperationalState = value.IsNull ? null : (global::Namotion.Matter.Clusters.OperationalState.OperationalStateEnum)value.GetInt32();
+                OperationalState = value.IsNull ? null : (Definition.OperationalStateEnum)value.GetInt32();
                 break;
             case 0x0005:
-                OperationalError = value.IsNull ? null : global::Namotion.Matter.Clusters.OperationalState.ErrorStateStruct.Read(value);
+                OperationalError = value.IsNull ? null : Definition.ErrorStateStruct.Read(value);
                 break;
             default:
                 ApplyGlobalAttribute(attributeId, value);
@@ -86,75 +81,53 @@ public partial class OperationalStateCluster : MatterCluster, IObservable<Operat
         }
     }
 
-    IDisposable IObservable<OperationalStateOperationalErrorEvent>.Subscribe(IObserver<OperationalStateOperationalErrorEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _operationalErrorEvents).Subscribe(observer);
+    IDisposable IObservable<OperationalStateOperationalErrorEvent>.Subscribe(IObserver<OperationalStateOperationalErrorEvent> observer) => Events.OfType<OperationalStateOperationalErrorEvent>().Subscribe(observer);
 
-    IDisposable IObservable<OperationalStateOperationCompletionEvent>.Subscribe(IObserver<OperationalStateOperationCompletionEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _operationCompletionEvents).Subscribe(observer);
+    IDisposable IObservable<OperationalStateOperationCompletionEvent>.Subscribe(IObserver<OperationalStateOperationCompletionEvent> observer) => Events.OfType<OperationalStateOperationCompletionEvent>().Subscribe(observer);
 
     /// <inheritdoc />
-    protected override MatterEvent? ApplyEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp)
+    private protected override MatterEvent? CreateEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp) => nodeEvent.Path.Event switch
     {
-        switch (nodeEvent.Path.Event)
+        0x0000 => new OperationalStateOperationalErrorEvent
         {
-            case 0x0000:
-            {
-                var matterEvent = new OperationalStateOperationalErrorEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.OperationalState.OperationalErrorEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _operationalErrorEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0001:
-            {
-                var matterEvent = new OperationalStateOperationCompletionEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.OperationalState.OperationCompletionEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _operationCompletionEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            default:
-                return null;
-        }
-    }
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.OperationalErrorEvent.Read(nodeEvent.Data)
+        },
+        0x0001 => new OperationalStateOperationCompletionEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.OperationCompletionEvent.Read(nodeEvent.Data)
+        },
+        _ => null
+    };
 
     /// <summary>Invokes the Pause command (0x0000).</summary>
-    public async Task<global::Namotion.Matter.Clusters.OperationalState.OperationalCommandResponse> PauseAsync(CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.OperationalState.OperationalCommandResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.OperationalState.Commands.Pause, global::Namotion.Matter.Clusters.OperationalState.CommandNames.Pause, null, isTimed: false, cancellationToken));
+    public async Task<Definition.OperationalCommandResponse> PauseAsync(CancellationToken cancellationToken = default)
+        => Definition.OperationalCommandResponse.Read(await InvokeAsync(Definition.Commands.Pause, Definition.CommandNames.Pause, null, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the Stop command (0x0001).</summary>
-    public async Task<global::Namotion.Matter.Clusters.OperationalState.OperationalCommandResponse> StopAsync(CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.OperationalState.OperationalCommandResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.OperationalState.Commands.Stop, global::Namotion.Matter.Clusters.OperationalState.CommandNames.Stop, null, isTimed: false, cancellationToken));
+    public async Task<Definition.OperationalCommandResponse> StopAsync(CancellationToken cancellationToken = default)
+        => Definition.OperationalCommandResponse.Read(await InvokeAsync(Definition.Commands.Stop, Definition.CommandNames.Stop, null, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the Start command (0x0002).</summary>
-    public async Task<global::Namotion.Matter.Clusters.OperationalState.OperationalCommandResponse> StartAsync(CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.OperationalState.OperationalCommandResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.OperationalState.Commands.Start, global::Namotion.Matter.Clusters.OperationalState.CommandNames.Start, null, isTimed: false, cancellationToken));
+    public async Task<Definition.OperationalCommandResponse> StartAsync(CancellationToken cancellationToken = default)
+        => Definition.OperationalCommandResponse.Read(await InvokeAsync(Definition.Commands.Start, Definition.CommandNames.Start, null, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the Resume command (0x0003).</summary>
-    public async Task<global::Namotion.Matter.Clusters.OperationalState.OperationalCommandResponse> ResumeAsync(CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.OperationalState.OperationalCommandResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.OperationalState.Commands.Resume, global::Namotion.Matter.Clusters.OperationalState.CommandNames.Resume, null, isTimed: false, cancellationToken));
+    public async Task<Definition.OperationalCommandResponse> ResumeAsync(CancellationToken cancellationToken = default)
+        => Definition.OperationalCommandResponse.Read(await InvokeAsync(Definition.Commands.Resume, Definition.CommandNames.Resume, null, isTimed: false, cancellationToken));
 }
 
 /// <summary>The OperationalError event (0x0000) of the OperationalState cluster.</summary>
 public sealed record OperationalStateOperationalErrorEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.OperationalState.OperationalErrorEvent Data { get; init; }
+    public required Definition.OperationalErrorEvent Data { get; init; }
 }
 
 /// <summary>The OperationCompletion event (0x0001) of the OperationalState cluster.</summary>
 public sealed record OperationalStateOperationCompletionEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.OperationalState.OperationCompletionEvent Data { get; init; }
+    public required Definition.OperationCompletionEvent Data { get; init; }
 }

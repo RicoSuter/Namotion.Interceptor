@@ -3,10 +3,10 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.PressureMeasurement;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,26 +14,13 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class PressureMeasurementCluster : MatterCluster
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-        0x0002,
-        0x0003,
-        0x0010,
-        0x0011,
-        0x0012,
-        0x0013,
-        0x0014,
-    ];
-
     internal PressureMeasurementCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.PressureMeasurement.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>MeasuredValue (0x0000), or null when not reported.</summary>
     public partial short? MeasuredValue { get; internal set; }
@@ -63,10 +50,21 @@ public partial class PressureMeasurementCluster : MatterCluster
     public partial sbyte? Scale { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001,
+        0x0002,
+        0x0003,
+        0x0010,
+        0x0011,
+        0x0012,
+        0x0013,
+        0x0014
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {

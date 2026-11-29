@@ -129,7 +129,7 @@ public partial class MatterDevice : IDeviceInfo, IConnectionState, ITitleProvide
     }
 
     /// <summary>Gets a raw cluster of the endpoint, or null when the endpoint does not have it.</summary>
-    protected T? GetCluster<T>(uint clusterId)
+    private protected T? GetCluster<T>(uint clusterId)
         where T : MatterCluster
         => Clusters.GetValueOrDefault(clusterId) as T;
 

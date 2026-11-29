@@ -3,10 +3,11 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
+using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.ClosureControl;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,55 +15,45 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class ClosureControlCluster : MatterCluster, IObservable<ClosureControlOperationalErrorEvent>, IObservable<ClosureControlMovementCompletedEvent>, IObservable<ClosureControlEngageStateChangedEvent>, IObservable<ClosureControlSecureStateChangedEvent>
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-        0x0002,
-        0x0003,
-        0x0004,
-        0x0005,
-    ];
-
-    private Subject<ClosureControlOperationalErrorEvent>? _operationalErrorEvents;
-
-    private Subject<ClosureControlMovementCompletedEvent>? _movementCompletedEvents;
-
-    private Subject<ClosureControlEngageStateChangedEvent>? _engageStateChangedEvents;
-
-    private Subject<ClosureControlSecureStateChangedEvent>? _secureStateChangedEvents;
-
     internal ClosureControlCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.ClosureControl.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>CountdownTime (0x0000), or null when not reported.</summary>
     public partial uint? CountdownTime { get; internal set; }
 
     /// <summary>MainState (0x0001), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.ClosureControl.MainStateEnum? MainState { get; internal set; }
+    public partial Definition.MainStateEnum? MainState { get; internal set; }
 
     /// <summary>CurrentErrorList (0x0002), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.ClosureControl.ClosureErrorEnum>? CurrentErrorList { get; internal set; }
+    public partial IReadOnlyList<Definition.ClosureErrorEnum>? CurrentErrorList { get; internal set; }
 
     /// <summary>OverallCurrentState (0x0003), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.ClosureControl.OverallCurrentStateStruct? OverallCurrentState { get; internal set; }
+    public partial Definition.OverallCurrentStateStruct? OverallCurrentState { get; internal set; }
 
     /// <summary>OverallTargetState (0x0004), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.ClosureControl.OverallTargetStateStruct? OverallTargetState { get; internal set; }
+    public partial Definition.OverallTargetStateStruct? OverallTargetState { get; internal set; }
 
     /// <summary>LatchControlModes (0x0005), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.ClosureControl.LatchControlModesBitmap? LatchControlModes { get; internal set; }
+    public partial Definition.LatchControlModesBitmap? LatchControlModes { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001,
+        0x0002,
+        0x0003,
+        0x0004,
+        0x0005
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
@@ -70,19 +61,19 @@ public partial class ClosureControlCluster : MatterCluster, IObservable<ClosureC
                 CountdownTime = value.IsNull ? null : value.GetUInt32();
                 break;
             case 0x0001:
-                MainState = value.IsNull ? null : (global::Namotion.Matter.Clusters.ClosureControl.MainStateEnum)value.GetInt32();
+                MainState = value.IsNull ? null : (Definition.MainStateEnum)value.GetInt32();
                 break;
             case 0x0002:
-                CurrentErrorList = value.IsNull ? null : value.GetList(static item => (global::Namotion.Matter.Clusters.ClosureControl.ClosureErrorEnum)item.GetInt32());
+                CurrentErrorList = value.IsNull ? null : value.GetList(static item => (Definition.ClosureErrorEnum)item.GetInt32());
                 break;
             case 0x0003:
-                OverallCurrentState = value.IsNull ? null : global::Namotion.Matter.Clusters.ClosureControl.OverallCurrentStateStruct.Read(value);
+                OverallCurrentState = value.IsNull ? null : Definition.OverallCurrentStateStruct.Read(value);
                 break;
             case 0x0004:
-                OverallTargetState = value.IsNull ? null : global::Namotion.Matter.Clusters.ClosureControl.OverallTargetStateStruct.Read(value);
+                OverallTargetState = value.IsNull ? null : Definition.OverallTargetStateStruct.Read(value);
                 break;
             case 0x0005:
-                LatchControlModes = value.IsNull ? null : (global::Namotion.Matter.Clusters.ClosureControl.LatchControlModesBitmap)value.GetUInt64();
+                LatchControlModes = value.IsNull ? null : (Definition.LatchControlModesBitmap)value.GetUInt64();
                 break;
             default:
                 ApplyGlobalAttribute(attributeId, value);
@@ -90,100 +81,60 @@ public partial class ClosureControlCluster : MatterCluster, IObservable<ClosureC
         }
     }
 
-    IDisposable IObservable<ClosureControlOperationalErrorEvent>.Subscribe(IObserver<ClosureControlOperationalErrorEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _operationalErrorEvents).Subscribe(observer);
+    IDisposable IObservable<ClosureControlOperationalErrorEvent>.Subscribe(IObserver<ClosureControlOperationalErrorEvent> observer) => Events.OfType<ClosureControlOperationalErrorEvent>().Subscribe(observer);
 
-    IDisposable IObservable<ClosureControlMovementCompletedEvent>.Subscribe(IObserver<ClosureControlMovementCompletedEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _movementCompletedEvents).Subscribe(observer);
+    IDisposable IObservable<ClosureControlMovementCompletedEvent>.Subscribe(IObserver<ClosureControlMovementCompletedEvent> observer) => Events.OfType<ClosureControlMovementCompletedEvent>().Subscribe(observer);
 
-    IDisposable IObservable<ClosureControlEngageStateChangedEvent>.Subscribe(IObserver<ClosureControlEngageStateChangedEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _engageStateChangedEvents).Subscribe(observer);
+    IDisposable IObservable<ClosureControlEngageStateChangedEvent>.Subscribe(IObserver<ClosureControlEngageStateChangedEvent> observer) => Events.OfType<ClosureControlEngageStateChangedEvent>().Subscribe(observer);
 
-    IDisposable IObservable<ClosureControlSecureStateChangedEvent>.Subscribe(IObserver<ClosureControlSecureStateChangedEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _secureStateChangedEvents).Subscribe(observer);
+    IDisposable IObservable<ClosureControlSecureStateChangedEvent>.Subscribe(IObserver<ClosureControlSecureStateChangedEvent> observer) => Events.OfType<ClosureControlSecureStateChangedEvent>().Subscribe(observer);
 
     /// <inheritdoc />
-    protected override MatterEvent? ApplyEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp)
+    private protected override MatterEvent? CreateEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp) => nodeEvent.Path.Event switch
     {
-        switch (nodeEvent.Path.Event)
+        0x0000 => new ClosureControlOperationalErrorEvent
         {
-            case 0x0000:
-            {
-                var matterEvent = new ClosureControlOperationalErrorEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.ClosureControl.OperationalErrorEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _operationalErrorEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0001:
-            {
-                var matterEvent = new ClosureControlMovementCompletedEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                };
-                Volatile.Read(ref _movementCompletedEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0002:
-            {
-                var matterEvent = new ClosureControlEngageStateChangedEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.ClosureControl.EngageStateChangedEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _engageStateChangedEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0003:
-            {
-                var matterEvent = new ClosureControlSecureStateChangedEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.ClosureControl.SecureStateChangedEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _secureStateChangedEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            default:
-                return null;
-        }
-    }
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.OperationalErrorEvent.Read(nodeEvent.Data)
+        },
+        0x0001 => new ClosureControlMovementCompletedEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority
+        },
+        0x0002 => new ClosureControlEngageStateChangedEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.EngageStateChangedEvent.Read(nodeEvent.Data)
+        },
+        0x0003 => new ClosureControlSecureStateChangedEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.SecureStateChangedEvent.Read(nodeEvent.Data)
+        },
+        _ => null
+    };
 
     /// <summary>Invokes the Stop command (0x0000).</summary>
     [Operation]
     public Task StopAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.ClosureControl.Commands.Stop, global::Namotion.Matter.Clusters.ClosureControl.CommandNames.Stop, null, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.Stop, Definition.CommandNames.Stop, null, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the MoveTo command (0x0001).</summary>
     [Operation(RequiresConfirmation = true)]
-    public Task MoveToAsync(global::Namotion.Matter.Clusters.ClosureControl.TargetPositionEnum? position, bool? latch, global::Namotion.Matter.Clusters.Globals.ThreeLevelAutoEnum? speed, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.ClosureControl.Commands.MoveTo, global::Namotion.Matter.Clusters.ClosureControl.CommandNames.MoveTo, new global::Namotion.Matter.Clusters.ClosureControl.MoveToRequest { Position = position, Latch = latch, Speed = speed }, isTimed: true, cancellationToken);
+    public Task MoveToAsync(Definition.TargetPositionEnum? position, bool? latch, global::Namotion.Matter.Clusters.Globals.ThreeLevelAutoEnum? speed, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.MoveTo, Definition.CommandNames.MoveTo, new Definition.MoveToRequest { Position = position, Latch = latch, Speed = speed }, isTimed: true, cancellationToken);
 
     /// <summary>Invokes the Calibrate command (0x0002).</summary>
     [Operation(RequiresConfirmation = true)]
     public Task CalibrateAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.ClosureControl.Commands.Calibrate, global::Namotion.Matter.Clusters.ClosureControl.CommandNames.Calibrate, null, isTimed: true, cancellationToken);
+        => InvokeAsync(Definition.Commands.Calibrate, Definition.CommandNames.Calibrate, null, isTimed: true, cancellationToken);
 }
 
 /// <summary>The OperationalError event (0x0000) of the ClosureControl cluster.</summary>
 public sealed record ClosureControlOperationalErrorEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.ClosureControl.OperationalErrorEvent Data { get; init; }
+    public required Definition.OperationalErrorEvent Data { get; init; }
 }
 
 /// <summary>The MovementCompleted event (0x0001) of the ClosureControl cluster.</summary>
@@ -195,12 +146,12 @@ public sealed record ClosureControlMovementCompletedEvent : MatterEvent
 public sealed record ClosureControlEngageStateChangedEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.ClosureControl.EngageStateChangedEvent Data { get; init; }
+    public required Definition.EngageStateChangedEvent Data { get; init; }
 }
 
 /// <summary>The SecureStateChanged event (0x0003) of the ClosureControl cluster.</summary>
 public sealed record ClosureControlSecureStateChangedEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.ClosureControl.SecureStateChangedEvent Data { get; init; }
+    public required Definition.SecureStateChangedEvent Data { get; init; }
 }

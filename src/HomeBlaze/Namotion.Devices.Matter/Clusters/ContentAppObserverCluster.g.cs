@@ -3,10 +3,10 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.ContentAppObserver;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,23 +14,19 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class ContentAppObserverCluster : MatterCluster
 {
-    private static readonly uint[] AttributeIdList =
-    [
-    ];
-
     internal ContentAppObserverCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.ContentAppObserver.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() => [];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
@@ -41,6 +37,6 @@ public partial class ContentAppObserverCluster : MatterCluster
     }
 
     /// <summary>Invokes the ContentAppMessage command (0x0000).</summary>
-    public async Task<global::Namotion.Matter.Clusters.ContentAppObserver.ContentAppMessageResponse> ContentAppMessageAsync(string data, string? encodingHint, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.ContentAppObserver.ContentAppMessageResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.ContentAppObserver.Commands.ContentAppMessage, global::Namotion.Matter.Clusters.ContentAppObserver.CommandNames.ContentAppMessage, new global::Namotion.Matter.Clusters.ContentAppObserver.ContentAppMessageRequest { Data = data, EncodingHint = encodingHint }, isTimed: false, cancellationToken));
+    public async Task<Definition.ContentAppMessageResponse> ContentAppMessageAsync(string data, string? encodingHint, CancellationToken cancellationToken = default)
+        => Definition.ContentAppMessageResponse.Read(await InvokeAsync(Definition.Commands.ContentAppMessage, Definition.CommandNames.ContentAppMessage, new Definition.ContentAppMessageRequest { Data = data, EncodingHint = encodingHint }, isTimed: false, cancellationToken));
 }

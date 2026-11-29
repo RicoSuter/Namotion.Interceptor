@@ -3,10 +3,10 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.Identify;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,31 +14,29 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class IdentifyCluster : MatterCluster
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-    ];
-
     internal IdentifyCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.Identify.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>IdentifyTime (0x0000), or null when not reported.</summary>
     public partial ushort? IdentifyTime { get; internal set; }
 
     /// <summary>IdentifyType (0x0001), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.Identify.IdentifyTypeEnum? IdentifyType { get; internal set; }
+    public partial Definition.IdentifyTypeEnum? IdentifyType { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
@@ -46,7 +44,7 @@ public partial class IdentifyCluster : MatterCluster
                 IdentifyTime = value.IsNull ? null : value.GetUInt16();
                 break;
             case 0x0001:
-                IdentifyType = value.IsNull ? null : (global::Namotion.Matter.Clusters.Identify.IdentifyTypeEnum)value.GetInt32();
+                IdentifyType = value.IsNull ? null : (Definition.IdentifyTypeEnum)value.GetInt32();
                 break;
             default:
                 ApplyGlobalAttribute(attributeId, value);
@@ -57,17 +55,14 @@ public partial class IdentifyCluster : MatterCluster
     /// <summary>Invokes the Identify command (0x0000).</summary>
     [Operation]
     public Task IdentifyAsync(int identifyTime, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.Identify.Commands.Identify, global::Namotion.Matter.Clusters.Identify.CommandNames.Identify, new global::Namotion.Matter.Clusters.Identify.IdentifyRequest { IdentifyTime = ToUInt16(identifyTime, nameof(identifyTime)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.Identify, Definition.CommandNames.Identify, new Definition.IdentifyRequest { IdentifyTime = ToUInt16(identifyTime, nameof(identifyTime)) }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the TriggerEffect command (0x0040).</summary>
     [Operation]
-    public Task TriggerEffectAsync(global::Namotion.Matter.Clusters.Identify.EffectIdentifierEnum effectIdentifier, global::Namotion.Matter.Clusters.Identify.EffectVariantEnum effectVariant, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.Identify.Commands.TriggerEffect, global::Namotion.Matter.Clusters.Identify.CommandNames.TriggerEffect, new global::Namotion.Matter.Clusters.Identify.TriggerEffectRequest { EffectIdentifier = effectIdentifier, EffectVariant = effectVariant }, isTimed: false, cancellationToken);
+    public Task TriggerEffectAsync(Definition.EffectIdentifierEnum effectIdentifier, Definition.EffectVariantEnum effectVariant, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.TriggerEffect, Definition.CommandNames.TriggerEffect, new Definition.TriggerEffectRequest { EffectIdentifier = effectIdentifier, EffectVariant = effectVariant }, isTimed: false, cancellationToken);
 
     /// <summary>Writes the IdentifyTime attribute (0x0000); the new value arrives as an attribute update.</summary>
     public Task SetIdentifyTimeAsync(ushort value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0000, MatterPayload.Create(writer =>
-        {
-            writer.WriteUInt64(value);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x0000, (ulong?)value, cancellationToken);
 }

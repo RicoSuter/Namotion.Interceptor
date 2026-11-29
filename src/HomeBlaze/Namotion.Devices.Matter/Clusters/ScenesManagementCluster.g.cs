@@ -3,10 +3,10 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.ScenesManagement;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,31 +14,29 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class ScenesManagementCluster : MatterCluster
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0001,
-        0x0002,
-    ];
-
     internal ScenesManagementCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.ScenesManagement.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>SceneTableSize (0x0001), or null when not reported.</summary>
     public partial ushort? SceneTableSize { get; internal set; }
 
     /// <summary>FabricSceneInfo (0x0002), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.ScenesManagement.SceneInfoStruct>? FabricSceneInfo { get; internal set; }
+    public partial IReadOnlyList<Definition.SceneInfoStruct>? FabricSceneInfo { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0001,
+        0x0002
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
@@ -46,7 +44,7 @@ public partial class ScenesManagementCluster : MatterCluster
                 SceneTableSize = value.IsNull ? null : value.GetUInt16();
                 break;
             case 0x0002:
-                FabricSceneInfo = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.ScenesManagement.SceneInfoStruct.Read);
+                FabricSceneInfo = value.IsNull ? null : value.GetList(Definition.SceneInfoStruct.Read);
                 break;
             default:
                 ApplyGlobalAttribute(attributeId, value);
@@ -55,35 +53,35 @@ public partial class ScenesManagementCluster : MatterCluster
     }
 
     /// <summary>Invokes the AddScene command (0x0000).</summary>
-    public async Task<global::Namotion.Matter.Clusters.ScenesManagement.AddSceneResponse> AddSceneAsync(global::Namotion.Matter.Clusters.ScenesManagement.AddSceneRequest request, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.ScenesManagement.AddSceneResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.ScenesManagement.Commands.AddScene, global::Namotion.Matter.Clusters.ScenesManagement.CommandNames.AddScene, request, isTimed: false, cancellationToken));
+    public async Task<Definition.AddSceneResponse> AddSceneAsync(Definition.AddSceneRequest request, CancellationToken cancellationToken = default)
+        => Definition.AddSceneResponse.Read(await InvokeAsync(Definition.Commands.AddScene, Definition.CommandNames.AddScene, request, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the ViewScene command (0x0001).</summary>
-    public async Task<global::Namotion.Matter.Clusters.ScenesManagement.ViewSceneResponse> ViewSceneAsync(int groupId, int sceneId, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.ScenesManagement.ViewSceneResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.ScenesManagement.Commands.ViewScene, global::Namotion.Matter.Clusters.ScenesManagement.CommandNames.ViewScene, new global::Namotion.Matter.Clusters.ScenesManagement.ViewSceneRequest { GroupId = ToUInt16(groupId, nameof(groupId)), SceneId = ToUInt8(sceneId, nameof(sceneId)) }, isTimed: false, cancellationToken));
+    public async Task<Definition.ViewSceneResponse> ViewSceneAsync(int groupId, int sceneId, CancellationToken cancellationToken = default)
+        => Definition.ViewSceneResponse.Read(await InvokeAsync(Definition.Commands.ViewScene, Definition.CommandNames.ViewScene, new Definition.ViewSceneRequest { GroupId = ToUInt16(groupId, nameof(groupId)), SceneId = ToUInt8(sceneId, nameof(sceneId)) }, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the RemoveScene command (0x0002).</summary>
-    public async Task<global::Namotion.Matter.Clusters.ScenesManagement.RemoveSceneResponse> RemoveSceneAsync(int groupId, int sceneId, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.ScenesManagement.RemoveSceneResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.ScenesManagement.Commands.RemoveScene, global::Namotion.Matter.Clusters.ScenesManagement.CommandNames.RemoveScene, new global::Namotion.Matter.Clusters.ScenesManagement.RemoveSceneRequest { GroupId = ToUInt16(groupId, nameof(groupId)), SceneId = ToUInt8(sceneId, nameof(sceneId)) }, isTimed: false, cancellationToken));
+    public async Task<Definition.RemoveSceneResponse> RemoveSceneAsync(int groupId, int sceneId, CancellationToken cancellationToken = default)
+        => Definition.RemoveSceneResponse.Read(await InvokeAsync(Definition.Commands.RemoveScene, Definition.CommandNames.RemoveScene, new Definition.RemoveSceneRequest { GroupId = ToUInt16(groupId, nameof(groupId)), SceneId = ToUInt8(sceneId, nameof(sceneId)) }, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the RemoveAllScenes command (0x0003).</summary>
-    public async Task<global::Namotion.Matter.Clusters.ScenesManagement.RemoveAllScenesResponse> RemoveAllScenesAsync(int groupId, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.ScenesManagement.RemoveAllScenesResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.ScenesManagement.Commands.RemoveAllScenes, global::Namotion.Matter.Clusters.ScenesManagement.CommandNames.RemoveAllScenes, new global::Namotion.Matter.Clusters.ScenesManagement.RemoveAllScenesRequest { GroupId = ToUInt16(groupId, nameof(groupId)) }, isTimed: false, cancellationToken));
+    public async Task<Definition.RemoveAllScenesResponse> RemoveAllScenesAsync(int groupId, CancellationToken cancellationToken = default)
+        => Definition.RemoveAllScenesResponse.Read(await InvokeAsync(Definition.Commands.RemoveAllScenes, Definition.CommandNames.RemoveAllScenes, new Definition.RemoveAllScenesRequest { GroupId = ToUInt16(groupId, nameof(groupId)) }, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the StoreScene command (0x0004).</summary>
-    public async Task<global::Namotion.Matter.Clusters.ScenesManagement.StoreSceneResponse> StoreSceneAsync(int groupId, int sceneId, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.ScenesManagement.StoreSceneResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.ScenesManagement.Commands.StoreScene, global::Namotion.Matter.Clusters.ScenesManagement.CommandNames.StoreScene, new global::Namotion.Matter.Clusters.ScenesManagement.StoreSceneRequest { GroupId = ToUInt16(groupId, nameof(groupId)), SceneId = ToUInt8(sceneId, nameof(sceneId)) }, isTimed: false, cancellationToken));
+    public async Task<Definition.StoreSceneResponse> StoreSceneAsync(int groupId, int sceneId, CancellationToken cancellationToken = default)
+        => Definition.StoreSceneResponse.Read(await InvokeAsync(Definition.Commands.StoreScene, Definition.CommandNames.StoreScene, new Definition.StoreSceneRequest { GroupId = ToUInt16(groupId, nameof(groupId)), SceneId = ToUInt8(sceneId, nameof(sceneId)) }, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the RecallScene command (0x0005).</summary>
     [Operation]
     public Task RecallSceneAsync(int groupId, int sceneId, long? transitionTime, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.ScenesManagement.Commands.RecallScene, global::Namotion.Matter.Clusters.ScenesManagement.CommandNames.RecallScene, new global::Namotion.Matter.Clusters.ScenesManagement.RecallSceneRequest { GroupId = ToUInt16(groupId, nameof(groupId)), SceneId = ToUInt8(sceneId, nameof(sceneId)), TransitionTime = ToUInt32(transitionTime, nameof(transitionTime)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.RecallScene, Definition.CommandNames.RecallScene, new Definition.RecallSceneRequest { GroupId = ToUInt16(groupId, nameof(groupId)), SceneId = ToUInt8(sceneId, nameof(sceneId)), TransitionTime = ToUInt32(transitionTime, nameof(transitionTime)) }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the GetSceneMembership command (0x0006).</summary>
-    public async Task<global::Namotion.Matter.Clusters.ScenesManagement.GetSceneMembershipResponse> GetSceneMembershipAsync(int groupId, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.ScenesManagement.GetSceneMembershipResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.ScenesManagement.Commands.GetSceneMembership, global::Namotion.Matter.Clusters.ScenesManagement.CommandNames.GetSceneMembership, new global::Namotion.Matter.Clusters.ScenesManagement.GetSceneMembershipRequest { GroupId = ToUInt16(groupId, nameof(groupId)) }, isTimed: false, cancellationToken));
+    public async Task<Definition.GetSceneMembershipResponse> GetSceneMembershipAsync(int groupId, CancellationToken cancellationToken = default)
+        => Definition.GetSceneMembershipResponse.Read(await InvokeAsync(Definition.Commands.GetSceneMembership, Definition.CommandNames.GetSceneMembership, new Definition.GetSceneMembershipRequest { GroupId = ToUInt16(groupId, nameof(groupId)) }, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the CopyScene command (0x0040).</summary>
-    public async Task<global::Namotion.Matter.Clusters.ScenesManagement.CopySceneResponse> CopySceneAsync(global::Namotion.Matter.Clusters.ScenesManagement.CopyModeBitmap mode, int groupIdentifierFrom, int sceneIdentifierFrom, int groupIdentifierTo, int sceneIdentifierTo, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.ScenesManagement.CopySceneResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.ScenesManagement.Commands.CopyScene, global::Namotion.Matter.Clusters.ScenesManagement.CommandNames.CopyScene, new global::Namotion.Matter.Clusters.ScenesManagement.CopySceneRequest { Mode = mode, GroupIdentifierFrom = ToUInt16(groupIdentifierFrom, nameof(groupIdentifierFrom)), SceneIdentifierFrom = ToUInt8(sceneIdentifierFrom, nameof(sceneIdentifierFrom)), GroupIdentifierTo = ToUInt16(groupIdentifierTo, nameof(groupIdentifierTo)), SceneIdentifierTo = ToUInt8(sceneIdentifierTo, nameof(sceneIdentifierTo)) }, isTimed: false, cancellationToken));
+    public async Task<Definition.CopySceneResponse> CopySceneAsync(Definition.CopyModeBitmap mode, int groupIdentifierFrom, int sceneIdentifierFrom, int groupIdentifierTo, int sceneIdentifierTo, CancellationToken cancellationToken = default)
+        => Definition.CopySceneResponse.Read(await InvokeAsync(Definition.Commands.CopyScene, Definition.CommandNames.CopyScene, new Definition.CopySceneRequest { Mode = mode, GroupIdentifierFrom = ToUInt16(groupIdentifierFrom, nameof(groupIdentifierFrom)), SceneIdentifierFrom = ToUInt8(sceneIdentifierFrom, nameof(sceneIdentifierFrom)), GroupIdentifierTo = ToUInt16(groupIdentifierTo, nameof(groupIdentifierTo)), SceneIdentifierTo = ToUInt8(sceneIdentifierTo, nameof(sceneIdentifierTo)) }, isTimed: false, cancellationToken));
 }

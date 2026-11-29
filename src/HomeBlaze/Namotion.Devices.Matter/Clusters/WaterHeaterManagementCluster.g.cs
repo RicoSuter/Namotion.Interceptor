@@ -3,10 +3,11 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
+using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.WaterHeaterManagement;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,33 +15,19 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class WaterHeaterManagementCluster : MatterCluster, IObservable<WaterHeaterManagementBoostStartedEvent>, IObservable<WaterHeaterManagementBoostEndedEvent>
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-        0x0002,
-        0x0003,
-        0x0004,
-        0x0005,
-    ];
-
-    private Subject<WaterHeaterManagementBoostStartedEvent>? _boostStartedEvents;
-
-    private Subject<WaterHeaterManagementBoostEndedEvent>? _boostEndedEvents;
-
     internal WaterHeaterManagementCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.WaterHeaterManagement.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>HeaterTypes (0x0000), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.WaterHeaterManagement.WaterHeaterHeatSourceBitmap? HeaterTypes { get; internal set; }
+    public partial Definition.WaterHeaterHeatSourceBitmap? HeaterTypes { get; internal set; }
 
     /// <summary>HeatDemand (0x0001), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.WaterHeaterManagement.WaterHeaterHeatSourceBitmap? HeatDemand { get; internal set; }
+    public partial Definition.WaterHeaterHeatSourceBitmap? HeatDemand { get; internal set; }
 
     /// <summary>TankVolume (0x0002), or null when not reported.</summary>
     public partial ushort? TankVolume { get; internal set; }
@@ -52,21 +39,29 @@ public partial class WaterHeaterManagementCluster : MatterCluster, IObservable<W
     public partial byte? TankPercentage { get; internal set; }
 
     /// <summary>BoostState (0x0005), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.WaterHeaterManagement.BoostStateEnum? BoostState { get; internal set; }
+    public partial Definition.BoostStateEnum? BoostState { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001,
+        0x0002,
+        0x0003,
+        0x0004,
+        0x0005
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
             case 0x0000:
-                HeaterTypes = value.IsNull ? null : (global::Namotion.Matter.Clusters.WaterHeaterManagement.WaterHeaterHeatSourceBitmap)value.GetUInt64();
+                HeaterTypes = value.IsNull ? null : (Definition.WaterHeaterHeatSourceBitmap)value.GetUInt64();
                 break;
             case 0x0001:
-                HeatDemand = value.IsNull ? null : (global::Namotion.Matter.Clusters.WaterHeaterManagement.WaterHeaterHeatSourceBitmap)value.GetUInt64();
+                HeatDemand = value.IsNull ? null : (Definition.WaterHeaterHeatSourceBitmap)value.GetUInt64();
                 break;
             case 0x0002:
                 TankVolume = value.IsNull ? null : value.GetUInt16();
@@ -78,7 +73,7 @@ public partial class WaterHeaterManagementCluster : MatterCluster, IObservable<W
                 TankPercentage = value.IsNull ? null : value.GetByte();
                 break;
             case 0x0005:
-                BoostState = value.IsNull ? null : (global::Namotion.Matter.Clusters.WaterHeaterManagement.BoostStateEnum)value.GetInt32();
+                BoostState = value.IsNull ? null : (Definition.BoostStateEnum)value.GetInt32();
                 break;
             default:
                 ApplyGlobalAttribute(attributeId, value);
@@ -86,62 +81,40 @@ public partial class WaterHeaterManagementCluster : MatterCluster, IObservable<W
         }
     }
 
-    IDisposable IObservable<WaterHeaterManagementBoostStartedEvent>.Subscribe(IObserver<WaterHeaterManagementBoostStartedEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _boostStartedEvents).Subscribe(observer);
+    IDisposable IObservable<WaterHeaterManagementBoostStartedEvent>.Subscribe(IObserver<WaterHeaterManagementBoostStartedEvent> observer) => Events.OfType<WaterHeaterManagementBoostStartedEvent>().Subscribe(observer);
 
-    IDisposable IObservable<WaterHeaterManagementBoostEndedEvent>.Subscribe(IObserver<WaterHeaterManagementBoostEndedEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _boostEndedEvents).Subscribe(observer);
+    IDisposable IObservable<WaterHeaterManagementBoostEndedEvent>.Subscribe(IObserver<WaterHeaterManagementBoostEndedEvent> observer) => Events.OfType<WaterHeaterManagementBoostEndedEvent>().Subscribe(observer);
 
     /// <inheritdoc />
-    protected override MatterEvent? ApplyEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp)
+    private protected override MatterEvent? CreateEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp) => nodeEvent.Path.Event switch
     {
-        switch (nodeEvent.Path.Event)
+        0x0000 => new WaterHeaterManagementBoostStartedEvent
         {
-            case 0x0000:
-            {
-                var matterEvent = new WaterHeaterManagementBoostStartedEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.WaterHeaterManagement.BoostStartedEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _boostStartedEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0001:
-            {
-                var matterEvent = new WaterHeaterManagementBoostEndedEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                };
-                Volatile.Read(ref _boostEndedEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            default:
-                return null;
-        }
-    }
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.BoostStartedEvent.Read(nodeEvent.Data)
+        },
+        0x0001 => new WaterHeaterManagementBoostEndedEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority
+        },
+        _ => null
+    };
 
     /// <summary>Invokes the Boost command (0x0000).</summary>
-    public Task BoostAsync(global::Namotion.Matter.Clusters.WaterHeaterManagement.BoostRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.WaterHeaterManagement.Commands.Boost, global::Namotion.Matter.Clusters.WaterHeaterManagement.CommandNames.Boost, request, isTimed: false, cancellationToken);
+    public Task BoostAsync(Definition.BoostRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.Boost, Definition.CommandNames.Boost, request, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the CancelBoost command (0x0001).</summary>
     [Operation]
     public Task CancelBoostAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.WaterHeaterManagement.Commands.CancelBoost, global::Namotion.Matter.Clusters.WaterHeaterManagement.CommandNames.CancelBoost, null, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.CancelBoost, Definition.CommandNames.CancelBoost, null, isTimed: false, cancellationToken);
 }
 
 /// <summary>The BoostStarted event (0x0000) of the WaterHeaterManagement cluster.</summary>
 public sealed record WaterHeaterManagementBoostStartedEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.WaterHeaterManagement.BoostStartedEvent Data { get; init; }
+    public required Definition.BoostStartedEvent Data { get; init; }
 }
 
 /// <summary>The BoostEnded event (0x0001) of the WaterHeaterManagement cluster.</summary>

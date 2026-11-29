@@ -3,10 +3,10 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.AirQuality;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,32 +14,30 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class AirQualityCluster : MatterCluster
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-    ];
-
     internal AirQualityCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.AirQuality.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>AirQuality (0x0000), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.AirQuality.AirQualityEnum? AirQuality { get; internal set; }
+    public partial Definition.AirQualityEnum? AirQuality { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
             case 0x0000:
-                AirQuality = value.IsNull ? null : (global::Namotion.Matter.Clusters.AirQuality.AirQualityEnum)value.GetInt32();
+                AirQuality = value.IsNull ? null : (Definition.AirQualityEnum)value.GetInt32();
                 break;
             default:
                 ApplyGlobalAttribute(attributeId, value);

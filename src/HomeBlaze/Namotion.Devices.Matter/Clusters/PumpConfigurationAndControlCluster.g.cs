@@ -3,10 +3,11 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
+using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.PumpConfigurationAndControl;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,75 +15,13 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class PumpConfigurationAndControlCluster : MatterCluster, IObservable<PumpConfigurationAndControlSupplyVoltageLowEvent>, IObservable<PumpConfigurationAndControlSupplyVoltageHighEvent>, IObservable<PumpConfigurationAndControlPowerMissingPhaseEvent>, IObservable<PumpConfigurationAndControlSystemPressureLowEvent>, IObservable<PumpConfigurationAndControlSystemPressureHighEvent>, IObservable<PumpConfigurationAndControlDryRunningEvent>, IObservable<PumpConfigurationAndControlMotorTemperatureHighEvent>, IObservable<PumpConfigurationAndControlPumpMotorFatalFailureEvent>, IObservable<PumpConfigurationAndControlElectronicTemperatureHighEvent>, IObservable<PumpConfigurationAndControlPumpBlockedEvent>, IObservable<PumpConfigurationAndControlSensorFailureEvent>, IObservable<PumpConfigurationAndControlElectronicNonFatalFailureEvent>, IObservable<PumpConfigurationAndControlElectronicFatalFailureEvent>, IObservable<PumpConfigurationAndControlGeneralFaultEvent>, IObservable<PumpConfigurationAndControlLeakageEvent>, IObservable<PumpConfigurationAndControlAirDetectionEvent>, IObservable<PumpConfigurationAndControlTurbineOperationEvent>
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-        0x0002,
-        0x0003,
-        0x0004,
-        0x0005,
-        0x0006,
-        0x0007,
-        0x0008,
-        0x0009,
-        0x000A,
-        0x000B,
-        0x000C,
-        0x0010,
-        0x0011,
-        0x0012,
-        0x0013,
-        0x0014,
-        0x0015,
-        0x0016,
-        0x0017,
-        0x0020,
-        0x0021,
-        0x0022,
-    ];
-
-    private Subject<PumpConfigurationAndControlSupplyVoltageLowEvent>? _supplyVoltageLowEvents;
-
-    private Subject<PumpConfigurationAndControlSupplyVoltageHighEvent>? _supplyVoltageHighEvents;
-
-    private Subject<PumpConfigurationAndControlPowerMissingPhaseEvent>? _powerMissingPhaseEvents;
-
-    private Subject<PumpConfigurationAndControlSystemPressureLowEvent>? _systemPressureLowEvents;
-
-    private Subject<PumpConfigurationAndControlSystemPressureHighEvent>? _systemPressureHighEvents;
-
-    private Subject<PumpConfigurationAndControlDryRunningEvent>? _dryRunningEvents;
-
-    private Subject<PumpConfigurationAndControlMotorTemperatureHighEvent>? _motorTemperatureHighEvents;
-
-    private Subject<PumpConfigurationAndControlPumpMotorFatalFailureEvent>? _pumpMotorFatalFailureEvents;
-
-    private Subject<PumpConfigurationAndControlElectronicTemperatureHighEvent>? _electronicTemperatureHighEvents;
-
-    private Subject<PumpConfigurationAndControlPumpBlockedEvent>? _pumpBlockedEvents;
-
-    private Subject<PumpConfigurationAndControlSensorFailureEvent>? _sensorFailureEvents;
-
-    private Subject<PumpConfigurationAndControlElectronicNonFatalFailureEvent>? _electronicNonFatalFailureEvents;
-
-    private Subject<PumpConfigurationAndControlElectronicFatalFailureEvent>? _electronicFatalFailureEvents;
-
-    private Subject<PumpConfigurationAndControlGeneralFaultEvent>? _generalFaultEvents;
-
-    private Subject<PumpConfigurationAndControlLeakageEvent>? _leakageEvents;
-
-    private Subject<PumpConfigurationAndControlAirDetectionEvent>? _airDetectionEvents;
-
-    private Subject<PumpConfigurationAndControlTurbineOperationEvent>? _turbineOperationEvents;
-
     internal PumpConfigurationAndControlCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.PumpConfigurationAndControl.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>MaxPressure (0x0000), or null when not reported.</summary>
     public partial short? MaxPressure { get; internal set; }
@@ -124,13 +63,13 @@ public partial class PumpConfigurationAndControlCluster : MatterCluster, IObserv
     public partial short? MaxConstTemp { get; internal set; }
 
     /// <summary>PumpStatus (0x0010), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.PumpConfigurationAndControl.PumpStatusBitmap? PumpStatus { get; internal set; }
+    public partial Definition.PumpStatusBitmap? PumpStatus { get; internal set; }
 
     /// <summary>EffectiveOperationMode (0x0011), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.PumpConfigurationAndControl.OperationModeEnum? EffectiveOperationMode { get; internal set; }
+    public partial Definition.OperationModeEnum? EffectiveOperationMode { get; internal set; }
 
     /// <summary>EffectiveControlMode (0x0012), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.PumpConfigurationAndControl.ControlModeEnum? EffectiveControlMode { get; internal set; }
+    public partial Definition.ControlModeEnum? EffectiveControlMode { get; internal set; }
 
     /// <summary>Capacity (0x0013), or null when not reported.</summary>
     public partial short? Capacity { get; internal set; }
@@ -148,19 +87,45 @@ public partial class PumpConfigurationAndControlCluster : MatterCluster, IObserv
     public partial uint? LifetimeEnergyConsumed { get; internal set; }
 
     /// <summary>OperationMode (0x0020), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.PumpConfigurationAndControl.OperationModeEnum? OperationMode { get; internal set; }
+    public partial Definition.OperationModeEnum? OperationMode { get; internal set; }
 
     /// <summary>ControlMode (0x0021), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.PumpConfigurationAndControl.ControlModeEnum? ControlMode { get; internal set; }
+    public partial Definition.ControlModeEnum? ControlMode { get; internal set; }
 
     /// <summary>AlarmMask (0x0022), or null when not reported.</summary>
     public partial ushort? AlarmMask { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001,
+        0x0002,
+        0x0003,
+        0x0004,
+        0x0005,
+        0x0006,
+        0x0007,
+        0x0008,
+        0x0009,
+        0x000A,
+        0x000B,
+        0x000C,
+        0x0010,
+        0x0011,
+        0x0012,
+        0x0013,
+        0x0014,
+        0x0015,
+        0x0016,
+        0x0017,
+        0x0020,
+        0x0021,
+        0x0022
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
@@ -204,13 +169,13 @@ public partial class PumpConfigurationAndControlCluster : MatterCluster, IObserv
                 MaxConstTemp = value.IsNull ? null : value.GetInt16();
                 break;
             case 0x0010:
-                PumpStatus = value.IsNull ? null : (global::Namotion.Matter.Clusters.PumpConfigurationAndControl.PumpStatusBitmap)value.GetUInt64();
+                PumpStatus = value.IsNull ? null : (Definition.PumpStatusBitmap)value.GetUInt64();
                 break;
             case 0x0011:
-                EffectiveOperationMode = value.IsNull ? null : (global::Namotion.Matter.Clusters.PumpConfigurationAndControl.OperationModeEnum)value.GetInt32();
+                EffectiveOperationMode = value.IsNull ? null : (Definition.OperationModeEnum)value.GetInt32();
                 break;
             case 0x0012:
-                EffectiveControlMode = value.IsNull ? null : (global::Namotion.Matter.Clusters.PumpConfigurationAndControl.ControlModeEnum)value.GetInt32();
+                EffectiveControlMode = value.IsNull ? null : (Definition.ControlModeEnum)value.GetInt32();
                 break;
             case 0x0013:
                 Capacity = value.IsNull ? null : value.GetInt16();
@@ -228,10 +193,10 @@ public partial class PumpConfigurationAndControlCluster : MatterCluster, IObserv
                 LifetimeEnergyConsumed = value.IsNull ? null : value.GetUInt32();
                 break;
             case 0x0020:
-                OperationMode = value.IsNull ? null : (global::Namotion.Matter.Clusters.PumpConfigurationAndControl.OperationModeEnum)value.GetInt32();
+                OperationMode = value.IsNull ? null : (Definition.OperationModeEnum)value.GetInt32();
                 break;
             case 0x0021:
-                ControlMode = value.IsNull ? null : (global::Namotion.Matter.Clusters.PumpConfigurationAndControl.ControlModeEnum)value.GetInt32();
+                ControlMode = value.IsNull ? null : (Definition.ControlModeEnum)value.GetInt32();
                 break;
             case 0x0022:
                 AlarmMask = value.IsNull ? null : value.GetUInt16();
@@ -242,317 +207,133 @@ public partial class PumpConfigurationAndControlCluster : MatterCluster, IObserv
         }
     }
 
-    IDisposable IObservable<PumpConfigurationAndControlSupplyVoltageLowEvent>.Subscribe(IObserver<PumpConfigurationAndControlSupplyVoltageLowEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _supplyVoltageLowEvents).Subscribe(observer);
+    IDisposable IObservable<PumpConfigurationAndControlSupplyVoltageLowEvent>.Subscribe(IObserver<PumpConfigurationAndControlSupplyVoltageLowEvent> observer) => Events.OfType<PumpConfigurationAndControlSupplyVoltageLowEvent>().Subscribe(observer);
 
-    IDisposable IObservable<PumpConfigurationAndControlSupplyVoltageHighEvent>.Subscribe(IObserver<PumpConfigurationAndControlSupplyVoltageHighEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _supplyVoltageHighEvents).Subscribe(observer);
+    IDisposable IObservable<PumpConfigurationAndControlSupplyVoltageHighEvent>.Subscribe(IObserver<PumpConfigurationAndControlSupplyVoltageHighEvent> observer) => Events.OfType<PumpConfigurationAndControlSupplyVoltageHighEvent>().Subscribe(observer);
 
-    IDisposable IObservable<PumpConfigurationAndControlPowerMissingPhaseEvent>.Subscribe(IObserver<PumpConfigurationAndControlPowerMissingPhaseEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _powerMissingPhaseEvents).Subscribe(observer);
+    IDisposable IObservable<PumpConfigurationAndControlPowerMissingPhaseEvent>.Subscribe(IObserver<PumpConfigurationAndControlPowerMissingPhaseEvent> observer) => Events.OfType<PumpConfigurationAndControlPowerMissingPhaseEvent>().Subscribe(observer);
 
-    IDisposable IObservable<PumpConfigurationAndControlSystemPressureLowEvent>.Subscribe(IObserver<PumpConfigurationAndControlSystemPressureLowEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _systemPressureLowEvents).Subscribe(observer);
+    IDisposable IObservable<PumpConfigurationAndControlSystemPressureLowEvent>.Subscribe(IObserver<PumpConfigurationAndControlSystemPressureLowEvent> observer) => Events.OfType<PumpConfigurationAndControlSystemPressureLowEvent>().Subscribe(observer);
 
-    IDisposable IObservable<PumpConfigurationAndControlSystemPressureHighEvent>.Subscribe(IObserver<PumpConfigurationAndControlSystemPressureHighEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _systemPressureHighEvents).Subscribe(observer);
+    IDisposable IObservable<PumpConfigurationAndControlSystemPressureHighEvent>.Subscribe(IObserver<PumpConfigurationAndControlSystemPressureHighEvent> observer) => Events.OfType<PumpConfigurationAndControlSystemPressureHighEvent>().Subscribe(observer);
 
-    IDisposable IObservable<PumpConfigurationAndControlDryRunningEvent>.Subscribe(IObserver<PumpConfigurationAndControlDryRunningEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _dryRunningEvents).Subscribe(observer);
+    IDisposable IObservable<PumpConfigurationAndControlDryRunningEvent>.Subscribe(IObserver<PumpConfigurationAndControlDryRunningEvent> observer) => Events.OfType<PumpConfigurationAndControlDryRunningEvent>().Subscribe(observer);
 
-    IDisposable IObservable<PumpConfigurationAndControlMotorTemperatureHighEvent>.Subscribe(IObserver<PumpConfigurationAndControlMotorTemperatureHighEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _motorTemperatureHighEvents).Subscribe(observer);
+    IDisposable IObservable<PumpConfigurationAndControlMotorTemperatureHighEvent>.Subscribe(IObserver<PumpConfigurationAndControlMotorTemperatureHighEvent> observer) => Events.OfType<PumpConfigurationAndControlMotorTemperatureHighEvent>().Subscribe(observer);
 
-    IDisposable IObservable<PumpConfigurationAndControlPumpMotorFatalFailureEvent>.Subscribe(IObserver<PumpConfigurationAndControlPumpMotorFatalFailureEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _pumpMotorFatalFailureEvents).Subscribe(observer);
+    IDisposable IObservable<PumpConfigurationAndControlPumpMotorFatalFailureEvent>.Subscribe(IObserver<PumpConfigurationAndControlPumpMotorFatalFailureEvent> observer) => Events.OfType<PumpConfigurationAndControlPumpMotorFatalFailureEvent>().Subscribe(observer);
 
-    IDisposable IObservable<PumpConfigurationAndControlElectronicTemperatureHighEvent>.Subscribe(IObserver<PumpConfigurationAndControlElectronicTemperatureHighEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _electronicTemperatureHighEvents).Subscribe(observer);
+    IDisposable IObservable<PumpConfigurationAndControlElectronicTemperatureHighEvent>.Subscribe(IObserver<PumpConfigurationAndControlElectronicTemperatureHighEvent> observer) => Events.OfType<PumpConfigurationAndControlElectronicTemperatureHighEvent>().Subscribe(observer);
 
-    IDisposable IObservable<PumpConfigurationAndControlPumpBlockedEvent>.Subscribe(IObserver<PumpConfigurationAndControlPumpBlockedEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _pumpBlockedEvents).Subscribe(observer);
+    IDisposable IObservable<PumpConfigurationAndControlPumpBlockedEvent>.Subscribe(IObserver<PumpConfigurationAndControlPumpBlockedEvent> observer) => Events.OfType<PumpConfigurationAndControlPumpBlockedEvent>().Subscribe(observer);
 
-    IDisposable IObservable<PumpConfigurationAndControlSensorFailureEvent>.Subscribe(IObserver<PumpConfigurationAndControlSensorFailureEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _sensorFailureEvents).Subscribe(observer);
+    IDisposable IObservable<PumpConfigurationAndControlSensorFailureEvent>.Subscribe(IObserver<PumpConfigurationAndControlSensorFailureEvent> observer) => Events.OfType<PumpConfigurationAndControlSensorFailureEvent>().Subscribe(observer);
 
-    IDisposable IObservable<PumpConfigurationAndControlElectronicNonFatalFailureEvent>.Subscribe(IObserver<PumpConfigurationAndControlElectronicNonFatalFailureEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _electronicNonFatalFailureEvents).Subscribe(observer);
+    IDisposable IObservable<PumpConfigurationAndControlElectronicNonFatalFailureEvent>.Subscribe(IObserver<PumpConfigurationAndControlElectronicNonFatalFailureEvent> observer) => Events.OfType<PumpConfigurationAndControlElectronicNonFatalFailureEvent>().Subscribe(observer);
 
-    IDisposable IObservable<PumpConfigurationAndControlElectronicFatalFailureEvent>.Subscribe(IObserver<PumpConfigurationAndControlElectronicFatalFailureEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _electronicFatalFailureEvents).Subscribe(observer);
+    IDisposable IObservable<PumpConfigurationAndControlElectronicFatalFailureEvent>.Subscribe(IObserver<PumpConfigurationAndControlElectronicFatalFailureEvent> observer) => Events.OfType<PumpConfigurationAndControlElectronicFatalFailureEvent>().Subscribe(observer);
 
-    IDisposable IObservable<PumpConfigurationAndControlGeneralFaultEvent>.Subscribe(IObserver<PumpConfigurationAndControlGeneralFaultEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _generalFaultEvents).Subscribe(observer);
+    IDisposable IObservable<PumpConfigurationAndControlGeneralFaultEvent>.Subscribe(IObserver<PumpConfigurationAndControlGeneralFaultEvent> observer) => Events.OfType<PumpConfigurationAndControlGeneralFaultEvent>().Subscribe(observer);
 
-    IDisposable IObservable<PumpConfigurationAndControlLeakageEvent>.Subscribe(IObserver<PumpConfigurationAndControlLeakageEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _leakageEvents).Subscribe(observer);
+    IDisposable IObservable<PumpConfigurationAndControlLeakageEvent>.Subscribe(IObserver<PumpConfigurationAndControlLeakageEvent> observer) => Events.OfType<PumpConfigurationAndControlLeakageEvent>().Subscribe(observer);
 
-    IDisposable IObservable<PumpConfigurationAndControlAirDetectionEvent>.Subscribe(IObserver<PumpConfigurationAndControlAirDetectionEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _airDetectionEvents).Subscribe(observer);
+    IDisposable IObservable<PumpConfigurationAndControlAirDetectionEvent>.Subscribe(IObserver<PumpConfigurationAndControlAirDetectionEvent> observer) => Events.OfType<PumpConfigurationAndControlAirDetectionEvent>().Subscribe(observer);
 
-    IDisposable IObservable<PumpConfigurationAndControlTurbineOperationEvent>.Subscribe(IObserver<PumpConfigurationAndControlTurbineOperationEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _turbineOperationEvents).Subscribe(observer);
+    IDisposable IObservable<PumpConfigurationAndControlTurbineOperationEvent>.Subscribe(IObserver<PumpConfigurationAndControlTurbineOperationEvent> observer) => Events.OfType<PumpConfigurationAndControlTurbineOperationEvent>().Subscribe(observer);
 
     /// <inheritdoc />
-    protected override MatterEvent? ApplyEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp)
+    private protected override MatterEvent? CreateEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp) => nodeEvent.Path.Event switch
     {
-        switch (nodeEvent.Path.Event)
+        0x0000 => new PumpConfigurationAndControlSupplyVoltageLowEvent
         {
-            case 0x0000:
-            {
-                var matterEvent = new PumpConfigurationAndControlSupplyVoltageLowEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                };
-                Volatile.Read(ref _supplyVoltageLowEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0001:
-            {
-                var matterEvent = new PumpConfigurationAndControlSupplyVoltageHighEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                };
-                Volatile.Read(ref _supplyVoltageHighEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0002:
-            {
-                var matterEvent = new PumpConfigurationAndControlPowerMissingPhaseEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                };
-                Volatile.Read(ref _powerMissingPhaseEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0003:
-            {
-                var matterEvent = new PumpConfigurationAndControlSystemPressureLowEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                };
-                Volatile.Read(ref _systemPressureLowEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0004:
-            {
-                var matterEvent = new PumpConfigurationAndControlSystemPressureHighEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                };
-                Volatile.Read(ref _systemPressureHighEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0005:
-            {
-                var matterEvent = new PumpConfigurationAndControlDryRunningEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                };
-                Volatile.Read(ref _dryRunningEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0006:
-            {
-                var matterEvent = new PumpConfigurationAndControlMotorTemperatureHighEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                };
-                Volatile.Read(ref _motorTemperatureHighEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0007:
-            {
-                var matterEvent = new PumpConfigurationAndControlPumpMotorFatalFailureEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                };
-                Volatile.Read(ref _pumpMotorFatalFailureEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0008:
-            {
-                var matterEvent = new PumpConfigurationAndControlElectronicTemperatureHighEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                };
-                Volatile.Read(ref _electronicTemperatureHighEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0009:
-            {
-                var matterEvent = new PumpConfigurationAndControlPumpBlockedEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                };
-                Volatile.Read(ref _pumpBlockedEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x000A:
-            {
-                var matterEvent = new PumpConfigurationAndControlSensorFailureEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                };
-                Volatile.Read(ref _sensorFailureEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x000B:
-            {
-                var matterEvent = new PumpConfigurationAndControlElectronicNonFatalFailureEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                };
-                Volatile.Read(ref _electronicNonFatalFailureEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x000C:
-            {
-                var matterEvent = new PumpConfigurationAndControlElectronicFatalFailureEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                };
-                Volatile.Read(ref _electronicFatalFailureEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x000D:
-            {
-                var matterEvent = new PumpConfigurationAndControlGeneralFaultEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                };
-                Volatile.Read(ref _generalFaultEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x000E:
-            {
-                var matterEvent = new PumpConfigurationAndControlLeakageEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                };
-                Volatile.Read(ref _leakageEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x000F:
-            {
-                var matterEvent = new PumpConfigurationAndControlAirDetectionEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                };
-                Volatile.Read(ref _airDetectionEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0010:
-            {
-                var matterEvent = new PumpConfigurationAndControlTurbineOperationEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                };
-                Volatile.Read(ref _turbineOperationEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            default:
-                return null;
-        }
-    }
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority
+        },
+        0x0001 => new PumpConfigurationAndControlSupplyVoltageHighEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority
+        },
+        0x0002 => new PumpConfigurationAndControlPowerMissingPhaseEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority
+        },
+        0x0003 => new PumpConfigurationAndControlSystemPressureLowEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority
+        },
+        0x0004 => new PumpConfigurationAndControlSystemPressureHighEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority
+        },
+        0x0005 => new PumpConfigurationAndControlDryRunningEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority
+        },
+        0x0006 => new PumpConfigurationAndControlMotorTemperatureHighEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority
+        },
+        0x0007 => new PumpConfigurationAndControlPumpMotorFatalFailureEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority
+        },
+        0x0008 => new PumpConfigurationAndControlElectronicTemperatureHighEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority
+        },
+        0x0009 => new PumpConfigurationAndControlPumpBlockedEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority
+        },
+        0x000A => new PumpConfigurationAndControlSensorFailureEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority
+        },
+        0x000B => new PumpConfigurationAndControlElectronicNonFatalFailureEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority
+        },
+        0x000C => new PumpConfigurationAndControlElectronicFatalFailureEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority
+        },
+        0x000D => new PumpConfigurationAndControlGeneralFaultEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority
+        },
+        0x000E => new PumpConfigurationAndControlLeakageEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority
+        },
+        0x000F => new PumpConfigurationAndControlAirDetectionEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority
+        },
+        0x0010 => new PumpConfigurationAndControlTurbineOperationEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority
+        },
+        _ => null
+    };
 
     /// <summary>Writes the LifetimeRunningHours attribute (0x0015); the new value arrives as an attribute update.</summary>
     public Task SetLifetimeRunningHoursAsync(uint? value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0015, MatterPayload.Create(writer =>
-        {
-            if (value is not { } item)
-            {
-                writer.WriteNull();
-                return;
-            }
-
-            writer.WriteUInt64(item);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x0015, (ulong?)value, cancellationToken);
 
     /// <summary>Writes the LifetimeEnergyConsumed attribute (0x0017); the new value arrives as an attribute update.</summary>
     public Task SetLifetimeEnergyConsumedAsync(uint? value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0017, MatterPayload.Create(writer =>
-        {
-            if (value is not { } item)
-            {
-                writer.WriteNull();
-                return;
-            }
-
-            writer.WriteUInt64(item);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x0017, (ulong?)value, cancellationToken);
 
     /// <summary>Writes the OperationMode attribute (0x0020); the new value arrives as an attribute update.</summary>
-    public Task SetOperationModeAsync(global::Namotion.Matter.Clusters.PumpConfigurationAndControl.OperationModeEnum value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0020, MatterPayload.Create(writer =>
-        {
-            writer.WriteUInt64((ulong)value);
-        }), cancellationToken);
+    public Task SetOperationModeAsync(Definition.OperationModeEnum value, CancellationToken cancellationToken = default)
+        => WriteAttributeAsync(0x0020, (ulong?)value, cancellationToken);
 
     /// <summary>Writes the ControlMode attribute (0x0021); the new value arrives as an attribute update.</summary>
-    public Task SetControlModeAsync(global::Namotion.Matter.Clusters.PumpConfigurationAndControl.ControlModeEnum value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0021, MatterPayload.Create(writer =>
-        {
-            writer.WriteUInt64((ulong)value);
-        }), cancellationToken);
+    public Task SetControlModeAsync(Definition.ControlModeEnum value, CancellationToken cancellationToken = default)
+        => WriteAttributeAsync(0x0021, (ulong?)value, cancellationToken);
 
     /// <summary>Writes the AlarmMask attribute (0x0022); the new value arrives as an attribute update.</summary>
     public Task SetAlarmMaskAsync(ushort value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0022, MatterPayload.Create(writer =>
-        {
-            writer.WriteUInt64(value);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x0022, (ulong?)value, cancellationToken);
 }
 
 /// <summary>The SupplyVoltageLow event (0x0000) of the PumpConfigurationAndControl cluster.</summary>

@@ -3,10 +3,11 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
+using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.DoorLock;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,7 +15,151 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class DoorLockCluster : MatterCluster, IObservable<DoorLockDoorLockAlarmEvent>, IObservable<DoorLockDoorStateChangeEvent>, IObservable<DoorLockLockOperationEvent>, IObservable<DoorLockLockOperationErrorEvent>, IObservable<DoorLockLockUserChangeEvent>
 {
-    private static readonly uint[] AttributeIdList =
+    internal DoorLockCluster(MatterNode node, ushort endpoint)
+        : base(node, endpoint)
+    {
+    }
+
+    /// <inheritdoc />
+    public override uint ClusterId => Definition.Id;
+
+    /// <summary>LockState (0x0000), or null when not reported.</summary>
+    public partial Definition.LockStateEnum? LockState { get; internal set; }
+
+    /// <summary>LockType (0x0001), or null when not reported.</summary>
+    public partial Definition.LockTypeEnum? LockType { get; internal set; }
+
+    /// <summary>ActuatorEnabled (0x0002), or null when not reported.</summary>
+    public partial bool? ActuatorEnabled { get; internal set; }
+
+    /// <summary>DoorState (0x0003), or null when not reported.</summary>
+    public partial Definition.DoorStateEnum? DoorState { get; internal set; }
+
+    /// <summary>DoorOpenEvents (0x0004), or null when not reported.</summary>
+    public partial uint? DoorOpenEvents { get; internal set; }
+
+    /// <summary>DoorClosedEvents (0x0005), or null when not reported.</summary>
+    public partial uint? DoorClosedEvents { get; internal set; }
+
+    /// <summary>OpenPeriod (0x0006), or null when not reported.</summary>
+    public partial ushort? OpenPeriod { get; internal set; }
+
+    /// <summary>NumberOfTotalUsersSupported (0x0011), or null when not reported.</summary>
+    public partial ushort? NumberOfTotalUsersSupported { get; internal set; }
+
+    /// <summary>NumberOfPinUsersSupported (0x0012), or null when not reported.</summary>
+    public partial ushort? NumberOfPinUsersSupported { get; internal set; }
+
+    /// <summary>NumberOfRfidUsersSupported (0x0013), or null when not reported.</summary>
+    public partial ushort? NumberOfRfidUsersSupported { get; internal set; }
+
+    /// <summary>NumberOfWeekDaySchedulesSupportedPerUser (0x0014), or null when not reported.</summary>
+    public partial byte? NumberOfWeekDaySchedulesSupportedPerUser { get; internal set; }
+
+    /// <summary>NumberOfYearDaySchedulesSupportedPerUser (0x0015), or null when not reported.</summary>
+    public partial byte? NumberOfYearDaySchedulesSupportedPerUser { get; internal set; }
+
+    /// <summary>NumberOfHolidaySchedulesSupported (0x0016), or null when not reported.</summary>
+    public partial byte? NumberOfHolidaySchedulesSupported { get; internal set; }
+
+    /// <summary>MaxPinCodeLength (0x0017), or null when not reported.</summary>
+    public partial byte? MaxPinCodeLength { get; internal set; }
+
+    /// <summary>MinPinCodeLength (0x0018), or null when not reported.</summary>
+    public partial byte? MinPinCodeLength { get; internal set; }
+
+    /// <summary>MaxRfidCodeLength (0x0019), or null when not reported.</summary>
+    public partial byte? MaxRfidCodeLength { get; internal set; }
+
+    /// <summary>MinRfidCodeLength (0x001A), or null when not reported.</summary>
+    public partial byte? MinRfidCodeLength { get; internal set; }
+
+    /// <summary>CredentialRulesSupport (0x001B), or null when not reported.</summary>
+    public partial Definition.CredentialRulesBitmap? CredentialRulesSupport { get; internal set; }
+
+    /// <summary>NumberOfCredentialsSupportedPerUser (0x001C), or null when not reported.</summary>
+    public partial byte? NumberOfCredentialsSupportedPerUser { get; internal set; }
+
+    /// <summary>Language (0x0021), or null when not reported.</summary>
+    public partial string? Language { get; internal set; }
+
+    /// <summary>LedSettings (0x0022), or null when not reported.</summary>
+    public partial Definition.LedSettingEnum? LedSettings { get; internal set; }
+
+    /// <summary>AutoRelockTime (0x0023), or null when not reported.</summary>
+    public partial uint? AutoRelockTime { get; internal set; }
+
+    /// <summary>SoundVolume (0x0024), or null when not reported.</summary>
+    public partial Definition.SoundVolumeEnum? SoundVolume { get; internal set; }
+
+    /// <summary>OperatingMode (0x0025), or null when not reported.</summary>
+    public partial Definition.OperatingModeEnum? OperatingMode { get; internal set; }
+
+    /// <summary>SupportedOperatingModes (0x0026), or null when not reported.</summary>
+    public partial Definition.OperatingModesBitmap? SupportedOperatingModes { get; internal set; }
+
+    /// <summary>DefaultConfigurationRegister (0x0027), or null when not reported.</summary>
+    public partial Definition.ConfigurationRegisterBitmap? DefaultConfigurationRegister { get; internal set; }
+
+    /// <summary>EnableLocalProgramming (0x0028), or null when not reported.</summary>
+    public partial bool? EnableLocalProgramming { get; internal set; }
+
+    /// <summary>EnableOneTouchLocking (0x0029), or null when not reported.</summary>
+    public partial bool? EnableOneTouchLocking { get; internal set; }
+
+    /// <summary>EnableInsideStatusLed (0x002A), or null when not reported.</summary>
+    public partial bool? EnableInsideStatusLed { get; internal set; }
+
+    /// <summary>EnablePrivacyModeButton (0x002B), or null when not reported.</summary>
+    public partial bool? EnablePrivacyModeButton { get; internal set; }
+
+    /// <summary>LocalProgrammingFeatures (0x002C), or null when not reported.</summary>
+    public partial Definition.LocalProgrammingFeaturesBitmap? LocalProgrammingFeatures { get; internal set; }
+
+    /// <summary>WrongCodeEntryLimit (0x0030), or null when not reported.</summary>
+    public partial byte? WrongCodeEntryLimit { get; internal set; }
+
+    /// <summary>UserCodeTemporaryDisableTime (0x0031), or null when not reported.</summary>
+    public partial byte? UserCodeTemporaryDisableTime { get; internal set; }
+
+    /// <summary>SendPinOverTheAir (0x0032), or null when not reported.</summary>
+    public partial bool? SendPinOverTheAir { get; internal set; }
+
+    /// <summary>RequirePinForRemoteOperation (0x0033), or null when not reported.</summary>
+    public partial bool? RequirePinForRemoteOperation { get; internal set; }
+
+    /// <summary>ExpiringUserTimeout (0x0035), or null when not reported.</summary>
+    public partial ushort? ExpiringUserTimeout { get; internal set; }
+
+    /// <summary>AliroReaderVerificationKey (0x0080), or null when not reported.</summary>
+    public partial byte[]? AliroReaderVerificationKey { get; internal set; }
+
+    /// <summary>AliroReaderGroupIdentifier (0x0081), or null when not reported.</summary>
+    public partial byte[]? AliroReaderGroupIdentifier { get; internal set; }
+
+    /// <summary>AliroReaderGroupSubIdentifier (0x0082), or null when not reported.</summary>
+    public partial byte[]? AliroReaderGroupSubIdentifier { get; internal set; }
+
+    /// <summary>AliroExpeditedTransactionSupportedProtocolVersions (0x0083), or null when not reported.</summary>
+    public partial IReadOnlyList<byte[]>? AliroExpeditedTransactionSupportedProtocolVersions { get; internal set; }
+
+    /// <summary>AliroGroupResolvingKey (0x0084), or null when not reported.</summary>
+    public partial byte[]? AliroGroupResolvingKey { get; internal set; }
+
+    /// <summary>AliroSupportedBleuwbProtocolVersions (0x0085), or null when not reported.</summary>
+    public partial IReadOnlyList<byte[]>? AliroSupportedBleuwbProtocolVersions { get; internal set; }
+
+    /// <summary>AliroBleAdvertisingVersion (0x0086), or null when not reported.</summary>
+    public partial byte? AliroBleAdvertisingVersion { get; internal set; }
+
+    /// <summary>NumberOfAliroCredentialIssuerKeysSupported (0x0087), or null when not reported.</summary>
+    public partial ushort? NumberOfAliroCredentialIssuerKeysSupported { get; internal set; }
+
+    /// <summary>NumberOfAliroEndpointKeysSupported (0x0088), or null when not reported.</summary>
+    public partial ushort? NumberOfAliroEndpointKeysSupported { get; internal set; }
+
+    /// <inheritdoc />
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
     [
         0x0000,
         0x0001,
@@ -60,181 +205,25 @@ public partial class DoorLockCluster : MatterCluster, IObservable<DoorLockDoorLo
         0x0085,
         0x0086,
         0x0087,
-        0x0088,
+        0x0088
     ];
 
-    private Subject<DoorLockDoorLockAlarmEvent>? _doorLockAlarmEvents;
-
-    private Subject<DoorLockDoorStateChangeEvent>? _doorStateChangeEvents;
-
-    private Subject<DoorLockLockOperationEvent>? _lockOperationEvents;
-
-    private Subject<DoorLockLockOperationErrorEvent>? _lockOperationErrorEvents;
-
-    private Subject<DoorLockLockUserChangeEvent>? _lockUserChangeEvents;
-
-    internal DoorLockCluster(MatterNode node, ushort endpoint)
-        : base(node, endpoint)
-    {
-    }
-
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.DoorLock.Id;
-
-    /// <summary>LockState (0x0000), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.DoorLock.LockStateEnum? LockState { get; internal set; }
-
-    /// <summary>LockType (0x0001), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.DoorLock.LockTypeEnum? LockType { get; internal set; }
-
-    /// <summary>ActuatorEnabled (0x0002), or null when not reported.</summary>
-    public partial bool? ActuatorEnabled { get; internal set; }
-
-    /// <summary>DoorState (0x0003), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.DoorLock.DoorStateEnum? DoorState { get; internal set; }
-
-    /// <summary>DoorOpenEvents (0x0004), or null when not reported.</summary>
-    public partial uint? DoorOpenEvents { get; internal set; }
-
-    /// <summary>DoorClosedEvents (0x0005), or null when not reported.</summary>
-    public partial uint? DoorClosedEvents { get; internal set; }
-
-    /// <summary>OpenPeriod (0x0006), or null when not reported.</summary>
-    public partial ushort? OpenPeriod { get; internal set; }
-
-    /// <summary>NumberOfTotalUsersSupported (0x0011), or null when not reported.</summary>
-    public partial ushort? NumberOfTotalUsersSupported { get; internal set; }
-
-    /// <summary>NumberOfPinUsersSupported (0x0012), or null when not reported.</summary>
-    public partial ushort? NumberOfPinUsersSupported { get; internal set; }
-
-    /// <summary>NumberOfRfidUsersSupported (0x0013), or null when not reported.</summary>
-    public partial ushort? NumberOfRfidUsersSupported { get; internal set; }
-
-    /// <summary>NumberOfWeekDaySchedulesSupportedPerUser (0x0014), or null when not reported.</summary>
-    public partial byte? NumberOfWeekDaySchedulesSupportedPerUser { get; internal set; }
-
-    /// <summary>NumberOfYearDaySchedulesSupportedPerUser (0x0015), or null when not reported.</summary>
-    public partial byte? NumberOfYearDaySchedulesSupportedPerUser { get; internal set; }
-
-    /// <summary>NumberOfHolidaySchedulesSupported (0x0016), or null when not reported.</summary>
-    public partial byte? NumberOfHolidaySchedulesSupported { get; internal set; }
-
-    /// <summary>MaxPinCodeLength (0x0017), or null when not reported.</summary>
-    public partial byte? MaxPinCodeLength { get; internal set; }
-
-    /// <summary>MinPinCodeLength (0x0018), or null when not reported.</summary>
-    public partial byte? MinPinCodeLength { get; internal set; }
-
-    /// <summary>MaxRfidCodeLength (0x0019), or null when not reported.</summary>
-    public partial byte? MaxRfidCodeLength { get; internal set; }
-
-    /// <summary>MinRfidCodeLength (0x001A), or null when not reported.</summary>
-    public partial byte? MinRfidCodeLength { get; internal set; }
-
-    /// <summary>CredentialRulesSupport (0x001B), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.DoorLock.CredentialRulesBitmap? CredentialRulesSupport { get; internal set; }
-
-    /// <summary>NumberOfCredentialsSupportedPerUser (0x001C), or null when not reported.</summary>
-    public partial byte? NumberOfCredentialsSupportedPerUser { get; internal set; }
-
-    /// <summary>Language (0x0021), or null when not reported.</summary>
-    public partial string? Language { get; internal set; }
-
-    /// <summary>LedSettings (0x0022), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.DoorLock.LedSettingEnum? LedSettings { get; internal set; }
-
-    /// <summary>AutoRelockTime (0x0023), or null when not reported.</summary>
-    public partial uint? AutoRelockTime { get; internal set; }
-
-    /// <summary>SoundVolume (0x0024), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.DoorLock.SoundVolumeEnum? SoundVolume { get; internal set; }
-
-    /// <summary>OperatingMode (0x0025), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.DoorLock.OperatingModeEnum? OperatingMode { get; internal set; }
-
-    /// <summary>SupportedOperatingModes (0x0026), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.DoorLock.OperatingModesBitmap? SupportedOperatingModes { get; internal set; }
-
-    /// <summary>DefaultConfigurationRegister (0x0027), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.DoorLock.ConfigurationRegisterBitmap? DefaultConfigurationRegister { get; internal set; }
-
-    /// <summary>EnableLocalProgramming (0x0028), or null when not reported.</summary>
-    public partial bool? EnableLocalProgramming { get; internal set; }
-
-    /// <summary>EnableOneTouchLocking (0x0029), or null when not reported.</summary>
-    public partial bool? EnableOneTouchLocking { get; internal set; }
-
-    /// <summary>EnableInsideStatusLed (0x002A), or null when not reported.</summary>
-    public partial bool? EnableInsideStatusLed { get; internal set; }
-
-    /// <summary>EnablePrivacyModeButton (0x002B), or null when not reported.</summary>
-    public partial bool? EnablePrivacyModeButton { get; internal set; }
-
-    /// <summary>LocalProgrammingFeatures (0x002C), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.DoorLock.LocalProgrammingFeaturesBitmap? LocalProgrammingFeatures { get; internal set; }
-
-    /// <summary>WrongCodeEntryLimit (0x0030), or null when not reported.</summary>
-    public partial byte? WrongCodeEntryLimit { get; internal set; }
-
-    /// <summary>UserCodeTemporaryDisableTime (0x0031), or null when not reported.</summary>
-    public partial byte? UserCodeTemporaryDisableTime { get; internal set; }
-
-    /// <summary>SendPinOverTheAir (0x0032), or null when not reported.</summary>
-    public partial bool? SendPinOverTheAir { get; internal set; }
-
-    /// <summary>RequirePinForRemoteOperation (0x0033), or null when not reported.</summary>
-    public partial bool? RequirePinForRemoteOperation { get; internal set; }
-
-    /// <summary>ExpiringUserTimeout (0x0035), or null when not reported.</summary>
-    public partial ushort? ExpiringUserTimeout { get; internal set; }
-
-    /// <summary>AliroReaderVerificationKey (0x0080), or null when not reported.</summary>
-    public partial byte[]? AliroReaderVerificationKey { get; internal set; }
-
-    /// <summary>AliroReaderGroupIdentifier (0x0081), or null when not reported.</summary>
-    public partial byte[]? AliroReaderGroupIdentifier { get; internal set; }
-
-    /// <summary>AliroReaderGroupSubIdentifier (0x0082), or null when not reported.</summary>
-    public partial byte[]? AliroReaderGroupSubIdentifier { get; internal set; }
-
-    /// <summary>AliroExpeditedTransactionSupportedProtocolVersions (0x0083), or null when not reported.</summary>
-    public partial IReadOnlyList<byte[]>? AliroExpeditedTransactionSupportedProtocolVersions { get; internal set; }
-
-    /// <summary>AliroGroupResolvingKey (0x0084), or null when not reported.</summary>
-    public partial byte[]? AliroGroupResolvingKey { get; internal set; }
-
-    /// <summary>AliroSupportedBleuwbProtocolVersions (0x0085), or null when not reported.</summary>
-    public partial IReadOnlyList<byte[]>? AliroSupportedBleuwbProtocolVersions { get; internal set; }
-
-    /// <summary>AliroBleAdvertisingVersion (0x0086), or null when not reported.</summary>
-    public partial byte? AliroBleAdvertisingVersion { get; internal set; }
-
-    /// <summary>NumberOfAliroCredentialIssuerKeysSupported (0x0087), or null when not reported.</summary>
-    public partial ushort? NumberOfAliroCredentialIssuerKeysSupported { get; internal set; }
-
-    /// <summary>NumberOfAliroEndpointKeysSupported (0x0088), or null when not reported.</summary>
-    public partial ushort? NumberOfAliroEndpointKeysSupported { get; internal set; }
-
-    /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
-
-    /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
             case 0x0000:
-                LockState = value.IsNull ? null : (global::Namotion.Matter.Clusters.DoorLock.LockStateEnum)value.GetInt32();
+                LockState = value.IsNull ? null : (Definition.LockStateEnum)value.GetInt32();
                 break;
             case 0x0001:
-                LockType = value.IsNull ? null : (global::Namotion.Matter.Clusters.DoorLock.LockTypeEnum)value.GetInt32();
+                LockType = value.IsNull ? null : (Definition.LockTypeEnum)value.GetInt32();
                 break;
             case 0x0002:
                 ActuatorEnabled = value.IsNull ? null : value.GetBoolean();
                 break;
             case 0x0003:
-                DoorState = value.IsNull ? null : (global::Namotion.Matter.Clusters.DoorLock.DoorStateEnum)value.GetInt32();
+                DoorState = value.IsNull ? null : (Definition.DoorStateEnum)value.GetInt32();
                 break;
             case 0x0004:
                 DoorOpenEvents = value.IsNull ? null : value.GetUInt32();
@@ -276,7 +265,7 @@ public partial class DoorLockCluster : MatterCluster, IObservable<DoorLockDoorLo
                 MinRfidCodeLength = value.IsNull ? null : value.GetByte();
                 break;
             case 0x001B:
-                CredentialRulesSupport = value.IsNull ? null : (global::Namotion.Matter.Clusters.DoorLock.CredentialRulesBitmap)value.GetUInt64();
+                CredentialRulesSupport = value.IsNull ? null : (Definition.CredentialRulesBitmap)value.GetUInt64();
                 break;
             case 0x001C:
                 NumberOfCredentialsSupportedPerUser = value.IsNull ? null : value.GetByte();
@@ -285,22 +274,22 @@ public partial class DoorLockCluster : MatterCluster, IObservable<DoorLockDoorLo
                 Language = value.IsNull ? null : value.GetString();
                 break;
             case 0x0022:
-                LedSettings = value.IsNull ? null : (global::Namotion.Matter.Clusters.DoorLock.LedSettingEnum)value.GetInt32();
+                LedSettings = value.IsNull ? null : (Definition.LedSettingEnum)value.GetInt32();
                 break;
             case 0x0023:
                 AutoRelockTime = value.IsNull ? null : value.GetUInt32();
                 break;
             case 0x0024:
-                SoundVolume = value.IsNull ? null : (global::Namotion.Matter.Clusters.DoorLock.SoundVolumeEnum)value.GetInt32();
+                SoundVolume = value.IsNull ? null : (Definition.SoundVolumeEnum)value.GetInt32();
                 break;
             case 0x0025:
-                OperatingMode = value.IsNull ? null : (global::Namotion.Matter.Clusters.DoorLock.OperatingModeEnum)value.GetInt32();
+                OperatingMode = value.IsNull ? null : (Definition.OperatingModeEnum)value.GetInt32();
                 break;
             case 0x0026:
-                SupportedOperatingModes = value.IsNull ? null : (global::Namotion.Matter.Clusters.DoorLock.OperatingModesBitmap)value.GetUInt64();
+                SupportedOperatingModes = value.IsNull ? null : (Definition.OperatingModesBitmap)value.GetUInt64();
                 break;
             case 0x0027:
-                DefaultConfigurationRegister = value.IsNull ? null : (global::Namotion.Matter.Clusters.DoorLock.ConfigurationRegisterBitmap)value.GetUInt64();
+                DefaultConfigurationRegister = value.IsNull ? null : (Definition.ConfigurationRegisterBitmap)value.GetUInt64();
                 break;
             case 0x0028:
                 EnableLocalProgramming = value.IsNull ? null : value.GetBoolean();
@@ -315,7 +304,7 @@ public partial class DoorLockCluster : MatterCluster, IObservable<DoorLockDoorLo
                 EnablePrivacyModeButton = value.IsNull ? null : value.GetBoolean();
                 break;
             case 0x002C:
-                LocalProgrammingFeatures = value.IsNull ? null : (global::Namotion.Matter.Clusters.DoorLock.LocalProgrammingFeaturesBitmap)value.GetUInt64();
+                LocalProgrammingFeatures = value.IsNull ? null : (Definition.LocalProgrammingFeaturesBitmap)value.GetUInt64();
                 break;
             case 0x0030:
                 WrongCodeEntryLimit = value.IsNull ? null : value.GetByte();
@@ -365,358 +354,255 @@ public partial class DoorLockCluster : MatterCluster, IObservable<DoorLockDoorLo
         }
     }
 
-    IDisposable IObservable<DoorLockDoorLockAlarmEvent>.Subscribe(IObserver<DoorLockDoorLockAlarmEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _doorLockAlarmEvents).Subscribe(observer);
+    IDisposable IObservable<DoorLockDoorLockAlarmEvent>.Subscribe(IObserver<DoorLockDoorLockAlarmEvent> observer) => Events.OfType<DoorLockDoorLockAlarmEvent>().Subscribe(observer);
 
-    IDisposable IObservable<DoorLockDoorStateChangeEvent>.Subscribe(IObserver<DoorLockDoorStateChangeEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _doorStateChangeEvents).Subscribe(observer);
+    IDisposable IObservable<DoorLockDoorStateChangeEvent>.Subscribe(IObserver<DoorLockDoorStateChangeEvent> observer) => Events.OfType<DoorLockDoorStateChangeEvent>().Subscribe(observer);
 
-    IDisposable IObservable<DoorLockLockOperationEvent>.Subscribe(IObserver<DoorLockLockOperationEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _lockOperationEvents).Subscribe(observer);
+    IDisposable IObservable<DoorLockLockOperationEvent>.Subscribe(IObserver<DoorLockLockOperationEvent> observer) => Events.OfType<DoorLockLockOperationEvent>().Subscribe(observer);
 
-    IDisposable IObservable<DoorLockLockOperationErrorEvent>.Subscribe(IObserver<DoorLockLockOperationErrorEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _lockOperationErrorEvents).Subscribe(observer);
+    IDisposable IObservable<DoorLockLockOperationErrorEvent>.Subscribe(IObserver<DoorLockLockOperationErrorEvent> observer) => Events.OfType<DoorLockLockOperationErrorEvent>().Subscribe(observer);
 
-    IDisposable IObservable<DoorLockLockUserChangeEvent>.Subscribe(IObserver<DoorLockLockUserChangeEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _lockUserChangeEvents).Subscribe(observer);
+    IDisposable IObservable<DoorLockLockUserChangeEvent>.Subscribe(IObserver<DoorLockLockUserChangeEvent> observer) => Events.OfType<DoorLockLockUserChangeEvent>().Subscribe(observer);
 
     /// <inheritdoc />
-    protected override MatterEvent? ApplyEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp)
+    private protected override MatterEvent? CreateEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp) => nodeEvent.Path.Event switch
     {
-        switch (nodeEvent.Path.Event)
+        0x0000 => new DoorLockDoorLockAlarmEvent
         {
-            case 0x0000:
-            {
-                var matterEvent = new DoorLockDoorLockAlarmEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.DoorLock.DoorLockAlarmEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _doorLockAlarmEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0001:
-            {
-                var matterEvent = new DoorLockDoorStateChangeEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.DoorLock.DoorStateChangeEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _doorStateChangeEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0002:
-            {
-                var matterEvent = new DoorLockLockOperationEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.DoorLock.LockOperationEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _lockOperationEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0003:
-            {
-                var matterEvent = new DoorLockLockOperationErrorEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.DoorLock.LockOperationErrorEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _lockOperationErrorEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0004:
-            {
-                var matterEvent = new DoorLockLockUserChangeEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.DoorLock.LockUserChangeEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _lockUserChangeEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            default:
-                return null;
-        }
-    }
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.DoorLockAlarmEvent.Read(nodeEvent.Data)
+        },
+        0x0001 => new DoorLockDoorStateChangeEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.DoorStateChangeEvent.Read(nodeEvent.Data)
+        },
+        0x0002 => new DoorLockLockOperationEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.LockOperationEvent.Read(nodeEvent.Data)
+        },
+        0x0003 => new DoorLockLockOperationErrorEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.LockOperationErrorEvent.Read(nodeEvent.Data)
+        },
+        0x0004 => new DoorLockLockUserChangeEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.LockUserChangeEvent.Read(nodeEvent.Data)
+        },
+        _ => null
+    };
 
     /// <summary>Invokes the LockDoor command (0x0000).</summary>
     [Operation]
     public Task LockDoorAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.DoorLock.Commands.LockDoor, global::Namotion.Matter.Clusters.DoorLock.CommandNames.LockDoor, new global::Namotion.Matter.Clusters.DoorLock.LockDoorRequest {  }, isTimed: true, cancellationToken);
+        => InvokeAsync(Definition.Commands.LockDoor, Definition.CommandNames.LockDoor, new Definition.LockDoorRequest {  }, isTimed: true, cancellationToken);
 
     /// <summary>Invokes the LockDoor command (0x0000).</summary>
-    public Task LockDoorAsync(global::Namotion.Matter.Clusters.DoorLock.LockDoorRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.DoorLock.Commands.LockDoor, global::Namotion.Matter.Clusters.DoorLock.CommandNames.LockDoor, request, isTimed: true, cancellationToken);
+    public Task LockDoorAsync(Definition.LockDoorRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.LockDoor, Definition.CommandNames.LockDoor, request, isTimed: true, cancellationToken);
 
     /// <summary>Invokes the UnlockDoor command (0x0001).</summary>
     [Operation(RequiresConfirmation = true)]
     public Task UnlockDoorAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.DoorLock.Commands.UnlockDoor, global::Namotion.Matter.Clusters.DoorLock.CommandNames.UnlockDoor, new global::Namotion.Matter.Clusters.DoorLock.UnlockDoorRequest {  }, isTimed: true, cancellationToken);
+        => InvokeAsync(Definition.Commands.UnlockDoor, Definition.CommandNames.UnlockDoor, new Definition.UnlockDoorRequest {  }, isTimed: true, cancellationToken);
 
     /// <summary>Invokes the UnlockDoor command (0x0001).</summary>
-    public Task UnlockDoorAsync(global::Namotion.Matter.Clusters.DoorLock.UnlockDoorRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.DoorLock.Commands.UnlockDoor, global::Namotion.Matter.Clusters.DoorLock.CommandNames.UnlockDoor, request, isTimed: true, cancellationToken);
+    public Task UnlockDoorAsync(Definition.UnlockDoorRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.UnlockDoor, Definition.CommandNames.UnlockDoor, request, isTimed: true, cancellationToken);
 
     /// <summary>Invokes the UnlockWithTimeout command (0x0003).</summary>
     [Operation(RequiresConfirmation = true)]
     public Task UnlockWithTimeoutAsync(int timeout, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.DoorLock.Commands.UnlockWithTimeout, global::Namotion.Matter.Clusters.DoorLock.CommandNames.UnlockWithTimeout, new global::Namotion.Matter.Clusters.DoorLock.UnlockWithTimeoutRequest { Timeout = ToUInt16(timeout, nameof(timeout)) }, isTimed: true, cancellationToken);
+        => InvokeAsync(Definition.Commands.UnlockWithTimeout, Definition.CommandNames.UnlockWithTimeout, new Definition.UnlockWithTimeoutRequest { Timeout = ToUInt16(timeout, nameof(timeout)) }, isTimed: true, cancellationToken);
 
     /// <summary>Invokes the UnlockWithTimeout command (0x0003).</summary>
-    public Task UnlockWithTimeoutAsync(global::Namotion.Matter.Clusters.DoorLock.UnlockWithTimeoutRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.DoorLock.Commands.UnlockWithTimeout, global::Namotion.Matter.Clusters.DoorLock.CommandNames.UnlockWithTimeout, request, isTimed: true, cancellationToken);
+    public Task UnlockWithTimeoutAsync(Definition.UnlockWithTimeoutRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.UnlockWithTimeout, Definition.CommandNames.UnlockWithTimeout, request, isTimed: true, cancellationToken);
 
     /// <summary>Invokes the SetWeekDaySchedule command (0x000B).</summary>
-    public Task SetWeekDayScheduleAsync(int weekDayIndex, int userIndex, global::Namotion.Matter.Clusters.DoorLock.DaysMaskBitmap daysMask, int startHour, int startMinute, int endHour, int endMinute, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.DoorLock.Commands.SetWeekDaySchedule, global::Namotion.Matter.Clusters.DoorLock.CommandNames.SetWeekDaySchedule, new global::Namotion.Matter.Clusters.DoorLock.SetWeekDayScheduleRequest { WeekDayIndex = ToUInt8(weekDayIndex, nameof(weekDayIndex)), UserIndex = ToUInt16(userIndex, nameof(userIndex)), DaysMask = daysMask, StartHour = ToUInt8(startHour, nameof(startHour)), StartMinute = ToUInt8(startMinute, nameof(startMinute)), EndHour = ToUInt8(endHour, nameof(endHour)), EndMinute = ToUInt8(endMinute, nameof(endMinute)) }, isTimed: false, cancellationToken);
+    public Task SetWeekDayScheduleAsync(int weekDayIndex, int userIndex, Definition.DaysMaskBitmap daysMask, int startHour, int startMinute, int endHour, int endMinute, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.SetWeekDaySchedule, Definition.CommandNames.SetWeekDaySchedule, new Definition.SetWeekDayScheduleRequest { WeekDayIndex = ToUInt8(weekDayIndex, nameof(weekDayIndex)), UserIndex = ToUInt16(userIndex, nameof(userIndex)), DaysMask = daysMask, StartHour = ToUInt8(startHour, nameof(startHour)), StartMinute = ToUInt8(startMinute, nameof(startMinute)), EndHour = ToUInt8(endHour, nameof(endHour)), EndMinute = ToUInt8(endMinute, nameof(endMinute)) }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the GetWeekDaySchedule command (0x000C).</summary>
-    public async Task<global::Namotion.Matter.Clusters.DoorLock.GetWeekDayScheduleResponse> GetWeekDayScheduleAsync(int weekDayIndex, int userIndex, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.DoorLock.GetWeekDayScheduleResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.DoorLock.Commands.GetWeekDaySchedule, global::Namotion.Matter.Clusters.DoorLock.CommandNames.GetWeekDaySchedule, new global::Namotion.Matter.Clusters.DoorLock.GetWeekDayScheduleRequest { WeekDayIndex = ToUInt8(weekDayIndex, nameof(weekDayIndex)), UserIndex = ToUInt16(userIndex, nameof(userIndex)) }, isTimed: false, cancellationToken));
+    public async Task<Definition.GetWeekDayScheduleResponse> GetWeekDayScheduleAsync(int weekDayIndex, int userIndex, CancellationToken cancellationToken = default)
+        => Definition.GetWeekDayScheduleResponse.Read(await InvokeAsync(Definition.Commands.GetWeekDaySchedule, Definition.CommandNames.GetWeekDaySchedule, new Definition.GetWeekDayScheduleRequest { WeekDayIndex = ToUInt8(weekDayIndex, nameof(weekDayIndex)), UserIndex = ToUInt16(userIndex, nameof(userIndex)) }, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the ClearWeekDaySchedule command (0x000D).</summary>
     public Task ClearWeekDayScheduleAsync(int weekDayIndex, int userIndex, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.DoorLock.Commands.ClearWeekDaySchedule, global::Namotion.Matter.Clusters.DoorLock.CommandNames.ClearWeekDaySchedule, new global::Namotion.Matter.Clusters.DoorLock.ClearWeekDayScheduleRequest { WeekDayIndex = ToUInt8(weekDayIndex, nameof(weekDayIndex)), UserIndex = ToUInt16(userIndex, nameof(userIndex)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.ClearWeekDaySchedule, Definition.CommandNames.ClearWeekDaySchedule, new Definition.ClearWeekDayScheduleRequest { WeekDayIndex = ToUInt8(weekDayIndex, nameof(weekDayIndex)), UserIndex = ToUInt16(userIndex, nameof(userIndex)) }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the SetYearDaySchedule command (0x000E).</summary>
-    public Task SetYearDayScheduleAsync(global::Namotion.Matter.Clusters.DoorLock.SetYearDayScheduleRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.DoorLock.Commands.SetYearDaySchedule, global::Namotion.Matter.Clusters.DoorLock.CommandNames.SetYearDaySchedule, request, isTimed: false, cancellationToken);
+    public Task SetYearDayScheduleAsync(Definition.SetYearDayScheduleRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.SetYearDaySchedule, Definition.CommandNames.SetYearDaySchedule, request, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the GetYearDaySchedule command (0x000F).</summary>
-    public async Task<global::Namotion.Matter.Clusters.DoorLock.GetYearDayScheduleResponse> GetYearDayScheduleAsync(int yearDayIndex, int userIndex, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.DoorLock.GetYearDayScheduleResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.DoorLock.Commands.GetYearDaySchedule, global::Namotion.Matter.Clusters.DoorLock.CommandNames.GetYearDaySchedule, new global::Namotion.Matter.Clusters.DoorLock.GetYearDayScheduleRequest { YearDayIndex = ToUInt8(yearDayIndex, nameof(yearDayIndex)), UserIndex = ToUInt16(userIndex, nameof(userIndex)) }, isTimed: false, cancellationToken));
+    public async Task<Definition.GetYearDayScheduleResponse> GetYearDayScheduleAsync(int yearDayIndex, int userIndex, CancellationToken cancellationToken = default)
+        => Definition.GetYearDayScheduleResponse.Read(await InvokeAsync(Definition.Commands.GetYearDaySchedule, Definition.CommandNames.GetYearDaySchedule, new Definition.GetYearDayScheduleRequest { YearDayIndex = ToUInt8(yearDayIndex, nameof(yearDayIndex)), UserIndex = ToUInt16(userIndex, nameof(userIndex)) }, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the ClearYearDaySchedule command (0x0010).</summary>
     public Task ClearYearDayScheduleAsync(int yearDayIndex, int userIndex, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.DoorLock.Commands.ClearYearDaySchedule, global::Namotion.Matter.Clusters.DoorLock.CommandNames.ClearYearDaySchedule, new global::Namotion.Matter.Clusters.DoorLock.ClearYearDayScheduleRequest { YearDayIndex = ToUInt8(yearDayIndex, nameof(yearDayIndex)), UserIndex = ToUInt16(userIndex, nameof(userIndex)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.ClearYearDaySchedule, Definition.CommandNames.ClearYearDaySchedule, new Definition.ClearYearDayScheduleRequest { YearDayIndex = ToUInt8(yearDayIndex, nameof(yearDayIndex)), UserIndex = ToUInt16(userIndex, nameof(userIndex)) }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the SetHolidaySchedule command (0x0011).</summary>
-    public Task SetHolidayScheduleAsync(global::Namotion.Matter.Clusters.DoorLock.SetHolidayScheduleRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.DoorLock.Commands.SetHolidaySchedule, global::Namotion.Matter.Clusters.DoorLock.CommandNames.SetHolidaySchedule, request, isTimed: false, cancellationToken);
+    public Task SetHolidayScheduleAsync(Definition.SetHolidayScheduleRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.SetHolidaySchedule, Definition.CommandNames.SetHolidaySchedule, request, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the GetHolidaySchedule command (0x0012).</summary>
-    public async Task<global::Namotion.Matter.Clusters.DoorLock.GetHolidayScheduleResponse> GetHolidayScheduleAsync(int holidayIndex, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.DoorLock.GetHolidayScheduleResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.DoorLock.Commands.GetHolidaySchedule, global::Namotion.Matter.Clusters.DoorLock.CommandNames.GetHolidaySchedule, new global::Namotion.Matter.Clusters.DoorLock.GetHolidayScheduleRequest { HolidayIndex = ToUInt8(holidayIndex, nameof(holidayIndex)) }, isTimed: false, cancellationToken));
+    public async Task<Definition.GetHolidayScheduleResponse> GetHolidayScheduleAsync(int holidayIndex, CancellationToken cancellationToken = default)
+        => Definition.GetHolidayScheduleResponse.Read(await InvokeAsync(Definition.Commands.GetHolidaySchedule, Definition.CommandNames.GetHolidaySchedule, new Definition.GetHolidayScheduleRequest { HolidayIndex = ToUInt8(holidayIndex, nameof(holidayIndex)) }, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the ClearHolidaySchedule command (0x0013).</summary>
     public Task ClearHolidayScheduleAsync(int holidayIndex, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.DoorLock.Commands.ClearHolidaySchedule, global::Namotion.Matter.Clusters.DoorLock.CommandNames.ClearHolidaySchedule, new global::Namotion.Matter.Clusters.DoorLock.ClearHolidayScheduleRequest { HolidayIndex = ToUInt8(holidayIndex, nameof(holidayIndex)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.ClearHolidaySchedule, Definition.CommandNames.ClearHolidaySchedule, new Definition.ClearHolidayScheduleRequest { HolidayIndex = ToUInt8(holidayIndex, nameof(holidayIndex)) }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the SetUser command (0x001A).</summary>
-    public Task SetUserAsync(global::Namotion.Matter.Clusters.DoorLock.DataOperationTypeEnum operationType, int userIndex, string? userName, long? userUniqueId, global::Namotion.Matter.Clusters.DoorLock.UserStatusEnum? userStatus, global::Namotion.Matter.Clusters.DoorLock.UserTypeEnum? userType, global::Namotion.Matter.Clusters.DoorLock.CredentialRuleEnum? credentialRule, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.DoorLock.Commands.SetUser, global::Namotion.Matter.Clusters.DoorLock.CommandNames.SetUser, new global::Namotion.Matter.Clusters.DoorLock.SetUserRequest { OperationType = operationType, UserIndex = ToUInt16(userIndex, nameof(userIndex)), UserName = userName, UserUniqueId = ToUInt32(userUniqueId, nameof(userUniqueId)), UserStatus = userStatus, UserType = userType, CredentialRule = credentialRule }, isTimed: true, cancellationToken);
+    public Task SetUserAsync(Definition.DataOperationTypeEnum operationType, int userIndex, string? userName, long? userUniqueId, Definition.UserStatusEnum? userStatus, Definition.UserTypeEnum? userType, Definition.CredentialRuleEnum? credentialRule, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.SetUser, Definition.CommandNames.SetUser, new Definition.SetUserRequest { OperationType = operationType, UserIndex = ToUInt16(userIndex, nameof(userIndex)), UserName = userName, UserUniqueId = ToUInt32(userUniqueId, nameof(userUniqueId)), UserStatus = userStatus, UserType = userType, CredentialRule = credentialRule }, isTimed: true, cancellationToken);
 
     /// <summary>Invokes the GetUser command (0x001B).</summary>
-    public async Task<global::Namotion.Matter.Clusters.DoorLock.GetUserResponse> GetUserAsync(int userIndex, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.DoorLock.GetUserResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.DoorLock.Commands.GetUser, global::Namotion.Matter.Clusters.DoorLock.CommandNames.GetUser, new global::Namotion.Matter.Clusters.DoorLock.GetUserRequest { UserIndex = ToUInt16(userIndex, nameof(userIndex)) }, isTimed: false, cancellationToken));
+    public async Task<Definition.GetUserResponse> GetUserAsync(int userIndex, CancellationToken cancellationToken = default)
+        => Definition.GetUserResponse.Read(await InvokeAsync(Definition.Commands.GetUser, Definition.CommandNames.GetUser, new Definition.GetUserRequest { UserIndex = ToUInt16(userIndex, nameof(userIndex)) }, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the ClearUser command (0x001D).</summary>
     public Task ClearUserAsync(int userIndex, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.DoorLock.Commands.ClearUser, global::Namotion.Matter.Clusters.DoorLock.CommandNames.ClearUser, new global::Namotion.Matter.Clusters.DoorLock.ClearUserRequest { UserIndex = ToUInt16(userIndex, nameof(userIndex)) }, isTimed: true, cancellationToken);
+        => InvokeAsync(Definition.Commands.ClearUser, Definition.CommandNames.ClearUser, new Definition.ClearUserRequest { UserIndex = ToUInt16(userIndex, nameof(userIndex)) }, isTimed: true, cancellationToken);
 
     /// <summary>Invokes the SetCredential command (0x0022).</summary>
-    public async Task<global::Namotion.Matter.Clusters.DoorLock.SetCredentialResponse> SetCredentialAsync(global::Namotion.Matter.Clusters.DoorLock.SetCredentialRequest request, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.DoorLock.SetCredentialResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.DoorLock.Commands.SetCredential, global::Namotion.Matter.Clusters.DoorLock.CommandNames.SetCredential, request, isTimed: true, cancellationToken));
+    public async Task<Definition.SetCredentialResponse> SetCredentialAsync(Definition.SetCredentialRequest request, CancellationToken cancellationToken = default)
+        => Definition.SetCredentialResponse.Read(await InvokeAsync(Definition.Commands.SetCredential, Definition.CommandNames.SetCredential, request, isTimed: true, cancellationToken));
 
     /// <summary>Invokes the GetCredentialStatus command (0x0024).</summary>
-    public async Task<global::Namotion.Matter.Clusters.DoorLock.GetCredentialStatusResponse> GetCredentialStatusAsync(global::Namotion.Matter.Clusters.DoorLock.GetCredentialStatusRequest request, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.DoorLock.GetCredentialStatusResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.DoorLock.Commands.GetCredentialStatus, global::Namotion.Matter.Clusters.DoorLock.CommandNames.GetCredentialStatus, request, isTimed: false, cancellationToken));
+    public async Task<Definition.GetCredentialStatusResponse> GetCredentialStatusAsync(Definition.GetCredentialStatusRequest request, CancellationToken cancellationToken = default)
+        => Definition.GetCredentialStatusResponse.Read(await InvokeAsync(Definition.Commands.GetCredentialStatus, Definition.CommandNames.GetCredentialStatus, request, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the ClearCredential command (0x0026).</summary>
-    public Task ClearCredentialAsync(global::Namotion.Matter.Clusters.DoorLock.ClearCredentialRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.DoorLock.Commands.ClearCredential, global::Namotion.Matter.Clusters.DoorLock.CommandNames.ClearCredential, request, isTimed: true, cancellationToken);
+    public Task ClearCredentialAsync(Definition.ClearCredentialRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.ClearCredential, Definition.CommandNames.ClearCredential, request, isTimed: true, cancellationToken);
 
     /// <summary>Invokes the UnboltDoor command (0x0027).</summary>
     [Operation(RequiresConfirmation = true)]
     public Task UnboltDoorAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.DoorLock.Commands.UnboltDoor, global::Namotion.Matter.Clusters.DoorLock.CommandNames.UnboltDoor, new global::Namotion.Matter.Clusters.DoorLock.UnboltDoorRequest {  }, isTimed: true, cancellationToken);
+        => InvokeAsync(Definition.Commands.UnboltDoor, Definition.CommandNames.UnboltDoor, new Definition.UnboltDoorRequest {  }, isTimed: true, cancellationToken);
 
     /// <summary>Invokes the UnboltDoor command (0x0027).</summary>
-    public Task UnboltDoorAsync(global::Namotion.Matter.Clusters.DoorLock.UnboltDoorRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.DoorLock.Commands.UnboltDoor, global::Namotion.Matter.Clusters.DoorLock.CommandNames.UnboltDoor, request, isTimed: true, cancellationToken);
+    public Task UnboltDoorAsync(Definition.UnboltDoorRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.UnboltDoor, Definition.CommandNames.UnboltDoor, request, isTimed: true, cancellationToken);
 
     /// <summary>Invokes the SetAliroReaderConfig command (0x0028).</summary>
-    public Task SetAliroReaderConfigAsync(global::Namotion.Matter.Clusters.DoorLock.SetAliroReaderConfigRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.DoorLock.Commands.SetAliroReaderConfig, global::Namotion.Matter.Clusters.DoorLock.CommandNames.SetAliroReaderConfig, request, isTimed: true, cancellationToken);
+    public Task SetAliroReaderConfigAsync(Definition.SetAliroReaderConfigRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.SetAliroReaderConfig, Definition.CommandNames.SetAliroReaderConfig, request, isTimed: true, cancellationToken);
 
     /// <summary>Invokes the ClearAliroReaderConfig command (0x0029).</summary>
     public Task ClearAliroReaderConfigAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.DoorLock.Commands.ClearAliroReaderConfig, global::Namotion.Matter.Clusters.DoorLock.CommandNames.ClearAliroReaderConfig, null, isTimed: true, cancellationToken);
+        => InvokeAsync(Definition.Commands.ClearAliroReaderConfig, Definition.CommandNames.ClearAliroReaderConfig, null, isTimed: true, cancellationToken);
 
     /// <summary>Writes the DoorOpenEvents attribute (0x0004); the new value arrives as an attribute update.</summary>
     public Task SetDoorOpenEventsAsync(uint value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0004, MatterPayload.Create(writer =>
-        {
-            writer.WriteUInt64(value);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x0004, (ulong?)value, cancellationToken);
 
     /// <summary>Writes the DoorClosedEvents attribute (0x0005); the new value arrives as an attribute update.</summary>
     public Task SetDoorClosedEventsAsync(uint value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0005, MatterPayload.Create(writer =>
-        {
-            writer.WriteUInt64(value);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x0005, (ulong?)value, cancellationToken);
 
     /// <summary>Writes the OpenPeriod attribute (0x0006); the new value arrives as an attribute update.</summary>
     public Task SetOpenPeriodAsync(ushort value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0006, MatterPayload.Create(writer =>
-        {
-            writer.WriteUInt64(value);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x0006, (ulong?)value, cancellationToken);
 
     /// <summary>Writes the Language attribute (0x0021); the new value arrives as an attribute update.</summary>
     public Task SetLanguageAsync(string value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0021, MatterPayload.Create(writer =>
-        {
-            writer.WriteString(value);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x0021, value, cancellationToken);
 
     /// <summary>Writes the LedSettings attribute (0x0022); the new value arrives as an attribute update.</summary>
-    public Task SetLedSettingsAsync(global::Namotion.Matter.Clusters.DoorLock.LedSettingEnum value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0022, MatterPayload.Create(writer =>
-        {
-            writer.WriteUInt64((ulong)value);
-        }), cancellationToken);
+    public Task SetLedSettingsAsync(Definition.LedSettingEnum value, CancellationToken cancellationToken = default)
+        => WriteAttributeAsync(0x0022, (ulong?)value, cancellationToken);
 
     /// <summary>Writes the AutoRelockTime attribute (0x0023); the new value arrives as an attribute update.</summary>
     public Task SetAutoRelockTimeAsync(uint value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0023, MatterPayload.Create(writer =>
-        {
-            writer.WriteUInt64(value);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x0023, (ulong?)value, cancellationToken);
 
     /// <summary>Writes the SoundVolume attribute (0x0024); the new value arrives as an attribute update.</summary>
-    public Task SetSoundVolumeAsync(global::Namotion.Matter.Clusters.DoorLock.SoundVolumeEnum value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0024, MatterPayload.Create(writer =>
-        {
-            writer.WriteUInt64((ulong)value);
-        }), cancellationToken);
+    public Task SetSoundVolumeAsync(Definition.SoundVolumeEnum value, CancellationToken cancellationToken = default)
+        => WriteAttributeAsync(0x0024, (ulong?)value, cancellationToken);
 
     /// <summary>Writes the OperatingMode attribute (0x0025); the new value arrives as an attribute update.</summary>
-    public Task SetOperatingModeAsync(global::Namotion.Matter.Clusters.DoorLock.OperatingModeEnum value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0025, MatterPayload.Create(writer =>
-        {
-            writer.WriteUInt64((ulong)value);
-        }), cancellationToken);
+    public Task SetOperatingModeAsync(Definition.OperatingModeEnum value, CancellationToken cancellationToken = default)
+        => WriteAttributeAsync(0x0025, (ulong?)value, cancellationToken);
 
     /// <summary>Writes the EnableLocalProgramming attribute (0x0028); the new value arrives as an attribute update.</summary>
     public Task SetEnableLocalProgrammingAsync(bool value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0028, MatterPayload.Create(writer =>
-        {
-            writer.WriteBoolean(value);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x0028, value, cancellationToken);
 
     /// <summary>Writes the EnableOneTouchLocking attribute (0x0029); the new value arrives as an attribute update.</summary>
     public Task SetEnableOneTouchLockingAsync(bool value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0029, MatterPayload.Create(writer =>
-        {
-            writer.WriteBoolean(value);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x0029, value, cancellationToken);
 
     /// <summary>Writes the EnableInsideStatusLed attribute (0x002A); the new value arrives as an attribute update.</summary>
     public Task SetEnableInsideStatusLedAsync(bool value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x002A, MatterPayload.Create(writer =>
-        {
-            writer.WriteBoolean(value);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x002A, value, cancellationToken);
 
     /// <summary>Writes the EnablePrivacyModeButton attribute (0x002B); the new value arrives as an attribute update.</summary>
     public Task SetEnablePrivacyModeButtonAsync(bool value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x002B, MatterPayload.Create(writer =>
-        {
-            writer.WriteBoolean(value);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x002B, value, cancellationToken);
 
     /// <summary>Writes the LocalProgrammingFeatures attribute (0x002C); the new value arrives as an attribute update.</summary>
-    public Task SetLocalProgrammingFeaturesAsync(global::Namotion.Matter.Clusters.DoorLock.LocalProgrammingFeaturesBitmap value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x002C, MatterPayload.Create(writer =>
-        {
-            writer.WriteUInt64((ulong)value);
-        }), cancellationToken);
+    public Task SetLocalProgrammingFeaturesAsync(Definition.LocalProgrammingFeaturesBitmap value, CancellationToken cancellationToken = default)
+        => WriteAttributeAsync(0x002C, (ulong?)value, cancellationToken);
 
     /// <summary>Writes the WrongCodeEntryLimit attribute (0x0030); the new value arrives as an attribute update.</summary>
     public Task SetWrongCodeEntryLimitAsync(byte value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0030, MatterPayload.Create(writer =>
-        {
-            writer.WriteUInt64(value);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x0030, (ulong?)value, cancellationToken);
 
     /// <summary>Writes the UserCodeTemporaryDisableTime attribute (0x0031); the new value arrives as an attribute update.</summary>
     public Task SetUserCodeTemporaryDisableTimeAsync(byte value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0031, MatterPayload.Create(writer =>
-        {
-            writer.WriteUInt64(value);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x0031, (ulong?)value, cancellationToken);
 
     /// <summary>Writes the SendPinOverTheAir attribute (0x0032); the new value arrives as an attribute update.</summary>
     public Task SetSendPinOverTheAirAsync(bool value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0032, MatterPayload.Create(writer =>
-        {
-            writer.WriteBoolean(value);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x0032, value, cancellationToken);
 
     /// <summary>Writes the RequirePinForRemoteOperation attribute (0x0033); the new value arrives as an attribute update.</summary>
     public Task SetRequirePinForRemoteOperationAsync(bool value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0033, MatterPayload.Create(writer =>
-        {
-            writer.WriteBoolean(value);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x0033, value, cancellationToken);
 
     /// <summary>Writes the ExpiringUserTimeout attribute (0x0035); the new value arrives as an attribute update.</summary>
     public Task SetExpiringUserTimeoutAsync(ushort value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0035, MatterPayload.Create(writer =>
-        {
-            writer.WriteUInt64(value);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x0035, (ulong?)value, cancellationToken);
 }
 
 /// <summary>The DoorLockAlarm event (0x0000) of the DoorLock cluster.</summary>
 public sealed record DoorLockDoorLockAlarmEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.DoorLock.DoorLockAlarmEvent Data { get; init; }
+    public required Definition.DoorLockAlarmEvent Data { get; init; }
 }
 
 /// <summary>The DoorStateChange event (0x0001) of the DoorLock cluster.</summary>
 public sealed record DoorLockDoorStateChangeEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.DoorLock.DoorStateChangeEvent Data { get; init; }
+    public required Definition.DoorStateChangeEvent Data { get; init; }
 }
 
 /// <summary>The LockOperation event (0x0002) of the DoorLock cluster.</summary>
 public sealed record DoorLockLockOperationEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.DoorLock.LockOperationEvent Data { get; init; }
+    public required Definition.LockOperationEvent Data { get; init; }
 }
 
 /// <summary>The LockOperationError event (0x0003) of the DoorLock cluster.</summary>
 public sealed record DoorLockLockOperationErrorEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.DoorLock.LockOperationErrorEvent Data { get; init; }
+    public required Definition.LockOperationErrorEvent Data { get; init; }
 }
 
 /// <summary>The LockUserChange event (0x0004) of the DoorLock cluster.</summary>
 public sealed record DoorLockLockUserChangeEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.DoorLock.LockUserChangeEvent Data { get; init; }
+    public required Definition.LockUserChangeEvent Data { get; init; }
 }

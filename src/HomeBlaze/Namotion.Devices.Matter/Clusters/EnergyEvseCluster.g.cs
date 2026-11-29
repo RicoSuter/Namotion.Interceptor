@@ -3,10 +3,11 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
+using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.EnergyEvse;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,61 +15,22 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class EnergyEvseCluster : MatterCluster, IObservable<EnergyEvseEvConnectedEvent>, IObservable<EnergyEvseEvNotDetectedEvent>, IObservable<EnergyEvseEnergyTransferStartedEvent>, IObservable<EnergyEvseEnergyTransferStoppedEvent>, IObservable<EnergyEvseFaultEvent>, IObservable<EnergyEvseRfidEvent>
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-        0x0002,
-        0x0003,
-        0x0004,
-        0x0005,
-        0x0006,
-        0x0007,
-        0x0008,
-        0x0009,
-        0x000A,
-        0x0023,
-        0x0024,
-        0x0025,
-        0x0026,
-        0x0027,
-        0x0030,
-        0x0031,
-        0x0032,
-        0x0040,
-        0x0041,
-        0x0042,
-        0x0043,
-    ];
-
-    private Subject<EnergyEvseEvConnectedEvent>? _evConnectedEvents;
-
-    private Subject<EnergyEvseEvNotDetectedEvent>? _evNotDetectedEvents;
-
-    private Subject<EnergyEvseEnergyTransferStartedEvent>? _energyTransferStartedEvents;
-
-    private Subject<EnergyEvseEnergyTransferStoppedEvent>? _energyTransferStoppedEvents;
-
-    private Subject<EnergyEvseFaultEvent>? _faultEvents;
-
-    private Subject<EnergyEvseRfidEvent>? _rfidEvents;
-
     internal EnergyEvseCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.EnergyEvse.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>State (0x0000), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.EnergyEvse.StateEnum? State { get; internal set; }
+    public partial Definition.StateEnum? State { get; internal set; }
 
     /// <summary>SupplyState (0x0001), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.EnergyEvse.SupplyStateEnum? SupplyState { get; internal set; }
+    public partial Definition.SupplyStateEnum? SupplyState { get; internal set; }
 
     /// <summary>FaultState (0x0002), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.EnergyEvse.FaultStateEnum? FaultState { get; internal set; }
+    public partial Definition.FaultStateEnum? FaultState { get; internal set; }
 
     /// <summary>ChargingEnabledUntil (0x0003), or null when not reported.</summary>
     public partial DateTimeOffset? ChargingEnabledUntil { get; internal set; }
@@ -131,21 +93,46 @@ public partial class EnergyEvseCluster : MatterCluster, IObservable<EnergyEvseEv
     public partial long? SessionEnergyDischarged { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001,
+        0x0002,
+        0x0003,
+        0x0004,
+        0x0005,
+        0x0006,
+        0x0007,
+        0x0008,
+        0x0009,
+        0x000A,
+        0x0023,
+        0x0024,
+        0x0025,
+        0x0026,
+        0x0027,
+        0x0030,
+        0x0031,
+        0x0032,
+        0x0040,
+        0x0041,
+        0x0042,
+        0x0043
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
             case 0x0000:
-                State = value.IsNull ? null : (global::Namotion.Matter.Clusters.EnergyEvse.StateEnum)value.GetInt32();
+                State = value.IsNull ? null : (Definition.StateEnum)value.GetInt32();
                 break;
             case 0x0001:
-                SupplyState = value.IsNull ? null : (global::Namotion.Matter.Clusters.EnergyEvse.SupplyStateEnum)value.GetInt32();
+                SupplyState = value.IsNull ? null : (Definition.SupplyStateEnum)value.GetInt32();
                 break;
             case 0x0002:
-                FaultState = value.IsNull ? null : (global::Namotion.Matter.Clusters.EnergyEvse.FaultStateEnum)value.GetInt32();
+                FaultState = value.IsNull ? null : (Definition.FaultStateEnum)value.GetInt32();
                 break;
             case 0x0003:
                 ChargingEnabledUntil = value.IsNull ? null : value.GetEpochSeconds();
@@ -213,209 +200,136 @@ public partial class EnergyEvseCluster : MatterCluster, IObservable<EnergyEvseEv
         }
     }
 
-    IDisposable IObservable<EnergyEvseEvConnectedEvent>.Subscribe(IObserver<EnergyEvseEvConnectedEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _evConnectedEvents).Subscribe(observer);
+    IDisposable IObservable<EnergyEvseEvConnectedEvent>.Subscribe(IObserver<EnergyEvseEvConnectedEvent> observer) => Events.OfType<EnergyEvseEvConnectedEvent>().Subscribe(observer);
 
-    IDisposable IObservable<EnergyEvseEvNotDetectedEvent>.Subscribe(IObserver<EnergyEvseEvNotDetectedEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _evNotDetectedEvents).Subscribe(observer);
+    IDisposable IObservable<EnergyEvseEvNotDetectedEvent>.Subscribe(IObserver<EnergyEvseEvNotDetectedEvent> observer) => Events.OfType<EnergyEvseEvNotDetectedEvent>().Subscribe(observer);
 
-    IDisposable IObservable<EnergyEvseEnergyTransferStartedEvent>.Subscribe(IObserver<EnergyEvseEnergyTransferStartedEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _energyTransferStartedEvents).Subscribe(observer);
+    IDisposable IObservable<EnergyEvseEnergyTransferStartedEvent>.Subscribe(IObserver<EnergyEvseEnergyTransferStartedEvent> observer) => Events.OfType<EnergyEvseEnergyTransferStartedEvent>().Subscribe(observer);
 
-    IDisposable IObservable<EnergyEvseEnergyTransferStoppedEvent>.Subscribe(IObserver<EnergyEvseEnergyTransferStoppedEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _energyTransferStoppedEvents).Subscribe(observer);
+    IDisposable IObservable<EnergyEvseEnergyTransferStoppedEvent>.Subscribe(IObserver<EnergyEvseEnergyTransferStoppedEvent> observer) => Events.OfType<EnergyEvseEnergyTransferStoppedEvent>().Subscribe(observer);
 
-    IDisposable IObservable<EnergyEvseFaultEvent>.Subscribe(IObserver<EnergyEvseFaultEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _faultEvents).Subscribe(observer);
+    IDisposable IObservable<EnergyEvseFaultEvent>.Subscribe(IObserver<EnergyEvseFaultEvent> observer) => Events.OfType<EnergyEvseFaultEvent>().Subscribe(observer);
 
-    IDisposable IObservable<EnergyEvseRfidEvent>.Subscribe(IObserver<EnergyEvseRfidEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _rfidEvents).Subscribe(observer);
+    IDisposable IObservable<EnergyEvseRfidEvent>.Subscribe(IObserver<EnergyEvseRfidEvent> observer) => Events.OfType<EnergyEvseRfidEvent>().Subscribe(observer);
 
     /// <inheritdoc />
-    protected override MatterEvent? ApplyEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp)
+    private protected override MatterEvent? CreateEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp) => nodeEvent.Path.Event switch
     {
-        switch (nodeEvent.Path.Event)
+        0x0000 => new EnergyEvseEvConnectedEvent
         {
-            case 0x0000:
-            {
-                var matterEvent = new EnergyEvseEvConnectedEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.EnergyEvse.EvConnectedEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _evConnectedEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0001:
-            {
-                var matterEvent = new EnergyEvseEvNotDetectedEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.EnergyEvse.EvNotDetectedEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _evNotDetectedEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0002:
-            {
-                var matterEvent = new EnergyEvseEnergyTransferStartedEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.EnergyEvse.EnergyTransferStartedEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _energyTransferStartedEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0003:
-            {
-                var matterEvent = new EnergyEvseEnergyTransferStoppedEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.EnergyEvse.EnergyTransferStoppedEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _energyTransferStoppedEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0004:
-            {
-                var matterEvent = new EnergyEvseFaultEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.EnergyEvse.FaultEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _faultEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0005:
-            {
-                var matterEvent = new EnergyEvseRfidEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.EnergyEvse.RfidEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _rfidEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            default:
-                return null;
-        }
-    }
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.EvConnectedEvent.Read(nodeEvent.Data)
+        },
+        0x0001 => new EnergyEvseEvNotDetectedEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.EvNotDetectedEvent.Read(nodeEvent.Data)
+        },
+        0x0002 => new EnergyEvseEnergyTransferStartedEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.EnergyTransferStartedEvent.Read(nodeEvent.Data)
+        },
+        0x0003 => new EnergyEvseEnergyTransferStoppedEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.EnergyTransferStoppedEvent.Read(nodeEvent.Data)
+        },
+        0x0004 => new EnergyEvseFaultEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.FaultEvent.Read(nodeEvent.Data)
+        },
+        0x0005 => new EnergyEvseRfidEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.RfidEvent.Read(nodeEvent.Data)
+        },
+        _ => null
+    };
 
     /// <summary>Invokes the Disable command (0x0001).</summary>
     [Operation]
     public Task DisableAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.EnergyEvse.Commands.Disable, global::Namotion.Matter.Clusters.EnergyEvse.CommandNames.Disable, null, isTimed: true, cancellationToken);
+        => InvokeAsync(Definition.Commands.Disable, Definition.CommandNames.Disable, null, isTimed: true, cancellationToken);
 
     /// <summary>Invokes the EnableCharging command (0x0002).</summary>
-    public Task EnableChargingAsync(global::Namotion.Matter.Clusters.EnergyEvse.EnableChargingRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.EnergyEvse.Commands.EnableCharging, global::Namotion.Matter.Clusters.EnergyEvse.CommandNames.EnableCharging, request, isTimed: true, cancellationToken);
+    public Task EnableChargingAsync(Definition.EnableChargingRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.EnableCharging, Definition.CommandNames.EnableCharging, request, isTimed: true, cancellationToken);
 
     /// <summary>Invokes the EnableDischarging command (0x0003).</summary>
-    public Task EnableDischargingAsync(global::Namotion.Matter.Clusters.EnergyEvse.EnableDischargingRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.EnergyEvse.Commands.EnableDischarging, global::Namotion.Matter.Clusters.EnergyEvse.CommandNames.EnableDischarging, request, isTimed: true, cancellationToken);
+    public Task EnableDischargingAsync(Definition.EnableDischargingRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.EnableDischarging, Definition.CommandNames.EnableDischarging, request, isTimed: true, cancellationToken);
 
     /// <summary>Invokes the StartDiagnostics command (0x0004).</summary>
     [Operation]
     public Task StartDiagnosticsAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.EnergyEvse.Commands.StartDiagnostics, global::Namotion.Matter.Clusters.EnergyEvse.CommandNames.StartDiagnostics, null, isTimed: true, cancellationToken);
+        => InvokeAsync(Definition.Commands.StartDiagnostics, Definition.CommandNames.StartDiagnostics, null, isTimed: true, cancellationToken);
 
     /// <summary>Invokes the SetTargets command (0x0005).</summary>
-    public Task SetTargetsAsync(global::Namotion.Matter.Clusters.EnergyEvse.SetTargetsRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.EnergyEvse.Commands.SetTargets, global::Namotion.Matter.Clusters.EnergyEvse.CommandNames.SetTargets, request, isTimed: true, cancellationToken);
+    public Task SetTargetsAsync(Definition.SetTargetsRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.SetTargets, Definition.CommandNames.SetTargets, request, isTimed: true, cancellationToken);
 
     /// <summary>Invokes the GetTargets command (0x0006).</summary>
-    public async Task<global::Namotion.Matter.Clusters.EnergyEvse.GetTargetsResponse> GetTargetsAsync(CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.EnergyEvse.GetTargetsResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.EnergyEvse.Commands.GetTargets, global::Namotion.Matter.Clusters.EnergyEvse.CommandNames.GetTargets, null, isTimed: true, cancellationToken));
+    public async Task<Definition.GetTargetsResponse> GetTargetsAsync(CancellationToken cancellationToken = default)
+        => Definition.GetTargetsResponse.Read(await InvokeAsync(Definition.Commands.GetTargets, Definition.CommandNames.GetTargets, null, isTimed: true, cancellationToken));
 
     /// <summary>Invokes the ClearTargets command (0x0007).</summary>
     [Operation]
     public Task ClearTargetsAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.EnergyEvse.Commands.ClearTargets, global::Namotion.Matter.Clusters.EnergyEvse.CommandNames.ClearTargets, null, isTimed: true, cancellationToken);
+        => InvokeAsync(Definition.Commands.ClearTargets, Definition.CommandNames.ClearTargets, null, isTimed: true, cancellationToken);
 
     /// <summary>Writes the UserMaximumChargeCurrent attribute (0x0009); the new value arrives as an attribute update.</summary>
     public Task SetUserMaximumChargeCurrentAsync(long value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0009, MatterPayload.Create(writer =>
-        {
-            writer.WriteInt64(value);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x0009, value, cancellationToken);
 
     /// <summary>Writes the RandomizationDelayWindow attribute (0x000A); the new value arrives as an attribute update.</summary>
     public Task SetRandomizationDelayWindowAsync(uint value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x000A, MatterPayload.Create(writer =>
-        {
-            writer.WriteUInt64(value);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x000A, (ulong?)value, cancellationToken);
 
     /// <summary>Writes the ApproximateEvEfficiency attribute (0x0027); the new value arrives as an attribute update.</summary>
     public Task SetApproximateEvEfficiencyAsync(ushort? value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0027, MatterPayload.Create(writer =>
-        {
-            if (value is not { } item)
-            {
-                writer.WriteNull();
-                return;
-            }
-
-            writer.WriteUInt64(item);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x0027, (ulong?)value, cancellationToken);
 }
 
 /// <summary>The EvConnected event (0x0000) of the EnergyEvse cluster.</summary>
 public sealed record EnergyEvseEvConnectedEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.EnergyEvse.EvConnectedEvent Data { get; init; }
+    public required Definition.EvConnectedEvent Data { get; init; }
 }
 
 /// <summary>The EvNotDetected event (0x0001) of the EnergyEvse cluster.</summary>
 public sealed record EnergyEvseEvNotDetectedEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.EnergyEvse.EvNotDetectedEvent Data { get; init; }
+    public required Definition.EvNotDetectedEvent Data { get; init; }
 }
 
 /// <summary>The EnergyTransferStarted event (0x0002) of the EnergyEvse cluster.</summary>
 public sealed record EnergyEvseEnergyTransferStartedEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.EnergyEvse.EnergyTransferStartedEvent Data { get; init; }
+    public required Definition.EnergyTransferStartedEvent Data { get; init; }
 }
 
 /// <summary>The EnergyTransferStopped event (0x0003) of the EnergyEvse cluster.</summary>
 public sealed record EnergyEvseEnergyTransferStoppedEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.EnergyEvse.EnergyTransferStoppedEvent Data { get; init; }
+    public required Definition.EnergyTransferStoppedEvent Data { get; init; }
 }
 
 /// <summary>The Fault event (0x0004) of the EnergyEvse cluster.</summary>
 public sealed record EnergyEvseFaultEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.EnergyEvse.FaultEvent Data { get; init; }
+    public required Definition.FaultEvent Data { get; init; }
 }
 
 /// <summary>The Rfid event (0x0005) of the EnergyEvse cluster.</summary>
 public sealed record EnergyEvseRfidEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.EnergyEvse.RfidEvent Data { get; init; }
+    public required Definition.RfidEvent Data { get; init; }
 }

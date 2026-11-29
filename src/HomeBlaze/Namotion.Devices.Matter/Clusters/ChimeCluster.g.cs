@@ -3,10 +3,11 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
+using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.Chime;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,25 +15,16 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class ChimeCluster : MatterCluster, IObservable<ChimeChimeStartedPlayingEvent>
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-        0x0002,
-    ];
-
-    private Subject<ChimeChimeStartedPlayingEvent>? _chimeStartedPlayingEvents;
-
     internal ChimeCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.Chime.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>InstalledChimeSounds (0x0000), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.Chime.ChimeSoundStruct>? InstalledChimeSounds { get; internal set; }
+    public partial IReadOnlyList<Definition.ChimeSoundStruct>? InstalledChimeSounds { get; internal set; }
 
     /// <summary>SelectedChime (0x0001), or null when not reported.</summary>
     public partial byte? SelectedChime { get; internal set; }
@@ -41,15 +33,20 @@ public partial class ChimeCluster : MatterCluster, IObservable<ChimeChimeStarted
     public partial bool? Enabled { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001,
+        0x0002
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
             case 0x0000:
-                InstalledChimeSounds = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.Chime.ChimeSoundStruct.Read);
+                InstalledChimeSounds = value.IsNull ? null : value.GetList(Definition.ChimeSoundStruct.Read);
                 break;
             case 0x0001:
                 SelectedChime = value.IsNull ? null : value.GetByte();
@@ -63,55 +60,36 @@ public partial class ChimeCluster : MatterCluster, IObservable<ChimeChimeStarted
         }
     }
 
-    IDisposable IObservable<ChimeChimeStartedPlayingEvent>.Subscribe(IObserver<ChimeChimeStartedPlayingEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _chimeStartedPlayingEvents).Subscribe(observer);
+    IDisposable IObservable<ChimeChimeStartedPlayingEvent>.Subscribe(IObserver<ChimeChimeStartedPlayingEvent> observer) => Events.OfType<ChimeChimeStartedPlayingEvent>().Subscribe(observer);
 
     /// <inheritdoc />
-    protected override MatterEvent? ApplyEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp)
+    private protected override MatterEvent? CreateEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp) => nodeEvent.Path.Event switch
     {
-        switch (nodeEvent.Path.Event)
+        0x0000 => new ChimeChimeStartedPlayingEvent
         {
-            case 0x0000:
-            {
-                var matterEvent = new ChimeChimeStartedPlayingEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.Chime.ChimeStartedPlayingEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _chimeStartedPlayingEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            default:
-                return null;
-        }
-    }
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.ChimeStartedPlayingEvent.Read(nodeEvent.Data)
+        },
+        _ => null
+    };
 
     /// <summary>Invokes the PlayChimeSound command (0x0000).</summary>
     [Operation]
     public Task PlayChimeSoundAsync(int? chimeId, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.Chime.Commands.PlayChimeSound, global::Namotion.Matter.Clusters.Chime.CommandNames.PlayChimeSound, new global::Namotion.Matter.Clusters.Chime.PlayChimeSoundRequest { ChimeId = ToUInt8(chimeId, nameof(chimeId)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.PlayChimeSound, Definition.CommandNames.PlayChimeSound, new Definition.PlayChimeSoundRequest { ChimeId = ToUInt8(chimeId, nameof(chimeId)) }, isTimed: false, cancellationToken);
 
     /// <summary>Writes the SelectedChime attribute (0x0001); the new value arrives as an attribute update.</summary>
     public Task SetSelectedChimeAsync(byte value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0001, MatterPayload.Create(writer =>
-        {
-            writer.WriteUInt64(value);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x0001, (ulong?)value, cancellationToken);
 
     /// <summary>Writes the Enabled attribute (0x0002); the new value arrives as an attribute update.</summary>
     public Task SetEnabledAsync(bool value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0002, MatterPayload.Create(writer =>
-        {
-            writer.WriteBoolean(value);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x0002, value, cancellationToken);
 }
 
 /// <summary>The ChimeStartedPlaying event (0x0000) of the Chime cluster.</summary>
 public sealed record ChimeChimeStartedPlayingEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.Chime.ChimeStartedPlayingEvent Data { get; init; }
+    public required Definition.ChimeStartedPlayingEvent Data { get; init; }
 }

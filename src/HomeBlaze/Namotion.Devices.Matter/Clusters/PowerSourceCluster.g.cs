@@ -3,10 +3,11 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
+using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.PowerSource;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,7 +15,112 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class PowerSourceCluster : MatterCluster, IObservable<PowerSourceWiredFaultChangeEvent>, IObservable<PowerSourceBatFaultChangeEvent>, IObservable<PowerSourceBatChargeFaultChangeEvent>
 {
-    private static readonly uint[] AttributeIdList =
+    internal PowerSourceCluster(MatterNode node, ushort endpoint)
+        : base(node, endpoint)
+    {
+    }
+
+    /// <inheritdoc />
+    public override uint ClusterId => Definition.Id;
+
+    /// <summary>Status (0x0000), or null when not reported.</summary>
+    public partial Definition.PowerSourceStatusEnum? Status { get; internal set; }
+
+    /// <summary>Order (0x0001), or null when not reported.</summary>
+    public partial byte? Order { get; internal set; }
+
+    /// <summary>Description (0x0002), or null when not reported.</summary>
+    public partial string? Description { get; internal set; }
+
+    /// <summary>WiredAssessedInputVoltage (0x0003), or null when not reported.</summary>
+    public partial uint? WiredAssessedInputVoltage { get; internal set; }
+
+    /// <summary>WiredAssessedInputFrequency (0x0004), or null when not reported.</summary>
+    public partial ushort? WiredAssessedInputFrequency { get; internal set; }
+
+    /// <summary>WiredCurrentType (0x0005), or null when not reported.</summary>
+    public partial Definition.WiredCurrentTypeEnum? WiredCurrentType { get; internal set; }
+
+    /// <summary>WiredAssessedCurrent (0x0006), or null when not reported.</summary>
+    public partial uint? WiredAssessedCurrent { get; internal set; }
+
+    /// <summary>WiredNominalVoltage (0x0007), or null when not reported.</summary>
+    public partial uint? WiredNominalVoltage { get; internal set; }
+
+    /// <summary>WiredMaximumCurrent (0x0008), or null when not reported.</summary>
+    public partial uint? WiredMaximumCurrent { get; internal set; }
+
+    /// <summary>WiredPresent (0x0009), or null when not reported.</summary>
+    public partial bool? WiredPresent { get; internal set; }
+
+    /// <summary>ActiveWiredFaults (0x000A), or null when not reported.</summary>
+    public partial IReadOnlyList<Definition.WiredFaultEnum>? ActiveWiredFaults { get; internal set; }
+
+    /// <summary>BatVoltage (0x000B), or null when not reported.</summary>
+    public partial uint? BatVoltage { get; internal set; }
+
+    /// <summary>BatPercentRemaining (0x000C), or null when not reported.</summary>
+    public partial byte? BatPercentRemaining { get; internal set; }
+
+    /// <summary>BatTimeRemaining (0x000D), or null when not reported.</summary>
+    public partial uint? BatTimeRemaining { get; internal set; }
+
+    /// <summary>BatChargeLevel (0x000E), or null when not reported.</summary>
+    public partial Definition.BatChargeLevelEnum? BatChargeLevel { get; internal set; }
+
+    /// <summary>BatReplacementNeeded (0x000F), or null when not reported.</summary>
+    public partial bool? BatReplacementNeeded { get; internal set; }
+
+    /// <summary>BatReplaceability (0x0010), or null when not reported.</summary>
+    public partial Definition.BatReplaceabilityEnum? BatReplaceability { get; internal set; }
+
+    /// <summary>BatPresent (0x0011), or null when not reported.</summary>
+    public partial bool? BatPresent { get; internal set; }
+
+    /// <summary>ActiveBatFaults (0x0012), or null when not reported.</summary>
+    public partial IReadOnlyList<Definition.BatFaultEnum>? ActiveBatFaults { get; internal set; }
+
+    /// <summary>BatReplacementDescription (0x0013), or null when not reported.</summary>
+    public partial string? BatReplacementDescription { get; internal set; }
+
+    /// <summary>BatCommonDesignation (0x0014), or null when not reported.</summary>
+    public partial Definition.BatCommonDesignationEnum? BatCommonDesignation { get; internal set; }
+
+    /// <summary>BatAnsiDesignation (0x0015), or null when not reported.</summary>
+    public partial string? BatAnsiDesignation { get; internal set; }
+
+    /// <summary>BatIecDesignation (0x0016), or null when not reported.</summary>
+    public partial string? BatIecDesignation { get; internal set; }
+
+    /// <summary>BatApprovedChemistry (0x0017), or null when not reported.</summary>
+    public partial Definition.BatApprovedChemistryEnum? BatApprovedChemistry { get; internal set; }
+
+    /// <summary>BatCapacity (0x0018), or null when not reported.</summary>
+    public partial uint? BatCapacity { get; internal set; }
+
+    /// <summary>BatQuantity (0x0019), or null when not reported.</summary>
+    public partial byte? BatQuantity { get; internal set; }
+
+    /// <summary>BatChargeState (0x001A), or null when not reported.</summary>
+    public partial Definition.BatChargeStateEnum? BatChargeState { get; internal set; }
+
+    /// <summary>BatTimeToFullCharge (0x001B), or null when not reported.</summary>
+    public partial uint? BatTimeToFullCharge { get; internal set; }
+
+    /// <summary>BatFunctionalWhileCharging (0x001C), or null when not reported.</summary>
+    public partial bool? BatFunctionalWhileCharging { get; internal set; }
+
+    /// <summary>BatChargingCurrent (0x001D), or null when not reported.</summary>
+    public partial uint? BatChargingCurrent { get; internal set; }
+
+    /// <summary>ActiveBatChargeFaults (0x001E), or null when not reported.</summary>
+    public partial IReadOnlyList<Definition.BatChargeFaultEnum>? ActiveBatChargeFaults { get; internal set; }
+
+    /// <summary>EndpointList (0x001F), or null when not reported.</summary>
+    public partial IReadOnlyList<ushort>? EndpointList { get; internal set; }
+
+    /// <inheritdoc />
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
     [
         0x0000,
         0x0001,
@@ -47,129 +153,16 @@ public partial class PowerSourceCluster : MatterCluster, IObservable<PowerSource
         0x001C,
         0x001D,
         0x001E,
-        0x001F,
+        0x001F
     ];
 
-    private Subject<PowerSourceWiredFaultChangeEvent>? _wiredFaultChangeEvents;
-
-    private Subject<PowerSourceBatFaultChangeEvent>? _batFaultChangeEvents;
-
-    private Subject<PowerSourceBatChargeFaultChangeEvent>? _batChargeFaultChangeEvents;
-
-    internal PowerSourceCluster(MatterNode node, ushort endpoint)
-        : base(node, endpoint)
-    {
-    }
-
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.PowerSource.Id;
-
-    /// <summary>Status (0x0000), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.PowerSource.PowerSourceStatusEnum? Status { get; internal set; }
-
-    /// <summary>Order (0x0001), or null when not reported.</summary>
-    public partial byte? Order { get; internal set; }
-
-    /// <summary>Description (0x0002), or null when not reported.</summary>
-    public partial string? Description { get; internal set; }
-
-    /// <summary>WiredAssessedInputVoltage (0x0003), or null when not reported.</summary>
-    public partial uint? WiredAssessedInputVoltage { get; internal set; }
-
-    /// <summary>WiredAssessedInputFrequency (0x0004), or null when not reported.</summary>
-    public partial ushort? WiredAssessedInputFrequency { get; internal set; }
-
-    /// <summary>WiredCurrentType (0x0005), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.PowerSource.WiredCurrentTypeEnum? WiredCurrentType { get; internal set; }
-
-    /// <summary>WiredAssessedCurrent (0x0006), or null when not reported.</summary>
-    public partial uint? WiredAssessedCurrent { get; internal set; }
-
-    /// <summary>WiredNominalVoltage (0x0007), or null when not reported.</summary>
-    public partial uint? WiredNominalVoltage { get; internal set; }
-
-    /// <summary>WiredMaximumCurrent (0x0008), or null when not reported.</summary>
-    public partial uint? WiredMaximumCurrent { get; internal set; }
-
-    /// <summary>WiredPresent (0x0009), or null when not reported.</summary>
-    public partial bool? WiredPresent { get; internal set; }
-
-    /// <summary>ActiveWiredFaults (0x000A), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.PowerSource.WiredFaultEnum>? ActiveWiredFaults { get; internal set; }
-
-    /// <summary>BatVoltage (0x000B), or null when not reported.</summary>
-    public partial uint? BatVoltage { get; internal set; }
-
-    /// <summary>BatPercentRemaining (0x000C), or null when not reported.</summary>
-    public partial byte? BatPercentRemaining { get; internal set; }
-
-    /// <summary>BatTimeRemaining (0x000D), or null when not reported.</summary>
-    public partial uint? BatTimeRemaining { get; internal set; }
-
-    /// <summary>BatChargeLevel (0x000E), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.PowerSource.BatChargeLevelEnum? BatChargeLevel { get; internal set; }
-
-    /// <summary>BatReplacementNeeded (0x000F), or null when not reported.</summary>
-    public partial bool? BatReplacementNeeded { get; internal set; }
-
-    /// <summary>BatReplaceability (0x0010), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.PowerSource.BatReplaceabilityEnum? BatReplaceability { get; internal set; }
-
-    /// <summary>BatPresent (0x0011), or null when not reported.</summary>
-    public partial bool? BatPresent { get; internal set; }
-
-    /// <summary>ActiveBatFaults (0x0012), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.PowerSource.BatFaultEnum>? ActiveBatFaults { get; internal set; }
-
-    /// <summary>BatReplacementDescription (0x0013), or null when not reported.</summary>
-    public partial string? BatReplacementDescription { get; internal set; }
-
-    /// <summary>BatCommonDesignation (0x0014), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.PowerSource.BatCommonDesignationEnum? BatCommonDesignation { get; internal set; }
-
-    /// <summary>BatAnsiDesignation (0x0015), or null when not reported.</summary>
-    public partial string? BatAnsiDesignation { get; internal set; }
-
-    /// <summary>BatIecDesignation (0x0016), or null when not reported.</summary>
-    public partial string? BatIecDesignation { get; internal set; }
-
-    /// <summary>BatApprovedChemistry (0x0017), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.PowerSource.BatApprovedChemistryEnum? BatApprovedChemistry { get; internal set; }
-
-    /// <summary>BatCapacity (0x0018), or null when not reported.</summary>
-    public partial uint? BatCapacity { get; internal set; }
-
-    /// <summary>BatQuantity (0x0019), or null when not reported.</summary>
-    public partial byte? BatQuantity { get; internal set; }
-
-    /// <summary>BatChargeState (0x001A), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.PowerSource.BatChargeStateEnum? BatChargeState { get; internal set; }
-
-    /// <summary>BatTimeToFullCharge (0x001B), or null when not reported.</summary>
-    public partial uint? BatTimeToFullCharge { get; internal set; }
-
-    /// <summary>BatFunctionalWhileCharging (0x001C), or null when not reported.</summary>
-    public partial bool? BatFunctionalWhileCharging { get; internal set; }
-
-    /// <summary>BatChargingCurrent (0x001D), or null when not reported.</summary>
-    public partial uint? BatChargingCurrent { get; internal set; }
-
-    /// <summary>ActiveBatChargeFaults (0x001E), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.PowerSource.BatChargeFaultEnum>? ActiveBatChargeFaults { get; internal set; }
-
-    /// <summary>EndpointList (0x001F), or null when not reported.</summary>
-    public partial IReadOnlyList<ushort>? EndpointList { get; internal set; }
-
-    /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
-
-    /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
             case 0x0000:
-                Status = value.IsNull ? null : (global::Namotion.Matter.Clusters.PowerSource.PowerSourceStatusEnum)value.GetInt32();
+                Status = value.IsNull ? null : (Definition.PowerSourceStatusEnum)value.GetInt32();
                 break;
             case 0x0001:
                 Order = value.IsNull ? null : value.GetByte();
@@ -184,7 +177,7 @@ public partial class PowerSourceCluster : MatterCluster, IObservable<PowerSource
                 WiredAssessedInputFrequency = value.IsNull ? null : value.GetUInt16();
                 break;
             case 0x0005:
-                WiredCurrentType = value.IsNull ? null : (global::Namotion.Matter.Clusters.PowerSource.WiredCurrentTypeEnum)value.GetInt32();
+                WiredCurrentType = value.IsNull ? null : (Definition.WiredCurrentTypeEnum)value.GetInt32();
                 break;
             case 0x0006:
                 WiredAssessedCurrent = value.IsNull ? null : value.GetUInt32();
@@ -199,7 +192,7 @@ public partial class PowerSourceCluster : MatterCluster, IObservable<PowerSource
                 WiredPresent = value.IsNull ? null : value.GetBoolean();
                 break;
             case 0x000A:
-                ActiveWiredFaults = value.IsNull ? null : value.GetList(static item => (global::Namotion.Matter.Clusters.PowerSource.WiredFaultEnum)item.GetInt32());
+                ActiveWiredFaults = value.IsNull ? null : value.GetList(static item => (Definition.WiredFaultEnum)item.GetInt32());
                 break;
             case 0x000B:
                 BatVoltage = value.IsNull ? null : value.GetUInt32();
@@ -211,25 +204,25 @@ public partial class PowerSourceCluster : MatterCluster, IObservable<PowerSource
                 BatTimeRemaining = value.IsNull ? null : value.GetUInt32();
                 break;
             case 0x000E:
-                BatChargeLevel = value.IsNull ? null : (global::Namotion.Matter.Clusters.PowerSource.BatChargeLevelEnum)value.GetInt32();
+                BatChargeLevel = value.IsNull ? null : (Definition.BatChargeLevelEnum)value.GetInt32();
                 break;
             case 0x000F:
                 BatReplacementNeeded = value.IsNull ? null : value.GetBoolean();
                 break;
             case 0x0010:
-                BatReplaceability = value.IsNull ? null : (global::Namotion.Matter.Clusters.PowerSource.BatReplaceabilityEnum)value.GetInt32();
+                BatReplaceability = value.IsNull ? null : (Definition.BatReplaceabilityEnum)value.GetInt32();
                 break;
             case 0x0011:
                 BatPresent = value.IsNull ? null : value.GetBoolean();
                 break;
             case 0x0012:
-                ActiveBatFaults = value.IsNull ? null : value.GetList(static item => (global::Namotion.Matter.Clusters.PowerSource.BatFaultEnum)item.GetInt32());
+                ActiveBatFaults = value.IsNull ? null : value.GetList(static item => (Definition.BatFaultEnum)item.GetInt32());
                 break;
             case 0x0013:
                 BatReplacementDescription = value.IsNull ? null : value.GetString();
                 break;
             case 0x0014:
-                BatCommonDesignation = value.IsNull ? null : (global::Namotion.Matter.Clusters.PowerSource.BatCommonDesignationEnum)value.GetInt32();
+                BatCommonDesignation = value.IsNull ? null : (Definition.BatCommonDesignationEnum)value.GetInt32();
                 break;
             case 0x0015:
                 BatAnsiDesignation = value.IsNull ? null : value.GetString();
@@ -238,7 +231,7 @@ public partial class PowerSourceCluster : MatterCluster, IObservable<PowerSource
                 BatIecDesignation = value.IsNull ? null : value.GetString();
                 break;
             case 0x0017:
-                BatApprovedChemistry = value.IsNull ? null : (global::Namotion.Matter.Clusters.PowerSource.BatApprovedChemistryEnum)value.GetInt32();
+                BatApprovedChemistry = value.IsNull ? null : (Definition.BatApprovedChemistryEnum)value.GetInt32();
                 break;
             case 0x0018:
                 BatCapacity = value.IsNull ? null : value.GetUInt32();
@@ -247,7 +240,7 @@ public partial class PowerSourceCluster : MatterCluster, IObservable<PowerSource
                 BatQuantity = value.IsNull ? null : value.GetByte();
                 break;
             case 0x001A:
-                BatChargeState = value.IsNull ? null : (global::Namotion.Matter.Clusters.PowerSource.BatChargeStateEnum)value.GetInt32();
+                BatChargeState = value.IsNull ? null : (Definition.BatChargeStateEnum)value.GetInt32();
                 break;
             case 0x001B:
                 BatTimeToFullCharge = value.IsNull ? null : value.GetUInt32();
@@ -259,7 +252,7 @@ public partial class PowerSourceCluster : MatterCluster, IObservable<PowerSource
                 BatChargingCurrent = value.IsNull ? null : value.GetUInt32();
                 break;
             case 0x001E:
-                ActiveBatChargeFaults = value.IsNull ? null : value.GetList(static item => (global::Namotion.Matter.Clusters.PowerSource.BatChargeFaultEnum)item.GetInt32());
+                ActiveBatChargeFaults = value.IsNull ? null : value.GetList(static item => (Definition.BatChargeFaultEnum)item.GetInt32());
                 break;
             case 0x001F:
                 EndpointList = value.IsNull ? null : value.GetList(static item => item.GetUInt16());
@@ -270,82 +263,51 @@ public partial class PowerSourceCluster : MatterCluster, IObservable<PowerSource
         }
     }
 
-    IDisposable IObservable<PowerSourceWiredFaultChangeEvent>.Subscribe(IObserver<PowerSourceWiredFaultChangeEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _wiredFaultChangeEvents).Subscribe(observer);
+    IDisposable IObservable<PowerSourceWiredFaultChangeEvent>.Subscribe(IObserver<PowerSourceWiredFaultChangeEvent> observer) => Events.OfType<PowerSourceWiredFaultChangeEvent>().Subscribe(observer);
 
-    IDisposable IObservable<PowerSourceBatFaultChangeEvent>.Subscribe(IObserver<PowerSourceBatFaultChangeEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _batFaultChangeEvents).Subscribe(observer);
+    IDisposable IObservable<PowerSourceBatFaultChangeEvent>.Subscribe(IObserver<PowerSourceBatFaultChangeEvent> observer) => Events.OfType<PowerSourceBatFaultChangeEvent>().Subscribe(observer);
 
-    IDisposable IObservable<PowerSourceBatChargeFaultChangeEvent>.Subscribe(IObserver<PowerSourceBatChargeFaultChangeEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _batChargeFaultChangeEvents).Subscribe(observer);
+    IDisposable IObservable<PowerSourceBatChargeFaultChangeEvent>.Subscribe(IObserver<PowerSourceBatChargeFaultChangeEvent> observer) => Events.OfType<PowerSourceBatChargeFaultChangeEvent>().Subscribe(observer);
 
     /// <inheritdoc />
-    protected override MatterEvent? ApplyEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp)
+    private protected override MatterEvent? CreateEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp) => nodeEvent.Path.Event switch
     {
-        switch (nodeEvent.Path.Event)
+        0x0000 => new PowerSourceWiredFaultChangeEvent
         {
-            case 0x0000:
-            {
-                var matterEvent = new PowerSourceWiredFaultChangeEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.PowerSource.WiredFaultChangeEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _wiredFaultChangeEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0001:
-            {
-                var matterEvent = new PowerSourceBatFaultChangeEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.PowerSource.BatFaultChangeEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _batFaultChangeEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0002:
-            {
-                var matterEvent = new PowerSourceBatChargeFaultChangeEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.PowerSource.BatChargeFaultChangeEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _batChargeFaultChangeEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            default:
-                return null;
-        }
-    }
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.WiredFaultChangeEvent.Read(nodeEvent.Data)
+        },
+        0x0001 => new PowerSourceBatFaultChangeEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.BatFaultChangeEvent.Read(nodeEvent.Data)
+        },
+        0x0002 => new PowerSourceBatChargeFaultChangeEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.BatChargeFaultChangeEvent.Read(nodeEvent.Data)
+        },
+        _ => null
+    };
 }
 
 /// <summary>The WiredFaultChange event (0x0000) of the PowerSource cluster.</summary>
 public sealed record PowerSourceWiredFaultChangeEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.PowerSource.WiredFaultChangeEvent Data { get; init; }
+    public required Definition.WiredFaultChangeEvent Data { get; init; }
 }
 
 /// <summary>The BatFaultChange event (0x0001) of the PowerSource cluster.</summary>
 public sealed record PowerSourceBatFaultChangeEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.PowerSource.BatFaultChangeEvent Data { get; init; }
+    public required Definition.BatFaultChangeEvent Data { get; init; }
 }
 
 /// <summary>The BatChargeFaultChange event (0x0002) of the PowerSource cluster.</summary>
 public sealed record PowerSourceBatChargeFaultChangeEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.PowerSource.BatChargeFaultChangeEvent Data { get; init; }
+    public required Definition.BatChargeFaultChangeEvent Data { get; init; }
 }

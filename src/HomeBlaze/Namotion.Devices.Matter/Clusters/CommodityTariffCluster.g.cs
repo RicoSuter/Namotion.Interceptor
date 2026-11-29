@@ -3,10 +3,10 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.CommodityTariff;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,7 +14,73 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class CommodityTariffCluster : MatterCluster
 {
-    private static readonly uint[] AttributeIdList =
+    internal CommodityTariffCluster(MatterNode node, ushort endpoint)
+        : base(node, endpoint)
+    {
+    }
+
+    /// <inheritdoc />
+    public override uint ClusterId => Definition.Id;
+
+    /// <summary>TariffInfo (0x0000), or null when not reported.</summary>
+    public partial Definition.TariffInformationStruct? TariffInfo { get; internal set; }
+
+    /// <summary>TariffUnit (0x0001), or null when not reported.</summary>
+    public partial global::Namotion.Matter.Clusters.Globals.TariffUnitEnum? TariffUnit { get; internal set; }
+
+    /// <summary>StartDate (0x0002), or null when not reported.</summary>
+    public partial DateTimeOffset? StartDate { get; internal set; }
+
+    /// <summary>DayEntries (0x0003), or null when not reported.</summary>
+    public partial IReadOnlyList<Definition.DayEntryStruct>? DayEntries { get; internal set; }
+
+    /// <summary>DayPatterns (0x0004), or null when not reported.</summary>
+    public partial IReadOnlyList<Definition.DayPatternStruct>? DayPatterns { get; internal set; }
+
+    /// <summary>CalendarPeriods (0x0005), or null when not reported.</summary>
+    public partial IReadOnlyList<Definition.CalendarPeriodStruct>? CalendarPeriods { get; internal set; }
+
+    /// <summary>IndividualDays (0x0006), or null when not reported.</summary>
+    public partial IReadOnlyList<Definition.DayStruct>? IndividualDays { get; internal set; }
+
+    /// <summary>CurrentDay (0x0007), or null when not reported.</summary>
+    public partial Definition.DayStruct? CurrentDay { get; internal set; }
+
+    /// <summary>NextDay (0x0008), or null when not reported.</summary>
+    public partial Definition.DayStruct? NextDay { get; internal set; }
+
+    /// <summary>CurrentDayEntry (0x0009), or null when not reported.</summary>
+    public partial Definition.DayEntryStruct? CurrentDayEntry { get; internal set; }
+
+    /// <summary>CurrentDayEntryDate (0x000A), or null when not reported.</summary>
+    public partial DateTimeOffset? CurrentDayEntryDate { get; internal set; }
+
+    /// <summary>NextDayEntry (0x000B), or null when not reported.</summary>
+    public partial Definition.DayEntryStruct? NextDayEntry { get; internal set; }
+
+    /// <summary>NextDayEntryDate (0x000C), or null when not reported.</summary>
+    public partial DateTimeOffset? NextDayEntryDate { get; internal set; }
+
+    /// <summary>TariffComponents (0x000D), or null when not reported.</summary>
+    public partial IReadOnlyList<Definition.TariffComponentStruct>? TariffComponents { get; internal set; }
+
+    /// <summary>TariffPeriods (0x000E), or null when not reported.</summary>
+    public partial IReadOnlyList<Definition.TariffPeriodStruct>? TariffPeriods { get; internal set; }
+
+    /// <summary>CurrentTariffComponents (0x000F), or null when not reported.</summary>
+    public partial IReadOnlyList<Definition.TariffComponentStruct>? CurrentTariffComponents { get; internal set; }
+
+    /// <summary>NextTariffComponents (0x0010), or null when not reported.</summary>
+    public partial IReadOnlyList<Definition.TariffComponentStruct>? NextTariffComponents { get; internal set; }
+
+    /// <summary>DefaultRandomizationOffset (0x0011), or null when not reported.</summary>
+    public partial short? DefaultRandomizationOffset { get; internal set; }
+
+    /// <summary>DefaultRandomizationType (0x0012), or null when not reported.</summary>
+    public partial Definition.DayEntryRandomizationTypeEnum? DefaultRandomizationType { get; internal set; }
+
+    /// <inheritdoc />
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
     [
         0x0000,
         0x0001,
@@ -34,84 +100,16 @@ public partial class CommodityTariffCluster : MatterCluster
         0x000F,
         0x0010,
         0x0011,
-        0x0012,
+        0x0012
     ];
 
-    internal CommodityTariffCluster(MatterNode node, ushort endpoint)
-        : base(node, endpoint)
-    {
-    }
-
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.CommodityTariff.Id;
-
-    /// <summary>TariffInfo (0x0000), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.CommodityTariff.TariffInformationStruct? TariffInfo { get; internal set; }
-
-    /// <summary>TariffUnit (0x0001), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.Globals.TariffUnitEnum? TariffUnit { get; internal set; }
-
-    /// <summary>StartDate (0x0002), or null when not reported.</summary>
-    public partial DateTimeOffset? StartDate { get; internal set; }
-
-    /// <summary>DayEntries (0x0003), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.CommodityTariff.DayEntryStruct>? DayEntries { get; internal set; }
-
-    /// <summary>DayPatterns (0x0004), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.CommodityTariff.DayPatternStruct>? DayPatterns { get; internal set; }
-
-    /// <summary>CalendarPeriods (0x0005), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.CommodityTariff.CalendarPeriodStruct>? CalendarPeriods { get; internal set; }
-
-    /// <summary>IndividualDays (0x0006), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.CommodityTariff.DayStruct>? IndividualDays { get; internal set; }
-
-    /// <summary>CurrentDay (0x0007), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.CommodityTariff.DayStruct? CurrentDay { get; internal set; }
-
-    /// <summary>NextDay (0x0008), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.CommodityTariff.DayStruct? NextDay { get; internal set; }
-
-    /// <summary>CurrentDayEntry (0x0009), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.CommodityTariff.DayEntryStruct? CurrentDayEntry { get; internal set; }
-
-    /// <summary>CurrentDayEntryDate (0x000A), or null when not reported.</summary>
-    public partial DateTimeOffset? CurrentDayEntryDate { get; internal set; }
-
-    /// <summary>NextDayEntry (0x000B), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.CommodityTariff.DayEntryStruct? NextDayEntry { get; internal set; }
-
-    /// <summary>NextDayEntryDate (0x000C), or null when not reported.</summary>
-    public partial DateTimeOffset? NextDayEntryDate { get; internal set; }
-
-    /// <summary>TariffComponents (0x000D), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.CommodityTariff.TariffComponentStruct>? TariffComponents { get; internal set; }
-
-    /// <summary>TariffPeriods (0x000E), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.CommodityTariff.TariffPeriodStruct>? TariffPeriods { get; internal set; }
-
-    /// <summary>CurrentTariffComponents (0x000F), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.CommodityTariff.TariffComponentStruct>? CurrentTariffComponents { get; internal set; }
-
-    /// <summary>NextTariffComponents (0x0010), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.CommodityTariff.TariffComponentStruct>? NextTariffComponents { get; internal set; }
-
-    /// <summary>DefaultRandomizationOffset (0x0011), or null when not reported.</summary>
-    public partial short? DefaultRandomizationOffset { get; internal set; }
-
-    /// <summary>DefaultRandomizationType (0x0012), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.CommodityTariff.DayEntryRandomizationTypeEnum? DefaultRandomizationType { get; internal set; }
-
-    /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
-
-    /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
             case 0x0000:
-                TariffInfo = value.IsNull ? null : global::Namotion.Matter.Clusters.CommodityTariff.TariffInformationStruct.Read(value);
+                TariffInfo = value.IsNull ? null : Definition.TariffInformationStruct.Read(value);
                 break;
             case 0x0001:
                 TariffUnit = value.IsNull ? null : (global::Namotion.Matter.Clusters.Globals.TariffUnitEnum)value.GetInt32();
@@ -120,52 +118,52 @@ public partial class CommodityTariffCluster : MatterCluster
                 StartDate = value.IsNull ? null : value.GetEpochSeconds();
                 break;
             case 0x0003:
-                DayEntries = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.CommodityTariff.DayEntryStruct.Read);
+                DayEntries = value.IsNull ? null : value.GetList(Definition.DayEntryStruct.Read);
                 break;
             case 0x0004:
-                DayPatterns = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.CommodityTariff.DayPatternStruct.Read);
+                DayPatterns = value.IsNull ? null : value.GetList(Definition.DayPatternStruct.Read);
                 break;
             case 0x0005:
-                CalendarPeriods = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.CommodityTariff.CalendarPeriodStruct.Read);
+                CalendarPeriods = value.IsNull ? null : value.GetList(Definition.CalendarPeriodStruct.Read);
                 break;
             case 0x0006:
-                IndividualDays = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.CommodityTariff.DayStruct.Read);
+                IndividualDays = value.IsNull ? null : value.GetList(Definition.DayStruct.Read);
                 break;
             case 0x0007:
-                CurrentDay = value.IsNull ? null : global::Namotion.Matter.Clusters.CommodityTariff.DayStruct.Read(value);
+                CurrentDay = value.IsNull ? null : Definition.DayStruct.Read(value);
                 break;
             case 0x0008:
-                NextDay = value.IsNull ? null : global::Namotion.Matter.Clusters.CommodityTariff.DayStruct.Read(value);
+                NextDay = value.IsNull ? null : Definition.DayStruct.Read(value);
                 break;
             case 0x0009:
-                CurrentDayEntry = value.IsNull ? null : global::Namotion.Matter.Clusters.CommodityTariff.DayEntryStruct.Read(value);
+                CurrentDayEntry = value.IsNull ? null : Definition.DayEntryStruct.Read(value);
                 break;
             case 0x000A:
                 CurrentDayEntryDate = value.IsNull ? null : value.GetEpochSeconds();
                 break;
             case 0x000B:
-                NextDayEntry = value.IsNull ? null : global::Namotion.Matter.Clusters.CommodityTariff.DayEntryStruct.Read(value);
+                NextDayEntry = value.IsNull ? null : Definition.DayEntryStruct.Read(value);
                 break;
             case 0x000C:
                 NextDayEntryDate = value.IsNull ? null : value.GetEpochSeconds();
                 break;
             case 0x000D:
-                TariffComponents = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.CommodityTariff.TariffComponentStruct.Read);
+                TariffComponents = value.IsNull ? null : value.GetList(Definition.TariffComponentStruct.Read);
                 break;
             case 0x000E:
-                TariffPeriods = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.CommodityTariff.TariffPeriodStruct.Read);
+                TariffPeriods = value.IsNull ? null : value.GetList(Definition.TariffPeriodStruct.Read);
                 break;
             case 0x000F:
-                CurrentTariffComponents = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.CommodityTariff.TariffComponentStruct.Read);
+                CurrentTariffComponents = value.IsNull ? null : value.GetList(Definition.TariffComponentStruct.Read);
                 break;
             case 0x0010:
-                NextTariffComponents = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.CommodityTariff.TariffComponentStruct.Read);
+                NextTariffComponents = value.IsNull ? null : value.GetList(Definition.TariffComponentStruct.Read);
                 break;
             case 0x0011:
                 DefaultRandomizationOffset = value.IsNull ? null : value.GetInt16();
                 break;
             case 0x0012:
-                DefaultRandomizationType = value.IsNull ? null : (global::Namotion.Matter.Clusters.CommodityTariff.DayEntryRandomizationTypeEnum)value.GetInt32();
+                DefaultRandomizationType = value.IsNull ? null : (Definition.DayEntryRandomizationTypeEnum)value.GetInt32();
                 break;
             default:
                 ApplyGlobalAttribute(attributeId, value);
@@ -174,10 +172,10 @@ public partial class CommodityTariffCluster : MatterCluster
     }
 
     /// <summary>Invokes the GetTariffComponent command (0x0000).</summary>
-    public async Task<global::Namotion.Matter.Clusters.CommodityTariff.GetTariffComponentResponse> GetTariffComponentAsync(long tariffComponentId, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.CommodityTariff.GetTariffComponentResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.CommodityTariff.Commands.GetTariffComponent, global::Namotion.Matter.Clusters.CommodityTariff.CommandNames.GetTariffComponent, new global::Namotion.Matter.Clusters.CommodityTariff.GetTariffComponentRequest { TariffComponentId = ToUInt32(tariffComponentId, nameof(tariffComponentId)) }, isTimed: false, cancellationToken));
+    public async Task<Definition.GetTariffComponentResponse> GetTariffComponentAsync(long tariffComponentId, CancellationToken cancellationToken = default)
+        => Definition.GetTariffComponentResponse.Read(await InvokeAsync(Definition.Commands.GetTariffComponent, Definition.CommandNames.GetTariffComponent, new Definition.GetTariffComponentRequest { TariffComponentId = ToUInt32(tariffComponentId, nameof(tariffComponentId)) }, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the GetDayEntry command (0x0001).</summary>
-    public async Task<global::Namotion.Matter.Clusters.CommodityTariff.GetDayEntryResponse> GetDayEntryAsync(long dayEntryId, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.CommodityTariff.GetDayEntryResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.CommodityTariff.Commands.GetDayEntry, global::Namotion.Matter.Clusters.CommodityTariff.CommandNames.GetDayEntry, new global::Namotion.Matter.Clusters.CommodityTariff.GetDayEntryRequest { DayEntryId = ToUInt32(dayEntryId, nameof(dayEntryId)) }, isTimed: false, cancellationToken));
+    public async Task<Definition.GetDayEntryResponse> GetDayEntryAsync(long dayEntryId, CancellationToken cancellationToken = default)
+        => Definition.GetDayEntryResponse.Read(await InvokeAsync(Definition.Commands.GetDayEntry, Definition.CommandNames.GetDayEntry, new Definition.GetDayEntryRequest { DayEntryId = ToUInt32(dayEntryId, nameof(dayEntryId)) }, isTimed: false, cancellationToken));
 }

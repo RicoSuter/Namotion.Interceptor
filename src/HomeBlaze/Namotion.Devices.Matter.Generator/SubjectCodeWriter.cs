@@ -10,7 +10,19 @@ public static class SubjectCodeWriter
     /// <summary>The namespace of the generated subjects.</summary>
     public const string Namespace = "Namotion.Devices.Matter.Clusters";
 
-    private const string ClustersNamespace = "global::Namotion.Matter.Clusters.";
+    // The alias of the protocol class of the file's cluster. A subject property can carry the name of its cluster
+    // (OnOffCluster.OnOff), which would hide the class Namotion.Matter.Clusters.OnOff in an expression.
+    private const string DefinitionAlias = "Definition";
+
+    private const string ClustersNamespace = "global::Namotion.Matter.Clusters";
+
+    private static readonly HashSet<PrimitiveType> UnsignedPrimitives = [PrimitiveType.UInt8, PrimitiveType.UInt16, PrimitiveType.UInt32];
+
+    // The primitives that convert implicitly to the parameter of a WriteAttributeAsync overload: ulong?, long?, bool? or string?.
+    private static readonly HashSet<PrimitiveType> DirectPrimitives =
+    [
+        PrimitiveType.UInt64, PrimitiveType.Int8, PrimitiveType.Int16, PrimitiveType.Int32, PrimitiveType.Int64, PrimitiveType.Boolean, PrimitiveType.String
+    ];
 
     /// <summary>Generates every file, keyed by file name, with "\n" line endings.</summary>
     /// <exception cref="InvalidDataException">An operation list names a cluster or command that does not exist.</exception>
@@ -40,70 +52,32 @@ public static class SubjectCodeWriter
     public static string WriteCluster(string version, ClusterDefinition cluster, OperationLists operations)
     {
         var className = GetClassName(cluster);
-        var protocolClass = ClustersNamespace + cluster.Name;
-        var writer = StartFile(version);
         var events = cluster.Events.Where(matterEvent => matterEvent.Payload is not null || matterEvent.Fields.Count == 0).ToArray();
+        var writer = StartFile(version, events.Length > 0, cluster.Name);
 
         writer.Line($"/// <summary>The {cluster.Name} cluster ({Hex(cluster.Id!.Value)}) of an endpoint, with its attributes in specification units.</summary>");
         writer.Line("[InterceptorSubject]");
         var interfaces = string.Concat(events.Select(matterEvent => $", IObservable<{GetEventClassName(cluster, matterEvent)}>"));
         writer.Line($"public partial class {className} : MatterCluster{interfaces}");
         writer.Open();
-
-        var attributes = cluster.Attributes;
-        writer.Line("private static readonly uint[] AttributeIdList =");
-        writer.Line("[");
-        foreach (var attribute in attributes)
-        {
-            writer.Line($"    {Hex(attribute.Id)},");
-        }
-
-        writer.Line("];");
-        writer.Line();
-
-        foreach (var matterEvent in events)
-        {
-            writer.Line($"private Subject<{GetEventClassName(cluster, matterEvent)}>? _{LowerFirst(matterEvent.Name)}Events;");
-            writer.Line();
-        }
-
         writer.Line($"internal {className}(MatterNode node, ushort endpoint)");
         writer.Line("    : base(node, endpoint)");
         writer.Open();
         writer.Close();
         writer.Line();
         writer.Line("/// <inheritdoc />");
-        writer.Line($"public override uint ClusterId => {protocolClass}.Id;");
+        writer.Line($"public override uint ClusterId => {DefinitionAlias}.Id;");
 
+        var attributes = cluster.Attributes;
         foreach (var attribute in attributes)
         {
             writer.Line();
             writer.Line($"/// <summary>{attribute.SpecificationName} ({Hex(attribute.Id)}), or null when not reported.</summary>");
-            writer.Line($"public partial {SubjectTypes.GetTypeName(attribute.Type)}? {attribute.Name} {{ get; internal set; }}");
+            writer.Line($"public partial {GetTypeName(attribute.Type, cluster)}? {attribute.Name} {{ get; internal set; }}");
         }
 
-        writer.Line();
-        writer.Line("/// <inheritdoc />");
-        writer.Line("protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;");
-        writer.Line();
-        writer.Line("/// <inheritdoc />");
-        writer.Line("protected override void ApplyAttribute(uint attributeId, MatterValue value)");
-        writer.Open();
-        writer.Line("switch (attributeId)");
-        writer.Open();
-        foreach (var attribute in attributes)
-        {
-            writer.Line($"case {Hex(attribute.Id)}:");
-            writer.Line($"    {attribute.Name} = value.IsNull ? null : {SubjectTypes.GetReadExpression(attribute.Type, "value")};");
-            writer.Line("    break;");
-        }
-
-        writer.Line("default:");
-        writer.Line("    ApplyGlobalAttribute(attributeId, value);");
-        writer.Line("    break;");
-        writer.Close();
-        writer.Close();
-
+        WriteAttributeIds(writer, attributes);
+        WriteApplyAttribute(writer, cluster);
         WriteEvents(writer, cluster, events);
 
         foreach (var command in cluster.Commands.Where(command => command.IsRequest))
@@ -113,7 +87,7 @@ public static class SubjectCodeWriter
 
         foreach (var attribute in attributes.Where(attribute => attribute.IsWritable))
         {
-            WriteAttributeSetter(writer, attribute);
+            WriteAttributeSetter(writer, cluster, attribute);
         }
 
         writer.Close();
@@ -127,6 +101,48 @@ public static class SubjectCodeWriter
         return writer.ToString();
     }
 
+    private static void WriteAttributeIds(CodeWriter writer, IReadOnlyList<AttributeDefinition> attributes)
+    {
+        writer.Line();
+        writer.Line("/// <inheritdoc />");
+        if (attributes.Count == 0)
+        {
+            writer.Line("internal override ReadOnlySpan<uint> GetAttributeIds() => [];");
+            return;
+        }
+
+        writer.Line("internal override ReadOnlySpan<uint> GetAttributeIds() =>");
+        writer.Line("[");
+        for (var index = 0; index < attributes.Count; index++)
+        {
+            writer.Line($"    {Hex(attributes[index].Id)}{(index < attributes.Count - 1 ? "," : "")}");
+        }
+
+        writer.Line("];");
+    }
+
+    private static void WriteApplyAttribute(CodeWriter writer, ClusterDefinition cluster)
+    {
+        writer.Line();
+        writer.Line("/// <inheritdoc />");
+        writer.Line("internal override void ApplyAttribute(uint attributeId, MatterValue value)");
+        writer.Open();
+        writer.Line("switch (attributeId)");
+        writer.Open();
+        foreach (var attribute in cluster.Attributes)
+        {
+            writer.Line($"case {Hex(attribute.Id)}:");
+            writer.Line($"    {attribute.Name} = value.IsNull ? null : {MatterTypes.GetReadExpression(attribute.Type, "value", "", owner => QualifyOwner(owner, cluster))};");
+            writer.Line("    break;");
+        }
+
+        writer.Line("default:");
+        writer.Line("    ApplyGlobalAttribute(attributeId, value);");
+        writer.Line("    break;");
+        writer.Close();
+        writer.Close();
+    }
+
     private static void WriteEvents(CodeWriter writer, ClusterDefinition cluster, IReadOnlyList<EventDefinition> events)
     {
         if (events.Count == 0)
@@ -138,42 +154,29 @@ public static class SubjectCodeWriter
         {
             var eventClass = GetEventClassName(cluster, matterEvent);
             writer.Line();
-            writer.Line($"IDisposable IObservable<{eventClass}>.Subscribe(IObserver<{eventClass}> observer)");
-            writer.Line($"    => LazyInitializer.EnsureInitialized(ref _{LowerFirst(matterEvent.Name)}Events).Subscribe(observer);");
+            writer.Line($"IDisposable IObservable<{eventClass}>.Subscribe(IObserver<{eventClass}> observer) => Events.OfType<{eventClass}>().Subscribe(observer);");
         }
 
         writer.Line();
         writer.Line("/// <inheritdoc />");
-        writer.Line("protected override MatterEvent? ApplyEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp)");
-        writer.Open();
-        writer.Line("switch (nodeEvent.Path.Event)");
-        writer.Open();
+        writer.Line("private protected override MatterEvent? CreateEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp) => nodeEvent.Path.Event switch");
+        writer.Line("{");
         foreach (var matterEvent in events)
         {
-            var eventClass = GetEventClassName(cluster, matterEvent);
-            writer.Line($"case {Hex(matterEvent.Id)}:");
-            writer.Open();
-            writer.Line($"var matterEvent = new {eventClass}");
-            writer.Line("{");
-            writer.Line("    Timestamp = timestamp,");
-            writer.Line("    DeviceId = DeviceId,");
-            writer.Line("    EventNumber = nodeEvent.EventNumber,");
-            writer.Line("    Priority = nodeEvent.Priority,");
+            writer.Line($"    {Hex(matterEvent.Id)} => new {GetEventClassName(cluster, matterEvent)}");
+            writer.Line("    {");
+            var separator = matterEvent.Payload is null ? "" : ",";
+            writer.Line($"        Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority{separator}");
             if (matterEvent.Payload is { } payload)
             {
-                writer.Line($"    Data = {SubjectTypes.GetTypeName(payload)}.Read(nodeEvent.Data),");
+                writer.Line($"        Data = {GetTypeName(payload, cluster)}.Read(nodeEvent.Data)");
             }
 
-            writer.Line("};");
-            writer.Line($"Volatile.Read(ref _{LowerFirst(matterEvent.Name)}Events)?.OnNext(matterEvent);");
-            writer.Line("return matterEvent;");
-            writer.Close();
+            writer.Line("    },");
         }
 
-        writer.Line("default:");
-        writer.Line("    return null;");
-        writer.Close();
-        writer.Close();
+        writer.Line("    _ => null");
+        writer.Line("};");
     }
 
     private static void WriteEventClass(CodeWriter writer, ClusterDefinition cluster, EventDefinition matterEvent)
@@ -184,7 +187,7 @@ public static class SubjectCodeWriter
         if (matterEvent.Payload is { } payload)
         {
             writer.Line("/// <summary>Gets the event fields.</summary>");
-            writer.Line($"public required {SubjectTypes.GetTypeName(payload)} Data {{ get; init; }}");
+            writer.Line($"public required {GetTypeName(payload, cluster)} Data {{ get; init; }}");
         }
 
         writer.Close();
@@ -196,21 +199,20 @@ public static class SubjectCodeWriter
         {
             var fields = command.Fields.Where(IsSimple).ToArray();
             var parameters = string.Concat(fields.Select(field =>
-                $"{SubjectTypes.GetParameterTypeName(field.Type)}{(field.IsNullable || field.IsOptional ? "?" : "")} {ParameterName(field.Name)}, "));
+                $"{SubjectTypes.GetParameterTypeName(field.Type, owner => QualifyOwner(owner, cluster))}{(field.IsNullable || field.IsOptional ? "?" : "")} {ParameterName(field.Name)}, "));
             var initializers = fields.Select(field => $"{field.Name} = {SubjectTypes.GetParameterConversion(field.Type, ParameterName(field.Name))}");
-            var payload = command.Payload is null ? "null" : $"new {SubjectTypes.GetTypeName(command.Payload)} {{ {string.Join(", ", initializers)} }}";
+            var payload = command.Payload is null ? "null" : $"new {GetTypeName(command.Payload, cluster)} {{ {string.Join(", ", initializers)} }}";
             WriteCommandMethod(writer, cluster, command, parameters, payload, GetOperationAttribute(cluster, command, operations));
         }
 
         if (command.Fields.Any(field => !IsSimple(field)))
         {
-            WriteCommandMethod(writer, cluster, command, $"{SubjectTypes.GetTypeName(command.Payload!)} request, ", "request", attribute: null);
+            WriteCommandMethod(writer, cluster, command, $"{GetTypeName(command.Payload!, cluster)} request, ", "request", attribute: null);
         }
     }
 
     private static void WriteCommandMethod(CodeWriter writer, ClusterDefinition cluster, CommandDefinition command, string parameters, string payload, string? attribute)
     {
-        var protocolClass = ClustersNamespace + cluster.Name;
         var responseType = GetResponseTypeName(cluster, command);
         writer.Line();
         writer.Line($"/// <summary>Invokes the {command.SpecificationName} command ({Hex(command.Id)}).</summary>");
@@ -219,7 +221,7 @@ public static class SubjectCodeWriter
             writer.Line(attribute);
         }
 
-        var invoke = $"InvokeAsync({protocolClass}.Commands.{command.Name}, {protocolClass}.CommandNames.{command.Name}, {payload}, " +
+        var invoke = $"InvokeAsync({DefinitionAlias}.Commands.{command.Name}, {DefinitionAlias}.CommandNames.{command.Name}, {payload}, " +
                      $"isTimed: {(command.IsTimed ? "true" : "false")}, cancellationToken)";
         if (responseType is null)
         {
@@ -248,16 +250,30 @@ public static class SubjectCodeWriter
         var response = command.ResponseName is { } responseName
             ? cluster.Commands.Single(candidate => !candidate.IsRequest && candidate.Name == responseName)
             : null;
-        return response?.Payload is { } payload ? SubjectTypes.GetTypeName(payload) : null;
+        return response?.Payload is { } payload ? GetTypeName(payload, cluster) : null;
     }
 
-    private static void WriteAttributeSetter(CodeWriter writer, AttributeDefinition attribute)
+    private static void WriteAttributeSetter(CodeWriter writer, ClusterDefinition cluster, AttributeDefinition attribute)
     {
-        var typeName = SubjectTypes.GetTypeName(attribute.Type) + (attribute.IsNullable ? "?" : "");
+        var type = attribute.Type;
         writer.Line();
         writer.Line($"/// <summary>Writes the {attribute.SpecificationName} attribute ({Hex(attribute.Id)}); the new value arrives as an attribute update.</summary>");
-        writer.Line($"public Task Set{attribute.Name}Async({typeName} value, CancellationToken cancellationToken = default)");
-        writer.Line($"    => WriteAttributeAsync({Hex(attribute.Id)}, MatterPayload.Create(writer =>");
+        writer.Line($"public Task Set{attribute.Name}Async({GetTypeName(type, cluster)}{(attribute.IsNullable ? "?" : "")} value, CancellationToken cancellationToken = default)");
+        var id = Hex(attribute.Id);
+        if (GetOverloadArgument(type, attribute.IsNullable) is { } argument)
+        {
+            writer.Line($"    => WriteAttributeAsync({id}, {argument}, cancellationToken);");
+            return;
+        }
+
+        var statements = GetWriteStatements(type, attribute.IsNullable ? "item" : "value");
+        if (!attribute.IsNullable && statements.Count == 1)
+        {
+            writer.Line($"    => WriteAttributeAsync({id}, MatterPayload.Create(writer => {statements[0].TrimEnd(';')}), cancellationToken);");
+            return;
+        }
+
+        writer.Line($"    => WriteAttributeAsync({id}, MatterPayload.Create(writer =>");
         writer.Line("    {");
         if (attribute.IsNullable)
         {
@@ -267,21 +283,29 @@ public static class SubjectCodeWriter
             writer.Line("            return;");
             writer.Line("        }");
             writer.Line();
-            foreach (var statement in GetWriteStatements(attribute.Type, "item"))
-            {
-                writer.Line("        " + statement);
-            }
         }
-        else
+
+        foreach (var statement in statements)
         {
-            foreach (var statement in GetWriteStatements(attribute.Type, "value"))
-            {
-                writer.Line("        " + statement);
-            }
+            writer.Line("        " + statement);
         }
 
         writer.Line("    }), cancellationToken);");
     }
+
+    /// <summary>
+    /// Gets the argument for a <c>WriteAttributeAsync</c> overload of the base class that takes the value itself, or
+    /// null when the value needs a payload.
+    /// </summary>
+    private static string? GetOverloadArgument(TypeReference type, bool isNullable) => type.Kind switch
+    {
+        // The cast selects the unsigned overload, which the implicit conversion to long? would otherwise win.
+        TypeKind.Enum or TypeKind.Bitmap => "(ulong?)value",
+        TypeKind.Primitive when UnsignedPrimitives.Contains(type.Primitive) => "(ulong?)value",
+        TypeKind.Primitive when DirectPrimitives.Contains(type.Primitive) => "value",
+        TypeKind.Struct when !isNullable => "value",
+        _ => null
+    };
 
     private static IReadOnlyList<string> GetWriteStatements(TypeReference type, string value)
         => type is { Kind: TypeKind.List, EntryType.Kind: TypeKind.Struct }
@@ -290,7 +314,7 @@ public static class SubjectCodeWriter
 
     private static string WriteFactory(string version, IReadOnlyList<ClusterDefinition> clusters)
     {
-        var writer = StartFile(version);
+        var writer = StartFile(version, hasEvents: false, clusterName: null);
         writer.Line("/// <summary>Creates the cluster subjects by cluster ID.</summary>");
         writer.Line("internal static class MatterClusterFactory");
         writer.Open();
@@ -308,16 +332,20 @@ public static class SubjectCodeWriter
         return writer.ToString();
     }
 
-    /// <summary>
-    /// Gets whether a command gets a method that takes its fields one by one: every mandatory field has a type the
-    /// operation dialog can enter. An optional field of another type, such as the PIN code of a door lock command, is
-    /// left out of that method and sent absent; the method that takes the payload class sets it.
-    /// </summary>
-    private static bool HasFieldByFieldForm(CommandDefinition command) => command.Fields.All(field => field.IsOptional || IsSimple(field));
+    /// <summary>Gets whether a command gets a method that takes its fields one by one: every mandatory field has a type the operation dialog can enter.</summary>
+    private static bool HasFieldByFieldForm(CommandDefinition command)
+        // An optional field of another type, such as the PIN code of a door lock command, is sent absent by that
+        // method; the method that takes the payload class sets it.
+        => command.Fields.All(field => field.IsOptional || IsSimple(field));
 
-    private static bool IsSimple(FieldDefinition field) => SubjectTypes.GetParameterTypeName(field.Type) is not null;
+    private static bool IsSimple(FieldDefinition field) => SubjectTypes.GetParameterTypeName(field.Type, static owner => owner) is not null;
 
     private static string GetEventClassName(ClusterDefinition cluster, EventDefinition matterEvent) => cluster.Name + matterEvent.Name + "Event";
+
+    private static string GetTypeName(TypeReference type, ClusterDefinition cluster) => MatterTypes.GetTypeName(type, "", owner => QualifyOwner(owner, cluster));
+
+    /// <summary>Names the class that declares a type: the alias for the file's cluster, the full name for another class.</summary>
+    private static string QualifyOwner(string owner, ClusterDefinition cluster) => owner == cluster.Name ? DefinitionAlias : $"{ClustersNamespace}.{owner}";
 
     private static void Validate(IReadOnlyList<ClusterDefinition> clusters, OperationLists operations)
     {
@@ -352,7 +380,7 @@ public static class SubjectCodeWriter
             : (cluster!, command);
     }
 
-    private static CodeWriter StartFile(string version)
+    private static CodeWriter StartFile(string version, bool hasEvents, string? clusterName)
     {
         var writer = new CodeWriter();
         writer.Line("// <auto-generated>");
@@ -360,10 +388,23 @@ public static class SubjectCodeWriter
         writer.Line("// </auto-generated>");
         writer.Line("#nullable enable");
         writer.Line();
-        writer.Line("using System.Reactive.Subjects;");
-        writer.Line("using HomeBlaze.Abstractions.Attributes;");
-        writer.Line("using Namotion.Interceptor.Attributes;");
+        if (hasEvents)
+        {
+            writer.Line("using System.Reactive.Linq;");
+        }
+
+        if (clusterName is not null)
+        {
+            writer.Line("using HomeBlaze.Abstractions.Attributes;");
+            writer.Line("using Namotion.Interceptor.Attributes;");
+        }
+
         writer.Line("using Namotion.Matter;");
+        if (clusterName is not null)
+        {
+            writer.Line($"using {DefinitionAlias} = {ClustersNamespace}.{clusterName};");
+        }
+
         writer.Line();
         writer.Line($"namespace {Namespace};");
         writer.Line();
@@ -383,11 +424,9 @@ public static class SubjectCodeWriter
 
     private static string ParameterName(string name)
     {
-        var parameter = LowerFirst(name);
+        var parameter = MatterNames.ToPropertyName(name);
         return Keywords.Contains(parameter) ? "@" + parameter : parameter;
     }
-
-    private static string LowerFirst(string name) => char.ToLowerInvariant(name[0]) + name[1..];
 
     private static string Hex(uint value) => "0x" + value.ToString(value > 0xFFFF ? "X8" : "X4", CultureInfo.InvariantCulture);
 }

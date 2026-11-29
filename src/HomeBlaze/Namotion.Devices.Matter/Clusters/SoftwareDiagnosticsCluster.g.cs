@@ -3,10 +3,11 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
+using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.SoftwareDiagnostics;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,26 +15,16 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class SoftwareDiagnosticsCluster : MatterCluster, IObservable<SoftwareDiagnosticsSoftwareFaultEvent>
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-        0x0002,
-        0x0003,
-    ];
-
-    private Subject<SoftwareDiagnosticsSoftwareFaultEvent>? _softwareFaultEvents;
-
     internal SoftwareDiagnosticsCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.SoftwareDiagnostics.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>ThreadMetrics (0x0000), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.SoftwareDiagnostics.ThreadMetricsStruct>? ThreadMetrics { get; internal set; }
+    public partial IReadOnlyList<Definition.ThreadMetricsStruct>? ThreadMetrics { get; internal set; }
 
     /// <summary>CurrentHeapFree (0x0001), or null when not reported.</summary>
     public partial ulong? CurrentHeapFree { get; internal set; }
@@ -45,15 +36,21 @@ public partial class SoftwareDiagnosticsCluster : MatterCluster, IObservable<Sof
     public partial ulong? CurrentHeapHighWatermark { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001,
+        0x0002,
+        0x0003
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
             case 0x0000:
-                ThreadMetrics = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.SoftwareDiagnostics.ThreadMetricsStruct.Read);
+                ThreadMetrics = value.IsNull ? null : value.GetList(Definition.ThreadMetricsStruct.Read);
                 break;
             case 0x0001:
                 CurrentHeapFree = value.IsNull ? null : value.GetUInt64();
@@ -70,40 +67,27 @@ public partial class SoftwareDiagnosticsCluster : MatterCluster, IObservable<Sof
         }
     }
 
-    IDisposable IObservable<SoftwareDiagnosticsSoftwareFaultEvent>.Subscribe(IObserver<SoftwareDiagnosticsSoftwareFaultEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _softwareFaultEvents).Subscribe(observer);
+    IDisposable IObservable<SoftwareDiagnosticsSoftwareFaultEvent>.Subscribe(IObserver<SoftwareDiagnosticsSoftwareFaultEvent> observer) => Events.OfType<SoftwareDiagnosticsSoftwareFaultEvent>().Subscribe(observer);
 
     /// <inheritdoc />
-    protected override MatterEvent? ApplyEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp)
+    private protected override MatterEvent? CreateEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp) => nodeEvent.Path.Event switch
     {
-        switch (nodeEvent.Path.Event)
+        0x0000 => new SoftwareDiagnosticsSoftwareFaultEvent
         {
-            case 0x0000:
-            {
-                var matterEvent = new SoftwareDiagnosticsSoftwareFaultEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.SoftwareDiagnostics.SoftwareFaultEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _softwareFaultEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            default:
-                return null;
-        }
-    }
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.SoftwareFaultEvent.Read(nodeEvent.Data)
+        },
+        _ => null
+    };
 
     /// <summary>Invokes the ResetWatermarks command (0x0000).</summary>
     public Task ResetWatermarksAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.SoftwareDiagnostics.Commands.ResetWatermarks, global::Namotion.Matter.Clusters.SoftwareDiagnostics.CommandNames.ResetWatermarks, null, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.ResetWatermarks, Definition.CommandNames.ResetWatermarks, null, isTimed: false, cancellationToken);
 }
 
 /// <summary>The SoftwareFault event (0x0000) of the SoftwareDiagnostics cluster.</summary>
 public sealed record SoftwareDiagnosticsSoftwareFaultEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.SoftwareDiagnostics.SoftwareFaultEvent Data { get; init; }
+    public required Definition.SoftwareFaultEvent Data { get; init; }
 }

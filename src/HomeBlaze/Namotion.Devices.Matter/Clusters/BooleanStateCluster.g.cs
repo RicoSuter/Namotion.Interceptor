@@ -3,10 +3,11 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
+using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.BooleanState;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,29 +15,25 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class BooleanStateCluster : MatterCluster, IObservable<BooleanStateStateChangeEvent>
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-    ];
-
-    private Subject<BooleanStateStateChangeEvent>? _stateChangeEvents;
-
     internal BooleanStateCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.BooleanState.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>StateValue (0x0000), or null when not reported.</summary>
     public partial bool? StateValue { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
@@ -49,36 +46,23 @@ public partial class BooleanStateCluster : MatterCluster, IObservable<BooleanSta
         }
     }
 
-    IDisposable IObservable<BooleanStateStateChangeEvent>.Subscribe(IObserver<BooleanStateStateChangeEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _stateChangeEvents).Subscribe(observer);
+    IDisposable IObservable<BooleanStateStateChangeEvent>.Subscribe(IObserver<BooleanStateStateChangeEvent> observer) => Events.OfType<BooleanStateStateChangeEvent>().Subscribe(observer);
 
     /// <inheritdoc />
-    protected override MatterEvent? ApplyEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp)
+    private protected override MatterEvent? CreateEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp) => nodeEvent.Path.Event switch
     {
-        switch (nodeEvent.Path.Event)
+        0x0000 => new BooleanStateStateChangeEvent
         {
-            case 0x0000:
-            {
-                var matterEvent = new BooleanStateStateChangeEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.BooleanState.StateChangeEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _stateChangeEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            default:
-                return null;
-        }
-    }
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.StateChangeEvent.Read(nodeEvent.Data)
+        },
+        _ => null
+    };
 }
 
 /// <summary>The StateChange event (0x0000) of the BooleanState cluster.</summary>
 public sealed record BooleanStateStateChangeEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.BooleanState.StateChangeEvent Data { get; init; }
+    public required Definition.StateChangeEvent Data { get; init; }
 }

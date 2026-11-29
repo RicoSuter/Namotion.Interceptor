@@ -3,10 +3,11 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
+using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.OvenCavityOperationalState;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,27 +15,13 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class OvenCavityOperationalStateCluster : MatterCluster, IObservable<OvenCavityOperationalStateOperationalErrorEvent>, IObservable<OvenCavityOperationalStateOperationCompletionEvent>
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-        0x0002,
-        0x0003,
-        0x0004,
-        0x0005,
-    ];
-
-    private Subject<OvenCavityOperationalStateOperationalErrorEvent>? _operationalErrorEvents;
-
-    private Subject<OvenCavityOperationalStateOperationCompletionEvent>? _operationCompletionEvents;
-
     internal OvenCavityOperationalStateCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.OvenCavityOperationalState.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>PhaseList (0x0000), or null when not reported.</summary>
     public partial IReadOnlyList<string>? PhaseList { get; internal set; }
@@ -55,10 +42,18 @@ public partial class OvenCavityOperationalStateCluster : MatterCluster, IObserva
     public partial global::Namotion.Matter.Clusters.OperationalState.ErrorStateStruct? OperationalError { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001,
+        0x0002,
+        0x0003,
+        0x0004,
+        0x0005
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
@@ -86,55 +81,33 @@ public partial class OvenCavityOperationalStateCluster : MatterCluster, IObserva
         }
     }
 
-    IDisposable IObservable<OvenCavityOperationalStateOperationalErrorEvent>.Subscribe(IObserver<OvenCavityOperationalStateOperationalErrorEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _operationalErrorEvents).Subscribe(observer);
+    IDisposable IObservable<OvenCavityOperationalStateOperationalErrorEvent>.Subscribe(IObserver<OvenCavityOperationalStateOperationalErrorEvent> observer) => Events.OfType<OvenCavityOperationalStateOperationalErrorEvent>().Subscribe(observer);
 
-    IDisposable IObservable<OvenCavityOperationalStateOperationCompletionEvent>.Subscribe(IObserver<OvenCavityOperationalStateOperationCompletionEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _operationCompletionEvents).Subscribe(observer);
+    IDisposable IObservable<OvenCavityOperationalStateOperationCompletionEvent>.Subscribe(IObserver<OvenCavityOperationalStateOperationCompletionEvent> observer) => Events.OfType<OvenCavityOperationalStateOperationCompletionEvent>().Subscribe(observer);
 
     /// <inheritdoc />
-    protected override MatterEvent? ApplyEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp)
+    private protected override MatterEvent? CreateEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp) => nodeEvent.Path.Event switch
     {
-        switch (nodeEvent.Path.Event)
+        0x0000 => new OvenCavityOperationalStateOperationalErrorEvent
         {
-            case 0x0000:
-            {
-                var matterEvent = new OvenCavityOperationalStateOperationalErrorEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.OperationalState.OperationalErrorEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _operationalErrorEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0001:
-            {
-                var matterEvent = new OvenCavityOperationalStateOperationCompletionEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.OperationalState.OperationCompletionEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _operationCompletionEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            default:
-                return null;
-        }
-    }
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = global::Namotion.Matter.Clusters.OperationalState.OperationalErrorEvent.Read(nodeEvent.Data)
+        },
+        0x0001 => new OvenCavityOperationalStateOperationCompletionEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = global::Namotion.Matter.Clusters.OperationalState.OperationCompletionEvent.Read(nodeEvent.Data)
+        },
+        _ => null
+    };
 
     /// <summary>Invokes the Stop command (0x0001).</summary>
     public async Task<global::Namotion.Matter.Clusters.OperationalState.OperationalCommandResponse> StopAsync(CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.OperationalState.OperationalCommandResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.OvenCavityOperationalState.Commands.Stop, global::Namotion.Matter.Clusters.OvenCavityOperationalState.CommandNames.Stop, null, isTimed: false, cancellationToken));
+        => global::Namotion.Matter.Clusters.OperationalState.OperationalCommandResponse.Read(await InvokeAsync(Definition.Commands.Stop, Definition.CommandNames.Stop, null, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the Start command (0x0002).</summary>
     public async Task<global::Namotion.Matter.Clusters.OperationalState.OperationalCommandResponse> StartAsync(CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.OperationalState.OperationalCommandResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.OvenCavityOperationalState.Commands.Start, global::Namotion.Matter.Clusters.OvenCavityOperationalState.CommandNames.Start, null, isTimed: false, cancellationToken));
+        => global::Namotion.Matter.Clusters.OperationalState.OperationalCommandResponse.Read(await InvokeAsync(Definition.Commands.Start, Definition.CommandNames.Start, null, isTimed: false, cancellationToken));
 }
 
 /// <summary>The OperationalError event (0x0000) of the OvenCavityOperationalState cluster.</summary>

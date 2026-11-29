@@ -3,10 +3,11 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
+using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.Messages;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,42 +15,34 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class MessagesCluster : MatterCluster, IObservable<MessagesMessageQueuedEvent>, IObservable<MessagesMessagePresentedEvent>, IObservable<MessagesMessageCompleteEvent>
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-    ];
-
-    private Subject<MessagesMessageQueuedEvent>? _messageQueuedEvents;
-
-    private Subject<MessagesMessagePresentedEvent>? _messagePresentedEvents;
-
-    private Subject<MessagesMessageCompleteEvent>? _messageCompleteEvents;
-
     internal MessagesCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.Messages.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>Messages (0x0000), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.Messages.MessageStruct>? Messages { get; internal set; }
+    public partial IReadOnlyList<Definition.MessageStruct>? Messages { get; internal set; }
 
     /// <summary>ActiveMessageIds (0x0001), or null when not reported.</summary>
     public partial IReadOnlyList<byte[]>? ActiveMessageIds { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
             case 0x0000:
-                Messages = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.Messages.MessageStruct.Read);
+                Messages = value.IsNull ? null : value.GetList(Definition.MessageStruct.Read);
                 break;
             case 0x0001:
                 ActiveMessageIds = value.IsNull ? null : value.GetList(static item => item.GetBytes());
@@ -60,90 +53,59 @@ public partial class MessagesCluster : MatterCluster, IObservable<MessagesMessag
         }
     }
 
-    IDisposable IObservable<MessagesMessageQueuedEvent>.Subscribe(IObserver<MessagesMessageQueuedEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _messageQueuedEvents).Subscribe(observer);
+    IDisposable IObservable<MessagesMessageQueuedEvent>.Subscribe(IObserver<MessagesMessageQueuedEvent> observer) => Events.OfType<MessagesMessageQueuedEvent>().Subscribe(observer);
 
-    IDisposable IObservable<MessagesMessagePresentedEvent>.Subscribe(IObserver<MessagesMessagePresentedEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _messagePresentedEvents).Subscribe(observer);
+    IDisposable IObservable<MessagesMessagePresentedEvent>.Subscribe(IObserver<MessagesMessagePresentedEvent> observer) => Events.OfType<MessagesMessagePresentedEvent>().Subscribe(observer);
 
-    IDisposable IObservable<MessagesMessageCompleteEvent>.Subscribe(IObserver<MessagesMessageCompleteEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _messageCompleteEvents).Subscribe(observer);
+    IDisposable IObservable<MessagesMessageCompleteEvent>.Subscribe(IObserver<MessagesMessageCompleteEvent> observer) => Events.OfType<MessagesMessageCompleteEvent>().Subscribe(observer);
 
     /// <inheritdoc />
-    protected override MatterEvent? ApplyEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp)
+    private protected override MatterEvent? CreateEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp) => nodeEvent.Path.Event switch
     {
-        switch (nodeEvent.Path.Event)
+        0x0000 => new MessagesMessageQueuedEvent
         {
-            case 0x0000:
-            {
-                var matterEvent = new MessagesMessageQueuedEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.Messages.MessageQueuedEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _messageQueuedEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0001:
-            {
-                var matterEvent = new MessagesMessagePresentedEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.Messages.MessagePresentedEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _messagePresentedEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0002:
-            {
-                var matterEvent = new MessagesMessageCompleteEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.Messages.MessageCompleteEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _messageCompleteEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            default:
-                return null;
-        }
-    }
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.MessageQueuedEvent.Read(nodeEvent.Data)
+        },
+        0x0001 => new MessagesMessagePresentedEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.MessagePresentedEvent.Read(nodeEvent.Data)
+        },
+        0x0002 => new MessagesMessageCompleteEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.MessageCompleteEvent.Read(nodeEvent.Data)
+        },
+        _ => null
+    };
 
     /// <summary>Invokes the PresentMessagesRequest command (0x0000).</summary>
-    public Task PresentMessagesRequestAsync(global::Namotion.Matter.Clusters.Messages.PresentMessagesRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.Messages.Commands.PresentMessagesRequest, global::Namotion.Matter.Clusters.Messages.CommandNames.PresentMessagesRequest, request, isTimed: false, cancellationToken);
+    public Task PresentMessagesRequestAsync(Definition.PresentMessagesRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.PresentMessagesRequest, Definition.CommandNames.PresentMessagesRequest, request, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the CancelMessagesRequest command (0x0001).</summary>
-    public Task CancelMessagesRequestAsync(global::Namotion.Matter.Clusters.Messages.CancelMessagesRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.Messages.Commands.CancelMessagesRequest, global::Namotion.Matter.Clusters.Messages.CommandNames.CancelMessagesRequest, request, isTimed: false, cancellationToken);
+    public Task CancelMessagesRequestAsync(Definition.CancelMessagesRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.CancelMessagesRequest, Definition.CommandNames.CancelMessagesRequest, request, isTimed: false, cancellationToken);
 }
 
 /// <summary>The MessageQueued event (0x0000) of the Messages cluster.</summary>
 public sealed record MessagesMessageQueuedEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.Messages.MessageQueuedEvent Data { get; init; }
+    public required Definition.MessageQueuedEvent Data { get; init; }
 }
 
 /// <summary>The MessagePresented event (0x0001) of the Messages cluster.</summary>
 public sealed record MessagesMessagePresentedEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.Messages.MessagePresentedEvent Data { get; init; }
+    public required Definition.MessagePresentedEvent Data { get; init; }
 }
 
 /// <summary>The MessageComplete event (0x0002) of the Messages cluster.</summary>
 public sealed record MessagesMessageCompleteEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.Messages.MessageCompleteEvent Data { get; init; }
+    public required Definition.MessageCompleteEvent Data { get; init; }
 }

@@ -3,10 +3,10 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.GroupKeyManagement;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,28 +14,19 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class GroupKeyManagementCluster : MatterCluster
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-        0x0002,
-        0x0003,
-        0x0004,
-    ];
-
     internal GroupKeyManagementCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.GroupKeyManagement.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>GroupKeyMap (0x0000), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.GroupKeyManagement.GroupKeyMapStruct>? GroupKeyMap { get; internal set; }
+    public partial IReadOnlyList<Definition.GroupKeyMapStruct>? GroupKeyMap { get; internal set; }
 
     /// <summary>GroupTable (0x0001), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.GroupKeyManagement.GroupInfoMapStruct>? GroupTable { get; internal set; }
+    public partial IReadOnlyList<Definition.GroupInfoMapStruct>? GroupTable { get; internal set; }
 
     /// <summary>MaxGroupsPerFabric (0x0002), or null when not reported.</summary>
     public partial ushort? MaxGroupsPerFabric { get; internal set; }
@@ -44,21 +35,28 @@ public partial class GroupKeyManagementCluster : MatterCluster
     public partial ushort? MaxGroupKeysPerFabric { get; internal set; }
 
     /// <summary>GroupcastAdoption (0x0004), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.GroupKeyManagement.GroupcastAdoptionStruct>? GroupcastAdoption { get; internal set; }
+    public partial IReadOnlyList<Definition.GroupcastAdoptionStruct>? GroupcastAdoption { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001,
+        0x0002,
+        0x0003,
+        0x0004
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
             case 0x0000:
-                GroupKeyMap = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.GroupKeyManagement.GroupKeyMapStruct.Read);
+                GroupKeyMap = value.IsNull ? null : value.GetList(Definition.GroupKeyMapStruct.Read);
                 break;
             case 0x0001:
-                GroupTable = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.GroupKeyManagement.GroupInfoMapStruct.Read);
+                GroupTable = value.IsNull ? null : value.GetList(Definition.GroupInfoMapStruct.Read);
                 break;
             case 0x0002:
                 MaxGroupsPerFabric = value.IsNull ? null : value.GetUInt16();
@@ -67,7 +65,7 @@ public partial class GroupKeyManagementCluster : MatterCluster
                 MaxGroupKeysPerFabric = value.IsNull ? null : value.GetUInt16();
                 break;
             case 0x0004:
-                GroupcastAdoption = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.GroupKeyManagement.GroupcastAdoptionStruct.Read);
+                GroupcastAdoption = value.IsNull ? null : value.GetList(Definition.GroupcastAdoptionStruct.Read);
                 break;
             default:
                 ApplyGlobalAttribute(attributeId, value);
@@ -76,23 +74,23 @@ public partial class GroupKeyManagementCluster : MatterCluster
     }
 
     /// <summary>Invokes the KeySetWrite command (0x0000).</summary>
-    public Task KeySetWriteAsync(global::Namotion.Matter.Clusters.GroupKeyManagement.KeySetWriteRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.GroupKeyManagement.Commands.KeySetWrite, global::Namotion.Matter.Clusters.GroupKeyManagement.CommandNames.KeySetWrite, request, isTimed: false, cancellationToken);
+    public Task KeySetWriteAsync(Definition.KeySetWriteRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.KeySetWrite, Definition.CommandNames.KeySetWrite, request, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the KeySetRead command (0x0001).</summary>
-    public async Task<global::Namotion.Matter.Clusters.GroupKeyManagement.KeySetReadResponse> KeySetReadAsync(int groupKeySetId, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.GroupKeyManagement.KeySetReadResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.GroupKeyManagement.Commands.KeySetRead, global::Namotion.Matter.Clusters.GroupKeyManagement.CommandNames.KeySetRead, new global::Namotion.Matter.Clusters.GroupKeyManagement.KeySetReadRequest { GroupKeySetId = ToUInt16(groupKeySetId, nameof(groupKeySetId)) }, isTimed: false, cancellationToken));
+    public async Task<Definition.KeySetReadResponse> KeySetReadAsync(int groupKeySetId, CancellationToken cancellationToken = default)
+        => Definition.KeySetReadResponse.Read(await InvokeAsync(Definition.Commands.KeySetRead, Definition.CommandNames.KeySetRead, new Definition.KeySetReadRequest { GroupKeySetId = ToUInt16(groupKeySetId, nameof(groupKeySetId)) }, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the KeySetRemove command (0x0003).</summary>
     public Task KeySetRemoveAsync(int groupKeySetId, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.GroupKeyManagement.Commands.KeySetRemove, global::Namotion.Matter.Clusters.GroupKeyManagement.CommandNames.KeySetRemove, new global::Namotion.Matter.Clusters.GroupKeyManagement.KeySetRemoveRequest { GroupKeySetId = ToUInt16(groupKeySetId, nameof(groupKeySetId)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.KeySetRemove, Definition.CommandNames.KeySetRemove, new Definition.KeySetRemoveRequest { GroupKeySetId = ToUInt16(groupKeySetId, nameof(groupKeySetId)) }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the KeySetReadAllIndices command (0x0004).</summary>
-    public async Task<global::Namotion.Matter.Clusters.GroupKeyManagement.KeySetReadAllIndicesResponse> KeySetReadAllIndicesAsync(CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.GroupKeyManagement.KeySetReadAllIndicesResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.GroupKeyManagement.Commands.KeySetReadAllIndices, global::Namotion.Matter.Clusters.GroupKeyManagement.CommandNames.KeySetReadAllIndices, null, isTimed: false, cancellationToken));
+    public async Task<Definition.KeySetReadAllIndicesResponse> KeySetReadAllIndicesAsync(CancellationToken cancellationToken = default)
+        => Definition.KeySetReadAllIndicesResponse.Read(await InvokeAsync(Definition.Commands.KeySetReadAllIndices, Definition.CommandNames.KeySetReadAllIndices, null, isTimed: false, cancellationToken));
 
     /// <summary>Writes the GroupKeyMap attribute (0x0000); the new value arrives as an attribute update.</summary>
-    public Task SetGroupKeyMapAsync(IReadOnlyList<global::Namotion.Matter.Clusters.GroupKeyManagement.GroupKeyMapStruct> value, CancellationToken cancellationToken = default)
+    public Task SetGroupKeyMapAsync(IReadOnlyList<Definition.GroupKeyMapStruct> value, CancellationToken cancellationToken = default)
         => WriteAttributeAsync(0x0000, MatterPayload.Create(writer =>
         {
             writer.WriteStartList();
@@ -104,7 +102,7 @@ public partial class GroupKeyManagementCluster : MatterCluster
         }), cancellationToken);
 
     /// <summary>Writes the GroupcastAdoption attribute (0x0004); the new value arrives as an attribute update.</summary>
-    public Task SetGroupcastAdoptionAsync(IReadOnlyList<global::Namotion.Matter.Clusters.GroupKeyManagement.GroupcastAdoptionStruct> value, CancellationToken cancellationToken = default)
+    public Task SetGroupcastAdoptionAsync(IReadOnlyList<Definition.GroupcastAdoptionStruct> value, CancellationToken cancellationToken = default)
         => WriteAttributeAsync(0x0004, MatterPayload.Create(writer =>
         {
             writer.WriteStartList();

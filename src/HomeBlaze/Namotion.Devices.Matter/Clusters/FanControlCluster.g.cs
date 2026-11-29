@@ -3,10 +3,10 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.FanControl;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,35 +14,19 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class FanControlCluster : MatterCluster
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-        0x0002,
-        0x0003,
-        0x0004,
-        0x0005,
-        0x0006,
-        0x0007,
-        0x0008,
-        0x0009,
-        0x000A,
-        0x000B,
-    ];
-
     internal FanControlCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.FanControl.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>FanMode (0x0000), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.FanControl.FanModeEnum? FanMode { get; internal set; }
+    public partial Definition.FanModeEnum? FanMode { get; internal set; }
 
     /// <summary>FanModeSequence (0x0001), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.FanControl.FanModeSequenceEnum? FanModeSequence { get; internal set; }
+    public partial Definition.FanModeSequenceEnum? FanModeSequence { get; internal set; }
 
     /// <summary>PercentSetting (0x0002), or null when not reported.</summary>
     public partial byte? PercentSetting { get; internal set; }
@@ -60,33 +44,47 @@ public partial class FanControlCluster : MatterCluster
     public partial byte? SpeedCurrent { get; internal set; }
 
     /// <summary>RockSupport (0x0007), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.FanControl.RockBitmap? RockSupport { get; internal set; }
+    public partial Definition.RockBitmap? RockSupport { get; internal set; }
 
     /// <summary>RockSetting (0x0008), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.FanControl.RockBitmap? RockSetting { get; internal set; }
+    public partial Definition.RockBitmap? RockSetting { get; internal set; }
 
     /// <summary>WindSupport (0x0009), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.FanControl.WindBitmap? WindSupport { get; internal set; }
+    public partial Definition.WindBitmap? WindSupport { get; internal set; }
 
     /// <summary>WindSetting (0x000A), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.FanControl.WindBitmap? WindSetting { get; internal set; }
+    public partial Definition.WindBitmap? WindSetting { get; internal set; }
 
     /// <summary>AirflowDirection (0x000B), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.FanControl.AirflowDirectionEnum? AirflowDirection { get; internal set; }
+    public partial Definition.AirflowDirectionEnum? AirflowDirection { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001,
+        0x0002,
+        0x0003,
+        0x0004,
+        0x0005,
+        0x0006,
+        0x0007,
+        0x0008,
+        0x0009,
+        0x000A,
+        0x000B
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
             case 0x0000:
-                FanMode = value.IsNull ? null : (global::Namotion.Matter.Clusters.FanControl.FanModeEnum)value.GetInt32();
+                FanMode = value.IsNull ? null : (Definition.FanModeEnum)value.GetInt32();
                 break;
             case 0x0001:
-                FanModeSequence = value.IsNull ? null : (global::Namotion.Matter.Clusters.FanControl.FanModeSequenceEnum)value.GetInt32();
+                FanModeSequence = value.IsNull ? null : (Definition.FanModeSequenceEnum)value.GetInt32();
                 break;
             case 0x0002:
                 PercentSetting = value.IsNull ? null : value.GetByte();
@@ -104,19 +102,19 @@ public partial class FanControlCluster : MatterCluster
                 SpeedCurrent = value.IsNull ? null : value.GetByte();
                 break;
             case 0x0007:
-                RockSupport = value.IsNull ? null : (global::Namotion.Matter.Clusters.FanControl.RockBitmap)value.GetUInt64();
+                RockSupport = value.IsNull ? null : (Definition.RockBitmap)value.GetUInt64();
                 break;
             case 0x0008:
-                RockSetting = value.IsNull ? null : (global::Namotion.Matter.Clusters.FanControl.RockBitmap)value.GetUInt64();
+                RockSetting = value.IsNull ? null : (Definition.RockBitmap)value.GetUInt64();
                 break;
             case 0x0009:
-                WindSupport = value.IsNull ? null : (global::Namotion.Matter.Clusters.FanControl.WindBitmap)value.GetUInt64();
+                WindSupport = value.IsNull ? null : (Definition.WindBitmap)value.GetUInt64();
                 break;
             case 0x000A:
-                WindSetting = value.IsNull ? null : (global::Namotion.Matter.Clusters.FanControl.WindBitmap)value.GetUInt64();
+                WindSetting = value.IsNull ? null : (Definition.WindBitmap)value.GetUInt64();
                 break;
             case 0x000B:
-                AirflowDirection = value.IsNull ? null : (global::Namotion.Matter.Clusters.FanControl.AirflowDirectionEnum)value.GetInt32();
+                AirflowDirection = value.IsNull ? null : (Definition.AirflowDirectionEnum)value.GetInt32();
                 break;
             default:
                 ApplyGlobalAttribute(attributeId, value);
@@ -126,60 +124,30 @@ public partial class FanControlCluster : MatterCluster
 
     /// <summary>Invokes the Step command (0x0000).</summary>
     [Operation]
-    public Task StepAsync(global::Namotion.Matter.Clusters.FanControl.StepDirectionEnum direction, bool? wrap, bool? lowestOff, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.FanControl.Commands.Step, global::Namotion.Matter.Clusters.FanControl.CommandNames.Step, new global::Namotion.Matter.Clusters.FanControl.StepRequest { Direction = direction, Wrap = wrap, LowestOff = lowestOff }, isTimed: false, cancellationToken);
+    public Task StepAsync(Definition.StepDirectionEnum direction, bool? wrap, bool? lowestOff, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.Step, Definition.CommandNames.Step, new Definition.StepRequest { Direction = direction, Wrap = wrap, LowestOff = lowestOff }, isTimed: false, cancellationToken);
 
     /// <summary>Writes the FanMode attribute (0x0000); the new value arrives as an attribute update.</summary>
-    public Task SetFanModeAsync(global::Namotion.Matter.Clusters.FanControl.FanModeEnum value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0000, MatterPayload.Create(writer =>
-        {
-            writer.WriteUInt64((ulong)value);
-        }), cancellationToken);
+    public Task SetFanModeAsync(Definition.FanModeEnum value, CancellationToken cancellationToken = default)
+        => WriteAttributeAsync(0x0000, (ulong?)value, cancellationToken);
 
     /// <summary>Writes the PercentSetting attribute (0x0002); the new value arrives as an attribute update.</summary>
     public Task SetPercentSettingAsync(byte? value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0002, MatterPayload.Create(writer =>
-        {
-            if (value is not { } item)
-            {
-                writer.WriteNull();
-                return;
-            }
-
-            writer.WriteUInt64(item);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x0002, (ulong?)value, cancellationToken);
 
     /// <summary>Writes the SpeedSetting attribute (0x0005); the new value arrives as an attribute update.</summary>
     public Task SetSpeedSettingAsync(byte? value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0005, MatterPayload.Create(writer =>
-        {
-            if (value is not { } item)
-            {
-                writer.WriteNull();
-                return;
-            }
-
-            writer.WriteUInt64(item);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x0005, (ulong?)value, cancellationToken);
 
     /// <summary>Writes the RockSetting attribute (0x0008); the new value arrives as an attribute update.</summary>
-    public Task SetRockSettingAsync(global::Namotion.Matter.Clusters.FanControl.RockBitmap value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0008, MatterPayload.Create(writer =>
-        {
-            writer.WriteUInt64((ulong)value);
-        }), cancellationToken);
+    public Task SetRockSettingAsync(Definition.RockBitmap value, CancellationToken cancellationToken = default)
+        => WriteAttributeAsync(0x0008, (ulong?)value, cancellationToken);
 
     /// <summary>Writes the WindSetting attribute (0x000A); the new value arrives as an attribute update.</summary>
-    public Task SetWindSettingAsync(global::Namotion.Matter.Clusters.FanControl.WindBitmap value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x000A, MatterPayload.Create(writer =>
-        {
-            writer.WriteUInt64((ulong)value);
-        }), cancellationToken);
+    public Task SetWindSettingAsync(Definition.WindBitmap value, CancellationToken cancellationToken = default)
+        => WriteAttributeAsync(0x000A, (ulong?)value, cancellationToken);
 
     /// <summary>Writes the AirflowDirection attribute (0x000B); the new value arrives as an attribute update.</summary>
-    public Task SetAirflowDirectionAsync(global::Namotion.Matter.Clusters.FanControl.AirflowDirectionEnum value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x000B, MatterPayload.Create(writer =>
-        {
-            writer.WriteUInt64((ulong)value);
-        }), cancellationToken);
+    public Task SetAirflowDirectionAsync(Definition.AirflowDirectionEnum value, CancellationToken cancellationToken = default)
+        => WriteAttributeAsync(0x000B, (ulong?)value, cancellationToken);
 }

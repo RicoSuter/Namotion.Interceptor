@@ -3,10 +3,11 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
+using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.RvcOperationalState;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,27 +15,13 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class RvcOperationalStateCluster : MatterCluster, IObservable<RvcOperationalStateOperationalErrorEvent>, IObservable<RvcOperationalStateOperationCompletionEvent>
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-        0x0002,
-        0x0003,
-        0x0004,
-        0x0005,
-    ];
-
-    private Subject<RvcOperationalStateOperationalErrorEvent>? _operationalErrorEvents;
-
-    private Subject<RvcOperationalStateOperationCompletionEvent>? _operationCompletionEvents;
-
     internal RvcOperationalStateCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.RvcOperationalState.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>PhaseList (0x0000), or null when not reported.</summary>
     public partial IReadOnlyList<string>? PhaseList { get; internal set; }
@@ -46,19 +33,27 @@ public partial class RvcOperationalStateCluster : MatterCluster, IObservable<Rvc
     public partial uint? CountdownTime { get; internal set; }
 
     /// <summary>OperationalStateList (0x0003), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.RvcOperationalState.OperationalStateStruct>? OperationalStateList { get; internal set; }
+    public partial IReadOnlyList<Definition.OperationalStateStruct>? OperationalStateList { get; internal set; }
 
     /// <summary>OperationalState (0x0004), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.RvcOperationalState.OperationalStateEnum? OperationalState { get; internal set; }
+    public partial Definition.OperationalStateEnum? OperationalState { get; internal set; }
 
     /// <summary>OperationalError (0x0005), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.RvcOperationalState.ErrorStateStruct? OperationalError { get; internal set; }
+    public partial Definition.ErrorStateStruct? OperationalError { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001,
+        0x0002,
+        0x0003,
+        0x0004,
+        0x0005
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
@@ -72,13 +67,13 @@ public partial class RvcOperationalStateCluster : MatterCluster, IObservable<Rvc
                 CountdownTime = value.IsNull ? null : value.GetUInt32();
                 break;
             case 0x0003:
-                OperationalStateList = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.RvcOperationalState.OperationalStateStruct.Read);
+                OperationalStateList = value.IsNull ? null : value.GetList(Definition.OperationalStateStruct.Read);
                 break;
             case 0x0004:
-                OperationalState = value.IsNull ? null : (global::Namotion.Matter.Clusters.RvcOperationalState.OperationalStateEnum)value.GetInt32();
+                OperationalState = value.IsNull ? null : (Definition.OperationalStateEnum)value.GetInt32();
                 break;
             case 0x0005:
-                OperationalError = value.IsNull ? null : global::Namotion.Matter.Clusters.RvcOperationalState.ErrorStateStruct.Read(value);
+                OperationalError = value.IsNull ? null : Definition.ErrorStateStruct.Read(value);
                 break;
             default:
                 ApplyGlobalAttribute(attributeId, value);
@@ -86,66 +81,44 @@ public partial class RvcOperationalStateCluster : MatterCluster, IObservable<Rvc
         }
     }
 
-    IDisposable IObservable<RvcOperationalStateOperationalErrorEvent>.Subscribe(IObserver<RvcOperationalStateOperationalErrorEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _operationalErrorEvents).Subscribe(observer);
+    IDisposable IObservable<RvcOperationalStateOperationalErrorEvent>.Subscribe(IObserver<RvcOperationalStateOperationalErrorEvent> observer) => Events.OfType<RvcOperationalStateOperationalErrorEvent>().Subscribe(observer);
 
-    IDisposable IObservable<RvcOperationalStateOperationCompletionEvent>.Subscribe(IObserver<RvcOperationalStateOperationCompletionEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _operationCompletionEvents).Subscribe(observer);
+    IDisposable IObservable<RvcOperationalStateOperationCompletionEvent>.Subscribe(IObserver<RvcOperationalStateOperationCompletionEvent> observer) => Events.OfType<RvcOperationalStateOperationCompletionEvent>().Subscribe(observer);
 
     /// <inheritdoc />
-    protected override MatterEvent? ApplyEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp)
+    private protected override MatterEvent? CreateEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp) => nodeEvent.Path.Event switch
     {
-        switch (nodeEvent.Path.Event)
+        0x0000 => new RvcOperationalStateOperationalErrorEvent
         {
-            case 0x0000:
-            {
-                var matterEvent = new RvcOperationalStateOperationalErrorEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.RvcOperationalState.OperationalErrorEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _operationalErrorEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0001:
-            {
-                var matterEvent = new RvcOperationalStateOperationCompletionEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.OperationalState.OperationCompletionEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _operationCompletionEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            default:
-                return null;
-        }
-    }
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.OperationalErrorEvent.Read(nodeEvent.Data)
+        },
+        0x0001 => new RvcOperationalStateOperationCompletionEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = global::Namotion.Matter.Clusters.OperationalState.OperationCompletionEvent.Read(nodeEvent.Data)
+        },
+        _ => null
+    };
 
     /// <summary>Invokes the Pause command (0x0000).</summary>
-    public async Task<global::Namotion.Matter.Clusters.RvcOperationalState.OperationalCommandResponse> PauseAsync(CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.RvcOperationalState.OperationalCommandResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.RvcOperationalState.Commands.Pause, global::Namotion.Matter.Clusters.RvcOperationalState.CommandNames.Pause, null, isTimed: false, cancellationToken));
+    public async Task<Definition.OperationalCommandResponse> PauseAsync(CancellationToken cancellationToken = default)
+        => Definition.OperationalCommandResponse.Read(await InvokeAsync(Definition.Commands.Pause, Definition.CommandNames.Pause, null, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the Resume command (0x0003).</summary>
-    public async Task<global::Namotion.Matter.Clusters.RvcOperationalState.OperationalCommandResponse> ResumeAsync(CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.RvcOperationalState.OperationalCommandResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.RvcOperationalState.Commands.Resume, global::Namotion.Matter.Clusters.RvcOperationalState.CommandNames.Resume, null, isTimed: false, cancellationToken));
+    public async Task<Definition.OperationalCommandResponse> ResumeAsync(CancellationToken cancellationToken = default)
+        => Definition.OperationalCommandResponse.Read(await InvokeAsync(Definition.Commands.Resume, Definition.CommandNames.Resume, null, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the GoHome command (0x0080).</summary>
-    public async Task<global::Namotion.Matter.Clusters.RvcOperationalState.OperationalCommandResponse> GoHomeAsync(CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.RvcOperationalState.OperationalCommandResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.RvcOperationalState.Commands.GoHome, global::Namotion.Matter.Clusters.RvcOperationalState.CommandNames.GoHome, null, isTimed: false, cancellationToken));
+    public async Task<Definition.OperationalCommandResponse> GoHomeAsync(CancellationToken cancellationToken = default)
+        => Definition.OperationalCommandResponse.Read(await InvokeAsync(Definition.Commands.GoHome, Definition.CommandNames.GoHome, null, isTimed: false, cancellationToken));
 }
 
 /// <summary>The OperationalError event (0x0000) of the RvcOperationalState cluster.</summary>
 public sealed record RvcOperationalStateOperationalErrorEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.RvcOperationalState.OperationalErrorEvent Data { get; init; }
+    public required Definition.OperationalErrorEvent Data { get; init; }
 }
 
 /// <summary>The OperationCompletion event (0x0001) of the RvcOperationalState cluster.</summary>

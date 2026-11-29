@@ -3,10 +3,10 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.OnOff;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,22 +14,13 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class OnOffCluster : MatterCluster
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x4000,
-        0x4001,
-        0x4002,
-        0x4003,
-    ];
-
     internal OnOffCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.OnOff.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>OnOff (0x0000), or null when not reported.</summary>
     public partial bool? OnOff { get; internal set; }
@@ -44,13 +35,20 @@ public partial class OnOffCluster : MatterCluster
     public partial ushort? OffWaitTime { get; internal set; }
 
     /// <summary>StartUpOnOff (0x4003), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.OnOff.StartUpOnOffEnum? StartUpOnOff { get; internal set; }
+    public partial Definition.StartUpOnOffEnum? StartUpOnOff { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x4000,
+        0x4001,
+        0x4002,
+        0x4003
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
@@ -67,7 +65,7 @@ public partial class OnOffCluster : MatterCluster
                 OffWaitTime = value.IsNull ? null : value.GetUInt16();
                 break;
             case 0x4003:
-                StartUpOnOff = value.IsNull ? null : (global::Namotion.Matter.Clusters.OnOff.StartUpOnOffEnum)value.GetInt32();
+                StartUpOnOff = value.IsNull ? null : (Definition.StartUpOnOffEnum)value.GetInt32();
                 break;
             default:
                 ApplyGlobalAttribute(attributeId, value);
@@ -78,57 +76,42 @@ public partial class OnOffCluster : MatterCluster
     /// <summary>Invokes the Off command (0x0000).</summary>
     [Operation]
     public Task OffAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.OnOff.Commands.Off, global::Namotion.Matter.Clusters.OnOff.CommandNames.Off, null, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.Off, Definition.CommandNames.Off, null, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the On command (0x0001).</summary>
     [Operation]
     public Task OnAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.OnOff.Commands.On, global::Namotion.Matter.Clusters.OnOff.CommandNames.On, null, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.On, Definition.CommandNames.On, null, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the Toggle command (0x0002).</summary>
     [Operation]
     public Task ToggleAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.OnOff.Commands.Toggle, global::Namotion.Matter.Clusters.OnOff.CommandNames.Toggle, null, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.Toggle, Definition.CommandNames.Toggle, null, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the OffWithEffect command (0x0040).</summary>
     [Operation]
-    public Task OffWithEffectAsync(global::Namotion.Matter.Clusters.OnOff.EffectIdentifierEnum effectIdentifier, int effectVariant, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.OnOff.Commands.OffWithEffect, global::Namotion.Matter.Clusters.OnOff.CommandNames.OffWithEffect, new global::Namotion.Matter.Clusters.OnOff.OffWithEffectRequest { EffectIdentifier = effectIdentifier, EffectVariant = ToUInt8(effectVariant, nameof(effectVariant)) }, isTimed: false, cancellationToken);
+    public Task OffWithEffectAsync(Definition.EffectIdentifierEnum effectIdentifier, int effectVariant, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.OffWithEffect, Definition.CommandNames.OffWithEffect, new Definition.OffWithEffectRequest { EffectIdentifier = effectIdentifier, EffectVariant = ToUInt8(effectVariant, nameof(effectVariant)) }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the OnWithRecallGlobalScene command (0x0041).</summary>
     [Operation]
     public Task OnWithRecallGlobalSceneAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.OnOff.Commands.OnWithRecallGlobalScene, global::Namotion.Matter.Clusters.OnOff.CommandNames.OnWithRecallGlobalScene, null, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.OnWithRecallGlobalScene, Definition.CommandNames.OnWithRecallGlobalScene, null, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the OnWithTimedOff command (0x0042).</summary>
     [Operation]
-    public Task OnWithTimedOffAsync(global::Namotion.Matter.Clusters.OnOff.OnOffControlBitmap onOffControl, int onTime, int offWaitTime, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.OnOff.Commands.OnWithTimedOff, global::Namotion.Matter.Clusters.OnOff.CommandNames.OnWithTimedOff, new global::Namotion.Matter.Clusters.OnOff.OnWithTimedOffRequest { OnOffControl = onOffControl, OnTime = ToUInt16(onTime, nameof(onTime)), OffWaitTime = ToUInt16(offWaitTime, nameof(offWaitTime)) }, isTimed: false, cancellationToken);
+    public Task OnWithTimedOffAsync(Definition.OnOffControlBitmap onOffControl, int onTime, int offWaitTime, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.OnWithTimedOff, Definition.CommandNames.OnWithTimedOff, new Definition.OnWithTimedOffRequest { OnOffControl = onOffControl, OnTime = ToUInt16(onTime, nameof(onTime)), OffWaitTime = ToUInt16(offWaitTime, nameof(offWaitTime)) }, isTimed: false, cancellationToken);
 
     /// <summary>Writes the OnTime attribute (0x4001); the new value arrives as an attribute update.</summary>
     public Task SetOnTimeAsync(ushort value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x4001, MatterPayload.Create(writer =>
-        {
-            writer.WriteUInt64(value);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x4001, (ulong?)value, cancellationToken);
 
     /// <summary>Writes the OffWaitTime attribute (0x4002); the new value arrives as an attribute update.</summary>
     public Task SetOffWaitTimeAsync(ushort value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x4002, MatterPayload.Create(writer =>
-        {
-            writer.WriteUInt64(value);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x4002, (ulong?)value, cancellationToken);
 
     /// <summary>Writes the StartUpOnOff attribute (0x4003); the new value arrives as an attribute update.</summary>
-    public Task SetStartUpOnOffAsync(global::Namotion.Matter.Clusters.OnOff.StartUpOnOffEnum? value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x4003, MatterPayload.Create(writer =>
-        {
-            if (value is not { } item)
-            {
-                writer.WriteNull();
-                return;
-            }
-
-            writer.WriteUInt64((ulong)item);
-        }), cancellationToken);
+    public Task SetStartUpOnOffAsync(Definition.StartUpOnOffEnum? value, CancellationToken cancellationToken = default)
+        => WriteAttributeAsync(0x4003, (ulong?)value, cancellationToken);
 }

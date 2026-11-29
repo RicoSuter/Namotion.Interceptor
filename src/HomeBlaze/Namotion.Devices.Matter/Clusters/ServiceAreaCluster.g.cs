@@ -3,10 +3,10 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.ServiceArea;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,29 +14,19 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class ServiceAreaCluster : MatterCluster
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-        0x0002,
-        0x0003,
-        0x0004,
-        0x0005,
-    ];
-
     internal ServiceAreaCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.ServiceArea.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>SupportedAreas (0x0000), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.ServiceArea.AreaStruct>? SupportedAreas { get; internal set; }
+    public partial IReadOnlyList<Definition.AreaStruct>? SupportedAreas { get; internal set; }
 
     /// <summary>SupportedMaps (0x0001), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.ServiceArea.MapStruct>? SupportedMaps { get; internal set; }
+    public partial IReadOnlyList<Definition.MapStruct>? SupportedMaps { get; internal set; }
 
     /// <summary>SelectedAreas (0x0002), or null when not reported.</summary>
     public partial IReadOnlyList<uint>? SelectedAreas { get; internal set; }
@@ -48,21 +38,29 @@ public partial class ServiceAreaCluster : MatterCluster
     public partial DateTimeOffset? EstimatedEndTime { get; internal set; }
 
     /// <summary>Progress (0x0005), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.ServiceArea.ProgressStruct>? Progress { get; internal set; }
+    public partial IReadOnlyList<Definition.ProgressStruct>? Progress { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001,
+        0x0002,
+        0x0003,
+        0x0004,
+        0x0005
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
             case 0x0000:
-                SupportedAreas = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.ServiceArea.AreaStruct.Read);
+                SupportedAreas = value.IsNull ? null : value.GetList(Definition.AreaStruct.Read);
                 break;
             case 0x0001:
-                SupportedMaps = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.ServiceArea.MapStruct.Read);
+                SupportedMaps = value.IsNull ? null : value.GetList(Definition.MapStruct.Read);
                 break;
             case 0x0002:
                 SelectedAreas = value.IsNull ? null : value.GetList(static item => item.GetUInt32());
@@ -74,7 +72,7 @@ public partial class ServiceAreaCluster : MatterCluster
                 EstimatedEndTime = value.IsNull ? null : value.GetEpochSeconds();
                 break;
             case 0x0005:
-                Progress = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.ServiceArea.ProgressStruct.Read);
+                Progress = value.IsNull ? null : value.GetList(Definition.ProgressStruct.Read);
                 break;
             default:
                 ApplyGlobalAttribute(attributeId, value);
@@ -83,10 +81,10 @@ public partial class ServiceAreaCluster : MatterCluster
     }
 
     /// <summary>Invokes the SelectAreas command (0x0000).</summary>
-    public async Task<global::Namotion.Matter.Clusters.ServiceArea.SelectAreasResponse> SelectAreasAsync(global::Namotion.Matter.Clusters.ServiceArea.SelectAreasRequest request, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.ServiceArea.SelectAreasResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.ServiceArea.Commands.SelectAreas, global::Namotion.Matter.Clusters.ServiceArea.CommandNames.SelectAreas, request, isTimed: false, cancellationToken));
+    public async Task<Definition.SelectAreasResponse> SelectAreasAsync(Definition.SelectAreasRequest request, CancellationToken cancellationToken = default)
+        => Definition.SelectAreasResponse.Read(await InvokeAsync(Definition.Commands.SelectAreas, Definition.CommandNames.SelectAreas, request, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the SkipArea command (0x0002).</summary>
-    public async Task<global::Namotion.Matter.Clusters.ServiceArea.SkipAreaResponse> SkipAreaAsync(long skippedArea, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.ServiceArea.SkipAreaResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.ServiceArea.Commands.SkipArea, global::Namotion.Matter.Clusters.ServiceArea.CommandNames.SkipArea, new global::Namotion.Matter.Clusters.ServiceArea.SkipAreaRequest { SkippedArea = ToUInt32(skippedArea, nameof(skippedArea)) }, isTimed: false, cancellationToken));
+    public async Task<Definition.SkipAreaResponse> SkipAreaAsync(long skippedArea, CancellationToken cancellationToken = default)
+        => Definition.SkipAreaResponse.Read(await InvokeAsync(Definition.Commands.SkipArea, Definition.CommandNames.SkipArea, new Definition.SkipAreaRequest { SkippedArea = ToUInt32(skippedArea, nameof(skippedArea)) }, isTimed: false, cancellationToken));
 }

@@ -1,5 +1,7 @@
 using System.Globalization;
+using System.Reactive.Subjects;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
 using Namotion.Matter.Clusters;
@@ -15,8 +17,13 @@ public abstract partial class MatterCluster
 {
     private static readonly TimeSpan TimedRequestTimeout = TimeSpan.FromSeconds(10);
 
+    private static readonly IReadOnlyDictionary<AttributePath, MatterValue> EmptySnapshot = new Dictionary<AttributePath, MatterValue>();
+
     // The owner, kept in a field: a tracked property would attach the node under its own cluster.
     private readonly MatterNode _node;
+
+    // Created on the first subscription; published to by the event consumer only.
+    private Subject<MatterEvent>? _events;
 
     private protected MatterCluster(MatterNode node, ushort endpoint)
     {
@@ -46,59 +53,51 @@ public abstract partial class MatterCluster
     public partial ushort? ClusterRevision { get; internal set; }
 
     /// <summary>Gets the ID that events of this cluster carry as <c>DeviceId</c>: the node ID in hex and the endpoint number.</summary>
-    protected string DeviceId => string.Create(CultureInfo.InvariantCulture, $"{_node.NodeId:X16}/{EndpointNumber}");
+    private protected string DeviceId => string.Create(CultureInfo.InvariantCulture, $"{_node.NodeId:X16}/{EndpointNumber}");
 
-    /// <summary>Gets the IDs of the cluster-specific attributes.</summary>
-    protected abstract ReadOnlySpan<uint> GetAttributeIds();
+    /// <summary>Gets the Matter events of this cluster, published after the cluster applied them.</summary>
+    private protected IObservable<MatterEvent> Events => LazyInitializer.EnsureInitialized(ref _events);
 
     /// <summary>Gets whether the feature bit is set in <see cref="FeatureMap"/>; false while the map is not reported.</summary>
     public bool HasFeature(uint feature) => FeatureMap is { } map && (map & feature) != 0;
 
-    /// <summary>Applies an attribute value; a null value clears it, and an unknown attribute is ignored.</summary>
+    /// <summary>Gets the IDs of the cluster-specific attributes.</summary>
+    internal abstract ReadOnlySpan<uint> GetAttributeIds();
+
+    /// <summary>Applies an attribute value, cluster-specific or global; a null value clears it, and an unknown attribute is ignored.</summary>
     /// <exception cref="FormatException">The value does not have the attribute's type.</exception>
     /// <exception cref="InvalidOperationException">The value does not have the attribute's type.</exception>
-    internal void Apply(uint attributeId, MatterValue value) => ApplyAttribute(attributeId, value);
+    internal abstract void ApplyAttribute(uint attributeId, MatterValue value);
 
     /// <summary>Applies a node's attributes: values of this cluster that the snapshot does not hold become null.</summary>
     internal void ApplySnapshot(IReadOnlyDictionary<AttributePath, MatterValue> attributes, ILogger logger)
     {
-        foreach (var attributeId in GetAttributeIds())
-        {
-            ApplyOrClear(attributeId, attributes.GetValueOrDefault(new AttributePath(EndpointNumber, ClusterId, attributeId)), logger);
-        }
-
-        foreach (var attributeId in GlobalAttributeIds())
-        {
-            ApplyOrClear(attributeId, attributes.GetValueOrDefault(new AttributePath(EndpointNumber, ClusterId, attributeId)), logger);
-        }
+        ApplySnapshot(GetAttributeIds(), attributes, logger);
+        ApplySnapshot(GlobalAttributeIds(), attributes, logger);
     }
 
     /// <summary>Sets every value to null.</summary>
-    internal void Clear()
+    internal void Clear() => ApplySnapshot(EmptySnapshot, NullLogger.Instance);
+
+    /// <summary>Creates the record of a Matter event and publishes it; returns it, or null for an event without a generated record.</summary>
+    /// <exception cref="FormatException">The event payload does not have the event's fields.</exception>
+    internal MatterEvent? ApplyEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp)
     {
-        foreach (var attributeId in GetAttributeIds())
+        var matterEvent = CreateEvent(nodeEvent, timestamp);
+        if (matterEvent is not null)
         {
-            ApplyAttribute(attributeId, default);
+            Volatile.Read(ref _events)?.OnNext(matterEvent);
         }
 
-        foreach (var attributeId in GlobalAttributeIds())
-        {
-            ApplyGlobalAttribute(attributeId, default);
-        }
+        return matterEvent;
     }
 
-    /// <summary>Publishes a Matter event of this cluster; returns it, or null for an event without a generated record.</summary>
+    /// <summary>Creates the record of a Matter event, or returns null for an unknown event.</summary>
     /// <exception cref="FormatException">The event payload does not have the event's fields.</exception>
-    internal MatterEvent? HandleEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp) => ApplyEvent(nodeEvent, timestamp);
-
-    /// <summary>Applies a value of a cluster-specific attribute, or of a global attribute through <see cref="ApplyGlobalAttribute"/>.</summary>
-    protected abstract void ApplyAttribute(uint attributeId, MatterValue value);
-
-    /// <summary>Creates and publishes the record of a Matter event, or returns null for an unknown event.</summary>
-    protected virtual MatterEvent? ApplyEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp) => null;
+    private protected virtual MatterEvent? CreateEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp) => null;
 
     /// <summary>Applies a value of a global attribute; other attributes are ignored.</summary>
-    protected void ApplyGlobalAttribute(uint attributeId, MatterValue value)
+    private protected void ApplyGlobalAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
@@ -123,35 +122,55 @@ public abstract partial class MatterCluster
     /// <summary>Invokes a command of this cluster.</summary>
     /// <exception cref="InvalidOperationException">The controller is not connected.</exception>
     /// <exception cref="MatterException">The device rejected the command.</exception>
-    protected Task<MatterValue> InvokeAsync(uint commandId, string commandName, IMatterPayload? payload, bool isTimed, CancellationToken cancellationToken)
+    private protected Task<MatterValue> InvokeAsync(uint commandId, string commandName, IMatterPayload? payload, bool isTimed, CancellationToken cancellationToken)
         => _node.GetConnection().InvokeAsync(
             _node.NodeId, new CommandPath(EndpointNumber, ClusterId, commandId), commandName, payload, isTimed ? TimedRequestTimeout : null, cancellationToken);
 
     /// <summary>Writes an attribute of this cluster.</summary>
     /// <exception cref="InvalidOperationException">The controller is not connected.</exception>
     /// <exception cref="MatterException">The device rejected the write.</exception>
-    protected Task WriteAttributeAsync(uint attributeId, IMatterPayload value, CancellationToken cancellationToken)
+    private protected Task WriteAttributeAsync(uint attributeId, IMatterPayload value, CancellationToken cancellationToken)
         => _node.GetConnection().WriteAttributeAsync(_node.NodeId, new AttributePath(EndpointNumber, ClusterId, attributeId), value, cancellationToken);
 
-    protected static byte ToUInt8(int value, string parameterName) => (byte)CheckRange(value, byte.MinValue, byte.MaxValue, parameterName);
+    /// <summary>Writes an unsigned integer, enum or bitmap attribute; null writes null.</summary>
+    /// <inheritdoc cref="WriteAttributeAsync(uint, IMatterPayload, CancellationToken)" path="/exception" />
+    private protected Task WriteAttributeAsync(uint attributeId, ulong? value, CancellationToken cancellationToken)
+        => WriteAttributeAsync(attributeId, new UInt64Payload(value), cancellationToken);
 
-    protected static byte? ToUInt8(int? value, string parameterName) => value is { } item ? ToUInt8(item, parameterName) : null;
+    /// <summary>Writes a signed integer attribute; null writes null.</summary>
+    /// <inheritdoc cref="WriteAttributeAsync(uint, IMatterPayload, CancellationToken)" path="/exception" />
+    private protected Task WriteAttributeAsync(uint attributeId, long? value, CancellationToken cancellationToken)
+        => WriteAttributeAsync(attributeId, new Int64Payload(value), cancellationToken);
 
-    protected static sbyte ToInt8(int value, string parameterName) => (sbyte)CheckRange(value, sbyte.MinValue, sbyte.MaxValue, parameterName);
+    /// <summary>Writes a boolean attribute; null writes null.</summary>
+    /// <inheritdoc cref="WriteAttributeAsync(uint, IMatterPayload, CancellationToken)" path="/exception" />
+    private protected Task WriteAttributeAsync(uint attributeId, bool? value, CancellationToken cancellationToken)
+        => WriteAttributeAsync(attributeId, new BooleanPayload(value), cancellationToken);
 
-    protected static sbyte? ToInt8(int? value, string parameterName) => value is { } item ? ToInt8(item, parameterName) : null;
+    /// <summary>Writes a string attribute; null writes null.</summary>
+    /// <inheritdoc cref="WriteAttributeAsync(uint, IMatterPayload, CancellationToken)" path="/exception" />
+    private protected Task WriteAttributeAsync(uint attributeId, string? value, CancellationToken cancellationToken)
+        => WriteAttributeAsync(attributeId, new StringPayload(value), cancellationToken);
 
-    protected static ushort ToUInt16(int value, string parameterName) => (ushort)CheckRange(value, ushort.MinValue, ushort.MaxValue, parameterName);
+    private protected static byte ToUInt8(int value, string parameterName) => (byte)CheckRange(value, byte.MinValue, byte.MaxValue, parameterName);
 
-    protected static ushort? ToUInt16(int? value, string parameterName) => value is { } item ? ToUInt16(item, parameterName) : null;
+    private protected static byte? ToUInt8(int? value, string parameterName) => value is { } item ? ToUInt8(item, parameterName) : null;
 
-    protected static short ToInt16(int value, string parameterName) => (short)CheckRange(value, short.MinValue, short.MaxValue, parameterName);
+    private protected static sbyte ToInt8(int value, string parameterName) => (sbyte)CheckRange(value, sbyte.MinValue, sbyte.MaxValue, parameterName);
 
-    protected static short? ToInt16(int? value, string parameterName) => value is { } item ? ToInt16(item, parameterName) : null;
+    private protected static sbyte? ToInt8(int? value, string parameterName) => value is { } item ? ToInt8(item, parameterName) : null;
 
-    protected static uint ToUInt32(long value, string parameterName) => (uint)CheckRange(value, uint.MinValue, uint.MaxValue, parameterName);
+    private protected static ushort ToUInt16(int value, string parameterName) => (ushort)CheckRange(value, ushort.MinValue, ushort.MaxValue, parameterName);
 
-    protected static uint? ToUInt32(long? value, string parameterName) => value is { } item ? ToUInt32(item, parameterName) : null;
+    private protected static ushort? ToUInt16(int? value, string parameterName) => value is { } item ? ToUInt16(item, parameterName) : null;
+
+    private protected static short ToInt16(int value, string parameterName) => (short)CheckRange(value, short.MinValue, short.MaxValue, parameterName);
+
+    private protected static short? ToInt16(int? value, string parameterName) => value is { } item ? ToInt16(item, parameterName) : null;
+
+    private protected static uint ToUInt32(long value, string parameterName) => (uint)CheckRange(value, uint.MinValue, uint.MaxValue, parameterName);
+
+    private protected static uint? ToUInt32(long? value, string parameterName) => value is { } item ? ToUInt32(item, parameterName) : null;
 
     private static ReadOnlySpan<uint> GlobalAttributeIds() =>
     [
@@ -164,16 +183,19 @@ public abstract partial class MatterCluster
 
     private static IReadOnlyList<uint>? ReadIdList(MatterValue value) => value.IsNull ? null : value.GetList(static item => item.GetUInt32());
 
-    private void ApplyOrClear(uint attributeId, MatterValue value, ILogger logger)
+    private void ApplySnapshot(ReadOnlySpan<uint> attributeIds, IReadOnlyDictionary<AttributePath, MatterValue> attributes, ILogger logger)
     {
-        try
+        foreach (var attributeId in attributeIds)
         {
-            ApplyAttribute(attributeId, value);
-        }
-        catch (Exception exception) when (exception is FormatException or InvalidOperationException or OverflowException)
-        {
-            logger.LogWarning(exception, "Ignored the value of attribute {AttributeId} of cluster {ClusterId} on endpoint {Endpoint}.", attributeId, ClusterId, EndpointNumber);
-            ApplyAttribute(attributeId, default);
+            try
+            {
+                ApplyAttribute(attributeId, attributes.GetValueOrDefault(new AttributePath(EndpointNumber, ClusterId, attributeId)));
+            }
+            catch (Exception exception) when (exception is FormatException or InvalidOperationException or OverflowException)
+            {
+                logger.LogWarning(exception, "Ignored the value of attribute {AttributeId} of cluster {ClusterId} on endpoint {Endpoint}.", attributeId, ClusterId, EndpointNumber);
+                ApplyAttribute(attributeId, default);
+            }
         }
     }
 
@@ -181,4 +203,64 @@ public abstract partial class MatterCluster
         => value >= minimum && value <= maximum
             ? value
             : throw new ArgumentOutOfRangeException(parameterName, value, string.Create(CultureInfo.InvariantCulture, $"The value must be from {minimum} to {maximum}."));
+
+    private sealed class UInt64Payload(ulong? value) : IMatterPayload
+    {
+        public void Write(IMatterValueWriter writer)
+        {
+            if (value is { } item)
+            {
+                writer.WriteUInt64(item);
+            }
+            else
+            {
+                writer.WriteNull();
+            }
+        }
+    }
+
+    private sealed class Int64Payload(long? value) : IMatterPayload
+    {
+        public void Write(IMatterValueWriter writer)
+        {
+            if (value is { } item)
+            {
+                writer.WriteInt64(item);
+            }
+            else
+            {
+                writer.WriteNull();
+            }
+        }
+    }
+
+    private sealed class BooleanPayload(bool? value) : IMatterPayload
+    {
+        public void Write(IMatterValueWriter writer)
+        {
+            if (value is { } item)
+            {
+                writer.WriteBoolean(item);
+            }
+            else
+            {
+                writer.WriteNull();
+            }
+        }
+    }
+
+    private sealed class StringPayload(string? value) : IMatterPayload
+    {
+        public void Write(IMatterValueWriter writer)
+        {
+            if (value is not null)
+            {
+                writer.WriteString(value);
+            }
+            else
+            {
+                writer.WriteNull();
+            }
+        }
+    }
 }

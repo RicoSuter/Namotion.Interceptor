@@ -3,10 +3,10 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.NetworkCommissioning;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,34 +14,19 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class NetworkCommissioningCluster : MatterCluster
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-        0x0002,
-        0x0003,
-        0x0004,
-        0x0005,
-        0x0006,
-        0x0007,
-        0x0008,
-        0x0009,
-        0x000A,
-    ];
-
     internal NetworkCommissioningCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.NetworkCommissioning.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>MaxNetworks (0x0000), or null when not reported.</summary>
     public partial byte? MaxNetworks { get; internal set; }
 
     /// <summary>Networks (0x0001), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.NetworkCommissioning.NetworkInfoStruct>? Networks { get; internal set; }
+    public partial IReadOnlyList<Definition.NetworkInfoStruct>? Networks { get; internal set; }
 
     /// <summary>ScanMaxTimeSeconds (0x0002), or null when not reported.</summary>
     public partial byte? ScanMaxTimeSeconds { get; internal set; }
@@ -53,7 +38,7 @@ public partial class NetworkCommissioningCluster : MatterCluster
     public partial bool? InterfaceEnabled { get; internal set; }
 
     /// <summary>LastNetworkingStatus (0x0005), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.NetworkCommissioning.NetworkCommissioningStatusEnum? LastNetworkingStatus { get; internal set; }
+    public partial Definition.NetworkCommissioningStatusEnum? LastNetworkingStatus { get; internal set; }
 
     /// <summary>LastNetworkId (0x0006), or null when not reported.</summary>
     public partial byte[]? LastNetworkId { get; internal set; }
@@ -62,19 +47,32 @@ public partial class NetworkCommissioningCluster : MatterCluster
     public partial int? LastConnectErrorValue { get; internal set; }
 
     /// <summary>SupportedWiFiBands (0x0008), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.NetworkCommissioning.WiFiBandEnum>? SupportedWiFiBands { get; internal set; }
+    public partial IReadOnlyList<Definition.WiFiBandEnum>? SupportedWiFiBands { get; internal set; }
 
     /// <summary>SupportedThreadFeatures (0x0009), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.NetworkCommissioning.ThreadCapabilitiesBitmap? SupportedThreadFeatures { get; internal set; }
+    public partial Definition.ThreadCapabilitiesBitmap? SupportedThreadFeatures { get; internal set; }
 
     /// <summary>ThreadVersion (0x000A), or null when not reported.</summary>
     public partial ushort? ThreadVersion { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001,
+        0x0002,
+        0x0003,
+        0x0004,
+        0x0005,
+        0x0006,
+        0x0007,
+        0x0008,
+        0x0009,
+        0x000A
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
@@ -82,7 +80,7 @@ public partial class NetworkCommissioningCluster : MatterCluster
                 MaxNetworks = value.IsNull ? null : value.GetByte();
                 break;
             case 0x0001:
-                Networks = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.NetworkCommissioning.NetworkInfoStruct.Read);
+                Networks = value.IsNull ? null : value.GetList(Definition.NetworkInfoStruct.Read);
                 break;
             case 0x0002:
                 ScanMaxTimeSeconds = value.IsNull ? null : value.GetByte();
@@ -94,7 +92,7 @@ public partial class NetworkCommissioningCluster : MatterCluster
                 InterfaceEnabled = value.IsNull ? null : value.GetBoolean();
                 break;
             case 0x0005:
-                LastNetworkingStatus = value.IsNull ? null : (global::Namotion.Matter.Clusters.NetworkCommissioning.NetworkCommissioningStatusEnum)value.GetInt32();
+                LastNetworkingStatus = value.IsNull ? null : (Definition.NetworkCommissioningStatusEnum)value.GetInt32();
                 break;
             case 0x0006:
                 LastNetworkId = value.IsNull ? null : value.GetBytes();
@@ -103,10 +101,10 @@ public partial class NetworkCommissioningCluster : MatterCluster
                 LastConnectErrorValue = value.IsNull ? null : value.GetInt32();
                 break;
             case 0x0008:
-                SupportedWiFiBands = value.IsNull ? null : value.GetList(static item => (global::Namotion.Matter.Clusters.NetworkCommissioning.WiFiBandEnum)item.GetInt32());
+                SupportedWiFiBands = value.IsNull ? null : value.GetList(static item => (Definition.WiFiBandEnum)item.GetInt32());
                 break;
             case 0x0009:
-                SupportedThreadFeatures = value.IsNull ? null : (global::Namotion.Matter.Clusters.NetworkCommissioning.ThreadCapabilitiesBitmap)value.GetUInt64();
+                SupportedThreadFeatures = value.IsNull ? null : (Definition.ThreadCapabilitiesBitmap)value.GetUInt64();
                 break;
             case 0x000A:
                 ThreadVersion = value.IsNull ? null : value.GetUInt16();
@@ -118,37 +116,34 @@ public partial class NetworkCommissioningCluster : MatterCluster
     }
 
     /// <summary>Invokes the ScanNetworks command (0x0000).</summary>
-    public async Task<global::Namotion.Matter.Clusters.NetworkCommissioning.ScanNetworksResponse> ScanNetworksAsync(CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.NetworkCommissioning.ScanNetworksResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.NetworkCommissioning.Commands.ScanNetworks, global::Namotion.Matter.Clusters.NetworkCommissioning.CommandNames.ScanNetworks, new global::Namotion.Matter.Clusters.NetworkCommissioning.ScanNetworksRequest {  }, isTimed: false, cancellationToken));
+    public async Task<Definition.ScanNetworksResponse> ScanNetworksAsync(CancellationToken cancellationToken = default)
+        => Definition.ScanNetworksResponse.Read(await InvokeAsync(Definition.Commands.ScanNetworks, Definition.CommandNames.ScanNetworks, new Definition.ScanNetworksRequest {  }, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the ScanNetworks command (0x0000).</summary>
-    public async Task<global::Namotion.Matter.Clusters.NetworkCommissioning.ScanNetworksResponse> ScanNetworksAsync(global::Namotion.Matter.Clusters.NetworkCommissioning.ScanNetworksRequest request, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.NetworkCommissioning.ScanNetworksResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.NetworkCommissioning.Commands.ScanNetworks, global::Namotion.Matter.Clusters.NetworkCommissioning.CommandNames.ScanNetworks, request, isTimed: false, cancellationToken));
+    public async Task<Definition.ScanNetworksResponse> ScanNetworksAsync(Definition.ScanNetworksRequest request, CancellationToken cancellationToken = default)
+        => Definition.ScanNetworksResponse.Read(await InvokeAsync(Definition.Commands.ScanNetworks, Definition.CommandNames.ScanNetworks, request, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the AddOrUpdateWiFiNetwork command (0x0002).</summary>
-    public async Task<global::Namotion.Matter.Clusters.NetworkCommissioning.NetworkConfigResponse> AddOrUpdateWiFiNetworkAsync(global::Namotion.Matter.Clusters.NetworkCommissioning.AddOrUpdateWiFiNetworkRequest request, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.NetworkCommissioning.NetworkConfigResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.NetworkCommissioning.Commands.AddOrUpdateWiFiNetwork, global::Namotion.Matter.Clusters.NetworkCommissioning.CommandNames.AddOrUpdateWiFiNetwork, request, isTimed: false, cancellationToken));
+    public async Task<Definition.NetworkConfigResponse> AddOrUpdateWiFiNetworkAsync(Definition.AddOrUpdateWiFiNetworkRequest request, CancellationToken cancellationToken = default)
+        => Definition.NetworkConfigResponse.Read(await InvokeAsync(Definition.Commands.AddOrUpdateWiFiNetwork, Definition.CommandNames.AddOrUpdateWiFiNetwork, request, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the AddOrUpdateThreadNetwork command (0x0003).</summary>
-    public async Task<global::Namotion.Matter.Clusters.NetworkCommissioning.NetworkConfigResponse> AddOrUpdateThreadNetworkAsync(global::Namotion.Matter.Clusters.NetworkCommissioning.AddOrUpdateThreadNetworkRequest request, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.NetworkCommissioning.NetworkConfigResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.NetworkCommissioning.Commands.AddOrUpdateThreadNetwork, global::Namotion.Matter.Clusters.NetworkCommissioning.CommandNames.AddOrUpdateThreadNetwork, request, isTimed: false, cancellationToken));
+    public async Task<Definition.NetworkConfigResponse> AddOrUpdateThreadNetworkAsync(Definition.AddOrUpdateThreadNetworkRequest request, CancellationToken cancellationToken = default)
+        => Definition.NetworkConfigResponse.Read(await InvokeAsync(Definition.Commands.AddOrUpdateThreadNetwork, Definition.CommandNames.AddOrUpdateThreadNetwork, request, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the RemoveNetwork command (0x0004).</summary>
-    public async Task<global::Namotion.Matter.Clusters.NetworkCommissioning.NetworkConfigResponse> RemoveNetworkAsync(global::Namotion.Matter.Clusters.NetworkCommissioning.RemoveNetworkRequest request, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.NetworkCommissioning.NetworkConfigResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.NetworkCommissioning.Commands.RemoveNetwork, global::Namotion.Matter.Clusters.NetworkCommissioning.CommandNames.RemoveNetwork, request, isTimed: false, cancellationToken));
+    public async Task<Definition.NetworkConfigResponse> RemoveNetworkAsync(Definition.RemoveNetworkRequest request, CancellationToken cancellationToken = default)
+        => Definition.NetworkConfigResponse.Read(await InvokeAsync(Definition.Commands.RemoveNetwork, Definition.CommandNames.RemoveNetwork, request, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the ConnectNetwork command (0x0006).</summary>
-    public async Task<global::Namotion.Matter.Clusters.NetworkCommissioning.ConnectNetworkResponse> ConnectNetworkAsync(global::Namotion.Matter.Clusters.NetworkCommissioning.ConnectNetworkRequest request, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.NetworkCommissioning.ConnectNetworkResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.NetworkCommissioning.Commands.ConnectNetwork, global::Namotion.Matter.Clusters.NetworkCommissioning.CommandNames.ConnectNetwork, request, isTimed: false, cancellationToken));
+    public async Task<Definition.ConnectNetworkResponse> ConnectNetworkAsync(Definition.ConnectNetworkRequest request, CancellationToken cancellationToken = default)
+        => Definition.ConnectNetworkResponse.Read(await InvokeAsync(Definition.Commands.ConnectNetwork, Definition.CommandNames.ConnectNetwork, request, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the ReorderNetwork command (0x0008).</summary>
-    public async Task<global::Namotion.Matter.Clusters.NetworkCommissioning.NetworkConfigResponse> ReorderNetworkAsync(global::Namotion.Matter.Clusters.NetworkCommissioning.ReorderNetworkRequest request, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.NetworkCommissioning.NetworkConfigResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.NetworkCommissioning.Commands.ReorderNetwork, global::Namotion.Matter.Clusters.NetworkCommissioning.CommandNames.ReorderNetwork, request, isTimed: false, cancellationToken));
+    public async Task<Definition.NetworkConfigResponse> ReorderNetworkAsync(Definition.ReorderNetworkRequest request, CancellationToken cancellationToken = default)
+        => Definition.NetworkConfigResponse.Read(await InvokeAsync(Definition.Commands.ReorderNetwork, Definition.CommandNames.ReorderNetwork, request, isTimed: false, cancellationToken));
 
     /// <summary>Writes the InterfaceEnabled attribute (0x0004); the new value arrives as an attribute update.</summary>
     public Task SetInterfaceEnabledAsync(bool value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0004, MatterPayload.Create(writer =>
-        {
-            writer.WriteBoolean(value);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x0004, value, cancellationToken);
 }

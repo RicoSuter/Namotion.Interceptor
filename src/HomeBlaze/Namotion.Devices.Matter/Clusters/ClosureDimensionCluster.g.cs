@@ -3,10 +3,10 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.ClosureDimension;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,7 +14,52 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class ClosureDimensionCluster : MatterCluster
 {
-    private static readonly uint[] AttributeIdList =
+    internal ClosureDimensionCluster(MatterNode node, ushort endpoint)
+        : base(node, endpoint)
+    {
+    }
+
+    /// <inheritdoc />
+    public override uint ClusterId => Definition.Id;
+
+    /// <summary>CurrentState (0x0000), or null when not reported.</summary>
+    public partial Definition.DimensionStateStruct? CurrentState { get; internal set; }
+
+    /// <summary>TargetState (0x0001), or null when not reported.</summary>
+    public partial Definition.DimensionStateStruct? TargetState { get; internal set; }
+
+    /// <summary>Resolution (0x0002), or null when not reported.</summary>
+    public partial ushort? Resolution { get; internal set; }
+
+    /// <summary>StepValue (0x0003), or null when not reported.</summary>
+    public partial ushort? StepValue { get; internal set; }
+
+    /// <summary>Unit (0x0004), or null when not reported.</summary>
+    public partial Definition.ClosureUnitEnum? Unit { get; internal set; }
+
+    /// <summary>UnitRange (0x0005), or null when not reported.</summary>
+    public partial Definition.UnitRangeStruct? UnitRange { get; internal set; }
+
+    /// <summary>LimitRange (0x0006), or null when not reported.</summary>
+    public partial Definition.RangePercent100thsStruct? LimitRange { get; internal set; }
+
+    /// <summary>TranslationDirection (0x0007), or null when not reported.</summary>
+    public partial Definition.TranslationDirectionEnum? TranslationDirection { get; internal set; }
+
+    /// <summary>RotationAxis (0x0008), or null when not reported.</summary>
+    public partial Definition.RotationAxisEnum? RotationAxis { get; internal set; }
+
+    /// <summary>Overflow (0x0009), or null when not reported.</summary>
+    public partial Definition.OverflowEnum? Overflow { get; internal set; }
+
+    /// <summary>ModulationType (0x000A), or null when not reported.</summary>
+    public partial Definition.ModulationTypeEnum? ModulationType { get; internal set; }
+
+    /// <summary>LatchControlModes (0x000B), or null when not reported.</summary>
+    public partial Definition.LatchControlModesBitmap? LatchControlModes { get; internal set; }
+
+    /// <inheritdoc />
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
     [
         0x0000,
         0x0001,
@@ -27,66 +72,19 @@ public partial class ClosureDimensionCluster : MatterCluster
         0x0008,
         0x0009,
         0x000A,
-        0x000B,
+        0x000B
     ];
 
-    internal ClosureDimensionCluster(MatterNode node, ushort endpoint)
-        : base(node, endpoint)
-    {
-    }
-
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.ClosureDimension.Id;
-
-    /// <summary>CurrentState (0x0000), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.ClosureDimension.DimensionStateStruct? CurrentState { get; internal set; }
-
-    /// <summary>TargetState (0x0001), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.ClosureDimension.DimensionStateStruct? TargetState { get; internal set; }
-
-    /// <summary>Resolution (0x0002), or null when not reported.</summary>
-    public partial ushort? Resolution { get; internal set; }
-
-    /// <summary>StepValue (0x0003), or null when not reported.</summary>
-    public partial ushort? StepValue { get; internal set; }
-
-    /// <summary>Unit (0x0004), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.ClosureDimension.ClosureUnitEnum? Unit { get; internal set; }
-
-    /// <summary>UnitRange (0x0005), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.ClosureDimension.UnitRangeStruct? UnitRange { get; internal set; }
-
-    /// <summary>LimitRange (0x0006), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.ClosureDimension.RangePercent100thsStruct? LimitRange { get; internal set; }
-
-    /// <summary>TranslationDirection (0x0007), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.ClosureDimension.TranslationDirectionEnum? TranslationDirection { get; internal set; }
-
-    /// <summary>RotationAxis (0x0008), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.ClosureDimension.RotationAxisEnum? RotationAxis { get; internal set; }
-
-    /// <summary>Overflow (0x0009), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.ClosureDimension.OverflowEnum? Overflow { get; internal set; }
-
-    /// <summary>ModulationType (0x000A), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.ClosureDimension.ModulationTypeEnum? ModulationType { get; internal set; }
-
-    /// <summary>LatchControlModes (0x000B), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.ClosureDimension.LatchControlModesBitmap? LatchControlModes { get; internal set; }
-
-    /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
-
-    /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
             case 0x0000:
-                CurrentState = value.IsNull ? null : global::Namotion.Matter.Clusters.ClosureDimension.DimensionStateStruct.Read(value);
+                CurrentState = value.IsNull ? null : Definition.DimensionStateStruct.Read(value);
                 break;
             case 0x0001:
-                TargetState = value.IsNull ? null : global::Namotion.Matter.Clusters.ClosureDimension.DimensionStateStruct.Read(value);
+                TargetState = value.IsNull ? null : Definition.DimensionStateStruct.Read(value);
                 break;
             case 0x0002:
                 Resolution = value.IsNull ? null : value.GetUInt16();
@@ -95,28 +93,28 @@ public partial class ClosureDimensionCluster : MatterCluster
                 StepValue = value.IsNull ? null : value.GetUInt16();
                 break;
             case 0x0004:
-                Unit = value.IsNull ? null : (global::Namotion.Matter.Clusters.ClosureDimension.ClosureUnitEnum)value.GetInt32();
+                Unit = value.IsNull ? null : (Definition.ClosureUnitEnum)value.GetInt32();
                 break;
             case 0x0005:
-                UnitRange = value.IsNull ? null : global::Namotion.Matter.Clusters.ClosureDimension.UnitRangeStruct.Read(value);
+                UnitRange = value.IsNull ? null : Definition.UnitRangeStruct.Read(value);
                 break;
             case 0x0006:
-                LimitRange = value.IsNull ? null : global::Namotion.Matter.Clusters.ClosureDimension.RangePercent100thsStruct.Read(value);
+                LimitRange = value.IsNull ? null : Definition.RangePercent100thsStruct.Read(value);
                 break;
             case 0x0007:
-                TranslationDirection = value.IsNull ? null : (global::Namotion.Matter.Clusters.ClosureDimension.TranslationDirectionEnum)value.GetInt32();
+                TranslationDirection = value.IsNull ? null : (Definition.TranslationDirectionEnum)value.GetInt32();
                 break;
             case 0x0008:
-                RotationAxis = value.IsNull ? null : (global::Namotion.Matter.Clusters.ClosureDimension.RotationAxisEnum)value.GetInt32();
+                RotationAxis = value.IsNull ? null : (Definition.RotationAxisEnum)value.GetInt32();
                 break;
             case 0x0009:
-                Overflow = value.IsNull ? null : (global::Namotion.Matter.Clusters.ClosureDimension.OverflowEnum)value.GetInt32();
+                Overflow = value.IsNull ? null : (Definition.OverflowEnum)value.GetInt32();
                 break;
             case 0x000A:
-                ModulationType = value.IsNull ? null : (global::Namotion.Matter.Clusters.ClosureDimension.ModulationTypeEnum)value.GetInt32();
+                ModulationType = value.IsNull ? null : (Definition.ModulationTypeEnum)value.GetInt32();
                 break;
             case 0x000B:
-                LatchControlModes = value.IsNull ? null : (global::Namotion.Matter.Clusters.ClosureDimension.LatchControlModesBitmap)value.GetUInt64();
+                LatchControlModes = value.IsNull ? null : (Definition.LatchControlModesBitmap)value.GetUInt64();
                 break;
             default:
                 ApplyGlobalAttribute(attributeId, value);
@@ -127,10 +125,10 @@ public partial class ClosureDimensionCluster : MatterCluster
     /// <summary>Invokes the SetTarget command (0x0000).</summary>
     [Operation(RequiresConfirmation = true)]
     public Task SetTargetAsync(int? position, bool? latch, global::Namotion.Matter.Clusters.Globals.ThreeLevelAutoEnum? speed, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.ClosureDimension.Commands.SetTarget, global::Namotion.Matter.Clusters.ClosureDimension.CommandNames.SetTarget, new global::Namotion.Matter.Clusters.ClosureDimension.SetTargetRequest { Position = ToUInt16(position, nameof(position)), Latch = latch, Speed = speed }, isTimed: true, cancellationToken);
+        => InvokeAsync(Definition.Commands.SetTarget, Definition.CommandNames.SetTarget, new Definition.SetTargetRequest { Position = ToUInt16(position, nameof(position)), Latch = latch, Speed = speed }, isTimed: true, cancellationToken);
 
     /// <summary>Invokes the Step command (0x0001).</summary>
     [Operation(RequiresConfirmation = true)]
-    public Task StepAsync(global::Namotion.Matter.Clusters.ClosureDimension.StepDirectionEnum direction, int numberOfSteps, global::Namotion.Matter.Clusters.Globals.ThreeLevelAutoEnum? speed, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.ClosureDimension.Commands.Step, global::Namotion.Matter.Clusters.ClosureDimension.CommandNames.Step, new global::Namotion.Matter.Clusters.ClosureDimension.StepRequest { Direction = direction, NumberOfSteps = ToUInt16(numberOfSteps, nameof(numberOfSteps)), Speed = speed }, isTimed: true, cancellationToken);
+    public Task StepAsync(Definition.StepDirectionEnum direction, int numberOfSteps, global::Namotion.Matter.Clusters.Globals.ThreeLevelAutoEnum? speed, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.Step, Definition.CommandNames.Step, new Definition.StepRequest { Direction = direction, NumberOfSteps = ToUInt16(numberOfSteps, nameof(numberOfSteps)), Speed = speed }, isTimed: true, cancellationToken);
 }

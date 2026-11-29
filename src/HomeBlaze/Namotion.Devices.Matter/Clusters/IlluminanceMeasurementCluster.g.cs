@@ -3,10 +3,10 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.IlluminanceMeasurement;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,22 +14,13 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class IlluminanceMeasurementCluster : MatterCluster
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-        0x0002,
-        0x0003,
-        0x0004,
-    ];
-
     internal IlluminanceMeasurementCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.IlluminanceMeasurement.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>MeasuredValue (0x0000), or null when not reported.</summary>
     public partial ushort? MeasuredValue { get; internal set; }
@@ -44,13 +35,20 @@ public partial class IlluminanceMeasurementCluster : MatterCluster
     public partial ushort? Tolerance { get; internal set; }
 
     /// <summary>LightSensorType (0x0004), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.IlluminanceMeasurement.LightSensorTypeEnum? LightSensorType { get; internal set; }
+    public partial Definition.LightSensorTypeEnum? LightSensorType { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001,
+        0x0002,
+        0x0003,
+        0x0004
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
@@ -67,7 +65,7 @@ public partial class IlluminanceMeasurementCluster : MatterCluster
                 Tolerance = value.IsNull ? null : value.GetUInt16();
                 break;
             case 0x0004:
-                LightSensorType = value.IsNull ? null : (global::Namotion.Matter.Clusters.IlluminanceMeasurement.LightSensorTypeEnum)value.GetInt32();
+                LightSensorType = value.IsNull ? null : (Definition.LightSensorTypeEnum)value.GetInt32();
                 break;
             default:
                 ApplyGlobalAttribute(attributeId, value);

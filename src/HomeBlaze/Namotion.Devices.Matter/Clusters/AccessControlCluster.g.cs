@@ -3,10 +3,11 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
+using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.AccessControl;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,39 +15,19 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class AccessControlCluster : MatterCluster, IObservable<AccessControlAccessControlEntryChangedEvent>, IObservable<AccessControlAccessControlExtensionChangedEvent>, IObservable<AccessControlFabricRestrictionReviewUpdateEvent>, IObservable<AccessControlAuxiliaryAccessUpdatedEvent>
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-        0x0002,
-        0x0003,
-        0x0004,
-        0x0005,
-        0x0006,
-        0x0007,
-    ];
-
-    private Subject<AccessControlAccessControlEntryChangedEvent>? _accessControlEntryChangedEvents;
-
-    private Subject<AccessControlAccessControlExtensionChangedEvent>? _accessControlExtensionChangedEvents;
-
-    private Subject<AccessControlFabricRestrictionReviewUpdateEvent>? _fabricRestrictionReviewUpdateEvents;
-
-    private Subject<AccessControlAuxiliaryAccessUpdatedEvent>? _auxiliaryAccessUpdatedEvents;
-
     internal AccessControlCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.AccessControl.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>Acl (0x0000), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.AccessControl.AccessControlEntryStruct>? Acl { get; internal set; }
+    public partial IReadOnlyList<Definition.AccessControlEntryStruct>? Acl { get; internal set; }
 
     /// <summary>Extension (0x0001), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.AccessControl.AccessControlExtensionStruct>? Extension { get; internal set; }
+    public partial IReadOnlyList<Definition.AccessControlExtensionStruct>? Extension { get; internal set; }
 
     /// <summary>SubjectsPerAccessControlEntry (0x0002), or null when not reported.</summary>
     public partial ushort? SubjectsPerAccessControlEntry { get; internal set; }
@@ -58,27 +39,37 @@ public partial class AccessControlCluster : MatterCluster, IObservable<AccessCon
     public partial ushort? AccessControlEntriesPerFabric { get; internal set; }
 
     /// <summary>CommissioningArl (0x0005), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.AccessControl.CommissioningAccessRestrictionEntryStruct>? CommissioningArl { get; internal set; }
+    public partial IReadOnlyList<Definition.CommissioningAccessRestrictionEntryStruct>? CommissioningArl { get; internal set; }
 
     /// <summary>Arl (0x0006), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.AccessControl.AccessRestrictionEntryStruct>? Arl { get; internal set; }
+    public partial IReadOnlyList<Definition.AccessRestrictionEntryStruct>? Arl { get; internal set; }
 
     /// <summary>AuxiliaryAcl (0x0007), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.AccessControl.AccessControlEntryStruct>? AuxiliaryAcl { get; internal set; }
+    public partial IReadOnlyList<Definition.AccessControlEntryStruct>? AuxiliaryAcl { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001,
+        0x0002,
+        0x0003,
+        0x0004,
+        0x0005,
+        0x0006,
+        0x0007
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
             case 0x0000:
-                Acl = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.AccessControl.AccessControlEntryStruct.Read);
+                Acl = value.IsNull ? null : value.GetList(Definition.AccessControlEntryStruct.Read);
                 break;
             case 0x0001:
-                Extension = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.AccessControl.AccessControlExtensionStruct.Read);
+                Extension = value.IsNull ? null : value.GetList(Definition.AccessControlExtensionStruct.Read);
                 break;
             case 0x0002:
                 SubjectsPerAccessControlEntry = value.IsNull ? null : value.GetUInt16();
@@ -90,13 +81,13 @@ public partial class AccessControlCluster : MatterCluster, IObservable<AccessCon
                 AccessControlEntriesPerFabric = value.IsNull ? null : value.GetUInt16();
                 break;
             case 0x0005:
-                CommissioningArl = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.AccessControl.CommissioningAccessRestrictionEntryStruct.Read);
+                CommissioningArl = value.IsNull ? null : value.GetList(Definition.CommissioningAccessRestrictionEntryStruct.Read);
                 break;
             case 0x0006:
-                Arl = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.AccessControl.AccessRestrictionEntryStruct.Read);
+                Arl = value.IsNull ? null : value.GetList(Definition.AccessRestrictionEntryStruct.Read);
                 break;
             case 0x0007:
-                AuxiliaryAcl = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.AccessControl.AccessControlEntryStruct.Read);
+                AuxiliaryAcl = value.IsNull ? null : value.GetList(Definition.AccessControlEntryStruct.Read);
                 break;
             default:
                 ApplyGlobalAttribute(attributeId, value);
@@ -104,86 +95,46 @@ public partial class AccessControlCluster : MatterCluster, IObservable<AccessCon
         }
     }
 
-    IDisposable IObservable<AccessControlAccessControlEntryChangedEvent>.Subscribe(IObserver<AccessControlAccessControlEntryChangedEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _accessControlEntryChangedEvents).Subscribe(observer);
+    IDisposable IObservable<AccessControlAccessControlEntryChangedEvent>.Subscribe(IObserver<AccessControlAccessControlEntryChangedEvent> observer) => Events.OfType<AccessControlAccessControlEntryChangedEvent>().Subscribe(observer);
 
-    IDisposable IObservable<AccessControlAccessControlExtensionChangedEvent>.Subscribe(IObserver<AccessControlAccessControlExtensionChangedEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _accessControlExtensionChangedEvents).Subscribe(observer);
+    IDisposable IObservable<AccessControlAccessControlExtensionChangedEvent>.Subscribe(IObserver<AccessControlAccessControlExtensionChangedEvent> observer) => Events.OfType<AccessControlAccessControlExtensionChangedEvent>().Subscribe(observer);
 
-    IDisposable IObservable<AccessControlFabricRestrictionReviewUpdateEvent>.Subscribe(IObserver<AccessControlFabricRestrictionReviewUpdateEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _fabricRestrictionReviewUpdateEvents).Subscribe(observer);
+    IDisposable IObservable<AccessControlFabricRestrictionReviewUpdateEvent>.Subscribe(IObserver<AccessControlFabricRestrictionReviewUpdateEvent> observer) => Events.OfType<AccessControlFabricRestrictionReviewUpdateEvent>().Subscribe(observer);
 
-    IDisposable IObservable<AccessControlAuxiliaryAccessUpdatedEvent>.Subscribe(IObserver<AccessControlAuxiliaryAccessUpdatedEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _auxiliaryAccessUpdatedEvents).Subscribe(observer);
+    IDisposable IObservable<AccessControlAuxiliaryAccessUpdatedEvent>.Subscribe(IObserver<AccessControlAuxiliaryAccessUpdatedEvent> observer) => Events.OfType<AccessControlAuxiliaryAccessUpdatedEvent>().Subscribe(observer);
 
     /// <inheritdoc />
-    protected override MatterEvent? ApplyEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp)
+    private protected override MatterEvent? CreateEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp) => nodeEvent.Path.Event switch
     {
-        switch (nodeEvent.Path.Event)
+        0x0000 => new AccessControlAccessControlEntryChangedEvent
         {
-            case 0x0000:
-            {
-                var matterEvent = new AccessControlAccessControlEntryChangedEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.AccessControl.AccessControlEntryChangedEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _accessControlEntryChangedEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0001:
-            {
-                var matterEvent = new AccessControlAccessControlExtensionChangedEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.AccessControl.AccessControlExtensionChangedEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _accessControlExtensionChangedEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0002:
-            {
-                var matterEvent = new AccessControlFabricRestrictionReviewUpdateEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.AccessControl.FabricRestrictionReviewUpdateEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _fabricRestrictionReviewUpdateEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0003:
-            {
-                var matterEvent = new AccessControlAuxiliaryAccessUpdatedEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.AccessControl.AuxiliaryAccessUpdatedEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _auxiliaryAccessUpdatedEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            default:
-                return null;
-        }
-    }
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.AccessControlEntryChangedEvent.Read(nodeEvent.Data)
+        },
+        0x0001 => new AccessControlAccessControlExtensionChangedEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.AccessControlExtensionChangedEvent.Read(nodeEvent.Data)
+        },
+        0x0002 => new AccessControlFabricRestrictionReviewUpdateEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.FabricRestrictionReviewUpdateEvent.Read(nodeEvent.Data)
+        },
+        0x0003 => new AccessControlAuxiliaryAccessUpdatedEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.AuxiliaryAccessUpdatedEvent.Read(nodeEvent.Data)
+        },
+        _ => null
+    };
 
     /// <summary>Invokes the ReviewFabricRestrictions command (0x0000).</summary>
-    public async Task<global::Namotion.Matter.Clusters.AccessControl.ReviewFabricRestrictionsResponse> ReviewFabricRestrictionsAsync(global::Namotion.Matter.Clusters.AccessControl.ReviewFabricRestrictionsRequest request, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.AccessControl.ReviewFabricRestrictionsResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.AccessControl.Commands.ReviewFabricRestrictions, global::Namotion.Matter.Clusters.AccessControl.CommandNames.ReviewFabricRestrictions, request, isTimed: false, cancellationToken));
+    public async Task<Definition.ReviewFabricRestrictionsResponse> ReviewFabricRestrictionsAsync(Definition.ReviewFabricRestrictionsRequest request, CancellationToken cancellationToken = default)
+        => Definition.ReviewFabricRestrictionsResponse.Read(await InvokeAsync(Definition.Commands.ReviewFabricRestrictions, Definition.CommandNames.ReviewFabricRestrictions, request, isTimed: false, cancellationToken));
 
     /// <summary>Writes the Acl attribute (0x0000); the new value arrives as an attribute update.</summary>
-    public Task SetAclAsync(IReadOnlyList<global::Namotion.Matter.Clusters.AccessControl.AccessControlEntryStruct> value, CancellationToken cancellationToken = default)
+    public Task SetAclAsync(IReadOnlyList<Definition.AccessControlEntryStruct> value, CancellationToken cancellationToken = default)
         => WriteAttributeAsync(0x0000, MatterPayload.Create(writer =>
         {
             writer.WriteStartList();
@@ -195,7 +146,7 @@ public partial class AccessControlCluster : MatterCluster, IObservable<AccessCon
         }), cancellationToken);
 
     /// <summary>Writes the Extension attribute (0x0001); the new value arrives as an attribute update.</summary>
-    public Task SetExtensionAsync(IReadOnlyList<global::Namotion.Matter.Clusters.AccessControl.AccessControlExtensionStruct> value, CancellationToken cancellationToken = default)
+    public Task SetExtensionAsync(IReadOnlyList<Definition.AccessControlExtensionStruct> value, CancellationToken cancellationToken = default)
         => WriteAttributeAsync(0x0001, MatterPayload.Create(writer =>
         {
             writer.WriteStartList();
@@ -211,26 +162,26 @@ public partial class AccessControlCluster : MatterCluster, IObservable<AccessCon
 public sealed record AccessControlAccessControlEntryChangedEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.AccessControl.AccessControlEntryChangedEvent Data { get; init; }
+    public required Definition.AccessControlEntryChangedEvent Data { get; init; }
 }
 
 /// <summary>The AccessControlExtensionChanged event (0x0001) of the AccessControl cluster.</summary>
 public sealed record AccessControlAccessControlExtensionChangedEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.AccessControl.AccessControlExtensionChangedEvent Data { get; init; }
+    public required Definition.AccessControlExtensionChangedEvent Data { get; init; }
 }
 
 /// <summary>The FabricRestrictionReviewUpdate event (0x0002) of the AccessControl cluster.</summary>
 public sealed record AccessControlFabricRestrictionReviewUpdateEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.AccessControl.FabricRestrictionReviewUpdateEvent Data { get; init; }
+    public required Definition.FabricRestrictionReviewUpdateEvent Data { get; init; }
 }
 
 /// <summary>The AuxiliaryAccessUpdated event (0x0003) of the AccessControl cluster.</summary>
 public sealed record AccessControlAuxiliaryAccessUpdatedEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.AccessControl.AuxiliaryAccessUpdatedEvent Data { get; init; }
+    public required Definition.AuxiliaryAccessUpdatedEvent Data { get; init; }
 }

@@ -3,10 +3,11 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
+using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.TimeSynchronization;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,67 +15,40 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class TimeSynchronizationCluster : MatterCluster, IObservable<TimeSynchronizationDstTableEmptyEvent>, IObservable<TimeSynchronizationDstStatusEvent>, IObservable<TimeSynchronizationTimeZoneStatusEvent>, IObservable<TimeSynchronizationTimeFailureEvent>, IObservable<TimeSynchronizationMissingTrustedTimeSourceEvent>
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-        0x0002,
-        0x0003,
-        0x0004,
-        0x0005,
-        0x0006,
-        0x0007,
-        0x0008,
-        0x0009,
-        0x000A,
-        0x000B,
-        0x000C,
-    ];
-
-    private Subject<TimeSynchronizationDstTableEmptyEvent>? _dstTableEmptyEvents;
-
-    private Subject<TimeSynchronizationDstStatusEvent>? _dstStatusEvents;
-
-    private Subject<TimeSynchronizationTimeZoneStatusEvent>? _timeZoneStatusEvents;
-
-    private Subject<TimeSynchronizationTimeFailureEvent>? _timeFailureEvents;
-
-    private Subject<TimeSynchronizationMissingTrustedTimeSourceEvent>? _missingTrustedTimeSourceEvents;
-
     internal TimeSynchronizationCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.TimeSynchronization.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>UtcTime (0x0000), or null when not reported.</summary>
     public partial DateTimeOffset? UtcTime { get; internal set; }
 
     /// <summary>Granularity (0x0001), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.TimeSynchronization.GranularityEnum? Granularity { get; internal set; }
+    public partial Definition.GranularityEnum? Granularity { get; internal set; }
 
     /// <summary>TimeSource (0x0002), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.TimeSynchronization.TimeSourceEnum? TimeSource { get; internal set; }
+    public partial Definition.TimeSourceEnum? TimeSource { get; internal set; }
 
     /// <summary>TrustedTimeSource (0x0003), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.TimeSynchronization.TrustedTimeSourceStruct? TrustedTimeSource { get; internal set; }
+    public partial Definition.TrustedTimeSourceStruct? TrustedTimeSource { get; internal set; }
 
     /// <summary>DefaultNtp (0x0004), or null when not reported.</summary>
     public partial string? DefaultNtp { get; internal set; }
 
     /// <summary>TimeZone (0x0005), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.TimeSynchronization.TimeZoneStruct>? TimeZone { get; internal set; }
+    public partial IReadOnlyList<Definition.TimeZoneStruct>? TimeZone { get; internal set; }
 
     /// <summary>DstOffset (0x0006), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.TimeSynchronization.DstOffsetStruct>? DstOffset { get; internal set; }
+    public partial IReadOnlyList<Definition.DstOffsetStruct>? DstOffset { get; internal set; }
 
     /// <summary>LocalTime (0x0007), or null when not reported.</summary>
     public partial DateTimeOffset? LocalTime { get; internal set; }
 
     /// <summary>TimeZoneDatabase (0x0008), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.TimeSynchronization.TimeZoneDatabaseEnum? TimeZoneDatabase { get; internal set; }
+    public partial Definition.TimeZoneDatabaseEnum? TimeZoneDatabase { get; internal set; }
 
     /// <summary>NtpServerAvailable (0x0009), or null when not reported.</summary>
     public partial bool? NtpServerAvailable { get; internal set; }
@@ -89,10 +63,25 @@ public partial class TimeSynchronizationCluster : MatterCluster, IObservable<Tim
     public partial bool? SupportsDnsResolve { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001,
+        0x0002,
+        0x0003,
+        0x0004,
+        0x0005,
+        0x0006,
+        0x0007,
+        0x0008,
+        0x0009,
+        0x000A,
+        0x000B,
+        0x000C
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
@@ -100,28 +89,28 @@ public partial class TimeSynchronizationCluster : MatterCluster, IObservable<Tim
                 UtcTime = value.IsNull ? null : value.GetEpochMicroseconds();
                 break;
             case 0x0001:
-                Granularity = value.IsNull ? null : (global::Namotion.Matter.Clusters.TimeSynchronization.GranularityEnum)value.GetInt32();
+                Granularity = value.IsNull ? null : (Definition.GranularityEnum)value.GetInt32();
                 break;
             case 0x0002:
-                TimeSource = value.IsNull ? null : (global::Namotion.Matter.Clusters.TimeSynchronization.TimeSourceEnum)value.GetInt32();
+                TimeSource = value.IsNull ? null : (Definition.TimeSourceEnum)value.GetInt32();
                 break;
             case 0x0003:
-                TrustedTimeSource = value.IsNull ? null : global::Namotion.Matter.Clusters.TimeSynchronization.TrustedTimeSourceStruct.Read(value);
+                TrustedTimeSource = value.IsNull ? null : Definition.TrustedTimeSourceStruct.Read(value);
                 break;
             case 0x0004:
                 DefaultNtp = value.IsNull ? null : value.GetString();
                 break;
             case 0x0005:
-                TimeZone = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.TimeSynchronization.TimeZoneStruct.Read);
+                TimeZone = value.IsNull ? null : value.GetList(Definition.TimeZoneStruct.Read);
                 break;
             case 0x0006:
-                DstOffset = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.TimeSynchronization.DstOffsetStruct.Read);
+                DstOffset = value.IsNull ? null : value.GetList(Definition.DstOffsetStruct.Read);
                 break;
             case 0x0007:
                 LocalTime = value.IsNull ? null : value.GetEpochMicroseconds();
                 break;
             case 0x0008:
-                TimeZoneDatabase = value.IsNull ? null : (global::Namotion.Matter.Clusters.TimeSynchronization.TimeZoneDatabaseEnum)value.GetInt32();
+                TimeZoneDatabase = value.IsNull ? null : (Definition.TimeZoneDatabaseEnum)value.GetInt32();
                 break;
             case 0x0009:
                 NtpServerAvailable = value.IsNull ? null : value.GetBoolean();
@@ -141,112 +130,63 @@ public partial class TimeSynchronizationCluster : MatterCluster, IObservable<Tim
         }
     }
 
-    IDisposable IObservable<TimeSynchronizationDstTableEmptyEvent>.Subscribe(IObserver<TimeSynchronizationDstTableEmptyEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _dstTableEmptyEvents).Subscribe(observer);
+    IDisposable IObservable<TimeSynchronizationDstTableEmptyEvent>.Subscribe(IObserver<TimeSynchronizationDstTableEmptyEvent> observer) => Events.OfType<TimeSynchronizationDstTableEmptyEvent>().Subscribe(observer);
 
-    IDisposable IObservable<TimeSynchronizationDstStatusEvent>.Subscribe(IObserver<TimeSynchronizationDstStatusEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _dstStatusEvents).Subscribe(observer);
+    IDisposable IObservable<TimeSynchronizationDstStatusEvent>.Subscribe(IObserver<TimeSynchronizationDstStatusEvent> observer) => Events.OfType<TimeSynchronizationDstStatusEvent>().Subscribe(observer);
 
-    IDisposable IObservable<TimeSynchronizationTimeZoneStatusEvent>.Subscribe(IObserver<TimeSynchronizationTimeZoneStatusEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _timeZoneStatusEvents).Subscribe(observer);
+    IDisposable IObservable<TimeSynchronizationTimeZoneStatusEvent>.Subscribe(IObserver<TimeSynchronizationTimeZoneStatusEvent> observer) => Events.OfType<TimeSynchronizationTimeZoneStatusEvent>().Subscribe(observer);
 
-    IDisposable IObservable<TimeSynchronizationTimeFailureEvent>.Subscribe(IObserver<TimeSynchronizationTimeFailureEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _timeFailureEvents).Subscribe(observer);
+    IDisposable IObservable<TimeSynchronizationTimeFailureEvent>.Subscribe(IObserver<TimeSynchronizationTimeFailureEvent> observer) => Events.OfType<TimeSynchronizationTimeFailureEvent>().Subscribe(observer);
 
-    IDisposable IObservable<TimeSynchronizationMissingTrustedTimeSourceEvent>.Subscribe(IObserver<TimeSynchronizationMissingTrustedTimeSourceEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _missingTrustedTimeSourceEvents).Subscribe(observer);
+    IDisposable IObservable<TimeSynchronizationMissingTrustedTimeSourceEvent>.Subscribe(IObserver<TimeSynchronizationMissingTrustedTimeSourceEvent> observer) => Events.OfType<TimeSynchronizationMissingTrustedTimeSourceEvent>().Subscribe(observer);
 
     /// <inheritdoc />
-    protected override MatterEvent? ApplyEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp)
+    private protected override MatterEvent? CreateEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp) => nodeEvent.Path.Event switch
     {
-        switch (nodeEvent.Path.Event)
+        0x0000 => new TimeSynchronizationDstTableEmptyEvent
         {
-            case 0x0000:
-            {
-                var matterEvent = new TimeSynchronizationDstTableEmptyEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                };
-                Volatile.Read(ref _dstTableEmptyEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0001:
-            {
-                var matterEvent = new TimeSynchronizationDstStatusEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.TimeSynchronization.DstStatusEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _dstStatusEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0002:
-            {
-                var matterEvent = new TimeSynchronizationTimeZoneStatusEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.TimeSynchronization.TimeZoneStatusEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _timeZoneStatusEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0003:
-            {
-                var matterEvent = new TimeSynchronizationTimeFailureEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                };
-                Volatile.Read(ref _timeFailureEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0004:
-            {
-                var matterEvent = new TimeSynchronizationMissingTrustedTimeSourceEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                };
-                Volatile.Read(ref _missingTrustedTimeSourceEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            default:
-                return null;
-        }
-    }
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority
+        },
+        0x0001 => new TimeSynchronizationDstStatusEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.DstStatusEvent.Read(nodeEvent.Data)
+        },
+        0x0002 => new TimeSynchronizationTimeZoneStatusEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.TimeZoneStatusEvent.Read(nodeEvent.Data)
+        },
+        0x0003 => new TimeSynchronizationTimeFailureEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority
+        },
+        0x0004 => new TimeSynchronizationMissingTrustedTimeSourceEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority
+        },
+        _ => null
+    };
 
     /// <summary>Invokes the SetUtcTime command (0x0000).</summary>
-    public Task SetUtcTimeAsync(global::Namotion.Matter.Clusters.TimeSynchronization.SetUtcTimeRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.TimeSynchronization.Commands.SetUtcTime, global::Namotion.Matter.Clusters.TimeSynchronization.CommandNames.SetUtcTime, request, isTimed: false, cancellationToken);
+    public Task SetUtcTimeAsync(Definition.SetUtcTimeRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.SetUtcTime, Definition.CommandNames.SetUtcTime, request, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the SetTrustedTimeSource command (0x0001).</summary>
-    public Task SetTrustedTimeSourceAsync(global::Namotion.Matter.Clusters.TimeSynchronization.SetTrustedTimeSourceRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.TimeSynchronization.Commands.SetTrustedTimeSource, global::Namotion.Matter.Clusters.TimeSynchronization.CommandNames.SetTrustedTimeSource, request, isTimed: false, cancellationToken);
+    public Task SetTrustedTimeSourceAsync(Definition.SetTrustedTimeSourceRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.SetTrustedTimeSource, Definition.CommandNames.SetTrustedTimeSource, request, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the SetTimeZone command (0x0002).</summary>
-    public async Task<global::Namotion.Matter.Clusters.TimeSynchronization.SetTimeZoneResponse> SetTimeZoneAsync(global::Namotion.Matter.Clusters.TimeSynchronization.SetTimeZoneRequest request, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.TimeSynchronization.SetTimeZoneResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.TimeSynchronization.Commands.SetTimeZone, global::Namotion.Matter.Clusters.TimeSynchronization.CommandNames.SetTimeZone, request, isTimed: false, cancellationToken));
+    public async Task<Definition.SetTimeZoneResponse> SetTimeZoneAsync(Definition.SetTimeZoneRequest request, CancellationToken cancellationToken = default)
+        => Definition.SetTimeZoneResponse.Read(await InvokeAsync(Definition.Commands.SetTimeZone, Definition.CommandNames.SetTimeZone, request, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the SetDstOffset command (0x0004).</summary>
-    public Task SetDstOffsetAsync(global::Namotion.Matter.Clusters.TimeSynchronization.SetDstOffsetRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.TimeSynchronization.Commands.SetDstOffset, global::Namotion.Matter.Clusters.TimeSynchronization.CommandNames.SetDstOffset, request, isTimed: false, cancellationToken);
+    public Task SetDstOffsetAsync(Definition.SetDstOffsetRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.SetDstOffset, Definition.CommandNames.SetDstOffset, request, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the SetDefaultNtp command (0x0005).</summary>
     public Task SetDefaultNtpAsync(string? defaultNtp, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.TimeSynchronization.Commands.SetDefaultNtp, global::Namotion.Matter.Clusters.TimeSynchronization.CommandNames.SetDefaultNtp, new global::Namotion.Matter.Clusters.TimeSynchronization.SetDefaultNtpRequest { DefaultNtp = defaultNtp }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.SetDefaultNtp, Definition.CommandNames.SetDefaultNtp, new Definition.SetDefaultNtpRequest { DefaultNtp = defaultNtp }, isTimed: false, cancellationToken);
 }
 
 /// <summary>The DstTableEmpty event (0x0000) of the TimeSynchronization cluster.</summary>
@@ -258,14 +198,14 @@ public sealed record TimeSynchronizationDstTableEmptyEvent : MatterEvent
 public sealed record TimeSynchronizationDstStatusEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.TimeSynchronization.DstStatusEvent Data { get; init; }
+    public required Definition.DstStatusEvent Data { get; init; }
 }
 
 /// <summary>The TimeZoneStatus event (0x0002) of the TimeSynchronization cluster.</summary>
 public sealed record TimeSynchronizationTimeZoneStatusEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.TimeSynchronization.TimeZoneStatusEvent Data { get; init; }
+    public required Definition.TimeZoneStatusEvent Data { get; init; }
 }
 
 /// <summary>The TimeFailure event (0x0003) of the TimeSynchronization cluster.</summary>

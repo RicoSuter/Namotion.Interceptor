@@ -3,10 +3,11 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
+using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.BasicInformation;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,49 +15,13 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class BasicInformationCluster : MatterCluster, IObservable<BasicInformationStartUpEvent>, IObservable<BasicInformationShutDownEvent>, IObservable<BasicInformationLeaveEvent>, IObservable<BasicInformationReachableChangedEvent>
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-        0x0002,
-        0x0003,
-        0x0004,
-        0x0005,
-        0x0006,
-        0x0007,
-        0x0008,
-        0x0009,
-        0x000A,
-        0x000B,
-        0x000C,
-        0x000D,
-        0x000E,
-        0x000F,
-        0x0010,
-        0x0011,
-        0x0012,
-        0x0013,
-        0x0014,
-        0x0015,
-        0x0016,
-        0x0018,
-    ];
-
-    private Subject<BasicInformationStartUpEvent>? _startUpEvents;
-
-    private Subject<BasicInformationShutDownEvent>? _shutDownEvents;
-
-    private Subject<BasicInformationLeaveEvent>? _leaveEvents;
-
-    private Subject<BasicInformationReachableChangedEvent>? _reachableChangedEvents;
-
     internal BasicInformationCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.BasicInformation.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>DataModelRevision (0x0000), or null when not reported.</summary>
     public partial ushort? DataModelRevision { get; internal set; }
@@ -116,10 +81,10 @@ public partial class BasicInformationCluster : MatterCluster, IObservable<BasicI
     public partial string? UniqueId { get; internal set; }
 
     /// <summary>CapabilityMinima (0x0013), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.BasicInformation.CapabilityMinimaStruct? CapabilityMinima { get; internal set; }
+    public partial Definition.CapabilityMinimaStruct? CapabilityMinima { get; internal set; }
 
     /// <summary>ProductAppearance (0x0014), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.BasicInformation.ProductAppearanceStruct? ProductAppearance { get; internal set; }
+    public partial Definition.ProductAppearanceStruct? ProductAppearance { get; internal set; }
 
     /// <summary>SpecificationVersion (0x0015), or null when not reported.</summary>
     public partial uint? SpecificationVersion { get; internal set; }
@@ -131,10 +96,36 @@ public partial class BasicInformationCluster : MatterCluster, IObservable<BasicI
     public partial uint? ConfigurationVersion { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001,
+        0x0002,
+        0x0003,
+        0x0004,
+        0x0005,
+        0x0006,
+        0x0007,
+        0x0008,
+        0x0009,
+        0x000A,
+        0x000B,
+        0x000C,
+        0x000D,
+        0x000E,
+        0x000F,
+        0x0010,
+        0x0011,
+        0x0012,
+        0x0013,
+        0x0014,
+        0x0015,
+        0x0016,
+        0x0018
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
@@ -196,10 +187,10 @@ public partial class BasicInformationCluster : MatterCluster, IObservable<BasicI
                 UniqueId = value.IsNull ? null : value.GetString();
                 break;
             case 0x0013:
-                CapabilityMinima = value.IsNull ? null : global::Namotion.Matter.Clusters.BasicInformation.CapabilityMinimaStruct.Read(value);
+                CapabilityMinima = value.IsNull ? null : Definition.CapabilityMinimaStruct.Read(value);
                 break;
             case 0x0014:
-                ProductAppearance = value.IsNull ? null : global::Namotion.Matter.Clusters.BasicInformation.ProductAppearanceStruct.Read(value);
+                ProductAppearance = value.IsNull ? null : Definition.ProductAppearanceStruct.Read(value);
                 break;
             case 0x0015:
                 SpecificationVersion = value.IsNull ? null : value.GetUInt32();
@@ -216,106 +207,57 @@ public partial class BasicInformationCluster : MatterCluster, IObservable<BasicI
         }
     }
 
-    IDisposable IObservable<BasicInformationStartUpEvent>.Subscribe(IObserver<BasicInformationStartUpEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _startUpEvents).Subscribe(observer);
+    IDisposable IObservable<BasicInformationStartUpEvent>.Subscribe(IObserver<BasicInformationStartUpEvent> observer) => Events.OfType<BasicInformationStartUpEvent>().Subscribe(observer);
 
-    IDisposable IObservable<BasicInformationShutDownEvent>.Subscribe(IObserver<BasicInformationShutDownEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _shutDownEvents).Subscribe(observer);
+    IDisposable IObservable<BasicInformationShutDownEvent>.Subscribe(IObserver<BasicInformationShutDownEvent> observer) => Events.OfType<BasicInformationShutDownEvent>().Subscribe(observer);
 
-    IDisposable IObservable<BasicInformationLeaveEvent>.Subscribe(IObserver<BasicInformationLeaveEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _leaveEvents).Subscribe(observer);
+    IDisposable IObservable<BasicInformationLeaveEvent>.Subscribe(IObserver<BasicInformationLeaveEvent> observer) => Events.OfType<BasicInformationLeaveEvent>().Subscribe(observer);
 
-    IDisposable IObservable<BasicInformationReachableChangedEvent>.Subscribe(IObserver<BasicInformationReachableChangedEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _reachableChangedEvents).Subscribe(observer);
+    IDisposable IObservable<BasicInformationReachableChangedEvent>.Subscribe(IObserver<BasicInformationReachableChangedEvent> observer) => Events.OfType<BasicInformationReachableChangedEvent>().Subscribe(observer);
 
     /// <inheritdoc />
-    protected override MatterEvent? ApplyEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp)
+    private protected override MatterEvent? CreateEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp) => nodeEvent.Path.Event switch
     {
-        switch (nodeEvent.Path.Event)
+        0x0000 => new BasicInformationStartUpEvent
         {
-            case 0x0000:
-            {
-                var matterEvent = new BasicInformationStartUpEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.BasicInformation.StartUpEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _startUpEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0001:
-            {
-                var matterEvent = new BasicInformationShutDownEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                };
-                Volatile.Read(ref _shutDownEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0002:
-            {
-                var matterEvent = new BasicInformationLeaveEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.BasicInformation.LeaveEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _leaveEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0003:
-            {
-                var matterEvent = new BasicInformationReachableChangedEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.BasicInformation.ReachableChangedEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _reachableChangedEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            default:
-                return null;
-        }
-    }
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.StartUpEvent.Read(nodeEvent.Data)
+        },
+        0x0001 => new BasicInformationShutDownEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority
+        },
+        0x0002 => new BasicInformationLeaveEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.LeaveEvent.Read(nodeEvent.Data)
+        },
+        0x0003 => new BasicInformationReachableChangedEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.ReachableChangedEvent.Read(nodeEvent.Data)
+        },
+        _ => null
+    };
 
     /// <summary>Writes the NodeLabel attribute (0x0005); the new value arrives as an attribute update.</summary>
     public Task SetNodeLabelAsync(string value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0005, MatterPayload.Create(writer =>
-        {
-            writer.WriteString(value);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x0005, value, cancellationToken);
 
     /// <summary>Writes the Location attribute (0x0006); the new value arrives as an attribute update.</summary>
     public Task SetLocationAsync(string value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0006, MatterPayload.Create(writer =>
-        {
-            writer.WriteString(value);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x0006, value, cancellationToken);
 
     /// <summary>Writes the LocalConfigDisabled attribute (0x0010); the new value arrives as an attribute update.</summary>
     public Task SetLocalConfigDisabledAsync(bool value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0010, MatterPayload.Create(writer =>
-        {
-            writer.WriteBoolean(value);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x0010, value, cancellationToken);
 }
 
 /// <summary>The StartUp event (0x0000) of the BasicInformation cluster.</summary>
 public sealed record BasicInformationStartUpEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.BasicInformation.StartUpEvent Data { get; init; }
+    public required Definition.StartUpEvent Data { get; init; }
 }
 
 /// <summary>The ShutDown event (0x0001) of the BasicInformation cluster.</summary>
@@ -327,12 +269,12 @@ public sealed record BasicInformationShutDownEvent : MatterEvent
 public sealed record BasicInformationLeaveEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.BasicInformation.LeaveEvent Data { get; init; }
+    public required Definition.LeaveEvent Data { get; init; }
 }
 
 /// <summary>The ReachableChanged event (0x0003) of the BasicInformation cluster.</summary>
 public sealed record BasicInformationReachableChangedEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.BasicInformation.ReachableChangedEvent Data { get; init; }
+    public required Definition.ReachableChangedEvent Data { get; init; }
 }

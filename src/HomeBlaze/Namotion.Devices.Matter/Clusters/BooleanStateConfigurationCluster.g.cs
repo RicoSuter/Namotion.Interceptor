@@ -3,10 +3,11 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
+using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.BooleanStateConfiguration;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,29 +15,13 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class BooleanStateConfigurationCluster : MatterCluster, IObservable<BooleanStateConfigurationAlarmsStateChangedEvent>, IObservable<BooleanStateConfigurationSensorFaultEvent>
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-        0x0002,
-        0x0003,
-        0x0004,
-        0x0005,
-        0x0006,
-        0x0007,
-    ];
-
-    private Subject<BooleanStateConfigurationAlarmsStateChangedEvent>? _alarmsStateChangedEvents;
-
-    private Subject<BooleanStateConfigurationSensorFaultEvent>? _sensorFaultEvents;
-
     internal BooleanStateConfigurationCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.BooleanStateConfiguration.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>CurrentSensitivityLevel (0x0000), or null when not reported.</summary>
     public partial byte? CurrentSensitivityLevel { get; internal set; }
@@ -48,25 +33,35 @@ public partial class BooleanStateConfigurationCluster : MatterCluster, IObservab
     public partial byte? DefaultSensitivityLevel { get; internal set; }
 
     /// <summary>AlarmsActive (0x0003), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.BooleanStateConfiguration.AlarmModeBitmap? AlarmsActive { get; internal set; }
+    public partial Definition.AlarmModeBitmap? AlarmsActive { get; internal set; }
 
     /// <summary>AlarmsSuppressed (0x0004), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.BooleanStateConfiguration.AlarmModeBitmap? AlarmsSuppressed { get; internal set; }
+    public partial Definition.AlarmModeBitmap? AlarmsSuppressed { get; internal set; }
 
     /// <summary>AlarmsEnabled (0x0005), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.BooleanStateConfiguration.AlarmModeBitmap? AlarmsEnabled { get; internal set; }
+    public partial Definition.AlarmModeBitmap? AlarmsEnabled { get; internal set; }
 
     /// <summary>AlarmsSupported (0x0006), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.BooleanStateConfiguration.AlarmModeBitmap? AlarmsSupported { get; internal set; }
+    public partial Definition.AlarmModeBitmap? AlarmsSupported { get; internal set; }
 
     /// <summary>SensorFault (0x0007), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.BooleanStateConfiguration.SensorFaultBitmap? SensorFault { get; internal set; }
+    public partial Definition.SensorFaultBitmap? SensorFault { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001,
+        0x0002,
+        0x0003,
+        0x0004,
+        0x0005,
+        0x0006,
+        0x0007
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
@@ -80,19 +75,19 @@ public partial class BooleanStateConfigurationCluster : MatterCluster, IObservab
                 DefaultSensitivityLevel = value.IsNull ? null : value.GetByte();
                 break;
             case 0x0003:
-                AlarmsActive = value.IsNull ? null : (global::Namotion.Matter.Clusters.BooleanStateConfiguration.AlarmModeBitmap)value.GetUInt64();
+                AlarmsActive = value.IsNull ? null : (Definition.AlarmModeBitmap)value.GetUInt64();
                 break;
             case 0x0004:
-                AlarmsSuppressed = value.IsNull ? null : (global::Namotion.Matter.Clusters.BooleanStateConfiguration.AlarmModeBitmap)value.GetUInt64();
+                AlarmsSuppressed = value.IsNull ? null : (Definition.AlarmModeBitmap)value.GetUInt64();
                 break;
             case 0x0005:
-                AlarmsEnabled = value.IsNull ? null : (global::Namotion.Matter.Clusters.BooleanStateConfiguration.AlarmModeBitmap)value.GetUInt64();
+                AlarmsEnabled = value.IsNull ? null : (Definition.AlarmModeBitmap)value.GetUInt64();
                 break;
             case 0x0006:
-                AlarmsSupported = value.IsNull ? null : (global::Namotion.Matter.Clusters.BooleanStateConfiguration.AlarmModeBitmap)value.GetUInt64();
+                AlarmsSupported = value.IsNull ? null : (Definition.AlarmModeBitmap)value.GetUInt64();
                 break;
             case 0x0007:
-                SensorFault = value.IsNull ? null : (global::Namotion.Matter.Clusters.BooleanStateConfiguration.SensorFaultBitmap)value.GetUInt64();
+                SensorFault = value.IsNull ? null : (Definition.SensorFaultBitmap)value.GetUInt64();
                 break;
             default:
                 ApplyGlobalAttribute(attributeId, value);
@@ -100,76 +95,51 @@ public partial class BooleanStateConfigurationCluster : MatterCluster, IObservab
         }
     }
 
-    IDisposable IObservable<BooleanStateConfigurationAlarmsStateChangedEvent>.Subscribe(IObserver<BooleanStateConfigurationAlarmsStateChangedEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _alarmsStateChangedEvents).Subscribe(observer);
+    IDisposable IObservable<BooleanStateConfigurationAlarmsStateChangedEvent>.Subscribe(IObserver<BooleanStateConfigurationAlarmsStateChangedEvent> observer) => Events.OfType<BooleanStateConfigurationAlarmsStateChangedEvent>().Subscribe(observer);
 
-    IDisposable IObservable<BooleanStateConfigurationSensorFaultEvent>.Subscribe(IObserver<BooleanStateConfigurationSensorFaultEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _sensorFaultEvents).Subscribe(observer);
+    IDisposable IObservable<BooleanStateConfigurationSensorFaultEvent>.Subscribe(IObserver<BooleanStateConfigurationSensorFaultEvent> observer) => Events.OfType<BooleanStateConfigurationSensorFaultEvent>().Subscribe(observer);
 
     /// <inheritdoc />
-    protected override MatterEvent? ApplyEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp)
+    private protected override MatterEvent? CreateEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp) => nodeEvent.Path.Event switch
     {
-        switch (nodeEvent.Path.Event)
+        0x0000 => new BooleanStateConfigurationAlarmsStateChangedEvent
         {
-            case 0x0000:
-            {
-                var matterEvent = new BooleanStateConfigurationAlarmsStateChangedEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.BooleanStateConfiguration.AlarmsStateChangedEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _alarmsStateChangedEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0001:
-            {
-                var matterEvent = new BooleanStateConfigurationSensorFaultEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.BooleanStateConfiguration.SensorFaultEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _sensorFaultEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            default:
-                return null;
-        }
-    }
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.AlarmsStateChangedEvent.Read(nodeEvent.Data)
+        },
+        0x0001 => new BooleanStateConfigurationSensorFaultEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.SensorFaultEvent.Read(nodeEvent.Data)
+        },
+        _ => null
+    };
 
     /// <summary>Invokes the SuppressAlarm command (0x0000).</summary>
     [Operation]
-    public Task SuppressAlarmAsync(global::Namotion.Matter.Clusters.BooleanStateConfiguration.AlarmModeBitmap alarmsToSuppress, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.BooleanStateConfiguration.Commands.SuppressAlarm, global::Namotion.Matter.Clusters.BooleanStateConfiguration.CommandNames.SuppressAlarm, new global::Namotion.Matter.Clusters.BooleanStateConfiguration.SuppressAlarmRequest { AlarmsToSuppress = alarmsToSuppress }, isTimed: false, cancellationToken);
+    public Task SuppressAlarmAsync(Definition.AlarmModeBitmap alarmsToSuppress, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.SuppressAlarm, Definition.CommandNames.SuppressAlarm, new Definition.SuppressAlarmRequest { AlarmsToSuppress = alarmsToSuppress }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the EnableDisableAlarm command (0x0001).</summary>
     [Operation]
-    public Task EnableDisableAlarmAsync(global::Namotion.Matter.Clusters.BooleanStateConfiguration.AlarmModeBitmap alarmsToEnableDisable, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.BooleanStateConfiguration.Commands.EnableDisableAlarm, global::Namotion.Matter.Clusters.BooleanStateConfiguration.CommandNames.EnableDisableAlarm, new global::Namotion.Matter.Clusters.BooleanStateConfiguration.EnableDisableAlarmRequest { AlarmsToEnableDisable = alarmsToEnableDisable }, isTimed: false, cancellationToken);
+    public Task EnableDisableAlarmAsync(Definition.AlarmModeBitmap alarmsToEnableDisable, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.EnableDisableAlarm, Definition.CommandNames.EnableDisableAlarm, new Definition.EnableDisableAlarmRequest { AlarmsToEnableDisable = alarmsToEnableDisable }, isTimed: false, cancellationToken);
 
     /// <summary>Writes the CurrentSensitivityLevel attribute (0x0000); the new value arrives as an attribute update.</summary>
     public Task SetCurrentSensitivityLevelAsync(byte value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0000, MatterPayload.Create(writer =>
-        {
-            writer.WriteUInt64(value);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x0000, (ulong?)value, cancellationToken);
 }
 
 /// <summary>The AlarmsStateChanged event (0x0000) of the BooleanStateConfiguration cluster.</summary>
 public sealed record BooleanStateConfigurationAlarmsStateChangedEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.BooleanStateConfiguration.AlarmsStateChangedEvent Data { get; init; }
+    public required Definition.AlarmsStateChangedEvent Data { get; init; }
 }
 
 /// <summary>The SensorFault event (0x0001) of the BooleanStateConfiguration cluster.</summary>
 public sealed record BooleanStateConfigurationSensorFaultEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.BooleanStateConfiguration.SensorFaultEvent Data { get; init; }
+    public required Definition.SensorFaultEvent Data { get; init; }
 }

@@ -3,10 +3,10 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.ModeSelect;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,23 +14,13 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class ModeSelectCluster : MatterCluster
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-        0x0002,
-        0x0003,
-        0x0004,
-        0x0005,
-    ];
-
     internal ModeSelectCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.ModeSelect.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>Description (0x0000), or null when not reported.</summary>
     public partial string? Description { get; internal set; }
@@ -39,7 +29,7 @@ public partial class ModeSelectCluster : MatterCluster
     public partial byte? StandardNamespace { get; internal set; }
 
     /// <summary>SupportedModes (0x0002), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.ModeSelect.ModeOptionStruct>? SupportedModes { get; internal set; }
+    public partial IReadOnlyList<Definition.ModeOptionStruct>? SupportedModes { get; internal set; }
 
     /// <summary>CurrentMode (0x0003), or null when not reported.</summary>
     public partial byte? CurrentMode { get; internal set; }
@@ -51,10 +41,18 @@ public partial class ModeSelectCluster : MatterCluster
     public partial byte? OnMode { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001,
+        0x0002,
+        0x0003,
+        0x0004,
+        0x0005
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
@@ -65,7 +63,7 @@ public partial class ModeSelectCluster : MatterCluster
                 StandardNamespace = value.IsNull ? null : value.GetByte();
                 break;
             case 0x0002:
-                SupportedModes = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.ModeSelect.ModeOptionStruct.Read);
+                SupportedModes = value.IsNull ? null : value.GetList(Definition.ModeOptionStruct.Read);
                 break;
             case 0x0003:
                 CurrentMode = value.IsNull ? null : value.GetByte();
@@ -85,31 +83,13 @@ public partial class ModeSelectCluster : MatterCluster
     /// <summary>Invokes the ChangeToMode command (0x0000).</summary>
     [Operation]
     public Task ChangeToModeAsync(int newMode, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.ModeSelect.Commands.ChangeToMode, global::Namotion.Matter.Clusters.ModeSelect.CommandNames.ChangeToMode, new global::Namotion.Matter.Clusters.ModeSelect.ChangeToModeRequest { NewMode = ToUInt8(newMode, nameof(newMode)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.ChangeToMode, Definition.CommandNames.ChangeToMode, new Definition.ChangeToModeRequest { NewMode = ToUInt8(newMode, nameof(newMode)) }, isTimed: false, cancellationToken);
 
     /// <summary>Writes the StartUpMode attribute (0x0004); the new value arrives as an attribute update.</summary>
     public Task SetStartUpModeAsync(byte? value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0004, MatterPayload.Create(writer =>
-        {
-            if (value is not { } item)
-            {
-                writer.WriteNull();
-                return;
-            }
-
-            writer.WriteUInt64(item);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x0004, (ulong?)value, cancellationToken);
 
     /// <summary>Writes the OnMode attribute (0x0005); the new value arrives as an attribute update.</summary>
     public Task SetOnModeAsync(byte? value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x0005, MatterPayload.Create(writer =>
-        {
-            if (value is not { } item)
-            {
-                writer.WriteNull();
-                return;
-            }
-
-            writer.WriteUInt64(item);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x0005, (ulong?)value, cancellationToken);
 }

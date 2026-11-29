@@ -3,10 +3,10 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.SoilMeasurement;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,19 +14,13 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class SoilMeasurementCluster : MatterCluster
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-    ];
-
     internal SoilMeasurementCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.SoilMeasurement.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>SoilMoistureMeasurementLimits (0x0000), or null when not reported.</summary>
     public partial global::Namotion.Matter.Clusters.Globals.MeasurementAccuracyStruct? SoilMoistureMeasurementLimits { get; internal set; }
@@ -35,10 +29,14 @@ public partial class SoilMeasurementCluster : MatterCluster
     public partial byte? SoilMoistureMeasuredValue { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {

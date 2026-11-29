@@ -3,10 +3,11 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
+using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.ThreadNetworkDiagnostics;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,92 +15,19 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class ThreadNetworkDiagnosticsCluster : MatterCluster, IObservable<ThreadNetworkDiagnosticsConnectionStatusEvent>, IObservable<ThreadNetworkDiagnosticsNetworkFaultChangeEvent>
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-        0x0002,
-        0x0003,
-        0x0004,
-        0x0005,
-        0x0006,
-        0x0007,
-        0x0008,
-        0x0009,
-        0x000A,
-        0x000B,
-        0x000C,
-        0x000D,
-        0x000E,
-        0x000F,
-        0x0010,
-        0x0011,
-        0x0012,
-        0x0013,
-        0x0014,
-        0x0015,
-        0x0016,
-        0x0017,
-        0x0018,
-        0x0019,
-        0x001A,
-        0x001B,
-        0x001C,
-        0x001D,
-        0x001E,
-        0x001F,
-        0x0020,
-        0x0021,
-        0x0022,
-        0x0023,
-        0x0024,
-        0x0025,
-        0x0026,
-        0x0027,
-        0x0028,
-        0x0029,
-        0x002A,
-        0x002B,
-        0x002C,
-        0x002D,
-        0x002E,
-        0x002F,
-        0x0030,
-        0x0031,
-        0x0032,
-        0x0033,
-        0x0034,
-        0x0035,
-        0x0036,
-        0x0037,
-        0x0038,
-        0x0039,
-        0x003A,
-        0x003B,
-        0x003C,
-        0x003D,
-        0x003E,
-        0x003F,
-        0x0040,
-    ];
-
-    private Subject<ThreadNetworkDiagnosticsConnectionStatusEvent>? _connectionStatusEvents;
-
-    private Subject<ThreadNetworkDiagnosticsNetworkFaultChangeEvent>? _networkFaultChangeEvents;
-
     internal ThreadNetworkDiagnosticsCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.ThreadNetworkDiagnostics.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>Channel (0x0000), or null when not reported.</summary>
     public partial ushort? Channel { get; internal set; }
 
     /// <summary>RoutingRole (0x0001), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.ThreadNetworkDiagnostics.RoutingRoleEnum? RoutingRole { get; internal set; }
+    public partial Definition.RoutingRoleEnum? RoutingRole { get; internal set; }
 
     /// <summary>NetworkName (0x0002), or null when not reported.</summary>
     public partial string? NetworkName { get; internal set; }
@@ -117,10 +45,10 @@ public partial class ThreadNetworkDiagnosticsCluster : MatterCluster, IObservabl
     public partial ulong? OverrunCount { get; internal set; }
 
     /// <summary>NeighborTable (0x0007), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.ThreadNetworkDiagnostics.NeighborTableStruct>? NeighborTable { get; internal set; }
+    public partial IReadOnlyList<Definition.NeighborTableStruct>? NeighborTable { get; internal set; }
 
     /// <summary>RouteTable (0x0008), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.ThreadNetworkDiagnostics.RouteTableStruct>? RouteTable { get; internal set; }
+    public partial IReadOnlyList<Definition.RouteTableStruct>? RouteTable { get; internal set; }
 
     /// <summary>PartitionId (0x0009), or null when not reported.</summary>
     public partial uint? PartitionId { get; internal set; }
@@ -273,16 +201,16 @@ public partial class ThreadNetworkDiagnosticsCluster : MatterCluster, IObservabl
     public partial uint? Delay { get; internal set; }
 
     /// <summary>SecurityPolicy (0x003B), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.ThreadNetworkDiagnostics.SecurityPolicy? SecurityPolicy { get; internal set; }
+    public partial Definition.SecurityPolicy? SecurityPolicy { get; internal set; }
 
     /// <summary>ChannelPage0Mask (0x003C), or null when not reported.</summary>
     public partial byte[]? ChannelPage0Mask { get; internal set; }
 
     /// <summary>OperationalDatasetComponents (0x003D), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.ThreadNetworkDiagnostics.OperationalDatasetComponents? OperationalDatasetComponents { get; internal set; }
+    public partial Definition.OperationalDatasetComponents? OperationalDatasetComponents { get; internal set; }
 
     /// <summary>ActiveNetworkFaultsList (0x003E), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.ThreadNetworkDiagnostics.NetworkFaultEnum>? ActiveNetworkFaultsList { get; internal set; }
+    public partial IReadOnlyList<Definition.NetworkFaultEnum>? ActiveNetworkFaultsList { get; internal set; }
 
     /// <summary>ExtAddress (0x003F), or null when not reported.</summary>
     public partial ulong? ExtAddress { get; internal set; }
@@ -291,10 +219,77 @@ public partial class ThreadNetworkDiagnosticsCluster : MatterCluster, IObservabl
     public partial ushort? Rloc16 { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001,
+        0x0002,
+        0x0003,
+        0x0004,
+        0x0005,
+        0x0006,
+        0x0007,
+        0x0008,
+        0x0009,
+        0x000A,
+        0x000B,
+        0x000C,
+        0x000D,
+        0x000E,
+        0x000F,
+        0x0010,
+        0x0011,
+        0x0012,
+        0x0013,
+        0x0014,
+        0x0015,
+        0x0016,
+        0x0017,
+        0x0018,
+        0x0019,
+        0x001A,
+        0x001B,
+        0x001C,
+        0x001D,
+        0x001E,
+        0x001F,
+        0x0020,
+        0x0021,
+        0x0022,
+        0x0023,
+        0x0024,
+        0x0025,
+        0x0026,
+        0x0027,
+        0x0028,
+        0x0029,
+        0x002A,
+        0x002B,
+        0x002C,
+        0x002D,
+        0x002E,
+        0x002F,
+        0x0030,
+        0x0031,
+        0x0032,
+        0x0033,
+        0x0034,
+        0x0035,
+        0x0036,
+        0x0037,
+        0x0038,
+        0x0039,
+        0x003A,
+        0x003B,
+        0x003C,
+        0x003D,
+        0x003E,
+        0x003F,
+        0x0040
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
@@ -302,7 +297,7 @@ public partial class ThreadNetworkDiagnosticsCluster : MatterCluster, IObservabl
                 Channel = value.IsNull ? null : value.GetUInt16();
                 break;
             case 0x0001:
-                RoutingRole = value.IsNull ? null : (global::Namotion.Matter.Clusters.ThreadNetworkDiagnostics.RoutingRoleEnum)value.GetInt32();
+                RoutingRole = value.IsNull ? null : (Definition.RoutingRoleEnum)value.GetInt32();
                 break;
             case 0x0002:
                 NetworkName = value.IsNull ? null : value.GetString();
@@ -320,10 +315,10 @@ public partial class ThreadNetworkDiagnosticsCluster : MatterCluster, IObservabl
                 OverrunCount = value.IsNull ? null : value.GetUInt64();
                 break;
             case 0x0007:
-                NeighborTable = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.ThreadNetworkDiagnostics.NeighborTableStruct.Read);
+                NeighborTable = value.IsNull ? null : value.GetList(Definition.NeighborTableStruct.Read);
                 break;
             case 0x0008:
-                RouteTable = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.ThreadNetworkDiagnostics.RouteTableStruct.Read);
+                RouteTable = value.IsNull ? null : value.GetList(Definition.RouteTableStruct.Read);
                 break;
             case 0x0009:
                 PartitionId = value.IsNull ? null : value.GetUInt32();
@@ -476,16 +471,16 @@ public partial class ThreadNetworkDiagnosticsCluster : MatterCluster, IObservabl
                 Delay = value.IsNull ? null : value.GetUInt32();
                 break;
             case 0x003B:
-                SecurityPolicy = value.IsNull ? null : global::Namotion.Matter.Clusters.ThreadNetworkDiagnostics.SecurityPolicy.Read(value);
+                SecurityPolicy = value.IsNull ? null : Definition.SecurityPolicy.Read(value);
                 break;
             case 0x003C:
                 ChannelPage0Mask = value.IsNull ? null : value.GetBytes();
                 break;
             case 0x003D:
-                OperationalDatasetComponents = value.IsNull ? null : global::Namotion.Matter.Clusters.ThreadNetworkDiagnostics.OperationalDatasetComponents.Read(value);
+                OperationalDatasetComponents = value.IsNull ? null : Definition.OperationalDatasetComponents.Read(value);
                 break;
             case 0x003E:
-                ActiveNetworkFaultsList = value.IsNull ? null : value.GetList(static item => (global::Namotion.Matter.Clusters.ThreadNetworkDiagnostics.NetworkFaultEnum)item.GetInt32());
+                ActiveNetworkFaultsList = value.IsNull ? null : value.GetList(static item => (Definition.NetworkFaultEnum)item.GetInt32());
                 break;
             case 0x003F:
                 ExtAddress = value.IsNull ? null : value.GetUInt64();
@@ -499,63 +494,41 @@ public partial class ThreadNetworkDiagnosticsCluster : MatterCluster, IObservabl
         }
     }
 
-    IDisposable IObservable<ThreadNetworkDiagnosticsConnectionStatusEvent>.Subscribe(IObserver<ThreadNetworkDiagnosticsConnectionStatusEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _connectionStatusEvents).Subscribe(observer);
+    IDisposable IObservable<ThreadNetworkDiagnosticsConnectionStatusEvent>.Subscribe(IObserver<ThreadNetworkDiagnosticsConnectionStatusEvent> observer) => Events.OfType<ThreadNetworkDiagnosticsConnectionStatusEvent>().Subscribe(observer);
 
-    IDisposable IObservable<ThreadNetworkDiagnosticsNetworkFaultChangeEvent>.Subscribe(IObserver<ThreadNetworkDiagnosticsNetworkFaultChangeEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _networkFaultChangeEvents).Subscribe(observer);
+    IDisposable IObservable<ThreadNetworkDiagnosticsNetworkFaultChangeEvent>.Subscribe(IObserver<ThreadNetworkDiagnosticsNetworkFaultChangeEvent> observer) => Events.OfType<ThreadNetworkDiagnosticsNetworkFaultChangeEvent>().Subscribe(observer);
 
     /// <inheritdoc />
-    protected override MatterEvent? ApplyEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp)
+    private protected override MatterEvent? CreateEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp) => nodeEvent.Path.Event switch
     {
-        switch (nodeEvent.Path.Event)
+        0x0000 => new ThreadNetworkDiagnosticsConnectionStatusEvent
         {
-            case 0x0000:
-            {
-                var matterEvent = new ThreadNetworkDiagnosticsConnectionStatusEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.ThreadNetworkDiagnostics.ConnectionStatusEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _connectionStatusEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            case 0x0001:
-            {
-                var matterEvent = new ThreadNetworkDiagnosticsNetworkFaultChangeEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.ThreadNetworkDiagnostics.NetworkFaultChangeEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _networkFaultChangeEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            default:
-                return null;
-        }
-    }
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.ConnectionStatusEvent.Read(nodeEvent.Data)
+        },
+        0x0001 => new ThreadNetworkDiagnosticsNetworkFaultChangeEvent
+        {
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.NetworkFaultChangeEvent.Read(nodeEvent.Data)
+        },
+        _ => null
+    };
 
     /// <summary>Invokes the ResetCounts command (0x0000).</summary>
     public Task ResetCountsAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.ThreadNetworkDiagnostics.Commands.ResetCounts, global::Namotion.Matter.Clusters.ThreadNetworkDiagnostics.CommandNames.ResetCounts, null, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.ResetCounts, Definition.CommandNames.ResetCounts, null, isTimed: false, cancellationToken);
 }
 
 /// <summary>The ConnectionStatus event (0x0000) of the ThreadNetworkDiagnostics cluster.</summary>
 public sealed record ThreadNetworkDiagnosticsConnectionStatusEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.ThreadNetworkDiagnostics.ConnectionStatusEvent Data { get; init; }
+    public required Definition.ConnectionStatusEvent Data { get; init; }
 }
 
 /// <summary>The NetworkFaultChange event (0x0001) of the ThreadNetworkDiagnostics cluster.</summary>
 public sealed record ThreadNetworkDiagnosticsNetworkFaultChangeEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.ThreadNetworkDiagnostics.NetworkFaultChangeEvent Data { get; init; }
+    public required Definition.NetworkFaultChangeEvent Data { get; init; }
 }

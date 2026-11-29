@@ -3,10 +3,10 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.ColorControl;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,69 +14,13 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class ColorControlCluster : MatterCluster
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-        0x0002,
-        0x0003,
-        0x0004,
-        0x0005,
-        0x0006,
-        0x0007,
-        0x0008,
-        0x000F,
-        0x0010,
-        0x0011,
-        0x0012,
-        0x0013,
-        0x0015,
-        0x0016,
-        0x0017,
-        0x0019,
-        0x001A,
-        0x001B,
-        0x0020,
-        0x0021,
-        0x0022,
-        0x0024,
-        0x0025,
-        0x0026,
-        0x0028,
-        0x0029,
-        0x002A,
-        0x0030,
-        0x0031,
-        0x0032,
-        0x0033,
-        0x0034,
-        0x0036,
-        0x0037,
-        0x0038,
-        0x003A,
-        0x003B,
-        0x003C,
-        0x4000,
-        0x4001,
-        0x4002,
-        0x4003,
-        0x4004,
-        0x4005,
-        0x4006,
-        0x400A,
-        0x400B,
-        0x400C,
-        0x400D,
-        0x4010,
-    ];
-
     internal ColorControlCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.ColorControl.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>CurrentHue (0x0000), or null when not reported.</summary>
     public partial byte? CurrentHue { get; internal set; }
@@ -94,7 +38,7 @@ public partial class ColorControlCluster : MatterCluster
     public partial ushort? CurrentY { get; internal set; }
 
     /// <summary>DriftCompensation (0x0005), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.ColorControl.DriftCompensationEnum? DriftCompensation { get; internal set; }
+    public partial Definition.DriftCompensationEnum? DriftCompensation { get; internal set; }
 
     /// <summary>CompensationText (0x0006), or null when not reported.</summary>
     public partial string? CompensationText { get; internal set; }
@@ -103,10 +47,10 @@ public partial class ColorControlCluster : MatterCluster
     public partial ushort? ColorTemperatureMireds { get; internal set; }
 
     /// <summary>ColorMode (0x0008), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.ColorControl.ColorModeEnum? ColorMode { get; internal set; }
+    public partial Definition.ColorModeEnum? ColorMode { get; internal set; }
 
     /// <summary>Options (0x000F), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.ColorControl.OptionsBitmap? Options { get; internal set; }
+    public partial Definition.OptionsBitmap? Options { get; internal set; }
 
     /// <summary>NumberOfPrimaries (0x0010), or null when not reported.</summary>
     public partial byte? NumberOfPrimaries { get; internal set; }
@@ -202,13 +146,13 @@ public partial class ColorControlCluster : MatterCluster
     public partial ushort? EnhancedCurrentHue { get; internal set; }
 
     /// <summary>EnhancedColorMode (0x4001), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.ColorControl.EnhancedColorModeEnum? EnhancedColorMode { get; internal set; }
+    public partial Definition.EnhancedColorModeEnum? EnhancedColorMode { get; internal set; }
 
     /// <summary>ColorLoopActive (0x4002), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.ColorControl.ColorLoopActiveEnum? ColorLoopActive { get; internal set; }
+    public partial Definition.ColorLoopActiveEnum? ColorLoopActive { get; internal set; }
 
     /// <summary>ColorLoopDirection (0x4003), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.ColorControl.ColorLoopDirectionEnum? ColorLoopDirection { get; internal set; }
+    public partial Definition.ColorLoopDirectionEnum? ColorLoopDirection { get; internal set; }
 
     /// <summary>ColorLoopTime (0x4004), or null when not reported.</summary>
     public partial ushort? ColorLoopTime { get; internal set; }
@@ -220,7 +164,7 @@ public partial class ColorControlCluster : MatterCluster
     public partial ushort? ColorLoopStoredEnhancedHue { get; internal set; }
 
     /// <summary>ColorCapabilities (0x400A), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.ColorControl.ColorCapabilitiesBitmap? ColorCapabilities { get; internal set; }
+    public partial Definition.ColorCapabilitiesBitmap? ColorCapabilities { get; internal set; }
 
     /// <summary>ColorTempPhysicalMinMireds (0x400B), or null when not reported.</summary>
     public partial ushort? ColorTempPhysicalMinMireds { get; internal set; }
@@ -235,10 +179,64 @@ public partial class ColorControlCluster : MatterCluster
     public partial ushort? StartUpColorTemperatureMireds { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001,
+        0x0002,
+        0x0003,
+        0x0004,
+        0x0005,
+        0x0006,
+        0x0007,
+        0x0008,
+        0x000F,
+        0x0010,
+        0x0011,
+        0x0012,
+        0x0013,
+        0x0015,
+        0x0016,
+        0x0017,
+        0x0019,
+        0x001A,
+        0x001B,
+        0x0020,
+        0x0021,
+        0x0022,
+        0x0024,
+        0x0025,
+        0x0026,
+        0x0028,
+        0x0029,
+        0x002A,
+        0x0030,
+        0x0031,
+        0x0032,
+        0x0033,
+        0x0034,
+        0x0036,
+        0x0037,
+        0x0038,
+        0x003A,
+        0x003B,
+        0x003C,
+        0x4000,
+        0x4001,
+        0x4002,
+        0x4003,
+        0x4004,
+        0x4005,
+        0x4006,
+        0x400A,
+        0x400B,
+        0x400C,
+        0x400D,
+        0x4010
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
@@ -258,7 +256,7 @@ public partial class ColorControlCluster : MatterCluster
                 CurrentY = value.IsNull ? null : value.GetUInt16();
                 break;
             case 0x0005:
-                DriftCompensation = value.IsNull ? null : (global::Namotion.Matter.Clusters.ColorControl.DriftCompensationEnum)value.GetInt32();
+                DriftCompensation = value.IsNull ? null : (Definition.DriftCompensationEnum)value.GetInt32();
                 break;
             case 0x0006:
                 CompensationText = value.IsNull ? null : value.GetString();
@@ -267,10 +265,10 @@ public partial class ColorControlCluster : MatterCluster
                 ColorTemperatureMireds = value.IsNull ? null : value.GetUInt16();
                 break;
             case 0x0008:
-                ColorMode = value.IsNull ? null : (global::Namotion.Matter.Clusters.ColorControl.ColorModeEnum)value.GetInt32();
+                ColorMode = value.IsNull ? null : (Definition.ColorModeEnum)value.GetInt32();
                 break;
             case 0x000F:
-                Options = value.IsNull ? null : (global::Namotion.Matter.Clusters.ColorControl.OptionsBitmap)value.GetUInt64();
+                Options = value.IsNull ? null : (Definition.OptionsBitmap)value.GetUInt64();
                 break;
             case 0x0010:
                 NumberOfPrimaries = value.IsNull ? null : value.GetByte();
@@ -366,13 +364,13 @@ public partial class ColorControlCluster : MatterCluster
                 EnhancedCurrentHue = value.IsNull ? null : value.GetUInt16();
                 break;
             case 0x4001:
-                EnhancedColorMode = value.IsNull ? null : (global::Namotion.Matter.Clusters.ColorControl.EnhancedColorModeEnum)value.GetInt32();
+                EnhancedColorMode = value.IsNull ? null : (Definition.EnhancedColorModeEnum)value.GetInt32();
                 break;
             case 0x4002:
-                ColorLoopActive = value.IsNull ? null : (global::Namotion.Matter.Clusters.ColorControl.ColorLoopActiveEnum)value.GetInt32();
+                ColorLoopActive = value.IsNull ? null : (Definition.ColorLoopActiveEnum)value.GetInt32();
                 break;
             case 0x4003:
-                ColorLoopDirection = value.IsNull ? null : (global::Namotion.Matter.Clusters.ColorControl.ColorLoopDirectionEnum)value.GetInt32();
+                ColorLoopDirection = value.IsNull ? null : (Definition.ColorLoopDirectionEnum)value.GetInt32();
                 break;
             case 0x4004:
                 ColorLoopTime = value.IsNull ? null : value.GetUInt16();
@@ -384,7 +382,7 @@ public partial class ColorControlCluster : MatterCluster
                 ColorLoopStoredEnhancedHue = value.IsNull ? null : value.GetUInt16();
                 break;
             case 0x400A:
-                ColorCapabilities = value.IsNull ? null : (global::Namotion.Matter.Clusters.ColorControl.ColorCapabilitiesBitmap)value.GetUInt64();
+                ColorCapabilities = value.IsNull ? null : (Definition.ColorCapabilitiesBitmap)value.GetUInt64();
                 break;
             case 0x400B:
                 ColorTempPhysicalMinMireds = value.IsNull ? null : value.GetUInt16();
@@ -406,116 +404,104 @@ public partial class ColorControlCluster : MatterCluster
 
     /// <summary>Invokes the MoveToHue command (0x0000).</summary>
     [Operation]
-    public Task MoveToHueAsync(int hue, global::Namotion.Matter.Clusters.ColorControl.DirectionEnum direction, int transitionTime, global::Namotion.Matter.Clusters.ColorControl.OptionsBitmap optionsMask, global::Namotion.Matter.Clusters.ColorControl.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.ColorControl.Commands.MoveToHue, global::Namotion.Matter.Clusters.ColorControl.CommandNames.MoveToHue, new global::Namotion.Matter.Clusters.ColorControl.MoveToHueRequest { Hue = ToUInt8(hue, nameof(hue)), Direction = direction, TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask, OptionsOverride = optionsOverride }, isTimed: false, cancellationToken);
+    public Task MoveToHueAsync(int hue, Definition.DirectionEnum direction, int transitionTime, Definition.OptionsBitmap optionsMask, Definition.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.MoveToHue, Definition.CommandNames.MoveToHue, new Definition.MoveToHueRequest { Hue = ToUInt8(hue, nameof(hue)), Direction = direction, TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask, OptionsOverride = optionsOverride }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the MoveHue command (0x0001).</summary>
     [Operation]
-    public Task MoveHueAsync(global::Namotion.Matter.Clusters.ColorControl.MoveModeEnum moveMode, int rate, global::Namotion.Matter.Clusters.ColorControl.OptionsBitmap optionsMask, global::Namotion.Matter.Clusters.ColorControl.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.ColorControl.Commands.MoveHue, global::Namotion.Matter.Clusters.ColorControl.CommandNames.MoveHue, new global::Namotion.Matter.Clusters.ColorControl.MoveHueRequest { MoveMode = moveMode, Rate = ToUInt8(rate, nameof(rate)), OptionsMask = optionsMask, OptionsOverride = optionsOverride }, isTimed: false, cancellationToken);
+    public Task MoveHueAsync(Definition.MoveModeEnum moveMode, int rate, Definition.OptionsBitmap optionsMask, Definition.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.MoveHue, Definition.CommandNames.MoveHue, new Definition.MoveHueRequest { MoveMode = moveMode, Rate = ToUInt8(rate, nameof(rate)), OptionsMask = optionsMask, OptionsOverride = optionsOverride }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the StepHue command (0x0002).</summary>
     [Operation]
-    public Task StepHueAsync(global::Namotion.Matter.Clusters.ColorControl.StepModeEnum stepMode, int stepSize, int transitionTime, global::Namotion.Matter.Clusters.ColorControl.OptionsBitmap optionsMask, global::Namotion.Matter.Clusters.ColorControl.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.ColorControl.Commands.StepHue, global::Namotion.Matter.Clusters.ColorControl.CommandNames.StepHue, new global::Namotion.Matter.Clusters.ColorControl.StepHueRequest { StepMode = stepMode, StepSize = ToUInt8(stepSize, nameof(stepSize)), TransitionTime = ToUInt8(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask, OptionsOverride = optionsOverride }, isTimed: false, cancellationToken);
+    public Task StepHueAsync(Definition.StepModeEnum stepMode, int stepSize, int transitionTime, Definition.OptionsBitmap optionsMask, Definition.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.StepHue, Definition.CommandNames.StepHue, new Definition.StepHueRequest { StepMode = stepMode, StepSize = ToUInt8(stepSize, nameof(stepSize)), TransitionTime = ToUInt8(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask, OptionsOverride = optionsOverride }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the MoveToSaturation command (0x0003).</summary>
     [Operation]
-    public Task MoveToSaturationAsync(int saturation, int transitionTime, global::Namotion.Matter.Clusters.ColorControl.OptionsBitmap optionsMask, global::Namotion.Matter.Clusters.ColorControl.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.ColorControl.Commands.MoveToSaturation, global::Namotion.Matter.Clusters.ColorControl.CommandNames.MoveToSaturation, new global::Namotion.Matter.Clusters.ColorControl.MoveToSaturationRequest { Saturation = ToUInt8(saturation, nameof(saturation)), TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask, OptionsOverride = optionsOverride }, isTimed: false, cancellationToken);
+    public Task MoveToSaturationAsync(int saturation, int transitionTime, Definition.OptionsBitmap optionsMask, Definition.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.MoveToSaturation, Definition.CommandNames.MoveToSaturation, new Definition.MoveToSaturationRequest { Saturation = ToUInt8(saturation, nameof(saturation)), TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask, OptionsOverride = optionsOverride }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the MoveSaturation command (0x0004).</summary>
     [Operation]
-    public Task MoveSaturationAsync(global::Namotion.Matter.Clusters.ColorControl.MoveModeEnum moveMode, int rate, global::Namotion.Matter.Clusters.ColorControl.OptionsBitmap optionsMask, global::Namotion.Matter.Clusters.ColorControl.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.ColorControl.Commands.MoveSaturation, global::Namotion.Matter.Clusters.ColorControl.CommandNames.MoveSaturation, new global::Namotion.Matter.Clusters.ColorControl.MoveSaturationRequest { MoveMode = moveMode, Rate = ToUInt8(rate, nameof(rate)), OptionsMask = optionsMask, OptionsOverride = optionsOverride }, isTimed: false, cancellationToken);
+    public Task MoveSaturationAsync(Definition.MoveModeEnum moveMode, int rate, Definition.OptionsBitmap optionsMask, Definition.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.MoveSaturation, Definition.CommandNames.MoveSaturation, new Definition.MoveSaturationRequest { MoveMode = moveMode, Rate = ToUInt8(rate, nameof(rate)), OptionsMask = optionsMask, OptionsOverride = optionsOverride }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the StepSaturation command (0x0005).</summary>
     [Operation]
-    public Task StepSaturationAsync(global::Namotion.Matter.Clusters.ColorControl.StepModeEnum stepMode, int stepSize, int transitionTime, global::Namotion.Matter.Clusters.ColorControl.OptionsBitmap optionsMask, global::Namotion.Matter.Clusters.ColorControl.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.ColorControl.Commands.StepSaturation, global::Namotion.Matter.Clusters.ColorControl.CommandNames.StepSaturation, new global::Namotion.Matter.Clusters.ColorControl.StepSaturationRequest { StepMode = stepMode, StepSize = ToUInt8(stepSize, nameof(stepSize)), TransitionTime = ToUInt8(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask, OptionsOverride = optionsOverride }, isTimed: false, cancellationToken);
+    public Task StepSaturationAsync(Definition.StepModeEnum stepMode, int stepSize, int transitionTime, Definition.OptionsBitmap optionsMask, Definition.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.StepSaturation, Definition.CommandNames.StepSaturation, new Definition.StepSaturationRequest { StepMode = stepMode, StepSize = ToUInt8(stepSize, nameof(stepSize)), TransitionTime = ToUInt8(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask, OptionsOverride = optionsOverride }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the MoveToHueAndSaturation command (0x0006).</summary>
     [Operation]
-    public Task MoveToHueAndSaturationAsync(int hue, int saturation, int transitionTime, global::Namotion.Matter.Clusters.ColorControl.OptionsBitmap optionsMask, global::Namotion.Matter.Clusters.ColorControl.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.ColorControl.Commands.MoveToHueAndSaturation, global::Namotion.Matter.Clusters.ColorControl.CommandNames.MoveToHueAndSaturation, new global::Namotion.Matter.Clusters.ColorControl.MoveToHueAndSaturationRequest { Hue = ToUInt8(hue, nameof(hue)), Saturation = ToUInt8(saturation, nameof(saturation)), TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask, OptionsOverride = optionsOverride }, isTimed: false, cancellationToken);
+    public Task MoveToHueAndSaturationAsync(int hue, int saturation, int transitionTime, Definition.OptionsBitmap optionsMask, Definition.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.MoveToHueAndSaturation, Definition.CommandNames.MoveToHueAndSaturation, new Definition.MoveToHueAndSaturationRequest { Hue = ToUInt8(hue, nameof(hue)), Saturation = ToUInt8(saturation, nameof(saturation)), TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask, OptionsOverride = optionsOverride }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the MoveToColor command (0x0007).</summary>
     [Operation]
-    public Task MoveToColorAsync(int colorX, int colorY, int transitionTime, global::Namotion.Matter.Clusters.ColorControl.OptionsBitmap optionsMask, global::Namotion.Matter.Clusters.ColorControl.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.ColorControl.Commands.MoveToColor, global::Namotion.Matter.Clusters.ColorControl.CommandNames.MoveToColor, new global::Namotion.Matter.Clusters.ColorControl.MoveToColorRequest { ColorX = ToUInt16(colorX, nameof(colorX)), ColorY = ToUInt16(colorY, nameof(colorY)), TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask, OptionsOverride = optionsOverride }, isTimed: false, cancellationToken);
+    public Task MoveToColorAsync(int colorX, int colorY, int transitionTime, Definition.OptionsBitmap optionsMask, Definition.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.MoveToColor, Definition.CommandNames.MoveToColor, new Definition.MoveToColorRequest { ColorX = ToUInt16(colorX, nameof(colorX)), ColorY = ToUInt16(colorY, nameof(colorY)), TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask, OptionsOverride = optionsOverride }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the MoveColor command (0x0008).</summary>
     [Operation]
-    public Task MoveColorAsync(int rateX, int rateY, global::Namotion.Matter.Clusters.ColorControl.OptionsBitmap optionsMask, global::Namotion.Matter.Clusters.ColorControl.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.ColorControl.Commands.MoveColor, global::Namotion.Matter.Clusters.ColorControl.CommandNames.MoveColor, new global::Namotion.Matter.Clusters.ColorControl.MoveColorRequest { RateX = ToInt16(rateX, nameof(rateX)), RateY = ToInt16(rateY, nameof(rateY)), OptionsMask = optionsMask, OptionsOverride = optionsOverride }, isTimed: false, cancellationToken);
+    public Task MoveColorAsync(int rateX, int rateY, Definition.OptionsBitmap optionsMask, Definition.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.MoveColor, Definition.CommandNames.MoveColor, new Definition.MoveColorRequest { RateX = ToInt16(rateX, nameof(rateX)), RateY = ToInt16(rateY, nameof(rateY)), OptionsMask = optionsMask, OptionsOverride = optionsOverride }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the StepColor command (0x0009).</summary>
     [Operation]
-    public Task StepColorAsync(int stepX, int stepY, int transitionTime, global::Namotion.Matter.Clusters.ColorControl.OptionsBitmap optionsMask, global::Namotion.Matter.Clusters.ColorControl.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.ColorControl.Commands.StepColor, global::Namotion.Matter.Clusters.ColorControl.CommandNames.StepColor, new global::Namotion.Matter.Clusters.ColorControl.StepColorRequest { StepX = ToInt16(stepX, nameof(stepX)), StepY = ToInt16(stepY, nameof(stepY)), TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask, OptionsOverride = optionsOverride }, isTimed: false, cancellationToken);
+    public Task StepColorAsync(int stepX, int stepY, int transitionTime, Definition.OptionsBitmap optionsMask, Definition.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.StepColor, Definition.CommandNames.StepColor, new Definition.StepColorRequest { StepX = ToInt16(stepX, nameof(stepX)), StepY = ToInt16(stepY, nameof(stepY)), TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask, OptionsOverride = optionsOverride }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the MoveToColorTemperature command (0x000A).</summary>
     [Operation]
-    public Task MoveToColorTemperatureAsync(int colorTemperatureMireds, int transitionTime, global::Namotion.Matter.Clusters.ColorControl.OptionsBitmap optionsMask, global::Namotion.Matter.Clusters.ColorControl.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.ColorControl.Commands.MoveToColorTemperature, global::Namotion.Matter.Clusters.ColorControl.CommandNames.MoveToColorTemperature, new global::Namotion.Matter.Clusters.ColorControl.MoveToColorTemperatureRequest { ColorTemperatureMireds = ToUInt16(colorTemperatureMireds, nameof(colorTemperatureMireds)), TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask, OptionsOverride = optionsOverride }, isTimed: false, cancellationToken);
+    public Task MoveToColorTemperatureAsync(int colorTemperatureMireds, int transitionTime, Definition.OptionsBitmap optionsMask, Definition.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.MoveToColorTemperature, Definition.CommandNames.MoveToColorTemperature, new Definition.MoveToColorTemperatureRequest { ColorTemperatureMireds = ToUInt16(colorTemperatureMireds, nameof(colorTemperatureMireds)), TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask, OptionsOverride = optionsOverride }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the EnhancedMoveToHue command (0x0040).</summary>
     [Operation]
-    public Task EnhancedMoveToHueAsync(int enhancedHue, global::Namotion.Matter.Clusters.ColorControl.DirectionEnum direction, int transitionTime, global::Namotion.Matter.Clusters.ColorControl.OptionsBitmap optionsMask, global::Namotion.Matter.Clusters.ColorControl.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.ColorControl.Commands.EnhancedMoveToHue, global::Namotion.Matter.Clusters.ColorControl.CommandNames.EnhancedMoveToHue, new global::Namotion.Matter.Clusters.ColorControl.EnhancedMoveToHueRequest { EnhancedHue = ToUInt16(enhancedHue, nameof(enhancedHue)), Direction = direction, TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask, OptionsOverride = optionsOverride }, isTimed: false, cancellationToken);
+    public Task EnhancedMoveToHueAsync(int enhancedHue, Definition.DirectionEnum direction, int transitionTime, Definition.OptionsBitmap optionsMask, Definition.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.EnhancedMoveToHue, Definition.CommandNames.EnhancedMoveToHue, new Definition.EnhancedMoveToHueRequest { EnhancedHue = ToUInt16(enhancedHue, nameof(enhancedHue)), Direction = direction, TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask, OptionsOverride = optionsOverride }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the EnhancedMoveHue command (0x0041).</summary>
     [Operation]
-    public Task EnhancedMoveHueAsync(global::Namotion.Matter.Clusters.ColorControl.MoveModeEnum moveMode, int rate, global::Namotion.Matter.Clusters.ColorControl.OptionsBitmap optionsMask, global::Namotion.Matter.Clusters.ColorControl.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.ColorControl.Commands.EnhancedMoveHue, global::Namotion.Matter.Clusters.ColorControl.CommandNames.EnhancedMoveHue, new global::Namotion.Matter.Clusters.ColorControl.EnhancedMoveHueRequest { MoveMode = moveMode, Rate = ToUInt16(rate, nameof(rate)), OptionsMask = optionsMask, OptionsOverride = optionsOverride }, isTimed: false, cancellationToken);
+    public Task EnhancedMoveHueAsync(Definition.MoveModeEnum moveMode, int rate, Definition.OptionsBitmap optionsMask, Definition.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.EnhancedMoveHue, Definition.CommandNames.EnhancedMoveHue, new Definition.EnhancedMoveHueRequest { MoveMode = moveMode, Rate = ToUInt16(rate, nameof(rate)), OptionsMask = optionsMask, OptionsOverride = optionsOverride }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the EnhancedStepHue command (0x0042).</summary>
     [Operation]
-    public Task EnhancedStepHueAsync(global::Namotion.Matter.Clusters.ColorControl.StepModeEnum stepMode, int stepSize, int transitionTime, global::Namotion.Matter.Clusters.ColorControl.OptionsBitmap optionsMask, global::Namotion.Matter.Clusters.ColorControl.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.ColorControl.Commands.EnhancedStepHue, global::Namotion.Matter.Clusters.ColorControl.CommandNames.EnhancedStepHue, new global::Namotion.Matter.Clusters.ColorControl.EnhancedStepHueRequest { StepMode = stepMode, StepSize = ToUInt16(stepSize, nameof(stepSize)), TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask, OptionsOverride = optionsOverride }, isTimed: false, cancellationToken);
+    public Task EnhancedStepHueAsync(Definition.StepModeEnum stepMode, int stepSize, int transitionTime, Definition.OptionsBitmap optionsMask, Definition.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.EnhancedStepHue, Definition.CommandNames.EnhancedStepHue, new Definition.EnhancedStepHueRequest { StepMode = stepMode, StepSize = ToUInt16(stepSize, nameof(stepSize)), TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask, OptionsOverride = optionsOverride }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the EnhancedMoveToHueAndSaturation command (0x0043).</summary>
     [Operation]
-    public Task EnhancedMoveToHueAndSaturationAsync(int enhancedHue, int saturation, int transitionTime, global::Namotion.Matter.Clusters.ColorControl.OptionsBitmap optionsMask, global::Namotion.Matter.Clusters.ColorControl.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.ColorControl.Commands.EnhancedMoveToHueAndSaturation, global::Namotion.Matter.Clusters.ColorControl.CommandNames.EnhancedMoveToHueAndSaturation, new global::Namotion.Matter.Clusters.ColorControl.EnhancedMoveToHueAndSaturationRequest { EnhancedHue = ToUInt16(enhancedHue, nameof(enhancedHue)), Saturation = ToUInt8(saturation, nameof(saturation)), TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask, OptionsOverride = optionsOverride }, isTimed: false, cancellationToken);
+    public Task EnhancedMoveToHueAndSaturationAsync(int enhancedHue, int saturation, int transitionTime, Definition.OptionsBitmap optionsMask, Definition.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.EnhancedMoveToHueAndSaturation, Definition.CommandNames.EnhancedMoveToHueAndSaturation, new Definition.EnhancedMoveToHueAndSaturationRequest { EnhancedHue = ToUInt16(enhancedHue, nameof(enhancedHue)), Saturation = ToUInt8(saturation, nameof(saturation)), TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask, OptionsOverride = optionsOverride }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the ColorLoopSet command (0x0044).</summary>
     [Operation]
-    public Task ColorLoopSetAsync(global::Namotion.Matter.Clusters.ColorControl.UpdateFlagsBitmap updateFlags, global::Namotion.Matter.Clusters.ColorControl.ColorLoopActionEnum action, global::Namotion.Matter.Clusters.ColorControl.ColorLoopDirectionEnum direction, int time, int startHue, global::Namotion.Matter.Clusters.ColorControl.OptionsBitmap optionsMask, global::Namotion.Matter.Clusters.ColorControl.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.ColorControl.Commands.ColorLoopSet, global::Namotion.Matter.Clusters.ColorControl.CommandNames.ColorLoopSet, new global::Namotion.Matter.Clusters.ColorControl.ColorLoopSetRequest { UpdateFlags = updateFlags, Action = action, Direction = direction, Time = ToUInt16(time, nameof(time)), StartHue = ToUInt16(startHue, nameof(startHue)), OptionsMask = optionsMask, OptionsOverride = optionsOverride }, isTimed: false, cancellationToken);
+    public Task ColorLoopSetAsync(Definition.UpdateFlagsBitmap updateFlags, Definition.ColorLoopActionEnum action, Definition.ColorLoopDirectionEnum direction, int time, int startHue, Definition.OptionsBitmap optionsMask, Definition.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.ColorLoopSet, Definition.CommandNames.ColorLoopSet, new Definition.ColorLoopSetRequest { UpdateFlags = updateFlags, Action = action, Direction = direction, Time = ToUInt16(time, nameof(time)), StartHue = ToUInt16(startHue, nameof(startHue)), OptionsMask = optionsMask, OptionsOverride = optionsOverride }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the StopMoveStep command (0x0047).</summary>
     [Operation]
-    public Task StopMoveStepAsync(global::Namotion.Matter.Clusters.ColorControl.OptionsBitmap optionsMask, global::Namotion.Matter.Clusters.ColorControl.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.ColorControl.Commands.StopMoveStep, global::Namotion.Matter.Clusters.ColorControl.CommandNames.StopMoveStep, new global::Namotion.Matter.Clusters.ColorControl.StopMoveStepRequest { OptionsMask = optionsMask, OptionsOverride = optionsOverride }, isTimed: false, cancellationToken);
+    public Task StopMoveStepAsync(Definition.OptionsBitmap optionsMask, Definition.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.StopMoveStep, Definition.CommandNames.StopMoveStep, new Definition.StopMoveStepRequest { OptionsMask = optionsMask, OptionsOverride = optionsOverride }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the MoveColorTemperature command (0x004B).</summary>
     [Operation]
-    public Task MoveColorTemperatureAsync(global::Namotion.Matter.Clusters.ColorControl.MoveModeEnum moveMode, int rate, int colorTemperatureMinimumMireds, int colorTemperatureMaximumMireds, global::Namotion.Matter.Clusters.ColorControl.OptionsBitmap optionsMask, global::Namotion.Matter.Clusters.ColorControl.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.ColorControl.Commands.MoveColorTemperature, global::Namotion.Matter.Clusters.ColorControl.CommandNames.MoveColorTemperature, new global::Namotion.Matter.Clusters.ColorControl.MoveColorTemperatureRequest { MoveMode = moveMode, Rate = ToUInt16(rate, nameof(rate)), ColorTemperatureMinimumMireds = ToUInt16(colorTemperatureMinimumMireds, nameof(colorTemperatureMinimumMireds)), ColorTemperatureMaximumMireds = ToUInt16(colorTemperatureMaximumMireds, nameof(colorTemperatureMaximumMireds)), OptionsMask = optionsMask, OptionsOverride = optionsOverride }, isTimed: false, cancellationToken);
+    public Task MoveColorTemperatureAsync(Definition.MoveModeEnum moveMode, int rate, int colorTemperatureMinimumMireds, int colorTemperatureMaximumMireds, Definition.OptionsBitmap optionsMask, Definition.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.MoveColorTemperature, Definition.CommandNames.MoveColorTemperature, new Definition.MoveColorTemperatureRequest { MoveMode = moveMode, Rate = ToUInt16(rate, nameof(rate)), ColorTemperatureMinimumMireds = ToUInt16(colorTemperatureMinimumMireds, nameof(colorTemperatureMinimumMireds)), ColorTemperatureMaximumMireds = ToUInt16(colorTemperatureMaximumMireds, nameof(colorTemperatureMaximumMireds)), OptionsMask = optionsMask, OptionsOverride = optionsOverride }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the StepColorTemperature command (0x004C).</summary>
     [Operation]
-    public Task StepColorTemperatureAsync(global::Namotion.Matter.Clusters.ColorControl.StepModeEnum stepMode, int stepSize, int transitionTime, int colorTemperatureMinimumMireds, int colorTemperatureMaximumMireds, global::Namotion.Matter.Clusters.ColorControl.OptionsBitmap optionsMask, global::Namotion.Matter.Clusters.ColorControl.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.ColorControl.Commands.StepColorTemperature, global::Namotion.Matter.Clusters.ColorControl.CommandNames.StepColorTemperature, new global::Namotion.Matter.Clusters.ColorControl.StepColorTemperatureRequest { StepMode = stepMode, StepSize = ToUInt16(stepSize, nameof(stepSize)), TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)), ColorTemperatureMinimumMireds = ToUInt16(colorTemperatureMinimumMireds, nameof(colorTemperatureMinimumMireds)), ColorTemperatureMaximumMireds = ToUInt16(colorTemperatureMaximumMireds, nameof(colorTemperatureMaximumMireds)), OptionsMask = optionsMask, OptionsOverride = optionsOverride }, isTimed: false, cancellationToken);
+    public Task StepColorTemperatureAsync(Definition.StepModeEnum stepMode, int stepSize, int transitionTime, int colorTemperatureMinimumMireds, int colorTemperatureMaximumMireds, Definition.OptionsBitmap optionsMask, Definition.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.StepColorTemperature, Definition.CommandNames.StepColorTemperature, new Definition.StepColorTemperatureRequest { StepMode = stepMode, StepSize = ToUInt16(stepSize, nameof(stepSize)), TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)), ColorTemperatureMinimumMireds = ToUInt16(colorTemperatureMinimumMireds, nameof(colorTemperatureMinimumMireds)), ColorTemperatureMaximumMireds = ToUInt16(colorTemperatureMaximumMireds, nameof(colorTemperatureMaximumMireds)), OptionsMask = optionsMask, OptionsOverride = optionsOverride }, isTimed: false, cancellationToken);
 
     /// <summary>Writes the Options attribute (0x000F); the new value arrives as an attribute update.</summary>
-    public Task SetOptionsAsync(global::Namotion.Matter.Clusters.ColorControl.OptionsBitmap value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x000F, MatterPayload.Create(writer =>
-        {
-            writer.WriteUInt64((ulong)value);
-        }), cancellationToken);
+    public Task SetOptionsAsync(Definition.OptionsBitmap value, CancellationToken cancellationToken = default)
+        => WriteAttributeAsync(0x000F, (ulong?)value, cancellationToken);
 
     /// <summary>Writes the StartUpColorTemperatureMireds attribute (0x4010); the new value arrives as an attribute update.</summary>
     public Task SetStartUpColorTemperatureMiredsAsync(ushort? value, CancellationToken cancellationToken = default)
-        => WriteAttributeAsync(0x4010, MatterPayload.Create(writer =>
-        {
-            if (value is not { } item)
-            {
-                writer.WriteNull();
-                return;
-            }
-
-            writer.WriteUInt64(item);
-        }), cancellationToken);
+        => WriteAttributeAsync(0x4010, (ulong?)value, cancellationToken);
 }

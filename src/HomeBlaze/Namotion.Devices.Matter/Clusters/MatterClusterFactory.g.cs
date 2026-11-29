@@ -3,9 +3,6 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
-using HomeBlaze.Abstractions.Attributes;
-using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
 
 namespace Namotion.Devices.Matter.Clusters;

@@ -3,10 +3,10 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.MediaInput;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,36 +14,34 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class MediaInputCluster : MatterCluster
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-    ];
-
     internal MediaInputCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.MediaInput.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>InputList (0x0000), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.MediaInput.InputInfoStruct>? InputList { get; internal set; }
+    public partial IReadOnlyList<Definition.InputInfoStruct>? InputList { get; internal set; }
 
     /// <summary>CurrentInput (0x0001), or null when not reported.</summary>
     public partial byte? CurrentInput { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
             case 0x0000:
-                InputList = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.MediaInput.InputInfoStruct.Read);
+                InputList = value.IsNull ? null : value.GetList(Definition.InputInfoStruct.Read);
                 break;
             case 0x0001:
                 CurrentInput = value.IsNull ? null : value.GetByte();
@@ -57,20 +55,20 @@ public partial class MediaInputCluster : MatterCluster
     /// <summary>Invokes the SelectInput command (0x0000).</summary>
     [Operation]
     public Task SelectInputAsync(int index, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.MediaInput.Commands.SelectInput, global::Namotion.Matter.Clusters.MediaInput.CommandNames.SelectInput, new global::Namotion.Matter.Clusters.MediaInput.SelectInputRequest { Index = ToUInt8(index, nameof(index)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.SelectInput, Definition.CommandNames.SelectInput, new Definition.SelectInputRequest { Index = ToUInt8(index, nameof(index)) }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the ShowInputStatus command (0x0001).</summary>
     [Operation]
     public Task ShowInputStatusAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.MediaInput.Commands.ShowInputStatus, global::Namotion.Matter.Clusters.MediaInput.CommandNames.ShowInputStatus, null, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.ShowInputStatus, Definition.CommandNames.ShowInputStatus, null, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the HideInputStatus command (0x0002).</summary>
     [Operation]
     public Task HideInputStatusAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.MediaInput.Commands.HideInputStatus, global::Namotion.Matter.Clusters.MediaInput.CommandNames.HideInputStatus, null, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.HideInputStatus, Definition.CommandNames.HideInputStatus, null, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the RenameInput command (0x0003).</summary>
     [Operation]
     public Task RenameInputAsync(int index, string name, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.MediaInput.Commands.RenameInput, global::Namotion.Matter.Clusters.MediaInput.CommandNames.RenameInput, new global::Namotion.Matter.Clusters.MediaInput.RenameInputRequest { Index = ToUInt8(index, nameof(index)), Name = name }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.RenameInput, Definition.CommandNames.RenameInput, new Definition.RenameInputRequest { Index = ToUInt8(index, nameof(index)), Name = name }, isTimed: false, cancellationToken);
 }

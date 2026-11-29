@@ -3,10 +3,10 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.RvcCleanMode;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,36 +14,34 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class RvcCleanModeCluster : MatterCluster
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-    ];
-
     internal RvcCleanModeCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.RvcCleanMode.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>SupportedModes (0x0000), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.RvcCleanMode.ModeOptionStruct>? SupportedModes { get; internal set; }
+    public partial IReadOnlyList<Definition.ModeOptionStruct>? SupportedModes { get; internal set; }
 
     /// <summary>CurrentMode (0x0001), or null when not reported.</summary>
     public partial byte? CurrentMode { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
             case 0x0000:
-                SupportedModes = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.RvcCleanMode.ModeOptionStruct.Read);
+                SupportedModes = value.IsNull ? null : value.GetList(Definition.ModeOptionStruct.Read);
                 break;
             case 0x0001:
                 CurrentMode = value.IsNull ? null : value.GetByte();
@@ -55,6 +53,6 @@ public partial class RvcCleanModeCluster : MatterCluster
     }
 
     /// <summary>Invokes the ChangeToMode command (0x0000).</summary>
-    public async Task<global::Namotion.Matter.Clusters.RvcCleanMode.ChangeToModeResponse> ChangeToModeAsync(int newMode, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.RvcCleanMode.ChangeToModeResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.RvcCleanMode.Commands.ChangeToMode, global::Namotion.Matter.Clusters.RvcCleanMode.CommandNames.ChangeToMode, new global::Namotion.Matter.Clusters.ModeBase.ChangeToModeRequest { NewMode = ToUInt8(newMode, nameof(newMode)) }, isTimed: false, cancellationToken));
+    public async Task<Definition.ChangeToModeResponse> ChangeToModeAsync(int newMode, CancellationToken cancellationToken = default)
+        => Definition.ChangeToModeResponse.Read(await InvokeAsync(Definition.Commands.ChangeToMode, Definition.CommandNames.ChangeToMode, new global::Namotion.Matter.Clusters.ModeBase.ChangeToModeRequest { NewMode = ToUInt8(newMode, nameof(newMode)) }, isTimed: false, cancellationToken));
 }

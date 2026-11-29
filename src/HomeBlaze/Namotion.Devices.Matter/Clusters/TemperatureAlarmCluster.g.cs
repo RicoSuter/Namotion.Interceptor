@@ -3,10 +3,11 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
+using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.TemperatureAlarm;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,41 +15,25 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class TemperatureAlarmCluster : MatterCluster, IObservable<TemperatureAlarmNotifyEvent>
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-        0x0002,
-        0x0003,
-        0x0080,
-        0x0081,
-        0x0082,
-        0x0083,
-        0x0084,
-        0x0085,
-    ];
-
-    private Subject<TemperatureAlarmNotifyEvent>? _notifyEvents;
-
     internal TemperatureAlarmCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.TemperatureAlarm.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>Mask (0x0000), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.TemperatureAlarm.AlarmBitmap? Mask { get; internal set; }
+    public partial Definition.AlarmBitmap? Mask { get; internal set; }
 
     /// <summary>Latch (0x0001), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.TemperatureAlarm.AlarmBitmap? Latch { get; internal set; }
+    public partial Definition.AlarmBitmap? Latch { get; internal set; }
 
     /// <summary>State (0x0002), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.TemperatureAlarm.AlarmBitmap? State { get; internal set; }
+    public partial Definition.AlarmBitmap? State { get; internal set; }
 
     /// <summary>Supported (0x0003), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.TemperatureAlarm.AlarmBitmap? Supported { get; internal set; }
+    public partial Definition.AlarmBitmap? Supported { get; internal set; }
 
     /// <summary>CriticalOverTemperatureThreshold (0x0080), or null when not reported.</summary>
     public partial short? CriticalOverTemperatureThreshold { get; internal set; }
@@ -69,24 +54,36 @@ public partial class TemperatureAlarmCluster : MatterCluster, IObservable<Temper
     public partial short? CriticalUnderTemperatureThreshold { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001,
+        0x0002,
+        0x0003,
+        0x0080,
+        0x0081,
+        0x0082,
+        0x0083,
+        0x0084,
+        0x0085
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
             case 0x0000:
-                Mask = value.IsNull ? null : (global::Namotion.Matter.Clusters.TemperatureAlarm.AlarmBitmap)value.GetUInt64();
+                Mask = value.IsNull ? null : (Definition.AlarmBitmap)value.GetUInt64();
                 break;
             case 0x0001:
-                Latch = value.IsNull ? null : (global::Namotion.Matter.Clusters.TemperatureAlarm.AlarmBitmap)value.GetUInt64();
+                Latch = value.IsNull ? null : (Definition.AlarmBitmap)value.GetUInt64();
                 break;
             case 0x0002:
-                State = value.IsNull ? null : (global::Namotion.Matter.Clusters.TemperatureAlarm.AlarmBitmap)value.GetUInt64();
+                State = value.IsNull ? null : (Definition.AlarmBitmap)value.GetUInt64();
                 break;
             case 0x0003:
-                Supported = value.IsNull ? null : (global::Namotion.Matter.Clusters.TemperatureAlarm.AlarmBitmap)value.GetUInt64();
+                Supported = value.IsNull ? null : (Definition.AlarmBitmap)value.GetUInt64();
                 break;
             case 0x0080:
                 CriticalOverTemperatureThreshold = value.IsNull ? null : value.GetInt16();
@@ -112,51 +109,38 @@ public partial class TemperatureAlarmCluster : MatterCluster, IObservable<Temper
         }
     }
 
-    IDisposable IObservable<TemperatureAlarmNotifyEvent>.Subscribe(IObserver<TemperatureAlarmNotifyEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _notifyEvents).Subscribe(observer);
+    IDisposable IObservable<TemperatureAlarmNotifyEvent>.Subscribe(IObserver<TemperatureAlarmNotifyEvent> observer) => Events.OfType<TemperatureAlarmNotifyEvent>().Subscribe(observer);
 
     /// <inheritdoc />
-    protected override MatterEvent? ApplyEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp)
+    private protected override MatterEvent? CreateEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp) => nodeEvent.Path.Event switch
     {
-        switch (nodeEvent.Path.Event)
+        0x0000 => new TemperatureAlarmNotifyEvent
         {
-            case 0x0000:
-            {
-                var matterEvent = new TemperatureAlarmNotifyEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.TemperatureAlarm.NotifyEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _notifyEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            default:
-                return null;
-        }
-    }
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.NotifyEvent.Read(nodeEvent.Data)
+        },
+        _ => null
+    };
 
     /// <summary>Invokes the Reset command (0x0000).</summary>
     [Operation]
-    public Task ResetAsync(global::Namotion.Matter.Clusters.TemperatureAlarm.AlarmBitmap alarms, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.TemperatureAlarm.Commands.Reset, global::Namotion.Matter.Clusters.TemperatureAlarm.CommandNames.Reset, new global::Namotion.Matter.Clusters.TemperatureAlarm.ResetRequest { Alarms = alarms }, isTimed: false, cancellationToken);
+    public Task ResetAsync(Definition.AlarmBitmap alarms, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.Reset, Definition.CommandNames.Reset, new Definition.ResetRequest { Alarms = alarms }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the ModifyEnabledAlarms command (0x0001).</summary>
     [Operation]
-    public Task ModifyEnabledAlarmsAsync(global::Namotion.Matter.Clusters.TemperatureAlarm.AlarmBitmap mask, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.TemperatureAlarm.Commands.ModifyEnabledAlarms, global::Namotion.Matter.Clusters.TemperatureAlarm.CommandNames.ModifyEnabledAlarms, new global::Namotion.Matter.Clusters.TemperatureAlarm.ModifyEnabledAlarmsRequest { Mask = mask }, isTimed: false, cancellationToken);
+    public Task ModifyEnabledAlarmsAsync(Definition.AlarmBitmap mask, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.ModifyEnabledAlarms, Definition.CommandNames.ModifyEnabledAlarms, new Definition.ModifyEnabledAlarmsRequest { Mask = mask }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the SetTemperatureAlarmThresholds command (0x0080).</summary>
     [Operation]
     public Task SetTemperatureAlarmThresholdsAsync(int? criticalOverTemperatureThreshold, int? majorOverTemperatureThreshold, int? minorOverTemperatureThreshold, int? minorUnderTemperatureThreshold, int? majorUnderTemperatureThreshold, int? criticalUnderTemperatureThreshold, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.TemperatureAlarm.Commands.SetTemperatureAlarmThresholds, global::Namotion.Matter.Clusters.TemperatureAlarm.CommandNames.SetTemperatureAlarmThresholds, new global::Namotion.Matter.Clusters.TemperatureAlarm.SetTemperatureAlarmThresholdsRequest { CriticalOverTemperatureThreshold = ToInt16(criticalOverTemperatureThreshold, nameof(criticalOverTemperatureThreshold)), MajorOverTemperatureThreshold = ToInt16(majorOverTemperatureThreshold, nameof(majorOverTemperatureThreshold)), MinorOverTemperatureThreshold = ToInt16(minorOverTemperatureThreshold, nameof(minorOverTemperatureThreshold)), MinorUnderTemperatureThreshold = ToInt16(minorUnderTemperatureThreshold, nameof(minorUnderTemperatureThreshold)), MajorUnderTemperatureThreshold = ToInt16(majorUnderTemperatureThreshold, nameof(majorUnderTemperatureThreshold)), CriticalUnderTemperatureThreshold = ToInt16(criticalUnderTemperatureThreshold, nameof(criticalUnderTemperatureThreshold)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.SetTemperatureAlarmThresholds, Definition.CommandNames.SetTemperatureAlarmThresholds, new Definition.SetTemperatureAlarmThresholdsRequest { CriticalOverTemperatureThreshold = ToInt16(criticalOverTemperatureThreshold, nameof(criticalOverTemperatureThreshold)), MajorOverTemperatureThreshold = ToInt16(majorOverTemperatureThreshold, nameof(majorOverTemperatureThreshold)), MinorOverTemperatureThreshold = ToInt16(minorOverTemperatureThreshold, nameof(minorOverTemperatureThreshold)), MinorUnderTemperatureThreshold = ToInt16(minorUnderTemperatureThreshold, nameof(minorUnderTemperatureThreshold)), MajorUnderTemperatureThreshold = ToInt16(majorUnderTemperatureThreshold, nameof(majorUnderTemperatureThreshold)), CriticalUnderTemperatureThreshold = ToInt16(criticalUnderTemperatureThreshold, nameof(criticalUnderTemperatureThreshold)) }, isTimed: false, cancellationToken);
 }
 
 /// <summary>The Notify event (0x0000) of the TemperatureAlarm cluster.</summary>
 public sealed record TemperatureAlarmNotifyEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.TemperatureAlarm.NotifyEvent Data { get; init; }
+    public required Definition.NotifyEvent Data { get; init; }
 }

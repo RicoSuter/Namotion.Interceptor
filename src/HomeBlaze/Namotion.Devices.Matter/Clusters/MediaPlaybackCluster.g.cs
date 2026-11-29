@@ -3,10 +3,11 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
+using System.Reactive.Linq;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.MediaPlayback;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,33 +15,16 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class MediaPlaybackCluster : MatterCluster, IObservable<MediaPlaybackStateChangedEvent>
 {
-    private static readonly uint[] AttributeIdList =
-    [
-        0x0000,
-        0x0001,
-        0x0002,
-        0x0003,
-        0x0004,
-        0x0005,
-        0x0006,
-        0x0007,
-        0x0008,
-        0x0009,
-        0x000A,
-    ];
-
-    private Subject<MediaPlaybackStateChangedEvent>? _stateChangedEvents;
-
     internal MediaPlaybackCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.MediaPlayback.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <summary>CurrentState (0x0000), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.MediaPlayback.PlaybackStateEnum? CurrentState { get; internal set; }
+    public partial Definition.PlaybackStateEnum? CurrentState { get; internal set; }
 
     /// <summary>StartTime (0x0001), or null when not reported.</summary>
     public partial DateTimeOffset? StartTime { get; internal set; }
@@ -49,7 +33,7 @@ public partial class MediaPlaybackCluster : MatterCluster, IObservable<MediaPlay
     public partial ulong? Duration { get; internal set; }
 
     /// <summary>SampledPosition (0x0003), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.MediaPlayback.PlaybackPositionStruct? SampledPosition { get; internal set; }
+    public partial Definition.PlaybackPositionStruct? SampledPosition { get; internal set; }
 
     /// <summary>PlaybackSpeed (0x0004), or null when not reported.</summary>
     public partial float? PlaybackSpeed { get; internal set; }
@@ -61,27 +45,40 @@ public partial class MediaPlaybackCluster : MatterCluster, IObservable<MediaPlay
     public partial ulong? SeekRangeStart { get; internal set; }
 
     /// <summary>ActiveAudioTrack (0x0007), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.MediaPlayback.TrackStruct? ActiveAudioTrack { get; internal set; }
+    public partial Definition.TrackStruct? ActiveAudioTrack { get; internal set; }
 
     /// <summary>AvailableAudioTracks (0x0008), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.MediaPlayback.TrackStruct>? AvailableAudioTracks { get; internal set; }
+    public partial IReadOnlyList<Definition.TrackStruct>? AvailableAudioTracks { get; internal set; }
 
     /// <summary>ActiveTextTrack (0x0009), or null when not reported.</summary>
-    public partial global::Namotion.Matter.Clusters.MediaPlayback.TrackStruct? ActiveTextTrack { get; internal set; }
+    public partial Definition.TrackStruct? ActiveTextTrack { get; internal set; }
 
     /// <summary>AvailableTextTracks (0x000A), or null when not reported.</summary>
-    public partial IReadOnlyList<global::Namotion.Matter.Clusters.MediaPlayback.TrackStruct>? AvailableTextTracks { get; internal set; }
+    public partial IReadOnlyList<Definition.TrackStruct>? AvailableTextTracks { get; internal set; }
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() =>
+    [
+        0x0000,
+        0x0001,
+        0x0002,
+        0x0003,
+        0x0004,
+        0x0005,
+        0x0006,
+        0x0007,
+        0x0008,
+        0x0009,
+        0x000A
+    ];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
             case 0x0000:
-                CurrentState = value.IsNull ? null : (global::Namotion.Matter.Clusters.MediaPlayback.PlaybackStateEnum)value.GetInt32();
+                CurrentState = value.IsNull ? null : (Definition.PlaybackStateEnum)value.GetInt32();
                 break;
             case 0x0001:
                 StartTime = value.IsNull ? null : value.GetEpochMicroseconds();
@@ -90,7 +87,7 @@ public partial class MediaPlaybackCluster : MatterCluster, IObservable<MediaPlay
                 Duration = value.IsNull ? null : value.GetUInt64();
                 break;
             case 0x0003:
-                SampledPosition = value.IsNull ? null : global::Namotion.Matter.Clusters.MediaPlayback.PlaybackPositionStruct.Read(value);
+                SampledPosition = value.IsNull ? null : Definition.PlaybackPositionStruct.Read(value);
                 break;
             case 0x0004:
                 PlaybackSpeed = value.IsNull ? null : value.GetSingle();
@@ -102,16 +99,16 @@ public partial class MediaPlaybackCluster : MatterCluster, IObservable<MediaPlay
                 SeekRangeStart = value.IsNull ? null : value.GetUInt64();
                 break;
             case 0x0007:
-                ActiveAudioTrack = value.IsNull ? null : global::Namotion.Matter.Clusters.MediaPlayback.TrackStruct.Read(value);
+                ActiveAudioTrack = value.IsNull ? null : Definition.TrackStruct.Read(value);
                 break;
             case 0x0008:
-                AvailableAudioTracks = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.MediaPlayback.TrackStruct.Read);
+                AvailableAudioTracks = value.IsNull ? null : value.GetList(Definition.TrackStruct.Read);
                 break;
             case 0x0009:
-                ActiveTextTrack = value.IsNull ? null : global::Namotion.Matter.Clusters.MediaPlayback.TrackStruct.Read(value);
+                ActiveTextTrack = value.IsNull ? null : Definition.TrackStruct.Read(value);
                 break;
             case 0x000A:
-                AvailableTextTracks = value.IsNull ? null : value.GetList(global::Namotion.Matter.Clusters.MediaPlayback.TrackStruct.Read);
+                AvailableTextTracks = value.IsNull ? null : value.GetList(Definition.TrackStruct.Read);
                 break;
             default:
                 ApplyGlobalAttribute(attributeId, value);
@@ -119,95 +116,82 @@ public partial class MediaPlaybackCluster : MatterCluster, IObservable<MediaPlay
         }
     }
 
-    IDisposable IObservable<MediaPlaybackStateChangedEvent>.Subscribe(IObserver<MediaPlaybackStateChangedEvent> observer)
-        => LazyInitializer.EnsureInitialized(ref _stateChangedEvents).Subscribe(observer);
+    IDisposable IObservable<MediaPlaybackStateChangedEvent>.Subscribe(IObserver<MediaPlaybackStateChangedEvent> observer) => Events.OfType<MediaPlaybackStateChangedEvent>().Subscribe(observer);
 
     /// <inheritdoc />
-    protected override MatterEvent? ApplyEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp)
+    private protected override MatterEvent? CreateEvent(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset timestamp) => nodeEvent.Path.Event switch
     {
-        switch (nodeEvent.Path.Event)
+        0x0000 => new MediaPlaybackStateChangedEvent
         {
-            case 0x0000:
-            {
-                var matterEvent = new MediaPlaybackStateChangedEvent
-                {
-                    Timestamp = timestamp,
-                    DeviceId = DeviceId,
-                    EventNumber = nodeEvent.EventNumber,
-                    Priority = nodeEvent.Priority,
-                    Data = global::Namotion.Matter.Clusters.MediaPlayback.StateChangedEvent.Read(nodeEvent.Data),
-                };
-                Volatile.Read(ref _stateChangedEvents)?.OnNext(matterEvent);
-                return matterEvent;
-            }
-            default:
-                return null;
-        }
-    }
+            Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority,
+            Data = Definition.StateChangedEvent.Read(nodeEvent.Data)
+        },
+        _ => null
+    };
 
     /// <summary>Invokes the Play command (0x0000).</summary>
-    public async Task<global::Namotion.Matter.Clusters.MediaPlayback.PlaybackResponse> PlayAsync(CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.MediaPlayback.PlaybackResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.MediaPlayback.Commands.Play, global::Namotion.Matter.Clusters.MediaPlayback.CommandNames.Play, null, isTimed: false, cancellationToken));
+    public async Task<Definition.PlaybackResponse> PlayAsync(CancellationToken cancellationToken = default)
+        => Definition.PlaybackResponse.Read(await InvokeAsync(Definition.Commands.Play, Definition.CommandNames.Play, null, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the Pause command (0x0001).</summary>
-    public async Task<global::Namotion.Matter.Clusters.MediaPlayback.PlaybackResponse> PauseAsync(CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.MediaPlayback.PlaybackResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.MediaPlayback.Commands.Pause, global::Namotion.Matter.Clusters.MediaPlayback.CommandNames.Pause, null, isTimed: false, cancellationToken));
+    public async Task<Definition.PlaybackResponse> PauseAsync(CancellationToken cancellationToken = default)
+        => Definition.PlaybackResponse.Read(await InvokeAsync(Definition.Commands.Pause, Definition.CommandNames.Pause, null, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the Stop command (0x0002).</summary>
-    public async Task<global::Namotion.Matter.Clusters.MediaPlayback.PlaybackResponse> StopAsync(CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.MediaPlayback.PlaybackResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.MediaPlayback.Commands.Stop, global::Namotion.Matter.Clusters.MediaPlayback.CommandNames.Stop, null, isTimed: false, cancellationToken));
+    public async Task<Definition.PlaybackResponse> StopAsync(CancellationToken cancellationToken = default)
+        => Definition.PlaybackResponse.Read(await InvokeAsync(Definition.Commands.Stop, Definition.CommandNames.Stop, null, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the StartOver command (0x0003).</summary>
-    public async Task<global::Namotion.Matter.Clusters.MediaPlayback.PlaybackResponse> StartOverAsync(CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.MediaPlayback.PlaybackResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.MediaPlayback.Commands.StartOver, global::Namotion.Matter.Clusters.MediaPlayback.CommandNames.StartOver, null, isTimed: false, cancellationToken));
+    public async Task<Definition.PlaybackResponse> StartOverAsync(CancellationToken cancellationToken = default)
+        => Definition.PlaybackResponse.Read(await InvokeAsync(Definition.Commands.StartOver, Definition.CommandNames.StartOver, null, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the Previous command (0x0004).</summary>
-    public async Task<global::Namotion.Matter.Clusters.MediaPlayback.PlaybackResponse> PreviousAsync(CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.MediaPlayback.PlaybackResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.MediaPlayback.Commands.Previous, global::Namotion.Matter.Clusters.MediaPlayback.CommandNames.Previous, null, isTimed: false, cancellationToken));
+    public async Task<Definition.PlaybackResponse> PreviousAsync(CancellationToken cancellationToken = default)
+        => Definition.PlaybackResponse.Read(await InvokeAsync(Definition.Commands.Previous, Definition.CommandNames.Previous, null, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the Next command (0x0005).</summary>
-    public async Task<global::Namotion.Matter.Clusters.MediaPlayback.PlaybackResponse> NextAsync(CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.MediaPlayback.PlaybackResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.MediaPlayback.Commands.Next, global::Namotion.Matter.Clusters.MediaPlayback.CommandNames.Next, null, isTimed: false, cancellationToken));
+    public async Task<Definition.PlaybackResponse> NextAsync(CancellationToken cancellationToken = default)
+        => Definition.PlaybackResponse.Read(await InvokeAsync(Definition.Commands.Next, Definition.CommandNames.Next, null, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the Rewind command (0x0006).</summary>
-    public async Task<global::Namotion.Matter.Clusters.MediaPlayback.PlaybackResponse> RewindAsync(bool? audioAdvanceUnmuted, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.MediaPlayback.PlaybackResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.MediaPlayback.Commands.Rewind, global::Namotion.Matter.Clusters.MediaPlayback.CommandNames.Rewind, new global::Namotion.Matter.Clusters.MediaPlayback.RewindRequest { AudioAdvanceUnmuted = audioAdvanceUnmuted }, isTimed: false, cancellationToken));
+    public async Task<Definition.PlaybackResponse> RewindAsync(bool? audioAdvanceUnmuted, CancellationToken cancellationToken = default)
+        => Definition.PlaybackResponse.Read(await InvokeAsync(Definition.Commands.Rewind, Definition.CommandNames.Rewind, new Definition.RewindRequest { AudioAdvanceUnmuted = audioAdvanceUnmuted }, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the FastForward command (0x0007).</summary>
-    public async Task<global::Namotion.Matter.Clusters.MediaPlayback.PlaybackResponse> FastForwardAsync(bool? audioAdvanceUnmuted, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.MediaPlayback.PlaybackResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.MediaPlayback.Commands.FastForward, global::Namotion.Matter.Clusters.MediaPlayback.CommandNames.FastForward, new global::Namotion.Matter.Clusters.MediaPlayback.FastForwardRequest { AudioAdvanceUnmuted = audioAdvanceUnmuted }, isTimed: false, cancellationToken));
+    public async Task<Definition.PlaybackResponse> FastForwardAsync(bool? audioAdvanceUnmuted, CancellationToken cancellationToken = default)
+        => Definition.PlaybackResponse.Read(await InvokeAsync(Definition.Commands.FastForward, Definition.CommandNames.FastForward, new Definition.FastForwardRequest { AudioAdvanceUnmuted = audioAdvanceUnmuted }, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the SkipForward command (0x0008).</summary>
-    public async Task<global::Namotion.Matter.Clusters.MediaPlayback.PlaybackResponse> SkipForwardAsync(global::Namotion.Matter.Clusters.MediaPlayback.SkipForwardRequest request, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.MediaPlayback.PlaybackResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.MediaPlayback.Commands.SkipForward, global::Namotion.Matter.Clusters.MediaPlayback.CommandNames.SkipForward, request, isTimed: false, cancellationToken));
+    public async Task<Definition.PlaybackResponse> SkipForwardAsync(Definition.SkipForwardRequest request, CancellationToken cancellationToken = default)
+        => Definition.PlaybackResponse.Read(await InvokeAsync(Definition.Commands.SkipForward, Definition.CommandNames.SkipForward, request, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the SkipBackward command (0x0009).</summary>
-    public async Task<global::Namotion.Matter.Clusters.MediaPlayback.PlaybackResponse> SkipBackwardAsync(global::Namotion.Matter.Clusters.MediaPlayback.SkipBackwardRequest request, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.MediaPlayback.PlaybackResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.MediaPlayback.Commands.SkipBackward, global::Namotion.Matter.Clusters.MediaPlayback.CommandNames.SkipBackward, request, isTimed: false, cancellationToken));
+    public async Task<Definition.PlaybackResponse> SkipBackwardAsync(Definition.SkipBackwardRequest request, CancellationToken cancellationToken = default)
+        => Definition.PlaybackResponse.Read(await InvokeAsync(Definition.Commands.SkipBackward, Definition.CommandNames.SkipBackward, request, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the Seek command (0x000B).</summary>
-    public async Task<global::Namotion.Matter.Clusters.MediaPlayback.PlaybackResponse> SeekAsync(global::Namotion.Matter.Clusters.MediaPlayback.SeekRequest request, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.MediaPlayback.PlaybackResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.MediaPlayback.Commands.Seek, global::Namotion.Matter.Clusters.MediaPlayback.CommandNames.Seek, request, isTimed: false, cancellationToken));
+    public async Task<Definition.PlaybackResponse> SeekAsync(Definition.SeekRequest request, CancellationToken cancellationToken = default)
+        => Definition.PlaybackResponse.Read(await InvokeAsync(Definition.Commands.Seek, Definition.CommandNames.Seek, request, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the ActivateAudioTrack command (0x000C).</summary>
     [Operation]
     public Task ActivateAudioTrackAsync(string trackId, int? audioOutputIndex, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.MediaPlayback.Commands.ActivateAudioTrack, global::Namotion.Matter.Clusters.MediaPlayback.CommandNames.ActivateAudioTrack, new global::Namotion.Matter.Clusters.MediaPlayback.ActivateAudioTrackRequest { TrackId = trackId, AudioOutputIndex = ToUInt8(audioOutputIndex, nameof(audioOutputIndex)) }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.ActivateAudioTrack, Definition.CommandNames.ActivateAudioTrack, new Definition.ActivateAudioTrackRequest { TrackId = trackId, AudioOutputIndex = ToUInt8(audioOutputIndex, nameof(audioOutputIndex)) }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the ActivateTextTrack command (0x000D).</summary>
     [Operation]
     public Task ActivateTextTrackAsync(string trackId, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.MediaPlayback.Commands.ActivateTextTrack, global::Namotion.Matter.Clusters.MediaPlayback.CommandNames.ActivateTextTrack, new global::Namotion.Matter.Clusters.MediaPlayback.ActivateTextTrackRequest { TrackId = trackId }, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.ActivateTextTrack, Definition.CommandNames.ActivateTextTrack, new Definition.ActivateTextTrackRequest { TrackId = trackId }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the DeactivateTextTrack command (0x000E).</summary>
     [Operation]
     public Task DeactivateTextTrackAsync(CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.MediaPlayback.Commands.DeactivateTextTrack, global::Namotion.Matter.Clusters.MediaPlayback.CommandNames.DeactivateTextTrack, null, isTimed: false, cancellationToken);
+        => InvokeAsync(Definition.Commands.DeactivateTextTrack, Definition.CommandNames.DeactivateTextTrack, null, isTimed: false, cancellationToken);
 }
 
 /// <summary>The StateChanged event (0x0000) of the MediaPlayback cluster.</summary>
 public sealed record MediaPlaybackStateChangedEvent : MatterEvent
 {
     /// <summary>Gets the event fields.</summary>
-    public required global::Namotion.Matter.Clusters.MediaPlayback.StateChangedEvent Data { get; init; }
+    public required Definition.StateChangedEvent Data { get; init; }
 }

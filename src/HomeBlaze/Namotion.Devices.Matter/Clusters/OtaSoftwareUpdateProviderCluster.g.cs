@@ -3,10 +3,10 @@
 // </auto-generated>
 #nullable enable
 
-using System.Reactive.Subjects;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 using Namotion.Matter;
+using Definition = global::Namotion.Matter.Clusters.OtaSoftwareUpdateProvider;
 
 namespace Namotion.Devices.Matter.Clusters;
 
@@ -14,23 +14,19 @@ namespace Namotion.Devices.Matter.Clusters;
 [InterceptorSubject]
 public partial class OtaSoftwareUpdateProviderCluster : MatterCluster
 {
-    private static readonly uint[] AttributeIdList =
-    [
-    ];
-
     internal OtaSoftwareUpdateProviderCluster(MatterNode node, ushort endpoint)
         : base(node, endpoint)
     {
     }
 
     /// <inheritdoc />
-    public override uint ClusterId => global::Namotion.Matter.Clusters.OtaSoftwareUpdateProvider.Id;
+    public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    protected override ReadOnlySpan<uint> GetAttributeIds() => AttributeIdList;
+    internal override ReadOnlySpan<uint> GetAttributeIds() => [];
 
     /// <inheritdoc />
-    protected override void ApplyAttribute(uint attributeId, MatterValue value)
+    internal override void ApplyAttribute(uint attributeId, MatterValue value)
     {
         switch (attributeId)
         {
@@ -41,14 +37,14 @@ public partial class OtaSoftwareUpdateProviderCluster : MatterCluster
     }
 
     /// <summary>Invokes the QueryImage command (0x0000).</summary>
-    public async Task<global::Namotion.Matter.Clusters.OtaSoftwareUpdateProvider.QueryImageResponse> QueryImageAsync(global::Namotion.Matter.Clusters.OtaSoftwareUpdateProvider.QueryImageRequest request, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.OtaSoftwareUpdateProvider.QueryImageResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.OtaSoftwareUpdateProvider.Commands.QueryImage, global::Namotion.Matter.Clusters.OtaSoftwareUpdateProvider.CommandNames.QueryImage, request, isTimed: false, cancellationToken));
+    public async Task<Definition.QueryImageResponse> QueryImageAsync(Definition.QueryImageRequest request, CancellationToken cancellationToken = default)
+        => Definition.QueryImageResponse.Read(await InvokeAsync(Definition.Commands.QueryImage, Definition.CommandNames.QueryImage, request, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the ApplyUpdateRequest command (0x0002).</summary>
-    public async Task<global::Namotion.Matter.Clusters.OtaSoftwareUpdateProvider.ApplyUpdateResponse> ApplyUpdateRequestAsync(global::Namotion.Matter.Clusters.OtaSoftwareUpdateProvider.ApplyUpdateRequest request, CancellationToken cancellationToken = default)
-        => global::Namotion.Matter.Clusters.OtaSoftwareUpdateProvider.ApplyUpdateResponse.Read(await InvokeAsync(global::Namotion.Matter.Clusters.OtaSoftwareUpdateProvider.Commands.ApplyUpdateRequest, global::Namotion.Matter.Clusters.OtaSoftwareUpdateProvider.CommandNames.ApplyUpdateRequest, request, isTimed: false, cancellationToken));
+    public async Task<Definition.ApplyUpdateResponse> ApplyUpdateRequestAsync(Definition.ApplyUpdateRequest request, CancellationToken cancellationToken = default)
+        => Definition.ApplyUpdateResponse.Read(await InvokeAsync(Definition.Commands.ApplyUpdateRequest, Definition.CommandNames.ApplyUpdateRequest, request, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the NotifyUpdateApplied command (0x0004).</summary>
-    public Task NotifyUpdateAppliedAsync(global::Namotion.Matter.Clusters.OtaSoftwareUpdateProvider.NotifyUpdateAppliedRequest request, CancellationToken cancellationToken = default)
-        => InvokeAsync(global::Namotion.Matter.Clusters.OtaSoftwareUpdateProvider.Commands.NotifyUpdateApplied, global::Namotion.Matter.Clusters.OtaSoftwareUpdateProvider.CommandNames.NotifyUpdateApplied, request, isTimed: false, cancellationToken);
+    public Task NotifyUpdateAppliedAsync(Definition.NotifyUpdateAppliedRequest request, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.NotifyUpdateApplied, Definition.CommandNames.NotifyUpdateApplied, request, isTimed: false, cancellationToken);
 }
