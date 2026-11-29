@@ -23,6 +23,9 @@ public partial class ChimeCluster : MatterCluster, IObservable<ChimeChimeStarted
     /// <inheritdoc />
     public override uint ClusterId => Definition.Id;
 
+    /// <inheritdoc />
+    public override string Title => "Chime";
+
     /// <summary>InstalledChimeSounds (0x0000), or null when not reported.</summary>
     public partial IReadOnlyList<Definition.ChimeSoundStruct>? InstalledChimeSounds { get; internal set; }
 
@@ -74,7 +77,7 @@ public partial class ChimeCluster : MatterCluster, IObservable<ChimeChimeStarted
     };
 
     /// <summary>Invokes the PlayChimeSound command (0x0000).</summary>
-    [Operation]
+    [Operation(Title = "Play chime sound")]
     public Task PlayChimeSoundAsync(int? chimeId, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.PlayChimeSound, Definition.CommandNames.PlayChimeSound, new Definition.PlayChimeSoundRequest { ChimeId = ToUInt8(chimeId, nameof(chimeId)) }, isTimed: false, cancellationToken);
 

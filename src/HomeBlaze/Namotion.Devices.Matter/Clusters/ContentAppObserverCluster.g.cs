@@ -23,6 +23,9 @@ public partial class ContentAppObserverCluster : MatterCluster
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
+    public override string Title => "ContentAppObserver";
+
+    /// <inheritdoc />
     internal override ReadOnlySpan<uint> GetAttributeIds() => [];
 
     /// <inheritdoc />

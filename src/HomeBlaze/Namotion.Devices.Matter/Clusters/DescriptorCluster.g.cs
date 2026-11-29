@@ -22,6 +22,9 @@ public partial class DescriptorCluster : MatterCluster
     /// <inheritdoc />
     public override uint ClusterId => Definition.Id;
 
+    /// <inheritdoc />
+    public override string Title => "Descriptor";
+
     /// <summary>DeviceTypeList (0x0000), or null when not reported.</summary>
     public partial IReadOnlyList<Definition.DeviceTypeStruct>? DeviceTypeList { get; internal set; }
 

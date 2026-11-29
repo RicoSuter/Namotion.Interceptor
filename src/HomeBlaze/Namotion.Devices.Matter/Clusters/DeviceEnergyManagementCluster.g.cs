@@ -23,6 +23,9 @@ public partial class DeviceEnergyManagementCluster : MatterCluster, IObservable<
     /// <inheritdoc />
     public override uint ClusterId => Definition.Id;
 
+    /// <inheritdoc />
+    public override string Title => "DeviceEnergyManagement";
+
     /// <summary>EsaType (0x0000), or null when not reported.</summary>
     public partial Definition.EsaTypeEnum? EsaType { get; internal set; }
 
@@ -128,12 +131,12 @@ public partial class DeviceEnergyManagementCluster : MatterCluster, IObservable<
     };
 
     /// <summary>Invokes the PowerAdjustRequest command (0x0000).</summary>
-    [Operation]
+    [Operation(Title = "Power adjust request")]
     public Task PowerAdjustRequestAsync(long power, long duration, Definition.AdjustmentCauseEnum cause, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.PowerAdjustRequest, Definition.CommandNames.PowerAdjustRequest, new Definition.PowerAdjustRequest { Power = power, Duration = ToUInt32(duration, nameof(duration)), Cause = cause }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the CancelPowerAdjustRequest command (0x0001).</summary>
-    [Operation]
+    [Operation(Title = "Cancel power adjust request")]
     public Task CancelPowerAdjustRequestAsync(CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.CancelPowerAdjustRequest, Definition.CommandNames.CancelPowerAdjustRequest, null, isTimed: false, cancellationToken);
 
@@ -142,12 +145,12 @@ public partial class DeviceEnergyManagementCluster : MatterCluster, IObservable<
         => InvokeAsync(Definition.Commands.StartTimeAdjustRequest, Definition.CommandNames.StartTimeAdjustRequest, request, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the PauseRequest command (0x0003).</summary>
-    [Operation]
+    [Operation(Title = "Pause request")]
     public Task PauseRequestAsync(long duration, Definition.AdjustmentCauseEnum cause, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.PauseRequest, Definition.CommandNames.PauseRequest, new Definition.PauseRequest { Duration = ToUInt32(duration, nameof(duration)), Cause = cause }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the ResumeRequest command (0x0004).</summary>
-    [Operation]
+    [Operation(Title = "Resume request")]
     public Task ResumeRequestAsync(CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.ResumeRequest, Definition.CommandNames.ResumeRequest, null, isTimed: false, cancellationToken);
 
@@ -160,7 +163,7 @@ public partial class DeviceEnergyManagementCluster : MatterCluster, IObservable<
         => InvokeAsync(Definition.Commands.RequestConstraintBasedForecast, Definition.CommandNames.RequestConstraintBasedForecast, request, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the CancelRequest command (0x0007).</summary>
-    [Operation]
+    [Operation(Title = "Cancel request")]
     public Task CancelRequestAsync(CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.CancelRequest, Definition.CommandNames.CancelRequest, null, isTimed: false, cancellationToken);
 }

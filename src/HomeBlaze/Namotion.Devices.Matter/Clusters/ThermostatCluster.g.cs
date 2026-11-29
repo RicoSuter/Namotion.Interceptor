@@ -23,6 +23,9 @@ public partial class ThermostatCluster : MatterCluster, IObservable<ThermostatSy
     /// <inheritdoc />
     public override uint ClusterId => Definition.Id;
 
+    /// <inheritdoc />
+    public override string Title => "Thermostat";
+
     /// <summary>LocalTemperature (0x0000), or null when not reported.</summary>
     public partial short? LocalTemperature { get; internal set; }
 
@@ -529,7 +532,7 @@ public partial class ThermostatCluster : MatterCluster, IObservable<ThermostatSy
     };
 
     /// <summary>Invokes the SetpointRaiseLower command (0x0000).</summary>
-    [Operation]
+    [Operation(Title = "Setpoint raise lower")]
     public Task SetpointRaiseLowerAsync(Definition.SetpointRaiseLowerModeEnum mode, int amount, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.SetpointRaiseLower, Definition.CommandNames.SetpointRaiseLower, new Definition.SetpointRaiseLowerRequest { Mode = mode, Amount = ToInt8(amount, nameof(amount)) }, isTimed: false, cancellationToken);
 
@@ -546,7 +549,7 @@ public partial class ThermostatCluster : MatterCluster, IObservable<ThermostatSy
         => Definition.AddThermostatSuggestionResponse.Read(await InvokeAsync(Definition.Commands.AddThermostatSuggestion, Definition.CommandNames.AddThermostatSuggestion, request, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the RemoveThermostatSuggestion command (0x0008).</summary>
-    [Operation]
+    [Operation(Title = "Remove thermostat suggestion")]
     public Task RemoveThermostatSuggestionAsync(int uniqueId, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.RemoveThermostatSuggestion, Definition.CommandNames.RemoveThermostatSuggestion, new Definition.RemoveThermostatSuggestionRequest { UniqueId = ToUInt8(uniqueId, nameof(uniqueId)) }, isTimed: false, cancellationToken);
 

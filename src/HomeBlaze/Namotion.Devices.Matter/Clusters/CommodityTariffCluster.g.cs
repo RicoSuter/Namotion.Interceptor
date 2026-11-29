@@ -22,6 +22,9 @@ public partial class CommodityTariffCluster : MatterCluster
     /// <inheritdoc />
     public override uint ClusterId => Definition.Id;
 
+    /// <inheritdoc />
+    public override string Title => "CommodityTariff";
+
     /// <summary>TariffInfo (0x0000), or null when not reported.</summary>
     public partial Definition.TariffInformationStruct? TariffInfo { get; internal set; }
 

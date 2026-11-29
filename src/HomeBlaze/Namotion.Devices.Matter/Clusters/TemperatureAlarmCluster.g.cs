@@ -23,6 +23,9 @@ public partial class TemperatureAlarmCluster : MatterCluster, IObservable<Temper
     /// <inheritdoc />
     public override uint ClusterId => Definition.Id;
 
+    /// <inheritdoc />
+    public override string Title => "TemperatureAlarm";
+
     /// <summary>Mask (0x0000), or null when not reported.</summary>
     public partial Definition.AlarmBitmap? Mask { get; internal set; }
 
@@ -123,17 +126,17 @@ public partial class TemperatureAlarmCluster : MatterCluster, IObservable<Temper
     };
 
     /// <summary>Invokes the Reset command (0x0000).</summary>
-    [Operation]
+    [Operation(Title = "Reset")]
     public Task ResetAsync(Definition.AlarmBitmap alarms, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.Reset, Definition.CommandNames.Reset, new Definition.ResetRequest { Alarms = alarms }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the ModifyEnabledAlarms command (0x0001).</summary>
-    [Operation]
+    [Operation(Title = "Modify enabled alarms")]
     public Task ModifyEnabledAlarmsAsync(Definition.AlarmBitmap mask, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.ModifyEnabledAlarms, Definition.CommandNames.ModifyEnabledAlarms, new Definition.ModifyEnabledAlarmsRequest { Mask = mask }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the SetTemperatureAlarmThresholds command (0x0080).</summary>
-    [Operation]
+    [Operation(Title = "Set temperature alarm thresholds")]
     public Task SetTemperatureAlarmThresholdsAsync(int? criticalOverTemperatureThreshold, int? majorOverTemperatureThreshold, int? minorOverTemperatureThreshold, int? minorUnderTemperatureThreshold, int? majorUnderTemperatureThreshold, int? criticalUnderTemperatureThreshold, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.SetTemperatureAlarmThresholds, Definition.CommandNames.SetTemperatureAlarmThresholds, new Definition.SetTemperatureAlarmThresholdsRequest { CriticalOverTemperatureThreshold = ToInt16(criticalOverTemperatureThreshold, nameof(criticalOverTemperatureThreshold)), MajorOverTemperatureThreshold = ToInt16(majorOverTemperatureThreshold, nameof(majorOverTemperatureThreshold)), MinorOverTemperatureThreshold = ToInt16(minorOverTemperatureThreshold, nameof(minorOverTemperatureThreshold)), MinorUnderTemperatureThreshold = ToInt16(minorUnderTemperatureThreshold, nameof(minorUnderTemperatureThreshold)), MajorUnderTemperatureThreshold = ToInt16(majorUnderTemperatureThreshold, nameof(majorUnderTemperatureThreshold)), CriticalUnderTemperatureThreshold = ToInt16(criticalUnderTemperatureThreshold, nameof(criticalUnderTemperatureThreshold)) }, isTimed: false, cancellationToken);
 }

@@ -23,6 +23,9 @@ public partial class ClosureControlCluster : MatterCluster, IObservable<ClosureC
     /// <inheritdoc />
     public override uint ClusterId => Definition.Id;
 
+    /// <inheritdoc />
+    public override string Title => "ClosureControl";
+
     /// <summary>CountdownTime (0x0000), or null when not reported.</summary>
     public partial uint? CountdownTime { get; internal set; }
 
@@ -115,17 +118,17 @@ public partial class ClosureControlCluster : MatterCluster, IObservable<ClosureC
     };
 
     /// <summary>Invokes the Stop command (0x0000).</summary>
-    [Operation]
+    [Operation(Title = "Stop")]
     public Task StopAsync(CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.Stop, Definition.CommandNames.Stop, null, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the MoveTo command (0x0001).</summary>
-    [Operation(RequiresConfirmation = true)]
+    [Operation(Title = "Move to", RequiresConfirmation = true)]
     public Task MoveToAsync(Definition.TargetPositionEnum? position, bool? latch, global::Namotion.Matter.Clusters.Globals.ThreeLevelAutoEnum? speed, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.MoveTo, Definition.CommandNames.MoveTo, new Definition.MoveToRequest { Position = position, Latch = latch, Speed = speed }, isTimed: true, cancellationToken);
 
     /// <summary>Invokes the Calibrate command (0x0002).</summary>
-    [Operation(RequiresConfirmation = true)]
+    [Operation(Title = "Calibrate", RequiresConfirmation = true)]
     public Task CalibrateAsync(CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.Calibrate, Definition.CommandNames.Calibrate, null, isTimed: true, cancellationToken);
 }

@@ -48,5 +48,19 @@ public class GeneratedSubjectTests
         Assert.Equal(requiresConfirmation, attributes.Any(attribute => attribute.RequiresConfirmation));
     }
 
+    [Theory]
+    [InlineData("Off", "Off")]
+    [InlineData("OffWithEffect", "Off with effect")]
+    [InlineData("MoveToLevelWithOnOff", "Move to level with on/off")]
+    [InlineData("SetUTCTime", "Set UTC time")]
+    public void WhenCommandIsAnOperation_ThenItsTitleIsTheHumanizedSpecificationName(string specificationName, string expected)
+    {
+        // Act
+        var title = SubjectCodeWriter.GetOperationTitle(specificationName);
+
+        // Assert
+        Assert.Equal(expected, title);
+    }
+
     private static string Normalize(string text) => text.Replace("\r\n", "\n", StringComparison.Ordinal);
 }

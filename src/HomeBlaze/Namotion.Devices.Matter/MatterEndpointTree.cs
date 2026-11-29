@@ -17,8 +17,8 @@ internal sealed record MatterEndpointDevice(ushort Endpoint, ushort ParentDevice
 internal static class MatterEndpointTree
 {
     /// <summary>
-    /// Gets the cluster IDs of each endpoint, ordered by endpoint: the Descriptor ServerList, or the clusters the
-    /// attributes name when an endpoint reports no ServerList.
+    /// Gets the cluster IDs of each endpoint in ascending order, ordered by endpoint: the Descriptor ServerList, or the
+    /// clusters the attributes name when an endpoint reports no ServerList.
     /// </summary>
     public static SortedDictionary<ushort, IReadOnlyList<uint>> GetClusters(NodeData node)
     {
@@ -30,9 +30,10 @@ internal static class MatterEndpointTree
                 continue;
             }
 
-            clusters[path.Endpoint] = node.Attributes.TryGetValue(new AttributePath(path.Endpoint, Descriptor.Id, Descriptor.Attributes.ServerList), out var serverList) && !serverList.IsNull
+            var clusterIds = node.Attributes.TryGetValue(new AttributePath(path.Endpoint, Descriptor.Id, Descriptor.Attributes.ServerList), out var serverList) && !serverList.IsNull
                 ? serverList.GetList(static item => item.GetUInt32())
-                : node.Attributes.Keys.Where(candidate => candidate.Endpoint == path.Endpoint).Select(candidate => candidate.Cluster).Distinct().ToArray();
+                : node.Attributes.Keys.Where(candidate => candidate.Endpoint == path.Endpoint).Select(candidate => candidate.Cluster);
+            clusters[path.Endpoint] = clusterIds.Distinct().Order().ToArray();
         }
 
         return clusters;

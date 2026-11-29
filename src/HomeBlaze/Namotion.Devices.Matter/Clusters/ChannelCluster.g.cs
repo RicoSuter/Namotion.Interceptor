@@ -22,6 +22,9 @@ public partial class ChannelCluster : MatterCluster
     /// <inheritdoc />
     public override uint ClusterId => Definition.Id;
 
+    /// <inheritdoc />
+    public override string Title => "Channel";
+
     /// <summary>ChannelList (0x0000), or null when not reported.</summary>
     public partial IReadOnlyList<Definition.ChannelInfoStruct>? ChannelList { get; internal set; }
 
@@ -64,12 +67,12 @@ public partial class ChannelCluster : MatterCluster
         => Definition.ChangeChannelResponse.Read(await InvokeAsync(Definition.Commands.ChangeChannel, Definition.CommandNames.ChangeChannel, new Definition.ChangeChannelRequest { Match = match }, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the ChangeChannelByNumber command (0x0002).</summary>
-    [Operation]
+    [Operation(Title = "Change channel by number")]
     public Task ChangeChannelByNumberAsync(int majorNumber, int minorNumber, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.ChangeChannelByNumber, Definition.CommandNames.ChangeChannelByNumber, new Definition.ChangeChannelByNumberRequest { MajorNumber = ToUInt16(majorNumber, nameof(majorNumber)), MinorNumber = ToUInt16(minorNumber, nameof(minorNumber)) }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the SkipChannel command (0x0003).</summary>
-    [Operation]
+    [Operation(Title = "Skip channel")]
     public Task SkipChannelAsync(int count, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.SkipChannel, Definition.CommandNames.SkipChannel, new Definition.SkipChannelRequest { Count = ToInt16(count, nameof(count)) }, isTimed: false, cancellationToken);
 
@@ -78,7 +81,7 @@ public partial class ChannelCluster : MatterCluster
         => Definition.ProgramGuideResponse.Read(await InvokeAsync(Definition.Commands.GetProgramGuide, Definition.CommandNames.GetProgramGuide, request, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the RecordProgram command (0x0006).</summary>
-    [Operation]
+    [Operation(Title = "Record program")]
     public Task RecordProgramAsync(string programIdentifier, bool shouldRecordSeries, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.RecordProgram, Definition.CommandNames.RecordProgram, new Definition.RecordProgramRequest { ProgramIdentifier = programIdentifier, ShouldRecordSeries = shouldRecordSeries }, isTimed: false, cancellationToken);
 
@@ -87,7 +90,7 @@ public partial class ChannelCluster : MatterCluster
         => InvokeAsync(Definition.Commands.RecordProgram, Definition.CommandNames.RecordProgram, request, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the CancelRecordProgram command (0x0007).</summary>
-    [Operation]
+    [Operation(Title = "Cancel record program")]
     public Task CancelRecordProgramAsync(string programIdentifier, bool shouldRecordSeries, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.CancelRecordProgram, Definition.CommandNames.CancelRecordProgram, new Definition.CancelRecordProgramRequest { ProgramIdentifier = programIdentifier, ShouldRecordSeries = shouldRecordSeries }, isTimed: false, cancellationToken);
 

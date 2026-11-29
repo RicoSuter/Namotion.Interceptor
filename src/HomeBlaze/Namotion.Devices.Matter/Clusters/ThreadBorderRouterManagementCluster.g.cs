@@ -22,6 +22,9 @@ public partial class ThreadBorderRouterManagementCluster : MatterCluster
     /// <inheritdoc />
     public override uint ClusterId => Definition.Id;
 
+    /// <inheritdoc />
+    public override string Title => "ThreadBorderRouterManagement";
+
     /// <summary>BorderRouterName (0x0000), or null when not reported.</summary>
     public partial string? BorderRouterName { get; internal set; }
 

@@ -22,6 +22,9 @@ public partial class MeterIdentificationCluster : MatterCluster
     /// <inheritdoc />
     public override uint ClusterId => Definition.Id;
 
+    /// <inheritdoc />
+    public override string Title => "MeterIdentification";
+
     /// <summary>MeterType (0x0000), or null when not reported.</summary>
     public partial Definition.MeterTypeEnum? MeterType { get; internal set; }
 

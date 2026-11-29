@@ -22,6 +22,9 @@ public partial class AirQualityCluster : MatterCluster
     /// <inheritdoc />
     public override uint ClusterId => Definition.Id;
 
+    /// <inheritdoc />
+    public override string Title => "AirQuality";
+
     /// <summary>AirQuality (0x0000), or null when not reported.</summary>
     public partial Definition.AirQualityEnum? AirQuality { get; internal set; }
 

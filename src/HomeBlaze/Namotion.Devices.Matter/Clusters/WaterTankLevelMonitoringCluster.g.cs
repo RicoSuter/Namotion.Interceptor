@@ -22,6 +22,9 @@ public partial class WaterTankLevelMonitoringCluster : MatterCluster
     /// <inheritdoc />
     public override uint ClusterId => Definition.Id;
 
+    /// <inheritdoc />
+    public override string Title => "WaterTankLevelMonitoring";
+
     /// <summary>Condition (0x0000), or null when not reported.</summary>
     public partial byte? Condition { get; internal set; }
 
@@ -81,7 +84,7 @@ public partial class WaterTankLevelMonitoringCluster : MatterCluster
     }
 
     /// <summary>Invokes the ResetCondition command (0x0000).</summary>
-    [Operation]
+    [Operation(Title = "Reset condition")]
     public Task ResetConditionAsync(CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.ResetCondition, Definition.CommandNames.ResetCondition, null, isTimed: false, cancellationToken);
 

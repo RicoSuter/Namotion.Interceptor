@@ -23,6 +23,9 @@ public partial class AccessControlCluster : MatterCluster, IObservable<AccessCon
     /// <inheritdoc />
     public override uint ClusterId => Definition.Id;
 
+    /// <inheritdoc />
+    public override string Title => "AccessControl";
+
     /// <summary>Acl (0x0000), or null when not reported.</summary>
     public partial IReadOnlyList<Definition.AccessControlEntryStruct>? Acl { get; internal set; }
 

@@ -23,6 +23,9 @@ public partial class DishwasherAlarmCluster : MatterCluster, IObservable<Dishwas
     /// <inheritdoc />
     public override uint ClusterId => Definition.Id;
 
+    /// <inheritdoc />
+    public override string Title => "DishwasherAlarm";
+
     /// <summary>Mask (0x0000), or null when not reported.</summary>
     public partial Definition.AlarmBitmap? Mask { get; internal set; }
 
@@ -81,12 +84,12 @@ public partial class DishwasherAlarmCluster : MatterCluster, IObservable<Dishwas
     };
 
     /// <summary>Invokes the Reset command (0x0000).</summary>
-    [Operation]
+    [Operation(Title = "Reset")]
     public Task ResetAsync(Definition.AlarmBitmap alarms, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.Reset, Definition.CommandNames.Reset, new Definition.ResetRequest { Alarms = alarms }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the ModifyEnabledAlarms command (0x0001).</summary>
-    [Operation]
+    [Operation(Title = "Modify enabled alarms")]
     public Task ModifyEnabledAlarmsAsync(Definition.AlarmBitmap mask, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.ModifyEnabledAlarms, Definition.CommandNames.ModifyEnabledAlarms, new Definition.ModifyEnabledAlarmsRequest { Mask = mask }, isTimed: false, cancellationToken);
 }

@@ -23,6 +23,9 @@ public partial class CommissionerControlCluster : MatterCluster, IObservable<Com
     /// <inheritdoc />
     public override uint ClusterId => Definition.Id;
 
+    /// <inheritdoc />
+    public override string Title => "CommissionerControl";
+
     /// <summary>SupportedDeviceCategories (0x0000), or null when not reported.</summary>
     public partial Definition.SupportedDeviceCategoryBitmap? SupportedDeviceCategories { get; internal set; }
 

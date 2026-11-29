@@ -23,6 +23,9 @@ public partial class SmokeCoAlarmCluster : MatterCluster, IObservable<SmokeCoAla
     /// <inheritdoc />
     public override uint ClusterId => Definition.Id;
 
+    /// <inheritdoc />
+    public override string Title => "SmokeCoAlarm";
+
     /// <summary>ExpressedState (0x0000), or null when not reported.</summary>
     public partial Definition.ExpressedStateEnum? ExpressedState { get; internal set; }
 
@@ -215,7 +218,7 @@ public partial class SmokeCoAlarmCluster : MatterCluster, IObservable<SmokeCoAla
     };
 
     /// <summary>Invokes the SelfTestRequest command (0x0000).</summary>
-    [Operation]
+    [Operation(Title = "Self test request")]
     public Task SelfTestRequestAsync(CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.SelfTestRequest, Definition.CommandNames.SelfTestRequest, null, isTimed: false, cancellationToken);
 

@@ -22,6 +22,9 @@ public partial class FanControlCluster : MatterCluster
     /// <inheritdoc />
     public override uint ClusterId => Definition.Id;
 
+    /// <inheritdoc />
+    public override string Title => "FanControl";
+
     /// <summary>FanMode (0x0000), or null when not reported.</summary>
     public partial Definition.FanModeEnum? FanMode { get; internal set; }
 
@@ -123,7 +126,7 @@ public partial class FanControlCluster : MatterCluster
     }
 
     /// <summary>Invokes the Step command (0x0000).</summary>
-    [Operation]
+    [Operation(Title = "Step")]
     public Task StepAsync(Definition.StepDirectionEnum direction, bool? wrap, bool? lowestOff, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.Step, Definition.CommandNames.Step, new Definition.StepRequest { Direction = direction, Wrap = wrap, LowestOff = lowestOff }, isTimed: false, cancellationToken);
 

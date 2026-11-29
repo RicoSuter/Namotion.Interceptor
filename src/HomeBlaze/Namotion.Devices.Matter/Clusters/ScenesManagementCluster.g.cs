@@ -22,6 +22,9 @@ public partial class ScenesManagementCluster : MatterCluster
     /// <inheritdoc />
     public override uint ClusterId => Definition.Id;
 
+    /// <inheritdoc />
+    public override string Title => "ScenesManagement";
+
     /// <summary>SceneTableSize (0x0001), or null when not reported.</summary>
     public partial ushort? SceneTableSize { get; internal set; }
 
@@ -73,7 +76,7 @@ public partial class ScenesManagementCluster : MatterCluster
         => Definition.StoreSceneResponse.Read(await InvokeAsync(Definition.Commands.StoreScene, Definition.CommandNames.StoreScene, new Definition.StoreSceneRequest { GroupId = ToUInt16(groupId, nameof(groupId)), SceneId = ToUInt8(sceneId, nameof(sceneId)) }, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the RecallScene command (0x0005).</summary>
-    [Operation]
+    [Operation(Title = "Recall scene")]
     public Task RecallSceneAsync(int groupId, int sceneId, long? transitionTime, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.RecallScene, Definition.CommandNames.RecallScene, new Definition.RecallSceneRequest { GroupId = ToUInt16(groupId, nameof(groupId)), SceneId = ToUInt8(sceneId, nameof(sceneId)), TransitionTime = ToUInt32(transitionTime, nameof(transitionTime)) }, isTimed: false, cancellationToken);
 

@@ -22,6 +22,9 @@ public partial class ModeSelectCluster : MatterCluster
     /// <inheritdoc />
     public override uint ClusterId => Definition.Id;
 
+    /// <inheritdoc />
+    public override string Title => "ModeSelect";
+
     /// <summary>Description (0x0000), or null when not reported.</summary>
     public partial string? Description { get; internal set; }
 
@@ -81,7 +84,7 @@ public partial class ModeSelectCluster : MatterCluster
     }
 
     /// <summary>Invokes the ChangeToMode command (0x0000).</summary>
-    [Operation]
+    [Operation(Title = "Change to mode")]
     public Task ChangeToModeAsync(int newMode, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.ChangeToMode, Definition.CommandNames.ChangeToMode, new Definition.ChangeToModeRequest { NewMode = ToUInt8(newMode, nameof(newMode)) }, isTimed: false, cancellationToken);
 

@@ -22,6 +22,9 @@ public partial class OnOffCluster : MatterCluster
     /// <inheritdoc />
     public override uint ClusterId => Definition.Id;
 
+    /// <inheritdoc />
+    public override string Title => "OnOff";
+
     /// <summary>OnOff (0x0000), or null when not reported.</summary>
     public partial bool? OnOff { get; internal set; }
 
@@ -74,32 +77,32 @@ public partial class OnOffCluster : MatterCluster
     }
 
     /// <summary>Invokes the Off command (0x0000).</summary>
-    [Operation]
+    [Operation(Title = "Off")]
     public Task OffAsync(CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.Off, Definition.CommandNames.Off, null, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the On command (0x0001).</summary>
-    [Operation]
+    [Operation(Title = "On")]
     public Task OnAsync(CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.On, Definition.CommandNames.On, null, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the Toggle command (0x0002).</summary>
-    [Operation]
+    [Operation(Title = "Toggle")]
     public Task ToggleAsync(CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.Toggle, Definition.CommandNames.Toggle, null, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the OffWithEffect command (0x0040).</summary>
-    [Operation]
+    [Operation(Title = "Off with effect")]
     public Task OffWithEffectAsync(Definition.EffectIdentifierEnum effectIdentifier, int effectVariant, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.OffWithEffect, Definition.CommandNames.OffWithEffect, new Definition.OffWithEffectRequest { EffectIdentifier = effectIdentifier, EffectVariant = ToUInt8(effectVariant, nameof(effectVariant)) }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the OnWithRecallGlobalScene command (0x0041).</summary>
-    [Operation]
+    [Operation(Title = "On with recall global scene")]
     public Task OnWithRecallGlobalSceneAsync(CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.OnWithRecallGlobalScene, Definition.CommandNames.OnWithRecallGlobalScene, null, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the OnWithTimedOff command (0x0042).</summary>
-    [Operation]
+    [Operation(Title = "On with timed off")]
     public Task OnWithTimedOffAsync(Definition.OnOffControlBitmap onOffControl, int onTime, int offWaitTime, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.OnWithTimedOff, Definition.CommandNames.OnWithTimedOff, new Definition.OnWithTimedOffRequest { OnOffControl = onOffControl, OnTime = ToUInt16(onTime, nameof(onTime)), OffWaitTime = ToUInt16(offWaitTime, nameof(offWaitTime)) }, isTimed: false, cancellationToken);
 

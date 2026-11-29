@@ -22,6 +22,9 @@ public partial class UnitLocalizationCluster : MatterCluster
     /// <inheritdoc />
     public override uint ClusterId => Definition.Id;
 
+    /// <inheritdoc />
+    public override string Title => "UnitLocalization";
+
     /// <summary>TemperatureUnit (0x0000), or null when not reported.</summary>
     public partial Definition.TempUnitEnum? TemperatureUnit { get; internal set; }
 

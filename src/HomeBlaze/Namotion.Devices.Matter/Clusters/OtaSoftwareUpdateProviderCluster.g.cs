@@ -23,6 +23,9 @@ public partial class OtaSoftwareUpdateProviderCluster : MatterCluster
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
+    public override string Title => "OtaSoftwareUpdateProvider";
+
+    /// <inheritdoc />
     internal override ReadOnlySpan<uint> GetAttributeIds() => [];
 
     /// <inheritdoc />

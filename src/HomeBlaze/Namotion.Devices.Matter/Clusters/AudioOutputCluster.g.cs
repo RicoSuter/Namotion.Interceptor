@@ -22,6 +22,9 @@ public partial class AudioOutputCluster : MatterCluster
     /// <inheritdoc />
     public override uint ClusterId => Definition.Id;
 
+    /// <inheritdoc />
+    public override string Title => "AudioOutput";
+
     /// <summary>OutputList (0x0000), or null when not reported.</summary>
     public partial IReadOnlyList<Definition.OutputInfoStruct>? OutputList { get; internal set; }
 
@@ -53,12 +56,12 @@ public partial class AudioOutputCluster : MatterCluster
     }
 
     /// <summary>Invokes the SelectOutput command (0x0000).</summary>
-    [Operation]
+    [Operation(Title = "Select output")]
     public Task SelectOutputAsync(int index, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.SelectOutput, Definition.CommandNames.SelectOutput, new Definition.SelectOutputRequest { Index = ToUInt8(index, nameof(index)) }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the RenameOutput command (0x0001).</summary>
-    [Operation]
+    [Operation(Title = "Rename output")]
     public Task RenameOutputAsync(int index, string name, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.RenameOutput, Definition.CommandNames.RenameOutput, new Definition.RenameOutputRequest { Index = ToUInt8(index, nameof(index)), Name = name }, isTimed: false, cancellationToken);
 }

@@ -22,6 +22,9 @@ public partial class GroupKeyManagementCluster : MatterCluster
     /// <inheritdoc />
     public override uint ClusterId => Definition.Id;
 
+    /// <inheritdoc />
+    public override string Title => "GroupKeyManagement";
+
     /// <summary>GroupKeyMap (0x0000), or null when not reported.</summary>
     public partial IReadOnlyList<Definition.GroupKeyMapStruct>? GroupKeyMap { get; internal set; }
 

@@ -22,6 +22,9 @@ public partial class DishwasherModeCluster : MatterCluster
     /// <inheritdoc />
     public override uint ClusterId => Definition.Id;
 
+    /// <inheritdoc />
+    public override string Title => "DishwasherMode";
+
     /// <summary>SupportedModes (0x0000), or null when not reported.</summary>
     public partial IReadOnlyList<Definition.ModeOptionStruct>? SupportedModes { get; internal set; }
 

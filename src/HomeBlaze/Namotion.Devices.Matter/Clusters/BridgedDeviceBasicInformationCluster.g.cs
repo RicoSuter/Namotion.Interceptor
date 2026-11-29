@@ -23,6 +23,9 @@ public partial class BridgedDeviceBasicInformationCluster : MatterCluster, IObse
     /// <inheritdoc />
     public override uint ClusterId => Definition.Id;
 
+    /// <inheritdoc />
+    public override string Title => "BridgedDeviceBasicInformation";
+
     /// <summary>VendorName (0x0001), or null when not reported.</summary>
     public partial string? VendorName { get; internal set; }
 

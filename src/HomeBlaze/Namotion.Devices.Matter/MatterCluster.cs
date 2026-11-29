@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Reactive.Subjects;
+using HomeBlaze.Abstractions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor.Attributes;
@@ -13,7 +14,7 @@ namespace Namotion.Devices.Matter;
 /// specification units and null when the cluster does not report them or the device is unavailable.
 /// </summary>
 [InterceptorSubject]
-public abstract partial class MatterCluster
+public abstract partial class MatterCluster : ITitleProvider
 {
     private static readonly TimeSpan TimedRequestTimeout = TimeSpan.FromSeconds(10);
 
@@ -33,6 +34,9 @@ public abstract partial class MatterCluster
 
     /// <summary>Gets the cluster ID.</summary>
     public abstract uint ClusterId { get; }
+
+    /// <summary>Gets the cluster name of the matter.js data model, such as <c>OnOff</c>.</summary>
+    public abstract string Title { get; }
 
     /// <summary>Gets the endpoint number.</summary>
     public ushort EndpointNumber { get; }

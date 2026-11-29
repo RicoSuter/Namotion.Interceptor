@@ -107,4 +107,19 @@ public class MatterReconciliationTests
         // Assert
         Assert.Equal([7UL], session.Controller.Nodes.Keys);
     }
+
+    [Fact]
+    public async Task WhenEndpointListsItsClusters_ThenClustersAreOrderedByIdAndTitledWithTheirNames()
+    {
+        // Arrange
+        var node = new MatterNodeBuilder(7).Endpoint(1, 0, [DeviceTypes.OnOffLight], OnOff.Id, Identify.Id).Build();
+
+        // Act
+        await using var session = await MatterTestSession.StartAsync(node);
+
+        // Assert
+        var clusters = session.Controller.Nodes[7].Devices[1].Clusters;
+        Assert.Equal([Identify.Id, OnOff.Id, Descriptor.Id], clusters.Keys);
+        Assert.Equal(["Identify", "OnOff", "Descriptor"], clusters.Values.Select(cluster => cluster.Title));
+    }
 }

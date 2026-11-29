@@ -22,6 +22,9 @@ public partial class WindowCoveringCluster : MatterCluster
     /// <inheritdoc />
     public override uint ClusterId => Definition.Id;
 
+    /// <inheritdoc />
+    public override string Title => "WindowCovering";
+
     /// <summary>Type (0x0000), or null when not reported.</summary>
     public partial Definition.TypeEnum? Type { get; internal set; }
 
@@ -137,27 +140,27 @@ public partial class WindowCoveringCluster : MatterCluster
     }
 
     /// <summary>Invokes the UpOrOpen command (0x0000).</summary>
-    [Operation]
+    [Operation(Title = "Up or open")]
     public Task UpOrOpenAsync(CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.UpOrOpen, Definition.CommandNames.UpOrOpen, null, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the DownOrClose command (0x0001).</summary>
-    [Operation]
+    [Operation(Title = "Down or close")]
     public Task DownOrCloseAsync(CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.DownOrClose, Definition.CommandNames.DownOrClose, null, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the StopMotion command (0x0002).</summary>
-    [Operation]
+    [Operation(Title = "Stop motion")]
     public Task StopMotionAsync(CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.StopMotion, Definition.CommandNames.StopMotion, null, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the GoToLiftPercentage command (0x0005).</summary>
-    [Operation]
+    [Operation(Title = "Go to lift percentage")]
     public Task GoToLiftPercentageAsync(int liftPercent100thsValue, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.GoToLiftPercentage, Definition.CommandNames.GoToLiftPercentage, new Definition.GoToLiftPercentageRequest { LiftPercent100thsValue = ToUInt16(liftPercent100thsValue, nameof(liftPercent100thsValue)) }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the GoToTiltPercentage command (0x0008).</summary>
-    [Operation]
+    [Operation(Title = "Go to tilt percentage")]
     public Task GoToTiltPercentageAsync(int tiltPercent100thsValue, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.GoToTiltPercentage, Definition.CommandNames.GoToTiltPercentage, new Definition.GoToTiltPercentageRequest { TiltPercent100thsValue = ToUInt16(tiltPercent100thsValue, nameof(tiltPercent100thsValue)) }, isTimed: false, cancellationToken);
 

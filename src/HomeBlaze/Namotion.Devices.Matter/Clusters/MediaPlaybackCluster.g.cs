@@ -23,6 +23,9 @@ public partial class MediaPlaybackCluster : MatterCluster, IObservable<MediaPlay
     /// <inheritdoc />
     public override uint ClusterId => Definition.Id;
 
+    /// <inheritdoc />
+    public override string Title => "MediaPlayback";
+
     /// <summary>CurrentState (0x0000), or null when not reported.</summary>
     public partial Definition.PlaybackStateEnum? CurrentState { get; internal set; }
 
@@ -174,17 +177,17 @@ public partial class MediaPlaybackCluster : MatterCluster, IObservable<MediaPlay
         => Definition.PlaybackResponse.Read(await InvokeAsync(Definition.Commands.Seek, Definition.CommandNames.Seek, request, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the ActivateAudioTrack command (0x000C).</summary>
-    [Operation]
+    [Operation(Title = "Activate audio track")]
     public Task ActivateAudioTrackAsync(string trackId, int? audioOutputIndex, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.ActivateAudioTrack, Definition.CommandNames.ActivateAudioTrack, new Definition.ActivateAudioTrackRequest { TrackId = trackId, AudioOutputIndex = ToUInt8(audioOutputIndex, nameof(audioOutputIndex)) }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the ActivateTextTrack command (0x000D).</summary>
-    [Operation]
+    [Operation(Title = "Activate text track")]
     public Task ActivateTextTrackAsync(string trackId, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.ActivateTextTrack, Definition.CommandNames.ActivateTextTrack, new Definition.ActivateTextTrackRequest { TrackId = trackId }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the DeactivateTextTrack command (0x000E).</summary>
-    [Operation]
+    [Operation(Title = "Deactivate text track")]
     public Task DeactivateTextTrackAsync(CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.DeactivateTextTrack, Definition.CommandNames.DeactivateTextTrack, null, isTimed: false, cancellationToken);
 }

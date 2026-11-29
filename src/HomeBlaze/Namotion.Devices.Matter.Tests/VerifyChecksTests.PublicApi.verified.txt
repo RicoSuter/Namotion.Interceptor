@@ -12,7 +12,7 @@ namespace Namotion.Devices.Matter
         public System.IDisposable Subscribe(System.IObserver<HomeBlaze.Abstractions.Inputs.ButtonEvent> observer) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public abstract class MatterCluster : Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    public abstract class MatterCluster : HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
     {
         public System.Collections.Generic.IReadOnlyList<uint>? AcceptedCommandList { get; }
         public System.Collections.Generic.IReadOnlyList<uint>? AttributeList { get; }
@@ -21,6 +21,7 @@ namespace Namotion.Devices.Matter
         public ushort EndpointNumber { get; }
         public uint? FeatureMap { get; }
         public System.Collections.Generic.IReadOnlyList<uint>? GeneratedCommandList { get; }
+        public abstract string Title { get; }
         public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
         public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
         protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }

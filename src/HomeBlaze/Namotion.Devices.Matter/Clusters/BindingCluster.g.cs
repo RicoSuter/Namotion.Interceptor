@@ -22,6 +22,9 @@ public partial class BindingCluster : MatterCluster
     /// <inheritdoc />
     public override uint ClusterId => Definition.Id;
 
+    /// <inheritdoc />
+    public override string Title => "Binding";
+
     /// <summary>Binding (0x0000), or null when not reported.</summary>
     public partial IReadOnlyList<Definition.TargetStruct>? Binding { get; internal set; }
 

@@ -22,6 +22,9 @@ public partial class ApplicationLauncherCluster : MatterCluster
     /// <inheritdoc />
     public override uint ClusterId => Definition.Id;
 
+    /// <inheritdoc />
+    public override string Title => "ApplicationLauncher";
+
     /// <summary>CatalogList (0x0000), or null when not reported.</summary>
     public partial IReadOnlyList<ushort>? CatalogList { get; internal set; }
 

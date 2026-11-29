@@ -22,6 +22,9 @@ public partial class NetworkCommissioningCluster : MatterCluster
     /// <inheritdoc />
     public override uint ClusterId => Definition.Id;
 
+    /// <inheritdoc />
+    public override string Title => "NetworkCommissioning";
+
     /// <summary>MaxNetworks (0x0000), or null when not reported.</summary>
     public partial byte? MaxNetworks { get; internal set; }
 

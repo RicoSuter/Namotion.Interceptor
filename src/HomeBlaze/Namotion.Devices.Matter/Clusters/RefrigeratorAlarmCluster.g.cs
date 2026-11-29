@@ -23,6 +23,9 @@ public partial class RefrigeratorAlarmCluster : MatterCluster, IObservable<Refri
     /// <inheritdoc />
     public override uint ClusterId => Definition.Id;
 
+    /// <inheritdoc />
+    public override string Title => "RefrigeratorAlarm";
+
     /// <summary>Mask (0x0000), or null when not reported.</summary>
     public partial Definition.AlarmBitmap? Mask { get; internal set; }
 
@@ -81,7 +84,7 @@ public partial class RefrigeratorAlarmCluster : MatterCluster, IObservable<Refri
     };
 
     /// <summary>Invokes the Reset command (0x0000).</summary>
-    [Operation]
+    [Operation(Title = "Reset")]
     public Task ResetAsync(Definition.AlarmBitmap alarms, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.Reset, Definition.CommandNames.Reset, new Definition.ResetRequest { Alarms = alarms }, isTimed: false, cancellationToken);
 }

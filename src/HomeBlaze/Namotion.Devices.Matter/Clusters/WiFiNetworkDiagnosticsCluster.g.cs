@@ -23,6 +23,9 @@ public partial class WiFiNetworkDiagnosticsCluster : MatterCluster, IObservable<
     /// <inheritdoc />
     public override uint ClusterId => Definition.Id;
 
+    /// <inheritdoc />
+    public override string Title => "WiFiNetworkDiagnostics";
+
     /// <summary>Bssid (0x0000), or null when not reported.</summary>
     public partial byte[]? Bssid { get; internal set; }
 

@@ -22,6 +22,9 @@ public partial class TemperatureControlCluster : MatterCluster
     /// <inheritdoc />
     public override uint ClusterId => Definition.Id;
 
+    /// <inheritdoc />
+    public override string Title => "TemperatureControl";
+
     /// <summary>TemperatureSetpoint (0x0000), or null when not reported.</summary>
     public partial short? TemperatureSetpoint { get; internal set; }
 
@@ -81,7 +84,7 @@ public partial class TemperatureControlCluster : MatterCluster
     }
 
     /// <summary>Invokes the SetTemperature command (0x0000).</summary>
-    [Operation]
+    [Operation(Title = "Set temperature")]
     public Task SetTemperatureAsync(int? targetTemperature, int? targetTemperatureLevel, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.SetTemperature, Definition.CommandNames.SetTemperature, new Definition.SetTemperatureRequest { TargetTemperature = ToInt16(targetTemperature, nameof(targetTemperature)), TargetTemperatureLevel = ToUInt8(targetTemperatureLevel, nameof(targetTemperatureLevel)) }, isTimed: false, cancellationToken);
 }

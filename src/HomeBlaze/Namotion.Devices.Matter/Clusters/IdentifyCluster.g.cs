@@ -22,6 +22,9 @@ public partial class IdentifyCluster : MatterCluster
     /// <inheritdoc />
     public override uint ClusterId => Definition.Id;
 
+    /// <inheritdoc />
+    public override string Title => "Identify";
+
     /// <summary>IdentifyTime (0x0000), or null when not reported.</summary>
     public partial ushort? IdentifyTime { get; internal set; }
 
@@ -53,12 +56,12 @@ public partial class IdentifyCluster : MatterCluster
     }
 
     /// <summary>Invokes the Identify command (0x0000).</summary>
-    [Operation]
+    [Operation(Title = "Identify")]
     public Task IdentifyAsync(int identifyTime, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.Identify, Definition.CommandNames.Identify, new Definition.IdentifyRequest { IdentifyTime = ToUInt16(identifyTime, nameof(identifyTime)) }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the TriggerEffect command (0x0040).</summary>
-    [Operation]
+    [Operation(Title = "Trigger effect")]
     public Task TriggerEffectAsync(Definition.EffectIdentifierEnum effectIdentifier, Definition.EffectVariantEnum effectVariant, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.TriggerEffect, Definition.CommandNames.TriggerEffect, new Definition.TriggerEffectRequest { EffectIdentifier = effectIdentifier, EffectVariant = effectVariant }, isTimed: false, cancellationToken);
 

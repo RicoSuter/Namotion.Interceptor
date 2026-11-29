@@ -23,6 +23,9 @@ public partial class WaterHeaterManagementCluster : MatterCluster, IObservable<W
     /// <inheritdoc />
     public override uint ClusterId => Definition.Id;
 
+    /// <inheritdoc />
+    public override string Title => "WaterHeaterManagement";
+
     /// <summary>HeaterTypes (0x0000), or null when not reported.</summary>
     public partial Definition.WaterHeaterHeatSourceBitmap? HeaterTypes { get; internal set; }
 
@@ -105,7 +108,7 @@ public partial class WaterHeaterManagementCluster : MatterCluster, IObservable<W
         => InvokeAsync(Definition.Commands.Boost, Definition.CommandNames.Boost, request, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the CancelBoost command (0x0001).</summary>
-    [Operation]
+    [Operation(Title = "Cancel boost")]
     public Task CancelBoostAsync(CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.CancelBoost, Definition.CommandNames.CancelBoost, null, isTimed: false, cancellationToken);
 }

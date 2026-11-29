@@ -24,6 +24,9 @@ public partial class AccountLoginCluster : MatterCluster, IObservable<AccountLog
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
+    public override string Title => "AccountLogin";
+
+    /// <inheritdoc />
     internal override ReadOnlySpan<uint> GetAttributeIds() => [];
 
     /// <inheritdoc />
@@ -55,7 +58,7 @@ public partial class AccountLoginCluster : MatterCluster, IObservable<AccountLog
         => Definition.GetSetupPinResponse.Read(await InvokeAsync(Definition.Commands.GetSetupPin, Definition.CommandNames.GetSetupPin, new Definition.GetSetupPinRequest { TempAccountIdentifier = tempAccountIdentifier }, isTimed: true, cancellationToken));
 
     /// <summary>Invokes the Login command (0x0002).</summary>
-    [Operation]
+    [Operation(Title = "Login")]
     public Task LoginAsync(string tempAccountIdentifier, string setupPin, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.Login, Definition.CommandNames.Login, new Definition.LoginRequest { TempAccountIdentifier = tempAccountIdentifier, SetupPin = setupPin }, isTimed: true, cancellationToken);
 
@@ -64,7 +67,7 @@ public partial class AccountLoginCluster : MatterCluster, IObservable<AccountLog
         => InvokeAsync(Definition.Commands.Login, Definition.CommandNames.Login, request, isTimed: true, cancellationToken);
 
     /// <summary>Invokes the Logout command (0x0003).</summary>
-    [Operation]
+    [Operation(Title = "Logout")]
     public Task LogoutAsync(CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.Logout, Definition.CommandNames.Logout, new Definition.LogoutRequest {  }, isTimed: true, cancellationToken);
 

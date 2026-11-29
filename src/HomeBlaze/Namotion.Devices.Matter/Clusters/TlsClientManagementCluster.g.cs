@@ -22,6 +22,9 @@ public partial class TlsClientManagementCluster : MatterCluster
     /// <inheritdoc />
     public override uint ClusterId => Definition.Id;
 
+    /// <inheritdoc />
+    public override string Title => "TlsClientManagement";
+
     /// <summary>MaxProvisioned (0x0000), or null when not reported.</summary>
     public partial byte? MaxProvisioned { get; internal set; }
 
@@ -61,7 +64,7 @@ public partial class TlsClientManagementCluster : MatterCluster
         => Definition.FindEndpointResponse.Read(await InvokeAsync(Definition.Commands.FindEndpoint, Definition.CommandNames.FindEndpoint, new Definition.FindEndpointRequest { EndpointId = ToUInt16(endpointId, nameof(endpointId)) }, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the RemoveEndpoint command (0x0004).</summary>
-    [Operation]
+    [Operation(Title = "Remove endpoint")]
     public Task RemoveEndpointAsync(int endpointId, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.RemoveEndpoint, Definition.CommandNames.RemoveEndpoint, new Definition.RemoveEndpointRequest { EndpointId = ToUInt16(endpointId, nameof(endpointId)) }, isTimed: false, cancellationToken);
 }

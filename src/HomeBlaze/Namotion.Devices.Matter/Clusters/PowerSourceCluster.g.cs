@@ -23,6 +23,9 @@ public partial class PowerSourceCluster : MatterCluster, IObservable<PowerSource
     /// <inheritdoc />
     public override uint ClusterId => Definition.Id;
 
+    /// <inheritdoc />
+    public override string Title => "PowerSource";
+
     /// <summary>Status (0x0000), or null when not reported.</summary>
     public partial Definition.PowerSourceStatusEnum? Status { get; internal set; }
 

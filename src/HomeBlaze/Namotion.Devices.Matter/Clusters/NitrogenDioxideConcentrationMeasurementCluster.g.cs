@@ -22,6 +22,9 @@ public partial class NitrogenDioxideConcentrationMeasurementCluster : MatterClus
     /// <inheritdoc />
     public override uint ClusterId => Definition.Id;
 
+    /// <inheritdoc />
+    public override string Title => "NitrogenDioxideConcentrationMeasurement";
+
     /// <summary>MeasuredValue (0x0000), or null when not reported.</summary>
     public partial float? MeasuredValue { get; internal set; }
 

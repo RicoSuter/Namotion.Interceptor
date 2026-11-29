@@ -23,6 +23,9 @@ public partial class ContentControlCluster : MatterCluster, IObservable<ContentC
     /// <inheritdoc />
     public override uint ClusterId => Definition.Id;
 
+    /// <inheritdoc />
+    public override string Title => "ContentControl";
+
     /// <summary>Enabled (0x0000), or null when not reported.</summary>
     public partial bool? Enabled { get; internal set; }
 
@@ -135,7 +138,7 @@ public partial class ContentControlCluster : MatterCluster, IObservable<ContentC
     };
 
     /// <summary>Invokes the UpdatePin command (0x0000).</summary>
-    [Operation]
+    [Operation(Title = "Update pin")]
     public Task UpdatePinAsync(string oldPin, string newPin, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.UpdatePin, Definition.CommandNames.UpdatePin, new Definition.UpdatePinRequest { OldPin = oldPin, NewPin = newPin }, isTimed: true, cancellationToken);
 
@@ -144,42 +147,42 @@ public partial class ContentControlCluster : MatterCluster, IObservable<ContentC
         => Definition.ResetPinResponse.Read(await InvokeAsync(Definition.Commands.ResetPin, Definition.CommandNames.ResetPin, null, isTimed: true, cancellationToken));
 
     /// <summary>Invokes the Enable command (0x0003).</summary>
-    [Operation]
+    [Operation(Title = "Enable")]
     public Task EnableAsync(CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.Enable, Definition.CommandNames.Enable, null, isTimed: true, cancellationToken);
 
     /// <summary>Invokes the Disable command (0x0004).</summary>
-    [Operation]
+    [Operation(Title = "Disable")]
     public Task DisableAsync(CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.Disable, Definition.CommandNames.Disable, null, isTimed: true, cancellationToken);
 
     /// <summary>Invokes the AddBonusTime command (0x0005).</summary>
-    [Operation]
+    [Operation(Title = "Add bonus time")]
     public Task AddBonusTimeAsync(string? pinCode, long bonusTime, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.AddBonusTime, Definition.CommandNames.AddBonusTime, new Definition.AddBonusTimeRequest { PinCode = pinCode, BonusTime = ToUInt32(bonusTime, nameof(bonusTime)) }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the SetScreenDailyTime command (0x0006).</summary>
-    [Operation]
+    [Operation(Title = "Set screen daily time")]
     public Task SetScreenDailyTimeAsync(long screenTime, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.SetScreenDailyTime, Definition.CommandNames.SetScreenDailyTime, new Definition.SetScreenDailyTimeRequest { ScreenTime = ToUInt32(screenTime, nameof(screenTime)) }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the BlockUnratedContent command (0x0007).</summary>
-    [Operation]
+    [Operation(Title = "Block unrated content")]
     public Task BlockUnratedContentAsync(CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.BlockUnratedContent, Definition.CommandNames.BlockUnratedContent, null, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the UnblockUnratedContent command (0x0008).</summary>
-    [Operation]
+    [Operation(Title = "Unblock unrated content")]
     public Task UnblockUnratedContentAsync(CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.UnblockUnratedContent, Definition.CommandNames.UnblockUnratedContent, null, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the SetOnDemandRatingThreshold command (0x0009).</summary>
-    [Operation]
+    [Operation(Title = "Set on demand rating threshold")]
     public Task SetOnDemandRatingThresholdAsync(string rating, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.SetOnDemandRatingThreshold, Definition.CommandNames.SetOnDemandRatingThreshold, new Definition.SetOnDemandRatingThresholdRequest { Rating = rating }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the SetScheduledContentRatingThreshold command (0x000A).</summary>
-    [Operation]
+    [Operation(Title = "Set scheduled content rating threshold")]
     public Task SetScheduledContentRatingThresholdAsync(string rating, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.SetScheduledContentRatingThreshold, Definition.CommandNames.SetScheduledContentRatingThreshold, new Definition.SetScheduledContentRatingThresholdRequest { Rating = rating }, isTimed: false, cancellationToken);
 

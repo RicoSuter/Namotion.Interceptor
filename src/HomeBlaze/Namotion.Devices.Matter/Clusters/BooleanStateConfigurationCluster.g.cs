@@ -23,6 +23,9 @@ public partial class BooleanStateConfigurationCluster : MatterCluster, IObservab
     /// <inheritdoc />
     public override uint ClusterId => Definition.Id;
 
+    /// <inheritdoc />
+    public override string Title => "BooleanStateConfiguration";
+
     /// <summary>CurrentSensitivityLevel (0x0000), or null when not reported.</summary>
     public partial byte? CurrentSensitivityLevel { get; internal set; }
 
@@ -116,12 +119,12 @@ public partial class BooleanStateConfigurationCluster : MatterCluster, IObservab
     };
 
     /// <summary>Invokes the SuppressAlarm command (0x0000).</summary>
-    [Operation]
+    [Operation(Title = "Suppress alarm")]
     public Task SuppressAlarmAsync(Definition.AlarmModeBitmap alarmsToSuppress, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.SuppressAlarm, Definition.CommandNames.SuppressAlarm, new Definition.SuppressAlarmRequest { AlarmsToSuppress = alarmsToSuppress }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the EnableDisableAlarm command (0x0001).</summary>
-    [Operation]
+    [Operation(Title = "Enable disable alarm")]
     public Task EnableDisableAlarmAsync(Definition.AlarmModeBitmap alarmsToEnableDisable, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.EnableDisableAlarm, Definition.CommandNames.EnableDisableAlarm, new Definition.EnableDisableAlarmRequest { AlarmsToEnableDisable = alarmsToEnableDisable }, isTimed: false, cancellationToken);
 

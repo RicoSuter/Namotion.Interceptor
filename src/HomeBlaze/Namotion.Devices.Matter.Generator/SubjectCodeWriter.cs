@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using Namotion.Matter.Generator;
 using Namotion.Matter.Generator.Model;
 
@@ -48,6 +49,30 @@ public static class SubjectCodeWriter
     public static bool IsOperation(ClusterDefinition cluster, CommandDefinition command, OperationLists operations)
         => !operations.Denied.Contains(cluster.Name) && !operations.Denied.Contains($"{cluster.Name}.{command.Name}") && command.ResponseName is null && HasFieldByFieldForm(command);
 
+    /// <summary>
+    /// Gets the title of a generated operation: the words of the specification name with all but the first in lower
+    /// case, acronyms kept, such as <c>Move to level with on/off</c> for <c>MoveToLevelWithOnOff</c>.
+    /// </summary>
+    public static string GetOperationTitle(string specificationName)
+    {
+        var words = SplitWords(specificationName);
+        var title = new StringBuilder();
+        for (var index = 0; index < words.Count; index++)
+        {
+            var word = words[index];
+            var isAcronym = word.Length > 1 && word.All(character => !char.IsLower(character));
+            var text = index == 0 || isAcronym ? word : word.ToLowerInvariant();
+            if (index > 0)
+            {
+                title.Append(words[index - 1] == "On" && word == "Off" ? '/' : ' ');
+            }
+
+            title.Append(text);
+        }
+
+        return title.ToString();
+    }
+
     /// <summary>Writes the file of one cluster subject.</summary>
     public static string WriteCluster(string version, ClusterDefinition cluster, OperationLists operations)
     {
@@ -67,6 +92,9 @@ public static class SubjectCodeWriter
         writer.Line();
         writer.Line("/// <inheritdoc />");
         writer.Line($"public override uint ClusterId => {DefinitionAlias}.Id;");
+        writer.Line();
+        writer.Line("/// <inheritdoc />");
+        writer.Line($"public override string Title => {CodeWriter.Literal(cluster.SpecificationName)};");
 
         var attributes = cluster.Attributes;
         foreach (var attribute in attributes)
@@ -242,7 +270,8 @@ public static class SubjectCodeWriter
             return null;
         }
 
-        return operations.ConfirmedCommands.Contains($"{cluster.Name}.{command.Name}") ? "[Operation(RequiresConfirmation = true)]" : "[Operation]";
+        var confirmation = operations.ConfirmedCommands.Contains($"{cluster.Name}.{command.Name}") ? ", RequiresConfirmation = true" : "";
+        return $"[Operation(Title = {CodeWriter.Literal(GetOperationTitle(command.SpecificationName))}{confirmation})]";
     }
 
     private static string? GetResponseTypeName(ClusterDefinition cluster, CommandDefinition command)
@@ -426,6 +455,26 @@ public static class SubjectCodeWriter
     {
         var parameter = MatterNames.ToPropertyName(name);
         return Keywords.Contains(parameter) ? "@" + parameter : parameter;
+    }
+
+    /// <summary>Splits a PascalCase name into words; a run of capitals is one word, such as <c>UTC</c> in <c>SetUTCTime</c>.</summary>
+    private static List<string> SplitWords(string name)
+    {
+        var words = new List<string>();
+        var start = 0;
+        for (var index = 1; index < name.Length; index++)
+        {
+            var isUpper = char.IsUpper(name[index]);
+            var startsWord = isUpper && (!char.IsUpper(name[index - 1]) || (index + 1 < name.Length && char.IsLower(name[index + 1])));
+            if (startsWord)
+            {
+                words.Add(name[start..index]);
+                start = index;
+            }
+        }
+
+        words.Add(name[start..]);
+        return words;
     }
 
     private static string Hex(uint value) => "0x" + value.ToString(value > 0xFFFF ? "X8" : "X4", CultureInfo.InvariantCulture);

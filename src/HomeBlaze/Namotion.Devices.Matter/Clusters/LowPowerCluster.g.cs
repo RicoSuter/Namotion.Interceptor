@@ -23,6 +23,9 @@ public partial class LowPowerCluster : MatterCluster
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
+    public override string Title => "LowPower";
+
+    /// <inheritdoc />
     internal override ReadOnlySpan<uint> GetAttributeIds() => [];
 
     /// <inheritdoc />
@@ -37,7 +40,7 @@ public partial class LowPowerCluster : MatterCluster
     }
 
     /// <summary>Invokes the Sleep command (0x0000).</summary>
-    [Operation]
+    [Operation(Title = "Sleep")]
     public Task SleepAsync(CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.Sleep, Definition.CommandNames.Sleep, null, isTimed: false, cancellationToken);
 }

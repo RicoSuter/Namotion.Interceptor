@@ -23,6 +23,9 @@ public partial class KeypadInputCluster : MatterCluster
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
+    public override string Title => "KeypadInput";
+
+    /// <inheritdoc />
     internal override ReadOnlySpan<uint> GetAttributeIds() => [];
 
     /// <inheritdoc />

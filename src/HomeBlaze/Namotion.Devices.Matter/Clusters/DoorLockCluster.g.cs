@@ -23,6 +23,9 @@ public partial class DoorLockCluster : MatterCluster, IObservable<DoorLockDoorLo
     /// <inheritdoc />
     public override uint ClusterId => Definition.Id;
 
+    /// <inheritdoc />
+    public override string Title => "DoorLock";
+
     /// <summary>LockState (0x0000), or null when not reported.</summary>
     public partial Definition.LockStateEnum? LockState { get; internal set; }
 
@@ -396,7 +399,7 @@ public partial class DoorLockCluster : MatterCluster, IObservable<DoorLockDoorLo
     };
 
     /// <summary>Invokes the LockDoor command (0x0000).</summary>
-    [Operation]
+    [Operation(Title = "Lock door")]
     public Task LockDoorAsync(CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.LockDoor, Definition.CommandNames.LockDoor, new Definition.LockDoorRequest {  }, isTimed: true, cancellationToken);
 
@@ -405,7 +408,7 @@ public partial class DoorLockCluster : MatterCluster, IObservable<DoorLockDoorLo
         => InvokeAsync(Definition.Commands.LockDoor, Definition.CommandNames.LockDoor, request, isTimed: true, cancellationToken);
 
     /// <summary>Invokes the UnlockDoor command (0x0001).</summary>
-    [Operation(RequiresConfirmation = true)]
+    [Operation(Title = "Unlock door", RequiresConfirmation = true)]
     public Task UnlockDoorAsync(CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.UnlockDoor, Definition.CommandNames.UnlockDoor, new Definition.UnlockDoorRequest {  }, isTimed: true, cancellationToken);
 
@@ -414,7 +417,7 @@ public partial class DoorLockCluster : MatterCluster, IObservable<DoorLockDoorLo
         => InvokeAsync(Definition.Commands.UnlockDoor, Definition.CommandNames.UnlockDoor, request, isTimed: true, cancellationToken);
 
     /// <summary>Invokes the UnlockWithTimeout command (0x0003).</summary>
-    [Operation(RequiresConfirmation = true)]
+    [Operation(Title = "Unlock with timeout", RequiresConfirmation = true)]
     public Task UnlockWithTimeoutAsync(int timeout, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.UnlockWithTimeout, Definition.CommandNames.UnlockWithTimeout, new Definition.UnlockWithTimeoutRequest { Timeout = ToUInt16(timeout, nameof(timeout)) }, isTimed: true, cancellationToken);
 
@@ -483,7 +486,7 @@ public partial class DoorLockCluster : MatterCluster, IObservable<DoorLockDoorLo
         => InvokeAsync(Definition.Commands.ClearCredential, Definition.CommandNames.ClearCredential, request, isTimed: true, cancellationToken);
 
     /// <summary>Invokes the UnboltDoor command (0x0027).</summary>
-    [Operation(RequiresConfirmation = true)]
+    [Operation(Title = "Unbolt door", RequiresConfirmation = true)]
     public Task UnboltDoorAsync(CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.UnboltDoor, Definition.CommandNames.UnboltDoor, new Definition.UnboltDoorRequest {  }, isTimed: true, cancellationToken);
 

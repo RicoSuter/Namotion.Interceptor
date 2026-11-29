@@ -22,6 +22,9 @@ public partial class TlsCertificateManagementCluster : MatterCluster
     /// <inheritdoc />
     public override uint ClusterId => Definition.Id;
 
+    /// <inheritdoc />
+    public override string Title => "TlsCertificateManagement";
+
     /// <summary>MaxRootCertificates (0x0000), or null when not reported.</summary>
     public partial byte? MaxRootCertificates { get; internal set; }
 
@@ -79,7 +82,7 @@ public partial class TlsCertificateManagementCluster : MatterCluster
         => Definition.LookupRootCertificateResponse.Read(await InvokeAsync(Definition.Commands.LookupRootCertificate, Definition.CommandNames.LookupRootCertificate, request, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the RemoveRootCertificate command (0x0006).</summary>
-    [Operation]
+    [Operation(Title = "Remove root certificate")]
     public Task RemoveRootCertificateAsync(int caid, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.RemoveRootCertificate, Definition.CommandNames.RemoveRootCertificate, new Definition.RemoveRootCertificateRequest { Caid = ToUInt16(caid, nameof(caid)) }, isTimed: false, cancellationToken);
 
@@ -100,7 +103,7 @@ public partial class TlsCertificateManagementCluster : MatterCluster
         => Definition.LookupClientCertificateResponse.Read(await InvokeAsync(Definition.Commands.LookupClientCertificate, Definition.CommandNames.LookupClientCertificate, request, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the RemoveClientCertificate command (0x000E).</summary>
-    [Operation]
+    [Operation(Title = "Remove client certificate")]
     public Task RemoveClientCertificateAsync(int ccdid, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.RemoveClientCertificate, Definition.CommandNames.RemoveClientCertificate, new Definition.RemoveClientCertificateRequest { Ccdid = ToUInt16(ccdid, nameof(ccdid)) }, isTimed: false, cancellationToken);
 }

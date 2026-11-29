@@ -23,6 +23,9 @@ public partial class EnergyEvseCluster : MatterCluster, IObservable<EnergyEvseEv
     /// <inheritdoc />
     public override uint ClusterId => Definition.Id;
 
+    /// <inheritdoc />
+    public override string Title => "EnergyEvse";
+
     /// <summary>State (0x0000), or null when not reported.</summary>
     public partial Definition.StateEnum? State { get; internal set; }
 
@@ -249,7 +252,7 @@ public partial class EnergyEvseCluster : MatterCluster, IObservable<EnergyEvseEv
     };
 
     /// <summary>Invokes the Disable command (0x0001).</summary>
-    [Operation]
+    [Operation(Title = "Disable")]
     public Task DisableAsync(CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.Disable, Definition.CommandNames.Disable, null, isTimed: true, cancellationToken);
 
@@ -262,7 +265,7 @@ public partial class EnergyEvseCluster : MatterCluster, IObservable<EnergyEvseEv
         => InvokeAsync(Definition.Commands.EnableDischarging, Definition.CommandNames.EnableDischarging, request, isTimed: true, cancellationToken);
 
     /// <summary>Invokes the StartDiagnostics command (0x0004).</summary>
-    [Operation]
+    [Operation(Title = "Start diagnostics")]
     public Task StartDiagnosticsAsync(CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.StartDiagnostics, Definition.CommandNames.StartDiagnostics, null, isTimed: true, cancellationToken);
 
@@ -275,7 +278,7 @@ public partial class EnergyEvseCluster : MatterCluster, IObservable<EnergyEvseEv
         => Definition.GetTargetsResponse.Read(await InvokeAsync(Definition.Commands.GetTargets, Definition.CommandNames.GetTargets, null, isTimed: true, cancellationToken));
 
     /// <summary>Invokes the ClearTargets command (0x0007).</summary>
-    [Operation]
+    [Operation(Title = "Clear targets")]
     public Task ClearTargetsAsync(CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.ClearTargets, Definition.CommandNames.ClearTargets, null, isTimed: true, cancellationToken);
 

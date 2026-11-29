@@ -23,6 +23,9 @@ public partial class MessagesCluster : MatterCluster, IObservable<MessagesMessag
     /// <inheritdoc />
     public override uint ClusterId => Definition.Id;
 
+    /// <inheritdoc />
+    public override string Title => "Messages";
+
     /// <summary>Messages (0x0000), or null when not reported.</summary>
     public partial IReadOnlyList<Definition.MessageStruct>? Messages { get; internal set; }
 

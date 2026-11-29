@@ -22,6 +22,9 @@ public partial class ServiceAreaCluster : MatterCluster
     /// <inheritdoc />
     public override uint ClusterId => Definition.Id;
 
+    /// <inheritdoc />
+    public override string Title => "ServiceArea";
+
     /// <summary>SupportedAreas (0x0000), or null when not reported.</summary>
     public partial IReadOnlyList<Definition.AreaStruct>? SupportedAreas { get; internal set; }
 

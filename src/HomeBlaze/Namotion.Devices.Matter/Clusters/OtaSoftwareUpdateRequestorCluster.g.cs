@@ -23,6 +23,9 @@ public partial class OtaSoftwareUpdateRequestorCluster : MatterCluster, IObserva
     /// <inheritdoc />
     public override uint ClusterId => Definition.Id;
 
+    /// <inheritdoc />
+    public override string Title => "OtaSoftwareUpdateRequestor";
+
     /// <summary>DefaultOtaProviders (0x0000), or null when not reported.</summary>
     public partial IReadOnlyList<Definition.ProviderLocation>? DefaultOtaProviders { get; internal set; }
 

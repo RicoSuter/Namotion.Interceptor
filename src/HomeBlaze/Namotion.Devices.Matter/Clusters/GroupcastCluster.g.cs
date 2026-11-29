@@ -23,6 +23,9 @@ public partial class GroupcastCluster : MatterCluster, IObservable<GroupcastGrou
     /// <inheritdoc />
     public override uint ClusterId => Definition.Id;
 
+    /// <inheritdoc />
+    public override string Title => "Groupcast";
+
     /// <summary>Membership (0x0000), or null when not reported.</summary>
     public partial IReadOnlyList<Definition.MembershipStruct>? Membership { get; internal set; }
 
@@ -100,7 +103,7 @@ public partial class GroupcastCluster : MatterCluster, IObservable<GroupcastGrou
         => Definition.LeaveGroupResponse.Read(await InvokeAsync(Definition.Commands.LeaveGroup, Definition.CommandNames.LeaveGroup, request, isTimed: false, cancellationToken));
 
     /// <summary>Invokes the UpdateGroupKey command (0x0003).</summary>
-    [Operation]
+    [Operation(Title = "Update group key")]
     public Task UpdateGroupKeyAsync(int groupId, int keySetId, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.UpdateGroupKey, Definition.CommandNames.UpdateGroupKey, new Definition.UpdateGroupKeyRequest { GroupId = ToUInt16(groupId, nameof(groupId)), KeySetId = ToUInt16(keySetId, nameof(keySetId)) }, isTimed: false, cancellationToken);
 
@@ -109,12 +112,12 @@ public partial class GroupcastCluster : MatterCluster, IObservable<GroupcastGrou
         => InvokeAsync(Definition.Commands.UpdateGroupKey, Definition.CommandNames.UpdateGroupKey, request, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the ConfigureAuxiliaryAcl command (0x0004).</summary>
-    [Operation]
+    [Operation(Title = "Configure auxiliary acl")]
     public Task ConfigureAuxiliaryAclAsync(int groupId, bool useAuxiliaryAcl, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.ConfigureAuxiliaryAcl, Definition.CommandNames.ConfigureAuxiliaryAcl, new Definition.ConfigureAuxiliaryAclRequest { GroupId = ToUInt16(groupId, nameof(groupId)), UseAuxiliaryAcl = useAuxiliaryAcl }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the GroupcastTesting command (0x0005).</summary>
-    [Operation]
+    [Operation(Title = "Groupcast testing")]
     public Task GroupcastTestingAsync(Definition.GroupcastTestingEnum testOperation, int? durationSeconds, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.GroupcastTesting, Definition.CommandNames.GroupcastTesting, new Definition.GroupcastTestingRequest { TestOperation = testOperation, DurationSeconds = ToUInt16(durationSeconds, nameof(durationSeconds)) }, isTimed: false, cancellationToken);
 }

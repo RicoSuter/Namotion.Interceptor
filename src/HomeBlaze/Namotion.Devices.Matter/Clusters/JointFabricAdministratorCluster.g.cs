@@ -22,6 +22,9 @@ public partial class JointFabricAdministratorCluster : MatterCluster
     /// <inheritdoc />
     public override uint ClusterId => Definition.Id;
 
+    /// <inheritdoc />
+    public override string Title => "JointFabricAdministrator";
+
     /// <summary>AdministratorFabricIndex (0x0000), or null when not reported.</summary>
     public partial byte? AdministratorFabricIndex { get; internal set; }
 

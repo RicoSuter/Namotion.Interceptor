@@ -22,6 +22,9 @@ public partial class CommodityMeteringCluster : MatterCluster
     /// <inheritdoc />
     public override uint ClusterId => Definition.Id;
 
+    /// <inheritdoc />
+    public override string Title => "CommodityMetering";
+
     /// <summary>MeteredQuantity (0x0000), or null when not reported.</summary>
     public partial IReadOnlyList<Definition.MeteredQuantityStruct>? MeteredQuantity { get; internal set; }
 

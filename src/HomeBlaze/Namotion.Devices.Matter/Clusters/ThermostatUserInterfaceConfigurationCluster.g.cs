@@ -22,6 +22,9 @@ public partial class ThermostatUserInterfaceConfigurationCluster : MatterCluster
     /// <inheritdoc />
     public override uint ClusterId => Definition.Id;
 
+    /// <inheritdoc />
+    public override string Title => "ThermostatUserInterfaceConfiguration";
+
     /// <summary>TemperatureDisplayMode (0x0000), or null when not reported.</summary>
     public partial Definition.TemperatureDisplayModeEnum? TemperatureDisplayMode { get; internal set; }
 

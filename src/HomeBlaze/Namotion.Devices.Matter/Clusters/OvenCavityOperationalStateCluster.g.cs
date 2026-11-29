@@ -23,6 +23,9 @@ public partial class OvenCavityOperationalStateCluster : MatterCluster, IObserva
     /// <inheritdoc />
     public override uint ClusterId => Definition.Id;
 
+    /// <inheritdoc />
+    public override string Title => "OvenCavityOperationalState";
+
     /// <summary>PhaseList (0x0000), or null when not reported.</summary>
     public partial IReadOnlyList<string>? PhaseList { get; internal set; }
 

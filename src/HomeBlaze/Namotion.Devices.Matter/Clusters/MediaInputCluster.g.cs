@@ -22,6 +22,9 @@ public partial class MediaInputCluster : MatterCluster
     /// <inheritdoc />
     public override uint ClusterId => Definition.Id;
 
+    /// <inheritdoc />
+    public override string Title => "MediaInput";
+
     /// <summary>InputList (0x0000), or null when not reported.</summary>
     public partial IReadOnlyList<Definition.InputInfoStruct>? InputList { get; internal set; }
 
@@ -53,22 +56,22 @@ public partial class MediaInputCluster : MatterCluster
     }
 
     /// <summary>Invokes the SelectInput command (0x0000).</summary>
-    [Operation]
+    [Operation(Title = "Select input")]
     public Task SelectInputAsync(int index, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.SelectInput, Definition.CommandNames.SelectInput, new Definition.SelectInputRequest { Index = ToUInt8(index, nameof(index)) }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the ShowInputStatus command (0x0001).</summary>
-    [Operation]
+    [Operation(Title = "Show input status")]
     public Task ShowInputStatusAsync(CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.ShowInputStatus, Definition.CommandNames.ShowInputStatus, null, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the HideInputStatus command (0x0002).</summary>
-    [Operation]
+    [Operation(Title = "Hide input status")]
     public Task HideInputStatusAsync(CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.HideInputStatus, Definition.CommandNames.HideInputStatus, null, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the RenameInput command (0x0003).</summary>
-    [Operation]
+    [Operation(Title = "Rename input")]
     public Task RenameInputAsync(int index, string name, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.RenameInput, Definition.CommandNames.RenameInput, new Definition.RenameInputRequest { Index = ToUInt8(index, nameof(index)), Name = name }, isTimed: false, cancellationToken);
 }

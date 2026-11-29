@@ -22,6 +22,9 @@ public partial class GroupsCluster : MatterCluster
     /// <inheritdoc />
     public override uint ClusterId => Definition.Id;
 
+    /// <inheritdoc />
+    public override string Title => "Groups";
+
     /// <summary>NameSupport (0x0000), or null when not reported.</summary>
     public partial Definition.NameSupportBitmap? NameSupport { get; internal set; }
 

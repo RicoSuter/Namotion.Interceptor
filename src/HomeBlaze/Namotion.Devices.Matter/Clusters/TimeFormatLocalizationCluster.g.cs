@@ -22,6 +22,9 @@ public partial class TimeFormatLocalizationCluster : MatterCluster
     /// <inheritdoc />
     public override uint ClusterId => Definition.Id;
 
+    /// <inheritdoc />
+    public override string Title => "TimeFormatLocalization";
+
     /// <summary>HourFormat (0x0000), or null when not reported.</summary>
     public partial Definition.HourFormatEnum? HourFormat { get; internal set; }
 

@@ -22,6 +22,9 @@ public partial class OperationalCredentialsCluster : MatterCluster
     /// <inheritdoc />
     public override uint ClusterId => Definition.Id;
 
+    /// <inheritdoc />
+    public override string Title => "OperationalCredentials";
+
     /// <summary>Nocs (0x0000), or null when not reported.</summary>
     public partial IReadOnlyList<Definition.NocStruct>? Nocs { get; internal set; }
 

@@ -23,6 +23,9 @@ public partial class ValveConfigurationAndControlCluster : MatterCluster, IObser
     /// <inheritdoc />
     public override uint ClusterId => Definition.Id;
 
+    /// <inheritdoc />
+    public override string Title => "ValveConfigurationAndControl";
+
     /// <summary>OpenDuration (0x0000), or null when not reported.</summary>
     public partial uint? OpenDuration { get; internal set; }
 
@@ -137,12 +140,12 @@ public partial class ValveConfigurationAndControlCluster : MatterCluster, IObser
     };
 
     /// <summary>Invokes the Open command (0x0000).</summary>
-    [Operation]
+    [Operation(Title = "Open")]
     public Task OpenAsync(long? openDuration, int? targetLevel, CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.Open, Definition.CommandNames.Open, new Definition.OpenRequest { OpenDuration = ToUInt32(openDuration, nameof(openDuration)), TargetLevel = ToUInt8(targetLevel, nameof(targetLevel)) }, isTimed: false, cancellationToken);
 
     /// <summary>Invokes the Close command (0x0001).</summary>
-    [Operation]
+    [Operation(Title = "Close")]
     public Task CloseAsync(CancellationToken cancellationToken = default)
         => InvokeAsync(Definition.Commands.Close, Definition.CommandNames.Close, null, isTimed: false, cancellationToken);
 
