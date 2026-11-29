@@ -92,6 +92,27 @@ public class ReceivingTests
     }
 
     [Fact]
+    public async Task WhenTheReportTimeoutFiresRightAfterTheReportArrived_ThenGetAsyncReturnsTheReport()
+    {
+        // Arrange
+        var node = SimulatedNodes.BinarySwitch(20);
+        node.DroppedAnswers = 1;
+        var simulator = new SimulatedController(node);
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        // Raised after the report completed the Get's waiter, so the timeout fires before or after the Get observed it.
+        controller.CommandReceived += (_, _) => simulator.Time.Advance(ReportTimeout);
+        var get = controller.Nodes[20].Endpoints[0].GetAsync<SwitchBinaryReport>(new SwitchBinaryGet());
+        await simulator.Time.WaitForTimerAsync(ReportTimeout);
+
+        // Act
+        simulator.SendCommand(20, new SwitchBinaryReport { CurrentValue = SwitchBinaryCurrentValue.On });
+        var report = await get.WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Equal(SwitchBinaryCurrentValue.On, report.CurrentValue);
+    }
+
+    [Fact]
     public async Task WhenGetAsyncWaitsForAReport_ThenTheNodesNextRequestIsWrittenOnlyAfterTheTimeout()
     {
         // Arrange

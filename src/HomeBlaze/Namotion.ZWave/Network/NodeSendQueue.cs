@@ -267,8 +267,14 @@ internal sealed class NodeSendQueue
         {
             return await waiter.Report.WaitAsync(options.ReportTimeout, options.TimeProvider, linked.Token).ConfigureAwait(false);
         }
-        catch (TimeoutException) when (!waiter.Report.IsCompleted)
+        catch (TimeoutException)
         {
+            // The report may have completed after the timer fired; it still answers the Get.
+            if (waiter.Report.IsCompleted)
+            {
+                return await waiter.Report.ConfigureAwait(false);
+            }
+
             if (request.ReturnsNullOnTimeout)
             {
                 return null;

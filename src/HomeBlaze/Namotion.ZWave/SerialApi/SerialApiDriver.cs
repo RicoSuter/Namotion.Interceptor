@@ -440,7 +440,8 @@ internal sealed class SerialApiDriver : IAsyncDisposable
         }
         catch (TimeoutException)
         {
-            return null;
+            // An answer that completed the task after the timer fired still counts.
+            return task.IsCompleted ? await task.ConfigureAwait(false) : null;
         }
     }
 
