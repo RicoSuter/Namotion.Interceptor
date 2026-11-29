@@ -66,7 +66,7 @@ public class MatterEndpointTreeTests
     public async Task WhenOutletsHaveAComposedParent_ThenTheyArePartsOfIt()
     {
         // Arrange
-        var node = new MatterNodeBuilder(5)
+        var node = new MatterNodeBuilder(5, "Power Strip")
             .Endpoint(1, 0, [DeviceTypes.PowerSource], PowerSource.Id)
             .Endpoint(2, 1, [DeviceTypes.OnOffPlugInUnit], OnOff.Id)
             .Endpoint(3, 1, [DeviceTypes.OnOffPlugInUnit], OnOff.Id)
@@ -78,5 +78,7 @@ public class MatterEndpointTreeTests
         // Assert
         var device = Assert.Single(session.Controller.Nodes[5].Devices.Values);
         Assert.Equal(new ushort[] { 2, 3 }, device.Parts.Keys.Order());
+        Assert.Equal("Power Strip", device.Title);
+        Assert.Equal(new string?[] { "Power Strip 2", "Power Strip 3" }, device.Parts.Values.Select(part => part.Title));
     }
 }

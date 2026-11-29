@@ -232,7 +232,7 @@ public class MatterDeviceMappingTests
     }
 
     [Fact]
-    public async Task WhenDeviceHasLabels_ThenTitleUsesBridgedLabelThenNodeLabelThenProductName()
+    public async Task WhenDeviceHasLabels_ThenTitleUsesItsBridgedLabelElseTheNodeLabelElseTheProductName()
     {
         // Arrange
         var node = new MatterNodeBuilder(4, "Product")
@@ -253,7 +253,24 @@ public class MatterDeviceMappingTests
     }
 
     [Fact]
-    public async Task WhenNodeHasSeveralUnlabeledTopLevelDevices_ThenTheirTitlesGetTheEndpointNumber()
+    public async Task WhenBridgedDeviceHasNoLabel_ThenTitleIsItsBridgedProductNameAndNotTheBridgeLabel()
+    {
+        // Arrange
+        var node = new MatterNodeBuilder(4, "Bridge")
+            .Attribute(0, BasicInformation.Id, BasicInformation.Attributes.NodeLabel, "Living Room Bridge")
+            .Endpoint(1, 0, [DeviceTypes.OnOffLight, DeviceTypes.BridgedNode], OnOff.Id, BridgedDeviceBasicInformation.Id)
+            .Attribute(1, BridgedDeviceBasicInformation.Id, BridgedDeviceBasicInformation.Attributes.ProductName, "Hue Go")
+            .Build();
+
+        // Act
+        await using var session = await MatterTestSession.StartAsync(node);
+
+        // Assert
+        Assert.Equal("Hue Go", session.Controller.Nodes[4].Devices[1].Title);
+    }
+
+    [Fact]
+    public async Task WhenTopLevelDevicesShareAFallbackName_ThenTheirTitlesGetTheEndpointNumber()
     {
         // Arrange
         var node = new MatterNodeBuilder(4, "Power Strip")
@@ -268,11 +285,11 @@ public class MatterDeviceMappingTests
 
         // Assert
         Assert.Equal(new string?[] { "Power Strip 1", "Power Strip 2" }, titlesWithoutNodeLabel);
-        Assert.All(session.Controller.Nodes[4].Devices.Values, device => Assert.Equal("Kitchen", device.Title));
+        Assert.Equal(new string?[] { "Kitchen 1", "Kitchen 2" }, session.Controller.Nodes[4].Devices.Values.Select(device => device.Title));
     }
 
     [Fact]
-    public async Task WhenNodeHasOneTopLevelDeviceWithParts_ThenNoTitleGetsAnEndpointNumber()
+    public async Task WhenPartsShareAFallbackName_ThenTheirTitlesGetTheEndpointNumberAndTheDeviceKeepsTheName()
     {
         // Arrange
         var node = new MatterNodeBuilder(4, "Sensor")
@@ -287,6 +304,26 @@ public class MatterDeviceMappingTests
         // Assert
         var device = session.Controller.Nodes[4].Devices[1];
         Assert.Equal("Sensor", device.Title);
-        Assert.All(device.Parts.Values, part => Assert.Equal("Sensor", part.Title));
+        Assert.Equal(new string?[] { "Sensor 2", "Sensor 3" }, device.Parts.Values.Select(part => part.Title));
+    }
+
+    [Fact]
+    public async Task WhenPartsBelongToABridgedDevice_ThenTheyTakeItsIdentityAndNotTheBridges()
+    {
+        // Act
+        await using var session = await MatterTestSession.StartAsync(MatterTestSession.ReadFixtureNode("bridge_node.json"));
+
+        // Assert
+        var node = session.Controller.Nodes[1];
+        var composedSensor = node.Devices[4];
+        Assert.Equal("Composed Sensor", composedSensor.Title);
+        Assert.All(composedSensor.Parts.Values, part =>
+        {
+            Assert.Equal("COMPOSED-SENSOR-1", part.SerialNumber);
+            Assert.Null(part.Manufacturer);
+        });
+        Assert.Equal(new string?[] { "Composed Sensor 5", "Composed Sensor 6" }, composedSensor.Parts.Values.Select(part => part.Title));
+        Assert.Equal("Test Bridge", node.Devices[1].Title);
+        Assert.Equal("Test Vendor", node.Devices[1].Manufacturer);
     }
 }

@@ -9,8 +9,8 @@ namespace Namotion.Devices.Matter;
 [InterceptorSubject]
 public partial class MatterContactSensor : MatterDevice, IDoorSensor
 {
-    internal MatterContactSensor(MatterNode node, ushort endpoint, IReadOnlyList<uint> deviceTypes)
-        : base(node, endpoint, deviceTypes)
+    internal MatterContactSensor(MatterNode node, MatterDevice? parent, ushort endpoint, IReadOnlyList<uint> deviceTypes)
+        : base(node, parent, endpoint, deviceTypes)
     {
     }
 

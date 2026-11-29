@@ -19,8 +19,8 @@ public partial class MatterLight : MatterDevice,
     IColorTemperatureState,
     IColorTemperatureController
 {
-    internal MatterLight(MatterNode node, ushort endpoint, IReadOnlyList<uint> deviceTypes)
-        : base(node, endpoint, deviceTypes)
+    internal MatterLight(MatterNode node, MatterDevice? parent, ushort endpoint, IReadOnlyList<uint> deviceTypes)
+        : base(node, parent, endpoint, deviceTypes)
     {
     }
 

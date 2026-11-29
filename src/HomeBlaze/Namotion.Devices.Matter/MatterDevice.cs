@@ -19,12 +19,14 @@ public partial class MatterDevice : IDeviceInfo, IConnectionState, ITitleProvide
 {
     private static readonly TimeSpan IdentifyDuration = TimeSpan.FromSeconds(15);
 
-    // The owner, kept in a field: a tracked property would attach the node under its own device.
+    // The owners, kept in fields: a tracked property would attach the node or the parent device under its own device.
     private readonly MatterNode _node;
+    private readonly MatterDevice? _parent;
 
-    internal MatterDevice(MatterNode node, ushort endpoint, IReadOnlyList<uint> deviceTypes)
+    internal MatterDevice(MatterNode node, MatterDevice? parent, ushort endpoint, IReadOnlyList<uint> deviceTypes)
     {
         _node = node;
+        _parent = parent;
         EndpointNumber = endpoint;
         DeviceTypes = deviceTypes;
         Clusters = [];
@@ -34,7 +36,7 @@ public partial class MatterDevice : IDeviceInfo, IConnectionState, ITitleProvide
     /// <summary>Gets the endpoint number.</summary>
     public ushort EndpointNumber { get; }
 
-    /// <summary>Gets the device type IDs of the endpoint, as its Descriptor cluster lists them; a change replaces the device.</summary>
+    /// <summary>Gets the device type IDs of the endpoint, as its Descriptor cluster lists them; a change, or a change of the parent device, replaces the device.</summary>
     public IReadOnlyList<uint> DeviceTypes { get; }
 
     /// <summary>Gets the raw clusters of the endpoint by cluster ID.</summary>
@@ -74,9 +76,13 @@ public partial class MatterDevice : IDeviceInfo, IConnectionState, ITitleProvide
     [PropertyAttribute(nameof(Identify), KnownAttributes.IsEnabled)]
     public bool Identify_IsEnabled => GetCluster<IdentifyCluster>(Namotion.Matter.Clusters.Identify.Id) is not null;
 
-    internal bool IsBridged => Clusters.ContainsKey(BridgedDeviceBasicInformation.Id);
+    /// <summary>Gets the device whose part this device is, or null for a top-level device.</summary>
+    internal MatterDevice? ParentDevice => _parent;
 
-    private BridgedDeviceBasicInformationCluster? BridgedInformation => GetCluster<BridgedDeviceBasicInformationCluster>(BridgedDeviceBasicInformation.Id);
+    private BridgedDeviceBasicInformationCluster? OwnBridgedInformation => GetCluster<BridgedDeviceBasicInformationCluster>(BridgedDeviceBasicInformation.Id);
+
+    /// <summary>Gets the identity of a bridged device: of this device, else of its nearest ancestor that has one, else null.</summary>
+    private BridgedDeviceBasicInformationCluster? BridgedInformation => OwnBridgedInformation ?? _parent?.BridgedInformation;
 
     /// <summary>Makes the device show itself, for example by blinking, for 15 seconds.</summary>
     /// <exception cref="NotSupportedException">The endpoint has no Identify cluster.</exception>
@@ -86,46 +92,57 @@ public partial class MatterDevice : IDeviceInfo, IConnectionState, ITitleProvide
             .IdentifyAsync((int)IdentifyDuration.TotalSeconds, cancellationToken);
 
     /// <summary>
-    /// The bridged node label, then the node label, then the product name. A top-level device without either label
-    /// gets its endpoint number appended when the node has more than one such device, such as the outlets of a power
-    /// strip.
+    /// Gets the device's own name, its bridged node label, else a fallback name: of a bridged device or a part of one
+    /// its bridged product name, else the bridged name of the nearest ancestor; of any other device the node label,
+    /// else the node's product name. A fallback name gets the endpoint number appended when a sibling device has the
+    /// same title, such as the outlets of a power strip.
     /// </summary>
     private string? GetTitle()
     {
-        if (BridgedInformation?.NodeLabel is { Length: > 0 } bridgedLabel)
-        {
-            return bridgedLabel;
-        }
-
-        if (_node.BasicInformation?.NodeLabel is { Length: > 0 } nodeLabel)
-        {
-            return nodeLabel;
-        }
-
-        var productName = BridgedInformation?.ProductName ?? _node.BasicInformation?.ProductName;
-        return productName is not null && IsUnlabeledSibling()
-            ? string.Create(CultureInfo.InvariantCulture, $"{productName} {EndpointNumber}")
-            : productName;
+        var (name, isOwnName) = GetName();
+        return name is not null && !isOwnName && HasSiblingNamed(name)
+            ? string.Create(CultureInfo.InvariantCulture, $"{name} {EndpointNumber}")
+            : name;
     }
 
-    /// <summary>Gets whether this is a top-level device of a node that has more than one top-level device without a label.</summary>
-    private bool IsUnlabeledSibling()
+    private (string? Name, bool IsOwnName) GetName()
     {
-        if (!_node.Devices.TryGetValue(EndpointNumber, out var device) || !ReferenceEquals(device, this))
+        var ownInformation = OwnBridgedInformation;
+        if (ownInformation?.NodeLabel is { Length: > 0 } label)
+        {
+            return (label, true);
+        }
+
+        // A bridged device never takes the bridge's names, which name the bridge itself.
+        if ((ownInformation ?? _parent?.BridgedInformation) is { } bridged)
+        {
+            return (NullIfEmpty(bridged.NodeLabel) ?? bridged.ProductName, false);
+        }
+
+        var basicInformation = _node.BasicInformation;
+        return (NullIfEmpty(basicInformation?.NodeLabel) ?? basicInformation?.ProductName, false);
+    }
+
+    private static string? NullIfEmpty(string? text) => string.IsNullOrEmpty(text) ? null : text;
+
+    /// <summary>Gets whether another device of the same collection, the node's devices or the parent's parts, has the name.</summary>
+    private bool HasSiblingNamed(string name)
+    {
+        var siblings = _parent is null ? _node.Devices : _parent.Parts;
+        if (!siblings.TryGetValue(EndpointNumber, out var device) || !ReferenceEquals(device, this))
         {
             return false;
         }
 
-        var unlabeled = 0;
-        foreach (var sibling in _node.Devices.Values)
+        foreach (var sibling in siblings.Values)
         {
-            if (sibling.BridgedInformation?.NodeLabel is not { Length: > 0 })
+            if (!ReferenceEquals(sibling, this) && sibling.GetName().Name == name)
             {
-                unlabeled++;
+                return true;
             }
         }
 
-        return unlabeled > 1;
+        return false;
     }
 
     /// <summary>Gets a raw cluster of the endpoint, or null when the endpoint does not have it.</summary>

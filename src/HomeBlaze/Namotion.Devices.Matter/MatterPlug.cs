@@ -9,8 +9,8 @@ namespace Namotion.Devices.Matter;
 [InterceptorSubject]
 public partial class MatterPlug : MatterDevice, ISwitchDevice
 {
-    internal MatterPlug(MatterNode node, ushort endpoint, IReadOnlyList<uint> deviceTypes)
-        : base(node, endpoint, deviceTypes)
+    internal MatterPlug(MatterNode node, MatterDevice? parent, ushort endpoint, IReadOnlyList<uint> deviceTypes)
+        : base(node, parent, endpoint, deviceTypes)
     {
     }
 

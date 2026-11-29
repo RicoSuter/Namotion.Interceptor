@@ -16,8 +16,8 @@ public partial class MatterButton : MatterDevice, IButtonDevice, IObservable<But
 {
     private readonly Subject<ButtonEvent> _buttonEvents = new();
 
-    internal MatterButton(MatterNode node, ushort endpoint, IReadOnlyList<uint> deviceTypes)
-        : base(node, endpoint, deviceTypes)
+    internal MatterButton(MatterNode node, MatterDevice? parent, ushort endpoint, IReadOnlyList<uint> deviceTypes)
+        : base(node, parent, endpoint, deviceTypes)
     {
     }
 

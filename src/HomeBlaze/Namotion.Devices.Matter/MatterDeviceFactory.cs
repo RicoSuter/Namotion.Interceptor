@@ -6,35 +6,34 @@ namespace Namotion.Devices.Matter;
 /// <summary>Creates the device subject of an endpoint by its device types.</summary>
 internal static class MatterDeviceFactory
 {
-    private delegate MatterDevice CreateDevice(MatterNode node, ushort endpoint, IReadOnlyList<uint> deviceTypes);
-
     // The priority order for an endpoint that declares several device types: the first rule with a matching type wins.
-    private static readonly (uint[] DeviceTypes, CreateDevice Create)[] Rules =
+    private static readonly (uint[] DeviceTypes, Func<MatterNode, MatterDevice?, ushort, IReadOnlyList<uint>, MatterDevice> Create)[] Rules =
     [
         ([DeviceTypes.ExtendedColorLight, DeviceTypes.ColorTemperatureLight, DeviceTypes.DimmableLight, DeviceTypes.OnOffLight],
-            static (node, endpoint, types) => new MatterLight(node, endpoint, types)),
-        ([DeviceTypes.OnOffPlugInUnit], static (node, endpoint, types) => new MatterPlug(node, endpoint, types)),
-        ([DeviceTypes.ContactSensor], static (node, endpoint, types) => new MatterContactSensor(node, endpoint, types)),
-        ([DeviceTypes.OccupancySensor], static (node, endpoint, types) => new MatterOccupancySensor(node, endpoint, types)),
-        ([DeviceTypes.TemperatureSensor], static (node, endpoint, types) => new MatterTemperatureSensor(node, endpoint, types)),
-        ([DeviceTypes.HumiditySensor], static (node, endpoint, types) => new MatterHumiditySensor(node, endpoint, types)),
-        ([DeviceTypes.LightSensor], static (node, endpoint, types) => new MatterLightSensor(node, endpoint, types))
+            static (node, parent, endpoint, types) => new MatterLight(node, parent, endpoint, types)),
+        ([DeviceTypes.OnOffPlugInUnit], static (node, parent, endpoint, types) => new MatterPlug(node, parent, endpoint, types)),
+        ([DeviceTypes.ContactSensor], static (node, parent, endpoint, types) => new MatterContactSensor(node, parent, endpoint, types)),
+        ([DeviceTypes.OccupancySensor], static (node, parent, endpoint, types) => new MatterOccupancySensor(node, parent, endpoint, types)),
+        ([DeviceTypes.TemperatureSensor], static (node, parent, endpoint, types) => new MatterTemperatureSensor(node, parent, endpoint, types)),
+        ([DeviceTypes.HumiditySensor], static (node, parent, endpoint, types) => new MatterHumiditySensor(node, parent, endpoint, types)),
+        ([DeviceTypes.LightSensor], static (node, parent, endpoint, types) => new MatterLightSensor(node, parent, endpoint, types))
     ];
 
     /// <summary>Creates the device class of the first matching rule, else a <see cref="MatterButton"/> or a <see cref="MatterDevice"/>.</summary>
-    public static MatterDevice Create(MatterNode node, ushort endpoint, IReadOnlyList<uint> deviceTypes, IReadOnlyDictionary<AttributePath, MatterValue> attributes)
+    public static MatterDevice Create(
+        MatterNode node, MatterDevice? parent, ushort endpoint, IReadOnlyList<uint> deviceTypes, IReadOnlyDictionary<AttributePath, MatterValue> attributes)
     {
         foreach (var (types, create) in Rules)
         {
             if (deviceTypes.Any(types.Contains))
             {
-                return create(node, endpoint, deviceTypes);
+                return create(node, parent, endpoint, deviceTypes);
             }
         }
 
         return deviceTypes.Contains(DeviceTypes.GenericSwitch) && IsMomentarySwitch(endpoint, attributes)
-            ? new MatterButton(node, endpoint, deviceTypes)
-            : new MatterDevice(node, endpoint, deviceTypes);
+            ? new MatterButton(node, parent, endpoint, deviceTypes)
+            : new MatterDevice(node, parent, endpoint, deviceTypes);
     }
 
     /// <summary>A latching switch, or one whose FeatureMap is not reported, stays a <see cref="MatterDevice"/>.</summary>

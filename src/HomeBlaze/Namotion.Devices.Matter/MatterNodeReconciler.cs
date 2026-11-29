@@ -10,8 +10,8 @@ internal static class MatterNodeReconciler
 {
     /// <summary>
     /// Reconciles the clusters and devices of the node with the snapshot and applies its values: existing subjects are
-    /// kept, missing ones are created and removed ones are dropped. While the node or a bridged device is unavailable,
-    /// its readings are null.
+    /// kept, missing ones are created and removed ones are dropped. A device whose device types or parent device changed
+    /// is replaced. While the node or a bridged device is unavailable, its readings are null.
     /// </summary>
     public static void Reconcile(MatterNode subject, NodeData node, bool isControllerConnected, ILogger logger)
     {
@@ -19,15 +19,20 @@ internal static class MatterNodeReconciler
         var endpointDevices = MatterEndpointTree.GetDevices(node, clusters.Keys);
         var nodeClusters = ReconcileClusters(subject, 0, clusters.GetValueOrDefault((ushort)0) ?? [], subject.Clusters);
         var devices = new Dictionary<ushort, MatterDevice>();
+        var topLevelDevices = new Dictionary<ushort, MatterDevice>();
         var parts = new Dictionary<ushort, Dictionary<ushort, MatterDevice>>();
         foreach (var endpointDevice in endpointDevices)
         {
-            var device = subject.FindDevice(endpointDevice.Endpoint) is { } existing && existing.DeviceTypes.SequenceEqual(endpointDevice.DeviceTypes)
-                ? existing
-                : MatterDeviceFactory.Create(subject, endpointDevice.Endpoint, endpointDevice.DeviceTypes, node.Attributes);
+            // Parents come first, so the parent device is already reconciled.
+            var parent = endpointDevice.ParentDevice == 0 ? null : devices[endpointDevice.ParentDevice];
+            var device = ReconcileDevice(subject, parent, endpointDevice, node);
             devices[endpointDevice.Endpoint] = device;
             device.Clusters = Keep(device.Clusters, ReconcileClusters(subject, endpointDevice.Endpoint, clusters[endpointDevice.Endpoint], device.Clusters));
-            if (endpointDevice.ParentDevice != 0)
+            if (parent is null)
+            {
+                topLevelDevices[endpointDevice.Endpoint] = device;
+            }
+            else
             {
                 GetOrAdd(parts, endpointDevice.ParentDevice)[endpointDevice.Endpoint] = device;
             }
@@ -36,11 +41,8 @@ internal static class MatterNodeReconciler
         // Values before structure: a new subject attaches with its values, so its derived values are computed once.
         var isNodeConnected = isControllerConnected && node.Available;
         ApplyValues(nodeClusters.Values, isNodeConnected, node, logger);
-        var topLevelDevices = new Dictionary<ushort, MatterDevice>();
-        foreach (var endpointDevice in endpointDevices.Where(device => device.ParentDevice == 0))
+        foreach (var device in topLevelDevices.Values)
         {
-            var device = devices[endpointDevice.Endpoint];
-            topLevelDevices[endpointDevice.Endpoint] = device;
             ApplyDeviceValues(device, isNodeConnected, node, parts, logger);
         }
 
@@ -124,6 +126,13 @@ internal static class MatterNodeReconciler
             cluster.Clear();
         }
     }
+
+    /// <summary>Gets the existing device of an endpoint when its parent and device types are unchanged, else a new device.</summary>
+    private static MatterDevice ReconcileDevice(MatterNode subject, MatterDevice? parent, MatterEndpointDevice endpointDevice, NodeData node)
+        => subject.FindDevice(endpointDevice.Endpoint) is { } existing &&
+           ReferenceEquals(existing.ParentDevice, parent) && existing.DeviceTypes.SequenceEqual(endpointDevice.DeviceTypes)
+            ? existing
+            : MatterDeviceFactory.Create(subject, parent, endpointDevice.Endpoint, endpointDevice.DeviceTypes, node.Attributes);
 
     private static Dictionary<uint, MatterCluster> ReconcileClusters(
         MatterNode node, ushort endpoint, IReadOnlyList<uint> clusterIds, Dictionary<uint, MatterCluster> existing)

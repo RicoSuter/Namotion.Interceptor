@@ -9,8 +9,8 @@ namespace Namotion.Devices.Matter;
 [InterceptorSubject]
 public partial class MatterHumiditySensor : MatterDevice, IHumiditySensor
 {
-    internal MatterHumiditySensor(MatterNode node, ushort endpoint, IReadOnlyList<uint> deviceTypes)
-        : base(node, endpoint, deviceTypes)
+    internal MatterHumiditySensor(MatterNode node, MatterDevice? parent, ushort endpoint, IReadOnlyList<uint> deviceTypes)
+        : base(node, parent, endpoint, deviceTypes)
     {
     }
 

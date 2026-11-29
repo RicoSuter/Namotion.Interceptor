@@ -9,8 +9,8 @@ namespace Namotion.Devices.Matter;
 [InterceptorSubject]
 public partial class MatterLightSensor : MatterDevice, ILightSensor
 {
-    internal MatterLightSensor(MatterNode node, ushort endpoint, IReadOnlyList<uint> deviceTypes)
-        : base(node, endpoint, deviceTypes)
+    internal MatterLightSensor(MatterNode node, MatterDevice? parent, ushort endpoint, IReadOnlyList<uint> deviceTypes)
+        : base(node, parent, endpoint, deviceTypes)
     {
     }
 
