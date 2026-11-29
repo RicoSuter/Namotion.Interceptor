@@ -1,5 +1,6 @@
 using HomeBlaze.Abstractions;
 using Namotion.Devices.ZWave.Tests.Testing;
+using Namotion.Interceptor;
 using Namotion.Interceptor.Testing;
 using Namotion.ZWave;
 using Namotion.ZWave.CommandClasses;
@@ -517,6 +518,69 @@ public class ZWaveHubConnectionTests
         // Assert
         await AsyncTestHelpers.WaitUntilAsync(() => hub.Status == ServiceStatus.Stopped && !simulator.Stick.HasOpenStream);
         Assert.False(hub.IsConnected);
+    }
+
+    [Fact]
+    public async Task WhenTheHubIsDisposedWithoutAStopWhileItWritesTheAdoptedHomeId_ThenItStopsWithoutAnError()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+        var logger = new RecordingLogger<ZWaveHub>();
+        var host = ZWaveTestHost.Create(simulator, logger: logger);
+        var writeGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        host.WriteGate = writeGate;
+        var hub = host.Hub!;
+        await hub.StartAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
+        await host.WriteStarted.Task.WaitAsync(TestTimeouts.Default);
+
+        // Act
+        hub.Dispose();
+        writeGate.SetResult();
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => hub.ExecuteTask?.IsCompleted == true);
+        Assert.Equal(ServiceStatus.Stopped, hub.Status);
+        Assert.False(simulator.Stick.HasOpenStream);
+        Assert.Empty(logger.Warnings);
+    }
+
+    [Fact]
+    public async Task WhenTheHubIsDisposedWithoutAStopWhileAHandlerRuns_ThenWhatTheHandlerCreatesIsDisposed()
+    {
+        // Arrange
+        var simulator = new SimulatedController(TestNodes.BinarySensorVersion1WithButton(41));
+        WriteHold? hold = null;
+        var host = ZWaveTestHost.Create(simulator, configureContext: context =>
+        {
+            // Holds the handler of the tamper report at its first write, before it creates the tamper sensor.
+            hold = new WriteHold(property => property.Subject is ZWaveDevice && property.Name == nameof(ZWaveDevice.LastUpdated));
+            context.WithService(() => hold, _ => false);
+        });
+        var hub = host.Hub!;
+        await hub.StartAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
+        await AsyncTestHelpers.WaitUntilAsync(() =>
+            hub.Devices.TryGetValue(41, out var device) && device.InterviewOutcome == ZWaveInterviewOutcome.Complete && device.LastUpdated is not null);
+        var device = hub.Devices[41];
+
+        // The device disposes its button after its tamper sensor, so the button's completion shows both are disposed.
+        var isDeviceDisposed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var buttonSubscription = device.Buttons[1].Subscribe(_ => { }, isDeviceDisposed.SetResult);
+        hold!.Arm();
+
+        // A later time, so that the report changes the device's last update: an unchanged value is not written.
+        simulator.Time.Advance(TimeSpan.FromMilliseconds(1));
+        simulator.SendCommand(41, new SensorBinaryReport { SensorValue = SensorBinarySensorValue.DetectedAnEvent, SensorType = 8 });
+        await hold.Entered.Task.WaitAsync(TestTimeouts.Default);
+
+        // Act
+        hub.Dispose();
+        hold.Release.SetResult();
+        await AsyncTestHelpers.WaitUntilAsync(() => hub.ExecuteTask?.IsCompleted == true);
+        await isDeviceDisposed.Task.WaitAsync(TestTimeouts.Default);
+        simulator.Time.Advance(ZWaveTamperSensor.ResetTimeout);
+
+        // Assert
+        Assert.True(device.Tamper?.IsTampered);
     }
 
     private static async Task<ZWaveSwitch> WaitForSwitchAsync(ZWaveHub hub, int nodeId, int endpoint)

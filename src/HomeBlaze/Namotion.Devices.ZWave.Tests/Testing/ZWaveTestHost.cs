@@ -1,5 +1,6 @@
 using HomeBlaze.Abstractions;
 using HomeBlaze.Storage.Abstractions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;
@@ -29,25 +30,43 @@ public partial class ZWaveTestHost : IConfigurationWriter
     /// <summary>Gets how often the hub's configuration was written.</summary>
     public int WriteCount => Volatile.Read(ref _writeCount);
 
+    /// <summary>Gets a task that completes when the first write starts.</summary>
+    internal TaskCompletionSource WriteStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <summary>Gets or sets a gate every write waits for before it completes; null lets writes complete at once.</summary>
+    internal TaskCompletionSource? WriteGate { get; set; }
+
     /// <inheritdoc />
-    public Task<bool> WriteConfigurationAsync(IInterceptorSubject subject, CancellationToken cancellationToken)
+    public async Task<bool> WriteConfigurationAsync(IInterceptorSubject subject, CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref _writeCount);
-        return Task.FromResult(true);
+        WriteStarted.TrySetResult();
+        if (WriteGate is { } gate)
+        {
+            await gate.Task;
+        }
+
+        return true;
     }
 
     internal static ZWaveHub CreateHub(SimulatedController simulator, string? dataDirectory = null, Action<ZWaveHub>? configure = null) =>
         Create(simulator, dataDirectory, configure).Hub!;
 
-    internal static ZWaveTestHost Create(SimulatedController simulator, string? dataDirectory = null, Action<ZWaveHub>? configure = null)
+    internal static ZWaveTestHost Create(
+        SimulatedController simulator,
+        string? dataDirectory = null,
+        Action<ZWaveHub>? configure = null,
+        ILogger<ZWaveHub>? logger = null,
+        Action<IInterceptorSubjectContext>? configureContext = null)
     {
         var context = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithParents().WithRegistry().WithLifecycle();
+        configureContext?.Invoke(context);
         if (dataDirectory is not null)
         {
             context.WithService<IDataDirectoryProvider>(() => new TestDataDirectory(dataDirectory));
         }
 
-        var hub = new ZWaveHub(NullLogger<ZWaveHub>.Instance, NullLoggerFactory.Instance)
+        var hub = new ZWaveHub(logger ?? NullLogger<ZWaveHub>.Instance, NullLoggerFactory.Instance)
         {
             TimeProvider = simulator.Time,
             TransportFactory = _ => simulator,

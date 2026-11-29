@@ -7,6 +7,9 @@ namespace Namotion.Devices.ZWave;
 public partial class ZWaveHub
 {
     private readonly Lock _attemptLock = new();
+
+    // Not disposed: a SemaphoreSlim only needs disposal once its wait handle was used, and this one is only awaited, so a
+    // write that still runs after Dispose can release it.
     private readonly SemaphoreSlim _configurationLock = new(1, 1);
 
     // Guarded by _attemptLock: the settings of the running attempt, and the source that ends the attempt (also its backoff
@@ -35,17 +38,31 @@ public partial class ZWaveHub
         return Task.CompletedTask;
     }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// Stops the background service without waiting for it, and disposes the devices once it ended, as a handler that still
+    /// runs may create a component until the SDK controller is disposed.
+    /// </summary>
     public override void Dispose()
     {
         base.Dispose();
+        if (ExecuteTask is { IsCompleted: false } executeTask)
+        {
+            executeTask.ContinueWith(static (_, state) => ((ZWaveHub)state!).DisposeDevices(), this, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+        }
+        else
+        {
+            DisposeDevices();
+        }
+
+        GC.SuppressFinalize(this);
+    }
+
+    private void DisposeDevices()
+    {
         foreach (var device in Devices.Values)
         {
             device.Dispose();
         }
-
-        _configurationLock.Dispose();
-        GC.SuppressFinalize(this);
     }
 
     /// <summary>

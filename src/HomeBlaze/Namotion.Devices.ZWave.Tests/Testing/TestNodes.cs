@@ -23,6 +23,17 @@ internal static class TestNodes
             .On<ManufacturerSpecificGet>(_ => new ManufacturerSpecificReport { ManufacturerId = 0x0086, ProductTypeId = 0x0001, ProductId = 0x005A })
             .AnswersVersions(new() { [ZWaveCommandClassId.SwitchBinary] = 1, [ZWaveCommandClassId.CentralScene] = 1, [ZWaveCommandClassId.ManufacturerSpecific] = 2, [ZWaveCommandClassId.Version] = 2 }, firmware: (1, 0));
 
+    /// <summary>
+    /// A sensor with Binary Sensor v1, which has no supported report, so its components come from reports, and a button:
+    /// Central Scene v1 with one scene, Manufacturer Specific v2 (ZW090) and Version v2. A Binary Sensor Get reports idle.
+    /// </summary>
+    public static SimulatedNode BinarySensorVersion1WithButton(byte nodeId) =>
+        new SimulatedNode(nodeId, SimulatedNodes.ListeningSwitchProtocolInfo, ZWaveCommandClassId.SensorBinary, ZWaveCommandClassId.CentralScene, ZWaveCommandClassId.ManufacturerSpecific, ZWaveCommandClassId.Version)
+            .On<SensorBinaryGet>(_ => new SensorBinaryReport { SensorValue = SensorBinarySensorValue.Idle })
+            .On<CentralSceneSupportedGet>(_ => new CentralSceneSupportedReport { Payload = new byte[] { 1 } })
+            .On<ManufacturerSpecificGet>(_ => new ManufacturerSpecificReport { ManufacturerId = 0x0086, ProductTypeId = 0x0001, ProductId = 0x005A })
+            .AnswersVersions(new() { [ZWaveCommandClassId.SensorBinary] = 1, [ZWaveCommandClassId.CentralScene] = 1, [ZWaveCommandClassId.ManufacturerSpecific] = 2, [ZWaveCommandClassId.Version] = 2 }, firmware: (1, 0));
+
     /// <summary>A Central Scene notification of scene 1, pressed once, with the given sequence number.</summary>
     public static CentralSceneNotification ScenePressedOnce(byte sequenceNumber) => new()
     {
