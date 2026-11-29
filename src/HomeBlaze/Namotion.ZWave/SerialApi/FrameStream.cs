@@ -190,6 +190,10 @@ internal sealed class FrameStream : IDisposable
         {
             await write.WaitAsync(_writeTimeout, _timeProvider, cancellationToken).ConfigureAwait(false);
         }
+        catch (TimeoutException) when (write.IsCompletedSuccessfully)
+        {
+            // The write completed after the timer fired, so the frame is on the line.
+        }
         catch (Exception exception) when (exception is TimeoutException or OperationCanceledException)
         {
             // The write is abandoned, and a write that ignores cancellation faults later when the stream closes.
