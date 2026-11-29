@@ -6,8 +6,16 @@ public class ShellyScriptSynchronizerTests
 {
     private static readonly ShellyScriptDefinition Definition = new(
         "HomeBlaze test script",
+        "test script",
         "// Test script for unit tests, version 2\nlet value = 1;\n" + new string('/', 3000) + "\n",
         "// Test script for unit tests",
+        "Not supported in this test");
+
+    private static readonly ShellyScriptDefinition OtherDefinition = new(
+        "HomeBlaze other test script",
+        "other test script",
+        "// Other test script\nlet other = 1;\n",
+        "// Other test script",
         "Not supported in this test");
 
     private const string HandInstalledCode = "// Test script for unit tests, version 1\nlet value = 0;\n";
@@ -86,7 +94,7 @@ public class ShellyScriptSynchronizerTests
     {
         // Arrange
         var device = new FakeShellyScriptDevice();
-        var script = device.Add(Definition.Name, ShellyScriptDefinition.ManagedHeader + "\n// older code\n");
+        var script = device.Add(Definition.Name, Definition.ManagedHeader + "\n// older code\n");
 
         // Act
         var result = await InstallAsync(device);
@@ -347,7 +355,7 @@ public class ShellyScriptSynchronizerTests
         // Arrange
         var device = new FakeShellyScriptDevice { FailWhen = (method, _) => method == failingMethod };
         if (failingMethod is "Script.GetCode" or "Script.Stop")
-            device.Add(Definition.Name, ShellyScriptDefinition.ManagedHeader + "\n// older code\n");
+            device.Add(Definition.Name, Definition.ManagedHeader + "\n// older code\n");
 
         // Act & Assert
         var exception = await Assert.ThrowsAsync<ShellyRpcException>(() => InstallAsync(device));
@@ -410,6 +418,64 @@ public class ShellyScriptSynchronizerTests
 
         // Assert
         Assert.Equal(3, device.Scripts.Count);
+        Assert.Empty(device.WriteCalls);
+    }
+
+    [Fact]
+    public async Task WhenAnotherDefinitionsScriptExists_ThenItIsNeitherTakenOverNorBlocking()
+    {
+        // Arrange
+        var device = new FakeShellyScriptDevice();
+        var other = device.Add(OtherDefinition.Name, OtherDefinition.UploadedCode);
+
+        // Act
+        var installResult = await InstallAsync(device);
+        var installed = device.Scripts.Single(script => script.Id != other.Id);
+        await RemoveAsync(device);
+
+        // Assert
+        Assert.Equal(ShellyScriptState.Running, installResult.State);
+        Assert.Equal(installed.Id, installResult.ScriptId);
+        Assert.Equal(Definition.Name, installed.Name);
+        Assert.Equal(Definition.UploadedCode, installed.Code);
+
+        var remaining = Assert.Single(device.Scripts);
+        Assert.Same(other, remaining);
+        Assert.Equal(OtherDefinition.Name, other.Name);
+        Assert.Equal(OtherDefinition.UploadedCode, other.Code);
+        Assert.True(other.IsEnabled);
+        Assert.True(other.IsRunning);
+    }
+
+    [Fact]
+    public async Task WhenScriptWithHomeBlazeNameHasAnotherDefinitionsHeader_ThenFailsWithoutWriting()
+    {
+        // Arrange
+        var device = new FakeShellyScriptDevice();
+        device.Add(Definition.Name, OtherDefinition.UploadedCode);
+
+        // Act
+        var result = await InstallAsync(device);
+
+        // Assert
+        Assert.Equal(ShellyScriptState.Failed, result.State);
+        Assert.Contains(Definition.Name, result.Message);
+        Assert.Empty(device.WriteCalls);
+    }
+
+    [Fact]
+    public async Task WhenFirstLineOnlyStartsWithManagedHeader_ThenItIsNotTakenAsHomeBlazes()
+    {
+        // Arrange
+        var device = new FakeShellyScriptDevice();
+        device.Add(Definition.Name, Definition.ManagedHeader + " Edited.\n// older code\n");
+
+        // Act
+        var result = await InstallAsync(device);
+
+        // Assert
+        Assert.Equal(ShellyScriptState.Failed, result.State);
+        Assert.Contains(Definition.Name, result.Message);
         Assert.Empty(device.WriteCalls);
     }
 

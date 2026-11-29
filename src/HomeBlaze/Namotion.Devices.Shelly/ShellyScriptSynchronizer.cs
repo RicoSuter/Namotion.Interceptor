@@ -8,17 +8,16 @@ namespace Namotion.Devices.Shelly;
 /// Brings the scripts on a Shelly device to the wanted state for one <see cref="ShellyScriptDefinition"/>.
 /// </summary>
 /// <remarks>
-/// A script is HomeBlaze's when it has the definition's name and its first line is
+/// A script is HomeBlaze's when it has the definition's name and its first line is the definition's
 /// <see cref="ShellyScriptDefinition.ManagedHeader"/>, or its code is empty (a create interrupted before the first
-/// upload). A copy is any other script whose first line is the managed header or starts with the hand-installed marker.
-/// All other scripts are never changed.
+/// upload). A copy is any other script whose first line is that header or starts with the hand-installed marker.
+/// All other scripts, including those of other definitions, are never changed.
 /// </remarks>
 internal static class ShellyScriptSynchronizer
 {
     internal const int CodeChunkSize = 1024;
 
     private const int ReadPageSize = 2048;
-    private const int HeadLength = 128;
 
     /// <summary>
     /// Makes sure exactly one HomeBlaze script with the current code exists, runs on startup and runs.
@@ -146,11 +145,13 @@ internal static class ShellyScriptSynchronizer
     private static async Task<ScriptKind> ClassifyAsync(
         ShellyRpcClient rpc, ShellyScriptDefinition definition, DeviceScript script, CancellationToken cancellationToken)
     {
+        // One more than the longest prefix compared, so a first line that only starts with the header does not match it.
+        var headLength = Math.Max(definition.ManagedHeader.Length, Encoding.UTF8.GetByteCount(definition.HandInstalledMarker)) + 1;
         var head = await rpc.CallAsync("Script.GetCode", new JsonObject
         {
             ["id"] = script.Id,
             ["offset"] = 0,
-            ["len"] = HeadLength
+            ["len"] = headLength
         }, cancellationToken);
 
         var data = ReadData(head);
@@ -163,7 +164,7 @@ internal static class ShellyScriptSynchronizer
 
         var newLineIndex = data.IndexOf('\n');
         var firstLine = newLineIndex >= 0 ? data[..newLineIndex] : data;
-        var hasManagedHeader = firstLine == ShellyScriptDefinition.ManagedHeader;
+        var hasManagedHeader = firstLine == definition.ManagedHeader;
 
         if (isNamed && (hasManagedHeader || (data.Length == 0 && left == 0)))
             return ScriptKind.HomeBlaze;

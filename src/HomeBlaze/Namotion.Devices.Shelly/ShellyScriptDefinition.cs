@@ -7,35 +7,43 @@ namespace Namotion.Devices.Shelly;
 /// </summary>
 internal sealed class ShellyScriptDefinition
 {
-    /// <summary>
-    /// The first line of every uploaded script; together with <see cref="Name"/> it marks a script as HomeBlaze's.
-    /// </summary>
-    internal const string ManagedHeader = "// Managed by HomeBlaze. Changes are overwritten. Turn off the setting in HomeBlaze to remove this script.";
-
     public static ShellyScriptDefinition PhaseNettedEnergy { get; } = new(
         "HomeBlaze phase netted energy",
+        "phase netted energy",
         LoadResource("Shelly/phase-netted-energy.js"),
         "// Phase netted energy counters for the Shelly Pro 3EM",
         "Requires a Pro 3EM in the triphase profile (the device has no emdata:0 component)");
 
-    public ShellyScriptDefinition(string name, string code, string handInstalledMarker, string unsupportedMessage)
+    public ShellyScriptDefinition(string name, string description, string code, string handInstalledMarker, string unsupportedMessage)
     {
+        var managedHeader = $"// Managed by HomeBlaze ({description}). Changes are overwritten. Turn off the setting in HomeBlaze to remove this script.";
+
+        // Script.GetCode and Script.PutCode work in bytes while the code is chunked and compared as characters, which match only for ASCII.
+        if (!Ascii.IsValid(managedHeader))
+            throw new ArgumentException("The description of a managed script must be ASCII.", nameof(description));
+
         var normalizedCode = code.ReplaceLineEndings("\n");
         if (!normalizedCode.EndsWith('\n'))
             normalizedCode += "\n";
 
-        // Script.GetCode and Script.PutCode work in bytes while the code is chunked and compared as characters, which match only for ASCII.
         if (!Ascii.IsValid(normalizedCode))
             throw new ArgumentException("The code of a managed script must be ASCII.", nameof(code));
 
         Name = name;
+        ManagedHeader = managedHeader;
         HandInstalledMarker = handInstalledMarker;
         UnsupportedMessage = unsupportedMessage;
-        UploadedCode = ManagedHeader + "\n" + normalizedCode;
+        UploadedCode = managedHeader + "\n" + normalizedCode;
     }
 
     /// <summary>Gets the script name on the device.</summary>
     public string Name { get; }
+
+    /// <summary>
+    /// Gets the first line of the uploaded code, which names the definition by the description given to the constructor;
+    /// together with <see cref="Name"/> it marks a script as HomeBlaze's.
+    /// </summary>
+    public string ManagedHeader { get; }
 
     /// <summary>Gets the code as uploaded: <see cref="ManagedHeader"/>, then the shipped code with LF line endings.</summary>
     public string UploadedCode { get; }
