@@ -182,19 +182,14 @@ internal sealed class SerialApiDriver : IAsyncDisposable
             }
 
             var response = await WaitOrDefaultAsync(responseTask, _options.ResponseTimeout, stopping).ConfigureAwait(false);
-            if (transaction.Callback is not { } callback)
-            {
-                return response ?? throw new ZWaveTimeoutException($"The Z-Wave controller did not answer function 0x{transaction.Function:X2}.");
-            }
-
             if (response is null)
             {
-                return await HandleMissingResponseAsync(transaction, callback, stopping).ConfigureAwait(false);
+                return await HandleMissingResponseAsync(transaction, stopping).ConfigureAwait(false);
             }
 
-            if (!SerialApiCallback.IsAccepted(response.Value))
+            // No callback follows a response that did not accept the request; the caller reads that from the response.
+            if (transaction.Callback is not { } callback || !SerialApiCallback.IsAccepted(response.Value))
             {
-                // No callback follows; the caller reads "not accepted" from the response frame.
                 return response.Value;
             }
 
@@ -210,9 +205,9 @@ internal sealed class SerialApiDriver : IAsyncDisposable
 
     // The controller may still be transmitting, so SendData is aborted and its callback is consumed here: taken by a
     // later request, it would report the wrong transmission. An OK callback still makes it a success, as in zwave-js.
-    private async Task<DataFrame> HandleMissingResponseAsync(SerialApiTransaction transaction, SerialApiCallback callback, CancellationToken stopping)
+    private async Task<DataFrame> HandleMissingResponseAsync(SerialApiTransaction transaction, CancellationToken stopping)
     {
-        if (callback.AbortsSendData)
+        if (transaction.Callback is { AbortsSendData: true })
         {
             await AbortSendDataAsync(transaction, stopping).ConfigureAwait(false);
             if (await WaitForCallbackAsync(transaction, abortAfter: null, stopping).ConfigureAwait(false) is { } frame
