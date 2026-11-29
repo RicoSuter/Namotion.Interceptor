@@ -122,6 +122,39 @@ public class ZWaveComponentTests
     }
 
     [Fact]
+    public void WhenAMeterReportsImportAndExportPower_ThenTheMeasuredPowerIsTheirDifference()
+    {
+        // Arrange
+        var component = new ZWaveMeter(TestDevices.CreateDevice(), new(ZWaveComponentKind.Meter, 0), ZWaveCommandClassId.Meter);
+
+        // Act
+        component.Apply(ZWaveMeterTarget.Power, MeterReportRateType.Import, 100m, Timestamp);
+        component.Apply(ZWaveMeterTarget.Power, MeterReportRateType.Export, 30m, Timestamp);
+        var afterExport = component.MeasuredPower;
+        component.Apply(ZWaveMeterTarget.Power, MeterReportRateType.Import, 120m, Timestamp);
+
+        // Assert
+        Assert.Equal(70m, afterExport);
+        Assert.Equal(90m, component.MeasuredPower);
+    }
+
+    [Theory]
+    [InlineData((byte)MeterReportRateType.Import)]
+    [InlineData((byte)0)]
+    public void WhenAMeterReportsOnlyImportOrNoRateType_ThenTheMeasuredPowerIsTheLastReading(byte rateType)
+    {
+        // Arrange
+        var component = new ZWaveMeter(TestDevices.CreateDevice(), new(ZWaveComponentKind.Meter, 0), ZWaveCommandClassId.Meter);
+
+        // Act
+        component.Apply(ZWaveMeterTarget.Power, (MeterReportRateType)rateType, 100m, Timestamp);
+        component.Apply(ZWaveMeterTarget.Power, (MeterReportRateType)rateType, 42m, Timestamp);
+
+        // Assert
+        Assert.Equal(42m, component.MeasuredPower);
+    }
+
+    [Fact]
     public void WhenAnUnspecifiedRateTypeReportsEnergy_ThenItIsImported()
     {
         // Arrange

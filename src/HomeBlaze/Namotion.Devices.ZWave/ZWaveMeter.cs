@@ -8,12 +8,17 @@ using Namotion.ZWave.CommandClasses;
 namespace Namotion.Devices.ZWave;
 
 /// <summary>
-/// The electric meter of an endpoint: W is the measured power (negative for the Export rate type) and kWh the imported or
-/// exported energy in Wh. The meter's other scales are generic entries of the device's sensors.
+/// The electric meter of an endpoint: W is the measured power, the last imported W minus the last exported W (negative
+/// when the endpoint only exports), and kWh the imported or exported energy in Wh. The meter's other scales are generic
+/// entries of the device's sensors.
 /// </summary>
 [InterceptorSubject]
 public partial class ZWaveMeter : ZWaveComponent, IPowerMeter, ITitleProvider, IIconProvider
 {
+    // Written and read only on the dispatch loop: a meter that reports both directions sends them in separate reports.
+    private decimal? _importedPower;
+    private decimal? _exportedPower;
+
     internal ZWaveMeter(ZWaveDevice device, ZWaveComponentKey key, ZWaveCommandClassId source)
         : base(device, key, source)
     {
@@ -52,8 +57,13 @@ public partial class ZWaveMeter : ZWaveComponent, IPowerMeter, ITitleProvider, I
             case ZWaveMeterTarget.Energy:
                 TotalImportedEnergy = ZWaveValueConversion.KilowattHoursToWattHours(value);
                 break;
+            case ZWaveMeterTarget.Power when rateType == MeterReportRateType.Export:
+                _exportedPower = value;
+                MeasuredPower = (_importedPower ?? 0m) - value;
+                break;
             case ZWaveMeterTarget.Power:
-                MeasuredPower = rateType == MeterReportRateType.Export ? -value : value;
+                _importedPower = value;
+                MeasuredPower = value - (_exportedPower ?? 0m);
                 break;
         }
 
