@@ -1,5 +1,6 @@
 using Namotion.Interceptor.Testing;
 using Namotion.ZWave.CommandClasses;
+using Namotion.ZWave.Network;
 using Namotion.ZWave.SerialApi;
 using Namotion.ZWave.Tests.Testing.Simulation;
 
@@ -125,6 +126,40 @@ public class SupervisionTests
 
         simulator.SendCommand(20, new SwitchBinaryReport { CurrentValue = SwitchBinaryCurrentValue.Off });
         await get.WaitAsync(TestTimeouts.Default);
+    }
+
+    [Fact]
+    public async Task WhenTransactionsOfOtherNodesWaitInTheDriver_ThenTheAnswerIsWrittenRightAfterTheTransmissionInFlight()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(2), SimulatedNodes.BinarySwitch(3), SimulatedNodes.BinarySwitch(4), SimulatedNodes.BinarySwitch(20));
+        var handler = simulator.Stick.RequestHandler!;
+        // The transmission to node 2 gets its response only; the test sends its callback.
+        simulator.Stick.RequestHandler = request => request.Function == FunctionId.SendData && request.Payload[0] == 2
+            ? [FrameEncoder.Encode(FrameType.Response, FunctionId.SendData, [0x01])]
+            : handler(request);
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        var driver = controller.Network.Driver;
+        var command = new BasicSet { Value = 1 }.Encode(1);
+        var inFlight = driver.SendDataAsync(2, command, CommandEncoding.DefaultTransmitOptions, CancellationToken.None);
+        await AsyncTestHelpers.WaitUntilAsync(() => simulator.Stick.ReceivedDataFrames.Any(frame => frame.Function == FunctionId.SendData));
+        var waiting = new[] { driver.SendDataAsync(3, command, CommandEncoding.DefaultTransmitOptions, CancellationToken.None), driver.SendDataAsync(4, command, CommandEncoding.DefaultTransmitOptions, CancellationToken.None) };
+        var raised = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        controller.CommandReceived += (_, _) => raised.TrySetResult();
+
+        // Act
+        simulator.SendCommand(20, new SwitchBinaryReport { CurrentValue = SwitchBinaryCurrentValue.On }, supervisionSessionId: 5);
+        // The answer is queued before the event is raised.
+        await raised.Task.WaitAsync(TestTimeouts.Default);
+        var callbackId = simulator.Stick.ReceivedDataFrames.Single(frame => frame.Function == FunctionId.SendData).Payload[^1];
+        simulator.Stick.SendFrame(FrameType.Request, FunctionId.SendData, callbackId, (byte)ZWaveTransmitStatus.Ok, 0x00, 0x02);
+        await inFlight.WaitAsync(TestTimeouts.Default);
+        await Task.WhenAll(waiting).WaitAsync(TestTimeouts.Default);
+        await AsyncTestHelpers.WaitUntilAsync(() => simulator.Nodes[20].Received.Count == 1);
+
+        // Assert
+        Assert.Equal(new byte[] { 2, 20, 3, 4 }, simulator.Stick.ReceivedDataFrames.Where(frame => frame.Function == FunctionId.SendData).Select(frame => frame.Payload[0]));
+        Assert.IsType<SupervisionReport>(simulator.Nodes[20].Received[0].Command);
     }
 
     [Fact]

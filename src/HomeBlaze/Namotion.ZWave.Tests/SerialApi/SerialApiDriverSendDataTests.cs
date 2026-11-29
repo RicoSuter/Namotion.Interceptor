@@ -37,6 +37,33 @@ public class SerialApiDriverSendDataTests
     }
 
     [Fact]
+    public async Task WhenImmediateRequestsAreQueuedBehindOthers_ThenTheyAreWrittenRightAfterTheRequestInFlightInTheirOrder()
+    {
+        // Arrange
+        var stick = new FakeZWaveStick();
+        stick.SetResponse(FunctionId.SendData, 0x01);
+        await using var driver = await stick.StartDriverAsync();
+        var sends = new List<Task<SendDataResult>> { driver.SendDataAsync(2, SwitchBinaryGet, 0x25, CancellationToken.None) };
+        await AsyncTestHelpers.WaitUntilAsync(() => stick.ReceivedDataFrames.Count == 1);
+
+        // Act
+        sends.Add(driver.SendDataAsync(3, SwitchBinaryGet, 0x25, CancellationToken.None));
+        sends.Add(driver.SendDataAsync(4, SwitchBinaryGet, 0x25, CancellationToken.None));
+        sends.Add(driver.SendDataAsync(20, SwitchBinaryGet, 0x25, immediate: true, CancellationToken.None));
+        sends.Add(driver.SendDataAsync(21, SwitchBinaryGet, 0x25, immediate: true, CancellationToken.None));
+        for (var written = 1; written <= sends.Count; written++)
+        {
+            await AsyncTestHelpers.WaitUntilAsync(() => stick.ReceivedDataFrames.Count == written);
+            stick.SendFrame(FrameType.Request, FunctionId.SendData, stick.ReceivedDataFrames[^1].Payload[^1], 0x00, 0x00, 0x02);
+        }
+
+        await Task.WhenAll(sends).WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Equal(new byte[] { 2, 20, 21, 3, 4 }, stick.ReceivedDataFrames.Select(frame => frame.Payload[0]));
+    }
+
+    [Fact]
     public async Task WhenTheNodeDoesNotAcknowledge_ThenTheNoAckStatusIsReturnedWithoutAnException()
     {
         // Arrange

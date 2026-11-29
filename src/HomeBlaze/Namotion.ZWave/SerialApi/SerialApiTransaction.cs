@@ -62,6 +62,12 @@ internal sealed class SerialApiTransaction
     public byte Function { get; }
 
     /// <summary>
+    /// Whether the send loop takes the transaction before the queued ones that are not immediate, such as a reply a device
+    /// waits for; the transaction in flight is never preempted.
+    /// </summary>
+    public bool IsImmediate { get; init; }
+
+    /// <summary>
     /// The encoded request frame. For a request with a callback ID, it holds the ID once <see cref="AssignCallbackId"/> ran.
     /// </summary>
     public byte[] Frame { get; }

@@ -107,7 +107,7 @@ public class SimulatedControllerTests
         await using var driver = await simulator.StartDriverAsync();
 
         // Act
-        var callback = await driver.SendCallbackRequestAsync(FunctionId.RequestNodeInfo, new byte[] { 20 }, SerialApiCallback.NodeInfo(20), CancellationToken.None).WaitAsync(TestTimeouts.Default);
+        var callback = await driver.SendCallbackRequestAsync(FunctionId.RequestNodeInfo, new byte[] { 20 }, SerialApiCallback.NodeInfo(20), immediate: false, CancellationToken.None).WaitAsync(TestTimeouts.Default);
 
         // Assert
         Assert.NotNull(callback);
@@ -125,7 +125,7 @@ public class SimulatedControllerTests
         await using var driver = await simulator.StartDriverAsync();
 
         // Act
-        var callback = await driver.SendCallbackRequestAsync(FunctionId.RequestNodeInfo, new byte[] { 9 }, SerialApiCallback.NodeInfo(9), CancellationToken.None).WaitAsync(TestTimeouts.Default);
+        var callback = await driver.SendCallbackRequestAsync(FunctionId.RequestNodeInfo, new byte[] { 9 }, SerialApiCallback.NodeInfo(9), immediate: false, CancellationToken.None).WaitAsync(TestTimeouts.Default);
 
         // Assert
         Assert.NotNull(callback);

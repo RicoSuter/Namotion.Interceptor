@@ -84,8 +84,9 @@ internal sealed class FrameHandler
         }
     }
 
-    // Straight to the driver, not through the node's queue: an answer is a reply the device waits for, so it must not wait
-    // behind a Get's report wait or the node's queued requests. Not awaited, so the dispatch loop never waits for the radio.
+    // Straight to the driver's immediate lane, not through the node's queue: an answer is a reply the device waits for, so it
+    // must not wait behind a Get's report wait, the node's queued requests or other nodes' transactions. Not awaited, so the
+    // dispatch loop never waits for the radio.
     private void SendSupervisionAnswers(ZWaveNode node, ImmutableArray<ZWaveReceivedCommand> received)
     {
         var answers = ZWaveEncapsulation.CreateSupervisionAnswers(received);
@@ -111,7 +112,7 @@ internal sealed class FrameHandler
             SendDataResult result;
             do
             {
-                result = await _network.Driver.SendDataAsync(node.Id, bytes, CommandEncoding.DefaultTransmitOptions, _network.Stopping).ConfigureAwait(false);
+                result = await _network.Driver.SendDataAsync(node.Id, bytes, CommandEncoding.DefaultTransmitOptions, immediate: true, _network.Stopping).ConfigureAwait(false);
                 attempt++;
             }
             while (result.IsAccepted && result.TransmitStatus != ZWaveTransmitStatus.Ok && attempt < attempts);

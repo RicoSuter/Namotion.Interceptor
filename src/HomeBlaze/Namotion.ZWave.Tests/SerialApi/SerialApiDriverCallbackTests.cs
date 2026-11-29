@@ -16,7 +16,7 @@ public class SerialApiDriverCallbackTests
         await using var driver = await stick.StartDriverAsync();
 
         // Act
-        var request = driver.SendCallbackRequestAsync(FunctionId.RequestNodeInfo, new byte[] { 0x14 }, SerialApiCallback.NodeInfo(0x14), CancellationToken.None);
+        var request = driver.SendCallbackRequestAsync(FunctionId.RequestNodeInfo, new byte[] { 0x14 }, SerialApiCallback.NodeInfo(0x14), immediate: false, CancellationToken.None);
         await AsyncTestHelpers.WaitUntilAsync(() => stick.ReceivedDataFrames.Count == 1);
         stick.SendFrame(FrameType.Request, FunctionId.ApplicationUpdate, 0x84, 0x14, 0x04, 0x04, 0x10, 0x01, 0x25);
         var callback = await request.WaitAsync(TestTimeouts.Default);
@@ -35,7 +35,7 @@ public class SerialApiDriverCallbackTests
         var stick = new FakeZWaveStick();
         stick.SetResponse(FunctionId.RequestNodeInfo, 0x01);
         await using var driver = await stick.StartDriverAsync();
-        var request = driver.SendCallbackRequestAsync(FunctionId.RequestNodeInfo, new byte[] { 0x14 }, SerialApiCallback.NodeInfo(0x14), CancellationToken.None);
+        var request = driver.SendCallbackRequestAsync(FunctionId.RequestNodeInfo, new byte[] { 0x14 }, SerialApiCallback.NodeInfo(0x14), immediate: false, CancellationToken.None);
         await AsyncTestHelpers.WaitUntilAsync(() => stick.ReceivedDataFrames.Count == 1);
 
         // Act

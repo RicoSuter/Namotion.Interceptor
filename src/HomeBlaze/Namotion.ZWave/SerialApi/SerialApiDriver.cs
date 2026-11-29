@@ -5,7 +5,8 @@ namespace Namotion.ZWave.SerialApi;
 
 /// <summary>
 /// Runs the Serial API over a stream: one transaction in flight at a time, including the callback it expects, ACKs for
-/// every received data frame, and unsolicited request frames handed to <see cref="UnsolicitedFrames"/>.
+/// every received data frame, and unsolicited request frames handed to <see cref="UnsolicitedFrames"/>. Queued
+/// transactions are written in their order, the immediate ones first.
 /// </summary>
 internal sealed class SerialApiDriver : IAsyncDisposable
 {
@@ -13,14 +14,15 @@ internal sealed class SerialApiDriver : IAsyncDisposable
     private readonly FrameStream _frames;
     private readonly ZWaveControllerOptions _options;
     private readonly ILogger _logger;
-    private readonly Channel<SerialApiTransaction> _transactions = Channel.CreateUnbounded<SerialApiTransaction>();
+    private readonly TransactionQueue _transactions = new();
     private readonly Channel<DataFrame> _unsolicitedFrames = Channel.CreateUnbounded<DataFrame>(
         new UnboundedChannelOptions { SingleReader = true });
     private readonly CancellationTokenSource _stopping = new();
     private readonly TaskCompletionSource _completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    // Start and the start of disposal are exclusive, so that disposal always awaits the loops Start created.
-    private readonly Lock _lifecycleLock = new();
+    // Start and the start of disposal are exclusive, so that disposal always awaits the loops Start created. A plain object
+    // instead of Lock keeps the class within Sonar's coupling limit (S1200); it is taken once per connection.
+    private readonly object _lifecycleLock = new();
 
     // Set by the send loop before its frame is written; the read loop completes its acknowledgement, response and callback.
     private volatile SerialApiTransaction? _inFlight;
@@ -89,32 +91,33 @@ internal sealed class SerialApiDriver : IAsyncDisposable
     /// Sends a request and returns the controller's response frame.
     /// </summary>
     public Task<DataFrame> SendRequestAsync(byte function, ReadOnlyMemory<byte> payload, CancellationToken cancellationToken) =>
-        Enqueue(function, payload, expectsResponse: true, callback: null, cancellationToken);
+        Enqueue(new SerialApiTransaction(function, payload, expectsResponse: true, callback: null, cancellationToken));
 
     /// <summary>
     /// Sends a request that the controller only acknowledges.
     /// </summary>
     public Task SendCommandAsync(byte function, ReadOnlyMemory<byte> payload, CancellationToken cancellationToken) =>
-        Enqueue(function, payload, expectsResponse: false, callback: null, cancellationToken);
+        Enqueue(new SerialApiTransaction(function, payload, expectsResponse: false, callback: null, cancellationToken));
 
     /// <summary>
     /// Sends a request that is answered with a response and then a callback, and returns the callback, or <c>null</c> when
     /// the response says the controller did not accept the request (no callback follows then). The next request is written
-    /// only once the callback arrived or timed out, also when the caller canceled.
+    /// only once the callback arrived or timed out, also when the caller canceled. An <paramref name="immediate"/> request is
+    /// written before the other requests queued before it, but after the transaction in flight, which is never preempted.
     /// </summary>
     /// <exception cref="ZWaveTimeoutException">The ACK, the response or the callback did not arrive in time; the connection stays up.</exception>
-    public async Task<DataFrame?> SendCallbackRequestAsync(byte function, ReadOnlyMemory<byte> payload, SerialApiCallback callback, CancellationToken cancellationToken)
+    public async Task<DataFrame?> SendCallbackRequestAsync(byte function, ReadOnlyMemory<byte> payload, SerialApiCallback callback, bool immediate, CancellationToken cancellationToken)
     {
-        var frame = await Enqueue(function, payload, expectsResponse: true, callback, cancellationToken).ConfigureAwait(false);
+        var transaction = new SerialApiTransaction(function, payload, expectsResponse: true, callback, cancellationToken) { IsImmediate = immediate };
+        var frame = await Enqueue(transaction).ConfigureAwait(false);
         return frame.Type == FrameType.Response ? null : frame;
     }
 
-    private Task<DataFrame> Enqueue(byte function, ReadOnlyMemory<byte> payload, bool expectsResponse, SerialApiCallback? callback, CancellationToken cancellationToken)
+    private Task<DataFrame> Enqueue(SerialApiTransaction transaction)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        var transaction = new SerialApiTransaction(function, payload, expectsResponse, callback, cancellationToken);
-        if (!_transactions.Writer.TryWrite(transaction))
+        if (!_transactions.TryWrite(transaction))
         {
             transaction.Fail(CreateStoppedException());
         }
@@ -130,33 +133,14 @@ internal sealed class SerialApiDriver : IAsyncDisposable
             // A NAK makes the controller drop a frame it had partially received, so both sides start in sync.
             await WriteAsync(FrameStream.Nak, stopping).ConfigureAwait(false);
 
-            await foreach (var transaction in _transactions.Reader.ReadAllAsync(stopping).ConfigureAwait(false))
+            while (await _transactions.TakeNextAsync(stopping).ConfigureAwait(false) is { } transaction)
             {
-                if (transaction.IsCompleted)
-                {
-                    continue;
-                }
+                await RunAsync(transaction, stopping).ConfigureAwait(false);
 
-                if (_failure is not null)
+                // Fail and disposal fail what is still queued, and this loop what it moved into the lanes.
+                if (stopping.IsCancellationRequested || _failure is not null)
                 {
-                    transaction.Fail(CreateStoppedException());
-                    continue;
-                }
-
-                try
-                {
-                    transaction.Complete(await ExecuteAsync(transaction, stopping).ConfigureAwait(false));
-                }
-                catch (Exception) when (stopping.IsCancellationRequested || _failure is not null)
-                {
-                    // Also a write that a closed stream ended with an I/O error: the caller sees why the driver stopped. A
-                    // failure that is not canceled yet fails the transactions still queued once it completed the channel.
-                    transaction.Fail(CreateStoppedException());
                     return;
-                }
-                catch (Exception exception)
-                {
-                    transaction.Fail(exception);
                 }
             }
         }
@@ -164,6 +148,43 @@ internal sealed class SerialApiDriver : IAsyncDisposable
         {
             // Disposed or failed while writing the startup NAK or waiting for the next transaction. A Fail that lost the race
             // to another loop's Fail returns before that one has canceled the token, so the stored failure counts as well.
+        }
+        finally
+        {
+            // Neither Fail nor disposal reaches the lanes, so the loop fails what it took from the queue itself.
+            while (_transactions.TryTakeFromLanes(out var transaction))
+            {
+                transaction.Fail(CreateStoppedException());
+            }
+        }
+    }
+
+    // Completes the transaction in every case.
+    private async Task RunAsync(SerialApiTransaction transaction, CancellationToken stopping)
+    {
+        if (transaction.IsCompleted)
+        {
+            return;
+        }
+
+        if (_failure is not null)
+        {
+            transaction.Fail(CreateStoppedException());
+            return;
+        }
+
+        try
+        {
+            transaction.Complete(await ExecuteAsync(transaction, stopping).ConfigureAwait(false));
+        }
+        catch (Exception) when (stopping.IsCancellationRequested || _failure is not null)
+        {
+            // Also a write that a closed stream ended with an I/O error: the caller sees why the driver stopped.
+            transaction.Fail(CreateStoppedException());
+        }
+        catch (Exception exception)
+        {
+            transaction.Fail(exception);
         }
     }
 
@@ -459,12 +480,12 @@ internal sealed class SerialApiDriver : IAsyncDisposable
             return;
         }
 
-        _transactions.Writer.TryComplete();
+        _transactions.Complete();
         _inFlight?.FailExchange(failure);
 
         // Wakes the send loop in a retransmission delay, or one that started an attempt after the pending sources were read.
         _stopping.Cancel();
-        while (_transactions.Reader.TryRead(out var transaction))
+        while (_transactions.TryTakeQueued(out var transaction))
         {
             transaction.Fail(CreateStoppedException());
         }
@@ -501,7 +522,7 @@ internal sealed class SerialApiDriver : IAsyncDisposable
 
     private async Task DisposeCoreAsync()
     {
-        _transactions.Writer.TryComplete();
+        _transactions.Complete();
         await _stopping.CancelAsync().ConfigureAwait(false);
 
         // A serial read does not always observe cancellation; closing the stream ends it.
@@ -509,7 +530,7 @@ internal sealed class SerialApiDriver : IAsyncDisposable
 
         await Task.WhenAll(_readLoop, _sendLoop).ConfigureAwait(false);
 
-        while (_transactions.Reader.TryRead(out var transaction))
+        while (_transactions.TryTakeQueued(out var transaction))
         {
             transaction.Fail(new ObjectDisposedException(nameof(SerialApiDriver)));
         }
