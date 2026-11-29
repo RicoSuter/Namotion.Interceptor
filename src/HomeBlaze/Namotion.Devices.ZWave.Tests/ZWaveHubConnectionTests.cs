@@ -13,6 +13,8 @@ namespace Namotion.Devices.ZWave.Tests;
 
 public class ZWaveHubConnectionTests
 {
+    private const string EndpointNotAvailableMessage = "Endpoint 2 of node 22 is not available: a reinterview set it aside, or the node no longer has it.";
+
     [Fact]
     public async Task WhenASwitchIsTurnedOn_ThenTheSetIsSentAndTheValueIsReadBack()
     {
@@ -458,7 +460,27 @@ public class ZWaveHubConnectionTests
 
         // Act & Assert
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => component.TurnOnAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default));
-        Assert.Contains("not available while the device is interviewed again", exception.Message, StringComparison.Ordinal);
+        Assert.Equal(EndpointNotAvailableMessage, exception.Message);
+    }
+
+    [Fact]
+    public async Task WhenTheNodeNoLongerHasAnEndpointAfterAReinterview_ThenAnOperationOnItFailsSayingSo()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.MultiChannelSwitch(22));
+        var hub = ZWaveTestHost.CreateHub(simulator);
+        await using var running = await ZWaveTestHost.StartAsync(hub);
+        var component = await WaitForSwitchAsync(hub, 22, 2);
+        var device = hub.Devices[22];
+
+        simulator.Nodes[22].On<MultiChannelEndPointGet>(_ => new MultiChannelEndPointReport { Identical = false, Dynamic = false, IndividualEndPoints = 1, AggregatedEndPoints = 0 });
+        await device.ReinterviewAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
+        await AsyncTestHelpers.WaitUntilAsync(() => device.InterviewOutcome == ZWaveInterviewOutcome.Complete && !device.Switches.ContainsKey(2));
+
+        // Act & Assert
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => component.TurnOnAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default));
+        Assert.Equal(EndpointNotAvailableMessage, exception.Message);
+        Assert.DoesNotContain(simulator.Nodes[22].Received, item => item is { Endpoint: 2, Command: SwitchBinarySet });
     }
 
     [Fact]

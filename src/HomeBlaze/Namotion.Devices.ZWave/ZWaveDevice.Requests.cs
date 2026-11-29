@@ -87,6 +87,6 @@ public partial class ZWaveDevice
             }
         }
 
-        throw new InvalidOperationException($"Endpoint {index} of node {NodeId} is not available while the device is interviewed again.");
+        throw new InvalidOperationException($"Endpoint {index} of node {NodeId} is not available: a reinterview set it aside, or the node no longer has it.");
     }
 }
