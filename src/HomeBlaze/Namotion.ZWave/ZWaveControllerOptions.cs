@@ -92,9 +92,16 @@ public sealed record ZWaveControllerOptions
     /// <summary>
     /// Where the static facts of the network are kept between connections, or null to interview every node on every
     /// connection. <see cref="ZWaveController.ConnectAsync"/> loads them, the interview saves them after each stage and
-    /// each result, one save at a time, and <see cref="ZWaveController.DisposeAsync"/> waits for the last save. Default: null.
+    /// each result, one save at a time, and <see cref="ZWaveController.DisposeAsync"/> waits for the last save up to
+    /// <see cref="NodeCacheSaveTimeout"/>. Default: null.
     /// </summary>
     public IZWaveNodeCache? NodeCache { get; init; }
+
+    /// <summary>
+    /// How long <see cref="ZWaveController.DisposeAsync"/> waits for the saves of the <see cref="NodeCache"/>; then it
+    /// cancels the token of the save in progress and returns with a Warning. Default: 10 s.
+    /// </summary>
+    public TimeSpan NodeCacheSaveTimeout { get; init; } = TimeSpan.FromSeconds(10);
 
     /// <summary>
     /// The time provider of every timeout and delay.
@@ -112,6 +119,7 @@ public sealed record ZWaveControllerOptions
         ValidateTimeout(SendDataAbortTimeout);
         ValidateTimeout(ReportTimeout);
         ValidateTimeout(SendToSleepDelay);
+        ValidateTimeout(NodeCacheSaveTimeout);
         ArgumentOutOfRangeException.ThrowIfLessThan(CallbackTimeout, MinimumCallbackTimeout);
         ArgumentOutOfRangeException.ThrowIfLessThan(SendDataAbortTimeout, MinimumSendDataAbortTimeout);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(SendDataAbortTimeout, CallbackTimeout - SendDataAbortMargin);

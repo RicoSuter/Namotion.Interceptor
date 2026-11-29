@@ -233,7 +233,7 @@ public sealed class ZWaveController : IAsyncDisposable
     /// <summary>
     /// Stops the interview, closes the transport and stops the dispatch loop once it ran the frames and work items received
     /// before, then saves the <see cref="ZWaveControllerOptions.NodeCache"/>. Every call returns once the connection is
-    /// closed and the last save completed or failed.
+    /// closed and the last save completed or failed, or <see cref="ZWaveControllerOptions.NodeCacheSaveTimeout"/> passed.
     /// </summary>
     public async ValueTask DisposeAsync()
     {

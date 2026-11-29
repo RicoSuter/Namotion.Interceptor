@@ -243,7 +243,7 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
     /// <summary>
     /// Disposes the driver, then waits until the dispatch loop ran the frames and work items queued before and every send
     /// queue failed its requests, then saves the node cache with the final state. Every call returns once the network
-    /// stopped and the last save completed or failed.
+    /// stopped and the last save completed or failed, or <see cref="ZWaveControllerOptions.NodeCacheSaveTimeout"/> passed.
     /// </summary>
     public async ValueTask DisposeAsync()
     {

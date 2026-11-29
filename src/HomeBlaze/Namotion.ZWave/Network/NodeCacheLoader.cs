@@ -40,7 +40,8 @@ internal static class NodeCacheLoader
     {
         try
         {
-            var snapshot = await cache.LoadAsync(homeId, cancellationToken).ConfigureAwait(false);
+            // WaitAsync, so that a cache that ignores the token cannot hang the connect.
+            var snapshot = await cache.LoadAsync(homeId, cancellationToken).AsTask().WaitAsync(cancellationToken).ConfigureAwait(false);
             if (snapshot is not null && (snapshot.FormatVersion != ZWaveNetworkSnapshot.CurrentFormatVersion || snapshot.Nodes.IsDefault))
             {
                 logger.TryLog(LogLevel.Warning, null, "The Z-Wave node cache returned a snapshot of format version {FormatVersion} or without nodes; every node is interviewed.", snapshot.FormatVersion);

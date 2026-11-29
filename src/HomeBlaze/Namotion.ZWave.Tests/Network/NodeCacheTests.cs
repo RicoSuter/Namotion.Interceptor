@@ -330,6 +330,46 @@ public class NodeCacheTests
         Assert.DoesNotContain(second.Stick.ReceivedDataFrames, frame => frame.Function == FunctionId.RequestNodeInfo);
     }
 
+    [Fact]
+    public async Task WhenTheFinalSaveDoesNotCompleteWithinTheSaveTimeout_ThenDisposalCancelsItAndReturnsWithAWarning()
+    {
+        // Arrange
+        var saveTimeout = TimeSpan.FromSeconds(7);
+        var cache = new HangingNodeCache { HangsSave = true };
+        var logger = new RecordingLogger();
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+        var controller = await simulator.ConnectAsync(new ZWaveControllerOptions { NodeCache = cache, NodeCacheSaveTimeout = saveTimeout }, new RecordingLoggerFactory(logger)).WaitAsync(TestTimeouts.Default);
+
+        // Act
+        var disposal = controller.DisposeAsync().AsTask();
+        await cache.SaveStarted.WaitAsync(TestTimeouts.Default);
+        await simulator.Time.WaitForTimerAsync(saveTimeout);
+        simulator.Time.Advance(saveTimeout);
+        await disposal.WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.True(cache.SaveToken.IsCancellationRequested);
+        Assert.Contains(logger.Warnings, message => message.Contains("node cache", StringComparison.Ordinal) && message.Contains("7", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task WhenTheCacheLoadIgnoresItsTokenAndTheConnectIsCanceled_ThenConnectAsyncThrowsAndClosesTheTransport()
+    {
+        // Arrange
+        var cache = new HangingNodeCache { HangsLoad = true };
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+        using var cancellation = new CancellationTokenSource();
+        var connect = ZWaveController.ConnectAsync(simulator, new ZWaveControllerOptions { NodeCache = cache, TimeProvider = simulator.Time }, cancellationToken: cancellation.Token);
+        await cache.LoadStarted.WaitAsync(TestTimeouts.Default);
+
+        // Act
+        await cancellation.CancelAsync();
+
+        // Assert
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => connect.WaitAsync(TestTimeouts.Default));
+        Assert.False(simulator.Stick.HasOpenStream);
+    }
+
     private static Task InterviewAsync(MemoryNodeCache cache, params SimulatedNode[] nodes) => InterviewAsync(cache, new ZWaveControllerOptions(), nodes);
 
     private static async Task InterviewAsync(MemoryNodeCache cache, ZWaveControllerOptions options, params SimulatedNode[] nodes)
@@ -449,6 +489,45 @@ public class NodeCacheTests
             if (SaveFailure is not null)
             {
                 throw SaveFailure;
+            }
+        }
+    }
+
+    // A cache whose load or save never completes and ignores its token, like a custom cache on a hung network share.
+    private sealed class HangingNodeCache : IZWaveNodeCache
+    {
+        private readonly TaskCompletionSource _loadStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _saveStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _never = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public bool HangsLoad { get; init; }
+
+        public bool HangsSave { get; init; }
+
+        public Task LoadStarted => _loadStarted.Task;
+
+        public Task SaveStarted => _saveStarted.Task;
+
+        public CancellationToken SaveToken { get; private set; }
+
+        public async ValueTask<ZWaveNetworkSnapshot?> LoadAsync(uint homeId, CancellationToken cancellationToken)
+        {
+            _loadStarted.TrySetResult();
+            if (HangsLoad)
+            {
+                await _never.Task.ConfigureAwait(false);
+            }
+
+            return null;
+        }
+
+        public async ValueTask SaveAsync(uint homeId, ZWaveNetworkSnapshot snapshot, CancellationToken cancellationToken)
+        {
+            SaveToken = cancellationToken;
+            _saveStarted.TrySetResult();
+            if (HangsSave)
+            {
+                await _never.Task.ConfigureAwait(false);
             }
         }
     }
