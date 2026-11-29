@@ -69,6 +69,83 @@ public class ReadOnlyGuardTransportTests
         Assert.Empty(inner.ToArray());
     }
 
+    [Theory]
+    [InlineData(0x7A, 0x03, "FirmwareUpdateMdRequestGet")]
+    [InlineData(0x7A, 0x0A, "FirmwareUpdateMdPrepareGet")]
+    [InlineData(0x98, 0xC1, "SecurityMessageEncapsulationNonceGet")]
+    [InlineData(0x9F, 0x04, "Security2KexGet")]
+    [InlineData(0x73, 0x05, "PowerlevelTestNodeGet")]
+    public async Task WhenSendDataCarriesACommandWhoseNameEndsInGetButThatTheInterviewDoesNotSend_ThenNothingIsWritten(byte commandClass, byte command, string typeName)
+    {
+        // Arrange
+        var (stream, inner, sent) = await OpenGuardAsync(20);
+        byte[] bytes = [commandClass, command, .. new byte[24]];
+        Assert.Equal(typeName, ZWaveCommandDecoder.Decode(bytes).GetType().Name);
+
+        // Act & Assert
+        await Assert.ThrowsAsync<InvalidOperationException>(async () => await stream.WriteAsync(SendData(20, bytes)));
+        Assert.Empty(inner.ToArray());
+        Assert.Empty(sent);
+    }
+
+    [Theory]
+    [InlineData(0x98, 0x02)]
+    [InlineData(0x9F, 0x0D)]
+    [InlineData(0x7A, 0x01)]
+    public async Task WhenSendDataCarriesASecurityOrFirmwareUpdateCommand_ThenNothingIsWrittenAlsoInsideMultiChannel(byte commandClass, byte command)
+    {
+        // Arrange
+        var (stream, inner, _) = await OpenGuardAsync(20);
+        byte[] encapsulated = [(byte)ZWaveCommandClassId.MultiChannel, MultiChannelCmdEncap.CommandId, 0x00, 0x01, commandClass, command];
+
+        // Act & Assert
+        await Assert.ThrowsAsync<InvalidOperationException>(async () => await stream.WriteAsync(SendData(20, [commandClass, command])));
+        await Assert.ThrowsAsync<InvalidOperationException>(async () => await stream.WriteAsync(SendData(20, encapsulated)));
+        Assert.Empty(inner.ToArray());
+    }
+
+    [Fact]
+    public async Task WhenSendDataCarriesAGetTheInterviewDoesNotSend_ThenNothingIsWritten()
+    {
+        // Arrange
+        var (stream, inner, _) = await OpenGuardAsync(20);
+        var frame = SendData(20, new ConfigurationGet { ParameterNumber = 1 }.Encode(1));
+
+        // Act & Assert
+        await Assert.ThrowsAsync<InvalidOperationException>(async () => await stream.WriteAsync(frame));
+        Assert.Empty(inner.ToArray());
+    }
+
+    [Fact]
+    public async Task WhenAGetIsSupervised_ThenNothingIsWritten()
+    {
+        // Arrange
+        var (stream, inner, _) = await OpenGuardAsync(20);
+        var get = new SwitchBinaryGet().Encode(1);
+        var frame = SendData(20, new SupervisionGet { SessionId = 1, StatusUpdates = false, EncapsulatedCommandBytes = get }.Encode(2));
+
+        // Act & Assert
+        await Assert.ThrowsAsync<InvalidOperationException>(async () => await stream.WriteAsync(frame));
+        Assert.Empty(inner.ToArray());
+    }
+
+    [Fact]
+    public async Task WhenSendDataCarriesASupervisionReportOrWakeUpNoMoreInformation_ThenItIsWritten()
+    {
+        // Arrange
+        var (stream, inner, sent) = await OpenGuardAsync(20);
+        var report = SendData(20, new SupervisionReport { SessionId = 1, MoreStatusUpdates = false, WakeUpRequest = false, Status = SupervisionStatus.Success, Duration = 0 }.Encode(2));
+        var noMoreInformation = SendData(20, new WakeUpNoMoreInformation().Encode(1));
+
+        // Act
+        await stream.WriteAsync(report);
+        await stream.WriteAsync(noMoreInformation);
+
+        // Assert
+        Assert.Equal([.. report, .. noMoreInformation], inner.ToArray());
+        Assert.Equal(2, sent.Count);
+    }
+
     [Fact]
     public async Task WhenAnUnknownFunctionIsWritten_ThenNothingIsWritten()
     {

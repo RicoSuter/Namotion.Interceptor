@@ -12,8 +12,10 @@ internal sealed record SentFrame(byte NodeId, string Description);
 /// <summary>
 /// Opens the stream of another transport behind a filter that writes only what a read-only probe needs: acknowledgements,
 /// the startup requests, GetNodeProtocolInfo, SendDataAbort, and, to the allowed nodes only, RequestNodeInfo and SendData
-/// with a Get, No Operation, Supervision Report or Wake Up No More Information. Any other write throws without writing
-/// anything, which fails the connection.
+/// with No Operation or a command of <see cref="ReadOnlyCommands"/> (the Gets of the interview and of the refresh of the
+/// current values, Wake Up No More Information and the Supervision Report), also in one Multi Channel and one CRC-16
+/// encapsulation. Security, Security 2 and Firmware Update commands are rejected outright. Any other write throws without
+/// writing anything, which fails the connection.
 /// </summary>
 internal sealed class ReadOnlyGuardTransport(IZWaveTransport inner, IReadOnlySet<byte> allowedNodeIds, Action<SentFrame> frameSent) : IZWaveTransport
 {
@@ -30,10 +32,14 @@ internal sealed class ReadOnlyGuardTransport(IZWaveTransport inner, IReadOnlySet
     private const byte MultiChannelCommandEncapsulation = 0x0D;
     private const byte MultiInstanceCommandEncapsulation = 0x06;
     private const byte Crc16Encapsulation = 0x01;
-    private const byte SupervisionGet = 0x01;
 
     // The startup requests, GetNodeProtocolInfo and SendDataAbort, which the controller answers without sending anything.
     private static readonly FrozenSet<byte> ControllerFunctions = [0x02, 0x05, 0x07, 0x15, 0x16, 0x20, 0x41];
+
+    // Rejected whatever the command, as they change keys or firmware.
+    private static readonly FrozenSet<byte> RejectedCommandClasses =
+        [(byte)ZWaveCommandClassId.Security, (byte)ZWaveCommandClassId.Security2, (byte)ZWaveCommandClassId.FirmwareUpdateMd];
+
 
     public async ValueTask<Stream> OpenAsync(CancellationToken cancellationToken) =>
         new GuardStream(await inner.OpenAsync(cancellationToken).ConfigureAwait(false), this);
@@ -87,7 +93,8 @@ internal sealed class ReadOnlyGuardTransport(IZWaveTransport inner, IReadOnlySet
     private byte RequireAllowed(byte nodeId, string description) =>
         allowedNodeIds.Contains(nodeId) ? nodeId : throw Blocked($"{description} to node {nodeId}, which is not to be interviewed");
 
-    // The name of the read-only command, with its endpoint, or null for any other command.
+    // The name of the read-only command, with its endpoint, or null for any other command. Each encapsulation is unwrapped
+    // at most once, as the controller never nests them.
     private static string? Describe(ReadOnlySpan<byte> command)
     {
         if (command is [(byte)ZWaveCommandClassId.NoOperation])
@@ -96,48 +103,36 @@ internal sealed class ReadOnlyGuardTransport(IZWaveTransport inner, IReadOnlySet
         }
 
         string? endpoint = null;
-        var isSupervised = false;
-        while (true)
+        var isCrc16Unwrapped = false;
+        while (command.Length > 0 && !RejectedCommandClasses.Contains(command[0]))
         {
             switch (command)
             {
-                case [(byte)ZWaveCommandClassId.MultiChannel, MultiChannelCommandEncapsulation, _, var index, _, _, ..]:
+                case [(byte)ZWaveCommandClassId.MultiChannel, MultiChannelCommandEncapsulation, _, var index, _, _, ..] when endpoint is null:
                     endpoint = $"endpoint {index}";
                     command = command[4..];
                     continue;
-                case [(byte)ZWaveCommandClassId.MultiChannel, MultiInstanceCommandEncapsulation, var instance, _, _, ..]:
+                case [(byte)ZWaveCommandClassId.MultiChannel, MultiInstanceCommandEncapsulation, var instance, _, _, ..] when endpoint is null:
                     endpoint = $"instance {instance}";
                     command = command[3..];
                     continue;
-                case [(byte)ZWaveCommandClassId.Crc16Encap, Crc16Encapsulation, _, _, _, _, ..]:
+                case [(byte)ZWaveCommandClassId.Crc16Encap, Crc16Encapsulation, _, _, _, _, ..] when !isCrc16Unwrapped:
+                    isCrc16Unwrapped = true;
                     command = command[2..^2];
-                    continue;
-                case [(byte)ZWaveCommandClassId.Supervision, SupervisionGet, _, _, _, _, ..]:
-                    isSupervised = true;
-                    command = command[4..];
                     continue;
             }
 
-            var decoded = ZWaveCommandDecoder.Decode(command);
-            if (!IsReadOnly(decoded))
+            var name = ReadOnlyCommands.TryGetName(command);
+            if (name is null)
             {
                 return null;
             }
 
-            var name = decoded.GetType().Name;
-            return $"{(isSupervised ? "supervised " : "")}{(endpoint is null ? "" : endpoint + " ")}{name} [{Convert.ToHexString(command)}]";
-        }
-    }
-
-    private static bool IsReadOnly(IZWaveCommand command)
-    {
-        if (command is SupervisionReport or WakeUpNoMoreInformation)
-        {
-            return true;
+            var prefix = endpoint is null ? "" : endpoint + " ";
+            return $"{prefix}{name} [{Convert.ToHexString(command)}]";
         }
 
-        var name = command.GetType().Name;
-        return command is not UnknownCommand && (name.EndsWith("Get", StringComparison.Ordinal) || name.Contains("SupportedGet", StringComparison.Ordinal));
+        return null;
     }
 
     private static InvalidOperationException Blocked(string what) =>
