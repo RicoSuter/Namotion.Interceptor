@@ -45,7 +45,7 @@ public sealed class ZWaveEndpoint
     /// <exception cref="ArgumentNullException"><paramref name="command"/> is <c>null</c>.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The command needs a later command class version than the endpoint supports, or a value does not fit its field; thrown before anything is queued.</exception>
     /// <exception cref="InvalidOperationException">The command's parameters are inconsistent, see <see cref="IZWaveCommand.EncodePayload"/>; thrown before anything is queued.</exception>
-    /// <exception cref="ZWaveTransmitException">The node acknowledged no attempt, or the controller reported another transmission failure for the last attempt.</exception>
+    /// <exception cref="ZWaveTransmitException">The node acknowledged no attempt, or the controller reported another transmission failure for the last attempt; or a listening node acknowledged no attempt of a command queued before, so it is presumed dead and this one was not sent.</exception>
     /// <exception cref="ZWaveTimeoutException">The controller did not acknowledge, answer or report the transmission in time.</exception>
     /// <exception cref="ZWaveControllerException">The controller rejected the request.</exception>
     /// <exception cref="ZWaveConnectionException">The connection failed.</exception>
@@ -69,7 +69,7 @@ public sealed class ZWaveEndpoint
     /// <exception cref="ArgumentOutOfRangeException">The Get needs a later command class version than the endpoint supports, or a value does not fit its field; thrown before anything is queued.</exception>
     /// <exception cref="InvalidOperationException">The Get's parameters are inconsistent, see <see cref="IZWaveCommand.EncodePayload"/>; thrown before anything is queued.</exception>
     /// <exception cref="ZWaveTimeoutException">No matching report arrived in time, or the controller did not acknowledge, answer or report the transmission in time.</exception>
-    /// <exception cref="ZWaveTransmitException">The node acknowledged no attempt, or the controller reported another transmission failure for the last attempt.</exception>
+    /// <exception cref="ZWaveTransmitException">The node acknowledged no attempt, or the controller reported another transmission failure for the last attempt; or a listening node acknowledged no attempt of a command queued before, so it is presumed dead and this one was not sent.</exception>
     /// <exception cref="ZWaveControllerException">The controller rejected the request.</exception>
     /// <exception cref="ZWaveConnectionException">The connection failed.</exception>
     /// <exception cref="ObjectDisposedException">The controller was disposed.</exception>

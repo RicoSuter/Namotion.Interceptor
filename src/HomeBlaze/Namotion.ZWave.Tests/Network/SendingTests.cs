@@ -75,6 +75,35 @@ public class SendingTests
     }
 
     [Fact]
+    public async Task WhenAListeningNodeBecomesDead_ThenTheRequestsQueuedBeforeFailWithoutBeingSentAndALaterRequestIsSent()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.Dead(9));
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        var endpoint = controller.Nodes[9].Endpoints[0];
+
+        // Act
+        var queued = Enumerable.Range(0, 3).Select(_ => endpoint.SendAsync(new SwitchBinarySet { TargetValue = SwitchBinaryTargetValue.On })).ToArray();
+        var exceptions = new List<Exception?>();
+        foreach (var send in queued)
+        {
+            exceptions.Add(await Record.ExceptionAsync(() => send.WaitAsync(TestTimeouts.Default)));
+        }
+
+        var framesBeforeLaterRequest = CountSendData(simulator);
+        var later = await Record.ExceptionAsync(() => endpoint.SendAsync(new SwitchBinarySet { TargetValue = SwitchBinaryTargetValue.Off }).WaitAsync(TestTimeouts.Default));
+
+        // Assert
+        Assert.All(exceptions, exception => Assert.Equal(ZWaveTransmitStatus.NoAck, Assert.IsType<ZWaveTransmitException>(exception).TransmitStatus));
+        Assert.Equal("Node 9 is presumed dead: it acknowledged no attempt of an earlier command, so this command was not sent.", exceptions[1]!.Message);
+        Assert.Equal(exceptions[1]!.Message, exceptions[2]!.Message);
+        Assert.Equal(3, framesBeforeLaterRequest);
+        Assert.Equal(ZWaveTransmitStatus.NoAck, Assert.IsType<ZWaveTransmitException>(later).TransmitStatus);
+        Assert.Equal(6, CountSendData(simulator));
+        Assert.Equal(ZWaveNodeStatus.Dead, controller.Nodes[9].Status);
+    }
+
+    [Fact]
     public async Task WhenSendDataAttemptsIsOne_ThenANodeThatDoesNotAcknowledgeGetsOneAttempt()
     {
         // Arrange
@@ -393,4 +422,7 @@ public class SendingTests
         // Act & Assert
         Assert.Throws<ArgumentNullException>(() => { _ = controller.Nodes[20].Endpoints[0].SendAsync(null!); });
     }
+
+    private static int CountSendData(SimulatedController simulator) =>
+        simulator.Stick.ReceivedDataFrames.Count(frame => frame.Function == FunctionId.SendData);
 }

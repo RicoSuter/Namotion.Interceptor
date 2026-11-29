@@ -42,6 +42,9 @@ internal sealed class PendingRequest
     /// </summary>
     public bool WaitsForWakeUp { get; init; } = true;
 
+    /// <summary>The position of the request in its node's queue, counted from 1; set when it is queued.</summary>
+    public long Sequence { get; set; }
+
     /// <summary>Whether a Get whose report does not arrive in time completes with null instead of failing.</summary>
     public bool ReturnsNullOnTimeout { get; init; }
 

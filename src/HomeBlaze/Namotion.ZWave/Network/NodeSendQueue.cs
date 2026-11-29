@@ -30,6 +30,11 @@ internal sealed class NodeSendQueue
     // The waiter of the request in process; one at a time, as the queue processes one request at a time.
     private volatile ReportWaiter? _waiter;
 
+    // The sequence of the last queued request, and of the last one queued before the node became dead, which the pump fails
+    // without sending; the mark is set only on the dispatch loop, so it is ordered with the node's status changes.
+    private long _lastSequence;
+    private long _rejectThrough;
+
     // Completed unless the node is asleep; replaced and completed only on the dispatch loop. The pump decides from this task
     // alone, never from the status, so it cannot spin between a status change and the update of this task.
     private volatile TaskCompletionSource _wakeUp = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -117,9 +122,16 @@ internal sealed class NodeSendQueue
         }
     }
 
+    /// <summary>
+    /// On the dispatch loop: the node acknowledged no attempt and is presumed dead, so every request queued until now fails
+    /// without being sent, as in zwave-js. Requests queued from here on are sent.
+    /// </summary>
+    public void RejectQueued() => Volatile.Write(ref _rejectThrough, Interlocked.Read(ref _lastSequence));
+
     // Once the queue was completed or the network stopped, the request fails with the network's stopped exception.
     private Task<IZWaveCommand?> EnqueueAsync(PendingRequest request)
     {
+        request.Sequence = Interlocked.Increment(ref _lastSequence);
         if (!_requests.Writer.TryWrite(request))
         {
             request.Fail(_network.CreateStoppedException());
@@ -240,6 +252,14 @@ internal sealed class NodeSendQueue
     {
         if (request.IsCompleted)
         {
+            return;
+        }
+
+        if (request.Sequence <= Volatile.Read(ref _rejectThrough))
+        {
+            request.Fail(new ZWaveTransmitException(
+                ZWaveTransmitStatus.NoAck,
+                $"Node {_node.Id} is presumed dead: it acknowledged no attempt of an earlier command, so this command was not sent."));
             return;
         }
 

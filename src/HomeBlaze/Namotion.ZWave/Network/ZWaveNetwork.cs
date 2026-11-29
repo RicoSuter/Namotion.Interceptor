@@ -97,15 +97,24 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
     /// <summary>
     /// On the dispatch loop: the node acknowledged no attempt of a command. <paramref name="before"/> is its state before
     /// the last attempt; when it sent a frame since, the status is left as it is. Otherwise a node that can sleep becomes
-    /// <see cref="ZWaveNodeStatus.Asleep"/> and every other node <see cref="ZWaveNodeStatus.Dead"/>. Returns whether a node
-    /// that can sleep missed the attempt only because it was asleep: it is asleep now, or it sent a wake-up signal since.
+    /// <see cref="ZWaveNodeStatus.Asleep"/>, and every other node becomes <see cref="ZWaveNodeStatus.Dead"/> and its queue
+    /// fails the requests queued so far without sending them. Returns whether a node that can sleep missed the attempt
+    /// only because it was asleep: it is asleep now, or it sent a wake-up signal since.
     /// </summary>
     public bool OnNotAcknowledged(ZWaveNode node, NodeState before)
     {
         var state = node.State;
         if (state.ActivitySequence == before.ActivitySequence)
         {
-            SetStatus(node, node.ProtocolInfo.CanSleep ? ZWaveNodeStatus.Asleep : ZWaveNodeStatus.Dead);
+            if (node.ProtocolInfo.CanSleep)
+            {
+                SetStatus(node, ZWaveNodeStatus.Asleep);
+            }
+            else
+            {
+                SetStatus(node, ZWaveNodeStatus.Dead);
+                node.SendQueue.RejectQueued();
+            }
         }
 
         return node.ProtocolInfo.CanSleep
