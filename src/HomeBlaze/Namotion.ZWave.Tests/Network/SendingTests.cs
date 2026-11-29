@@ -104,6 +104,33 @@ public class SendingTests
     }
 
     [Fact]
+    public async Task WhenAStatusHandlerQueuesARequestAsTheNodeBecomesDead_ThenTheRequestIsSent()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.Dead(9));
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        var endpoint = controller.Nodes[9].Endpoints[0];
+        var queuedOnDeath = new TaskCompletionSource<Task>(TaskCreationOptions.RunContinuationsAsynchronously);
+        controller.NodeStatusChanged += (_, args) =>
+        {
+            if (args.Status == ZWaveNodeStatus.Dead)
+            {
+                queuedOnDeath.TrySetResult(endpoint.SendAsync(new SwitchBinarySet { TargetValue = SwitchBinaryTargetValue.Off }));
+            }
+        };
+
+        // Act
+        var first = await Record.ExceptionAsync(() => endpoint.SendAsync(new SwitchBinarySet { TargetValue = SwitchBinaryTargetValue.On }).WaitAsync(TestTimeouts.Default));
+        var send = await queuedOnDeath.Task.WaitAsync(TestTimeouts.Default);
+        var later = await Record.ExceptionAsync(() => send.WaitAsync(TestTimeouts.Default));
+
+        // Assert
+        Assert.IsType<ZWaveTransmitException>(first);
+        Assert.DoesNotContain("presumed dead", Assert.IsType<ZWaveTransmitException>(later).Message);
+        Assert.Equal(6, CountSendData(simulator));
+    }
+
+    [Fact]
     public async Task WhenSendDataAttemptsIsOne_ThenANodeThatDoesNotAcknowledgeGetsOneAttempt()
     {
         // Arrange

@@ -112,8 +112,9 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
             }
             else
             {
-                SetStatus(node, ZWaveNodeStatus.Dead);
+                // Marked first, so that a request a status handler queues on the Dead event is sent.
                 node.SendQueue.RejectQueued();
+                SetStatus(node, ZWaveNodeStatus.Dead);
             }
         }
 
