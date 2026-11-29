@@ -207,4 +207,76 @@ public class CommandClassInterviewTests
         Assert.Null(controller.Nodes[21].Endpoints[0].SensorMultilevel.SupportedSensors);
         Assert.DoesNotContain(node.Received, item => item.Command is SensorMultilevelSupportedGetScale);
     }
+
+    [Fact]
+    public async Task WhenTheControllerIsNotInTheLifeline_ThenTheInterviewStoresTheReportAndWarnsWithoutChangingTheAssociations()
+    {
+        // Arrange
+        var logger = new RecordingLogger();
+        var node = CreateSwitchWithAssociation(20).On<AssociationGet>(get => new AssociationReport { GroupingIdentifier = get.GroupingIdentifier, MaxNodesSupported = 5, ReportsToFollow = 0, NodeId = new byte[] { 7 } });
+        var simulator = new SimulatedController(node);
+        await using var controller = await simulator.ConnectAsync(loggerFactory: new RecordingLoggerFactory(logger)).WaitAsync(TestTimeouts.Default);
+
+        // Act
+        controller.StartInterview();
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[20].InterviewStage == ZWaveInterviewStage.Complete);
+
+        // Assert
+        var report = controller.Nodes[20].Endpoints[0].GetCapabilityReport<AssociationReport>();
+        Assert.Equal((byte?)1, report?.GroupingIdentifier);
+        Assert.Single(node.Received, item => item.Command is AssociationGet { GroupingIdentifier: 1 });
+        Assert.DoesNotContain(node.Received, item => item.Command is AssociationSet or AssociationRemove);
+        Assert.Contains(logger.Warnings, message => message.Contains("lifeline", StringComparison.Ordinal) && message.Contains("20", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task WhenTheControllerIsInTheLifeline_ThenNoWarningIsLogged()
+    {
+        // Arrange
+        var logger = new RecordingLogger();
+        var node = CreateSwitchWithAssociation(20).On<AssociationGet>(get => new AssociationReport { GroupingIdentifier = get.GroupingIdentifier, MaxNodesSupported = 5, ReportsToFollow = 0, NodeId = new byte[] { SimulatedController.OwnNodeId } });
+        var simulator = new SimulatedController(node);
+        await using var controller = await simulator.ConnectAsync(loggerFactory: new RecordingLoggerFactory(logger)).WaitAsync(TestTimeouts.Default);
+
+        // Act
+        controller.StartInterview();
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[20].InterviewStage == ZWaveInterviewStage.Complete);
+
+        // Assert
+        Assert.NotNull(controller.Nodes[20].Endpoints[0].GetCapabilityReport<AssociationReport>());
+        Assert.DoesNotContain(logger.Warnings, message => message.Contains("lifeline", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task WhenTheNodeSupportsMultiChannelAssociation_ThenItsGroupIsReadInsteadAndAnEndpointAssociationToTheControllerCounts()
+    {
+        // Arrange
+        var logger = new RecordingLogger();
+        var node = new SimulatedNode(20, SimulatedNodes.ListeningSwitchProtocolInfo, ZWaveCommandClassId.SwitchBinary, ZWaveCommandClassId.Association, ZWaveCommandClassId.MultiChannelAssociation, ZWaveCommandClassId.ManufacturerSpecific, ZWaveCommandClassId.Version)
+            .On<SwitchBinaryGet>(_ => new SwitchBinaryReport { CurrentValue = SwitchBinaryCurrentValue.Off })
+            .On<ManufacturerSpecificGet>(_ => new ManufacturerSpecificReport { ManufacturerId = 0x0086, ProductTypeId = 0x0001, ProductId = 0x005A })
+            .On<AssociationGet>(get => new AssociationReport { GroupingIdentifier = get.GroupingIdentifier, MaxNodesSupported = 5, ReportsToFollow = 0, NodeId = Array.Empty<byte>() })
+            // Group 1, 5 nodes at most, no report to follow, no node, the marker, then node 1 endpoint 0.
+            .On<MultiChannelAssociationGet>(get => new MultiChannelAssociationReport { Payload = new byte[] { get.GroupingIdentifier, 5, 0, 0x00, SimulatedController.OwnNodeId, 0x00 } })
+            .AnswersVersions(new() { [ZWaveCommandClassId.SwitchBinary] = 1, [ZWaveCommandClassId.Association] = 2, [ZWaveCommandClassId.MultiChannelAssociation] = 3, [ZWaveCommandClassId.ManufacturerSpecific] = 2, [ZWaveCommandClassId.Version] = 2 }, firmware: (1, 2));
+        var simulator = new SimulatedController(node);
+        await using var controller = await simulator.ConnectAsync(loggerFactory: new RecordingLoggerFactory(logger)).WaitAsync(TestTimeouts.Default);
+
+        // Act
+        controller.StartInterview();
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[20].InterviewStage == ZWaveInterviewStage.Complete);
+
+        // Assert
+        Assert.Single(node.Received, item => item.Command is MultiChannelAssociationGet { GroupingIdentifier: 1 });
+        Assert.DoesNotContain(node.Received, item => item.Command is AssociationGet);
+        Assert.NotNull(controller.Nodes[20].Endpoints[0].GetCapabilityReport<MultiChannelAssociationReport>());
+        Assert.DoesNotContain(logger.Warnings, message => message.Contains("lifeline", StringComparison.Ordinal));
+    }
+
+    // A binary switch with Association v2.
+    private static SimulatedNode CreateSwitchWithAssociation(byte nodeId) =>
+        new SimulatedNode(nodeId, SimulatedNodes.ListeningSwitchProtocolInfo, ZWaveCommandClassId.SwitchBinary, ZWaveCommandClassId.Association, ZWaveCommandClassId.ManufacturerSpecific, ZWaveCommandClassId.Version)
+            .On<SwitchBinaryGet>(_ => new SwitchBinaryReport { CurrentValue = SwitchBinaryCurrentValue.Off })
+            .On<ManufacturerSpecificGet>(_ => new ManufacturerSpecificReport { ManufacturerId = 0x0086, ProductTypeId = 0x0001, ProductId = 0x005A })
+            .AnswersVersions(new() { [ZWaveCommandClassId.SwitchBinary] = 1, [ZWaveCommandClassId.Association] = 2, [ZWaveCommandClassId.ManufacturerSpecific] = 2, [ZWaveCommandClassId.Version] = 2 }, firmware: (1, 2));
 }

@@ -10,40 +10,54 @@ namespace Namotion.ZWave.Probe;
 /// </summary>
 internal static class ReadOnlyCommands
 {
-    private static readonly FrozenSet<Type> Commands =
-    [
-        typeof(ManufacturerSpecificGet),
-        typeof(VersionGet),
-        typeof(VersionCommandClassGet),
-        typeof(MultiChannelEndPointGet),
-        typeof(MultiChannelCapabilityGet),
-        typeof(MultiChannelMultiInstanceGet),
-        typeof(WakeUpIntervalCapabilitiesGet),
-        typeof(WakeUpIntervalGet),
-        typeof(SwitchBinaryGet),
-        typeof(SwitchMultilevelGet),
-        typeof(SwitchMultilevelSupportedGet),
-        typeof(SensorBinaryGet),
-        typeof(SensorBinarySupportedGetSensor),
-        typeof(SensorMultilevelGet),
-        typeof(SensorMultilevelSupportedGetSensor),
-        typeof(SensorMultilevelSupportedGetScale),
-        typeof(MeterGet),
-        typeof(MeterSupportedGet),
-        typeof(NotificationSupportedGet),
-        typeof(NotificationEventSupportedGet),
-        typeof(SensorAlarmGet),
-        typeof(SensorAlarmSupportedGet),
-        typeof(CentralSceneSupportedGet),
-        typeof(BatteryGet),
-        typeof(WakeUpNoMoreInformation),
-        typeof(SupervisionReport)
-    ];
-
     /// <summary>The name of the decoded command when it is one of the read-only commands, otherwise null.</summary>
     public static string? TryGetName(ReadOnlySpan<byte> command)
     {
         var type = ZWaveCommandDecoder.Decode(command).GetType();
-        return Commands.Contains(type) ? type.Name : null;
+        return InterviewCommands.Types.Contains(type) || RefreshCommands.Types.Contains(type) ? type.Name : null;
+    }
+
+    // The command class steps and the static parts.
+    private static class InterviewCommands
+    {
+        public static readonly FrozenSet<Type> Types =
+        [
+            typeof(ManufacturerSpecificGet),
+            typeof(VersionGet),
+            typeof(VersionCommandClassGet),
+            typeof(MultiChannelEndPointGet),
+            typeof(MultiChannelCapabilityGet),
+            typeof(MultiChannelMultiInstanceGet),
+            typeof(WakeUpIntervalCapabilitiesGet),
+            typeof(WakeUpIntervalGet),
+            typeof(AssociationGet),
+            typeof(MultiChannelAssociationGet),
+            typeof(SwitchMultilevelSupportedGet),
+            typeof(SensorBinarySupportedGetSensor),
+            typeof(SensorMultilevelSupportedGetSensor),
+            typeof(SensorMultilevelSupportedGetScale),
+            typeof(MeterSupportedGet),
+            typeof(NotificationSupportedGet),
+            typeof(NotificationEventSupportedGet),
+            typeof(SensorAlarmSupportedGet),
+            typeof(CentralSceneSupportedGet)
+        ];
+    }
+
+    // The dynamic part and what the network sends on its own.
+    private static class RefreshCommands
+    {
+        public static readonly FrozenSet<Type> Types =
+        [
+            typeof(SwitchBinaryGet),
+            typeof(SwitchMultilevelGet),
+            typeof(SensorBinaryGet),
+            typeof(SensorMultilevelGet),
+            typeof(MeterGet),
+            typeof(SensorAlarmGet),
+            typeof(BatteryGet),
+            typeof(WakeUpNoMoreInformation),
+            typeof(SupervisionReport)
+        ];
     }
 }

@@ -36,9 +36,24 @@ internal sealed class CapabilityInterview(ZWaveNetwork network, ZWaveNode node)
         }
     }
 
-    private Task<ImmutableArray<IZWaveCommand>> InterviewAsync(ZWaveEndpoint endpoint, ZWaveCommandClassId commandClass, CancellationToken cancellationToken) => commandClass switch
+    // Wake Up and the lifeline belong to the root only.
+    private Task<ImmutableArray<IZWaveCommand>> InterviewAsync(ZWaveEndpoint endpoint, ZWaveCommandClassId commandClass, CancellationToken cancellationToken)
     {
-        ZWaveCommandClassId.WakeUp when endpoint.Index == 0 => WakeUpInterview.RunAsync(network, endpoint, cancellationToken),
+        if (endpoint.Index == 0 && commandClass == ZWaveCommandClassId.WakeUp)
+        {
+            return WakeUpInterview.RunAsync(network, endpoint, cancellationToken);
+        }
+
+        if (endpoint.Index == 0 && commandClass is ZWaveCommandClassId.Association or ZWaveCommandClassId.MultiChannelAssociation)
+        {
+            return LifelineInterview.RunAsync(network, endpoint, commandClass, cancellationToken);
+        }
+
+        return InterviewSupportedAsync(endpoint, commandClass, cancellationToken);
+    }
+
+    private static Task<ImmutableArray<IZWaveCommand>> InterviewSupportedAsync(ZWaveEndpoint endpoint, ZWaveCommandClassId commandClass, CancellationToken cancellationToken) => commandClass switch
+    {
         ZWaveCommandClassId.SwitchMultilevel => GetSupportedAsync<SwitchMultilevelSupportedReport>(endpoint, new SwitchMultilevelSupportedGet(), cancellationToken),
         ZWaveCommandClassId.SensorBinary => GetSupportedAsync<SensorBinarySupportedSensorReport>(endpoint, new SensorBinarySupportedGetSensor(), cancellationToken),
         ZWaveCommandClassId.SensorMultilevel => InterviewSensorMultilevelAsync(endpoint, cancellationToken),
