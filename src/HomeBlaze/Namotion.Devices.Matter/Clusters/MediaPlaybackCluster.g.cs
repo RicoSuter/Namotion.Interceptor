@@ -24,7 +24,7 @@ public partial class MediaPlaybackCluster : MatterCluster, IObservable<MediaPlay
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "MediaPlayback";
+    public override string Title => "Media playback";
 
     /// <summary>CurrentState (0x0000), or null when not reported.</summary>
     public partial Definition.PlaybackStateEnum? CurrentState { get; internal set; }

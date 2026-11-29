@@ -23,7 +23,7 @@ public partial class LevelControlCluster : MatterCluster
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "LevelControl";
+    public override string Title => "Level control";
 
     /// <summary>CurrentLevel (0x0000), or null when not reported.</summary>
     public partial byte? CurrentLevel { get; internal set; }

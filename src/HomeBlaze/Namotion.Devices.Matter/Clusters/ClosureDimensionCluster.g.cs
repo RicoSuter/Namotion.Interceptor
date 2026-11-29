@@ -23,7 +23,7 @@ public partial class ClosureDimensionCluster : MatterCluster
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "ClosureDimension";
+    public override string Title => "Closure dimension";
 
     /// <summary>CurrentState (0x0000), or null when not reported.</summary>
     public partial Definition.DimensionStateStruct? CurrentState { get; internal set; }

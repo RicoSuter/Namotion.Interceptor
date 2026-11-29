@@ -23,7 +23,7 @@ public partial class OnOffCluster : MatterCluster
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "OnOff";
+    public override string Title => "On/off";
 
     /// <summary>OnOff (0x0000), or null when not reported.</summary>
     public partial bool? OnOff { get; internal set; }

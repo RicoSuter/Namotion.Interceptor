@@ -24,7 +24,7 @@ public partial class ValveConfigurationAndControlCluster : MatterCluster, IObser
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "ValveConfigurationAndControl";
+    public override string Title => "Valve configuration and control";
 
     /// <summary>OpenDuration (0x0000), or null when not reported.</summary>
     public partial uint? OpenDuration { get; internal set; }

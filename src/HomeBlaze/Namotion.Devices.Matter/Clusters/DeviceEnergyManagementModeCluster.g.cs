@@ -23,7 +23,7 @@ public partial class DeviceEnergyManagementModeCluster : MatterCluster
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "DeviceEnergyManagementMode";
+    public override string Title => "Device energy management mode";
 
     /// <summary>SupportedModes (0x0000), or null when not reported.</summary>
     public partial IReadOnlyList<Definition.ModeOptionStruct>? SupportedModes { get; internal set; }

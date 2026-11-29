@@ -24,7 +24,7 @@ public partial class AmbientContextSensingCluster : MatterCluster, IObservable<A
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "AmbientContextSensing";
+    public override string Title => "Ambient context sensing";
 
     /// <summary>HumanActivityDetected (0x0000), or null when not reported.</summary>
     public partial bool? HumanActivityDetected { get; internal set; }

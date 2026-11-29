@@ -24,7 +24,7 @@ public partial class GeneralDiagnosticsCluster : MatterCluster, IObservable<Gene
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "GeneralDiagnostics";
+    public override string Title => "General diagnostics";
 
     /// <summary>NetworkInterfaces (0x0000), or null when not reported.</summary>
     public partial IReadOnlyList<Definition.NetworkInterface>? NetworkInterfaces { get; internal set; }

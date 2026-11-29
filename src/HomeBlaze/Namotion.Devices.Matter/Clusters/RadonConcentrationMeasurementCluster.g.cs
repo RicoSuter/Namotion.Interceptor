@@ -23,7 +23,7 @@ public partial class RadonConcentrationMeasurementCluster : MatterCluster
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "RadonConcentrationMeasurement";
+    public override string Title => "Radon concentration measurement";
 
     /// <summary>MeasuredValue (0x0000), or null when not reported.</summary>
     public partial float? MeasuredValue { get; internal set; }

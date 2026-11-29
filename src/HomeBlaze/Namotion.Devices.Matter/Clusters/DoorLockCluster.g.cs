@@ -24,7 +24,7 @@ public partial class DoorLockCluster : MatterCluster, IObservable<DoorLockDoorLo
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "DoorLock";
+    public override string Title => "Door lock";
 
     /// <summary>LockState (0x0000), or null when not reported.</summary>
     public partial Definition.LockStateEnum? LockState { get; internal set; }

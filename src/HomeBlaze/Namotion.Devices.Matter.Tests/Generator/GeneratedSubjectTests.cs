@@ -53,10 +53,13 @@ public class GeneratedSubjectTests
     [InlineData("OffWithEffect", "Off with effect")]
     [InlineData("MoveToLevelWithOnOff", "Move to level with on/off")]
     [InlineData("SetUTCTime", "Set UTC time")]
-    public void WhenCommandIsAnOperation_ThenItsTitleIsTheHumanizedSpecificationName(string specificationName, string expected)
+    [InlineData("OnOff", "On/off")]
+    [InlineData("GeneralCommissioning", "General commissioning")]
+    [InlineData("WiFiNetworkDiagnostics", "Wi-Fi network diagnostics")]
+    public void WhenClusterOrOperationIsGenerated_ThenItsTitleIsTheHumanizedSpecificationName(string specificationName, string expected)
     {
         // Act
-        var title = SubjectCodeWriter.GetOperationTitle(specificationName);
+        var title = SubjectCodeWriter.GetTitle(specificationName);
 
         // Assert
         Assert.Equal(expected, title);

@@ -24,7 +24,7 @@ public partial class BooleanStateConfigurationCluster : MatterCluster, IObservab
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "BooleanStateConfiguration";
+    public override string Title => "Boolean state configuration";
 
     /// <summary>CurrentSensitivityLevel (0x0000), or null when not reported.</summary>
     public partial byte? CurrentSensitivityLevel { get; internal set; }

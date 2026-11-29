@@ -24,7 +24,7 @@ public partial class BooleanStateCluster : MatterCluster, IObservable<BooleanSta
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "BooleanState";
+    public override string Title => "Boolean state";
 
     /// <summary>StateValue (0x0000), or null when not reported.</summary>
     public partial bool? StateValue { get; internal set; }

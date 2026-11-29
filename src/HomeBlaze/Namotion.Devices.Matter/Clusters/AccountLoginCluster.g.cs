@@ -24,7 +24,7 @@ public partial class AccountLoginCluster : MatterCluster, IObservable<AccountLog
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "AccountLogin";
+    public override string Title => "Account login";
 
     /// <inheritdoc />
     internal override ReadOnlySpan<uint> GetAttributeIds() => [];

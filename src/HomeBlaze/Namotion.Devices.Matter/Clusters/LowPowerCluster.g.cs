@@ -23,7 +23,7 @@ public partial class LowPowerCluster : MatterCluster
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "LowPower";
+    public override string Title => "Low power";
 
     /// <inheritdoc />
     internal override ReadOnlySpan<uint> GetAttributeIds() => [];

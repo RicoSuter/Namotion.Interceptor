@@ -23,7 +23,7 @@ public partial class EthernetNetworkDiagnosticsCluster : MatterCluster
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "EthernetNetworkDiagnostics";
+    public override string Title => "Ethernet network diagnostics";
 
     /// <summary>PhyRate (0x0000), or null when not reported.</summary>
     public partial Definition.PhyRateEnum? PhyRate { get; internal set; }

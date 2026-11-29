@@ -24,7 +24,7 @@ public partial class ElectricalEnergyMeasurementCluster : MatterCluster, IObserv
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "ElectricalEnergyMeasurement";
+    public override string Title => "Electrical energy measurement";
 
     /// <summary>Accuracy (0x0000), or null when not reported.</summary>
     public partial global::Namotion.Matter.Clusters.Globals.MeasurementAccuracyStruct? Accuracy { get; internal set; }

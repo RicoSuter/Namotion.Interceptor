@@ -24,7 +24,7 @@ public partial class DeviceEnergyManagementCluster : MatterCluster, IObservable<
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "DeviceEnergyManagement";
+    public override string Title => "Device energy management";
 
     /// <summary>EsaType (0x0000), or null when not reported.</summary>
     public partial Definition.EsaTypeEnum? EsaType { get; internal set; }

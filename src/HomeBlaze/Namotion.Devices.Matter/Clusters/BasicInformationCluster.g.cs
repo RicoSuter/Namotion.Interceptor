@@ -24,7 +24,7 @@ public partial class BasicInformationCluster : MatterCluster, IObservable<BasicI
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "BasicInformation";
+    public override string Title => "Basic information";
 
     /// <summary>DataModelRevision (0x0000), or null when not reported.</summary>
     public partial ushort? DataModelRevision { get; internal set; }

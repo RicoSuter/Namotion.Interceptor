@@ -23,7 +23,7 @@ public partial class WaterTankLevelMonitoringCluster : MatterCluster
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "WaterTankLevelMonitoring";
+    public override string Title => "Water tank level monitoring";
 
     /// <summary>Condition (0x0000), or null when not reported.</summary>
     public partial byte? Condition { get; internal set; }

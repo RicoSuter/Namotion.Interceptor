@@ -23,7 +23,7 @@ public partial class FormaldehydeConcentrationMeasurementCluster : MatterCluster
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "FormaldehydeConcentrationMeasurement";
+    public override string Title => "Formaldehyde concentration measurement";
 
     /// <summary>MeasuredValue (0x0000), or null when not reported.</summary>
     public partial float? MeasuredValue { get; internal set; }

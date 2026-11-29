@@ -24,7 +24,7 @@ public partial class OccupancySensingCluster : MatterCluster, IObservable<Occupa
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "OccupancySensing";
+    public override string Title => "Occupancy sensing";
 
     /// <summary>Occupancy (0x0000), or null when not reported.</summary>
     public partial Definition.OccupancyBitmap? Occupancy { get; internal set; }

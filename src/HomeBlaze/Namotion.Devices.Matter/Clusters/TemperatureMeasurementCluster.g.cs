@@ -23,7 +23,7 @@ public partial class TemperatureMeasurementCluster : MatterCluster
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "TemperatureMeasurement";
+    public override string Title => "Temperature measurement";
 
     /// <summary>MeasuredValue (0x0000), or null when not reported.</summary>
     public partial short? MeasuredValue { get; internal set; }

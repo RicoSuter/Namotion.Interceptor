@@ -23,7 +23,7 @@ public partial class ThreadNetworkDirectoryCluster : MatterCluster
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "ThreadNetworkDirectory";
+    public override string Title => "Thread network directory";
 
     /// <summary>PreferredExtendedPanId (0x0000), or null when not reported.</summary>
     public partial byte[]? PreferredExtendedPanId { get; internal set; }

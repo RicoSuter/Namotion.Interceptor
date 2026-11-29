@@ -50,28 +50,37 @@ public static class SubjectCodeWriter
         => !operations.Denied.Contains(cluster.Name) && !operations.Denied.Contains($"{cluster.Name}.{command.Name}") && command.ResponseName is null && HasFieldByFieldForm(command);
 
     /// <summary>
-    /// Gets the title of a generated operation: the words of the specification name with all but the first in lower
-    /// case, acronyms kept, such as <c>Move to level with on/off</c> for <c>MoveToLevelWithOnOff</c>.
+    /// Gets the title of a generated cluster or operation: the words of the specification name with all but the first
+    /// in lower case, acronyms kept, such as <c>Move to level with on/off</c> for <c>MoveToLevelWithOnOff</c> and
+    /// <c>Wi-Fi network diagnostics</c> for <c>WiFiNetworkDiagnostics</c>.
     /// </summary>
-    public static string GetOperationTitle(string specificationName)
+    public static string GetTitle(string specificationName)
     {
         var words = SplitWords(specificationName);
         var title = new StringBuilder();
         for (var index = 0; index < words.Count; index++)
         {
             var word = words[index];
+            var previous = index > 0 ? words[index - 1] : null;
+            var isWiFi = previous == "Wi" && word == "Fi";
             var isAcronym = word.Length > 1 && word.All(character => !char.IsLower(character));
-            var text = index == 0 || isAcronym ? word : word.ToLowerInvariant();
-            if (index > 0)
+            if (previous is not null)
             {
-                title.Append(words[index - 1] == "On" && word == "Off" ? '/' : ' ');
+                title.Append(GetSeparator(previous, word));
             }
 
-            title.Append(text);
+            title.Append(index == 0 || isAcronym || isWiFi ? word : word.ToLowerInvariant());
         }
 
         return title.ToString();
     }
+
+    private static char GetSeparator(string previous, string word) => (previous, word) switch
+    {
+        ("On", "Off") => '/',
+        ("Wi", "Fi") => '-',
+        _ => ' '
+    };
 
     /// <summary>Writes the file of one cluster subject.</summary>
     public static string WriteCluster(string version, ClusterDefinition cluster, OperationLists operations)
@@ -94,7 +103,7 @@ public static class SubjectCodeWriter
         writer.Line($"public override uint ClusterId => {DefinitionAlias}.Id;");
         writer.Line();
         writer.Line("/// <inheritdoc />");
-        writer.Line($"public override string Title => {CodeWriter.Literal(cluster.SpecificationName)};");
+        writer.Line($"public override string Title => {CodeWriter.Literal(GetTitle(cluster.SpecificationName))};");
 
         var attributes = cluster.Attributes;
         foreach (var attribute in attributes)
@@ -271,7 +280,7 @@ public static class SubjectCodeWriter
         }
 
         var confirmation = operations.ConfirmedCommands.Contains($"{cluster.Name}.{command.Name}") ? ", RequiresConfirmation = true" : "";
-        return $"[Operation(Title = {CodeWriter.Literal(GetOperationTitle(command.SpecificationName))}{confirmation})]";
+        return $"[Operation(Title = {CodeWriter.Literal(GetTitle(command.SpecificationName))}{confirmation})]";
     }
 
     private static string? GetResponseTypeName(ClusterDefinition cluster, CommandDefinition command)

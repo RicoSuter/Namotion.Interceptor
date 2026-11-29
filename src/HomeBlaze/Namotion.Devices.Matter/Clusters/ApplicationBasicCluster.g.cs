@@ -23,7 +23,7 @@ public partial class ApplicationBasicCluster : MatterCluster
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "ApplicationBasic";
+    public override string Title => "Application basic";
 
     /// <summary>VendorName (0x0000), or null when not reported.</summary>
     public partial string? VendorName { get; internal set; }

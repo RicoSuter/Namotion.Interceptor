@@ -24,7 +24,7 @@ public partial class TargetNavigatorCluster : MatterCluster, IObservable<TargetN
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "TargetNavigator";
+    public override string Title => "Target navigator";
 
     /// <summary>TargetList (0x0000), or null when not reported.</summary>
     public partial IReadOnlyList<Definition.TargetInfoStruct>? TargetList { get; internal set; }

@@ -24,7 +24,7 @@ public partial class ElectricalGridConditionsCluster : MatterCluster, IObservabl
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "ElectricalGridConditions";
+    public override string Title => "Electrical grid conditions";
 
     /// <summary>LocalGenerationAvailable (0x0000), or null when not reported.</summary>
     public partial bool? LocalGenerationAvailable { get; internal set; }

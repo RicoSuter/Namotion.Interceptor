@@ -23,7 +23,7 @@ public partial class ContentLauncherCluster : MatterCluster
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "ContentLauncher";
+    public override string Title => "Content launcher";
 
     /// <summary>AcceptHeader (0x0000), or null when not reported.</summary>
     public partial IReadOnlyList<string>? AcceptHeader { get; internal set; }

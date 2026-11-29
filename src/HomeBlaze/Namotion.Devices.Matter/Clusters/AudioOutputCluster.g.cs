@@ -23,7 +23,7 @@ public partial class AudioOutputCluster : MatterCluster
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "AudioOutput";
+    public override string Title => "Audio output";
 
     /// <summary>OutputList (0x0000), or null when not reported.</summary>
     public partial IReadOnlyList<Definition.OutputInfoStruct>? OutputList { get; internal set; }

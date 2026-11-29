@@ -23,7 +23,7 @@ public partial class TemperatureControlCluster : MatterCluster
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "TemperatureControl";
+    public override string Title => "Temperature control";
 
     /// <summary>TemperatureSetpoint (0x0000), or null when not reported.</summary>
     public partial short? TemperatureSetpoint { get; internal set; }

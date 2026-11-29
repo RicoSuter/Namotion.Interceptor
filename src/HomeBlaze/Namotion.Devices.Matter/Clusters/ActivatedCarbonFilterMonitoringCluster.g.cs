@@ -23,7 +23,7 @@ public partial class ActivatedCarbonFilterMonitoringCluster : MatterCluster
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "ActivatedCarbonFilterMonitoring";
+    public override string Title => "Activated carbon filter monitoring";
 
     /// <summary>Condition (0x0000), or null when not reported.</summary>
     public partial byte? Condition { get; internal set; }

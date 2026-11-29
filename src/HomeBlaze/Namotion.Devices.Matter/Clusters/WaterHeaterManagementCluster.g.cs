@@ -24,7 +24,7 @@ public partial class WaterHeaterManagementCluster : MatterCluster, IObservable<W
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "WaterHeaterManagement";
+    public override string Title => "Water heater management";
 
     /// <summary>HeaterTypes (0x0000), or null when not reported.</summary>
     public partial Definition.WaterHeaterHeatSourceBitmap? HeaterTypes { get; internal set; }

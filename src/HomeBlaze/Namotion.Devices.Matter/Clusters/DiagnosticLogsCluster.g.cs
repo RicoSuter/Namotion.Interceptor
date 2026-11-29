@@ -23,7 +23,7 @@ public partial class DiagnosticLogsCluster : MatterCluster
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "DiagnosticLogs";
+    public override string Title => "Diagnostic logs";
 
     /// <inheritdoc />
     internal override ReadOnlySpan<uint> GetAttributeIds() => [];

@@ -23,7 +23,7 @@ public partial class WiFiNetworkManagementCluster : MatterCluster
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "WiFiNetworkManagement";
+    public override string Title => "Wi-Fi network management";
 
     /// <summary>Ssid (0x0000), or null when not reported.</summary>
     public partial byte[]? Ssid { get; internal set; }

@@ -23,7 +23,7 @@ public partial class JointFabricDatastoreCluster : MatterCluster
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "JointFabricDatastore";
+    public override string Title => "Joint fabric datastore";
 
     /// <summary>AnchorRootCa (0x0000), or null when not reported.</summary>
     public partial byte[]? AnchorRootCa { get; internal set; }

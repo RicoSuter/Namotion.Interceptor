@@ -24,7 +24,7 @@ public partial class CommodityPriceCluster : MatterCluster, IObservable<Commodit
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "CommodityPrice";
+    public override string Title => "Commodity price";
 
     /// <summary>TariffUnit (0x0000), or null when not reported.</summary>
     public partial global::Namotion.Matter.Clusters.Globals.TariffUnitEnum? TariffUnit { get; internal set; }

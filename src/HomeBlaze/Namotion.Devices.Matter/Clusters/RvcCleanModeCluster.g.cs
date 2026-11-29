@@ -23,7 +23,7 @@ public partial class RvcCleanModeCluster : MatterCluster
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "RvcCleanMode";
+    public override string Title => "Rvc clean mode";
 
     /// <summary>SupportedModes (0x0000), or null when not reported.</summary>
     public partial IReadOnlyList<Definition.ModeOptionStruct>? SupportedModes { get; internal set; }

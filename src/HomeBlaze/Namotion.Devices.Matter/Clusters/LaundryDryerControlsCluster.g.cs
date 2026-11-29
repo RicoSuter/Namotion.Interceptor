@@ -23,7 +23,7 @@ public partial class LaundryDryerControlsCluster : MatterCluster
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "LaundryDryerControls";
+    public override string Title => "Laundry dryer controls";
 
     /// <summary>SupportedDrynessLevels (0x0000), or null when not reported.</summary>
     public partial IReadOnlyList<Definition.DrynessLevelEnum>? SupportedDrynessLevels { get; internal set; }

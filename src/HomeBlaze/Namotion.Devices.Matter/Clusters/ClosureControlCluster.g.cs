@@ -24,7 +24,7 @@ public partial class ClosureControlCluster : MatterCluster, IObservable<ClosureC
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "ClosureControl";
+    public override string Title => "Closure control";
 
     /// <summary>CountdownTime (0x0000), or null when not reported.</summary>
     public partial uint? CountdownTime { get; internal set; }

@@ -23,7 +23,7 @@ public partial class TlsClientManagementCluster : MatterCluster
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "TlsClientManagement";
+    public override string Title => "Tls client management";
 
     /// <summary>MaxProvisioned (0x0000), or null when not reported.</summary>
     public partial byte? MaxProvisioned { get; internal set; }

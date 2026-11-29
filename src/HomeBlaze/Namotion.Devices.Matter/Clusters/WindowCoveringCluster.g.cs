@@ -23,7 +23,7 @@ public partial class WindowCoveringCluster : MatterCluster
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "WindowCovering";
+    public override string Title => "Window covering";
 
     /// <summary>Type (0x0000), or null when not reported.</summary>
     public partial Definition.TypeEnum? Type { get; internal set; }

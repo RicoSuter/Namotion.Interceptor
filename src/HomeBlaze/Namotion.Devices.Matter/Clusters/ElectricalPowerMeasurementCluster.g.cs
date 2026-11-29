@@ -24,7 +24,7 @@ public partial class ElectricalPowerMeasurementCluster : MatterCluster, IObserva
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "ElectricalPowerMeasurement";
+    public override string Title => "Electrical power measurement";
 
     /// <summary>PowerMode (0x0000), or null when not reported.</summary>
     public partial Definition.PowerModeEnum? PowerMode { get; internal set; }

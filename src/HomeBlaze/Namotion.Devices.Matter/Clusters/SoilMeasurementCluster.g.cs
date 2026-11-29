@@ -23,7 +23,7 @@ public partial class SoilMeasurementCluster : MatterCluster
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "SoilMeasurement";
+    public override string Title => "Soil measurement";
 
     /// <summary>SoilMoistureMeasurementLimits (0x0000), or null when not reported.</summary>
     public partial global::Namotion.Matter.Clusters.Globals.MeasurementAccuracyStruct? SoilMoistureMeasurementLimits { get; internal set; }

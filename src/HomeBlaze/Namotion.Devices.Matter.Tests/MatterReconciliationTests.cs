@@ -116,6 +116,6 @@ public class MatterReconciliationTests
         // Assert
         var clusters = session.Controller.Nodes[7].Devices[1].Clusters;
         Assert.Equal([Identify.Id, OnOff.Id, Descriptor.Id], clusters.Keys);
-        Assert.Equal(["Identify", "OnOff", "Descriptor"], clusters.Values.Select(cluster => cluster.Title));
+        Assert.Equal(["Identify", "On/off", "Descriptor"], clusters.Values.Select(cluster => cluster.Title));
     }
 }

@@ -24,7 +24,7 @@ public partial class DishwasherAlarmCluster : MatterCluster, IObservable<Dishwas
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "DishwasherAlarm";
+    public override string Title => "Dishwasher alarm";
 
     /// <summary>Mask (0x0000), or null when not reported.</summary>
     public partial Definition.AlarmBitmap? Mask { get; internal set; }

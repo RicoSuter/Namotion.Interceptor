@@ -23,7 +23,7 @@ public partial class LocalizationConfigurationCluster : MatterCluster
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "LocalizationConfiguration";
+    public override string Title => "Localization configuration";
 
     /// <summary>ActiveLocale (0x0000), or null when not reported.</summary>
     public partial string? ActiveLocale { get; internal set; }

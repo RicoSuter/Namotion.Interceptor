@@ -23,7 +23,7 @@ public partial class LaundryWasherControlsCluster : MatterCluster
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "LaundryWasherControls";
+    public override string Title => "Laundry washer controls";
 
     /// <summary>SpinSpeeds (0x0000), or null when not reported.</summary>
     public partial IReadOnlyList<string>? SpinSpeeds { get; internal set; }

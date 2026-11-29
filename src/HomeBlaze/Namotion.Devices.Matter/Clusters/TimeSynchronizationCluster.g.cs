@@ -24,7 +24,7 @@ public partial class TimeSynchronizationCluster : MatterCluster, IObservable<Tim
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "TimeSynchronization";
+    public override string Title => "Time synchronization";
 
     /// <summary>UtcTime (0x0000), or null when not reported.</summary>
     public partial DateTimeOffset? UtcTime { get; internal set; }

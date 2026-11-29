@@ -24,7 +24,7 @@ public partial class ContentControlCluster : MatterCluster, IObservable<ContentC
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "ContentControl";
+    public override string Title => "Content control";
 
     /// <summary>Enabled (0x0000), or null when not reported.</summary>
     public partial bool? Enabled { get; internal set; }

@@ -24,7 +24,7 @@ public partial class TemperatureAlarmCluster : MatterCluster, IObservable<Temper
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "TemperatureAlarm";
+    public override string Title => "Temperature alarm";
 
     /// <summary>Mask (0x0000), or null when not reported.</summary>
     public partial Definition.AlarmBitmap? Mask { get; internal set; }

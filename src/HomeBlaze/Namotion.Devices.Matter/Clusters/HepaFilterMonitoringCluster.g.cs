@@ -23,7 +23,7 @@ public partial class HepaFilterMonitoringCluster : MatterCluster
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "HepaFilterMonitoring";
+    public override string Title => "Hepa filter monitoring";
 
     /// <summary>Condition (0x0000), or null when not reported.</summary>
     public partial byte? Condition { get; internal set; }

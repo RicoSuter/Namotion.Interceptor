@@ -23,7 +23,7 @@ public partial class EnergyPreferenceCluster : MatterCluster
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "EnergyPreference";
+    public override string Title => "Energy preference";
 
     /// <summary>EnergyBalances (0x0000), or null when not reported.</summary>
     public partial IReadOnlyList<Definition.BalanceStruct>? EnergyBalances { get; internal set; }

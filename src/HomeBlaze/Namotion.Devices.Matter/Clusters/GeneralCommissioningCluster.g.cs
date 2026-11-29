@@ -23,7 +23,7 @@ public partial class GeneralCommissioningCluster : MatterCluster
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "GeneralCommissioning";
+    public override string Title => "General commissioning";
 
     /// <summary>Breadcrumb (0x0000), or null when not reported.</summary>
     public partial ulong? Breadcrumb { get; internal set; }

@@ -24,7 +24,7 @@ public partial class SoftwareDiagnosticsCluster : MatterCluster, IObservable<Sof
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "SoftwareDiagnostics";
+    public override string Title => "Software diagnostics";
 
     /// <summary>ThreadMetrics (0x0000), or null when not reported.</summary>
     public partial IReadOnlyList<Definition.ThreadMetricsStruct>? ThreadMetrics { get; internal set; }

@@ -23,7 +23,7 @@ public partial class FlowMeasurementCluster : MatterCluster
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "FlowMeasurement";
+    public override string Title => "Flow measurement";
 
     /// <summary>MeasuredValue (0x0000), or null when not reported.</summary>
     public partial ushort? MeasuredValue { get; internal set; }

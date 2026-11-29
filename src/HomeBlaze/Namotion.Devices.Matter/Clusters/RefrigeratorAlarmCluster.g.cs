@@ -24,7 +24,7 @@ public partial class RefrigeratorAlarmCluster : MatterCluster, IObservable<Refri
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "RefrigeratorAlarm";
+    public override string Title => "Refrigerator alarm";
 
     /// <summary>Mask (0x0000), or null when not reported.</summary>
     public partial Definition.AlarmBitmap? Mask { get; internal set; }

@@ -24,7 +24,7 @@ public partial class PumpConfigurationAndControlCluster : MatterCluster, IObserv
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "PumpConfigurationAndControl";
+    public override string Title => "Pump configuration and control";
 
     /// <summary>MaxPressure (0x0000), or null when not reported.</summary>
     public partial short? MaxPressure { get; internal set; }

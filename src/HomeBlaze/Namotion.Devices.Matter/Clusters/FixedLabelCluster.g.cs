@@ -23,7 +23,7 @@ public partial class FixedLabelCluster : MatterCluster
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "FixedLabel";
+    public override string Title => "Fixed label";
 
     /// <summary>LabelList (0x0000), or null when not reported.</summary>
     public partial IReadOnlyList<global::Namotion.Matter.Clusters.Label.LabelStruct>? LabelList { get; internal set; }

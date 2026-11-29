@@ -23,7 +23,7 @@ public partial class ModeSelectCluster : MatterCluster
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "ModeSelect";
+    public override string Title => "Mode select";
 
     /// <summary>Description (0x0000), or null when not reported.</summary>
     public partial string? Description { get; internal set; }

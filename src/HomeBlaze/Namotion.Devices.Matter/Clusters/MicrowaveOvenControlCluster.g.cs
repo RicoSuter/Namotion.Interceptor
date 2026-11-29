@@ -23,7 +23,7 @@ public partial class MicrowaveOvenControlCluster : MatterCluster
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "MicrowaveOvenControl";
+    public override string Title => "Microwave oven control";
 
     /// <summary>CookTime (0x0000), or null when not reported.</summary>
     public partial uint? CookTime { get; internal set; }

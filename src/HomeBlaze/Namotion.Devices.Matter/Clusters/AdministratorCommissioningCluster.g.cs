@@ -23,7 +23,7 @@ public partial class AdministratorCommissioningCluster : MatterCluster
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "AdministratorCommissioning";
+    public override string Title => "Administrator commissioning";
 
     /// <summary>WindowStatus (0x0000), or null when not reported.</summary>
     public partial Definition.CommissioningWindowStatusEnum? WindowStatus { get; internal set; }

@@ -23,7 +23,7 @@ public partial class ColorControlCluster : MatterCluster
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "ColorControl";
+    public override string Title => "Color control";
 
     /// <summary>CurrentHue (0x0000), or null when not reported.</summary>
     public partial byte? CurrentHue { get; internal set; }

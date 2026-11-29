@@ -23,7 +23,7 @@ public partial class ScenesManagementCluster : MatterCluster
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "ScenesManagement";
+    public override string Title => "Scenes management";
 
     /// <summary>SceneTableSize (0x0001), or null when not reported.</summary>
     public partial ushort? SceneTableSize { get; internal set; }

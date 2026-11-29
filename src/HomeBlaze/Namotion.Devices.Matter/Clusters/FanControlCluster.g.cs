@@ -23,7 +23,7 @@ public partial class FanControlCluster : MatterCluster
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "FanControl";
+    public override string Title => "Fan control";
 
     /// <summary>FanMode (0x0000), or null when not reported.</summary>
     public partial Definition.FanModeEnum? FanMode { get; internal set; }

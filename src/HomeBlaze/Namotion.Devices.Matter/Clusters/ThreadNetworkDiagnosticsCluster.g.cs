@@ -24,7 +24,7 @@ public partial class ThreadNetworkDiagnosticsCluster : MatterCluster, IObservabl
     public override uint ClusterId => Definition.Id;
 
     /// <inheritdoc />
-    public override string Title => "ThreadNetworkDiagnostics";
+    public override string Title => "Thread network diagnostics";
 
     /// <summary>Channel (0x0000), or null when not reported.</summary>
     public partial ushort? Channel { get; internal set; }

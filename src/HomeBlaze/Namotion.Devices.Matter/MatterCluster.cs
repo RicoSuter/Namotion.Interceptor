@@ -35,7 +35,7 @@ public abstract partial class MatterCluster : ITitleProvider
     /// <summary>Gets the cluster ID.</summary>
     public abstract uint ClusterId { get; }
 
-    /// <summary>Gets the cluster name of the matter.js data model, such as <c>OnOff</c>.</summary>
+    /// <summary>Gets the cluster name of the matter.js data model as words, such as <c>On/off</c> for <c>OnOff</c>.</summary>
     public abstract string Title { get; }
 
     /// <summary>Gets the endpoint number.</summary>
