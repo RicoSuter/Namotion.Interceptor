@@ -70,6 +70,36 @@ public class ZWaveDeviceTests
         Assert.Empty(device.TemperatureSensors);
     }
 
+    [Theory]
+    [InlineData((sbyte)101)]
+    [InlineData((sbyte)-1)]
+    public void WhenAHumidityReadingIsOutsideZeroToHundredPercent_ThenItIsIgnored(sbyte percent)
+    {
+        // Arrange
+        var device = CreateReconciled(Facts.Node(Facts.Endpoint(0, 0x21, 0x01, (ZWaveCommandClassId.SensorMultilevel, 4))));
+        device.ApplyCommand(Received(Humidity(45)), Timestamp);
+
+        // Act
+        device.ApplyCommand(Received(Humidity(percent)), Timestamp.AddMinutes(1));
+
+        // Assert
+        Assert.Equal(0.45m, device.HumiditySensors[0].Humidity);
+        Assert.Equal(Timestamp, device.HumiditySensors[0].LastUpdated);
+    }
+
+    [Fact]
+    public void WhenTheFirstHumidityReadingIsOutOfRange_ThenNoHumiditySensorIsCreated()
+    {
+        // Arrange
+        var device = CreateReconciled(Facts.Node(Facts.Endpoint(0, 0x21, 0x01, (ZWaveCommandClassId.SensorMultilevel, 4))));
+
+        // Act
+        device.ApplyCommand(Received(Humidity(110)), Timestamp);
+
+        // Assert
+        Assert.Empty(device.HumiditySensors);
+    }
+
     [Fact]
     public void WhenAnUnmappedReadingArrives_ThenAGenericSensorEntryHoldsItWithItsUnit()
     {
@@ -336,6 +366,14 @@ public class ZWaveDeviceTests
 
     private static ZWaveReceivedCommand Received(IZWaveCommand command, byte endpoint = 0) =>
         new(command, endpoint, ZWaveEncapsulationLayers.None, null);
+
+    private static SensorMultilevelReport Humidity(sbyte percent) => new()
+    {
+        SensorType = SensorMultilevelSensorType.RelativeHumidity,
+        Scale = 0,
+        Precision = 0,
+        SensorValue = new[] { unchecked((byte)percent) }
+    };
 
     private static MeterReport Watts(decimal value) => new()
     {

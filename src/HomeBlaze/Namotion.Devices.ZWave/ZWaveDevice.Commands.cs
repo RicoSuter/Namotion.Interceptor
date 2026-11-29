@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using Namotion.Devices.ZWave.Mapping;
 using Namotion.ZWave.CommandClasses;
 
@@ -103,6 +104,13 @@ public partial class ZWaveDevice
         var hasRainRate = _rainRateEndpoints.Contains(endpoint) || RainSensors.ContainsKey(endpoint);
         var target = ZWaveSensorMapping.ClassifyMultilevel(report.SensorType, report.Scale, hasRainRate);
         var value = ZWaveSensorMapping.ConvertMultilevel(target, report.Scale, rawValue);
+        if (target == ZWaveSensorTarget.Humidity && value is < 0m or > 1m)
+        {
+            // IHumiditySensor promises a fraction from 0 to 1, so a malformed reading is dropped rather than passed on.
+            _hub.Logger.LogDebug("Ignored the humidity {Humidity} % of node {NodeId}, endpoint {Endpoint}, outside 0 to 100 %.", rawValue, NodeId, endpoint);
+            return;
+        }
+
         if (target == ZWaveSensorTarget.Generic)
         {
             var name = ZWaveSensorMapping.GetMultilevelName(report.SensorType);
