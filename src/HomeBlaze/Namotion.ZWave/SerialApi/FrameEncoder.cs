@@ -4,16 +4,22 @@ internal static class FrameEncoder
 {
     private const int MaximumPayloadLength = byte.MaxValue - 3;
 
-    public static byte[] Encode(FrameType type, byte function, ReadOnlySpan<byte> payload)
+    /// <summary>
+    /// Encodes a frame whose payload is <paramref name="payload"/> followed by <paramref name="reservedBytes"/> zero bytes,
+    /// which the caller may fill in and then recompute the checksum.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The payload with the reserved bytes does not fit into a frame.</exception>
+    public static byte[] Encode(FrameType type, byte function, ReadOnlySpan<byte> payload, int reservedBytes = 0)
     {
-        if (payload.Length > MaximumPayloadLength)
+        var payloadLength = payload.Length + reservedBytes;
+        if (payloadLength > MaximumPayloadLength)
         {
             throw new ArgumentOutOfRangeException(nameof(payload), $"A Serial API payload holds at most {MaximumPayloadLength} bytes.");
         }
 
-        var frame = new byte[payload.Length + 5];
+        var frame = new byte[payloadLength + 5];
         frame[0] = FrameHeader.StartOfFrame;
-        frame[1] = (byte)(payload.Length + 3);
+        frame[1] = (byte)(payloadLength + 3);
         frame[2] = (byte)type;
         frame[3] = function;
         payload.CopyTo(frame.AsSpan(4));

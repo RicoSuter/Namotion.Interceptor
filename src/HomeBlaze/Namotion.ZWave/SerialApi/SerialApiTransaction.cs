@@ -30,9 +30,7 @@ internal sealed class SerialApiTransaction
         Callback = callback;
 
         // Encoded here, so that a payload that does not fit fails the caller before anything is queued.
-        Frame = callback?.UsesCallbackId == true
-            ? EncodeWithCallbackIdSlot(function, payload.Span)
-            : FrameEncoder.Encode(FrameType.Request, function, payload.Span);
+        Frame = FrameEncoder.Encode(FrameType.Request, function, payload.Span, reservedBytes: callback?.UsesCallbackId == true ? 1 : 0);
 
         if (expectsResponse)
         {
@@ -200,13 +198,6 @@ internal sealed class SerialApiTransaction
         FailObserved(_acknowledgement, exception);
         FailObserved(_response, exception);
         FailObserved(_callback, exception);
-    }
-
-    private static byte[] EncodeWithCallbackIdSlot(byte function, ReadOnlySpan<byte> payload)
-    {
-        var payloadWithCallbackId = new byte[payload.Length + 1];
-        payload.CopyTo(payloadWithCallbackId);
-        return FrameEncoder.Encode(FrameType.Request, function, payloadWithCallbackId);
     }
 
     private static void FailObserved<T>(TaskCompletionSource<T>? source, Exception exception)
