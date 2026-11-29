@@ -13,14 +13,15 @@ public class WakeUpQueueTests
     public async Task WhenARequestIsSentToAnAsleepNode_ThenItWaitsAndIsWrittenAfterTheWakeUpInOrder()
     {
         // Arrange
+        var logger = new RecordingLogger();
         var simulator = new SimulatedController(SimulatedNodes.SleepingSensor(21));
-        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        await using var controller = await simulator.ConnectAsync(loggerFactory: new RecordingLoggerFactory(logger)).WaitAsync(TestTimeouts.Default);
         var endpoint = controller.Nodes[21].Endpoints[0];
 
         // Act
         var battery = endpoint.GetAsync<BatteryReport>(new BatteryGet());
         var interval = endpoint.GetAsync<WakeUpIntervalReport>(new WakeUpIntervalGet());
-        await controller.Network.InvokeAsync(() => { }).WaitAsync(TestTimeouts.Default);
+        await AsyncTestHelpers.WaitUntilAsync(() => logger.Entries.Any(entry => entry.Message == "Node 21 is asleep; its next command waits for its wake-up."));
         var writtenWhileAsleep = simulator.Stick.ReceivedDataFrames.Count(frame => frame.Function == FunctionId.SendData);
         simulator.WakeUp(21);
         var batteryReport = await battery.WaitAsync(TestTimeouts.Default);
