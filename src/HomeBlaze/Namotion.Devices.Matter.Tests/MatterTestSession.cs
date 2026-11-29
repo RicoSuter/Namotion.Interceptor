@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
@@ -31,14 +32,16 @@ internal sealed class MatterTestSession : IAsyncDisposable
 
     public static JsonObject ReadFixtureNode(string name) => JsonNode.Parse(ReadFixture(name))!.AsObject();
 
-    public static async Task<MatterTestSession> StartAsync(params JsonObject[] nodes)
+    public static Task<MatterTestSession> StartAsync(params JsonObject[] nodes) => StartAsync(NullLogger<MatterController>.Instance, nodes);
+
+    public static async Task<MatterTestSession> StartAsync(ILogger<MatterController> logger, params JsonObject[] nodes)
     {
         var server = await FakeMatterServer.StartAsync();
         server.Handler = request => request["command"]!.GetValue<string>() == "start_listening"
             ? new JsonArray(nodes.Select(node => node.DeepClone()).ToArray())
             : null;
 
-        var controller = new MatterController(NullLogger<MatterController>.Instance) { ServerUrl = server.Url.ToString() };
+        var controller = new MatterController(logger) { ServerUrl = server.Url.ToString() };
         ((IInterceptorSubject)controller).Context.AddFallbackContext(InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry());
         await controller.StartAsync(CancellationToken.None);
         await AsyncTestHelpers.WaitUntilAsync(() => controller.Status == HomeBlaze.Abstractions.ServiceStatus.Running, () => controller.StatusMessage);

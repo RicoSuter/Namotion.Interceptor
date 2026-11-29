@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Net.WebSockets;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Devices;
@@ -222,7 +223,16 @@ public partial class MatterController : BackgroundService,
             }
             catch (Exception exception)
             {
-                _logger.LogWarning(exception, "The connection to the Matter server failed.");
+                if (exception is WebSocketException)
+                {
+                    // The server closed the connection, shut down or could not be reached: an outage, logged without a stack trace.
+                    _logger.LogWarning("The connection to the Matter server failed: {Message}", exception.Message);
+                }
+                else
+                {
+                    _logger.LogWarning(exception, "The connection to the Matter server failed.");
+                }
+
                 Status = ServiceStatus.Error;
                 StatusMessage = exception.Message;
             }

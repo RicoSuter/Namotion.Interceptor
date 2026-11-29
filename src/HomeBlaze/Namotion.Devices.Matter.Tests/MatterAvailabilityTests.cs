@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.Logging;
 using Namotion.Devices.Matter.Clusters;
 using Namotion.Interceptor.Testing;
 using Namotion.Matter.Clusters;
@@ -119,6 +120,23 @@ public class MatterAvailabilityTests
         Assert.False(node.IsConnected);
         Assert.Null(session.Controller.ServerVersion);
         await Assert.ThrowsAsync<InvalidOperationException>(() => ((OnOffCluster)light.Clusters[OnOff.Id]).OnAsync());
+    }
+
+    [Fact]
+    public async Task WhenServerClosesTheConnection_ThenOneWarningWithoutStackTraceIsLogged()
+    {
+        // Arrange
+        var logger = new RecordingLogger<MatterController>();
+        await using var session = await MatterTestSession.StartAsync(logger, CreateBridge().Build());
+
+        // Act
+        session.Server.CloseClient();
+        await AsyncTestHelpers.WaitUntilAsync(() => session.Controller.Status == HomeBlaze.Abstractions.ServiceStatus.Error);
+
+        // Assert
+        var warning = Assert.Single(logger.Entries, entry => entry.Level >= LogLevel.Warning);
+        Assert.Null(warning.Exception);
+        Assert.Contains("closed", warning.Message, StringComparison.Ordinal);
     }
 
     [Fact]

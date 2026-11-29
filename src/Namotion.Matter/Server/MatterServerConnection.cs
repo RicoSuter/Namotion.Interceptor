@@ -238,7 +238,9 @@ internal sealed class MatterServerConnection : IAsyncDisposable
 
         FailConnection(error);
         var connectionError = _connectionError!;
-        _logger?.LogWarning(connectionError, "The connection to the Matter server was lost.");
+
+        // Debug only: the consumer receives the error through the events and the failed requests and reports it.
+        _logger?.LogDebug(connectionError, "The connection to the Matter server was lost.");
         _handleConnectionLost(connectionError);
     }
 
