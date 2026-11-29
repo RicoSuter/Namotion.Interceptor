@@ -242,6 +242,8 @@
 
         _isBusy = true;
         _isWaitingForWakeUp = waitsForWakeUp && device.IsListening == false;
+        // A handler renders on its own only at its first await, which for Set was the confirmation.
+        StateHasChanged();
         try
         {
             Snackbar.Add(await operation(device, _disposeCancellation.Token), Severity.Info);
