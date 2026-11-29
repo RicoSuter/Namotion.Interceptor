@@ -73,6 +73,38 @@ public class ZWaveHubTests
     }
 
     [Fact]
+    public async Task WhenAHubHasAHiddenNode_ThenItsEditDialogShowsHiddenAsTheStatusOfTheNode()
+    {
+        // Arrange
+        var (name, hub) = await _fixture.AddSubjectToRootAsync<ZWaveHub>();
+        try
+        {
+            hub.NetworkNodeIds = [20, 31];
+            hub.DeviceConfigurations = new Dictionary<int, ZWaveDeviceConfiguration> { [31] = new() { IsHidden = true } };
+            hub.Devices = new Dictionary<int, ZWaveDevice> { [20] = new(hub, 20) };
+            var page = await _fixture.CreatePageAsync();
+            await page.GotoAsync($"{_fixture.ServerAddress}browser/{name}");
+            await page.WaitUntilInteractiveAsync(Timeout);
+            var pane = page.Locator("#scrollContainer [data-testid='subject-pane']").Last;
+
+            // Act
+            await pane.GetByRole(AriaRole.Button, new() { Name = "Edit", Exact = true }).ClickAsync();
+
+            // Assert
+            var table = page.GetByRole(AriaRole.Dialog).Locator("[data-testid='zwave-device-table']");
+            var hiddenRow = table.Locator("tbody tr").Filter(new() { Has = page.GetByLabel("Hide node 31", new() { Exact = true }) });
+            await Assertions.Expect(hiddenRow.Locator("td").Nth(1)).ToHaveTextAsync("-", new() { Timeout = Timeout });
+            await Assertions.Expect(hiddenRow.Locator("td").Nth(2)).ToHaveTextAsync("hidden");
+            var shownRow = table.Locator("tbody tr").Filter(new() { Has = page.GetByLabel("Hide node 20", new() { Exact = true }) });
+            await Assertions.Expect(shownRow.Locator("td").Nth(2)).ToHaveTextAsync("-");
+        }
+        finally
+        {
+            _fixture.RemoveSubjectFromRoot(name, hub);
+        }
+    }
+
+    [Fact]
     public async Task WhenADeviceOfAnUnconnectedHubIsOnAPage_ThenItsWidgetShowsItsNodeAndAnUnknownStatus()
     {
         // Arrange

@@ -40,11 +40,15 @@
                     var device = Hub.Devices.GetValueOrDefault(row.NodeId);
                     <tr>
                         <td>@row.NodeId</td>
-                        <td>@(device?.Model ?? (row.IsHiddenAtLoad ? "hidden" : "-"))</td>
+                        <td>@(device?.Model ?? "-")</td>
                         <td>
                             @if (!row.IsInNetwork)
                             {
                                 <MudChip T="string" Size="Size.Small" Color="Color.Warning">not in the network</MudChip>
+                            }
+                            else if (device is null && row.IsHiddenAtLoad)
+                            {
+                                @("hidden")
                             }
                             else
                             {
