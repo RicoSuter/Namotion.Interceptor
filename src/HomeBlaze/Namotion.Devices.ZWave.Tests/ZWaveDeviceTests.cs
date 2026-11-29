@@ -116,6 +116,25 @@ public class ZWaveDeviceTests
     }
 
     [Fact]
+    public void WhenARainRateArrivesAfterAGeneralPurposeValue_ThenTheRainSensorReplacesTheGenericEntry()
+    {
+        // Arrange
+        var device = CreateReconciled(Facts.Node(Facts.Endpoint(0, 0x21, 0x01, (ZWaveCommandClassId.SensorMultilevel, 4))));
+        device.ApplyCommand(Received(new SensorMultilevelReport { SensorType = SensorMultilevelSensorType.GeneralPurposeValue, Scale = 0, Precision = 1, SensorValue = new byte[] { 0x00, 0x7B } }), Timestamp);
+        var isGenericEntryInSensorsBefore = device.Sensors.ContainsKey("0-GeneralPurposeValue");
+
+        // Act
+        device.ApplyCommand(Received(new SensorMultilevelReport { SensorType = SensorMultilevelSensorType.RainRate, Scale = 0, Precision = 1, SensorValue = new byte[] { 0x00, 0x05 } }), Timestamp);
+        device.ApplyCommand(Received(new SensorMultilevelReport { SensorType = SensorMultilevelSensorType.GeneralPurposeValue, Scale = 0, Precision = 1, SensorValue = new byte[] { 0x00, 0x7C } }), Timestamp);
+
+        // Assert
+        Assert.True(isGenericEntryInSensorsBefore);
+        Assert.Empty(device.Sensors);
+        Assert.Equal(0.5m, device.RainSensors[0].RainRate);
+        Assert.Equal(12.4m, device.RainSensors[0].TotalRain);
+    }
+
+    [Fact]
     public void WhenAnUnmappedReadingArrives_ThenAGenericSensorEntryHoldsItWithItsUnit()
     {
         // Arrange

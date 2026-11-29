@@ -136,12 +136,39 @@ public partial class ZWaveDevice
             case ZWaveCarbonDioxideSensor carbonDioxideSensor:
                 carbonDioxideSensor.Apply(value, timestamp);
                 break;
-            case ZWaveRainSensor rainSensor when target == ZWaveSensorTarget.RainRate:
-                rainSensor.ApplyRainRate(value, timestamp);
-                break;
             case ZWaveRainSensor rainSensor:
-                rainSensor.ApplyTotalRain(value, timestamp);
+                ApplyRain(rainSensor, target, value, timestamp);
                 break;
+        }
+    }
+
+    private void ApplyRain(ZWaveRainSensor rainSensor, ZWaveSensorTarget target, decimal value, DateTimeOffset timestamp)
+    {
+        if (rainSensor.LastUpdated is null)
+        {
+            // A report-defined rain gauge may have sent its total rain before its first rain rate made it one, as a
+            // generic entry that the rain sensor replaces now.
+            RemoveGenericEntry(new(ZWaveComponentKind.Sensor, (byte)rainSensor.Endpoint, Name: ZWaveSensorMapping.GetMultilevelName(SensorMultilevelSensorType.GeneralPurposeValue)));
+        }
+
+        if (target == ZWaveSensorTarget.RainRate)
+        {
+            rainSensor.ApplyRainRate(value, timestamp);
+        }
+        else
+        {
+            rainSensor.ApplyTotalRain(value, timestamp);
+        }
+    }
+
+    private void RemoveGenericEntry(ZWaveComponentKey key)
+    {
+        if (Sensors.TryGetValue(key.EntryName, out var sensor))
+        {
+            var sensors = new Dictionary<string, ZWaveSensor>(Sensors);
+            sensors.Remove(key.EntryName);
+            Sensors = sensors;
+            sensor.Dispose();
         }
     }
 
