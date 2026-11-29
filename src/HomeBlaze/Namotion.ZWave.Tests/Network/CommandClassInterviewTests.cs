@@ -611,6 +611,121 @@ public class CommandClassInterviewTests
         Assert.Equal(TypeQueries.Maximum, valueQueries.Length);
     }
 
+    [Fact]
+    public async Task WhenAnActuatorHasBasicWithoutAnotherActuatorCommandClass_ThenTheDynamicPartReadsBasic()
+    {
+        // Arrange
+        var node = CreateNodeWithBasic(20, SimulatedNodes.ListeningSwitchProtocolInfo);
+        var simulator = new SimulatedController(node);
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        var reports = new ConcurrentQueue<BasicReport>();
+        controller.CommandReceived += (_, args) => { if (args.Received.Command is BasicReport report) reports.Enqueue(report); };
+
+        // Act
+        controller.StartInterview();
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[20].State.IsDynamicRefreshDone);
+
+        // Assert
+        Assert.Single(node.Received, item => item.Command is BasicGet);
+        Assert.Equal((byte)0x63, Assert.Single(reports).CurrentValue);
+    }
+
+    [Fact]
+    public async Task WhenAnEndpointHasBasicAndAnotherActuatorCommandClass_ThenTheDynamicPartDoesNotReadBasic()
+    {
+        // Arrange
+        var node = new SimulatedNode(20, SimulatedNodes.ListeningSwitchProtocolInfo, ZWaveCommandClassId.SwitchBinary, ZWaveCommandClassId.ManufacturerSpecific, ZWaveCommandClassId.Version)
+            .On<SwitchBinaryGet>(_ => new SwitchBinaryReport { CurrentValue = SwitchBinaryCurrentValue.Off })
+            .On<BasicGet>(_ => new BasicReport { CurrentValue = 0 })
+            .On<ManufacturerSpecificGet>(_ => new ManufacturerSpecificReport { ManufacturerId = 1, ProductTypeId = 2, ProductId = 3 })
+            .AnswersVersions(new() { [ZWaveCommandClassId.Basic] = 1, [ZWaveCommandClassId.SwitchBinary] = 1, [ZWaveCommandClassId.ManufacturerSpecific] = 1, [ZWaveCommandClassId.Version] = 2 }, firmware: (1, 0));
+        var simulator = new SimulatedController(node);
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+
+        // Act
+        controller.StartInterview();
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[20].State.IsDynamicRefreshDone);
+
+        // Assert
+        Assert.True(controller.Nodes[20].Endpoints[0].Supports(ZWaveCommandClassId.Basic));
+        Assert.Single(node.Received, item => item.Command is SwitchBinaryGet);
+        Assert.DoesNotContain(node.Received, item => item.Command is BasicGet);
+    }
+
+    [Theory]
+    [InlineData(0x01, 0x01)] // Remote Controller, the whole generic class
+    [InlineData(0x02, 0x07)] // Static Controller: Gateway
+    [InlineData(0x07, 0x01)] // Notification Sensor
+    [InlineData(0x0F, 0x01)] // Repeater Slave
+    [InlineData(0x0F, 0x03)] // Repeater Slave: IR Repeater
+    [InlineData(0x18, 0x01)] // Wall Controller: Basic Wall Controller
+    [InlineData(0x21, 0x01)] // Multilevel Sensor: Routing Multilevel Sensor
+    [InlineData(0x31, 0x01)] // Meter, the whole generic class
+    [InlineData(0x40, 0x0B)] // Entry Control: Secure Keypad
+    public async Task WhenTheDeviceClassMustNotSupportBasic_ThenTheDynamicPartDoesNotReadBasic(byte genericDeviceClass, byte specificDeviceClass)
+    {
+        // Arrange
+        var node = CreateNodeWithBasic(20, [0xD3, 0x9C, 0x01, 0x04, genericDeviceClass, specificDeviceClass]);
+        var simulator = new SimulatedController(node);
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+
+        // Act
+        controller.StartInterview();
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[20].State.IsDynamicRefreshDone);
+
+        // Assert
+        Assert.True(controller.Nodes[20].Endpoints[0].Supports(ZWaveCommandClassId.Basic));
+        Assert.DoesNotContain(node.Received, item => item.Command is BasicGet);
+    }
+
+    [Theory]
+    [InlineData(0x11, 0x01)] // Multilevel Switch
+    [InlineData(0x20, 0x01)] // Binary Sensor, which zwave-js does not exclude
+    [InlineData(0x21, 0x02)] // Multilevel Sensor of another specific class
+    public async Task WhenTheDeviceClassMaySupportBasic_ThenTheDynamicPartReadsBasic(byte genericDeviceClass, byte specificDeviceClass)
+    {
+        // Arrange
+        var node = CreateNodeWithBasic(20, [0xD3, 0x9C, 0x01, 0x04, genericDeviceClass, specificDeviceClass]);
+        var simulator = new SimulatedController(node);
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+
+        // Act
+        controller.StartInterview();
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[20].State.IsDynamicRefreshDone);
+
+        // Assert
+        Assert.Single(node.Received, item => item.Command is BasicGet);
+    }
+
+    [Fact]
+    public async Task WhenAnEndpointHasBasicOnly_ThenTheDynamicPartReadsBasicOnThatEndpoint()
+    {
+        // Arrange
+        var node = new SimulatedNode(20, SimulatedNodes.ListeningSwitchProtocolInfo, ZWaveCommandClassId.MultiChannel, ZWaveCommandClassId.SwitchBinary, ZWaveCommandClassId.ManufacturerSpecific, ZWaveCommandClassId.Version)
+            .On<MultiChannelEndPointGet>(_ => new MultiChannelEndPointReport { Identical = false, Dynamic = false, IndividualEndPoints = 1, AggregatedEndPoints = 0 })
+            .On<MultiChannelCapabilityGet>(get => new MultiChannelCapabilityReport { EndPoint = get.EndPoint, Dynamic = false, GenericDeviceClass = 0x10, SpecificDeviceClass = 0x01, CommandClassList = new byte[] { (byte)ZWaveCommandClassId.Basic } })
+            .On<SwitchBinaryGet>(_ => new SwitchBinaryReport { CurrentValue = SwitchBinaryCurrentValue.Off })
+            .On<BasicGet>(_ => new BasicReport { CurrentValue = 0xFF }, endpoint: 1)
+            .On<ManufacturerSpecificGet>(_ => new ManufacturerSpecificReport { ManufacturerId = 1, ProductTypeId = 2, ProductId = 3 })
+            .AnswersVersions(new() { [ZWaveCommandClassId.MultiChannel] = 4, [ZWaveCommandClassId.Basic] = 1, [ZWaveCommandClassId.SwitchBinary] = 1, [ZWaveCommandClassId.ManufacturerSpecific] = 1, [ZWaveCommandClassId.Version] = 2 }, firmware: (1, 0));
+        var simulator = new SimulatedController(node);
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+
+        // Act
+        controller.StartInterview();
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[20].State.IsDynamicRefreshDone);
+
+        // Assert
+        Assert.Equal(new byte[] { 1 }, node.Received.Where(item => item.Command is BasicGet).Select(item => item.Endpoint));
+    }
+
+    // An actuator that controls its state through Basic only: Basic v1 (99), Manufacturer Specific v1, Version v2.
+    private static SimulatedNode CreateNodeWithBasic(byte nodeId, byte[] protocolInfo) =>
+        new SimulatedNode(nodeId, protocolInfo, ZWaveCommandClassId.ManufacturerSpecific, ZWaveCommandClassId.Version)
+            .On<BasicGet>(_ => new BasicReport { CurrentValue = 0x63 })
+            .On<ManufacturerSpecificGet>(_ => new ManufacturerSpecificReport { ManufacturerId = 1, ProductTypeId = 2, ProductId = 3 })
+            .AnswersVersions(new() { [ZWaveCommandClassId.Basic] = 1, [ZWaveCommandClassId.ManufacturerSpecific] = 1, [ZWaveCommandClassId.Version] = 2 }, firmware: (1, 0));
+
     // A Z-Wave Plus double switch: Multi Channel v4 with two endpoints that have Binary Switch only, on a root with
     // Association v2, Multi Channel Association and the lifeline of AnswersLifeline.
     private static SimulatedNode CreateZWavePlusMultiChannelSwitchWithLifeline(byte nodeId, byte multiChannelAssociationVersion, byte maxNodes, params byte[] lifeline)

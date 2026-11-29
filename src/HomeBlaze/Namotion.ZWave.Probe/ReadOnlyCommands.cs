@@ -49,6 +49,7 @@ internal static class ReadOnlyCommands
     {
         public static readonly FrozenSet<Type> Types =
         [
+            typeof(BasicGet),
             typeof(SwitchBinaryGet),
             typeof(SwitchMultilevelGet),
             typeof(SensorBinaryGet),

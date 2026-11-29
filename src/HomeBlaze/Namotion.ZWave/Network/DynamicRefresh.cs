@@ -4,9 +4,9 @@ using Namotion.ZWave.CommandClasses;
 namespace Namotion.ZWave.Network;
 
 /// <summary>
-/// Reads the current values of a node, once per connection in the interview and on request: switches, battery, sensors,
-/// meters, sensor alarms and notification states, per endpoint, in the types and scales of the capability reports. The
-/// reports reach consumers as <see cref="ZWaveNode.CommandReceived"/> like any other; a missing report is ignored.
+/// Reads the current values of a node, once per connection in the interview and on request: Basic (see
+/// <see cref="BasicRefresh"/>), switches, battery, sensors, meters, sensor alarms and notification states, per endpoint,
+/// in the types and scales of the capability reports. The reports reach consumers as <see cref="ZWaveNode.CommandReceived"/> like any other; a missing report is ignored.
 /// </summary>
 internal sealed class DynamicRefresh(ZWaveNetwork network, ZWaveNode node)
 {
@@ -62,14 +62,20 @@ internal sealed class DynamicRefresh(ZWaveNetwork network, ZWaveNode node)
 
     private static Task RefreshAsync(ZWaveEndpoint endpoint, ZWaveCommandClassId commandClass, CancellationToken cancellationToken) => commandClass switch
     {
-        ZWaveCommandClassId.SwitchBinary => endpoint.GetOrNullAsync<SwitchBinaryReport>(new SwitchBinaryGet(), null, cancellationToken),
-        ZWaveCommandClassId.SwitchMultilevel => endpoint.GetOrNullAsync<SwitchMultilevelReport>(new SwitchMultilevelGet(), null, cancellationToken),
-        ZWaveCommandClassId.Battery => endpoint.GetOrNullAsync<BatteryReport>(new BatteryGet(), null, cancellationToken),
         ZWaveCommandClassId.SensorBinary => RefreshSensorBinaryAsync(endpoint, cancellationToken),
         ZWaveCommandClassId.SensorMultilevel => RefreshSensorMultilevelAsync(endpoint, cancellationToken),
         ZWaveCommandClassId.Meter => RefreshMeterAsync(endpoint, cancellationToken),
         ZWaveCommandClassId.SensorAlarm => RefreshSensorAlarmAsync(endpoint, cancellationToken),
         ZWaveCommandClassId.Notification => NotificationRefresh.RunAsync(endpoint, cancellationToken),
+        _ => RefreshWithSingleGetAsync(endpoint, commandClass, cancellationToken)
+    };
+
+    private static Task RefreshWithSingleGetAsync(ZWaveEndpoint endpoint, ZWaveCommandClassId commandClass, CancellationToken cancellationToken) => commandClass switch
+    {
+        ZWaveCommandClassId.Basic => BasicRefresh.RunAsync(endpoint, cancellationToken),
+        ZWaveCommandClassId.SwitchBinary => endpoint.GetOrNullAsync<SwitchBinaryReport>(new SwitchBinaryGet(), null, cancellationToken),
+        ZWaveCommandClassId.SwitchMultilevel => endpoint.GetOrNullAsync<SwitchMultilevelReport>(new SwitchMultilevelGet(), null, cancellationToken),
+        ZWaveCommandClassId.Battery => endpoint.GetOrNullAsync<BatteryReport>(new BatteryGet(), null, cancellationToken),
         _ => Task.CompletedTask
     };
 
