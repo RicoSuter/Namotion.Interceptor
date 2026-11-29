@@ -378,6 +378,26 @@ public class HueButtonStateTests
     }
 
     [Fact]
+    public void WhenAPollAppliesAnOlderReportBeforeAnEventStreamUpdateWithoutAReport_ThenTheOlderReportIsNotEmittedAgain()
+    {
+        // Arrange
+        var button = CreateButton();
+        var events = new List<HomeBlaze.Abstractions.Inputs.ButtonEvent>();
+        using var subscription = button.Subscribe(events.Add);
+
+        var previousReleaseTimestamp = DateTimeOffset.UtcNow.AddMinutes(-10);
+        ReportFromEventStream(button, ButtonEvent.short_release, previousReleaseTimestamp);
+        ReportFromEventStream(button, ButtonEvent.short_release, DateTimeOffset.UtcNow);
+        Report(button, ButtonEvent.short_release, previousReleaseTimestamp);
+
+        // Act - an event stream update that changes another field of the button
+        button.ApplyEventStreamUpdate(current => current);
+
+        // Assert
+        Assert.Equal(2, events.Count(e => e.ButtonState == ButtonState.Release));
+    }
+
+    [Fact]
     public void WhenAPollAppliesTheFirstReportAfterAClockJumpBeforeTheEventStreamDeliversIt_ThenThePressIsStillEmitted()
     {
         // Arrange

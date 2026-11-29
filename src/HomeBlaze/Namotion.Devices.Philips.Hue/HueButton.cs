@@ -36,10 +36,6 @@ public partial class HueButton :
 
     private DateTimeOffset? _currentButtonChangeDate;
 
-    // Kept apart from ButtonResource, which the poll writes as well: a poll that applied the first report
-    // after a clock jump must not make the event stream copy of that report look like an already seen one.
-    private DateTimeOffset? _lastEventStreamChangeDate;
-
     // Set under _lock. A removed button is disposed while the event stream may still deliver to it.
     private bool _isDisposed;
 
@@ -133,7 +129,6 @@ public partial class HueButton :
         PressCount = null;
 
         _currentButtonChangeDate = ButtonChangeDate;
-        _lastEventStreamChangeDate = ButtonChangeDate;
 
         if (!initialization)
         {
@@ -148,6 +143,14 @@ public partial class HueButton :
             if (_isDisposed)
             {
                 return this;
+            }
+
+            // A poll never moves the report back: its snapshot may predate the last event stream report,
+            // and an event stream update without a report would then emit the older one as a clock jump
+            if (buttonResource.Button is { ButtonReport: { } polledReport } polledButton &&
+                polledReport.Updated < _currentButtonChangeDate)
+            {
+                polledButton.ButtonReport = ButtonResource?.Button?.ButtonReport;
             }
 
             ButtonResource = buttonResource;
@@ -171,13 +174,12 @@ public partial class HueButton :
                 return;
             }
 
+            var previousChangeDate = ButtonChangeDate;
             ButtonResource = merge(ButtonResource);
             LastUpdated = DateTimeOffset.Now;
 
             // Only an update that carries a new report is one the bridge just sent
-            var isNewReport = ButtonChangeDate != _lastEventStreamChangeDate;
-            _lastEventStreamChangeDate = ButtonChangeDate;
-            RefreshButtonState(acceptClockJump: isNewReport);
+            RefreshButtonState(acceptClockJump: ButtonChangeDate != previousChangeDate);
         }
     }
 
