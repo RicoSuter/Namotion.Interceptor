@@ -336,8 +336,8 @@ public partial class MatterController : BackgroundService,
     /// </summary>
     private InvalidOperationException CreateCommissioningException(MatterException exception)
     {
-        var message = MatterCommissioning.GetFailureMessage(exception);
-        if (MatterCommissioning.IsUserError(exception))
+        var message = MatterCommissioning.GetFailureMessage(exception, out var isUserError);
+        if (isUserError)
         {
             _logger.LogInformation("Commissioning a Matter device failed: {Reason} The Matter server reported: {Details}", message, exception.Message);
         }

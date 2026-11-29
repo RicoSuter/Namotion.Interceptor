@@ -204,42 +204,25 @@ public class MatterCommissioningTests
     }
 
     [Theory]
-    [InlineData(MatterErrorCode.InvalidArguments, null, true)]
-    [InlineData(MatterErrorCode.NodeCommissionFailed, MatterCommissioningFailureReason.InvalidPayload, true)]
-    [InlineData(MatterErrorCode.NodeCommissionFailed, MatterCommissioningFailureReason.NotDiscovered, true)]
-    [InlineData(MatterErrorCode.NodeCommissionFailed, MatterCommissioningFailureReason.PasscodeMismatch, true)]
-    [InlineData(MatterErrorCode.NodeCommissionFailed, MatterCommissioningFailureReason.AttestationRejected, false)]
-    [InlineData(MatterErrorCode.NodeCommissionFailed, MatterCommissioningFailureReason.Timeout, false)]
-    [InlineData(MatterErrorCode.NodeCommissionFailed, MatterCommissioningFailureReason.Other, false)]
-    [InlineData(MatterErrorCode.SdkStackError, null, false)]
-    public void WhenCommissioningFails_ThenOnlyCodeAndDeviceStateFailuresAreUserErrors(MatterErrorCode errorCode, MatterCommissioningFailureReason? reason, bool expected)
+    [InlineData(MatterErrorCode.InvalidArguments, null, "The pairing code is not valid.", true)]
+    [InlineData(MatterErrorCode.NodeCommissionFailed, MatterCommissioningFailureReason.InvalidPayload, "The pairing code is not valid.", true)]
+    [InlineData(MatterErrorCode.NodeCommissionFailed, MatterCommissioningFailureReason.NotDiscovered, "No device found. Is it in pairing mode and on the same network?", true)]
+    [InlineData(MatterErrorCode.NodeCommissionFailed, MatterCommissioningFailureReason.PasscodeMismatch, "The device rejected the pairing code.", true)]
+    [InlineData(MatterErrorCode.NodeCommissionFailed, MatterCommissioningFailureReason.AttestationRejected, "The device's certificates were not accepted.", false)]
+    [InlineData(MatterErrorCode.NodeCommissionFailed, MatterCommissioningFailureReason.Timeout, "The device did not respond in time.", false)]
+    [InlineData(MatterErrorCode.NodeCommissionFailed, MatterCommissioningFailureReason.Other, "The device could not be added.", false)]
+    [InlineData(MatterErrorCode.SdkStackError, null, "The device could not be added.", false)]
+    public void WhenCommissioningFails_ThenTheReasonIsExplainedInPlainWordsAndOnlyCodeAndDeviceStateAreUserErrors(
+        MatterErrorCode errorCode, MatterCommissioningFailureReason? reason, string expectedMessage, bool expectedIsUserError)
     {
         // Arrange
         var exception = new MatterException(errorCode, "technical details", commissioningFailureReason: reason);
 
         // Act
-        var isUserError = MatterCommissioning.IsUserError(exception);
+        var message = MatterCommissioning.GetFailureMessage(exception, out var isUserError);
 
         // Assert
-        Assert.Equal(expected, isUserError);
-    }
-
-    [Theory]
-    [InlineData(MatterCommissioningFailureReason.NotDiscovered, "No device found. Is it in pairing mode and on the same network?")]
-    [InlineData(MatterCommissioningFailureReason.PasscodeMismatch, "The device rejected the pairing code.")]
-    [InlineData(MatterCommissioningFailureReason.InvalidPayload, "The pairing code is not valid.")]
-    [InlineData(MatterCommissioningFailureReason.AttestationRejected, "The device's certificates were not accepted.")]
-    [InlineData(MatterCommissioningFailureReason.Timeout, "The device did not respond in time.")]
-    [InlineData(MatterCommissioningFailureReason.Other, "The device could not be added.")]
-    public void WhenCommissioningFails_ThenTheReasonIsExplainedInPlainWords(MatterCommissioningFailureReason reason, string expected)
-    {
-        // Arrange
-        var exception = new MatterException(MatterErrorCode.NodeCommissionFailed, "technical details", commissioningFailureReason: reason);
-
-        // Act
-        var message = MatterCommissioning.GetFailureMessage(exception);
-
-        // Assert
-        Assert.Equal(expected, message);
+        Assert.Equal(expectedMessage, message);
+        Assert.Equal(expectedIsUserError, isUserError);
     }
 }
