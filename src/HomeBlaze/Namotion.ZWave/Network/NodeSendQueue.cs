@@ -194,10 +194,19 @@ internal sealed class NodeSendQueue
     private bool ShouldSendToSleep()
     {
         var state = _node.State;
-        return state.ProtocolInfo.CanSleep
-            && state.Status == ZWaveNodeStatus.Awake
-            && state.KeepAwakeCount == 0
-            && _network.IsActive(_node);
+        if (!state.ProtocolInfo.CanSleep || state.Status != ZWaveNodeStatus.Awake || state.KeepAwakeCount != 0 || !_network.IsActive(_node))
+        {
+            return false;
+        }
+
+        // As in zwave-js, only a node that supports Wake Up understands Wake Up No More Information.
+        if (state.Endpoints[0].Supports(ZWaveCommandClassId.WakeUp))
+        {
+            return true;
+        }
+
+        _logger.TryLog(LogLevel.Debug, null, "Node {NodeId} does not support Wake Up, so it is not sent back to sleep.", _node.Id);
+        return false;
     }
 
     // One attempt; the node is asleep afterwards whatever the result, as zwave-js does, since it sleeps on its own after its
