@@ -133,6 +133,27 @@ public sealed class ZWaveNode
         return scheduler.ReinterviewAsync(this, cancellationToken);
     }
 
+    /// <summary>
+    /// Reads the node's current values again, as the interview does after it is complete: per endpoint the switch levels,
+    /// the battery, the sensors, the meters and the sensor alarms, in the types and scales of
+    /// the capability reports. The reports reach consumers as <see cref="CommandReceived"/> like any other; a missing report
+    /// is ignored. For a sleeping node the requests wait for its wake-up, and the node is kept awake until they are done.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">
+    /// The node is not active (see <see cref="ZWaveControllerOptions.ActiveNodeIds"/>), such as the controller's own node.
+    /// </exception>
+    /// <exception cref="ZWaveTransmitException">The task faults with it when the node did not acknowledge a request; the refresh ends there.</exception>
+    /// <exception cref="ZWaveTimeoutException">The task faults with it when the controller did not answer in time.</exception>
+    /// <exception cref="ZWaveControllerException">The task faults with it when the controller rejected a request.</exception>
+    /// <exception cref="ZWaveConnectionException">The task faults with it when the connection failed.</exception>
+    /// <exception cref="ObjectDisposedException">The task faults with it when the controller was disposed.</exception>
+    /// <exception cref="OperationCanceledException">The task faults with it when the <paramref name="cancellationToken"/> was canceled.</exception>
+    public Task RefreshValuesAsync(CancellationToken cancellationToken = default)
+    {
+        ThrowIfNotActive();
+        return new DynamicRefresh(Network, this).RunKeepingAwakeAsync(cancellationToken);
+    }
+
     internal ZWaveNetwork Network { get; }
 
     /// <summary>The node's requests, written one at a time in their order.</summary>

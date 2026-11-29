@@ -4,7 +4,7 @@ using Namotion.ZWave.CommandClasses;
 namespace Namotion.ZWave.Network;
 
 /// <summary>
-/// Reads the current values of a node once per connection: switches, battery, sensors, meters and sensor alarms, per
+/// Reads the current values of a node, once per connection in the interview and on request: switches, battery, sensors, meters and sensor alarms, per
 /// endpoint, in the types and scales of the capability reports. The reports reach consumers as
 /// <see cref="ZWaveNode.CommandReceived"/> like any other; a missing report is ignored. Notifications are pushed by the
 /// devices and not read.
@@ -23,17 +23,41 @@ internal sealed class DynamicRefresh(ZWaveNetwork network, ZWaveNode node)
     {
         try
         {
-            foreach (var endpoint in node.Endpoints)
-            {
-                foreach (var commandClass in endpoint.State.Supported.Keys.Order().ToArray())
-                {
-                    await RefreshAsync(endpoint, commandClass, cancellationToken).ConfigureAwait(false);
-                }
-            }
+            await ReadAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is ZWaveTransmitException or ZWaveTimeoutException or ZWaveControllerException)
         {
             network.Logger.TryLog(LogLevel.Warning, exception, "Reading the current values of node {NodeId} failed; reports keep them current from now on.", node.Id);
+        }
+    }
+
+    /// <summary>
+    /// Reads the values while the node is kept awake, so that a sleeping node is not sent back to sleep between the
+    /// requests, which wait for its wake-up. A transmission failure ends the refresh and is thrown.
+    /// </summary>
+    /// <exception cref="ZWaveTransmitException">The node did not acknowledge a request.</exception>
+    /// <exception cref="ZWaveTimeoutException">The controller did not answer in time.</exception>
+    /// <exception cref="ZWaveControllerException">The controller rejected a request.</exception>
+    /// <exception cref="ZWaveConnectionException">The connection failed.</exception>
+    /// <exception cref="ObjectDisposedException">The network was disposed.</exception>
+    /// <exception cref="OperationCanceledException">The <paramref name="cancellationToken"/> was canceled.</exception>
+    public async Task RunKeepingAwakeAsync(CancellationToken cancellationToken)
+    {
+        var keepAwake = await NodeKeepAwake.AcquireAsync(network, node).ConfigureAwait(false);
+        await using (keepAwake.ConfigureAwait(false))
+        {
+            await ReadAsync(cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        foreach (var endpoint in node.Endpoints)
+        {
+            foreach (var commandClass in endpoint.State.Supported.Keys.Order().ToArray())
+            {
+                await RefreshAsync(endpoint, commandClass, cancellationToken).ConfigureAwait(false);
+            }
         }
     }
 
