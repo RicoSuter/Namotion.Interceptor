@@ -1,0 +1,85 @@
+@using System.Globalization
+@attribute [SubjectComponent(SubjectComponentType.Widget, typeof(ZWaveDevice))]
+@implements ISubjectComponent
+
+<MudPaper Class="pa-4" data-testid="zwave-device-widget">
+    <MudStack Spacing="2">
+        <MudStack Row="true" AlignItems="AlignItems.Center">
+            <MudIcon Icon="@Icons.Material.Filled.Sensors" Class="mr-2" />
+            <MudText Typo="Typo.h6">@(Device?.Title ?? "Z-Wave device")</MudText>
+            <MudSpacer />
+            <MudChip T="string" Size="Size.Small" Variant="Variant.Filled" Color="@StatusColor" data-testid="zwave-device-widget-status">@(Device?.Status?.ToString() ?? "Unknown")</MudChip>
+        </MudStack>
+
+        @if (Device is not null)
+        {
+            <MudStack Row="true" Spacing="4" Wrap="Wrap.Wrap">
+                @foreach (var component in Device.Switches.Values)
+                {
+                    <ZWaveFigure Label="@(component.Title ?? "Switch")" Text="@FormatOnOff(component.IsOn)" />
+                }
+                @foreach (var dimmer in Device.Dimmers.Values)
+                {
+                    <ZWaveFigure Label="@(dimmer.Title ?? "Dimmer")" Text="@(dimmer.IsOn == false ? "Off" : FormatPercent(dimmer.Brightness))" />
+                }
+                @foreach (var shutter in Device.RollerShutters.Values)
+                {
+                    <ZWaveFigure Label="@(shutter.Title ?? "Roller shutter")" Text="@($"{FormatPercent(shutter.Position)} closed")" />
+                }
+                @foreach (var meter in Device.Meters.Values)
+                {
+                    <ZWaveFigure Label="Power" Text="@($"{Format(meter.MeasuredPower, "F1")} W")" />
+                }
+                @foreach (var sensor in Device.TemperatureSensors.Values)
+                {
+                    <ZWaveFigure Label="Temperature" Text="@($"{Format(sensor.Temperature, "F1")} °C")" />
+                }
+                @if (Device.Battery is { } battery)
+                {
+                    <ZWaveFigure Label="Battery" Text="@FormatBattery(battery)" />
+                }
+            </MudStack>
+
+            @if (Device.IsLifelineMissing == true)
+            {
+                <MudAlert Severity="Severity.Warning" Dense="true" data-testid="zwave-device-widget-lifeline">The device's lifeline misses the controller, so it sends no updates on its own.</MudAlert>
+            }
+        }
+    </MudStack>
+</MudPaper>
+
+@code {
+    [Parameter]
+    public IInterceptorSubject? Subject { get; set; }
+
+    private ZWaveDevice? Device => Subject as ZWaveDevice;
+
+    private Color StatusColor => Device?.Status switch
+    {
+        ZWaveNodeStatus.Alive or ZWaveNodeStatus.Awake => Color.Success,
+        ZWaveNodeStatus.Asleep => Color.Info,
+        ZWaveNodeStatus.Dead => Color.Error,
+        _ => Color.Default
+    };
+
+    private static string FormatOnOff(bool? isOn) => isOn switch
+    {
+        true => "On",
+        false => "Off",
+        null => "-"
+    };
+
+    private static string FormatPercent(decimal? fraction) => fraction is { } value ? value.ToString("P0", CultureInfo.CurrentCulture) : "-";
+
+    private static string FormatBattery(ZWaveBattery battery)
+    {
+        if (battery.BatteryLevel is not null)
+        {
+            return FormatPercent(battery.BatteryLevel);
+        }
+
+        return battery.IsBatteryLow == true ? "Low" : "-";
+    }
+
+    private static string Format(decimal? value, string format) => value?.ToString(format, CultureInfo.CurrentCulture) ?? "-";
+}

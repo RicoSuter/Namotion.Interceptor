@@ -1,0 +1,180 @@
+@attribute [SubjectComponent(SubjectComponentType.Edit, typeof(ZWaveHub))]
+@implements ISubjectEditComponent
+
+<ZWaveConnectionFields Model="_model" Changed="OnChanged" />
+
+@if (!IsCreating && Hub is not null)
+{
+    <MudDivider Class="my-4" />
+    <MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-2">
+        <MudText Typo="Typo.subtitle2">Devices</MudText>
+        <MudSpacer />
+        @if (Hub.MaskedHomeId is { } maskedHomeId)
+        {
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">Home ID @maskedHomeId</MudText>
+        }
+    </MudStack>
+
+    @if (Hub.IsHomeIdMismatch)
+    {
+        <MudAlert Severity="Severity.Warning" Class="mb-2" data-testid="zwave-hub-edit-home-id-mismatch">
+            The stick belongs to another network than these settings, so the names and hidden devices below are not applied.
+            <MudCheckBox T="bool" @bind-Value="_adoptsStickNetwork" @bind-Value:after="OnChanged" Dense="true"
+                         Label="Use the stick's network: the names and hidden devices then apply to its devices" />
+        </MudAlert>
+    }
+
+    @if (_rows.Count == 0)
+    {
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">No devices yet: they appear once the hub has connected to the stick.</MudText>
+    }
+    else
+    {
+        <MudSimpleTable Dense="true" data-testid="zwave-device-table">
+            <thead>
+                <tr><th>Node</th><th>Model</th><th>Status</th><th>Name</th><th>Hidden</th><th></th></tr>
+            </thead>
+            <tbody>
+                @foreach (var row in _rows)
+                {
+                    var device = Hub.Devices.GetValueOrDefault(row.NodeId);
+                    <tr>
+                        <td>@row.NodeId</td>
+                        <td>@(device?.Model ?? (row.IsHiddenAtLoad ? "hidden" : "-"))</td>
+                        <td>
+                            @if (!row.IsInNetwork)
+                            {
+                                <MudChip T="string" Size="Size.Small" Color="Color.Warning">not in the network</MudChip>
+                            }
+                            else
+                            {
+                                @(device?.Status?.ToString() ?? "-")
+                            }
+                        </td>
+                        <td>
+                            <MudTextField T="string" Value="@row.Name" ValueChanged="@(value => Update(() => row.Name = value))" Immediate="true" Margin="Margin.Dense" aria-label="@($"Name of node {row.NodeId}")" />
+                        </td>
+                        <td>
+                            <MudCheckBox T="bool" Value="@row.IsHidden" ValueChanged="@(value => Update(() => row.IsHidden = value))" aria-label="@($"Hide node {row.NodeId}")" />
+                        </td>
+                        <td>
+                            @if (!row.IsInNetwork)
+                            {
+                                <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" OnClick="@(() => Update(() => _rows.Remove(row)))" aria-label="@($"Remove node {row.NodeId}")" />
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+    }
+}
+
+@code {
+    private ZWaveConnectionModel _model = new();
+    private ZWaveConnectionModel _original = new();
+    private List<DeviceRow> _rows = [];
+    private Dictionary<int, ZWaveDeviceConfiguration> _originalConfigurations = [];
+    private bool _adoptsStickNetwork;
+
+    [Parameter]
+    public IInterceptorSubject? Subject { get; set; }
+
+    [Parameter]
+    public bool IsCreating { get; set; }
+
+    public bool IsValid => _model.IsValid;
+
+    public bool IsDirty => _model != _original || _adoptsStickNetwork || !AreEqual(CreateConfigurations(), _originalConfigurations);
+
+    public event Action<bool>? IsValidChanged;
+
+    public event Action<bool>? IsDirtyChanged;
+
+    private ZWaveHub? Hub => Subject as ZWaveHub;
+
+    protected override void OnInitialized()
+    {
+        if (Hub is null)
+        {
+            return;
+        }
+
+        _model = ZWaveConnectionModel.From(Hub);
+        _original = _model with { };
+        _originalConfigurations = new Dictionary<int, ZWaveDeviceConfiguration>(Hub.DeviceConfigurations);
+
+        var networkNodeIds = Hub.NetworkNodeIds.ToHashSet();
+        _rows = networkNodeIds
+            .Union(Hub.DeviceConfigurations.Keys)
+            .Order()
+            .Select(nodeId =>
+            {
+                var configuration = Hub.DeviceConfigurations.GetValueOrDefault(nodeId);
+                return new DeviceRow(nodeId, networkNodeIds.Contains(nodeId), configuration?.IsHidden == true)
+                {
+                    Name = configuration?.Name,
+                    IsHidden = configuration?.IsHidden == true
+                };
+            })
+            .ToList();
+    }
+
+    private void OnChanged()
+    {
+        IsValidChanged?.Invoke(IsValid);
+        IsDirtyChanged?.Invoke(IsDirty);
+    }
+
+    private void Update(Action update)
+    {
+        update();
+        OnChanged();
+    }
+
+    private Dictionary<int, ZWaveDeviceConfiguration> CreateConfigurations() => _rows
+        .Select(row => (row.NodeId, Configuration: new ZWaveDeviceConfiguration { Name = string.IsNullOrWhiteSpace(row.Name) ? null : row.Name.Trim(), IsHidden = row.IsHidden }))
+        .Where(entry => entry.Configuration.Name is not null || entry.Configuration.IsHidden)
+        .ToDictionary(entry => entry.NodeId, entry => entry.Configuration);
+
+    private static bool AreEqual(Dictionary<int, ZWaveDeviceConfiguration> configurations, Dictionary<int, ZWaveDeviceConfiguration> otherConfigurations) =>
+        configurations.Count == otherConfigurations.Count &&
+        configurations.All(entry => otherConfigurations.TryGetValue(entry.Key, out var other) && entry.Value == other);
+
+    public Task SaveAsync(CancellationToken cancellationToken)
+    {
+        if (Hub is not null && IsValid)
+        {
+            _model.ApplyTo(Hub);
+            if (!IsCreating)
+            {
+                Hub.DeviceConfigurations = CreateConfigurations();
+                _originalConfigurations = new Dictionary<int, ZWaveDeviceConfiguration>(Hub.DeviceConfigurations);
+                if (_adoptsStickNetwork)
+                {
+                    // Applying the configuration reconnects, and the hub then adopts the home ID of the stick.
+                    Hub.HomeId = null;
+                    _adoptsStickNetwork = false;
+                }
+            }
+
+            _original = _model with { };
+            IsDirtyChanged?.Invoke(false);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private sealed class DeviceRow(int nodeId, bool isInNetwork, bool isHiddenAtLoad)
+    {
+        public int NodeId { get; } = nodeId;
+
+        public bool IsInNetwork { get; } = isInNetwork;
+
+        public bool IsHiddenAtLoad { get; } = isHiddenAtLoad;
+
+        public string? Name { get; set; }
+
+        public bool IsHidden { get; set; }
+    }
+}

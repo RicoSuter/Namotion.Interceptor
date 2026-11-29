@@ -1,0 +1,57 @@
+@attribute [SubjectComponent(SubjectComponentType.Setup, typeof(ZWaveHub))]
+@implements ISubjectEditComponent
+
+<MudText Typo="Typo.body2" Class="mb-2">
+    Connect the hub to a Z-Wave USB stick, or to a stick behind a network bridge such as ser2net. Devices are added with
+    the stick's own inclusion for now; the hub shows every device of the stick's network.
+</MudText>
+
+<ZWaveConnectionFields Model="_model" Changed="OnChanged" />
+
+@code {
+    private ZWaveConnectionModel _model = new();
+    private ZWaveConnectionModel _original = new();
+
+    [Parameter]
+    public IInterceptorSubject? Subject { get; set; }
+
+    [Parameter]
+    public bool IsCreating { get; set; }
+
+    public bool IsValid => _model.IsValid;
+
+    public bool IsDirty => _model != _original;
+
+    public event Action<bool>? IsValidChanged;
+
+    public event Action<bool>? IsDirtyChanged;
+
+    private ZWaveHub? Hub => Subject as ZWaveHub;
+
+    protected override void OnInitialized()
+    {
+        if (Hub is not null)
+        {
+            _model = ZWaveConnectionModel.From(Hub);
+            _original = _model with { };
+        }
+    }
+
+    private void OnChanged()
+    {
+        IsValidChanged?.Invoke(IsValid);
+        IsDirtyChanged?.Invoke(IsDirty);
+    }
+
+    public Task SaveAsync(CancellationToken cancellationToken)
+    {
+        if (Hub is not null && IsValid)
+        {
+            _model.ApplyTo(Hub);
+            _original = _model with { };
+            IsDirtyChanged?.Invoke(false);
+        }
+
+        return Task.CompletedTask;
+    }
+}

@@ -1,0 +1,195 @@
+@attribute [SubjectComponent(SubjectComponentType.Edit, typeof(ZWaveDevice))]
+@implements ISubjectEditComponent
+@implements IDisposable
+@inject ISnackbar Snackbar
+@using Namotion.ZWave.DeviceDatabase
+
+<MudTextField T="string" @bind-Value="_name" @bind-Value:after="OnChanged" Immediate="true" Label="Name" HelperText="Empty for the model and node ID" />
+<MudCheckBox T="bool" @bind-Value="_isHidden" @bind-Value:after="OnChanged" Color="Color.Primary" Label="Hidden: no subject, and the hub sends the device nothing" Class="mt-2" />
+
+@if (Device is not null)
+{
+    <MudDivider Class="my-4" />
+    <MudText Typo="Typo.subtitle2" Class="mb-1">Device database</MudText>
+    @if (Device.DeviceDescription is { } description)
+    {
+        <MudText data-testid="zwave-device-edit-description">@description.Manufacturer @description.Label@(description.Description is { } text ? $": {text}" : "")</MudText>
+        <MudText Typo="Typo.body2">Product code @(Device.ProductCode ?? "unknown"), firmware @(Device.SoftwareVersion ?? "unknown")</MudText>
+        @if (description.ManualUrl is { } manualUrl)
+        {
+            <MudLink Href="@manualUrl.ToString()" Target="_blank" Typo="Typo.body2">Manual</MudLink>
+        }
+
+        @foreach (var (title, instruction) in GetInstructions(description))
+        {
+            <MudText Typo="Typo.body2" Class="mt-2"><strong>@title</strong></MudText>
+            <MudText Typo="Typo.body2" Style="white-space: pre-line;">@instruction</MudText>
+        }
+    }
+    else
+    {
+        <MudText Typo="Typo.body2" data-testid="zwave-device-edit-description">The device database does not know this product (@(Device.ProductCode ?? "identity unknown")).</MudText>
+    }
+
+    @if (Device.IsLifelineMissing == true)
+    {
+        <MudAlert Severity="Severity.Warning" Class="mt-2">
+            The lifeline misses the controller, so the device sends no updates on its own. Turn on "Add the controller to a
+            device's lifeline" in the hub and interview the device again.
+        </MudAlert>
+    }
+
+    <MudDivider Class="my-4" />
+    <MudText Typo="Typo.subtitle2">Configuration parameter</MudText>
+    <MudText Typo="Typo.caption" Class="mud-text-secondary">Writes a parameter as the device's manual describes it.</MudText>
+    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.End">
+        <MudNumericField T="int" @bind-Value="_parameterNumber" Label="Number" Min="0" Max="255" />
+        <MudNumericField T="int" @bind-Value="_parameterValue" Label="Value" />
+        <MudSelect T="int" @bind-Value="_parameterSize" Label="Size (bytes)">
+            <MudSelectItem T="int" Value="1">1</MudSelectItem>
+            <MudSelectItem T="int" Value="2">2</MudSelectItem>
+            <MudSelectItem T="int" Value="4">4</MudSelectItem>
+        </MudSelect>
+        <MudButton Variant="Variant.Outlined" Disabled="@(_isBusy || !Device.SetConfigurationParameter_IsEnabled)" OnClick="SetParameterAsync">Set</MudButton>
+    </MudStack>
+
+    <MudDivider Class="my-4" />
+    <MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap">
+        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.NetworkPing" Disabled="@(_isBusy || !Device.Ping_IsEnabled)" OnClick="PingAsync">Ping</MudButton>
+        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Refresh" Disabled="@(_isBusy || !Device.Refresh_IsEnabled)" OnClick="RefreshAsync">Refresh</MudButton>
+        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Replay" Disabled="@(_isBusy || !Device.Reinterview_IsEnabled)" OnClick="ReinterviewAsync">Interview again</MudButton>
+    </MudStack>
+}
+
+@code {
+    private readonly CancellationTokenSource _disposeCancellation = new();
+    private string? _name;
+    private bool _isHidden;
+    private string? _originalName;
+    private bool _originalIsHidden;
+    private int _parameterNumber = 1;
+    private int _parameterValue;
+    private int _parameterSize = 1;
+    private bool _isBusy;
+
+    [Parameter]
+    public IInterceptorSubject? Subject { get; set; }
+
+    [Parameter]
+    public bool IsCreating { get; set; }
+
+    public bool IsValid => true;
+
+    public bool IsDirty => _name != _originalName || _isHidden != _originalIsHidden;
+
+    public event Action<bool>? IsValidChanged;
+
+    public event Action<bool>? IsDirtyChanged;
+
+    private ZWaveDevice? Device => Subject as ZWaveDevice;
+
+    protected override void OnInitialized()
+    {
+        _name = Device?.Configuration?.Name;
+        _isHidden = Device?.Configuration?.IsHidden == true;
+        _originalName = _name;
+        _originalIsHidden = _isHidden;
+    }
+
+    private void OnChanged()
+    {
+        IsValidChanged?.Invoke(IsValid);
+        IsDirtyChanged?.Invoke(IsDirty);
+    }
+
+    // The device is no configurable subject, so the edit panel persists nothing: the device writes its hub's configuration.
+    public async Task SaveAsync(CancellationToken cancellationToken)
+    {
+        if (Device is null)
+        {
+            return;
+        }
+
+        var isWritten = await Device.UpdateConfigurationAsync(_name, _isHidden, cancellationToken);
+        if (!isWritten)
+        {
+            Snackbar.Add("The name and hidden flag were applied but not saved.", Severity.Warning);
+        }
+
+        _originalName = _name;
+        _originalIsHidden = _isHidden;
+        IsDirtyChanged?.Invoke(false);
+    }
+
+    private static IEnumerable<(string Title, string Instruction)> GetInstructions(ZWaveDeviceDescription description)
+    {
+        (string Title, string? Instruction)[] instructions =
+        [
+            ("Inclusion", description.Inclusion),
+            ("Exclusion", description.Exclusion),
+            ("Reset", description.Reset),
+            ("Wake-up", description.WakeUp)
+        ];
+
+        foreach (var (title, instruction) in instructions)
+        {
+            if (!string.IsNullOrWhiteSpace(instruction))
+            {
+                yield return (title, instruction);
+            }
+        }
+    }
+
+    private Task SetParameterAsync() => RunAsync(async (device, cancellationToken) =>
+    {
+        await device.SetConfigurationParameterAsync(_parameterNumber, _parameterValue, _parameterSize, cancellationToken);
+        return $"Parameter {_parameterNumber} set.";
+    });
+
+    private Task PingAsync() => RunAsync(async (device, cancellationToken) =>
+        await device.PingAsync(cancellationToken) ? "The device answered." : "The device did not answer.");
+
+    private Task RefreshAsync() => RunAsync(async (device, cancellationToken) =>
+    {
+        await device.RefreshAsync(cancellationToken);
+        return "Values read again.";
+    });
+
+    private Task ReinterviewAsync() => RunAsync(async (device, cancellationToken) =>
+    {
+        await device.ReinterviewAsync(cancellationToken);
+        return "Interview started; the interview stage shows its progress.";
+    });
+
+    private async Task RunAsync(Func<ZWaveDevice, CancellationToken, Task<string>> operation)
+    {
+        if (Device is not { } device)
+        {
+            return;
+        }
+
+        _isBusy = true;
+        try
+        {
+            Snackbar.Add(await operation(device, _disposeCancellation.Token), Severity.Info);
+        }
+        catch (OperationCanceledException) when (_disposeCancellation.IsCancellationRequested)
+        {
+            // The dialog was closed while the device was asleep or the request ran.
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or TimeoutException or ArgumentOutOfRangeException or ZWaveException)
+        {
+            Snackbar.Add(exception.Message, Severity.Error);
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    public void Dispose()
+    {
+        _disposeCancellation.Cancel();
+        _disposeCancellation.Dispose();
+    }
+}

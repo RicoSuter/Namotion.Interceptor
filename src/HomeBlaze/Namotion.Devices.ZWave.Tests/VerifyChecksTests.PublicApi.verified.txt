@@ -482,6 +482,10 @@ namespace Namotion.Devices.ZWave
         public decimal? Value { get; }
         public new static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
     }
+    public static class ZWaveSerialPorts
+    {
+        public static System.Collections.Immutable.ImmutableArray<string> GetPortNames() { }
+    }
     public static class ZWaveServiceCollectionExtensions
     {
         public static Microsoft.Extensions.DependencyInjection.IServiceCollection AddZWaveHub(this Microsoft.Extensions.DependencyInjection.IServiceCollection services, System.Action<Namotion.Devices.ZWave.ZWaveHub>? configure = null, System.Func<System.IServiceProvider, Namotion.Interceptor.IInterceptorSubjectContext?>? contextResolver = null) { }

@@ -1,0 +1,18 @@
+<MudStack Spacing="0" data-testid="@TestId">
+    <MudText Typo="Typo.caption">@Label</MudText>
+    <MudText Typo="Typo.h6">@Text</MudText>
+</MudStack>
+
+@code {
+    /// <summary>The caption above the value.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>The value as it is shown.</summary>
+    [Parameter, EditorRequired]
+    public string Text { get; set; } = string.Empty;
+
+    /// <summary>The test ID of the figure, or null for none.</summary>
+    [Parameter]
+    public string? TestId { get; set; }
+}

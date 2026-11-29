@@ -1,0 +1,92 @@
+@using System.Collections.Immutable
+
+<MudRadioGroup T="bool" Value="@Model.IsNetwork" ValueChanged="@(value => UpdateAsync(() => Model.IsNetwork = value))">
+    <MudRadio T="bool" Value="false" Color="Color.Primary" data-testid="zwave-connection-serial">Serial port</MudRadio>
+    <MudRadio T="bool" Value="true" Color="Color.Primary" data-testid="zwave-connection-network">Network bridge (ser2net)</MudRadio>
+</MudRadioGroup>
+
+@if (!Model.IsNetwork)
+{
+    <MudTextField T="string"
+                  Value="@Model.PortName"
+                  ValueChanged="@(value => UpdateAsync(() => Model.PortName = value))"
+                  Immediate="true"
+                  Label="Serial port"
+                  HelperText="On Linux, prefer a /dev/serial/by-id/ path: it survives replugging the stick."
+                  Required="true"
+                  Class="mt-2"
+                  data-testid="zwave-connection-port-name" />
+
+    @if (_ports.Length > 0)
+    {
+        <MudSelect T="string"
+                   Value="@(_ports.Contains(Model.PortName ?? string.Empty) ? Model.PortName : null)"
+                   ValueChanged="@(value => UpdateAsync(() => Model.PortName = value))"
+                   Label="Ports found"
+                   Class="mt-2"
+                   data-testid="zwave-connection-ports">
+            @foreach (var port in _ports)
+            {
+                <MudSelectItem T="string" Value="@port">@port</MudSelectItem>
+            }
+        </MudSelect>
+    }
+    else
+    {
+        <MudText Typo="Typo.caption" Class="mt-2 mud-text-secondary" data-testid="zwave-connection-no-ports">No serial port was found on this machine.</MudText>
+    }
+}
+else
+{
+    <MudTextField T="string"
+                  Value="@Model.Host"
+                  ValueChanged="@(value => UpdateAsync(() => Model.Host = value))"
+                  Immediate="true"
+                  Label="Host"
+                  Required="true"
+                  Class="mt-2" />
+    <MudNumericField T="int"
+                     Value="@Model.Port"
+                     ValueChanged="@(value => UpdateAsync(() => Model.Port = value))"
+                     Immediate="true"
+                     Label="Port"
+                     Min="0"
+                     Max="65535"
+                     Class="mt-2" />
+}
+
+<MudSwitch T="bool"
+           Value="@Model.SetWakeUpDestination"
+           ValueChanged="@(value => UpdateAsync(() => Model.SetWakeUpDestination = value))"
+           Color="Color.Primary"
+           Label="Make the controller the wake-up destination of sleeping devices"
+           Class="mt-4" />
+<MudSwitch T="bool"
+           Value="@Model.ConfigureLifeline"
+           ValueChanged="@(value => UpdateAsync(() => Model.ConfigureLifeline = value))"
+           Color="Color.Primary"
+           Label="Add the controller to a device's lifeline when it is missing"
+           Class="mt-1" />
+
+@code {
+    private ImmutableArray<string> _ports = [];
+
+    /// <summary>The model the fields edit in place.</summary>
+    [Parameter, EditorRequired]
+    public ZWaveConnectionModel Model { get; set; } = new();
+
+    /// <summary>Raised after every change of a field.</summary>
+    [Parameter]
+    public EventCallback Changed { get; set; }
+
+    protected override void OnInitialized()
+    {
+        _ports = ZWaveSerialPorts.GetPortNames();
+    }
+
+    private Task UpdateAsync(Action update)
+    {
+        update();
+        return Changed.InvokeAsync();
+    }
+}
