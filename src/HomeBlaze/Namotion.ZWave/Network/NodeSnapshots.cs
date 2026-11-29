@@ -149,24 +149,18 @@ internal static class NodeSnapshots
         }
 
         var stage = snapshot.InterviewStage;
-        var states = new List<EndpointCapture>(snapshot.Endpoints.Length);
-        foreach (var endpoint in snapshot.Endpoints)
+        var root = node.Endpoints[0];
+        var endpoints = ImmutableArray.CreateBuilder<ZWaveEndpoint>(snapshot.Endpoints.Length);
+        foreach (var endpointSnapshot in snapshot.Endpoints)
         {
-            var state = CreateEndpointState(endpoint, out var hasDroppedReports);
+            var state = CreateEndpointState(endpointSnapshot, out var hasDroppedReports);
             if (hasDroppedReports)
             {
-                logger.TryLog(LogLevel.Warning, null, "The node cache holds capability reports of node {NodeId} endpoint {Endpoint} this version does not know; they are interviewed again.", node.Id, endpoint.Index);
+                logger.TryLog(LogLevel.Warning, null, "The node cache holds capability reports of node {NodeId} endpoint {Endpoint} this version does not know; they are interviewed again.", node.Id, endpointSnapshot.Index);
                 stage = stage > ZWaveInterviewStage.NodeInfo ? ZWaveInterviewStage.NodeInfo : stage;
             }
 
-            states.Add(new EndpointCapture(endpoint.Index, state));
-        }
-
-        var root = node.Endpoints[0];
-        var endpoints = ImmutableArray.CreateBuilder<ZWaveEndpoint>(states.Count);
-        foreach (var (index, state) in states)
-        {
-            var endpoint = index == 0 ? root : new ZWaveEndpoint(node, index);
+            var endpoint = endpointSnapshot.Index == 0 ? root : new ZWaveEndpoint(node, endpointSnapshot.Index);
             endpoint.State = state;
             endpoints.Add(endpoint);
         }

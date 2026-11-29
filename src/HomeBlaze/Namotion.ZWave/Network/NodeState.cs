@@ -28,8 +28,8 @@ internal sealed record NodeState(
     bool IsDynamicRefreshDone = false)
 {
     /// <summary>
-    /// Whether the root's Wake Up interval capability report says 0 seconds: the node wakes up only when its user wakes it,
-    /// and it is left awake until it falls asleep on its own instead of being sent back to sleep.
+    /// Whether the root's Wake Up Interval Report among its capability reports says 0 seconds: the node wakes up only when
+    /// its user wakes it, and it is left awake until it falls asleep on its own instead of being sent back to sleep.
     /// </summary>
     public bool HasManualWakeUpOnly => Endpoints[0].GetCapabilityReport<WakeUpIntervalReport>()?.Seconds == 0;
 }

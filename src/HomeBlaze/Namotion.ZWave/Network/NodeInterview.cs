@@ -96,8 +96,7 @@ internal sealed class NodeInterview(ZWaveNetwork network, ZWaveController contro
 
         if (node.InterviewStage < ZWaveInterviewStage.DeviceDatabase)
         {
-            var description = DeviceDescriptionLookup.Find(node);
-            DeviceDescriptionLookup.Log(_logger, node, description);
+            var description = DeviceDescriptionLookup.Find(node, _logger);
             await network.InvokeAsync(() =>
             {
                 node.State = node.State with { DeviceDescription = description };

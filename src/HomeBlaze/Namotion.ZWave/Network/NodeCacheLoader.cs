@@ -87,9 +87,7 @@ internal static class NodeCacheLoader
         var descriptions = new List<(ZWaveNode Node, ZWaveDeviceDescription? Description)>();
         foreach (var node in restored.Where(node => node.InterviewStage >= ZWaveInterviewStage.DeviceDatabase))
         {
-            var description = DeviceDescriptionLookup.Find(node);
-            DeviceDescriptionLookup.Log(network.Logger, node, description);
-            descriptions.Add((node, description));
+            descriptions.Add((node, DeviceDescriptionLookup.Find(node, network.Logger)));
         }
 
         if (descriptions.Count > 0)

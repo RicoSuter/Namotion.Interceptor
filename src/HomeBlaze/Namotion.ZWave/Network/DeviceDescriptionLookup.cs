@@ -11,13 +11,25 @@ namespace Namotion.ZWave.Network;
 internal static class DeviceDescriptionLookup
 {
     /// <summary>
-    /// Finds the description of the node's identity and firmware version; null when the identity is not known or the
-    /// database does not know the product. The SDK version is not known, so a condition on it is false.
+    /// Finds and logs the description of the node's identity and firmware version; null when the identity is not known or
+    /// the database does not know the product. The SDK version is not known, so a condition on it is false.
     /// </summary>
-    public static ZWaveDeviceDescription? Find(ZWaveNode node) =>
-        node.Endpoints[0].GetCapabilityReport<ManufacturerSpecificReport>() is { } identity
+    public static ZWaveDeviceDescription? Find(ZWaveNode node, ILogger logger)
+    {
+        var description = node.Endpoints[0].GetCapabilityReport<ManufacturerSpecificReport>() is { } identity
             ? Find(identity, node.FirmwareVersion)
             : null;
+        if (description is not null)
+        {
+            logger.TryLog(LogLevel.Information, null, "Node {NodeId} is {Manufacturer} {Label}: {Description}.", node.Id, description.Manufacturer, description.Label, description.Description);
+        }
+        else if (node.ManufacturerId is { } manufacturerId)
+        {
+            logger.TryLog(LogLevel.Information, null, "The device database does not know node {NodeId}: manufacturer 0x{ManufacturerId:X4}, product type 0x{ProductType:X4}, product 0x{ProductId:X4}.", node.Id, manufacturerId, node.ProductType, node.ProductId);
+        }
+
+        return description;
+    }
 
     /// <summary>
     /// Gives the controller's own node its identity, the manufacturer, product type and product ID of the Serial API
@@ -41,19 +53,6 @@ internal static class DeviceDescriptionLookup
             root.State = root.State.WithCapabilityReports(ZWaveCommandClassId.ManufacturerSpecific, [identity]);
             node.State = node.State with { DeviceDescription = description };
         }).ConfigureAwait(false);
-    }
-
-    /// <summary>Logs the node's description, or that the database does not know the node.</summary>
-    public static void Log(ILogger logger, ZWaveNode node, ZWaveDeviceDescription? description)
-    {
-        if (description is not null)
-        {
-            logger.TryLog(LogLevel.Information, null, "Node {NodeId} is {Manufacturer} {Label}: {Description}.", node.Id, description.Manufacturer, description.Label, description.Description);
-        }
-        else if (node.ManufacturerId is { } manufacturerId)
-        {
-            logger.TryLog(LogLevel.Information, null, "The device database does not know node {NodeId}: manufacturer 0x{ManufacturerId:X4}, product type 0x{ProductType:X4}, product 0x{ProductId:X4}.", node.Id, manufacturerId, node.ProductType, node.ProductId);
-        }
     }
 
     private static ZWaveDeviceDescription? Find(ManufacturerSpecificReport identity, ZWaveVersion? firmwareVersion) =>
