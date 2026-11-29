@@ -16,6 +16,7 @@ internal sealed class NodeSendQueue
     private static readonly TimeSpan NotAcceptedDelay = TimeSpan.FromMilliseconds(500);
     private static readonly TimeSpan JammedDelay = TimeSpan.FromMilliseconds(1000);
     private static readonly byte[] NoMoreInformation = new WakeUpNoMoreInformation().Encode(WakeUpNoMoreInformation.MinimumVersion);
+    private static readonly byte[] Ping = [(byte)ZWaveCommandClassId.NoOperation];
 
     // Queued to make an idle pump check again whether to send the node to sleep; skipped as it is completed.
     private static readonly PendingRequest Nudge = CreateNudge();
@@ -64,12 +65,18 @@ internal sealed class NodeSendQueue
     public Task SendAsync(byte[] command, CancellationToken cancellationToken) =>
         EnqueueAsync(new PendingRequest(command, CommandEncoding.DefaultTransmitOptions, _network.Options.SendDataAttempts, cancellationToken));
 
-    /// <summary>Queues No Operation with ACK only and one attempt, and returns whether the node acknowledged it.</summary>
+    /// <summary>
+    /// Sends No Operation with ACK only and one attempt, and returns whether the node acknowledged it. Sent outside the
+    /// queue, so that it never waits behind a request that waits for the wake-up or a report; its status change is still
+    /// applied on the dispatch loop.
+    /// </summary>
     public async Task<bool> PingAsync(CancellationToken cancellationToken)
     {
+        var ping = new PendingRequest(Ping, CommandEncoding.PingTransmitOptions, 1, cancellationToken) { WaitsForWakeUp = false };
+        await SendAndCompleteAsync(ping).ConfigureAwait(false);
         try
         {
-            await EnqueueAsync(new PendingRequest([(byte)ZWaveCommandClassId.NoOperation], CommandEncoding.PingTransmitOptions, 1, cancellationToken) { WaitsForWakeUp = false }).ConfigureAwait(false);
+            await ping.Task.ConfigureAwait(false);
             return true;
         }
         catch (ZWaveTransmitException)
@@ -247,7 +254,7 @@ internal sealed class NodeSendQueue
         await UpdateStatusAsync(() => _network.OnSentToSleep(_node, before)).ConfigureAwait(false);
     }
 
-    // Completes the request in every case and skips a completed one, such as a canceled request or a nudge; never throws.
+    // Completes a queued request in every case and skips a completed one, such as a canceled request or a nudge; never throws.
     private async Task ProcessAsync(PendingRequest request)
     {
         if (request.IsCompleted)
@@ -263,6 +270,23 @@ internal sealed class NodeSendQueue
             return;
         }
 
+        try
+        {
+            await SendAndCompleteAsync(request).ConfigureAwait(false);
+        }
+        finally
+        {
+            if (request.Waiter is not null)
+            {
+                _waiter = null;
+            }
+        }
+    }
+
+    // Sends the request with its retries, waits for the report of a Get and completes the request in every case; never throws.
+    // Also runs outside the pump for a ping, which has no waiter and does not wait for the wake-up.
+    private async Task SendAndCompleteAsync(PendingRequest request)
+    {
         try
         {
             await SendWithRetriesAsync(request).ConfigureAwait(false);
@@ -286,10 +310,6 @@ internal sealed class NodeSendQueue
 
             // The driver throws ObjectDisposedException once disposed, and a retry delay ends when the network stops.
             request.Fail(exception is ObjectDisposedException or OperationCanceledException ? _network.CreateStoppedException() : exception);
-        }
-        finally
-        {
-            _waiter = null;
         }
     }
 
@@ -331,8 +351,12 @@ internal sealed class NodeSendQueue
                 await WaitForWakeUpAsync(request).ConfigureAwait(false);
             }
 
-            // Before each attempt, so that a report that arrives before the transmit report still counts.
-            _waiter = request.Waiter;
+            // Before each attempt, so that a report that arrives before the transmit report still counts. Only a Get sets it,
+            // as a ping runs beside the pump.
+            if (request.Waiter is { } waiter)
+            {
+                _waiter = waiter;
+            }
 
             // Captured per attempt, so that a status decided from this attempt is dropped when the node sent a frame meanwhile.
             var before = _node.State;

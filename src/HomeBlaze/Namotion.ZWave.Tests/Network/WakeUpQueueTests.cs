@@ -281,6 +281,28 @@ public class WakeUpQueueTests
     }
 
     [Fact]
+    public async Task WhenARequestWaitsForTheWakeUp_ThenAPingIsStillSentAtOnce()
+    {
+        // Arrange
+        var logger = new RecordingLogger();
+        var simulator = new SimulatedController(SimulatedNodes.SleepingSensor(21));
+        await using var controller = await simulator.ConnectAsync(loggerFactory: new RecordingLoggerFactory(logger)).WaitAsync(TestTimeouts.Default);
+        var node = controller.Nodes[21];
+        var battery = node.Endpoints[0].GetAsync<BatteryReport>(new BatteryGet());
+        await AsyncTestHelpers.WaitUntilAsync(() => logger.Entries.Any(entry => entry.Message == "Node 21 is asleep; its next command waits for its wake-up."));
+
+        // Act
+        var alive = await node.PingAsync().WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.False(alive);
+        var sendData = Assert.Single(simulator.Stick.ReceivedDataFrames, frame => frame.Function == FunctionId.SendData);
+        Assert.Equal((byte)ZWaveCommandClassId.NoOperation, sendData.Payload[2]);
+        Assert.False(battery.IsCompleted);
+        Assert.Equal(ZWaveNodeStatus.Asleep, node.Status);
+    }
+
+    [Fact]
     public async Task WhenAWakeUpNotificationComesFromANodeWithoutWakeUp_ThenTheCommandClassIsAddedInVersionOne()
     {
         // Arrange
