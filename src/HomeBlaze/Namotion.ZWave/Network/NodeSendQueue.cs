@@ -6,14 +6,19 @@ using Namotion.ZWave.SerialApi;
 namespace Namotion.ZWave.Network;
 
 /// <summary>
-/// The requests of one node, written one at a time in their order, with the retries and status changes of SendData and the
-/// wait for the report of a Get.
+/// The requests of one node, written one at a time in their order, with the retries and status changes of SendData, the
+/// wait for the report of a Get, the wait for a sleeping node's wake-up and Wake Up No More Information once the queue of
+/// an awake node is idle.
 /// </summary>
 internal sealed class NodeSendQueue
 {
     private const int NotAcceptedAttempts = 3;
     private static readonly TimeSpan NotAcceptedDelay = TimeSpan.FromMilliseconds(500);
     private static readonly TimeSpan JammedDelay = TimeSpan.FromMilliseconds(1000);
+    private static readonly byte[] NoMoreInformation = new WakeUpNoMoreInformation().Encode(WakeUpNoMoreInformation.MinimumVersion);
+
+    // Queued to make an idle pump check again whether to send the node to sleep; skipped as it is completed.
+    private static readonly PendingRequest Nudge = CreateNudge();
 
     private readonly ZWaveNetwork _network;
     private readonly ZWaveNode _node;
@@ -24,11 +29,19 @@ internal sealed class NodeSendQueue
     // The waiter of the request in process; one at a time, as the queue processes one request at a time.
     private volatile ReportWaiter? _waiter;
 
+    // Completed unless the node is asleep; replaced and completed only on the dispatch loop. The pump decides from this task
+    // alone, never from the status, so it cannot spin between a status change and the update of this task.
+    private volatile TaskCompletionSource _wakeUp = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
     public NodeSendQueue(ZWaveNetwork network, ZWaveNode node)
     {
         _network = network;
         _node = node;
         _logger = network.Logger;
+        if (node.Status != ZWaveNodeStatus.Asleep)
+        {
+            _wakeUp.SetResult();
+        }
     }
 
     /// <summary>Completes when the pump ended and every request it held is completed.</summary>
@@ -49,7 +62,7 @@ internal sealed class NodeSendQueue
     {
         try
         {
-            await EnqueueAsync(new PendingRequest([(byte)ZWaveCommandClassId.NoOperation], CommandEncoding.PingTransmitOptions, 1, cancellationToken)).ConfigureAwait(false);
+            await EnqueueAsync(new PendingRequest([(byte)ZWaveCommandClassId.NoOperation], CommandEncoding.PingTransmitOptions, 1, cancellationToken) { WaitsForWakeUp = false }).ConfigureAwait(false);
             return true;
         }
         catch (ZWaveTransmitException)
@@ -79,6 +92,29 @@ internal sealed class NodeSendQueue
     /// <summary>On the dispatch loop: completes the waiting Get when the received command is its report.</summary>
     public void CompleteWaiter(ZWaveReceivedCommand received) => _waiter?.TryComplete(received);
 
+    /// <summary>
+    /// On the dispatch loop: the node's status changed. Requests wait while it is asleep; once it is awake, an idle pump
+    /// checks whether to send it back to sleep.
+    /// </summary>
+    public void OnStatusChanged(ZWaveNodeStatus status)
+    {
+        if (status == ZWaveNodeStatus.Asleep)
+        {
+            if (_wakeUp.Task.IsCompleted)
+            {
+                _wakeUp = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            }
+
+            return;
+        }
+
+        _wakeUp.TrySetResult();
+        if (status == ZWaveNodeStatus.Awake)
+        {
+            _requests.Writer.TryWrite(Nudge);
+        }
+    }
+
     // Once the queue was completed or the network stopped, the request fails with the network's stopped exception.
     private Task<IZWaveCommand?> EnqueueAsync(PendingRequest request)
     {
@@ -98,11 +134,17 @@ internal sealed class NodeSendQueue
         var stopping = _network.Stopping;
         try
         {
-            await foreach (var request in _requests.Reader.ReadAllAsync(stopping).ConfigureAwait(false))
+            while (true)
             {
-                if (!request.IsCompleted)
+                if (_requests.Reader.TryRead(out var request))
                 {
                     await ProcessAsync(request, stopping).ConfigureAwait(false);
+                    continue;
+                }
+
+                if (!await WaitForRequestAsync(stopping).ConfigureAwait(false))
+                {
+                    return;
                 }
             }
         }
@@ -122,11 +164,77 @@ internal sealed class NodeSendQueue
         }
     }
 
-    // Completes the request in every case; it never throws.
+    // Returns false once the queue completed. While the queue is empty and the node should be sent to sleep, sends it to
+    // sleep after the idle delay; a request or a nudge ends the wait.
+    private async Task<bool> WaitForRequestAsync(CancellationToken stopping)
+    {
+        var next = _requests.Reader.WaitToReadAsync(stopping).AsTask();
+        while (!next.IsCompleted && ShouldSendToSleep())
+        {
+            using var idle = CancellationTokenSource.CreateLinkedTokenSource(stopping);
+            var delay = Task.Delay(_network.Options.SendToSleepDelay, _network.Options.TimeProvider, idle.Token);
+            if (await Task.WhenAny(next, delay).ConfigureAwait(false) != delay || delay.IsCanceled)
+            {
+                await idle.CancelAsync().ConfigureAwait(false);
+                break;
+            }
+
+            // Checked again, as the node may have fallen asleep or been kept awake during the delay.
+            if (ShouldSendToSleep())
+            {
+                await SendNoMoreInformationAsync(stopping).ConfigureAwait(false);
+            }
+        }
+
+        return await next.ConfigureAwait(false);
+    }
+
+    // One snapshot per decision. The wake-up interval is not read yet, so a node that only wakes up manually (interval 0)
+    // is sent to sleep too.
+    private bool ShouldSendToSleep()
+    {
+        var state = _node.State;
+        return state.ProtocolInfo.CanSleep
+            && state.Status == ZWaveNodeStatus.Awake
+            && state.KeepAwakeCount == 0
+            && _network.IsActive(_node);
+    }
+
+    // One attempt; the node is asleep afterwards whatever the result, as zwave-js does, since it sleeps on its own after its
+    // timeout anyway. Returns without a status change when the network stopped.
+    private async Task SendNoMoreInformationAsync(CancellationToken stopping)
+    {
+        var sequence = _node.State.ActivitySequence;
+        try
+        {
+            var result = await _network.Driver.SendDataAsync(_node.Id, NoMoreInformation, CommandEncoding.DefaultTransmitOptions, stopping).ConfigureAwait(false);
+            if (!result.IsAccepted || result.TransmitStatus != ZWaveTransmitStatus.Ok)
+            {
+                _logger.TryLog(LogLevel.Debug, null, "Node {NodeId} did not receive Wake Up No More Information: {Reason}.",
+                    _node.Id, result.IsAccepted ? result.TransmitStatus : "the controller did not accept it");
+            }
+        }
+        catch (Exception exception) when (stopping.IsCancellationRequested || exception is ObjectDisposedException or ZWaveConnectionException)
+        {
+            return;
+        }
+        catch (Exception exception)
+        {
+            var level = _node.Warnings.TryTake() ? LogLevel.Warning : LogLevel.Debug;
+            _logger.TryLog(level, exception, "Sending Wake Up No More Information to node {NodeId} failed.", _node.Id);
+        }
+
+        await UpdateStatusAsync(() => _network.OnSentToSleep(_node, sequence)).ConfigureAwait(false);
+    }
+
+    // Completes the request in every case and skips a completed one, such as a canceled request or a nudge; never throws.
     private async Task ProcessAsync(PendingRequest request, CancellationToken stopping)
     {
-        // Before the first attempt, so that a report that arrives before the transmit report still counts.
-        _waiter = request.Waiter;
+        if (request.IsCompleted)
+        {
+            return;
+        }
+
         try
         {
             await SendWithRetriesAsync(request, stopping).ConfigureAwait(false);
@@ -177,6 +285,14 @@ internal sealed class NodeSendQueue
         var notAccepted = 0;
         while (!request.IsCompleted)
         {
+            if (request.WaitsForWakeUp)
+            {
+                await WaitForWakeUpAsync(request, stopping).ConfigureAwait(false);
+            }
+
+            // Before each attempt, so that a report that arrives before the transmit report still counts.
+            _waiter = request.Waiter;
+
             // Captured per attempt, so that a status decided from this attempt is dropped when the node sent a frame meanwhile.
             var sequence = _node.State.ActivitySequence;
             var result = await _network.Driver.SendDataAsync(_node.Id, request.Command, request.TransmitOptions, request.CancellationToken).ConfigureAwait(false);
@@ -190,11 +306,41 @@ internal sealed class NodeSendQueue
                 await UpdateStatusAsync(() => _network.OnTransmitted(_node)).ConfigureAwait(false);
                 return;
             }
-            else
+            else if (!await IsAsleepAfterNoAckAsync(result.TransmitStatus, sequence, request).ConfigureAwait(false))
             {
                 await HandleTransmitFailureAsync(result.TransmitStatus, ++attempt, sequence, request, stopping).ConfigureAwait(false);
             }
         }
+    }
+
+    // Waits while the node is asleep, bounded by the caller's token and the network's lifetime.
+    private async Task WaitForWakeUpAsync(PendingRequest request, CancellationToken stopping)
+    {
+        var wakeUp = _wakeUp.Task;
+        if (wakeUp.IsCompleted)
+        {
+            return;
+        }
+
+        // A report the node sends on its own while it sleeps must not answer a Get that was not written yet.
+        _waiter = null;
+        _logger.TryLog(LogLevel.Debug, null, "Node {NodeId} is asleep; its next command waits for its wake-up.", _node.Id);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(request.CancellationToken, stopping);
+        await wakeUp.WaitAsync(linked.Token).ConfigureAwait(false);
+    }
+
+    // Returns true when a node that can sleep did not acknowledge and is asleep now: the request is written again after the
+    // wake-up without counting the attempt. A node that sent a frame since the attempt started stays awake and the attempt
+    // counts, so that a node that keeps sending frames without acknowledging still exhausts its attempts.
+    private async Task<bool> IsAsleepAfterNoAckAsync(ZWaveTransmitStatus status, long sequence, PendingRequest request)
+    {
+        if (status != ZWaveTransmitStatus.NoAck || !request.WaitsForWakeUp || !_node.ProtocolInfo.CanSleep)
+        {
+            return false;
+        }
+
+        await UpdateStatusAsync(() => _network.OnNotAcknowledged(_node, sequence)).ConfigureAwait(false);
+        return !_wakeUp.Task.IsCompleted;
     }
 
     // Throws after the last attempt; otherwise waits before the next one.
@@ -229,6 +375,13 @@ internal sealed class NodeSendQueue
         {
             await DelayAsync(JammedDelay, request.CancellationToken, stopping).ConfigureAwait(false);
         }
+    }
+
+    private static PendingRequest CreateNudge()
+    {
+        var nudge = new PendingRequest([], 0, 0, CancellationToken.None) { WaitsForWakeUp = false };
+        nudge.Complete(null);
+        return nudge;
     }
 
     private async Task UpdateStatusAsync(Action update)

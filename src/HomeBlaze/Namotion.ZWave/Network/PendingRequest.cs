@@ -36,6 +36,12 @@ internal sealed class PendingRequest
     /// <summary>The report a Get waits for after the node acknowledged it; null for a command without a report.</summary>
     public ReportWaiter? Waiter { get; init; }
 
+    /// <summary>
+    /// Whether the request waits while its node is asleep, and waits for the next wake-up when a node that can sleep does
+    /// not acknowledge it; every request except a ping.
+    /// </summary>
+    public bool WaitsForWakeUp { get; init; } = true;
+
     /// <summary>Whether a Get whose report does not arrive in time completes with null instead of failing.</summary>
     public bool ReturnsNullOnTimeout { get; init; }
 

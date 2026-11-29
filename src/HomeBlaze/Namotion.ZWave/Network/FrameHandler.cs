@@ -9,7 +9,8 @@ namespace Namotion.ZWave.Network;
 /// Applies the frames the controller sends on its own, on the dispatch loop: a received command updates its node's status,
 /// completes the node's waiting Get and raises <see cref="ZWaveNode.ReportReceived"/> and
 /// <see cref="ZWaveController.ReportReceived"/>; a supervised command is answered with a Supervision Report before any
-/// event is raised; a node information frame adds its command classes to the root endpoint.
+/// event is raised; a node information frame adds its command classes to the root endpoint, and a Wake Up Notification
+/// adds Wake Up when the root did not advertise it.
 /// </summary>
 internal sealed class FrameHandler
 {
@@ -68,6 +69,7 @@ internal sealed class FrameHandler
 
         var received = ZWaveEncapsulation.Decode(command);
         SendSupervisionAnswers(node, received);
+        AddWakeUpOnNotification(node, received);
         _network.OnFrameReceived(node, marksAwake: received.Any(IsWakeUpSignal));
         foreach (var item in received)
         {
@@ -143,6 +145,17 @@ internal sealed class FrameHandler
             exception,
             "Sending the Supervision Report of session {SessionId} to node {NodeId} endpoint {Endpoint} failed: {Reason}.",
             answer.Report.SessionId, node.Id, answer.Endpoint, reason);
+    }
+
+    // Before the status update, so that a status change handler sees the command class. As in zwave-js, a node that did not
+    // advertise Wake Up gets it in version 1.
+    private static void AddWakeUpOnNotification(ZWaveNode node, ImmutableArray<ZWaveReceivedCommand> received)
+    {
+        var root = node.Endpoints[0];
+        if (!root.Supports(ZWaveCommandClassId.WakeUp) && received.Any(static item => item is { Endpoint: 0, Command: WakeUpNotification }))
+        {
+            root.State = root.State.WithSupportedCommandClass(ZWaveCommandClassId.WakeUp, WakeUpNotification.MinimumVersion);
+        }
     }
 
     // A node that queries us or announces its wake-up is listening; a plain report from a sleeping node is no proof of that.

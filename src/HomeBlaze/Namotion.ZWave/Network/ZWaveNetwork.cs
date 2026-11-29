@@ -108,6 +108,19 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
     }
 
     /// <summary>
+    /// On the dispatch loop: Wake Up No More Information was sent to the node, whatever the result. The node becomes
+    /// <see cref="ZWaveNodeStatus.Asleep"/> unless it sent a frame since <paramref name="sequence"/>, its
+    /// <see cref="NodeState.ActivitySequence"/> before the transmission.
+    /// </summary>
+    public void OnSentToSleep(ZWaveNode node, long sequence)
+    {
+        if (node.State.ActivitySequence == sequence)
+        {
+            SetStatus(node, ZWaveNodeStatus.Asleep);
+        }
+    }
+
+    /// <summary>
     /// On the dispatch loop: the node sent a frame. Counts it in <see cref="NodeState.ActivitySequence"/>; a node that
     /// cannot sleep becomes <see cref="ZWaveNodeStatus.Alive"/>, and a node that can becomes
     /// <see cref="ZWaveNodeStatus.Awake"/> when <paramref name="marksAwake"/> is set.
@@ -134,6 +147,7 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
         }
 
         node.State = node.State with { Status = status };
+        node.SendQueue.OnStatusChanged(status);
         _logger.TryLog(LogLevel.Information, null, "Node {NodeId} is {Status}.", node.Id, status);
         _controller.OnNodeStatusChanged(new ZWaveNodeStatusChangedEventArgs(node, previous, status));
     }

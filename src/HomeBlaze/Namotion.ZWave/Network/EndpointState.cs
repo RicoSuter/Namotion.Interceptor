@@ -42,4 +42,13 @@ internal sealed record EndpointState(
 
         return Create(commandClasses);
     }
+
+    /// <summary>Marks a command class as supported, in <paramref name="version"/> when its version is not known yet.</summary>
+    public EndpointState WithSupportedCommandClass(ZWaveCommandClassId id, byte version)
+    {
+        var commandClasses = CommandClasses.ToDictionary();
+        var state = commandClasses.GetValueOrDefault(id);
+        commandClasses[id] = state with { IsSupported = true, Version = state.Version > 0 ? state.Version : version };
+        return Create(commandClasses);
+    }
 }

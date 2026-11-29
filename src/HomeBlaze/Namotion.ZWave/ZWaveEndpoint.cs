@@ -37,7 +37,10 @@ public sealed class ZWaveEndpoint
     /// Sends a command to the endpoint in the version the endpoint reported for its command class (version 1 until the
     /// interview queried it) and completes when the node acknowledged it. The commands of one node are written in the
     /// order they were sent; a node that does not acknowledge gets up to <see cref="ZWaveControllerOptions.SendDataAttempts"/>
-    /// attempts. Canceling a command that is still queued removes it; once written, the controller finishes it.
+    /// attempts. A command to a node that can sleep waits while the node is asleep, and when the node does not acknowledge
+    /// it, the node is asleep and the command waits for its next wake-up without counting the attempt; only
+    /// <paramref name="cancellationToken"/> bounds that wait. Canceling a command that is still queued removes it; once
+    /// written, the controller finishes it.
     /// </summary>
     /// <exception cref="ArgumentNullException"><paramref name="command"/> is <c>null</c>.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The command needs a later command class version than the endpoint supports, or a value does not fit its field; thrown before anything is queued.</exception>
@@ -58,7 +61,8 @@ public sealed class ZWaveEndpoint
     /// Sends a Get like <see cref="SendAsync"/> and returns the endpoint's report: the next <typeparamref name="TReport"/>
     /// from this node and endpoint that <paramref name="predicate"/> accepts, within
     /// <see cref="ZWaveControllerOptions.ReportTimeout"/> after the node acknowledged the Get. The node's next command is
-    /// written only after the report or the timeout. The report is raised as <see cref="ZWaveNode.ReportReceived"/> too.
+    /// written only after the report or the timeout. The report is raised as <see cref="ZWaveNode.ReportReceived"/> too. A Get
+    /// to a node that is asleep waits for its wake-up like <see cref="SendAsync"/>.
     /// </summary>
     /// <remarks>The predicate runs on the dispatch loop, so it must not block; when it throws, the Get fails with its exception.</remarks>
     /// <exception cref="ArgumentNullException"><paramref name="request"/> is <c>null</c>.</exception>

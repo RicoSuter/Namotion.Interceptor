@@ -56,6 +56,12 @@ public sealed record ZWaveControllerOptions
     public int SendDataAttempts { get; init; } = 3;
 
     /// <summary>
+    /// How long the queue of a node that can sleep must be idle after the node woke up before Wake Up No More Information
+    /// sends it back to sleep. Default: 250 ms.
+    /// </summary>
+    public TimeSpan SendToSleepDelay { get; init; } = TimeSpan.FromMilliseconds(250);
+
+    /// <summary>
     /// The nodes the controller sends frames to on its own, such as Supervision answers; null for all nodes. Reports of
     /// other nodes are still raised, and explicit calls such as <see cref="ZWaveEndpoint.SendAsync"/> are not restricted.
     /// Default: null.
@@ -77,6 +83,7 @@ public sealed record ZWaveControllerOptions
         ValidateTimeout(CallbackTimeout);
         ValidateTimeout(SendDataAbortTimeout);
         ValidateTimeout(ReportTimeout);
+        ValidateTimeout(SendToSleepDelay);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(SendDataAbortTimeout, CallbackTimeout);
         ArgumentOutOfRangeException.ThrowIfLessThan(SendDataAttempts, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(SendDataAttempts, 5);

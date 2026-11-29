@@ -154,18 +154,15 @@ public class ReceivingTests
     {
         // Arrange
         var node = SimulatedNodes.SleepingSensor(21);
-        node.IsAwake = true;
         node.On<SensorMultilevelGet>(get => new SensorMultilevelReport { SensorType = get.SensorType ?? SensorMultilevelSensorType.Temperature, Scale = 0, Precision = 0, SensorValue = new byte[] { 0x2A } });
         var simulator = new SimulatedController(node);
         await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
         var endpoint = controller.Nodes[21].Endpoints[0];
         // The sensor type of the Get exists from version 5; without it the node would report its default sensor.
         await controller.Network.InvokeAsync(() =>
-            {
-                endpoint.State = EndpointState.Create([new(ZWaveCommandClassId.SensorMultilevel, new CommandClassState(5, IsSupported: true, IsControlled: false, IsInterviewed: false))]);
-                controller.Network.OnTransmitted(controller.Nodes[21]);
-            })
+                endpoint.State = EndpointState.Create([new(ZWaveCommandClassId.SensorMultilevel, new CommandClassState(5, IsSupported: true, IsControlled: false, IsInterviewed: false))]))
             .WaitAsync(TestTimeouts.Default);
+        simulator.WakeUp(21);
 
         // Act
         var get = endpoint.GetAsync<SensorMultilevelReport>(
