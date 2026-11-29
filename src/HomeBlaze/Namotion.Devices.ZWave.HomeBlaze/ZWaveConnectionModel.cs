@@ -24,10 +24,27 @@ public sealed record ZWaveConnectionModel
     /// <summary>Gets or sets whether the interview adds the controller to a lifeline that misses it.</summary>
     public bool ConfigureLifeline { get; set; } = true;
 
+    /// <summary>Gets whether the TCP port is a valid port, 1 to 65535.</summary>
+    public bool IsPortValid => Port is >= 1 and <= 65535;
+
     /// <summary>Gets whether the hub can connect with these values.</summary>
     public bool IsValid => IsNetworkBridge
-        ? !string.IsNullOrWhiteSpace(Host) && Port is >= 1 and <= 65535
+        ? !string.IsNullOrWhiteSpace(Host) && IsPortValid
         : !string.IsNullOrWhiteSpace(PortName);
+
+    /// <summary>
+    /// Gets the values as <see cref="ApplyTo"/> writes them: trimmed, and the kind of connection not chosen cleared, so that
+    /// two models that write the same connection are equal.
+    /// </summary>
+    public ZWaveConnectionModel Normalize() => new()
+    {
+        IsNetworkBridge = IsNetworkBridge,
+        PortName = IsNetworkBridge ? null : PortName?.Trim(),
+        Host = IsNetworkBridge ? Host?.Trim() : null,
+        Port = IsNetworkBridge ? Port : 0,
+        SetWakeUpDestination = SetWakeUpDestination,
+        ConfigureLifeline = ConfigureLifeline
+    };
 
     /// <summary>Reads the connection of a hub.</summary>
     public static ZWaveConnectionModel From(ZWaveHub hub) => new()
@@ -43,10 +60,11 @@ public sealed record ZWaveConnectionModel
     /// <summary>Writes the connection to a hub; the kind of connection not chosen is cleared.</summary>
     public void ApplyTo(ZWaveHub hub)
     {
-        hub.PortName = IsNetworkBridge ? null : PortName?.Trim();
-        hub.Host = IsNetworkBridge ? Host?.Trim() : null;
-        hub.Port = IsNetworkBridge ? Port : 0;
-        hub.SetWakeUpDestination = SetWakeUpDestination;
-        hub.ConfigureLifeline = ConfigureLifeline;
+        var normalized = Normalize();
+        hub.PortName = normalized.PortName;
+        hub.Host = normalized.Host;
+        hub.Port = normalized.Port;
+        hub.SetWakeUpDestination = normalized.SetWakeUpDestination;
+        hub.ConfigureLifeline = normalized.ConfigureLifeline;
     }
 }

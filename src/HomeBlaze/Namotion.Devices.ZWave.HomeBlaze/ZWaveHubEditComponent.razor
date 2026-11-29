@@ -55,14 +55,15 @@ else
                   Label="Host"
                   Required="true"
                   Class="mt-2" />
-    <MudNumericField T="int"
-                     @bind-Value="_model.Port"
-                     @bind-Value:after="OnChanged"
-                     Immediate="true"
-                     Label="Port"
-                     Min="0"
-                     Max="65535"
-                     Class="mt-2" />
+    <MudTextField T="string"
+                  Value="@_portText"
+                  ValueChanged="@(value => Update(() => SetPort(value)))"
+                  Immediate="true"
+                  Label="Port"
+                  InputMode="InputMode.numeric"
+                  Error="@(!string.IsNullOrEmpty(_portText) && !_model.IsPortValid)"
+                  ErrorText="Set a port from 1 to 65535"
+                  Class="mt-2" />
 }
 
 <MudSwitch T="bool"
@@ -101,7 +102,7 @@ else
 
     @if (_rows.Count == 0)
     {
-        <MudText Typo="Typo.body2" Class="mud-text-secondary">No devices yet: they appear once the hub has connected to the stick.</MudText>
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">No devices: the table shows the devices of the stick's network at the hub's last connection, and the hub has not connected yet or found none.</MudText>
     }
     else
     {
@@ -113,11 +114,13 @@ else
                 @foreach (var row in _rows)
                 {
                     var device = Hub.Devices.GetValueOrDefault(row.NodeId);
+                    // The node list is known only while the stick of the configured network is connected.
+                    var isNotInNetwork = !row.IsInNetwork && Hub.IsConnected && !Hub.IsHomeIdMismatch;
                     <tr>
                         <td>@row.NodeId</td>
                         <td>@(device?.Model ?? "-")</td>
                         <td>
-                            @if (!row.IsInNetwork)
+                            @if (isNotInNetwork)
                             {
                                 <MudChip T="string" Size="Size.Small" Color="Color.Warning">not in the network</MudChip>
                             }
@@ -137,7 +140,7 @@ else
                             <MudCheckBox T="bool" Value="@row.IsHidden" ValueChanged="@(value => Update(() => row.IsHidden = value))" aria-label="@($"Hide node {row.NodeId}")" />
                         </td>
                         <td>
-                            @if (!row.IsInNetwork)
+                            @if (isNotInNetwork)
                             {
                                 <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" OnClick="@(() => Update(() => _rows.Remove(row)))" aria-label="@($"Remove node {row.NodeId}")" />
                             }
@@ -156,6 +159,7 @@ else
     private List<DeviceRow> _rows = [];
     private Dictionary<int, ZWaveDeviceConfiguration> _originalConfigurations = [];
     private bool _adoptsStickNetwork;
+    private string? _portText;
 
     [Parameter]
     public IInterceptorSubject? Subject { get; set; }
@@ -165,7 +169,7 @@ else
 
     public bool IsValid => _model.IsValid;
 
-    public bool IsDirty => _model != _original || _adoptsStickNetwork || !AreEqual(CreateConfigurations(), _originalConfigurations);
+    public bool IsDirty => _model.Normalize() != _original.Normalize() || _adoptsStickNetwork || GetConfigurationChanges().Count > 0;
 
     public event Action<bool>? IsValidChanged;
 
@@ -183,6 +187,7 @@ else
 
         _model = ZWaveConnectionModel.From(Hub);
         _original = _model with { };
+        _portText = _model.Port > 0 ? _model.Port.ToString(System.Globalization.CultureInfo.InvariantCulture) : null;
         _originalConfigurations = new Dictionary<int, ZWaveDeviceConfiguration>(Hub.DeviceConfigurations);
 
         var networkNodeIds = Hub.NetworkNodeIds.ToHashSet();
@@ -218,32 +223,52 @@ else
         .Where(entry => entry.Configuration.Name is not null || entry.Configuration.IsHidden)
         .ToDictionary(entry => entry.NodeId, entry => entry.Configuration);
 
-    private static bool AreEqual(Dictionary<int, ZWaveDeviceConfiguration> configurations, Dictionary<int, ZWaveDeviceConfiguration> otherConfigurations) =>
-        configurations.Count == otherConfigurations.Count &&
-        configurations.All(entry => otherConfigurations.TryGetValue(entry.Key, out var other) && entry.Value == other);
-
-    public Task SaveAsync(CancellationToken cancellationToken)
+    // The rows that differ from the configurations the dialog was opened with, null for one that is removed or empty now.
+    private Dictionary<int, ZWaveDeviceConfiguration?> GetConfigurationChanges()
     {
-        if (Hub is not null && IsValid)
+        var configurations = CreateConfigurations();
+        var changes = new Dictionary<int, ZWaveDeviceConfiguration?>();
+        foreach (var nodeId in configurations.Keys.Union(_originalConfigurations.Keys))
         {
-            _model.ApplyTo(Hub);
-            if (!IsCreating)
+            var configuration = configurations.GetValueOrDefault(nodeId);
+            if (configuration != _originalConfigurations.GetValueOrDefault(nodeId))
             {
-                Hub.DeviceConfigurations = CreateConfigurations();
-                _originalConfigurations = new Dictionary<int, ZWaveDeviceConfiguration>(Hub.DeviceConfigurations);
-                if (_adoptsStickNetwork)
-                {
-                    // Applying the configuration reconnects, and the hub then adopts the home ID of the stick.
-                    Hub.HomeId = null;
-                    _adoptsStickNetwork = false;
-                }
+                changes[nodeId] = configuration;
             }
-
-            _original = _model with { };
-            IsDirtyChanged?.Invoke(false);
         }
 
-        return Task.CompletedTask;
+        return changes;
+    }
+
+    private void SetPort(string? text)
+    {
+        _portText = text;
+        _model.Port = int.TryParse(text, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var port) ? port : 0;
+    }
+
+    public async Task SaveAsync(CancellationToken cancellationToken)
+    {
+        if (Hub is null || !IsValid)
+        {
+            return;
+        }
+
+        _model.ApplyTo(Hub);
+        if (!IsCreating)
+        {
+            // Only the rows edited here, so that a device name saved meanwhile elsewhere is kept.
+            await Hub.MergeDeviceConfigurationsAsync(GetConfigurationChanges(), cancellationToken);
+            _originalConfigurations = CreateConfigurations();
+            if (_adoptsStickNetwork)
+            {
+                // Applying the configuration reconnects, and the hub then adopts the home ID of the stick.
+                Hub.HomeId = null;
+                _adoptsStickNetwork = false;
+            }
+        }
+
+        _original = _model with { };
+        IsDirtyChanged?.Invoke(false);
     }
 
     private sealed class DeviceRow(int nodeId, bool isInNetwork, bool isHiddenAtLoad)

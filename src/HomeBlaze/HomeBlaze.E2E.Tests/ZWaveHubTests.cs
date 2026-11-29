@@ -45,6 +45,30 @@ public class ZWaveHubTests
         await Assertions.Expect(SubjectSetupDialogTests.CreateButton(page)).ToBeEnabledAsync(new() { Timeout = Timeout });
     }
 
+    [Theory]
+    [InlineData("0")]
+    [InlineData("65536")]
+    public async Task WhenTheBridgePortIsOutOfRange_ThenTheFieldKeepsItWithAnErrorAndCreateStaysDisabled(string port)
+    {
+        // Arrange
+        var page = await _fixture.CreatePageAsync();
+        await SubjectSetupDialogTests.OpenDialogAsync(_fixture, page);
+        await SubjectSetupDialogTests.PickTypeAsync(page, "zwavehub");
+        var dialog = SubjectSetupDialogTests.Dialog(page);
+        await dialog.Locator("[data-testid='zwave-connection-network']").ClickAsync();
+        await dialog.GetByLabel("Host", new() { Exact = true }).FillAsync("127.0.0.1");
+        var portInput = dialog.GetByLabel("Port", new() { Exact = true });
+
+        // Act
+        await portInput.FillAsync(port);
+        await portInput.BlurAsync();
+
+        // Assert
+        await Assertions.Expect(dialog.GetByText("Set a port from 1 to 65535")).ToBeVisibleAsync(new() { Timeout = Timeout });
+        await Assertions.Expect(portInput).ToHaveValueAsync(port);
+        await Assertions.Expect(SubjectSetupDialogTests.CreateButton(page)).ToBeDisabledAsync();
+    }
+
     [Fact]
     public async Task WhenAnUnconfiguredHubIsOnAPage_ThenItsWidgetShowsItDisconnectedWithTheReason()
     {
