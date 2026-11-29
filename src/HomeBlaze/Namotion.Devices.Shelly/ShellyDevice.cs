@@ -43,6 +43,12 @@ public partial class ShellyDevice : BackgroundService,
     private int? _wifiSignalStrength;
     private string? _stateHostAddress;
     private bool _isVirtualEnergyCounterReadFailing;
+
+    // Guarded by _updateLock: set by parsing, read by the synchronization.
+    private bool _hasEnergyData;
+    private bool _areScriptsSynchronized;
+    private DateTimeOffset _nextScriptSynchronization;
+    private bool _isScriptSynchronizationFailing;
     
     [Configuration]
     public partial string Name { get; set; }
@@ -58,6 +64,10 @@ public partial class ShellyDevice : BackgroundService,
 
     [Configuration]
     public partial TimeSpan RetryInterval { get; set; }
+
+    [Configuration]
+    [Description("HomeBlaze creates, updates and runs the script 'HomeBlaze phase netted energy' on this device. Turning this off deletes the script; the counters it published stay on the device and stop changing.")]
+    public partial bool IsPhaseNettedEnergyScriptEnabled { get; set; }
 
     [State(IsDiscrete = true)]
     public partial bool IsConnected { get; internal set; }
@@ -88,6 +98,10 @@ public partial class ShellyDevice : BackgroundService,
 
     [State]
     public partial ShellyEnergyMeter? EnergyMeter { get; internal set; }
+
+    /// <summary>Gets the managed phase netted energy script while <see cref="IsPhaseNettedEnergyScriptEnabled"/> is on, otherwise null.</summary>
+    [State]
+    public partial ShellyScript? PhaseNettedEnergyScript { get; internal set; }
 
     [State(Position = 402)]
     [Category("Device")]
@@ -167,6 +181,7 @@ public partial class ShellyDevice : BackgroundService,
         Password = null;
         PollingInterval = TimeSpan.FromSeconds(15);
         RetryInterval = TimeSpan.FromSeconds(30);
+        IsPhaseNettedEnergyScriptEnabled = false;
 
         IsConnected = false;
         Status = ServiceStatus.Stopped;
@@ -177,6 +192,7 @@ public partial class ShellyDevice : BackgroundService,
         Inputs = [];
         TemperatureSensors = [];
         EnergyMeter = null;
+        PhaseNettedEnergyScript = null;
         Uptime = null;
         IpAddress = null;
         IsWireless = null;
@@ -190,10 +206,26 @@ public partial class ShellyDevice : BackgroundService,
         return client;
     }
 
+    /// <summary>
+    /// Creates or removes the managed script subjects to match the settings.
+    /// </summary>
+    internal void UpdateScriptSubjects()
+    {
+        lock (_updateLock)
+        {
+            if (IsPhaseNettedEnergyScriptEnabled)
+                PhaseNettedEnergyScript ??= new ShellyScript("Phase netted energy script");
+            else
+                PhaseNettedEnergyScript = null;
+        }
+    }
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         while (!stoppingToken.IsCancellationRequested)
         {
+            UpdateScriptSubjects();
+
             // Another host can be another device (or none); the same host keeps its children and counters.
             var hostAddress = HostAddress;
             if (hostAddress != _stateHostAddress)
@@ -246,6 +278,13 @@ public partial class ShellyDevice : BackgroundService,
                 StatusMessage = null;
                 IsConnected = true;
 
+                lock (_updateLock)
+                {
+                    _areScriptsSynchronized = false;
+                    _nextScriptSynchronization = DateTimeOffset.MinValue;
+                    PhaseNettedEnergyScript?.Reset();
+                }
+
                 // Start WebSocket as parallel task alongside polling
                 var webSocketClient = new ShellyWebSocketClient(this, _logger);
                 var webSocketCts = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
@@ -295,6 +334,15 @@ public partial class ShellyDevice : BackgroundService,
                 await PollStatusAsync(client, stoppingToken);
                 await ReadVirtualEnergyCountersAsync(client, stoppingToken);
                 LastUpdated = DateTimeOffset.UtcNow;
+
+                bool isScriptSynchronizationDue;
+                lock (_updateLock)
+                {
+                    isScriptSynchronizationDue = !_areScriptsSynchronized && DateTimeOffset.UtcNow >= _nextScriptSynchronization;
+                }
+
+                if (isScriptSynchronizationDue)
+                    await SynchronizeScriptsAsync(client, stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -407,6 +455,81 @@ public partial class ShellyDevice : BackgroundService,
         }
     }
 
+    /// <summary>
+    /// Installs or removes the managed scripts to match the settings; never throws except on cancellation, so a failing
+    /// synchronization does not disconnect. A failure is retried after <see cref="RetryInterval"/>.
+    /// </summary>
+    internal async Task SynchronizeScriptsAsync(HttpClient client, CancellationToken cancellationToken)
+    {
+        bool isEnabled;
+        bool isSupported;
+        ShellyScript? script;
+        lock (_updateLock)
+        {
+            isEnabled = IsPhaseNettedEnergyScriptEnabled;
+            isSupported = _hasEnergyData;
+            script = PhaseNettedEnergyScript;
+        }
+
+        var rpc = new ShellyRpcClient(client, HostAddress!);
+        var definition = ShellyScriptDefinition.PhaseNettedEnergy;
+        try
+        {
+            if (isEnabled)
+            {
+                // The subject exists whenever the setting is on (UpdateScriptSubjects); never fall through to removing.
+                if (script == null)
+                    return;
+
+                var result = await ShellyScriptSynchronizer.InstallAsync(rpc, definition, isSupported, cancellationToken);
+                lock (_updateLock)
+                {
+                    script.ApplySyncResult(result);
+                }
+
+                if (result.State == ShellyScriptState.Failed)
+                {
+                    OnScriptSynchronizationFailed(null, result.Message);
+                    return;
+                }
+            }
+            else
+            {
+                await ShellyScriptSynchronizer.RemoveAsync(rpc, definition, cancellationToken);
+            }
+
+            lock (_updateLock)
+            {
+                _areScriptsSynchronized = true;
+            }
+
+            _isScriptSynchronizationFailing = false;
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            lock (_updateLock)
+            {
+                script?.ApplySyncFailure(exception.Message);
+            }
+
+            OnScriptSynchronizationFailed(exception, exception.Message);
+        }
+    }
+
+    private void OnScriptSynchronizationFailed(Exception? exception, string? message)
+    {
+        lock (_updateLock)
+        {
+            _nextScriptSynchronization = DateTimeOffset.UtcNow + RetryInterval;
+        }
+
+        // Only the first failure of a streak is a warning, so a persistent failure does not log one per retry.
+        _logger.Log(_isScriptSynchronizationFailing ? LogLevel.Debug : LogLevel.Warning, exception,
+            "Shelly device {HostAddress} script synchronization failed ({Message}), retrying after {RetryInterval}",
+            HostAddress, message, RetryInterval);
+        _isScriptSynchronizationFailing = true;
+    }
+
     private async Task<(int NextOffset, int Total, int? ConfigurationRevision)> ReadVirtualNumbersPageAsync(
         HttpClient client, int offset, List<ShellyVirtualNumber> numbers, CancellationToken cancellationToken)
     {
@@ -435,6 +558,7 @@ public partial class ShellyDevice : BackgroundService,
         List<(int index, ShellyTemperatureStatus status)>? temperatures = null;
         ShellyEmStatus? emStatus = null;
         ShellyEmDataStatus? emDataStatus = null;
+        List<(int index, ShellyScriptStatus status)>? scripts = null;
         var isNetworkChanged = false;
 
         foreach (var property in root.EnumerateObject())
@@ -472,6 +596,14 @@ public partial class ShellyDevice : BackgroundService,
 
                 case "emdata":
                     emDataStatus = property.Value.Deserialize<ShellyEmDataStatus>();
+                    if (emDataStatus != null)
+                        _hasEnergyData = true;
+                    break;
+
+                case "script":
+                    var scriptStatus = property.Value.Deserialize<ShellyScriptStatus>();
+                    if (scriptStatus != null)
+                        (scripts ??= []).Add((index, scriptStatus));
                     break;
 
                 case "sys":
@@ -513,6 +645,9 @@ public partial class ShellyDevice : BackgroundService,
             UpdateTemperatureSensors(temperatures, isPartialUpdate);
         if (emStatus != null || emDataStatus != null)
             UpdateEnergyMeter(emStatus, emDataStatus);
+
+        // Also called without script components: a full status without the managed script means it was deleted.
+        UpdateScriptStatus(scripts, isPartialUpdate);
     }
 
     private void UpdateNetworkAdapter()
@@ -737,6 +872,32 @@ public partial class ShellyDevice : BackgroundService,
             EnergyMeter?.UpdateFromDataStatus(emDataStatus);
     }
 
+    private void UpdateScriptStatus(List<(int index, ShellyScriptStatus status)>? scriptData, bool isPartialUpdate)
+    {
+        var script = PhaseNettedEnergyScript;
+        if (script?.ScriptId is not { } scriptId ||
+            script.State is not (ShellyScriptState.Running or ShellyScriptState.Stopped))
+        {
+            return;
+        }
+
+        foreach (var (index, status) in scriptData ?? [])
+        {
+            if (index == scriptId)
+            {
+                script.ApplyStatus(status.IsRunning, status.Errors, isPartialUpdate);
+                return;
+            }
+        }
+
+        if (!isPartialUpdate)
+        {
+            script.MarkMissing();
+            _areScriptsSynchronized = false;
+            _nextScriptSynchronization = DateTimeOffset.UtcNow + RetryInterval;
+        }
+    }
+
     private void UpdateSysStatus(ShellySysStatus sysStatus)
     {
         if (sysStatus.Uptime != null)
@@ -776,6 +937,8 @@ public partial class ShellyDevice : BackgroundService,
             EnergyMeter = null;
             Uptime = null;
             _virtualEnergyCounters.Reset();
+            _hasEnergyData = false;
+            PhaseNettedEnergyScript?.Reset();
 
             _ethernetIpAddress = null;
             _wifiIpAddress = null;
