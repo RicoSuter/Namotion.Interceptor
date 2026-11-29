@@ -269,14 +269,24 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
         GC.SuppressFinalize(this);
     }
 
-    /// <summary>Binds the device to the node of a new connection, and reconciles its components when the node is complete.</summary>
+    /// <summary>
+    /// Binds the device to the node of a new connection, and reconciles its components when the node is complete. A device
+    /// that was complete before keeps its identity, facts and components until the node completes its interview again.
+    /// </summary>
     internal void Bind(ZWaveNode node)
     {
         _lastSceneSequenceNumber = null;
-        Update(node);
         if (node.InterviewOutcome == ZWaveInterviewOutcome.Complete)
         {
-            ReconcileComponents();
+            Complete(node);
+        }
+        else if (_plan is null)
+        {
+            Update(node);
+        }
+        else
+        {
+            RefreshState(node);
         }
     }
 
