@@ -7,6 +7,7 @@ using Namotion.Interceptor.Tracking;
 using Namotion.ZWave;
 using Namotion.ZWave.CommandClasses;
 using Namotion.ZWave.Tests.Testing.Simulation;
+using static Namotion.Devices.ZWave.Tests.Testing.ZWaveHubWaits;
 
 namespace Namotion.Devices.ZWave.Tests;
 
@@ -21,10 +22,11 @@ public class ZWaveHubTests
 
         // Act
         await using var running = await ZWaveTestHost.StartAsync(hub);
-        await AsyncTestHelpers.WaitUntilAsync(() => hub.Devices.TryGetValue(20, out var device) && device.Switches.TryGetValue(0, out var component) && component.IsOn == false);
+        var component = await WaitForSwitchAsync(hub, 20, 0);
 
         // Assert
         var device = hub.Devices[20];
+        Assert.False(component.IsOn);
         Assert.True(hub.IsConnected);
         Assert.Equal(ServiceStatus.Running, hub.Status);
         Assert.DoesNotContain(SimulatedController.OwnNodeId, hub.Devices.Keys);
@@ -44,7 +46,7 @@ public class ZWaveHubTests
         var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
         var hub = ZWaveTestHost.CreateHub(simulator);
         await using var running = await ZWaveTestHost.StartAsync(hub);
-        await AsyncTestHelpers.WaitUntilAsync(() => hub.Devices.TryGetValue(20, out var device) && device.Switches.TryGetValue(0, out var component) && component.IsOn == false);
+        await WaitForSwitchAsync(hub, 20, 0);
 
         // Act
         simulator.SendCommand(20, new SwitchBinaryReport { CurrentValue = SwitchBinaryCurrentValue.On });
@@ -106,7 +108,7 @@ public class ZWaveHubTests
 
         // Act
         await using var running = await ZWaveTestHost.StartAsync(hub);
-        await AsyncTestHelpers.WaitUntilAsync(() => hub.Devices.TryGetValue(20, out var device) && device.InterviewOutcome == ZWaveInterviewOutcome.Complete);
+        await WaitForSwitchAsync(hub, 20, 0);
         await hub.Devices[20].PingAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
 
         // Assert
@@ -175,7 +177,7 @@ public class ZWaveHubTests
         var host = ZWaveTestHost.Create(simulator, configure: hub => hub.HomeId = SimulatedController.HomeId);
         var hub = host.Hub!;
         await using var running = await ZWaveTestHost.StartAsync(hub);
-        await AsyncTestHelpers.WaitUntilAsync(() => hub.Devices.TryGetValue(20, out var device) && device.InterviewOutcome == ZWaveInterviewOutcome.Complete);
+        await WaitForSwitchAsync(hub, 20, 0);
         var device = hub.Devices[20];
 
         // Act
@@ -198,7 +200,7 @@ public class ZWaveHubTests
         var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20), SimulatedNodes.BinarySwitch(21));
         var hub = ZWaveTestHost.CreateHub(simulator, configure: hub => hub.HomeId = SimulatedController.HomeId);
         await using var running = await ZWaveTestHost.StartAsync(hub);
-        await AsyncTestHelpers.WaitUntilAsync(() => hub.Devices.TryGetValue(21, out var device) && device.InterviewOutcome == ZWaveInterviewOutcome.Complete);
+        await WaitForSwitchAsync(hub, 21, 0);
         var device = hub.Devices[21];
 
         // Act

@@ -10,6 +10,7 @@ using Namotion.ZWave.CommandClasses;
 using Namotion.ZWave.SerialApi;
 using Namotion.ZWave.Tests.Testing.Simulation;
 using Namotion.ZWave.Transport;
+using static Namotion.Devices.ZWave.Tests.Testing.ZWaveHubWaits;
 
 namespace Namotion.Devices.ZWave.Tests;
 
@@ -1104,16 +1105,6 @@ public class ZWaveHubConnectionTests
 
         // Assert
         Assert.True(device.Tamper?.IsTampered);
-    }
-
-    private static async Task<ZWaveSwitch> WaitForSwitchAsync(ZWaveHub hub, int nodeId, int endpoint)
-    {
-        ZWaveSwitch? component = null;
-        await AsyncTestHelpers.WaitUntilAsync(() =>
-            hub.Devices.TryGetValue(nodeId, out var device) &&
-            device.Switches.TryGetValue(endpoint, out component) &&
-            component.IsOn is not null);
-        return component!;
     }
 
     private static int CountPings(SimulatedController simulator, byte nodeId) =>
