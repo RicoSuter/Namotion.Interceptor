@@ -308,17 +308,19 @@ public sealed class DeviceIndexBuilderTests : IDisposable
         Assert.Contains(index.Manufacturers, manufacturer => manufacturer is { Id: 0x0086, Name: "AEON Labs" });
     }
 
-    [ZWaveJsIndexCommitFact]
-    public void WhenBuildingTheIndexFromTheZWaveJsCommitOfTheEmbeddedIndex_ThenTheJsonIsTheEmbeddedJson()
+    [ZWaveJsConfigFact]
+    public void WhenBuildingTheIndexFromTheZWaveJsClone_ThenTheJsonIsTheEmbeddedJson()
     {
         // Arrange: the gzip bytes depend on the zlib of the runtime, so the JSON is compared.
-        var commit = EmbeddedDeviceIndex.Commit!;
+        var commit = EmbeddedDeviceIndex.Commit;
 
         // Act
         var bytes = DeviceIndexBuilder.Serialize(DeviceIndexBuilder.Build(ZWaveJsConfigFactAttribute.ConfigDirectory!, DeviceIndexBuilder.ZWaveJsSourcePrefix + commit));
 
         // Assert
-        Assert.Equal(EmbeddedDeviceIndex.Json, EmbeddedDeviceIndex.Decompress(new MemoryStream(bytes)));
+        Assert.True(
+            EmbeddedDeviceIndex.Json == EmbeddedDeviceIndex.Decompress(new MemoryStream(bytes)),
+            $"The embedded device index was built from zwave-js {commit}, but the clone at {ZWaveJsConfigFactAttribute.ConfigDirectory} builds another one: check out {commit} or regenerate the index.");
     }
 
     public void Dispose() => Directory.Delete(_root, recursive: true);
