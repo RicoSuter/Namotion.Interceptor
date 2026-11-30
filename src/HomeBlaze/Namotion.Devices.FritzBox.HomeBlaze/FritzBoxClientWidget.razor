@@ -13,7 +13,7 @@
     <MudPaper Class="pa-4">
         <MudStack Spacing="2">
             <MudStack Row="true" AlignItems="AlignItems.Center">
-                <MudIcon Icon="@(isWireless == true ? Icons.Material.Filled.Wifi : Icons.Material.Filled.SettingsEthernet)" Class="mr-2" />
+                <MudIcon Icon="@GetConnectionIcon(isWireless)" Class="mr-2" />
                 <MudText Typo="Typo.h6">@(Read(client, nameof(FritzBoxClient.Title), client.Title) ?? "Client")</MudText>
                 <MudSpacer />
                 @if (Read(client, nameof(FritzBoxClient.HasInternetAccess), client.HasInternetAccess) == false)
@@ -22,11 +22,12 @@
                 }
                 @if (Permissions.CanReadShown(client, nameof(FritzBoxClient.IsPresent)))
                 {
+                    var isPresent = Read(client, nameof(FritzBoxClient.IsPresent), client.IsPresent) == true;
                     <MudChip T="string"
                              Size="Size.Small"
-                             Color="@(client.IsPresent == true ? Color.Success : Color.Default)"
+                             Color="@(isPresent ? Color.Success : Color.Default)"
                              Variant="Variant.Filled">
-                        @(client.IsPresent == true ? "Present" : "Absent")
+                        @(isPresent ? "Present" : "Absent")
                     </MudChip>
                 }
             </MudStack>
@@ -56,6 +57,13 @@
 @code {
     [Parameter]
     public IInterceptorSubject? Subject { get; set; }
+
+    private static string GetConnectionIcon(bool? isWireless) => isWireless switch
+    {
+        true => Icons.Material.Filled.Wifi,
+        false => Icons.Material.Filled.SettingsEthernet,
+        null => Icons.Material.Filled.Devices
+    };
 
     private string GetBandOrPort(FritzBoxClient client)
     {

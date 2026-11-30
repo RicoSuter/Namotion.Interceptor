@@ -4,21 +4,26 @@
 
 @if (Subject is BluelinkAccount account)
 {
-    // A value the roles hide renders as missing, and a vehicle they hide is not counted.
+    // A value the roles hide is left out, and a vehicle they hide is not counted.
     var status = Read<global::HomeBlaze.Abstractions.ServiceStatus>(account, nameof(BluelinkAccount.Status), account.Status);
     var requestsToday = Read<int>(account, nameof(BluelinkAccount.RequestsToday), account.RequestsToday);
     var dailyRequestLimit = Read<int>(account, nameof(BluelinkAccount.DailyRequestLimit), account.DailyRequestLimit);
+    var vehicles = CountShown(account, nameof(BluelinkAccount.Vehicles), account.Vehicles.Values) is { } vehicleCount ? $"{vehicleCount} vehicle(s)" : null;
+    var requests = requestsToday is { } requestCount && dailyRequestLimit is { } limit ? $"{requestCount} of {limit} requests today" : null;
     <MudPaper Class="pa-4">
         <MudStack Spacing="2">
             <MudStack Row="true" AlignItems="AlignItems.Center">
                 <MudIcon Icon="@Icons.Material.Filled.DirectionsCar" Class="mr-2" />
                 <MudText Typo="Typo.h6">@(Read(account, nameof(BluelinkAccount.Title), account.Title) ?? "Hyundai")</MudText>
                 <MudSpacer />
-                <MudChip T="string" Size="Size.Small" Variant="Variant.Filled" Color="@GetStatusColor(status)">
-                    @status
-                </MudChip>
+                @if (status is not null)
+                {
+                    <MudChip T="string" Size="Size.Small" Variant="Variant.Filled" Color="@GetStatusColor(status)">
+                        @status
+                    </MudChip>
+                }
             </MudStack>
-            <MudText Typo="Typo.body2">@CountShown(account, nameof(BluelinkAccount.Vehicles), account.Vehicles.Values) vehicle(s)@(requestsToday is { } requests && dailyRequestLimit is { } limit ? $", {requests} of {limit} requests today" : "")</MudText>
+            <MudText Typo="Typo.body2">@vehicles@(vehicles is not null && requests is not null ? ", " : null)@requests</MudText>
             @if (Read<bool>(account, nameof(BluelinkAccount.IsReauthenticationRequired), account.IsReauthenticationRequired) == true)
             {
                 <MudAlert Severity="Severity.Warning" Dense="true">Re-authentication required: replace the credentials in the settings.</MudAlert>

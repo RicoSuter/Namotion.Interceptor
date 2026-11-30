@@ -28,7 +28,7 @@
         {
             // A toggle can only go to the other state, so only the operation for that state counts.
             var operation = isOn ? OffProperty : OnProperty;
-            canToggle = operation is not null && operation.GetValue() is MethodMetadata && operation.IsMethodEnabled();
+            canToggle = operation?.TryGetMethodMetadata() is not null && operation.IsMethodEnabled();
             isDenied = canToggle && !Permissions.CanInvoke(operation!);
         }
         else
@@ -58,7 +58,7 @@
     // An empty label leaves the tile to its icon, which a place too low for the icon and a label then keeps. The tile is
     // then named by the operation that a click invokes, else by the label of the property.
     var hidesLabel = Label is "";
-    var accessibleName = hidesLabel && UsesOperations && (isOn ? OffProperty : OnProperty)?.GetValue() is MethodMetadata clickMethod
+    var accessibleName = hidesLabel && UsesOperations && (isOn ? OffProperty : OnProperty)?.TryGetMethodMetadata() is { } clickMethod
         ? clickMethod.Title
         : label;
     @* The label alone is the accessible name, as for the toggle switch: the subtitle is the state, which aria-checked gives. *@
@@ -190,7 +190,7 @@ else
             {
                 Writer.TryWrite(property, requested);
             }
-            else if ((requested ? OnProperty : OffProperty) is { } operation && operation.GetValue() is MethodMetadata)
+            else if ((requested ? OnProperty : OffProperty) is { } operation && operation.TryGetMethodMetadata() is not null)
             {
                 await OperationInvoker.InvokeAsync(DialogService, ServiceProvider, Permissions, operation, _lifetime.Token);
             }

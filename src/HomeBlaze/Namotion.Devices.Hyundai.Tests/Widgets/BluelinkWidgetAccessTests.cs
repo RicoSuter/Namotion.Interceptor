@@ -97,4 +97,21 @@ public sealed class BluelinkWidgetAccessTests : WidgetAccessTestBase
         Assert.DoesNotContain("requests today", rendered.Markup, StringComparison.Ordinal);
         Assert.DoesNotContain("Paused after the request limit", rendered.Markup, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void WhenTheVehiclesAndTheStatusOfTheAccountAreNotReadable_ThenTheWidgetLeavesThemOut()
+    {
+        // Arrange
+        using var account = Attach(new BluelinkAccount(new FakeTimeProvider(), NullLoggerFactory.Instance));
+        Permissions.CannotRead.Add(Member(account, nameof(BluelinkAccount.Vehicles)));
+        Permissions.CannotRead.Add(Member(account, nameof(BluelinkAccount.Status)));
+
+        // Act
+        var rendered = Render<BluelinkAccountWidget>(parameters => parameters.Add(widget => widget.Subject, account));
+
+        // Assert
+        Assert.DoesNotContain("vehicle(s)", rendered.Markup, StringComparison.Ordinal);
+        Assert.Contains("requests today", rendered.Markup, StringComparison.Ordinal);
+        Assert.Empty(rendered.FindAll(".mud-chip"));
+    }
 }

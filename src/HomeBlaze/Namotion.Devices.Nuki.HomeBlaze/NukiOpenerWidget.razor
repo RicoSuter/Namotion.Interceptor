@@ -1,28 +1,31 @@
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(NukiOpener))]
+@inherits PermissionsComponentBase
 @implements ISubjectComponent
 @inject ITimeZoneDisplay TimeZone
 
 @if (Subject is NukiOpener opener)
 {
-    var isRinging = opener.IsRinging == true;
+    // A value the roles hide renders as missing, and so does the color, which follows whether it rings.
+    var isRinging = Read(opener, nameof(NukiOpener.IsRinging), opener.IsRinging) == true;
+    var iconColor = isRinging ? Read(opener, nameof(NukiOpener.IconColor), opener.IconColor) : null;
     <MudPaper Class="pa-4">
         <MudStack Spacing="2">
             <MudStack Row="true" AlignItems="AlignItems.Center">
                 <MudIcon Icon="@(isRinging ? Icons.Material.Filled.NotificationsActive : Icons.Material.Filled.Notifications)"
-                         Color="@NukiWidgetColors.FromIconColor(opener.IconColor)" Class="mr-2" />
-                <MudText Typo="Typo.h6">@opener.Title</MudText>
+                         Color="@NukiWidgetColors.FromIconColor(iconColor)" Class="mr-2" />
+                <MudText Typo="Typo.h6">@(Read(opener, nameof(NukiOpener.Title), opener.Title) ?? "Nuki Opener")</MudText>
                 <MudSpacer />
-                <MudChip T="string" Size="Size.Small" Variant="Variant.Filled">@GetStateText(opener.OpenerState)</MudChip>
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Filled">@GetStateText(Read(opener, nameof(NukiOpener.OpenerState), opener.OpenerState))</MudChip>
             </MudStack>
 
             <MudDivider />
 
-            @if (opener.IsContinuousModeActive == true)
+            @if (Read(opener, nameof(NukiOpener.IsContinuousModeActive), opener.IsContinuousModeActive) == true)
             {
                 <MudChip T="string" Size="Size.Small" Color="Color.Warning">Continuous mode</MudChip>
             }
 
-            @if (opener.LastRingTime is { } lastRingTime)
+            @if (Read(opener, nameof(NukiOpener.LastRingTime), opener.LastRingTime) is { } lastRingTime)
             {
                 <MudText Typo="Typo.body2" Color="@(isRinging ? Color.Warning : Color.Default)">
                     @(isRinging ? "Ringing, since " : "Last ring: ")@TimeZone.Format(lastRingTime)

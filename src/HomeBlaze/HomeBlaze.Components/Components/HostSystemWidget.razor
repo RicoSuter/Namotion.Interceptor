@@ -16,8 +16,8 @@
             <MudStack Row="true" AlignItems="AlignItems.Center">
                 <MudIcon Icon="@Icons.Material.Filled.Computer" Class="mr-2" />
                 <MudStack Spacing="0">
-                    <MudText Typo="Typo.h6">@ReadText(host, nameof(HostSystem.Title), host.Title)</MudText>
-                    <MudText Typo="Typo.caption">@ReadText(host, nameof(HostSystem.OperatingSystemName), host.OperatingSystemName) (@ReadText(host, nameof(HostSystem.Architecture), host.Architecture))</MudText>
+                    <MudText Typo="Typo.h6">@(Read(host, nameof(HostSystem.Title), host.Title) ?? ValueReader.MissingText)</MudText>
+                    <MudText Typo="Typo.caption">@(Read(host, nameof(HostSystem.OperatingSystemName), host.OperatingSystemName) ?? ValueReader.MissingText) (@(Read(host, nameof(HostSystem.Architecture), host.Architecture) ?? ValueReader.MissingText))</MudText>
                 </MudStack>
                 <MudSpacer />
                 @if (Read(host, nameof(HostSystem.ContainerCpuLimit), host.ContainerCpuLimit) is { } cpuLimit)
@@ -33,10 +33,10 @@
             <MudDivider />
 
             <MudText Typo="Typo.caption">CPU @FormatPercent(cpuUsage)</MudText>
-            <MudProgressLinear Value="@(ValueReader.GetProgressPercent(cpuUsage, 0, 1) ?? 0)" Min="0" Max="100" Rounded="true" />
+            @UsageBar(cpuUsage)
 
             <MudText Typo="Typo.caption">Memory @FormatMemory(Read(host, nameof(HostSystem.TotalMemory), host.TotalMemory), Read(host, nameof(HostSystem.AvailableMemory), host.AvailableMemory), memoryUsage)</MudText>
-            <MudProgressLinear Value="@(ValueReader.GetProgressPercent(memoryUsage, 0, 1) ?? 0)" Min="0" Max="100" Rounded="true" />
+            @UsageBar(memoryUsage)
 
             <MudText Typo="Typo.caption">Uptime @FormatUptime(Read(host, nameof(HostSystem.Uptime), host.Uptime))</MudText>
             @if (Shown(host, nameof(HostSystem.Process), host.Process) is { } process)
@@ -55,8 +55,14 @@
     [Parameter]
     public IInterceptorSubject? Subject { get; set; }
 
-    private string ReadText(IInterceptorSubject subject, string propertyName, string? value) =>
-        Read(subject, propertyName, value) ?? ValueReader.MissingText;
+    // Left out without a value, as an empty bar would show it as zero.
+    private static RenderFragment UsageBar(decimal? usage) =>
+        @<text>
+            @if (ValueReader.GetProgressPercent(usage, 0, 1) is { } percent)
+            {
+                <MudProgressLinear Value="@percent" Min="0" Max="100" Rounded="true" />
+            }
+        </text>;
 
     private static string FormatPercent(decimal? fraction) =>
         fraction is { } value ? StateUnitExtensions.FormatPercent(value) : ValueReader.MissingText;

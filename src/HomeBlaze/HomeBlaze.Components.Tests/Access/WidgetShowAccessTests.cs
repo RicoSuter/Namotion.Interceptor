@@ -4,6 +4,7 @@ using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components.Abstractions.Attributes;
 using HomeBlaze.Services.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using MudBlazor;
 using Namotion.Interceptor.Registry;
 using Xunit;
 
@@ -200,6 +201,24 @@ public sealed partial class WidgetShowAccessTests : BunitContext, IAsyncLifetime
         Assert.DoesNotContain("Basement Server", hidden);
         Assert.DoesNotContain("Process:", hidden);
         Assert.Contains("Uptime", hidden);
+    }
+
+    [Fact]
+    public void WhenTheUsageOfAHostSystemIsNotReadable_ThenItsBarIsLeftOutAndNotShownAsEmpty()
+    {
+        // Arrange
+        var host = _graph.CreateSubject<HostSystem>();
+        _graph.Device.Widget = host;
+        host.TryGetRegisteredProperty(nameof(HostSystem.CpuUsage))!.SetValue(0.4m);
+        var shownBars = _graph.RenderWidget(host).FindComponents<MudProgressLinear>().Count;
+        _permissions.CannotRead.Add(host.TryGetRegisteredProperty(nameof(HostSystem.CpuUsage))!);
+
+        // Act
+        var hidden = _graph.RenderWidget(host);
+
+        // Assert
+        Assert.Equal(shownBars - 1, hidden.FindComponents<MudProgressLinear>().Count);
+        Assert.Contains("CPU " + ValueReader.MissingText, hidden.Markup, StringComparison.Ordinal);
     }
 
     private string RenderWithoutSubject() =>

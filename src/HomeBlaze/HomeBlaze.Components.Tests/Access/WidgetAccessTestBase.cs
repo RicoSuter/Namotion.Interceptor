@@ -11,7 +11,7 @@ namespace HomeBlaze.Components.Tests.Access;
 
 /// <summary>
 /// The bUnit context of a test of what a widget shows a viewer: MudBlazor without a popover provider, and
-/// <see cref="Permissions"/> as the permissions of the viewer. Linked into the test projects of the device libraries, as
+/// <see cref="Permissions"/> as the permissions of the viewer. Linked into the test projects of the libraries with widgets, as
 /// <see cref="TestUserPermissions"/> is.
 /// </summary>
 public abstract class WidgetAccessTestBase : BunitContext, IAsyncLifetime

@@ -52,9 +52,10 @@ internal static class AutomationSummary
 
     /// <summary>
     /// The line a widget shows below the state: the error of the automation, otherwise the first rule that waits for Only
-    /// if, holds a condition, misses values or did not run its last request, otherwise nothing.
+    /// if, holds a condition, misses values or did not run its last request, otherwise nothing. A status that is not known
+    /// is no error.
     /// </summary>
-    public static string? GetHeadline(ServiceStatus status, string? statusMessage, IEnumerable<(string Name, string? Status)> rules)
+    public static string? GetHeadline(ServiceStatus? status, string? statusMessage, IEnumerable<(string Name, string? Status)> rules)
     {
         if (status == ServiceStatus.Error && !string.IsNullOrWhiteSpace(statusMessage))
         {

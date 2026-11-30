@@ -32,6 +32,17 @@ public abstract class SonosWidgetBase : PermissionsComponentBase, ISubjectCompon
     protected bool CanRun(IInterceptorSubject subject, string methodName) => Permissions.CanInvoke(subject, methodName);
 
     /// <summary>
+    /// Gets the icon of the button that starts and stops playback: what the button does next, or one that tells nothing
+    /// when <paramref name="isPlaying"/> is null, as the roles hide it.
+    /// </summary>
+    protected static string GetTogglePlaybackIcon(bool? isPlaying) => isPlaying switch
+    {
+        true => Icons.Material.Filled.Pause,
+        false => Icons.Material.Filled.PlayArrow,
+        null => Icons.Material.Filled.NotStarted
+    };
+
+    /// <summary>
     /// Runs the operation of the subject when the viewer may; shows a refusal in a message box and a failure in a snackbar.
     /// Never throws: what fails besides the operation, such as the check or the message box, is logged.
     /// </summary>

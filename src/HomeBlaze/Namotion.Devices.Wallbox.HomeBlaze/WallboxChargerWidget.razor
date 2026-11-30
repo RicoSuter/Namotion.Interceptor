@@ -1,59 +1,69 @@
 @using Namotion.Interceptor
 
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(WallboxCharger))]
+@inherits PermissionsComponentBase
 @implements ISubjectComponent
 
-<MudPaper Class="pa-4">
-    <MudStack Spacing="2">
-        <MudStack Row="true" AlignItems="AlignItems.Center">
-            <MudIcon Icon="@Icons.Material.Filled.EvStation" Class="mr-2" />
-            <MudText Typo="Typo.h6">@(Charger?.Title ?? "Wallbox Charger")</MudText>
-            <MudSpacer />
-            <MudChip T="string"
-                     Size="Size.Small"
-                     Color="@(Charger?.IsConnected == true ? Color.Success : Color.Error)"
-                     Variant="Variant.Filled">
-                @(Charger?.IsConnected == true ? "Connected" : "Disconnected")
-            </MudChip>
-        </MudStack>
-
-        @if (Charger?.Model != null)
-        {
-            <MudText Typo="Typo.caption">@Charger.Model @(Charger.ProductCode != null ? $"({Charger.ProductCode})" : "")</MudText>
-        }
-
-        <MudDivider />
-
-        <MudStack Row="true" Spacing="4">
-            <MudStack>
-                <MudText Typo="Typo.caption">Status</MudText>
-                <MudText Typo="Typo.h6">@Charger?.ChargerStatus</MudText>
+@if (Subject is WallboxCharger charger)
+{
+    // A value the roles hide is left out or renders as missing.
+    var chargingPower = Read(charger, nameof(WallboxCharger.ChargingPower), charger.ChargingPower);
+    <MudPaper Class="pa-4">
+        <MudStack Spacing="2">
+            <MudStack Row="true" AlignItems="AlignItems.Center">
+                <MudIcon Icon="@Icons.Material.Filled.EvStation" Class="mr-2" />
+                <MudText Typo="Typo.h6">@(Read(charger, nameof(WallboxCharger.Title), charger.Title) ?? "Wallbox Charger")</MudText>
+                <MudSpacer />
+                @if (Read<bool>(charger, nameof(WallboxCharger.IsConnected), charger.IsConnected) is { } isConnected)
+                {
+                    <MudChip T="string"
+                             Size="Size.Small"
+                             Color="@(isConnected ? Color.Success : Color.Error)"
+                             Variant="Variant.Filled">
+                        @(isConnected ? "Connected" : "Disconnected")
+                    </MudChip>
+                }
             </MudStack>
 
-            <MudStack>
-                <MudText Typo="Typo.caption">Power</MudText>
-                <MudText Typo="Typo.h6">@(Charger?.ChargingPower.HasValue == true ? $"{(Charger.ChargingPower.Value / 1000m):F1} kW" : "—")</MudText>
-            </MudStack>
-
-            @if (Charger?.ChargeLevel.HasValue == true)
+            @if (Read(charger, nameof(WallboxCharger.Model), charger.Model) is { } model)
             {
+                <MudText Typo="Typo.caption">@model @(Read(charger, nameof(WallboxCharger.ProductCode), charger.ProductCode) is { } productCode ? $"({productCode})" : "")</MudText>
+            }
+
+            <MudDivider />
+
+            <MudStack Row="true" Spacing="4">
+                @if (Read<WallboxChargerStatus>(charger, nameof(WallboxCharger.ChargerStatus), charger.ChargerStatus) is { } chargerStatus)
+                {
+                    <MudStack>
+                        <MudText Typo="Typo.caption">Status</MudText>
+                        <MudText Typo="Typo.h6">@chargerStatus</MudText>
+                    </MudStack>
+                }
+
                 <MudStack>
-                    <MudText Typo="Typo.caption">Charge Level</MudText>
-                    <MudText Typo="Typo.h6">@($"{Charger.ChargeLevel.Value * 100:F0}%")</MudText>
+                    <MudText Typo="Typo.caption">Power</MudText>
+                    <MudText Typo="Typo.h6">@(chargingPower is { } power ? $"{(power / 1000m):F1} kW" : "—")</MudText>
                 </MudStack>
+
+                @if (Read(charger, nameof(WallboxCharger.ChargeLevel), charger.ChargeLevel) is { } chargeLevel)
+                {
+                    <MudStack>
+                        <MudText Typo="Typo.caption">Charge Level</MudText>
+                        <MudText Typo="Typo.h6">@($"{chargeLevel * 100:F0}%")</MudText>
+                    </MudStack>
+                }
+            </MudStack>
+
+            @if (Read(charger, nameof(WallboxCharger.IsLocked), charger.IsLocked) == true)
+            {
+                <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined">Locked</MudChip>
             }
         </MudStack>
-
-        @if (Charger?.IsLocked == true)
-        {
-            <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined">Locked</MudChip>
-        }
-    </MudStack>
-</MudPaper>
+    </MudPaper>
+}
 
 @code {
     [Parameter]
     public IInterceptorSubject? Subject { get; set; }
-
-    private WallboxCharger? Charger => Subject as WallboxCharger;
 }

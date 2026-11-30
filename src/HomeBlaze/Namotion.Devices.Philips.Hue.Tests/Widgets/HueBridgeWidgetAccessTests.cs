@@ -39,6 +39,31 @@ public sealed class HueBridgeWidgetAccessTests : WidgetAccessTestBase
     }
 
     [Fact]
+    public void WhenMembersAreNotReadable_ThenTheWidgetLeavesThemOut()
+    {
+        // Arrange
+        var bridge = Attach(TestHelpers.CreateTestBridge());
+        bridge.IsConnected = true;
+        var shown = Render<HueBridgeWidgetComponent>(parameters => parameters.Add(widget => widget.Subject, bridge));
+        var shownValues = GetValues(shown);
+        Permissions.CannotRead.Add(Member(bridge, nameof(HueBridge.Lights)));
+        Permissions.CannotRead.Add(Member(bridge, nameof(HueBridge.MotionSensors)));
+        Permissions.CannotRead.Add(Member(bridge, nameof(HueBridge.ButtonDevices)));
+        Permissions.CannotRead.Add(Member(bridge, nameof(HueBridge.IsConnected)));
+        Permissions.CannotRead.Add(Member(bridge, nameof(HueBridge.Power)));
+
+        // Act
+        var rendered = Render<HueBridgeWidgetComponent>(parameters => parameters.Add(widget => widget.Subject, bridge));
+
+        // Assert
+        Assert.Equal(5, shownValues.Length);
+        Assert.Equal(["0", "0"], GetValues(rendered));
+        Assert.DoesNotContain("Lights", rendered.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("Sensors", rendered.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("onnected", rendered.Markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void WhenALightIsHidden_ThenTheEditComponentDoesNotCountIt()
     {
         // Arrange

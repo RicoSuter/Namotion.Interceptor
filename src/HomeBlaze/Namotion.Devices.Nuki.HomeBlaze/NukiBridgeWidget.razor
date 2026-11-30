@@ -4,31 +4,43 @@
 
 @if (Subject is NukiBridge bridge)
 {
+    // A value the roles hide is left out, with the icon and the color that follow it, and a device they hide is not counted.
+    var isConnected = Read<bool>(bridge, nameof(NukiBridge.IsConnected), bridge.IsConnected);
+    var iconColor = isConnected is null ? null : Read(bridge, nameof(NukiBridge.IconColor), bridge.IconColor);
     <MudPaper Class="pa-4">
         <MudStack Spacing="2">
             <MudStack Row="true" AlignItems="AlignItems.Center">
-                <MudIcon Icon="@(bridge.IsConnected ? Icons.Material.Filled.Hub : Icons.Material.Outlined.Hub)"
-                         Color="@NukiWidgetColors.FromIconColor(bridge.IconColor)" Class="mr-2" />
-                <MudText Typo="Typo.h6">@bridge.Title</MudText>
+                <MudIcon Icon="@(isConnected == false ? Icons.Material.Outlined.Hub : Icons.Material.Filled.Hub)"
+                         Color="@NukiWidgetColors.FromIconColor(iconColor)" Class="mr-2" />
+                <MudText Typo="Typo.h6">@(Read(bridge, nameof(NukiBridge.Title), bridge.Title) ?? "Nuki Bridge")</MudText>
                 <MudSpacer />
-                <MudChip T="string" Size="Size.Small" Variant="Variant.Filled"
-                         Color="@(bridge.IsConnected ? Color.Success : Color.Error)">
-                    @(bridge.IsConnected ? "Connected" : "Disconnected")
-                </MudChip>
+                @if (isConnected is { } isBridgeConnected)
+                {
+                    <MudChip T="string" Size="Size.Small" Variant="Variant.Filled"
+                             Color="@(isBridgeConnected ? Color.Success : Color.Error)">
+                        @(isBridgeConnected ? "Connected" : "Disconnected")
+                    </MudChip>
+                }
             </MudStack>
 
             <MudDivider />
 
             <MudStack Row="true" Spacing="4">
-                <MudStack Spacing="0">
-                    <MudText Typo="Typo.caption">Locks</MudText>
-                    <MudText Typo="Typo.h5">@CountShown(bridge, nameof(NukiBridge.Locks), bridge.Locks.Values)</MudText>
-                </MudStack>
-                <MudStack Spacing="0">
-                    <MudText Typo="Typo.caption">Openers</MudText>
-                    <MudText Typo="Typo.h5">@CountShown(bridge, nameof(NukiBridge.Openers), bridge.Openers.Values)</MudText>
-                </MudStack>
-                @if (bridge.SoftwareVersion is { } softwareVersion)
+                @if (CountShown(bridge, nameof(NukiBridge.Locks), bridge.Locks.Values) is { } lockCount)
+                {
+                    <MudStack Spacing="0">
+                        <MudText Typo="Typo.caption">Locks</MudText>
+                        <MudText Typo="Typo.h5">@lockCount</MudText>
+                    </MudStack>
+                }
+                @if (CountShown(bridge, nameof(NukiBridge.Openers), bridge.Openers.Values) is { } openerCount)
+                {
+                    <MudStack Spacing="0">
+                        <MudText Typo="Typo.caption">Openers</MudText>
+                        <MudText Typo="Typo.h5">@openerCount</MudText>
+                    </MudStack>
+                }
+                @if (Read(bridge, nameof(NukiBridge.SoftwareVersion), bridge.SoftwareVersion) is { } softwareVersion)
                 {
                     <MudStack Spacing="0">
                         <MudText Typo="Typo.caption">Firmware</MudText>
