@@ -101,10 +101,9 @@ public partial class ZWaveDevice
     private ZWaveComponent? GetOrCreate(ZWaveComponentKey key, ZWaveCommandClassId source) =>
         ZWaveComponentSlots.GetOrCreate(this, key, source);
 
-    // Creates the component only from a value that sets its state: a value that clears it, such as an idle report for a
-    // whole notification type, updates an existing component only, as the node may not have that state at all.
-    private ZWaveComponent? GetOrCreateWhenSet(ZWaveComponentKey key, ZWaveCommandClassId source, bool isSet) =>
-        isSet ? ZWaveComponentSlots.GetOrCreate(this, key, source) : ZWaveComponentSlots.Get(this, key);
+    // As GetOrCreate, but an ambiguous effect creates nothing.
+    private ZWaveComponent? GetOrCreateFor(ZWaveNotificationEffect effect, ZWaveComponentKey key, ZWaveCommandClassId source) =>
+        effect.IsAmbiguous ? ZWaveComponentSlots.Get(this, key) : ZWaveComponentSlots.GetOrCreate(this, key, source);
 
     internal bool CanCreate(ZWaveComponentKey key, ZWaveCommandClassId source) => _plan?.IsReportDefined(key, source) == true;
 

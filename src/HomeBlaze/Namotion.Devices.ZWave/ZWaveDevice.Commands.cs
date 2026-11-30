@@ -260,19 +260,19 @@ public partial class ZWaveDevice
     private void ApplyAlarmEffect(ZWaveNotificationEffect effect, byte endpoint, ZWaveCommandClassId source, DateTimeOffset timestamp)
     {
         if (effect.IsSmokeDetected is { } isSmokeDetected &&
-            GetOrCreateWhenSet(new(ZWaveComponentKind.SmokeSensor, endpoint), source, isSmokeDetected) is ZWaveSmokeSensor smokeSensor)
+            GetOrCreate(new(ZWaveComponentKind.SmokeSensor, endpoint), source) is ZWaveSmokeSensor smokeSensor)
         {
             smokeSensor.Apply(isSmokeDetected, timestamp);
         }
 
         if (effect.IsCarbonMonoxideDetected is { } isCarbonMonoxideDetected &&
-            GetOrCreateWhenSet(new(ZWaveComponentKind.CarbonMonoxideSensor, endpoint), source, isCarbonMonoxideDetected) is ZWaveCarbonMonoxideSensor carbonMonoxideSensor)
+            GetOrCreate(new(ZWaveComponentKind.CarbonMonoxideSensor, endpoint), source) is ZWaveCarbonMonoxideSensor carbonMonoxideSensor)
         {
             carbonMonoxideSensor.Apply(isCarbonMonoxideDetected, timestamp);
         }
 
         if (effect.IsLeakDetected is { } isLeakDetected &&
-            GetOrCreateWhenSet(new(ZWaveComponentKind.WaterLeakSensor, endpoint), source, isLeakDetected) is ZWaveWaterLeakSensor waterLeakSensor)
+            GetOrCreate(new(ZWaveComponentKind.WaterLeakSensor, endpoint), source) is ZWaveWaterLeakSensor waterLeakSensor)
         {
             waterLeakSensor.Apply(isLeakDetected, timestamp);
         }
@@ -287,13 +287,13 @@ public partial class ZWaveDevice
         }
 
         if (effect.IsPresent is { } isPresent &&
-            GetOrCreateWhenSet(new(ZWaveComponentKind.PresenceSensor, endpoint), source, isPresent) is ZWavePresenceSensor presenceSensor)
+            GetOrCreateFor(effect, new(ZWaveComponentKind.PresenceSensor, endpoint), source) is ZWavePresenceSensor presenceSensor)
         {
             presenceSensor.Apply(isPresent, timestamp);
         }
 
         if (effect.IsTampered is { } isTampered &&
-            GetOrCreateWhenSet(new(ZWaveComponentKind.Tamper, 0), source, isTampered) is ZWaveTamperSensor tamperSensor)
+            GetOrCreateFor(effect, new(ZWaveComponentKind.Tamper, 0), source) is ZWaveTamperSensor tamperSensor)
         {
             tamperSensor.Apply(isTampered, timestamp);
         }

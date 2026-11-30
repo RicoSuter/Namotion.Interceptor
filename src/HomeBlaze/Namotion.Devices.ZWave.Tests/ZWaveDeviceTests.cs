@@ -15,9 +15,10 @@ public class ZWaveDeviceTests
     private static readonly ZWaveNodeFacts Plug = Facts.Node(
         Facts.Endpoint(0, 0x10, 0x01, (ZWaveCommandClassId.SwitchBinary, 1), (ZWaveCommandClassId.Battery, 1)));
 
-    // Notification version 2 has no supported report, so its components come from reports.
+    // Notification version 2, Sensor Alarm without its supported report and Binary Sensor version 1 have no supported
+    // report, so their components come from reports.
     private static readonly ZWaveNodeFacts ReportDefinedNotifications = Facts.Node(
-        Facts.Endpoint(0, 0x07, 0x01, (ZWaveCommandClassId.Notification, 2)));
+        Facts.Endpoint(0, 0x07, 0x01, (ZWaveCommandClassId.Notification, 2), (ZWaveCommandClassId.SensorAlarm, 1), (ZWaveCommandClassId.SensorBinary, 1)));
 
     [Fact]
     public void WhenACompleteNodeIsReconciled_ThenItsPlannedComponentsAreCreated()
@@ -289,15 +290,17 @@ public class ZWaveDeviceTests
         Assert.Equal(3, device.Notifications["1-HomeSecurity"].Event);
     }
 
-    [Fact]
-    public void WhenADoorContactSendsAnIdleForTheWholeHomeSecurityType_ThenItGainsNoPresenceOrTamperSensor()
+    [Theory]
+    [InlineData(0x00)]
+    [InlineData(0xFE)]
+    public void WhenADoorContactSendsAnIdleForTheWholeHomeSecurityType_ThenItGainsNoPresenceOrTamperSensor(byte notificationEvent)
     {
         // Arrange
         var device = CreateReconciled(ReportDefinedNotifications);
         device.ApplyCommand(Received(Notification(NotificationType.AccessControl, 0x16)), Timestamp);
 
         // Act
-        device.ApplyCommand(Received(Notification(NotificationType.HomeSecurity, 0)), Timestamp);
+        device.ApplyCommand(Received(Notification(NotificationType.HomeSecurity, notificationEvent)), Timestamp);
 
         // Assert
         Assert.Equal(DoorState.Open, device.DoorSensors[0].DoorState);
@@ -321,19 +324,72 @@ public class ZWaveDeviceTests
     }
 
     [Fact]
-    public void WhenASmokeDetectorReportsIdleBeforeItsFirstAlarm_ThenTheSmokeSensorIsCreatedOnlyByTheAlarm()
+    public void WhenAnIdleForTheWholeHomeSecurityTypeArrives_ThenTheExistingPresenceAndTamperSensorsAreCleared()
+    {
+        // Arrange
+        var device = CreateReconciled(ReportDefinedNotifications);
+        device.ApplyCommand(Received(Notification(NotificationType.HomeSecurity, 0x08)), Timestamp);
+        device.ApplyCommand(Received(Notification(NotificationType.HomeSecurity, 0x03)), Timestamp);
+
+        // Act
+        device.ApplyCommand(Received(Notification(NotificationType.HomeSecurity, 0)), Timestamp);
+
+        // Assert
+        Assert.False(device.PresenceSensors[0].IsPresent);
+        Assert.False(device.Tamper?.IsTampered);
+    }
+
+    [Theory]
+    [InlineData(NotificationType.Smoke, 0x00, null, "Smoke")]
+    [InlineData(NotificationType.Co, 0x00, null, "CarbonMonoxide")]
+    [InlineData(NotificationType.Water, 0xFE, null, "Leak")]
+    [InlineData(NotificationType.Water, 0x00, (byte)0x02, "Leak")]
+    [InlineData(NotificationType.HomeSecurity, 0x00, (byte)0x08, "Presence")]
+    [InlineData(NotificationType.HomeSecurity, 0x00, (byte)0x03, "Tamper")]
+    public void WhenTheFirstNotificationClearsOneKnownState_ThenOnlyItsComponentIsCreated(NotificationType notificationType, byte notificationEvent, byte? endedState, string expectedState)
     {
         // Arrange
         var device = CreateReconciled(ReportDefinedNotifications);
 
         // Act
-        device.ApplyCommand(Received(Notification(NotificationType.Smoke, 0)), Timestamp);
-        var isCreatedByTheIdle = device.SmokeSensors.Count > 0;
-        device.ApplyCommand(Received(Notification(NotificationType.Smoke, 0x02)), Timestamp);
+        device.ApplyCommand(Received(Notification(notificationType, notificationEvent, endedState)), Timestamp);
 
         // Assert
-        Assert.False(isCreatedByTheIdle);
-        Assert.True(device.SmokeSensors[0].IsSmokeDetected);
+        Assert.Equal([(expectedState, false)], GetStates(device));
+    }
+
+    [Theory]
+    [InlineData(1, "Smoke")]
+    [InlineData(2, "CarbonMonoxide")]
+    [InlineData(5, "Leak")]
+    public void WhenTheFirstSensorAlarmClearsItsState_ThenOnlyItsComponentIsCreated(byte sensorType, string expectedState)
+    {
+        // Arrange
+        var device = CreateReconciled(ReportDefinedNotifications);
+
+        // Act
+        device.ApplyCommand(Received(new SensorAlarmReport { SourceNodeId = 20, SensorType = sensorType, SensorState = 0, Seconds = 0 }), Timestamp);
+
+        // Assert
+        Assert.Equal([(expectedState, false)], GetStates(device));
+    }
+
+    [Theory]
+    [InlineData(2, "Smoke")]
+    [InlineData(3, "CarbonMonoxide")]
+    [InlineData(6, "Leak")]
+    [InlineData(8, "Tamper")]
+    [InlineData(12, "Presence")]
+    public void WhenTheFirstBinarySensorReportIsIdle_ThenOnlyItsComponentIsCreated(byte sensorType, string expectedState)
+    {
+        // Arrange
+        var device = CreateReconciled(ReportDefinedNotifications);
+
+        // Act
+        device.ApplyCommand(Received(new SensorBinaryReport { SensorValue = SensorBinarySensorValue.Idle, SensorType = sensorType }), Timestamp);
+
+        // Assert
+        Assert.Equal([(expectedState, false)], GetStates(device));
     }
 
     [Theory]
@@ -456,14 +512,29 @@ public class ZWaveDeviceTests
         Assert.Equal("value", exception.ParamName);
     }
 
-    private static NotificationReport Notification(NotificationType notificationType, byte notificationEvent) => new()
+    private static NotificationReport Notification(NotificationType notificationType, byte notificationEvent, byte? endedState = null) => new()
     {
         V1AlarmType = 0,
         V1AlarmLevel = 0,
         NotificationStatus = NotificationStatus.On,
         NotificationType = notificationType,
-        Event = notificationEvent
+        Event = notificationEvent,
+        EventParameter = endedState is { } state ? new byte[] { state } : null
     };
+
+    // The alarm, presence and tamper states of the components that exist.
+    private static (string State, bool IsSet)[] GetStates(ZWaveDevice device)
+    {
+        (string State, bool? IsSet)[] states =
+        [
+            ("Smoke", device.SmokeSensors.GetValueOrDefault(0)?.IsSmokeDetected),
+            ("CarbonMonoxide", device.CarbonMonoxideSensors.GetValueOrDefault(0)?.IsCarbonMonoxideDetected),
+            ("Leak", device.WaterLeakSensors.GetValueOrDefault(0)?.IsLeakDetected),
+            ("Presence", device.PresenceSensors.GetValueOrDefault(0)?.IsPresent),
+            ("Tamper", device.Tamper?.IsTampered)
+        ];
+        return [.. states.Where(item => item.IsSet is not null).Select(item => (item.State, item.IsSet!.Value))];
+    }
 
     private static ZWaveDevice CreateReconciled(ZWaveNodeFacts facts)
     {

@@ -113,7 +113,7 @@ public class ZWaveNotificationMappingTests
         var effect = ZWaveNotificationMapping.Interpret(Notification(NotificationType.HomeSecurity, 0));
 
         // Assert
-        Assert.Equal(new ZWaveNotificationEffect(IsPresent: false, IsTampered: false), effect);
+        Assert.Equal(new ZWaveNotificationEffect(IsPresent: false, IsTampered: false) { IsAmbiguous = true }, effect);
     }
 
     [Fact]

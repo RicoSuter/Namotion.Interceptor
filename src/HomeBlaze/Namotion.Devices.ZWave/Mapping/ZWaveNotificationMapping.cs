@@ -193,7 +193,7 @@ internal static class ZWaveNotificationMapping
         NotificationType.Water => new(IsLeakDetected: ClearedBy(state, DetectedWithLocation, Detected)),
         NotificationType.HomeSecurity => new(
             IsPresent: ClearedBy(state, MotionWithLocation, Motion),
-            IsTampered: ClearedBy(state, CoverRemoved)),
+            IsTampered: ClearedBy(state, CoverRemoved)) { IsAmbiguous = state is null },
         _ => default
     };
 
