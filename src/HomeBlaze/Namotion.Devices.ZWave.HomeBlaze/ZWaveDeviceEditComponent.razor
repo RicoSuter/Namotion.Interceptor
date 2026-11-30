@@ -5,7 +5,7 @@
 @inject IDialogService DialogService
 @using Namotion.ZWave.DeviceDatabase
 
-<MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" KeepPanelsAlive="true" TabPanelsClass="pa-4">
+<MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" TabPanelsClass="pa-4">
     <MudTabPanel Text="General">
         <div data-testid="zwave-device-edit-general-tab">
             <MudTextField T="string" @bind-Value="_name" @bind-Value:after="OnChanged" Immediate="true" Label="Name" HelperText="Empty for the model and node ID" />
@@ -27,28 +27,24 @@
         <MudTabPanel Text="Device">
             <div data-testid="zwave-device-edit-device-tab">
                 <MudText Typo="Typo.subtitle2" Class="mb-1">Device database</MudText>
+                <MudText Typo="Typo.body2">Product code @(Device.ProductCode ?? "unknown"), firmware @(Device.SoftwareVersion ?? "unknown")</MudText>
                 @if (Device.DeviceDescription is { } description)
                 {
                     <MudText data-testid="zwave-device-edit-description">@description.Manufacturer @description.Label@(description.Description is { } text ? $": {text}" : "")</MudText>
-                }
-                else
-                {
-                    <MudText Typo="Typo.body2" data-testid="zwave-device-edit-description">The device database does not know this product.</MudText>
-                }
-
-                <MudText Typo="Typo.body2">Product code @(Device.ProductCode ?? "unknown"), firmware @(Device.SoftwareVersion ?? "unknown")</MudText>
-                @if (Device.DeviceDescription is { } entry)
-                {
-                    @if (entry.ManualUrl is { } manualUrl)
+                    @if (description.ManualUrl is { } manualUrl)
                     {
                         <MudLink Href="@manualUrl.ToString()" Target="_blank" Typo="Typo.body2">Manual</MudLink>
                     }
 
-                    @foreach (var (title, instruction) in GetInstructions(entry))
+                    @foreach (var (title, instruction) in GetInstructions(description))
                     {
                         <MudText Typo="Typo.body2" Class="mt-2"><strong>@title</strong></MudText>
                         <MudText Typo="Typo.body2" Style="white-space: pre-line;">@instruction</MudText>
                     }
+                }
+                else
+                {
+                    <MudText Typo="Typo.body2">The device database does not know this product.</MudText>
                 }
 
                 @if (Device.IsLifelineMissing == true)
@@ -76,10 +72,9 @@
                                   @bind-Value="_parameterValueText"
                                   Immediate="true"
                                   Label="Value"
-                                  InputMode="InputMode.numeric"
-                                  HelperText="@GetValueRangeText(_parameterSize)"
+                                  HelperText="@ParameterValueRange"
                                   Error="@(!string.IsNullOrEmpty(_parameterValueText) && ParameterValue is null)"
-                                  ErrorText="@GetValueErrorText(_parameterSize)" />
+                                  ErrorText="@ParameterValueRange" />
                     <MudSelect T="int" @bind-Value="_parameterSize" Label="Size (bytes)">
                         <MudSelectItem T="int" Value="1">1</MudSelectItem>
                         <MudSelectItem T="int" Value="2">2</MudSelectItem>
@@ -93,9 +88,9 @@
 </MudTabs>
 
 @* Below the tabs, as both a Set on the Configuration tab and a Refresh on the General tab wait for the wake-up. *@
-@if (_isWaitingForWakeUp)
+@if (_canWaitForWakeUp && Device?.Status == ZWaveNodeStatus.Asleep)
 {
-    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Class="mt-2 px-4" data-testid="zwave-device-edit-waiting">
+    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Class="mt-2 px-4">
         <MudProgressCircular Size="Size.Small" Indeterminate="true" />
         <MudText Typo="Typo.body2">Waiting for the device to wake up</MudText>
     </MudStack>
@@ -111,7 +106,7 @@
     private string? _parameterValueText;
     private int _parameterSize = 1;
     private bool _isBusy;
-    private bool _isWaitingForWakeUp;
+    private bool _canWaitForWakeUp;
 
     [Parameter]
     public IInterceptorSubject? Subject { get; set; }
@@ -129,9 +124,19 @@
 
     private ZWaveDevice? Device => Subject as ZWaveDevice;
 
-    private int? ParameterNumber => int.TryParse(_parameterNumberText, out var number) && number is >= 0 and <= 255 ? number : null;
+    private int? ParameterNumber => byte.TryParse(_parameterNumberText, NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? number : null;
 
-    private int? ParameterValue => int.TryParse(_parameterValueText, out var value) && value >= GetMinimum(_parameterSize) && value <= GetMaximum(_parameterSize) ? value : null;
+    private int? ParameterValue =>
+        int.TryParse(_parameterValueText, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var value) &&
+        value >= -ParameterValueCount / 2 && value < ParameterValueCount / 2
+            ? value
+            : null;
+
+    // How many values the parameter's size holds; the lower half is negative, as a value is signed.
+    private long ParameterValueCount => 1L << (8 * _parameterSize);
+
+    private string ParameterValueRange => string.Create(CultureInfo.InvariantCulture,
+        $"{-ParameterValueCount / 2} to {ParameterValueCount / 2 - 1}; a manual's larger values are entered minus {ParameterValueCount}");
 
     protected override void OnInitialized()
     {
@@ -168,19 +173,6 @@
 
     private static string? NormalizeName(string? name) => string.IsNullOrWhiteSpace(name) ? null : name.Trim();
 
-    private static int GetMinimum(int size) => size switch { 1 => sbyte.MinValue, 2 => short.MinValue, _ => int.MinValue };
-
-    private static int GetMaximum(int size) => size switch { 1 => sbyte.MaxValue, 2 => short.MaxValue, _ => int.MaxValue };
-
-    private static string GetValueRangeText(int size) => size switch
-    {
-        1 => "-128 to 127; a manual's 128 to 255 is entered minus 256",
-        2 => "-32768 to 32767; a manual's 32768 to 65535 is entered minus 65536",
-        _ => "-2147483648 to 2147483647; a manual's larger values are entered minus 4294967296"
-    };
-
-    private static string GetValueErrorText(int size) => $"Set a value from {GetMinimum(size)} to {GetMaximum(size)}";
-
     private static IEnumerable<(string Title, string Instruction)> GetInstructions(ZWaveDeviceDescription description)
     {
         (string Title, string? Instruction)[] instructions =
@@ -214,7 +206,7 @@
         {
             isConfirmed = await DialogService.ShowMessageBoxAsync(
                 "Set configuration parameter",
-                $"Set parameter {number} of {device.Title} to {value} ({size} {(size == 1 ? "byte" : "bytes")})? Check the device's manual; a wrong value can change how the device behaves or reset it.",
+                string.Create(CultureInfo.InvariantCulture, $"Set parameter {number} of {device.Title} to {value} ({size} {(size == 1 ? "byte" : "bytes")})? Check the device's manual; a wrong value can change how the device behaves or reset it."),
                 yesText: "Set",
                 cancelText: "Cancel");
         }
@@ -232,25 +224,25 @@
         {
             await target.SetConfigurationParameterAsync(number, value, size, cancellationToken);
             return $"Parameter {number} set.";
-        }, waitsForWakeUp: true);
+        }, canWaitForWakeUp: true);
     }
 
     private Task PingAsync() => RunAsync(async (device, cancellationToken) =>
-        await device.PingAsync(cancellationToken) ? "The device answered." : "The device did not answer.", waitsForWakeUp: false);
+        await device.PingAsync(cancellationToken) ? "The device answered." : "The device did not answer.", canWaitForWakeUp: false);
 
     private Task RefreshAsync() => RunAsync(async (device, cancellationToken) =>
     {
         await device.RefreshAsync(cancellationToken);
         return "Values read again.";
-    }, waitsForWakeUp: true);
+    }, canWaitForWakeUp: true);
 
     private Task ReinterviewAsync() => RunAsync(async (device, cancellationToken) =>
     {
         await device.ReinterviewAsync(cancellationToken);
         return "Interview started; the interview stage shows its progress.";
-    }, waitsForWakeUp: false);
+    }, canWaitForWakeUp: false);
 
-    private async Task RunAsync(Func<ZWaveDevice, CancellationToken, Task<string>> operation, bool waitsForWakeUp)
+    private async Task RunAsync(Func<ZWaveDevice, CancellationToken, Task<string>> operation, bool canWaitForWakeUp)
     {
         // Closed while its confirmation was open: the request is not sent, and the disposed source's Token would throw.
         if (_isBusy || _disposeCancellation.IsCancellationRequested || Device is not { } device)
@@ -259,7 +251,7 @@
         }
 
         _isBusy = true;
-        _isWaitingForWakeUp = waitsForWakeUp && device.IsListening == false;
+        _canWaitForWakeUp = canWaitForWakeUp;
         // A handler renders on its own only at its first await, which for Set was the confirmation.
         StateHasChanged();
         try
@@ -278,17 +270,14 @@
         finally
         {
             _isBusy = false;
-            _isWaitingForWakeUp = false;
+            _canWaitForWakeUp = false;
         }
     }
 
     private static string GetErrorMessage(Exception exception) => exception switch
     {
         ObjectDisposedException or ZWaveConnectionException => "The stick disconnected while the request ran.",
-        ArgumentOutOfRangeException => "The number, value or size of the parameter is out of range.",
-        OperationCanceledException => "The request was canceled.",
-        InvalidOperationException or TimeoutException or ZWaveException => exception.Message,
-        _ => $"The request failed: {exception.Message}"
+        _ => exception.Message
     };
 
     public void Dispose()
