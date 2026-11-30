@@ -1,5 +1,6 @@
 using Bunit;
 using HomeBlaze.Services;
+using HomeBlaze.Services.Components;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
@@ -42,6 +43,10 @@ public abstract class RoleEditorTestContext : BunitContext, IAsyncLifetime
         var typeProvider = new TypeProvider();
         typeProvider.AddTypes([typeof(Role), typeof(TestRoot)]);
         Services.AddSingleton(new SubjectTypeCatalog(new SubjectTypeRegistry(typeProvider)));
+
+        var componentTypes = new TypeProvider();
+        componentTypes.AddTypes([typeof(RoleEditComponent)]);
+        Services.AddSingleton(new SubjectComponentRegistry(componentTypes));
 
         PopoverProvider = Render<MudPopoverProvider>();
     }

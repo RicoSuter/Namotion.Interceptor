@@ -28,6 +28,7 @@
     </ItemGroup>
 
     <ItemGroup>
+        <Compile Include="..\HomeBlaze.Authorization.Tests\RecordingConfigurationWriter.cs" Link="RecordingConfigurationWriter.cs" />
         <Compile Include="..\HomeBlaze.Authorization.Tests\StatusAssert.cs" Link="StatusAssert.cs" />
     </ItemGroup>
 

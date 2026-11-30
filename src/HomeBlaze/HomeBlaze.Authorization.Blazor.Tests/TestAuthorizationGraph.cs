@@ -38,10 +38,12 @@ internal sealed class TestAuthorizationGraph : IDisposable
     /// <param name="roleNames">The names of the custom roles.</param>
     public static TestAuthorizationGraph Create(params string[] roleNames)
     {
-        // The handlers register the markers that tags are read from, and methods as properties.
+        // Parents are tracked as in the host, which finds the configuration writer by them. The handlers register the
+        // markers that tags are read from, and methods as properties.
         var context = InterceptorSubjectContext.Create()
             .WithFullPropertyTracking()
             .WithRegistry()
+            .WithParents()
             .WithLifecycle()
             .WithService<ILifecycleHandler>(() => new MethodPropertyInitializer(), handler => handler is MethodPropertyInitializer)
             .WithService<IPropertyLifecycleHandler>(() => new PropertyAttributeInitializer(), handler => handler is PropertyAttributeInitializer);
