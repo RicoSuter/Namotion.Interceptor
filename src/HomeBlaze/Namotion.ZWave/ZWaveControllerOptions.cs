@@ -83,7 +83,8 @@ public sealed record ZWaveControllerOptions
     /// <summary>
     /// Whether the interview adds the controller to the lifeline (association group 1) of a Z-Wave Plus node that misses
     /// it, with Association Set or Multi Channel Association Set, only to the nodes of <see cref="ActiveNodeIds"/>. It
-    /// never removes a member, and leaves a full group unchanged. Default: true.
+    /// never removes a member, and leaves a full group unchanged. A node that does not keep the controller gets the Set
+    /// again in every connection. Default: true.
     /// </summary>
     public bool ConfigureLifeline { get; init; } = true;
 
