@@ -16,9 +16,9 @@ namespace Namotion.ZWave.Network;
 /// <see cref="IsDynamicRefreshDone"/> is set once the interview read the node's current values in this connection.
 /// <see cref="ControllerProtocolInfo"/> is the protocol info as the controller reported it, which the node cache compares
 /// at the next connect, while <see cref="ProtocolInfo"/> takes the device classes of the node information frame.
-/// During a reinterview, <see cref="RetiredEndpoints"/> are the former Multi Channel endpoints, which the interview reuses
-/// for the indexes it finds again, and <see cref="HeldCacheEntry"/> is what the node cache keeps saving for the node until
-/// the new interview is complete.
+/// Until the interview is complete, <see cref="RetiredEndpoints"/> are the former Multi Channel endpoints it did not find
+/// again, which it reuses for the indexes it finds. During a reinterview, <see cref="HeldCacheEntry"/> is what the node
+/// cache keeps saving for the node until the new interview is complete.
 /// </summary>
 internal sealed record NodeState(
     ZWaveProtocolInfo ProtocolInfo,

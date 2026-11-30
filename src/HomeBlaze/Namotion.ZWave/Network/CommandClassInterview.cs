@@ -136,12 +136,13 @@ internal sealed class CommandClassInterview(ZWaveNetwork network, ZWaveNode node
         await network.UpdateEndpointAsync(_root, state => state.WithInterviewed(ZWaveCommandClassId.MultiChannel)).ConfigureAwait(false);
     }
 
-    // On the dispatch loop. The endpoint objects of known indexes are kept, also those a reinterview set aside, so
-    // subscriptions on them stay valid.
+    // On the dispatch loop. The endpoint objects of known indexes are kept, also those set aside, so subscriptions on them
+    // stay valid. The ones not found are set aside emptied until Complete, as a later attempt or a reinterview may find
+    // them again.
     private void SetEndpoints(IReadOnlyList<DiscoveredEndpoint> discovered)
     {
         var state = node.State;
-        var known = state.Endpoints.Concat(state.RetiredEndpoints).ToArray();
+        var known = state.Endpoints.Skip(1).Concat(state.RetiredEndpoints).ToList();
         var endpoints = ImmutableArray.CreateBuilder<ZWaveEndpoint>(discovered.Count + 1);
         endpoints.Add(state.Endpoints[0]);
         foreach (var endpoint in discovered)
@@ -152,10 +153,16 @@ internal sealed class CommandClassInterview(ZWaveNetwork network, ZWaveNode node
                 GenericDeviceClass = endpoint.GenericDeviceClass,
                 SpecificDeviceClass = endpoint.SpecificDeviceClass
             };
+            known.Remove(existing);
             endpoints.Add(existing);
         }
 
-        node.State = state with { Endpoints = endpoints.MoveToImmutable(), RetiredEndpoints = [] };
+        foreach (var endpoint in known)
+        {
+            endpoint.State = EndpointState.Empty;
+        }
+
+        node.State = state with { Endpoints = endpoints.MoveToImmutable(), RetiredEndpoints = [.. known] };
         network.RequestNodeCacheSave();
     }
 

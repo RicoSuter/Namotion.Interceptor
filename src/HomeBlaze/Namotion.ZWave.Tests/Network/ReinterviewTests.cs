@@ -369,6 +369,45 @@ public class ReinterviewTests
     }
 
     [Fact]
+    public async Task WhenAnEndpointIsMissingInAReinterviewThatIsReplacedBeforeItCompletes_ThenTheNextReinterviewKeepsItsObject()
+    {
+        // Arrange
+        var simulatedNode = SimulatedNodes.MultiChannelSwitch(30);
+        var simulator = new SimulatedController(simulatedNode);
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        controller.StartInterview();
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[30].State.IsDynamicRefreshDone);
+        var node = controller.Nodes[30];
+        var endpoint2 = node.Endpoints[2];
+
+        // The first reinterview finds only endpoint 1, then waits for the version of its Binary Switch, which the root does not have.
+        var individualEndpoints = (byte)1;
+        var answersSwitchVersion = false;
+        simulatedNode
+            .On<MultiChannelEndPointGet>(_ => new MultiChannelEndPointReport { Identical = false, Dynamic = false, IndividualEndPoints = Volatile.Read(ref individualEndpoints), AggregatedEndPoints = 0 })
+            .On<VersionCommandClassGet>(get => get.RequestedCommandClass switch
+            {
+                ZWaveCommandClassId.SwitchBinary when !Volatile.Read(ref answersSwitchVersion) => null,
+                ZWaveCommandClassId.MultiChannel => new VersionCommandClassReport { RequestedCommandClass = get.RequestedCommandClass, CommandClassVersion = 4 },
+                _ => new VersionCommandClassReport { RequestedCommandClass = get.RequestedCommandClass, CommandClassVersion = 1 }
+            });
+        var replaced = node.ReinterviewAsync();
+        await AsyncTestHelpers.WaitUntilAsync(() => node.Endpoints.Length == 2);
+
+        // Act
+        Volatile.Write(ref individualEndpoints, 2);
+        Volatile.Write(ref answersSwitchVersion, true);
+        var outcome = await node.ReinterviewAsync().WaitAsync(TestTimeouts.Default);
+        await replaced.WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Equal(ZWaveInterviewOutcome.Complete, outcome);
+        Assert.Equal(3, node.Endpoints.Length);
+        Assert.Same(endpoint2, node.Endpoints[2]);
+        Assert.Empty(node.State.RetiredEndpoints);
+    }
+
+    [Fact]
     public async Task WhenTheNodeIsNotActive_ThenReinterviewThrows()
     {
         // Arrange
