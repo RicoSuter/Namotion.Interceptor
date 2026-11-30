@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Namotion.Interceptor.Testing;
 using Namotion.ZWave.CommandClasses;
+using Namotion.ZWave.Network;
 using Namotion.ZWave.Tests.Testing.Simulation;
 
 namespace Namotion.ZWave.Tests.Network;
@@ -108,6 +109,58 @@ public class RefreshValuesTests
         Assert.IsType<InvalidOperationException>(exception);
         Assert.Equal(1, endpoint2GetsAfterRefresh);
         Assert.Equal(ZWaveInterviewOutcome.Complete, outcome);
+    }
+
+    [Fact]
+    public async Task WhenAReinterviewSetsAnEndpointAsideWhileItIsRead_ThenItsOtherValuesAreNotSkippedAndTheRefreshFaults()
+    {
+        // Arrange
+        var node = SimulatedNodes.MultiChannelSwitch(30)
+            .On<MultiChannelEndPointGet>(_ => new MultiChannelEndPointReport { Identical = false, Dynamic = false, IndividualEndPoints = 1, AggregatedEndPoints = 0 })
+            .On<MultiChannelCapabilityGet>(get => new MultiChannelCapabilityReport { EndPoint = get.EndPoint, Dynamic = false, GenericDeviceClass = 0x10, SpecificDeviceClass = 0x01, CommandClassList = new byte[] { (byte)ZWaveCommandClassId.SwitchBinary, (byte)ZWaveCommandClassId.SensorAlarm } })
+            .On<SensorAlarmSupportedGet>(_ => new SensorAlarmSupportedReport { BitMask = new byte[] { 0x02 } }, endpoint: 1)
+            .On<SensorAlarmGet>(get => new SensorAlarmReport { SourceNodeId = 30, SensorType = get.SensorType, SensorState = 0, Seconds = 0 }, endpoint: 1)
+            .AnswersVersions(new() { [ZWaveCommandClassId.MultiChannel] = 4, [ZWaveCommandClassId.ManufacturerSpecific] = 2, [ZWaveCommandClassId.Version] = 2, [ZWaveCommandClassId.SwitchBinary] = 1, [ZWaveCommandClassId.SensorAlarm] = 1 }, firmware: (2, 1));
+        var simulator = new SimulatedController(node);
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        controller.StartInterview();
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[30].State.IsDynamicRefreshDone);
+        var sensorAlarmGetsBefore = node.Received.Count(item => item.Command is SensorAlarmGet);
+        node.On<SwitchBinaryGet>(_ => null, endpoint: 1);
+        var switchGetsBefore = node.Received.Count(item => item.Command is SwitchBinaryGet);
+
+        // The refresh waits for the switch report while the reinterview sets the endpoint aside; the sensor alarms follow.
+        var refresh = controller.Nodes[30].RefreshValuesAsync();
+        await AsyncTestHelpers.WaitUntilAsync(() => node.Received.Count(item => item.Command is SwitchBinaryGet) == switchGetsBefore + 1);
+        simulator.RejectedRequestNodeInfo = 1;
+        var reinterview = controller.Nodes[30].ReinterviewAsync();
+        await simulator.Time.WaitForTimerAsync(TimeSpan.FromSeconds(5));
+
+        // Act
+        simulator.SendCommand(30, new SwitchBinaryReport { CurrentValue = SwitchBinaryCurrentValue.Off }, endpoint: 1);
+        var exception = await Record.ExceptionAsync(() => refresh.WaitAsync(TestTimeouts.Default));
+
+        // Assert
+        Assert.Equal(1, sensorAlarmGetsBefore);
+        Assert.False(reinterview.IsCompleted);
+        Assert.IsType<InvalidOperationException>(exception);
+    }
+
+    [Fact]
+    public async Task WhenRefreshValuesReadsTheEmptiedStateOfAnEndpointThatIsListedAgainRightAfter_ThenItFaultsWithInvalidOperationException()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.MultiChannelSwitch(30));
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        controller.StartInterview();
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[30].State.IsDynamicRefreshDone);
+        var node = controller.Nodes[30];
+
+        // What the refresh sees when the interview finds the endpoint again between its reads of the state and of the list.
+        await controller.Network.InvokeAsync(() => node.Endpoints[2].State = EndpointState.SetAside).WaitAsync(TestTimeouts.Default);
+
+        // Act & Assert
+        await Assert.ThrowsAsync<InvalidOperationException>(() => node.RefreshValuesAsync().WaitAsync(TestTimeouts.Default));
     }
 
     [Fact]

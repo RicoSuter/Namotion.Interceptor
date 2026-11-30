@@ -54,18 +54,7 @@ public sealed class ZWaveEndpoint
 
     /// <summary>Gets the first capability report of a type that <paramref name="predicate"/> accepts, or null.</summary>
     public TReport? GetCapabilityReport<TReport>(Func<TReport, bool>? predicate = null)
-        where TReport : class, IZWaveCommand
-    {
-        foreach (var report in _state.CapabilityReports)
-        {
-            if (report is TReport typed && (predicate is null || predicate(typed)))
-            {
-                return typed;
-            }
-        }
-
-        return null;
-    }
+        where TReport : class, IZWaveCommand => _state.GetCapabilityReport(predicate);
 
     /// <summary>Basic of the endpoint.</summary>
     public BasicApi Basic => field ??= new BasicApi(this);

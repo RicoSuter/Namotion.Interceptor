@@ -11,8 +11,6 @@ namespace Namotion.ZWave.Network;
 /// </summary>
 internal sealed class DynamicRefresh(ZWaveNetwork network, ZWaveNode node)
 {
-    private const byte MaximumSensorMultilevelScale = 3;
-
     /// <summary>
     /// Reads the values. A transmission failure ends the refresh with a Warning instead of throwing.
     /// </summary>
@@ -51,104 +49,52 @@ internal sealed class DynamicRefresh(ZWaveNetwork network, ZWaveNode node)
         }
     }
 
-    // A reinterview may set an endpoint aside while an earlier one is read; its emptied state would read nothing.
+    // A reinterview may set an endpoint aside while it or an earlier one is read. Every value to read is decided from the
+    // one state read here, so the next Get then throws instead of the values being skipped because the state was emptied.
     private async Task ReadAsync(CancellationToken cancellationToken)
     {
         foreach (var endpoint in node.Endpoints)
         {
-            CommandEncoding.ThrowIfNotAvailable(endpoint);
-            foreach (var commandClass in endpoint.State.Supported.Keys.Order().ToArray())
+            var state = CommandEncoding.GetAvailableState(endpoint);
+            foreach (var commandClass in state.Supported.Keys.Order())
             {
-                await RefreshAsync(endpoint, commandClass, cancellationToken).ConfigureAwait(false);
+                await RefreshAsync(endpoint, state, commandClass, cancellationToken).ConfigureAwait(false);
             }
         }
     }
 
-    private static Task RefreshAsync(ZWaveEndpoint endpoint, ZWaveCommandClassId commandClass, CancellationToken cancellationToken) => commandClass switch
+    private static Task RefreshAsync(ZWaveEndpoint endpoint, EndpointState state, ZWaveCommandClassId commandClass, CancellationToken cancellationToken) => commandClass switch
     {
-        ZWaveCommandClassId.SensorBinary => RefreshSensorBinaryAsync(endpoint, cancellationToken),
-        ZWaveCommandClassId.SensorMultilevel => RefreshSensorMultilevelAsync(endpoint, cancellationToken),
-        ZWaveCommandClassId.Meter => RefreshMeterAsync(endpoint, cancellationToken),
-        ZWaveCommandClassId.SensorAlarm => RefreshSensorAlarmAsync(endpoint, cancellationToken),
-        ZWaveCommandClassId.Notification => NotificationRefresh.RunAsync(endpoint, cancellationToken),
-        _ => RefreshWithSingleGetAsync(endpoint, commandClass, cancellationToken)
+        ZWaveCommandClassId.SensorBinary => SensorRefresh.RunBinaryAsync(endpoint, state, cancellationToken),
+        ZWaveCommandClassId.SensorMultilevel => SensorRefresh.RunMultilevelAsync(endpoint, state, cancellationToken),
+        ZWaveCommandClassId.Meter => RefreshMeterAsync(endpoint, state, cancellationToken),
+        ZWaveCommandClassId.SensorAlarm => SensorRefresh.RunAlarmAsync(endpoint, state, cancellationToken),
+        ZWaveCommandClassId.Notification => NotificationRefresh.RunAsync(endpoint, state, cancellationToken),
+        _ => RefreshWithSingleGetAsync(endpoint, state, commandClass, cancellationToken)
     };
 
-    private static Task RefreshWithSingleGetAsync(ZWaveEndpoint endpoint, ZWaveCommandClassId commandClass, CancellationToken cancellationToken) => commandClass switch
+    private static Task RefreshWithSingleGetAsync(ZWaveEndpoint endpoint, EndpointState state, ZWaveCommandClassId commandClass, CancellationToken cancellationToken) => commandClass switch
     {
-        ZWaveCommandClassId.Basic => BasicRefresh.RunAsync(endpoint, cancellationToken),
+        ZWaveCommandClassId.Basic => BasicRefresh.RunAsync(endpoint, state, cancellationToken),
         ZWaveCommandClassId.SwitchBinary => endpoint.GetOrNullAsync<SwitchBinaryReport>(new SwitchBinaryGet(), null, cancellationToken),
         ZWaveCommandClassId.SwitchMultilevel => endpoint.GetOrNullAsync<SwitchMultilevelReport>(new SwitchMultilevelGet(), null, cancellationToken),
         ZWaveCommandClassId.Battery => endpoint.GetOrNullAsync<BatteryReport>(new BatteryGet(), null, cancellationToken),
         _ => Task.CompletedTask
     };
 
-    private static async Task RefreshSensorBinaryAsync(ZWaveEndpoint endpoint, CancellationToken cancellationToken)
-    {
-        if (endpoint.SensorBinary.Supported is not { } supported)
-        {
-            await endpoint.GetOrNullAsync<SensorBinaryReport>(new SensorBinaryGet(), null, cancellationToken).ConfigureAwait(false);
-            return;
-        }
-
-        foreach (var sensorType in TypeQueries.Select(supported.GetSupportedSensorTypes()))
-        {
-            await endpoint.GetOrNullAsync<SensorBinaryReport>(
-                new SensorBinaryGet { SensorType = sensorType },
-                report => report.SensorType is null || report.SensorType == sensorType,
-                cancellationToken).ConfigureAwait(false);
-        }
-    }
-
-    // Each supported type in its first supported scale that Multilevel Sensor Get can carry.
-    private static async Task RefreshSensorMultilevelAsync(ZWaveEndpoint endpoint, CancellationToken cancellationToken)
-    {
-        var api = endpoint.SensorMultilevel;
-        if (api.SupportedSensors is not { } supported)
-        {
-            await endpoint.GetOrNullAsync<SensorMultilevelReport>(new SensorMultilevelGet(), null, cancellationToken).ConfigureAwait(false);
-            return;
-        }
-
-        foreach (var sensorType in TypeQueries.SelectDefined(supported.GetSupportedSensorTypes()))
-        {
-            var scales = api.FindSupportedScales(sensorType)?.GetSupportedScales() ?? [];
-            var scale = scales.Where(candidate => candidate <= MaximumSensorMultilevelScale).Cast<byte?>().FirstOrDefault();
-            await endpoint.GetOrNullAsync<SensorMultilevelReport>(
-                new SensorMultilevelGet { SensorType = sensorType, Scale = scale },
-                report => report.SensorType == sensorType,
-                cancellationToken).ConfigureAwait(false);
-        }
-    }
-
     // A scale the endpoint's version cannot carry is skipped.
-    private static async Task RefreshMeterAsync(ZWaveEndpoint endpoint, CancellationToken cancellationToken)
+    private static async Task RefreshMeterAsync(ZWaveEndpoint endpoint, EndpointState state, CancellationToken cancellationToken)
     {
-        var api = endpoint.Meter;
-        if (api.Supported is not { } supported)
+        if (state.GetCapabilityReport<MeterSupportedReport>() is not { } supported)
         {
             await endpoint.GetOrNullAsync<MeterReport>(new MeterGet(), null, cancellationToken).ConfigureAwait(false);
             return;
         }
 
-        var maximumScale = MeterApi.GetMaximumScale(CommandEncoding.GetInterviewVersion(endpoint, ZWaveCommandClassId.Meter));
+        var maximumScale = MeterApi.GetMaximumScale(CommandEncoding.GetInterviewVersion(state, ZWaveCommandClassId.Meter));
         foreach (var scale in supported.GetSupportedScales().Where(scale => scale <= maximumScale))
         {
-            await endpoint.GetOrNullAsync<MeterReport>(api.CreateGet(scale), report => report.Scale == scale, cancellationToken).ConfigureAwait(false);
-        }
-    }
-
-    // Sensor Alarm Get needs a type, so nothing is read without the supported types.
-    private static async Task RefreshSensorAlarmAsync(ZWaveEndpoint endpoint, CancellationToken cancellationToken)
-    {
-        if (endpoint.SensorAlarm.Supported is not { } supported)
-        {
-            return;
-        }
-
-        foreach (var sensorType in TypeQueries.Select(supported.GetSupportedSensorTypes()))
-        {
-            await endpoint.GetOrNullAsync<SensorAlarmReport>(new SensorAlarmGet { SensorType = sensorType }, report => report.SensorType == sensorType, cancellationToken).ConfigureAwait(false);
+            await endpoint.GetOrNullAsync<MeterReport>(endpoint.Meter.CreateGet(scale), report => report.Scale == scale, cancellationToken).ConfigureAwait(false);
         }
     }
 }

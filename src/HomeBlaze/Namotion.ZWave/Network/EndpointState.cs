@@ -15,6 +15,12 @@ internal sealed record EndpointState(
 {
     public static EndpointState Empty { get; } = Create(FrozenDictionary<ZWaveCommandClassId, CommandClassState>.Empty);
 
+    /// <summary>
+    /// The empty state of a Multi Channel endpoint that was set aside, recognized by its reference, see
+    /// <see cref="CommandEncoding.GetAvailableState"/>. Every other state is another object.
+    /// </summary>
+    public static EndpointState SetAside { get; } = Empty with { };
+
     /// <summary>The reports of the endpoint's static interview, see <see cref="ZWaveEndpoint.CapabilityReports"/>.</summary>
     public ImmutableArray<IZWaveCommand> CapabilityReports { get; init; } = [];
 
@@ -29,6 +35,21 @@ internal sealed record EndpointState(
     /// <see cref="WithCommandClasses"/> does not add again.
     /// </summary>
     public FrozenSet<ZWaveCommandClassId> RemovedCommandClasses { get; init; } = FrozenSet<ZWaveCommandClassId>.Empty;
+
+    /// <summary>Gets the first capability report of a type that <paramref name="predicate"/> accepts, or null.</summary>
+    public TReport? GetCapabilityReport<TReport>(Func<TReport, bool>? predicate = null)
+        where TReport : class, IZWaveCommand
+    {
+        foreach (var report in CapabilityReports)
+        {
+            if (report is TReport typed && (predicate is null || predicate(typed)))
+            {
+                return typed;
+            }
+        }
+
+        return null;
+    }
 
     public static EndpointState Create(IEnumerable<KeyValuePair<ZWaveCommandClassId, CommandClassState>> commandClasses)
     {

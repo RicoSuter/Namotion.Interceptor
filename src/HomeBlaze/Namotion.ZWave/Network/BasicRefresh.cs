@@ -42,15 +42,18 @@ internal static class BasicRefresh
     ];
 
     /// <summary>Reads Basic when the endpoint supports it and the rule of the class summary allows it; a missing report is ignored.</summary>
-    public static Task RunAsync(ZWaveEndpoint endpoint, CancellationToken cancellationToken) =>
-        IsRead(endpoint) ? endpoint.GetOrNullAsync<BasicReport>(new BasicGet(), null, cancellationToken) : Task.CompletedTask;
+    public static Task RunAsync(ZWaveEndpoint endpoint, EndpointState state, CancellationToken cancellationToken) =>
+        IsRead(endpoint, state) ? endpoint.GetOrNullAsync<BasicReport>(new BasicGet(), null, cancellationToken) : Task.CompletedTask;
 
-    private static bool IsRead(ZWaveEndpoint endpoint)
+    private static bool IsRead(ZWaveEndpoint endpoint, EndpointState state)
     {
-        var supported = endpoint.State.Supported;
-        return supported.ContainsKey(ZWaveCommandClassId.Basic)
-            && !supported.Keys.Any(ActuatorCommandClasses.Contains)
-            && !GenericClassesWithoutBasic.Contains(endpoint.GenericDeviceClass)
-            && !SpecificClassesWithoutBasic.Contains((endpoint.GenericDeviceClass, endpoint.SpecificDeviceClass));
+        var protocolInfo = endpoint.Node.ProtocolInfo;
+        var (generic, specific) = endpoint.Index == 0
+            ? (protocolInfo.GenericDeviceClass, protocolInfo.SpecificDeviceClass)
+            : (state.GenericDeviceClass, state.SpecificDeviceClass);
+        return state.Supported.ContainsKey(ZWaveCommandClassId.Basic)
+            && !state.Supported.Keys.Any(ActuatorCommandClasses.Contains)
+            && !GenericClassesWithoutBasic.Contains(generic)
+            && !SpecificClassesWithoutBasic.Contains((generic, specific));
     }
 }

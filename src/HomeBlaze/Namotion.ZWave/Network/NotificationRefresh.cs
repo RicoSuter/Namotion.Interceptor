@@ -15,10 +15,10 @@ internal static class NotificationRefresh
     /// <exception cref="ZWaveConnectionException">The connection failed.</exception>
     /// <exception cref="ObjectDisposedException">The network was disposed.</exception>
     /// <exception cref="OperationCanceledException">The <paramref name="cancellationToken"/> was canceled.</exception>
-    public static async Task RunAsync(ZWaveEndpoint endpoint, CancellationToken cancellationToken)
+    public static async Task RunAsync(ZWaveEndpoint endpoint, EndpointState state, CancellationToken cancellationToken)
     {
-        if (CommandEncoding.GetInterviewVersion(endpoint, ZWaveCommandClassId.Notification) < NotificationSupportedGet.MinimumVersion
-            || endpoint.Notification.Supported is not { } supported)
+        if (CommandEncoding.GetInterviewVersion(state, ZWaveCommandClassId.Notification) < NotificationSupportedGet.MinimumVersion
+            || state.GetCapabilityReport<NotificationSupportedReport>() is not { } supported)
         {
             return;
         }

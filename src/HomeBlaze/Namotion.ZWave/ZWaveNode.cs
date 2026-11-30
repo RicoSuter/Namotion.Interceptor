@@ -159,6 +159,7 @@ public sealed class ZWaveNode
     /// <see cref="CommandReceived"/> like any other; a missing report is ignored. For a sleeping node the requests wait for
     /// its wake-up, and the node is kept awake until they are done. During a reinterview only what the interview read
     /// again is read: the root has no command classes until its node information arrived, so nothing is read for it before.
+    /// A refresh that was already reading the root when the reinterview started finishes it with the facts it had.
     /// </summary>
     /// <exception cref="InvalidOperationException">
     /// The node is not active (see <see cref="ZWaveControllerOptions.ActiveNodeIds"/>), such as the controller's own node;

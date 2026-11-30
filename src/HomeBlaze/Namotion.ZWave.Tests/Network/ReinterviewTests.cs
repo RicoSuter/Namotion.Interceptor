@@ -555,6 +555,68 @@ public class ReinterviewTests
         Assert.Equal(getsWhileWaiting + 2, simulator.Nodes[30].Received.Count(item => item is { Endpoint: 2, Command: SwitchBinaryGet }));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhenARequestToAnEndpointCrossesAReinterviewThatSetsItAside_ThenItThrowsBeforeAnythingIsQueued(bool isEmptied)
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.MultiChannelSwitch(30));
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        controller.StartInterview();
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[30].State.IsDynamicRefreshDone);
+        var node = controller.Nodes[30];
+        var endpoint = node.Endpoints[2];
+
+        // What a request sees that reads the state after the endpoint was emptied and the list after it was found again, or
+        // that reads both after the endpoint was removed from the list and before it is emptied.
+        await controller.Network.InvokeAsync(() =>
+        {
+            if (isEmptied)
+            {
+                endpoint.State = EndpointState.SetAside;
+            }
+            else
+            {
+                node.State = node.State with { Endpoints = [node.Endpoints[0]] };
+            }
+        }).WaitAsync(TestTimeouts.Default);
+
+        // Act
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => endpoint.SwitchBinary.SetAsync(true));
+
+        // Assert
+        Assert.Contains("not available", exception.Message);
+        Assert.DoesNotContain(simulator.Nodes[30].Received, item => item.Command is SwitchBinarySet);
+    }
+
+    [Fact]
+    public async Task WhenAnEndpointIsNoLongerListedButNotEmptiedYet_ThenAnArgumentItsVersionCannotCarryThrowsInvalidOperationException()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.MultiChannelSwitch(30));
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        controller.StartInterview();
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[30].State.IsDynamicRefreshDone);
+        var node = controller.Nodes[30];
+        var endpoint = node.Endpoints[2];
+        await controller.Network.InvokeAsync(() =>
+        {
+            endpoint.State = EndpointState.Create(
+            [
+                new(ZWaveCommandClassId.Meter, new CommandClassState(2, IsSupported: true, IsControlled: false, IsInterviewed: true)),
+                new(ZWaveCommandClassId.SensorMultilevel, new CommandClassState(4, IsSupported: true, IsControlled: false, IsInterviewed: true)),
+                new(ZWaveCommandClassId.Notification, new CommandClassState(1, IsSupported: true, IsControlled: false, IsInterviewed: true))
+            ]);
+            node.State = node.State with { Endpoints = [node.Endpoints[0]] };
+        }).WaitAsync(TestTimeouts.Default);
+
+        // Act & Assert
+        await Assert.ThrowsAsync<InvalidOperationException>(() => endpoint.Meter.GetAsync(scale: 5));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => endpoint.SensorMultilevel.GetAsync(SensorMultilevelSensorType.Temperature));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => endpoint.Notification.GetAsync(NotificationType.Smoke));
+    }
+
     [Fact]
     public async Task WhenACommandOfALaterVersionIsSentToTheRootDuringAReinterview_ThenItIsEncodedInTheLatestVersion()
     {

@@ -157,12 +157,13 @@ internal sealed class CommandClassInterview(ZWaveNetwork network, ZWaveNode node
             endpoints.Add(existing);
         }
 
+        // Emptied only once they are not listed, see CommandEncoding.GetAvailableState.
+        node.State = state with { Endpoints = endpoints.MoveToImmutable(), RetiredEndpoints = [.. known] };
         foreach (var endpoint in known)
         {
-            endpoint.State = EndpointState.Empty;
+            endpoint.State = EndpointState.SetAside;
         }
 
-        node.State = state with { Endpoints = endpoints.MoveToImmutable(), RetiredEndpoints = [.. known] };
         network.RequestNodeCacheSave();
     }
 

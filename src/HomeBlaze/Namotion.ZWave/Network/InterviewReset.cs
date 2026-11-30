@@ -19,12 +19,11 @@ internal static class InterviewReset
         // Captured before the endpoints are emptied; a reinterview that replaces one not complete yet keeps the first entry.
         var cacheEntry = state.HeldCacheEntry ?? NodeSnapshots.CaptureNode(node.Id, state);
         ImmutableArray<ZWaveEndpoint> retired = [.. state.Endpoints[1..], .. state.RetiredEndpoints];
-        state.Endpoints[0].State = EndpointState.Empty;
-        foreach (var endpoint in retired)
-        {
-            endpoint.State = EndpointState.Empty;
-        }
 
+        // The root is emptied before the new node state is published. A refresh of the values that sees the new state finds
+        // only the root, which is never rejected, so with the root still full it would read the discarded facts and succeed
+        // without the Multi Channel endpoints. Those are emptied afterwards, see CommandEncoding.GetAvailableState.
+        state.Endpoints[0].State = EndpointState.Empty;
         node.State = state with
         {
             Endpoints = [state.Endpoints[0]],
@@ -34,5 +33,9 @@ internal static class InterviewReset
             IsDynamicRefreshDone = false,
             HeldCacheEntry = cacheEntry
         };
+        foreach (var endpoint in retired)
+        {
+            endpoint.State = EndpointState.SetAside;
+        }
     }
 }
