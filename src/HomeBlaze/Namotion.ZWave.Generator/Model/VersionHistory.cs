@@ -122,8 +122,9 @@ internal static class VersionHistory
                 return false;
             }
 
-            var changing = fields.FirstOrDefault(field => field.VersionMasks is not [{ } single] || single.Version != firstVersion);
-            if (changing is not null && !ZWaveNames.IsReserved(changing.XmlName))
+            var changing = fields.FirstOrDefault(field =>
+                !ZWaveNames.IsReserved(field.XmlName) && (field.VersionMasks is not [{ } single] || single.Version != firstVersion));
+            if (changing is not null)
             {
                 reason = $"The field '{changing.XmlName}' of '{structByte.XmlName}' in group '{group.XmlName}' changes between versions.";
                 return false;

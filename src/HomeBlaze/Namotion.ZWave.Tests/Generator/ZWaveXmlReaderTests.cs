@@ -102,6 +102,37 @@ public class ZWaveXmlReaderTests
         Assert.Equal("The layout of version 1 is not a prefix of the layout of version 2.", command.OpaqueReason);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WhenAFieldOfAGroupChangesBetweenVersions_ThenTheCommandIsOpaqueAlsoWithAReservedFieldBeforeIt(bool isReservedFirst)
+    {
+        // Arrange
+        string CreateFields(string mask, string reservedMask)
+        {
+            var field = $"""<bitfield key="0x00" fieldname="Level" fieldmask="{mask}" />""";
+            var reserved = $"""<bitfield key="0x01" fieldname="Reserved" fieldmask="{reservedMask}" />""";
+            return isReservedFirst ? reserved + field : field + reserved;
+        }
+
+        var xml = $"""
+            <cmd_class key="0x70" version="1" name="COMMAND_CLASS_TEST"><cmd key="0x01" name="TEST_REPORT">
+              <param key="0x00" name="Count" type="BYTE" />
+              <variant_group key="0x01" name="vg" paramOffs="0x00" sizemask="0xFF"><param key="0x00" name="Properties1" type="STRUCT_BYTE">{CreateFields("0x0F", "0xF0")}</param></variant_group>
+            </cmd></cmd_class>
+            <cmd_class key="0x70" version="2" name="COMMAND_CLASS_TEST"><cmd key="0x01" name="TEST_REPORT">
+              <param key="0x00" name="Count" type="BYTE" />
+              <variant_group key="0x01" name="vg" paramOffs="0x00" sizemask="0xFF"><param key="0x00" name="Properties1" type="STRUCT_BYTE">{CreateFields("0x1F", "0xE0")}</param></variant_group>
+            </cmd></cmd_class>
+            """;
+
+        // Act
+        var command = Read(xml).Single().Commands.Single();
+
+        // Assert
+        Assert.Equal("The field 'Level' of 'Properties1' in group 'vg' changes between versions.", command.OpaqueReason);
+    }
+
     [Fact]
     public void WhenAVariantChangesFromTheRestOfThePayloadToASizeField_ThenTheCommandIsOpaque()
     {
