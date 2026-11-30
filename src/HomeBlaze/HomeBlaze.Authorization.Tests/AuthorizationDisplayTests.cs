@@ -14,7 +14,7 @@ public class AuthorizationDisplayTests
         var role = new Role();
         var authorization = new Authorization(TestContext.Create())
         {
-            Roles = new Dictionary<string, Role>(StringComparer.OrdinalIgnoreCase) { ["kitchen"] = role }
+            Roles = new Dictionary<string, Role> { ["kitchen"] = role }
         };
 
         // Act

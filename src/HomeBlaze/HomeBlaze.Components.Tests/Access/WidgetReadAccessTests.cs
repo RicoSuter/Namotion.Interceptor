@@ -46,7 +46,7 @@ public sealed partial class WidgetReadAccessTests : BunitContext, IAsyncLifetime
         [typeof(ExpansionPanels)] = LayoutReason + " The titles of its panels are plain text.",
         [typeof(FlowLayout)] = LayoutReason,
         [typeof(GridLayout)] = LayoutReason,
-        [typeof(HostSystem)] = "Shows the states of its own subject: read granularity inside a widget whose subject is shown is per subject (a known limit of the authorization documentation); whether the subject is shown is decided by CanShow, which the sweep of hidden subjects covers.",
+        [typeof(HostSystem)] = "Binds no path: it shows the states of its own subject, each only when it may, see WidgetShowAccessTests.",
         [typeof(Responsive)] = LayoutReason,
         [typeof(TabLayout)] = LayoutReason,
         [typeof(ValueList)] = "Lists value rows, which the sweep covers as ValueRow.",
@@ -250,6 +250,41 @@ public sealed partial class WidgetReadAccessTests : BunitContext, IAsyncLifetime
         // Assert
         Assert.Equal(Normalize(withoutState, path), Normalize(hidden, path));
         Assert.NotEqual(Normalize(readable, path), Normalize(hidden, path));
+    }
+
+    [Fact]
+    public void WhenTheTitleOfALockIsHidden_ThenTheTileIsLabeledWithItsPath()
+    {
+        // Arrange
+        var path = WidgetTestGraph.PathOf(nameof(AccessTestDevice.Lock));
+        var shown = _graph.RenderWidget(_graph.CreateWidget(typeof(DoorLock), path)).Markup;
+        _permissions.CannotRead.Add(WidgetTestGraph.GetProperty(_graph.Device.Lock!, nameof(AccessTestLock.Title)));
+
+        // Act
+        var hidden = _graph.RenderWidget(_graph.CreateWidget(typeof(DoorLock), path)).Markup;
+
+        // Assert
+        Assert.Contains("Front door", shown, StringComparison.Ordinal);
+        Assert.DoesNotContain("Front door", hidden, StringComparison.Ordinal);
+        Assert.Contains(path, hidden, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WhenTheTitleOfARowIsHidden_ThenTheTableNamesTheRowByItsIndex()
+    {
+        // Arrange
+        var table = (SubjectTable)_graph.CreateWidget(typeof(SubjectTable), WidgetTestGraph.PathOf(nameof(AccessTestDevice.Devices)));
+        table.Columns = [];
+        var row = _graph.Device.Devices[0];
+        var shownName = _graph.RenderWidget(table).Find("[data-testid=subject-table-link]").TextContent.Trim();
+        _permissions.CannotRead.Add(WidgetTestGraph.GetProperty(row, nameof(AccessTestRow.Title)));
+
+        // Act
+        var hiddenName = _graph.RenderWidget(table).Find("[data-testid=subject-table-link]").TextContent.Trim();
+
+        // Assert
+        Assert.Equal(row.Title, shownName);
+        Assert.Equal("0", hiddenName);
     }
 
     [Fact]

@@ -1,0 +1,262 @@
+using System.Collections.Immutable;
+using Namotion.Interceptor.Authorization.Tests.Models;
+using Namotion.Interceptor.Registry.Abstractions;
+using static Namotion.Interceptor.Authorization.Tests.Policies;
+using static Namotion.Interceptor.Authorization.Tests.TestGraph;
+
+namespace Namotion.Interceptor.Authorization.Tests;
+
+public class MemberDescriptionTests
+{
+    private const string PropertyName = "Note";
+    private const string AttributedProperty = nameof(Light.Brightness);
+    private const string AttributeName = AttributedProperty + "@" + PropertyName;
+
+    private static readonly PermissionAction[] Write = [PermissionAction.Write];
+    private static readonly ImmutableArray<string> PropertyTags = ["note"];
+    private static readonly ImmutableArray<string> AttributeTags = ["attribute", "note"];
+
+    private static readonly IMemberTagProvider Tags = new DelegateTagProvider(GetTags);
+
+    // The state of the subject that holds the member.
+    public enum SubjectState
+    {
+        Root,
+        OnePath,
+        SeveralPaths,
+        PathThroughAnExcludedProperty,
+        TooManyPaths,
+        Detached
+    }
+
+    // A rule with one selector, and whether it matches the property as an allow and as a deny rule in each state. Only
+    // rules with paths differ between the two, as a deny fails closed when the paths are incomplete.
+    public static TheoryData<string, string, SubjectState, bool, bool> Cases()
+    {
+        var data = new TheoryData<string, string, SubjectState, bool, bool>();
+        foreach (var state in Enum.GetValues<SubjectState>())
+        {
+            var isComplete = state is SubjectState.Root or SubjectState.OnePath or SubjectState.SeveralPaths;
+            var hasPath = isComplete || state == SubjectState.TooManyPaths;
+            data.Add("members", PropertyName, state, true, true);
+            data.Add("members", AttributeName, state, false, false);
+            data.Add("members", "*" + PropertyName, state, true, true);
+            data.Add("members", "note", state, false, false);
+            data.Add("tags", "NOTE", state, true, true);
+            data.Add("tags", "attribute", state, false, false);
+            data.Add("tags", "other", state, false, false);
+            data.Add("types", nameof(Light), state, true, true);
+            data.Add("types", typeof(ILight).FullName!, state, true, true);
+            data.Add("types", nameof(Room), state, false, false);
+            data.Add("paths", "/**", state, hasPath, true);
+            data.Add("paths", "/**/" + PropertyName, state, hasPath, true);
+            data.Add("paths", "/**/" + AttributedProperty, state, false, !isComplete);
+            data.Add("paths", "/" + PropertyName, state, state == SubjectState.Root, !isComplete || state == SubjectState.Root);
+            data.Add("paths", "/Spare/" + PropertyName, state, state is SubjectState.OnePath or SubjectState.SeveralPaths, state != SubjectState.Root);
+
+            // The kitchen is the first parent of the light, so its path is listed also when there are too many.
+            data.Add("paths", "/Rooms[Kitchen]/Lights/*", state, state is SubjectState.SeveralPaths or SubjectState.TooManyPaths, state is not (SubjectState.Root or SubjectState.OnePath));
+        }
+
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(Cases))]
+    public void WhenAPropertyIsDescribed_ThenItIsDecidedAsTheAddedProperty(
+        string selector, string value, SubjectState state, bool allowMatches, bool denyMatches)
+    {
+        // Arrange
+        var (allow, deny) = CompileAllowAndDeny(selector, value, state);
+        var parent = CreateParent(state, addMembers: false);
+        var member = CreateParent(state, addMembers: true).TryGetProperty(PropertyName)!;
+        var description = new MemberDescription(parent, PropertyName, PropertyTags, PropertyName);
+        var membersBefore = parent.Properties;
+
+        // Act
+        var isAllowedByAllow = allow.IsAllowed(description, PermissionAction.Write);
+        var isAllowedByDeny = deny.IsAllowed(description, PermissionAction.Write);
+
+        // Assert
+        Assert.Equal(allowMatches, isAllowedByAllow);
+        Assert.Equal(!denyMatches, isAllowedByDeny);
+        Assert.Equal(allow.CanWrite(member), isAllowedByAllow);
+        Assert.Equal(deny.CanWrite(member), isAllowedByDeny);
+        Assert.Equal(membersBefore.AsEnumerable(), parent.Properties.AsEnumerable());
+    }
+
+    [Theory]
+    [MemberData(nameof(Cases))]
+    public void WhenAnAttributeIsDescribed_ThenItIsDecidedAsTheAddedAttribute(
+        string selector, string value, SubjectState state, bool allowMatchesProperty, bool denyMatchesProperty)
+    {
+        // Arrange
+        var (allow, deny) = CompileAllowAndDeny(selector, value, state);
+        var parent = CreateParent(state, addMembers: false);
+        var member = CreateParent(state, addMembers: true).TryGetProperty(AttributedProperty)!.TryGetAttribute(PropertyName)!;
+        var description = new MemberDescription(parent, AttributeName, AttributeTags, PropertyName);
+        var membersBefore = parent.Properties;
+
+        // Act
+        var isAllowedByAllow = allow.IsAllowed(description, PermissionAction.Write);
+        var isAllowedByDeny = deny.IsAllowed(description, PermissionAction.Write);
+
+        // Assert
+        // The attribute differs from the property in its name and tags only, as its segment is the same.
+        var isNameOfOne = selector == "members" && value is PropertyName or AttributeName;
+        var isTagOfAttribute = selector == "tags" && value == "attribute";
+        Assert.Equal(isNameOfOne || isTagOfAttribute ? !allowMatchesProperty : allowMatchesProperty, isAllowedByAllow);
+        Assert.Equal(isNameOfOne || isTagOfAttribute ? denyMatchesProperty : !denyMatchesProperty, isAllowedByDeny);
+        Assert.Equal(allow.CanWrite(member), isAllowedByAllow);
+        Assert.Equal(deny.CanWrite(member), isAllowedByDeny);
+        Assert.Equal(membersBefore.AsEnumerable(), parent.Properties.AsEnumerable());
+    }
+
+    [Fact]
+    public void WhenAMemberIsDescribed_ThenNoProviderIsAskedAboutAMemberOfTheSubject()
+    {
+        // Arrange
+        var parent = CreateParent(SubjectState.OnePath, addMembers: false);
+        var askedMembers = new List<RegisteredSubjectProperty>();
+        var tagProvider = new DelegateTagProvider(member =>
+        {
+            askedMembers.Add(member);
+            return [];
+        });
+        var policy = Compile([Role("Writer", allow: [Rule(Write, tags: ["note"])])], ["Writer"], systemDeny: [], tagProvider);
+
+        // Act
+        var isAllowed = policy.IsAllowed(new MemberDescription(parent, PropertyName, PropertyTags, PropertyName), PermissionAction.Write);
+
+        // Assert
+        Assert.True(isAllowed);
+        Assert.Empty(askedMembers);
+    }
+
+    [Fact]
+    public void WhenAMemberIsDescribed_ThenTheCheckAllocatesNothing()
+    {
+        // Arrange
+        var parent = CreateParent(SubjectState.OnePath, addMembers: false);
+        var policy = Compile(
+            [Role("Writer", allow: [Rule(Write, tags: ["note"])], deny: [Rule(Write, paths: ["/Rooms/**"]), Rule(Write, members: ["Other"])])],
+            ["Writer"], systemDeny: [], Tags);
+        var isAllowed = IsAllowed(policy, parent);
+
+        // Act
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < 100; i++)
+        {
+            isAllowed &= IsAllowed(policy, parent);
+        }
+
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        // Assert
+        Assert.True(isAllowed);
+        Assert.Equal(0, allocated);
+    }
+
+    [Fact]
+    public void WhenTheActionIsUnknown_ThenItIsHandledAsForAMember()
+    {
+        // Arrange
+        var parent = CreateParent(SubjectState.OnePath, addMembers: false);
+        var policy = Compile(Role("Writer", allow: [Rule(Write)]));
+        var unknown = new PermissionAction("unknown");
+
+        // Act
+        var isAllowedByDenyAll = AuthorizationPolicy.DenyAll.IsAllowed(new MemberDescription(parent, PropertyName, [], PropertyName), unknown);
+
+        // Assert
+        Assert.False(isAllowedByDenyAll);
+        Assert.Throws<ArgumentException>(
+            () => policy.IsAllowed(new MemberDescription(parent, PropertyName, [], PropertyName), unknown));
+    }
+
+    [Fact]
+    public void WhenTheDescriptionIsIncomplete_ThenItThrows()
+    {
+        // Arrange
+        var parent = CreateParent(SubjectState.OnePath, addMembers: false);
+
+        // Act & Assert
+        Assert.Throws<ArgumentNullException>(() => new MemberDescription(null!, PropertyName, [], PropertyName));
+        Assert.Throws<ArgumentException>(() => new MemberDescription(parent, string.Empty, [], PropertyName));
+        Assert.Throws<ArgumentException>(() => new MemberDescription(parent, PropertyName, default, PropertyName));
+        Assert.Throws<ArgumentException>(() => new MemberDescription(parent, PropertyName, [], string.Empty));
+        Assert.Throws<ArgumentException>(() => AuthorizationPolicy.DenyAll.IsAllowed(default(MemberDescription), PermissionAction.Write));
+    }
+
+    private static bool IsAllowed(AuthorizationPolicy policy, RegisteredSubject parent)
+        => policy.IsAllowed(new MemberDescription(parent, PropertyName, PropertyTags, PropertyName), PermissionAction.Write);
+
+    private static (AuthorizationPolicy Allow, AuthorizationPolicy Deny) CompileAllowAndDeny(string selector, string value, SubjectState state)
+    {
+        string[] values = [value];
+        var rule = selector switch
+        {
+            "members" => Rule(Write, members: values),
+            "tags" => Rule(Write, tags: values),
+            "types" => Rule(Write, types: values),
+            _ => Rule(Write, paths: values)
+        };
+        var excludedProperty = state == SubjectState.PathThroughAnExcludedProperty ? nameof(Home.Spare) : string.Empty;
+        var definition = AuthorizationDefinition.Create(
+            [Role("Allow", allow: [rule]), Role("Deny", allow: [Rule(Write)], deny: [rule])], [],
+            KnownActions, new ExcludingPathProvider(excludedProperty, '/'), Tags);
+        return (definition.Compile(["Allow"]), definition.Compile(["Deny"]));
+    }
+
+    // Two graphs of the same state have the same paths, so the described member of one is compared with the real one of the other.
+    private static RegisteredSubject CreateParent(SubjectState state, bool addMembers)
+    {
+        var light = state is SubjectState.Root ? new Light(CreateContext()) : new Light();
+        var home = Create();
+        switch (state)
+        {
+            case SubjectState.Root:
+                break;
+            case SubjectState.SeveralPaths:
+                home.Rooms["Kitchen"].Lights = new Dictionary<string, Light> { ["New"] = light };
+                home.Spare = light;
+                break;
+            case SubjectState.TooManyPaths:
+                home.Areas = Enumerable.Range(0, 65).ToDictionary(index => $"Area{index}", _ => new Room());
+                home.Rooms["Kitchen"].Lights = new Dictionary<string, Light> { ["New"] = light };
+                foreach (var area in home.Areas.Values)
+                {
+                    area.Lights = new Dictionary<string, Light> { ["New"] = light };
+                }
+
+                break;
+            default:
+                home.Spare = light;
+                break;
+        }
+
+        var registered = Registered(light);
+        if (addMembers)
+        {
+            registered.AddProperty(PropertyName, typeof(string), _ => null, null);
+            registered.TryGetProperty(AttributedProperty)!.AddAttribute(PropertyName, typeof(string), _ => null, null);
+        }
+
+        if (state == SubjectState.Detached)
+        {
+            home.Spare = null;
+        }
+
+        return registered;
+    }
+
+    private static ImmutableArray<string> GetTags(RegisteredSubjectProperty member)
+    {
+        if (member.BrowseName != PropertyName)
+        {
+            return [];
+        }
+
+        return member.IsAttribute ? AttributeTags : PropertyTags;
+    }
+}

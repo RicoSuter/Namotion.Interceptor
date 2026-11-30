@@ -196,6 +196,8 @@ public class StorageMetadataQueryTests : StorageTestBase
 
         public bool CanWrite(RegisteredSubjectProperty member) => false;
 
+        public bool CanWriteMetadata(RegisteredSubject subject, string? propertyName) => false;
+
         public bool CanInvoke(RegisteredSubjectProperty member) => false;
 
         public bool CanAdminister(RegisteredSubjectProperty member) => false;

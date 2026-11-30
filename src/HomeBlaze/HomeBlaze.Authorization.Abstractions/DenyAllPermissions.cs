@@ -33,6 +33,9 @@ public sealed class DenyAllPermissions : IUserPermissions
     public bool CanWrite(RegisteredSubjectProperty member) => false;
 
     /// <inheritdoc />
+    public bool CanWriteMetadata(RegisteredSubject subject, string? propertyName) => false;
+
+    /// <inheritdoc />
     public bool CanInvoke(RegisteredSubjectProperty member) => false;
 
     /// <inheritdoc />

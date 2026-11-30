@@ -50,16 +50,15 @@ public partial class User : ITitleProvider
     public partial bool IsBuiltIn { get; internal set; }
 
     /// <summary>
-    /// Whether clients of the external MCP endpoint must present a key; only the built-in user
-    /// <see cref="NameRules.McpUserName"/> has one, so it is false for every other user.
+    /// Whether the user has the key that clients of the external MCP endpoint must present, which is closed without one;
+    /// only the built-in user <see cref="NameRules.McpUserName"/> can have it, so it is false for every other user.
     /// </summary>
     [State]
     public partial bool HasKey { get; internal set; }
 
     /// <summary>
-    /// What makes a built-in user a risk, or null: <see cref="NameRules.AnonymousUserName"/> holding roles, which apply
-    /// to everyone who can reach the user interface, or <see cref="NameRules.McpUserName"/> holding more than
-    /// <see cref="BuiltInRoles.ReaderName"/> without a key.
+    /// What makes the user a risk, or null: the built-in user <see cref="NameRules.AnonymousUserName"/> holding roles,
+    /// which apply to everyone who can reach the user interface.
     /// </summary>
     [State]
     public partial string? Warning { get; internal set; }
@@ -160,28 +159,10 @@ public partial class User : ITitleProvider
         Warning = null;
     }
 
-    internal static string? GetWarning(UserSnapshot user)
-    {
-        if (!user.IsBuiltIn)
-        {
-            return null;
-        }
-
-        if (IsNamed(user, NameRules.AnonymousUserName) && user.Roles.Count > 0)
-        {
-            return $"{NameRules.AnonymousUserName} holds {DescribeRoles(user.Roles)}: everyone who can reach the user interface gets these roles without signing in. Give {NameRules.AnonymousUserName} roles only on a trusted network.";
-        }
-
-        return IsNamed(user, NameRules.McpUserName) && !user.HasKey &&
-            user.Roles.Any(role => !string.Equals(role, BuiltInRoles.ReaderName, StringComparison.Ordinal))
-                ? $"{NameRules.McpUserName} holds more than {BuiltInRoles.ReaderName} ({DescribeRoles(user.Roles)}) and has no key: every client that reaches the external MCP endpoint gets these roles without presenting a key. Create a key, or give {NameRules.McpUserName} only {BuiltInRoles.ReaderName}."
-                : null;
-    }
-
-    private static bool IsNamed(UserSnapshot user, string userName) =>
-        string.Equals(user.UserName, userName, StringComparison.Ordinal);
-
-    private static string DescribeRoles(IReadOnlyCollection<string> roles) => string.Join(", ", roles);
+    internal static string? GetWarning(UserSnapshot user) =>
+        user.IsBuiltIn && user.Roles.Count > 0 && string.Equals(user.UserName, NameRules.AnonymousUserName, StringComparison.Ordinal)
+            ? $"{NameRules.AnonymousUserName} holds {string.Join(", ", user.Roles)}: everyone who can reach the user interface gets these roles without signing in. Give {NameRules.AnonymousUserName} roles only on a trusted network."
+            : null;
 
     /// <summary>Removes the user and their external logins.</summary>
     [Operation(Title = "Remove", Description = "Ends the sessions of the user and deletes them with their external sign-ins.", Icon = "Delete", RequiresAdministration = true, RequiresConfirmation = true)]
@@ -247,10 +228,10 @@ public partial class User : ITitleProvider
     }
 
     /// <summary>
-    /// Creates the key that clients of the external MCP endpoint must then present, replacing an earlier one, and returns it
+    /// Creates the key that clients of the external MCP endpoint must present, replacing an earlier one, and returns it
     /// once. Only for the built-in user <see cref="NameRules.McpUserName"/>.
     /// </summary>
-    [Operation(Title = "Create Key", Description = "Clients of the external MCP endpoint then have to present the key, which is shown next, once. A new key replaces the current one, which clients then can no longer use.", Icon = "Key", RequiresAdministration = true, RequiresConfirmation = true)]
+    [Operation(Title = "Create Key", Description = "Opens the external MCP endpoint to clients that present the key, which is shown next, once. A new key replaces the current one, which clients then can no longer use.", Icon = "Key", RequiresAdministration = true, RequiresConfirmation = true)]
     public async Task<OneTimeSecret> CreateKeyAsync([FromServices] IUserAdministration administration, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(administration);
@@ -260,15 +241,15 @@ public partial class User : ITitleProvider
         ThrowIfRefused(result);
         return new OneTimeSecret(
             $"Key of {NameRules.McpUserName}",
-            "Clients of the external MCP endpoint must now present this key as a bearer token. It is shown only now; creating a key again replaces it.",
+            "Clients of the external MCP endpoint must present this key as a bearer token. It is shown only now; creating a key again replaces it.",
             result.McpKey!);
     }
 
     /// <summary>
-    /// Removes the key, after which clients of the external MCP endpoint present none. Only for the built-in user
+    /// Removes the key, which closes the external MCP endpoint until a key is created again. Only for the built-in user
     /// <see cref="NameRules.McpUserName"/>.
     /// </summary>
-    [Operation(Title = "Revoke Key", Description = "Without a key, every client that reaches the external MCP endpoint gets the roles of the built-in user " + NameRules.McpUserName + ".", Icon = "KeyOff", RequiresAdministration = true, RequiresConfirmation = true)]
+    [Operation(Title = "Revoke Key", Description = "Closes the external MCP endpoint: every client is refused until a key is created again.", Icon = "KeyOff", RequiresAdministration = true, RequiresConfirmation = true)]
     public async Task RevokeKeyAsync([FromServices] IUserAdministration administration, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(administration);

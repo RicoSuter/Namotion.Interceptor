@@ -89,8 +89,8 @@ public sealed class UserStore : IMcpClientAccess
     /// <inheritdoc />
     IReadOnlyCollection<string> IMcpClientAccess.Roles => McpRoles;
 
-    /// <summary>Whether the built-in user <see cref="NameRules.McpUserName"/> has a key, which clients must then present.</summary>
-    public bool RequiresKey => _state.McpKeyHash is not null;
+    /// <summary>Whether the built-in user <see cref="NameRules.McpUserName"/> has a key; without one the external MCP endpoint is closed.</summary>
+    public bool HasMcpKey => _state.McpKeyHash is not null;
 
     /// <summary>Whether <paramref name="presentedKey"/> is the key of the built-in user <see cref="NameRules.McpUserName"/>, compared in constant time; false when there is no key.</summary>
     public bool Verify(string presentedKey)

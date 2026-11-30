@@ -336,21 +336,24 @@ public sealed class RoleStore : IRoleStore
         Dictionary<string, (AuthorizationRole Role, string Stamp)> roles,
         List<(string? OriginalName, AuthorizationRole Role)> changes,
         string? renamedFrom,
-        string newName)
+        string savedName)
     {
         var current = roles.Values.Select(entry => entry.Role).ToList();
         var candidate = ApplyChanges(roles, changes, stamps: null).Values.Select(entry => entry.Role).ToList();
         var principalRoleSets = GetPrincipalRoleSets();
         var error = renamedFrom is null
             ? _authorizationService.ValidateRoles(current, candidate, principalRoleSets)
-            : _authorizationService.ValidateRoles(current, candidate, principalRoleSets, renamedFrom, newName);
+            : _authorizationService.ValidateRoles(current, candidate, principalRoleSets, renamedFrom, savedName);
+
+        // Also when nobody holds the role, which breaks no principal.
+        error ??= _authorizationService.GetRoleError(savedName, candidate);
         if (error is not null)
         {
             return error;
         }
 
         var people = _personRoleSets();
-        return FullAdministrators.GetRemovalError(_authorizationService, current, candidate, people, renamedFrom is null ? people : Rename(people, renamedFrom, newName));
+        return FullAdministrators.GetRemovalError(_authorizationService, current, candidate, people, renamedFrom is null ? people : Rename(people, renamedFrom, savedName));
     }
 
     private static List<PersonRoleSet> Rename(IReadOnlyCollection<PersonRoleSet> people, string oldName, string newName) =>

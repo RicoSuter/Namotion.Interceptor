@@ -42,8 +42,7 @@ internal static class AgentOrderAccess
     public static string? GetSetOrderError(
         RegisteredSubject folder, object?[] arguments, McpServerConfiguration configuration, IInterceptorSubject root)
     {
-        // A member that is added here and then refused keeps null, which is the same as no metadata.
-        if (MetadataValues.GetOrAddMember(folder, null) is not { } member || !configuration.IsAllowed(member, McpAccessActions.Write))
+        if (!AgentMetadataAccess.CanWriteMetadata(folder, null, configuration))
         {
             return AgentMetadataAccess.GetNotWritableMessage(GetToolPath(folder, configuration, root), null);
         }

@@ -5,6 +5,7 @@ using HomeBlaze.Abstractions.Metadata;
 using HomeBlaze.Authorization;
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services.Metadata;
+using Namotion.Interceptor;
 using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
@@ -201,6 +202,15 @@ internal sealed class PermissionDecisions : IUserPermissions
     public bool CanWrite(RegisteredSubjectProperty member) => IsSharedWithPrincipal(member) && _policy.CanWrite(member);
 
     /// <summary>
+    /// Whether the metadata may be written, decided as <see cref="CanWrite"/> decides about the member that holds it, also
+    /// while there is none, see <see cref="MetadataAuthorization.CanWriteMetadata"/>. False when there can be no such
+    /// metadata.
+    /// </summary>
+    public bool CanWriteMetadata(RegisteredSubject subject, string? propertyName) =>
+        _policy.CanWriteMetadata(subject, propertyName) &&
+        IsSharedWithPrincipal(subject.Subject, MetadataValues.GetMemberName(propertyName));
+
+    /// <summary>
     /// Whether the history of the member may be read: the member may be read, see <see cref="CanRead"/>, and the policy
     /// allows its history, or it is a member of a user the person may administer.
     /// </summary>
@@ -308,15 +318,10 @@ internal sealed class PermissionDecisions : IUserPermissions
         return false;
     }
 
-    private bool IsSharedWithPrincipal(RegisteredSubjectProperty member)
-    {
-        if (member.Subject is not IRoleScopedSubject scoped || !scoped.IsRoleScoped(member.Name))
-        {
-            return true;
-        }
+    private bool IsSharedWithPrincipal(RegisteredSubjectProperty member) => IsSharedWithPrincipal(member.Subject, member.Name);
 
-        return CanActThrough(scoped.ScopeRoles);
-    }
+    private bool IsSharedWithPrincipal(IInterceptorSubject subject, string memberName) =>
+        subject is not IRoleScopedSubject scoped || !scoped.IsRoleScoped(memberName) || CanActThrough(scoped.ScopeRoles);
 
     private static bool IsUserManagementMember(RegisteredSubjectProperty member) =>
         member.Subject is User ||

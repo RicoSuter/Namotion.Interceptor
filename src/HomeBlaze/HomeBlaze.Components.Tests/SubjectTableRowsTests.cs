@@ -54,7 +54,7 @@ public class SubjectTableRowsTests
     }
 
     private static string[] GetNames(IEnumerable<SubjectPropertyChild> rows) =>
-        rows.Select(SubjectTableRows.GetTitle).Order(StringComparer.Ordinal).ToArray();
+        rows.Select(row => SubjectTableRows.GetName(row, (row.Subject as ITitleProvider)?.Title)).Order(StringComparer.Ordinal).ToArray();
 
     [Fact]
     public void WhenSourceIsAFolder_ThenRowsAreItsChildren()
@@ -208,9 +208,9 @@ public class SubjectTableRowsTests
         var untitled = new TestDevice(_context);
 
         // Act
-        var byTitle = SubjectTableRows.GetTitle(new SubjectPropertyChild { Subject = titled, Index = "pump" });
-        var byKey = SubjectTableRows.GetTitle(new SubjectPropertyChild { Subject = untitled, Index = "spare" });
-        var byType = SubjectTableRows.GetTitle(new SubjectPropertyChild { Subject = untitled, Index = null });
+        var byTitle = SubjectTableRows.GetName(new SubjectPropertyChild { Subject = titled, Index = "pump" }, "Pump");
+        var byKey = SubjectTableRows.GetName(new SubjectPropertyChild { Subject = untitled, Index = "spare" }, title: null);
+        var byType = SubjectTableRows.GetName(new SubjectPropertyChild { Subject = untitled, Index = null }, string.Empty);
 
         // Assert
         Assert.Equal("Pump", byTitle);

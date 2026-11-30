@@ -66,7 +66,7 @@ public class ActionTargetCheckTests
     public void WhenTheRolesCannotBeUsed_ThenOnlyWhatAnAutomationNeverDoesIsAnError()
     {
         // Arrange
-        var check = Create("Ghost");
+        var check = Create("ghost");
 
         // Act
         var call = check.Check("r", Invoke("/Blinds/Close"));

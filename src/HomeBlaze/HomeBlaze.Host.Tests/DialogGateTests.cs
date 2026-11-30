@@ -71,16 +71,13 @@ public sealed class DialogGateTests : BunitContext, IAsyncLifetime
     // MudBlazor's services only dispose asynchronously, which xUnit 2 calls through IAsyncLifetime alone.
     Task IAsyncLifetime.DisposeAsync() => DisposeAsync().AsTask();
 
-    private RegisteredSubjectProperty PageMetadataMember =>
-        MetadataValues.GetOrAddMember(_graph.Page.TryGetRegisteredSubject()!, null)!;
-
     private IEnumerable<string?> SnackbarMessages => Services.GetRequiredService<ISnackbar>().ShownSnackbars.Select(snackbar => snackbar.Message);
 
     [Fact]
-    public async Task WhenTheViewerMayNotWriteTheMetadataMember_ThenTheMetadataDialogCannotSave()
+    public async Task WhenTheViewerMayNotWriteTheMetadata_ThenTheMetadataDialogCannotSave()
     {
         // Arrange
-        _permissions.CannotWrite.Add(PageMetadataMember);
+        _permissions.CannotWriteMetadata.Add((_graph.Page, null));
 
         // Act
         await ShowMetadataDialogAsync();
@@ -90,14 +87,14 @@ public sealed class DialogGateTests : BunitContext, IAsyncLifetime
     }
 
     [Fact]
-    public async Task WhenTheViewerMayNoLongerWriteTheMetadataMemberWhenSaveIsClicked_ThenNoMetadataIsWritten()
+    public async Task WhenTheViewerMayNoLongerWriteTheMetadataWhenSaveIsClicked_ThenNoMetadataIsWritten()
     {
         // Arrange
         await ShowMetadataDialogAsync();
         await _provider.Find("input[data-testid='metadata-navigation-title']").ChangeAsync(new ChangeEventArgs { Value = "Start" });
 
         // Act
-        _permissions.CannotWrite.Add(PageMetadataMember);
+        _permissions.CannotWriteMetadata.Add((_graph.Page, null));
         await _provider.Find("[data-testid='metadata-save']").ClickAsync(new MouseEventArgs());
 
         // Assert
@@ -107,7 +104,7 @@ public sealed class DialogGateTests : BunitContext, IAsyncLifetime
     }
 
     [Fact]
-    public async Task WhenTheViewerMayWriteTheMetadataMember_ThenTheMetadataDialogCanSave()
+    public async Task WhenTheViewerMayWriteTheMetadata_ThenTheMetadataDialogCanSave()
     {
         // Act
         await ShowMetadataDialogAsync();

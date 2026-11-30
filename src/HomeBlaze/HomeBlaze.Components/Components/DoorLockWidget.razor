@@ -30,7 +30,7 @@
         var isDenied = member is not null && !Permissions.CanInvoke(member);
         var label = !string.IsNullOrEmpty(widget.Label)
             ? widget.Label
-            : (target is null ? null : SubjectNames.TryGetTitle(target)) ?? path ?? string.Empty;
+            : Read(target, nameof(ITitleProvider.Title), (target as ITitleProvider)?.Title) is { Length: > 0 } title ? title : path ?? string.Empty;
         var subtitle = widget.Subtitle ?? (target is null ? null : appearance.Subtitle);
         var disabled = IsEditing || _isRunning || operation is null || isDenied;
 
@@ -77,16 +77,13 @@
             ? null
             : ValueReader.ResolveSubject(PathResolver, widget, path, Permissions) as IDoorLockState as IInterceptorSubject;
         // A state the viewer may not read is unknown, as a missing one is.
-        var lockState = CanRead(target, nameof(IDoorLockState.LockState)) ? (target as IDoorLockState)?.LockState : null;
-        var doorState = CanRead(target, nameof(IDoorSensor.DoorState)) ? (target as IDoorSensor)?.DoorState : null;
+        var lockState = Read(target, nameof(IDoorLockState.LockState), (target as IDoorLockState)?.LockState);
+        var doorState = Read(target, nameof(IDoorSensor.DoorState), (target as IDoorSensor)?.DoorState);
         var appearance = DoorLockDisplay.Get(lockState, doorState, Permissions, valueMap, target, PathResolver, TimeZone);
         var property = target is not null && appearance.Operation is { } name ? target.TryGetRegisteredProperty(name) : null;
         var operation = property?.TryGetMethodMetadata() is { } method && property.IsMethodEnabled() ? method : null;
         return (target, appearance, operation, operation is null ? null : property);
     }
-
-    private bool CanRead(IInterceptorSubject? target, string propertyName) =>
-        target?.TryGetRegisteredProperty(propertyName) is { } property && Permissions.CanRead(property);
 
     private async Task RunAsync()
     {

@@ -27,8 +27,8 @@ public sealed class AgentEditComponentTests : BunitContext, IAsyncLifetime
 
     public AgentEditComponentTests()
     {
-        // The graph has two custom roles whose names differ only in case, so neither can be used.
-        _root = CreateRootWithUnusableRoles();
+        // The graph has a custom role whose name breaks the name rule, so it cannot be used.
+        _root = CreateRootWithUnusableRole();
         _services = AgentTestContext.CreateServices(_root);
         JSInterop.Mode = JSRuntimeMode.Loose;
         Services.AddMudServices();
@@ -161,7 +161,7 @@ public sealed class AgentEditComponentTests : BunitContext, IAsyncLifetime
         Assert.False(component.FindComponent<MudForm>().Instance.Disabled);
     }
 
-    private static AgentTestRoot CreateRootWithUnusableRoles()
+    private static AgentTestRoot CreateRootWithUnusableRole()
     {
         // The attribute initializer marks the configuration members, which the viewer administers.
         var context = InterceptorSubjectContext.Create()
@@ -169,7 +169,6 @@ public sealed class AgentEditComponentTests : BunitContext, IAsyncLifetime
             .WithRegistry()
             .WithLifecycle()
             .WithService<IPropertyLifecycleHandler>(() => new PropertyAttributeInitializer(), handler => handler is PropertyAttributeInitializer);
-        // A path character is not allowed in a role name, so the role cannot be used.
         var authorization = new Authorization.Authorization();
         authorization.ReplaceRoles([new AuthorizationRole { Name = "kitchen/lights" }]);
         return new AgentTestRoot(context)

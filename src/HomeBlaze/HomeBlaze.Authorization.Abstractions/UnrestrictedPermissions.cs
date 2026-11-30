@@ -33,6 +33,9 @@ public sealed class UnrestrictedPermissions : IUserPermissions
     public bool CanWrite(RegisteredSubjectProperty member) => true;
 
     /// <inheritdoc />
+    public bool CanWriteMetadata(RegisteredSubject subject, string? propertyName) => true;
+
+    /// <inheritdoc />
     public bool CanInvoke(RegisteredSubjectProperty member) => true;
 
     /// <inheritdoc />

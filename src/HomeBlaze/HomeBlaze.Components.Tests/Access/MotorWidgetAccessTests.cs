@@ -71,8 +71,48 @@ public sealed class MotorWidgetAccessTests : BunitContext, IAsyncLifetime
         Assert.Equal(2000, _motor.TargetSpeed);
     }
 
-    private IRenderedComponent<MotorWidgetComponent> RenderWidget() =>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void WhenTheTargetSpeedIsNotReadable_ThenNeitherTheTextNorTheSliderNorTheBarTellsIt(bool isEditing)
+    {
+        // Arrange
+        _motor.CurrentSpeed = 500;
+        _permissions.CannotRead.Add(_motor.TryGetRegisteredSubject()!.TryGetProperty(nameof(Motor.TargetSpeed))!);
+
+        // Act
+        var widget = RenderWidget(isEditing);
+
+        // Assert
+        Assert.Contains("500", widget.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("1000", widget.Markup, StringComparison.Ordinal);
+        Assert.False(widget.HasComponent<MudSlider<int>>());
+        Assert.False(widget.HasComponent<MudProgressLinear>());
+    }
+
+    [Fact]
+    public void WhenTheTemperatureAndTheStatusAreNotReadable_ThenNoColorTellsThem()
+    {
+        // Arrange
+        _motor.Temperature = 80m;
+        _motor.Status = MotorStatus.Error;
+        var shown = RenderWidget(isEditing: false);
+        var shownColors = shown.FindComponents<MudIcon>().Select(icon => icon.Instance.Color).ToArray();
+        _permissions.CannotRead.Add(_motor.TryGetRegisteredSubject()!.TryGetProperty(nameof(Motor.Temperature))!);
+        _permissions.CannotRead.Add(_motor.TryGetRegisteredSubject()!.TryGetProperty(nameof(Motor.Status))!);
+
+        // Act
+        var hidden = RenderWidget(isEditing: false);
+
+        // Assert
+        Assert.Equal([Color.Error, Color.Error], shownColors);
+        Assert.All(hidden.FindComponents<MudIcon>(), icon => Assert.Equal(Color.Default, icon.Instance.Color));
+        Assert.DoesNotContain("80", hidden.Find(".mud-paper").TextContent, StringComparison.Ordinal);
+        Assert.Empty(hidden.FindAll(".mud-chip"));
+    }
+
+    private IRenderedComponent<MotorWidgetComponent> RenderWidget(bool isEditing = true) =>
         Render<MotorWidgetComponent>(parameters => parameters
             .Add(component => component.Subject, _motor)
-            .AddCascadingValue("IsEditing", true));
+            .AddCascadingValue("IsEditing", isEditing));
 }

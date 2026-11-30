@@ -18,7 +18,7 @@
     var maximum = control.Maximum;
     var map = control.Map;
     var property = ValueReader.ResolveProperty(PathResolver, control, path, Permissions);
-    var kind = ControlKindResolver.Resolve(property, minimum, maximum, out var sliderRange);
+    var kind = ControlKindResolver.Resolve(property, minimum, maximum, Permissions, out var sliderRange);
 
     // The operation button, the switch and the slider ignore the map, so that their label error is the only one they can have.
     if (labelError is not null && kind is ControlKind.OperationButton or ControlKind.Switch or ControlKind.Slider)
@@ -36,7 +36,7 @@
     else if (kind == ControlKind.Slider)
     {
         @* The ends of the range that the kind was chosen by, so that the slider does not look them up again. *@
-        <SliderView Property="@property" Path="@path" Label="@label" Minimum="@sliderRange.Minimum" Maximum="@sliderRange.Maximum" Step="@control.Step" />
+        <SliderView Property="@property" Path="@path" Label="@label" Minimum="@sliderRange.Minimum" Maximum="@sliderRange.Maximum" HasHiddenLimit="@sliderRange.HasHiddenLimit" Step="@control.Step" />
     }
     else
     {

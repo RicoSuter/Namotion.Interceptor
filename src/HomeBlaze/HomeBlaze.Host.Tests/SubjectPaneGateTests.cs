@@ -208,7 +208,7 @@ public sealed class SubjectPaneGateTests : BunitContext, IAsyncLifetime
     public void WhenTheViewerMayNotWriteTheMetadataOfAFolder_ThenItsPaneShowsNoReorderButton()
     {
         // Arrange
-        _permissions.CannotWrite.Add(MetadataValues.GetOrAddMember(_graph.Storage.TryGetRegisteredSubject()!, null)!);
+        _permissions.CannotWriteMetadata.Add((_graph.Storage, null));
 
         // Act
         var panel = RenderPanel(_graph.Storage);
@@ -217,10 +217,17 @@ public sealed class SubjectPaneGateTests : BunitContext, IAsyncLifetime
         Assert.Empty(panel.FindAll("[data-testid='reorder-children-button']"));
     }
 
-    [Fact]
-    public void WhenThePaneOfAFolderWithoutMetadataRenders_ThenTheCheckOfItsReorderButtonAddsNoProperty()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void WhenThePaneOfAFolderWithoutMetadataRenders_ThenTheCheckOfItsReorderButtonAddsNoProperty(bool mayWriteMetadata)
     {
         // Arrange
+        if (!mayWriteMetadata)
+        {
+            _permissions.CannotWriteMetadata.Add((_graph.Storage, null));
+        }
+
         var storage = _graph.Storage.TryGetRegisteredSubject()!;
         var pathResolver = Services.GetRequiredService<SubjectPathResolver>();
         var propertyCount = storage.Properties.Length;
@@ -230,7 +237,7 @@ public sealed class SubjectPaneGateTests : BunitContext, IAsyncLifetime
         var panel = RenderPanel(_graph.Storage);
 
         // Assert
-        Assert.Single(panel.FindAll("[data-testid='reorder-children-button']"));
+        Assert.Equal(mayWriteMetadata ? 1 : 0, panel.FindAll("[data-testid='reorder-children-button']").Count);
         Assert.Null(storage.TryGetProperty(KnownAttributes.Metadata));
         Assert.Equal(propertyCount, storage.Properties.Length);
         Assert.Equal(pathsVersion, pathResolver.PathsVersion);
@@ -255,7 +262,7 @@ public sealed class SubjectPaneGateTests : BunitContext, IAsyncLifetime
         var order = _graph.Storage.ChildOrder;
 
         // Act
-        _permissions.CannotWrite.Add(MetadataValues.GetOrAddMember(_graph.Storage.TryGetRegisteredSubject()!, null)!);
+        _permissions.CannotWriteMetadata.Add((_graph.Storage, null));
         await panel.InvokeAsync(() => panel.Instance.OnChildDropped("data.json", "page.md"));
 
         // Assert

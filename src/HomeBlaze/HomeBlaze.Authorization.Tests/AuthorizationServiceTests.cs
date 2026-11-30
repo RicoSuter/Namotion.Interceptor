@@ -205,7 +205,7 @@ public sealed class AuthorizationServiceTests : IDisposable
         var result = _service.GetPolicy(["custom"]);
 
         // Assert
-        var expected = $"Path pattern '{pattern}' of role 'custom' must start with '/'.";
+        var expected = $"Path pattern '{pattern}' of role 'custom' must start with the path separator '/'.";
         Assert.Same(AuthorizationPolicy.DenyAll, result.Policy);
         Assert.Equal(expected, result.Error);
         await StatusAssert.EqualAsync(expected, () => role.Status);
@@ -224,7 +224,7 @@ public sealed class AuthorizationServiceTests : IDisposable
         // Assert
         Assert.Same(AuthorizationPolicy.DenyAll, result.Policy);
         await StatusAssert.EqualAsync(
-            "Path pattern '/' of role 'custom' matches no member; use '/**' for every member, or '/*' for the members of the root.",
+            "Path pattern '/' of role 'custom' matches no member; use '/**' for the subject and everything below it, or '/*' for its members.",
             () => role.Status);
     }
 
@@ -241,7 +241,7 @@ public sealed class AuthorizationServiceTests : IDisposable
 
         // Assert
         Assert.Same(AuthorizationPolicy.DenyAll, result.Policy);
-        Assert.Equal("Path pattern 'Home/**' of role 'included' must start with '/'.", result.Error);
+        Assert.Equal("Path pattern 'Home/**' of role 'included' must start with the path separator '/'.", result.Error);
         await StatusAssert.EqualAsync(result.Error, () => including.Status);
     }
 
@@ -328,31 +328,6 @@ public sealed class AuthorizationServiceTests : IDisposable
     }
 
     [Theory]
-    [InlineData("kitchen/lights")]
-    [InlineData("lights[0]")]
-    [InlineData("Kitchen")]
-    [InlineData("kitchen\u200B")]
-    public async Task WhenACustomRoleNameBreaksTheNameRule_ThenItIsUnavailableWithAStatusAndOtherRolesStillCompile(string name)
-    {
-        // Arrange
-        var invalid = new Role { Allow = [ReadPlain()] };
-        AddAuthorization((name, invalid), ("good", new Role { Allow = [ReadPlain()] }));
-        var expectedStatus = NameRules.GetNameError(name, "role name");
-
-        // Act
-        var invalidResult = _service.GetPolicy([name]);
-        var goodResult = _service.GetPolicy(["good"]);
-
-        // Assert
-        Assert.Same(AuthorizationPolicy.DenyAll, invalidResult.Policy);
-        Assert.Equal($"Role '{name}' is unavailable: {expectedStatus}", invalidResult.Error);
-        Assert.Equal(expectedStatus, _service.GetUnavailableRoles()[name]);
-        Assert.DoesNotContain(name, _service.GetRoleNames());
-        Assert.Null(goodResult.Error);
-        await StatusAssert.EqualAsync(expectedStatus, () => invalid.Status);
-    }
-
-    [Theory]
     [InlineData("lightoperator")]
     [InlineData("light-operator.2")]
     [InlineData("system")]
@@ -366,15 +341,16 @@ public sealed class AuthorizationServiceTests : IDisposable
     }
 
     [Theory]
+    [InlineData("")]
     [InlineData(" ")]
-    [InlineData("kitchen ")]
-    [InlineData(" kitchen")]
-    [InlineData("Light operator.2")]
     [InlineData("OPERATOR")]
     [InlineData("System")]
     [InlineData("a/b")]
-    [InlineData("light\u200Boperator")]
+    [InlineData("light operator")]
+    [InlineData("kitchen ")]
+    [InlineData(" kitchen")]
     [InlineData("kit\tchen")]
+    [InlineData("light\u200Boperator")]
     [InlineData("kitchen\U000E0041")] // a tag character, outside the BMP
     [InlineData("\u06A9\u062A\u0627\u0628\u200C\u062E\u0627\u0646\u0647")]
     [InlineData("\U0001F9D1\u200D\U0001F373 kitchen")]
@@ -384,8 +360,8 @@ public sealed class AuthorizationServiceTests : IDisposable
         var error = AuthorizationService.GetRoleNameError(name);
 
         // Assert
-        Assert.Equal(NameRules.GetNameError(name, "role name"), error);
         Assert.NotNull(error);
+        Assert.Equal(NameRules.GetNameError(name, "role name"), error);
     }
 
     [Fact]
@@ -399,31 +375,51 @@ public sealed class AuthorizationServiceTests : IDisposable
     }
 
     [Theory]
-    [InlineData("kitchen ")]
-    [InlineData(" kitchen")]
-    [InlineData("kit\u200Bchen")]
-    [InlineData("kit\u200Cchen")]
-    [InlineData("kit\u200Dchen")]
-    [InlineData("kit\u0007chen")]
-    [InlineData("kit\U000E0041chen")]
-    public async Task WhenACustomRoleNameHasOuterWhitespaceOrAnInvisibleCharacter_ThenOnlyThatRoleIsUnavailable(string name)
+    [InlineData("")]
+    [InlineData("kitchen/lights")]
+    [InlineData("lights[0]")]
+    [InlineData("Kitchen")]
+    [InlineData("READER")]
+    [InlineData("System")]
+    [InlineData("kitchen\u200B")]
+    public async Task WhenACustomRoleNameBreaksTheNameRule_ThenItIsUnavailableWithAStatusAndOtherRolesStillCompile(string name)
     {
         // Arrange
-        var badlyNamed = new Role { Allow = [ReadPlain()] };
-        AddAuthorization((name, badlyNamed), ("good", new Role { Allow = [ReadPlain()] }));
+        var invalid = new Role { Allow = [ReadPlain()] };
+        AddAuthorization((name, invalid), ("good", new Role { Allow = [ReadPlain()] }));
+        var expectedStatus = NameRules.GetNameError(name, "role name");
 
         // Act
-        var badlyNamedResult = _service.GetPolicy([name]);
+        var invalidResult = _service.GetPolicy([name]);
         var goodResult = _service.GetPolicy(["good"]);
         var readerResult = _service.GetPolicy([BuiltInRoles.ReaderName]);
 
         // Assert
-        Assert.Same(AuthorizationPolicy.DenyAll, badlyNamedResult.Policy);
+        Assert.NotNull(expectedStatus);
+        Assert.Same(AuthorizationPolicy.DenyAll, invalidResult.Policy);
+        Assert.Equal(name.Length == 0 ? "A role name is empty." : $"Role '{name}' is unavailable: {expectedStatus}", invalidResult.Error);
+        Assert.Equal(expectedStatus, _service.GetUnavailableRoles()[name]);
+        Assert.DoesNotContain(name, _service.GetRoleNames());
         Assert.Null(goodResult.Error);
-        Assert.True(goodResult.Policy.CanRead(Member(nameof(TagTestSubject.Plain))));
         Assert.Null(readerResult.Error);
-        Assert.Contains(name, _service.GetUnavailableRoles().Keys);
-        await StatusAssert.NotNullAsync(() => badlyNamed.Status);
+        await StatusAssert.EqualAsync(expectedStatus, () => invalid.Status);
+    }
+
+    [Fact]
+    public void WhenARoleIsNamedInAnotherCase_ThenItIsUnknown()
+    {
+        // Arrange
+        AddAuthorization(("custom", new Role { Allow = [ReadPlain()] }), ("including", new Role { Includes = ["Custom"] }));
+
+        // Act
+        var custom = _service.GetPolicy(["Custom"]);
+        var including = _service.GetPolicy(["including"]);
+        var builtIn = _service.GetPolicy(["Reader"]);
+
+        // Assert
+        Assert.Equal("Role 'Custom' is not defined.", custom.Error);
+        Assert.Equal("Role 'including' includes 'Custom', which is not defined.", including.Error);
+        Assert.Equal("Role 'Reader' is not defined.", builtIn.Error);
     }
 
     [Fact]
@@ -616,7 +612,7 @@ public sealed class AuthorizationServiceTests : IDisposable
     }
 
     [Fact]
-    public void WhenTheSameNamesAreAskedInAnotherOrder_ThenTheCachedPolicyIsReturned()
+    public void WhenTheSameNamesAreAskedInAnotherOrderAndTwice_ThenTheCachedPolicyIsReturned()
     {
         // Arrange
         AddAuthorization(("custom", new Role { Allow = [ReadPlain()] }));
@@ -639,7 +635,7 @@ public sealed class AuthorizationServiceTests : IDisposable
         var firstAgent = new object();
         var secondAgent = new object();
         _service.SetPrincipalRoles(firstAgent, ["custom", "custom"]);
-        _service.SetPrincipalRoles(secondAgent, ["custom", "CUSTOM", BuiltInRoles.ReaderName]);
+        _service.SetPrincipalRoles(secondAgent, ["custom", BuiltInRoles.ReaderName]);
         await StatusAssert.EqualAsync(2, () => role.UsedByAgents);
 
         // Act
@@ -760,15 +756,15 @@ public sealed class AuthorizationServiceTests : IDisposable
     public void WhenSeveralAuthorizationsExist_ThenTheirCustomRolesAreListedAsUnavailable()
     {
         // Arrange
-        var first = new Authorization { Roles = new Dictionary<string, Role> { ["First"] = new() } };
-        var second = new Authorization { Roles = new Dictionary<string, Role> { ["Second"] = new() } };
+        var first = new Authorization { Roles = new Dictionary<string, Role> { ["first"] = new() } };
+        var second = new Authorization { Roles = new Dictionary<string, Role> { ["second"] = new() } };
         _root.Children = new Dictionary<string, IInterceptorSubject> { ["Authorization"] = first, ["Authorization2"] = second };
 
         // Act
         var unavailable = _service.GetUnavailableRoles();
 
         // Assert
-        Assert.Equal(["First", "Second"], unavailable.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(["first", "second"], unavailable.Keys.Order(StringComparer.Ordinal));
         Assert.All(unavailable.Values, reason => Assert.Equal(AuthorizationSnapshot.SeveralAuthorizationsStatus, reason));
     }
 
@@ -880,7 +876,7 @@ public sealed class AuthorizationServiceTests : IDisposable
         var role = new Role { Deny = [new PermissionRule { Paths = ["/Kitchen*"], Actions = [PermissionAction.Read] }] };
         _root.Children = new Dictionary<string, IInterceptorSubject>
         {
-            ["kitchen*"] = new TagTestSubject(),
+            ["Kitchen*"] = new TagTestSubject(),
             ["Authorization"] = new Authorization { Roles = new Dictionary<string, Role> { ["custom"] = role } }
         };
 

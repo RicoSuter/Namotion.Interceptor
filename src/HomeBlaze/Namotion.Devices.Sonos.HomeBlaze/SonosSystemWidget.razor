@@ -2,58 +2,72 @@
 @inherits PermissionsComponentBase
 @implements ISubjectComponent
 
-<MudPaper Class="pa-4">
-    <MudStack Spacing="2">
-        <MudStack Row="true" AlignItems="AlignItems.Center">
-            <MudIcon Icon="@Icons.Material.Filled.LibraryMusic" Class="mr-2" />
-            <MudText Typo="Typo.h6">Sonos</MudText>
-            <MudSpacer />
-            <MudChip T="string" Size="Size.Small" Variant="Variant.Filled"
-                     Color="@(SystemSubject?.IsConnected == true ? Color.Success : Color.Error)">
-                @(SystemSubject?.IsConnected == true ? "Connected" : "Disconnected")
-            </MudChip>
-            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined"
-                     Color="@(SystemSubject?.AreEventsActive == true ? Color.Success : Color.Warning)">
-                @(SystemSubject?.AreEventsActive == true ? "Events: live" : "Events: polling only")
-            </MudChip>
-        </MudStack>
-
-        <MudDivider />
-
-        <MudStack Row="true" Spacing="4">
-            <MudStack>
-                <MudText Typo="Typo.caption">Rooms</MudText>
-                <MudText Typo="Typo.h5">@ShownPlayers.Count()</MudText>
-            </MudStack>
-            <MudStack>
-                <MudText Typo="Typo.caption">Groups</MudText>
-                <MudText Typo="Typo.h5">@(SystemSubject?.Groups.Values.Count(group => Permissions.CanShow(group)) ?? 0)</MudText>
-            </MudStack>
-        </MudStack>
-
-        @foreach (var player in ShownPlayers)
-        {
-            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
-                <MudIcon Size="Size.Small"
-                         Icon="@(player.IsPlaying == true ? Icons.Material.Filled.PlayCircle : Icons.Material.Filled.Speaker)"
-                         Color="@(player.IsConnected ? Color.Default : Color.Error)" />
-                <MudText Typo="Typo.body2">@player.RoomName</MudText>
-                @if (player.IsPlaying == true && SonosTrackText.GetTitle(player.CurrentTrackTitle, player.SourceTitle) is { } title)
+@if (Subject is SonosSystem system)
+{
+    // A value the roles hide is left out, and a room they hide is neither listed nor counted.
+    var players = Shown(system, nameof(SonosSystem.Players), system.Players.Values)?.ToList();
+    <MudPaper Class="pa-4">
+        <MudStack Spacing="2">
+            <MudStack Row="true" AlignItems="AlignItems.Center">
+                <MudIcon Icon="@Icons.Material.Filled.LibraryMusic" Class="mr-2" />
+                <MudText Typo="Typo.h6">Sonos</MudText>
+                <MudSpacer />
+                @if (Read<bool>(system, nameof(SonosSystem.IsConnected), system.IsConnected) is { } isConnected)
                 {
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@title</MudText>
+                    <MudChip T="string" Size="Size.Small" Variant="Variant.Filled" Color="@(isConnected ? Color.Success : Color.Error)">
+                        @(isConnected ? "Connected" : "Disconnected")
+                    </MudChip>
+                }
+                @if (Read<bool>(system, nameof(SonosSystem.AreEventsActive), system.AreEventsActive) is { } areEventsActive)
+                {
+                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@(areEventsActive ? Color.Success : Color.Warning)">
+                        @(areEventsActive ? "Events: live" : "Events: polling only")
+                    </MudChip>
                 }
             </MudStack>
-        }
-    </MudStack>
-</MudPaper>
+
+            <MudDivider />
+
+            <MudStack Row="true" Spacing="4">
+                @if (players is not null)
+                {
+                    <MudStack>
+                        <MudText Typo="Typo.caption">Rooms</MudText>
+                        <MudText Typo="Typo.h5">@players.Count</MudText>
+                    </MudStack>
+                }
+                @if (CountShown(system, nameof(SonosSystem.Groups), system.Groups.Values) is { } groupCount)
+                {
+                    <MudStack>
+                        <MudText Typo="Typo.caption">Groups</MudText>
+                        <MudText Typo="Typo.h5">@groupCount</MudText>
+                    </MudStack>
+                }
+            </MudStack>
+
+            @foreach (var player in players ?? [])
+            {
+                var isPlaying = Read(player, nameof(SonosPlayer.IsPlaying), player.IsPlaying) == true;
+                var isDisconnected = Read<bool>(player, nameof(SonosPlayer.IsConnected), player.IsConnected) == false;
+                var title = SonosTrackText.GetTitle(
+                    Read(player, nameof(SonosPlayer.CurrentTrackTitle), player.CurrentTrackTitle),
+                    Read(player, nameof(SonosPlayer.SourceTitle), player.SourceTitle));
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                    <MudIcon Size="Size.Small"
+                             Icon="@(isPlaying ? Icons.Material.Filled.PlayCircle : Icons.Material.Filled.Speaker)"
+                             Color="@(isDisconnected ? Color.Error : Color.Default)" />
+                    <MudText Typo="Typo.body2">@(Read(player, nameof(SonosPlayer.RoomName), player.RoomName) ?? "Room")</MudText>
+                    @if (isPlaying && title is not null)
+                    {
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">@title</MudText>
+                    }
+                </MudStack>
+            }
+        </MudStack>
+    </MudPaper>
+}
 
 @code {
     [Parameter]
     public IInterceptorSubject? Subject { get; set; }
-
-    private SonosSystem? SystemSubject => Subject as SonosSystem;
-
-    // A room the roles hide is neither listed nor counted.
-    private IEnumerable<SonosPlayer> ShownPlayers =>
-        SystemSubject?.Players.Values.Where(player => Permissions.CanShow(player)) ?? [];
 }

@@ -52,6 +52,26 @@ public sealed class AuthorizationPolicy
         return IsAllowed(member, GetBit(action));
     }
 
+    /// <summary>
+    /// Whether the action would be allowed on a member that is not in the registry, decided as
+    /// <see cref="IsAllowed(RegisteredSubjectProperty, PermissionAction)"/> decides about a registered member, also when
+    /// the paths of its subject cannot all be listed. Adds nothing to the registry, and asks neither the tag nor the path
+    /// provider about the member.
+    /// </summary>
+    /// <exception cref="ArgumentException">The description is its default value, or the action is not a known action of this policy; <see cref="DenyAll"/> answers no to any action instead.</exception>
+    public bool IsAllowed(in MemberDescription member, PermissionAction action)
+    {
+        if (member.Parent is null)
+        {
+            throw new ArgumentException("The description is the default value of its type and describes no member.", nameof(member));
+        }
+
+        var bit = GetBit(action);
+        var context = new MatchContext();
+        context.SetMember(member);
+        return IsAllowedAlone(bit, ref context);
+    }
+
     /// <summary>Whether the member may be read.</summary>
     public bool CanRead(RegisteredSubjectProperty member)
     {
@@ -152,13 +172,19 @@ public sealed class AuthorizationPolicy
     {
         var context = new MatchContext();
         context.SetMember(member);
-        var allowed = IsAllowed(bit, ref context);
-        context.ReturnRentedState();
-        return allowed;
+        return IsAllowedAlone(bit, ref context);
     }
 
     private bool IsAllowed(ulong bit, ref MatchContext context)
         => FindMatch(_allow, bit, isDeny: false, ref context) is not null && FindMatch(_deny, bit, isDeny: true, ref context) is null;
+
+    // Answers a question that is not part of a subject evaluation.
+    private bool IsAllowedAlone(ulong bit, ref MatchContext context)
+    {
+        var allowed = IsAllowed(bit, ref context);
+        context.ReturnRentedState();
+        return allowed;
+    }
 
     private CompiledRule? FindMatch(CompiledRule[] rules, ulong bit, bool isDeny, ref MatchContext context)
     {
@@ -183,7 +209,7 @@ public sealed class AuthorizationPolicy
         {
             if (!context.IsMemberNameResolved)
             {
-                context.MemberName = GetName(context.Member);
+                context.MemberName = GetName(context.Member!);
                 context.IsMemberNameResolved = true;
             }
 
@@ -199,7 +225,7 @@ public sealed class AuthorizationPolicy
             return false;
         }
 
-        if (rule.Types is not null && !TypeNames.IsAssignableToAny(context.Member.Parent.Subject.GetType(), rule.Types))
+        if (rule.Types is not null && !TypeNames.IsAssignableToAny(context.Parent.Subject.GetType(), rule.Types))
         {
             return false;
         }
@@ -218,7 +244,7 @@ public sealed class AuthorizationPolicy
 
         if (!context.HasPaths)
         {
-            context.Paths = GetPaths(context.Member.Parent, ref context);
+            context.Paths = GetPaths(context.Parent, ref context);
             context.HasPaths = true;
         }
 
@@ -227,7 +253,7 @@ public sealed class AuthorizationPolicy
             return true;
         }
 
-        context.MemberSegment ??= SubjectPaths.GetSegment(_pathProvider, context.Member);
+        context.MemberSegment ??= SubjectPaths.GetSegment(_pathProvider, context.Member!);
         return context.Paths.AnyMatches(rule.Paths, context.MemberSegment, isDeny);
     }
 
@@ -235,7 +261,7 @@ public sealed class AuthorizationPolicy
     {
         if (context.Tags.IsDefault)
         {
-            var tags = _tagProvider.GetTags(context.Member);
+            var tags = _tagProvider.GetTags(context.Member!);
             if (tags.IsDefault)
             {
                 throw new InvalidOperationException(
@@ -484,7 +510,10 @@ public sealed class AuthorizationPolicy
     // The facts one question derives, each at most once and only when a rule needs it.
     private struct MatchContext
     {
-        public RegisteredSubjectProperty Member;
+        public RegisteredSubject Parent;
+
+        // Null for a described member, whose name, tags and segment are set from the start.
+        public RegisteredSubjectProperty? Member;
         public string? MemberName;
         public bool IsMemberNameResolved;
         public ImmutableArray<string> Tags;
@@ -505,11 +534,22 @@ public sealed class AuthorizationPolicy
         // The paths belong to the subject, not the member, so they are kept for the next member of the same subject.
         public void SetMember(RegisteredSubjectProperty member)
         {
+            Parent = member.Parent;
             Member = member;
             MemberName = null;
             IsMemberNameResolved = false;
             Tags = default;
             MemberSegment = null;
+        }
+
+        public void SetMember(in MemberDescription member)
+        {
+            Parent = member.Parent!;
+            Member = null;
+            MemberName = member.Name;
+            IsMemberNameResolved = true;
+            Tags = member.Tags;
+            MemberSegment = member.Segment;
         }
 
         public void ReturnRentedState()

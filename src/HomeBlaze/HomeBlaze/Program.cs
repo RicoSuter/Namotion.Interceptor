@@ -92,7 +92,8 @@ builder.Services.AddHomeBlazeMcpToolProvider(context => new HistoryMcpToolProvid
 builder.Services.AddHomeBlazeAgents();
 builder.Services.AddHomeBlazeAutomation();
 
-// The external MCP server at /mcp (default: off, enabled in Development). The built-in agents do not use it.
+// The external MCP server at /mcp (default: off, enabled in Development), closed until the MCP user has a key. The
+// built-in agents do not use it.
 var mcpEnabled = builder.Configuration.GetValue("McpServer:Enabled", false);
 if (mcpEnabled)
 {
@@ -220,8 +221,8 @@ if (!app.Environment.IsDevelopment())
     app.UseHttpsRedirection();
 }
 
-// The external MCP server endpoint, if enabled, is not signed in with the session cookie: the key of the MCP user, when
-// it has one, guards it, and the policy of that user's roles decides what its tools may do.
+// The external MCP server endpoint, if enabled, is not signed in with the session cookie: the key of the MCP user guards
+// it, and the policy of that user's roles decides what its tools may do.
 app.UseHomeBlazeWebAuthentication(mcpEnabled ? new PathString("/mcp") : null);
 app.UseAntiforgery();
 

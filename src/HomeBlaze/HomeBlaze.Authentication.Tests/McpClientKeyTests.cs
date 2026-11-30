@@ -41,25 +41,25 @@ public class McpClientKeyTests
     }
 
     [Fact]
-    public async Task WhenNoKeyExists_ThenNoKeyIsRequiredAndNothingVerifies()
+    public async Task WhenNoKeyExists_ThenTheStoreHasNoneAndNothingVerifies()
     {
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
         var access = graph.UserStore;
 
         // Act
-        var requiresKey = access.RequiresKey;
+        var hasKey = access.HasMcpKey;
         var verifies = access.Verify(string.Empty);
 
         // Assert
-        Assert.False(requiresKey);
+        Assert.False(hasKey);
         Assert.False(verifies);
         Assert.Equal([BuiltInRoles.ReaderName], ((IMcpClientAccess)access).Roles);
         Assert.False(graph.Authorization.Users[NameRules.McpUserName].HasKey);
     }
 
     [Fact]
-    public async Task WhenAFullAdministratorCreatesTheKey_ThenTheStoreRequiresAndVerifiesIt()
+    public async Task WhenAFullAdministratorCreatesTheKey_ThenTheStoreHasAndVerifiesIt()
     {
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
@@ -73,7 +73,7 @@ public class McpClientKeyTests
         // Assert
         Assert.True(result.Succeeded, result.Error);
         Assert.StartsWith("hb_", result.McpKey);
-        Assert.True(access.RequiresKey);
+        Assert.True(access.HasMcpKey);
         Assert.True(access.Verify(result.McpKey!));
         Assert.False(access.Verify(result.McpKey + "x"));
         Assert.True(graph.Authorization.Users[NameRules.McpUserName].HasKey);
@@ -83,7 +83,7 @@ public class McpClientKeyTests
     }
 
     [Fact]
-    public async Task WhenAFullAdministratorRevokesTheKey_ThenNoKeyIsRequiredAndTheOldOneNoLongerVerifies()
+    public async Task WhenAFullAdministratorRevokesTheKey_ThenTheStoreHasNoneAndTheOldOneNoLongerVerifies()
     {
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
@@ -97,28 +97,28 @@ public class McpClientKeyTests
         // Assert
         Assert.True(result.Succeeded, result.Error);
         Assert.Null(result.McpKey);
-        Assert.False(access.RequiresKey);
+        Assert.False(access.HasMcpKey);
         Assert.False(access.Verify(created.McpKey!));
         Assert.False(graph.Authorization.Users[NameRules.McpUserName].HasKey);
         Assert.Null(await GetStoredHashAsync(graph));
     }
 
     [Fact]
-    public async Task WhenTheStoreLoads_ThenAKeyStoredBeforeIsRequired()
+    public async Task WhenTheStoreLoads_ThenItHasTheKeyStoredBefore()
     {
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
         var mcp = (await graph.UserManager.FindByNameAsync(NameRules.McpUserName))!;
         var key = (await McpClientKey.CreateAsync(graph.UserManager, mcp)).Key!;
         var access = graph.UserStore;
-        var requiredBeforeLoad = access.RequiresKey;
+        var hadKeyBeforeLoad = access.HasMcpKey;
 
         // Act
         await graph.UserStore.LoadAsync(CancellationToken.None);
 
         // Assert
-        Assert.False(requiredBeforeLoad);
-        Assert.True(access.RequiresKey);
+        Assert.False(hadKeyBeforeLoad);
+        Assert.True(access.HasMcpKey);
         Assert.True(access.Verify(key));
         Assert.True(graph.Authorization.Users[NameRules.McpUserName].HasKey);
     }
@@ -174,7 +174,7 @@ public class McpClientKeyTests
         // Assert
         Assert.Equal(UserStore.ActorRefusal, create.Error);
         Assert.Equal(UserStore.ActorRefusal, revoke.Error);
-        Assert.False(graph.UserStore.RequiresKey);
+        Assert.False(graph.UserStore.HasMcpKey);
     }
 
     [Fact]
@@ -190,7 +190,7 @@ public class McpClientKeyTests
         // Assert
         Assert.False(result.Succeeded);
         Assert.Equal("You are not allowed to manage the user 'mcp'.", result.Error);
-        Assert.False(graph.UserStore.RequiresKey);
+        Assert.False(graph.UserStore.HasMcpKey);
     }
 
     [Fact]
@@ -203,14 +203,14 @@ public class McpClientKeyTests
 
         // Act
         var key = await graph.Authorization.Users[NameRules.McpUserName].CreateKeyAsync(administration, CancellationToken.None);
-        var requiredAfterCreate = access.RequiresKey;
+        var hadKeyAfterCreate = access.HasMcpKey;
         await graph.Authorization.Users[NameRules.McpUserName].RevokeKeyAsync(administration, CancellationToken.None);
 
         // Assert
         Assert.StartsWith("hb_", key.Secret);
         Assert.DoesNotContain(key.Secret, key.ToString(), StringComparison.Ordinal);
-        Assert.True(requiredAfterCreate);
-        Assert.False(access.RequiresKey);
+        Assert.True(hadKeyAfterCreate);
+        Assert.False(access.HasMcpKey);
     }
 
     [Theory]
@@ -228,7 +228,7 @@ public class McpClientKeyTests
         var revoke = await Assert.ThrowsAsync<InvalidOperationException>(() => user.RevokeKeyAsync(administration, CancellationToken.None));
         Assert.Equal("Only the built-in user 'mcp' has a key.", create.Message);
         Assert.Equal("Only the built-in user 'mcp' has a key.", revoke.Message);
-        Assert.False(graph.UserStore.RequiresKey);
+        Assert.False(graph.UserStore.HasMcpKey);
     }
 
     private static async Task<string?> GetStoredHashAsync(AuthenticationTestGraph graph)

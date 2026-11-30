@@ -34,13 +34,13 @@ public interface IUserAdministration
 
     /// <summary>
     /// Creates the key of the built-in user <see cref="NameRules.McpUserName"/>, replacing an earlier one, which clients of
-    /// the external MCP endpoint must then present. Only a full administrator may.
+    /// the external MCP endpoint must present. Only a full administrator may.
     /// </summary>
     Task<UserChangeResult> CreateMcpKeyAsync(CancellationToken cancellationToken);
 
     /// <summary>
-    /// Removes the key of the built-in user <see cref="NameRules.McpUserName"/>, after which clients of the external MCP
-    /// endpoint present none. Only a full administrator may.
+    /// Removes the key of the built-in user <see cref="NameRules.McpUserName"/>, which closes the external MCP endpoint
+    /// until a key is created again. Only a full administrator may.
     /// </summary>
     Task<UserChangeResult> RevokeMcpKeyAsync(CancellationToken cancellationToken);
 }

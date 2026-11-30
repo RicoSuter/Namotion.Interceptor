@@ -60,6 +60,123 @@ public class RoleStoreTests
     }
 
     [Fact]
+    public async Task WhenTheSameRoleIsSavedConcurrently_ThenExactlyOneSaveIsKeptAndTheOthersAreRefusedAsChanged()
+    {
+        // Arrange
+        const int saveCount = 8;
+        await using var graph = await AuthenticationTestGraph.CreateAsync();
+        await graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = "family" }, null, CancellationToken.None);
+        var stamp = graph.RoleStore.GetConcurrencyStamp("family");
+
+        // Act
+        var results = await Task.WhenAll(Enumerable.Range(0, saveCount).Select(index => Task.Run(() => graph.RoleStore.SaveRoleAsync(
+            "family",
+            new AuthorizationRole { Name = "family", Allow = [new PermissionRule { Members = [$"Member{index}"], Actions = [PermissionAction.Read] }] },
+            stamp,
+            CancellationToken.None))));
+
+        // Assert
+        var savedIndex = Assert.Single(Enumerable.Range(0, saveCount), index => results[index].Succeeded);
+        Assert.All(
+            results.Where(result => !result.Succeeded),
+            result => Assert.Equal("The role 'family' changed since you opened it.", result.Error));
+        Assert.Equal([$"Member{savedIndex}"], Assert.Single(graph.Authorization.Roles["family"].Allow).Members.AsEnumerable());
+    }
+
+    [Theory]
+    [InlineData("missing", null, "Role 'family' includes 'missing', which is not defined.")]
+    [InlineData("family", null, "Role 'family' includes itself: family > family.")]
+    [InlineData(null, "Devices", "Path pattern 'Devices' of role 'family' must start with the path separator '/'.")]
+    public async Task WhenNobodyHoldsARoleAndItsEditDoesNotCompile_ThenTheSaveIsRefusedWithTheErrorAndNothingChanges(
+        string? include, string? path, string expectedError)
+    {
+        // Arrange
+        await using var graph = await AuthenticationTestGraph.CreateAsync();
+        await graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = "family", Includes = [BuiltInRoles.ReaderName] }, null, CancellationToken.None);
+        var stamp = graph.RoleStore.GetConcurrencyStamp("family");
+        var role = graph.Authorization.Roles["family"];
+        var edited = new AuthorizationRole
+        {
+            Name = "family",
+            Includes = include is null ? [] : [include],
+            Allow = path is null ? [] : [new PermissionRule { Paths = [path], Actions = [PermissionAction.Read] }]
+        };
+
+        // Act
+        var result = await graph.RoleStore.SaveRoleAsync("family", edited, stamp, CancellationToken.None);
+
+        // Assert
+        Assert.False(result.Succeeded);
+        Assert.Equal(expectedError, result.Error);
+        Assert.Same(role, graph.Authorization.Roles["family"]);
+        Assert.Equal(stamp, graph.RoleStore.GetConcurrencyStamp("family"));
+        await graph.RoleStore.LoadAsync(CancellationToken.None);
+        Assert.Equal([BuiltInRoles.ReaderName], graph.Authorization.Roles["family"].Includes);
+    }
+
+    [Fact]
+    public async Task WhenAnEditedRoleHasAnUnknownTag_ThenTheSaveIsRefused()
+    {
+        // Arrange
+        await using var graph = await AuthenticationTestGraph.CreateAsync();
+        var role = new AuthorizationRole { Name = "family", Deny = [new PermissionRule { Tags = ["secrets"], Actions = [PermissionAction.Read] }] };
+
+        // Act
+        var result = await graph.RoleStore.SaveRoleAsync(null, role, null, CancellationToken.None);
+
+        // Assert
+        Assert.False(result.Succeeded);
+        Assert.StartsWith("Tag 'secrets' of role 'family' is unknown", result.Error);
+        Assert.Empty(await graph.GetStoredRoleNamesAsync());
+    }
+
+    [Fact]
+    public async Task WhenARoleCompletesAnIncludeCycle_ThenTheEditAndTheRenameAreRefusedAndNothingChanges()
+    {
+        // Arrange
+        await using var graph = await AuthenticationTestGraph.CreateAsync();
+        await graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = "base" }, null, CancellationToken.None);
+        await graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = "family", Includes = ["base"] }, null, CancellationToken.None);
+        await graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = "guests", Includes = ["family"] }, null, CancellationToken.None);
+
+        // Act
+        var edit = await graph.RoleStore.SaveRoleAsync(
+            "base", new AuthorizationRole { Name = "base", Includes = ["family"] }, graph.RoleStore.GetConcurrencyStamp("base"), CancellationToken.None);
+        var delete = await graph.RoleStore.DeleteRoleAsync("base", graph.RoleStore.GetConcurrencyStamp("base"), CancellationToken.None);
+        var rename = await graph.RoleStore.RenameRoleAsync("guests", "base", CancellationToken.None);
+
+        // Assert
+        Assert.False(edit.Succeeded);
+        Assert.Contains("includes itself", edit.Error);
+        Assert.True(delete.Succeeded, delete.Error);
+        Assert.False(rename.Succeeded);
+        Assert.Contains("includes itself", rename.Error);
+        Assert.Equal(["family", "guests"], (await graph.GetStoredRoleNamesAsync()).Order());
+    }
+
+    [Fact]
+    public async Task WhenAnotherRoleIsBroken_ThenUnrelatedRolesCanStillBeChangedAndItsRepairIsSaved()
+    {
+        // Arrange
+        await using var graph = await AuthenticationTestGraph.CreateAsync();
+        await graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = "base" }, null, CancellationToken.None);
+        await graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = "family", Includes = ["base"] }, null, CancellationToken.None);
+        await graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = "guests" }, null, CancellationToken.None);
+        await graph.RoleStore.DeleteRoleAsync("base", graph.RoleStore.GetConcurrencyStamp("base"), CancellationToken.None);
+
+        // Act
+        var brokenRename = await graph.RoleStore.RenameRoleAsync("family", "household", CancellationToken.None);
+        var unrelatedRename = await graph.RoleStore.RenameRoleAsync("guests", "visitors", CancellationToken.None);
+        var repair = await graph.RoleStore.SaveRoleAsync(
+            "family", new AuthorizationRole { Name = "family" }, graph.RoleStore.GetConcurrencyStamp("family"), CancellationToken.None);
+
+        // Assert
+        Assert.Equal("Role 'household' includes 'base', which is not defined.", brokenRename.Error);
+        Assert.True(unrelatedRename.Succeeded, unrelatedRename.Error);
+        Assert.True(repair.Succeeded, repair.Error);
+    }
+
+    [Fact]
     public async Task WhenARoleIsRenamed_ThenAgentsNamingItAreUpdated()
     {
         // Arrange

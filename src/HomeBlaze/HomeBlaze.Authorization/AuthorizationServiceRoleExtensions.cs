@@ -140,6 +140,20 @@ public static class AuthorizationServiceRoleExtensions
     }
 
     /// <summary>
+    /// Gets why the custom role named <paramref name="name"/> could not be used when <paramref name="customRoles"/> were the
+    /// complete set of custom roles, or null: the role or a role it includes does not compile or does not exist. No other
+    /// role matters, so that a broken role does not block changes of the others.
+    /// </summary>
+    public static string? GetRoleError(this AuthorizationService service, string name, IReadOnlyList<AuthorizationRole> customRoles)
+    {
+        ArgumentNullException.ThrowIfNull(service);
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(customRoles);
+
+        return AuthorizationSnapshot.BuildCandidate(customRoles, service.PathProvider).GetPolicy([name], PrincipalKind.NonHuman).Error;
+    }
+
+    /// <summary>
     /// Gets why replacing the custom roles <paramref name="currentRoles"/> by <paramref name="candidateRoles"/>, each the
     /// complete set of custom roles, would break a principal, or null. A principal breaks when its roles compile now,
     /// with the system rules of a person, and would not compile, or would name a role that does not exist, with the

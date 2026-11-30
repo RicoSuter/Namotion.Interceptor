@@ -87,9 +87,11 @@ internal static class SubjectTableRows
     /// <summary>
     /// Gets the name of a row: the title of the subject, otherwise its key or index, otherwise the name of its type.
     /// </summary>
-    public static string GetTitle(SubjectPropertyChild row)
+    /// <param name="row">The row.</param>
+    /// <param name="title">The title of the subject as the viewer may read it, or null.</param>
+    public static string GetName(SubjectPropertyChild row, string? title)
     {
-        if (row.Subject is ITitleProvider { Title: { Length: > 0 } title })
+        if (!string.IsNullOrEmpty(title))
         {
             return title;
         }

@@ -239,11 +239,11 @@ Controls the built-in Model Context Protocol server that exposes the knowledge g
 
 There is no read-only setting. What clients of `/mcp` may do is decided by the roles of the built-in user `mcp`, `reader` by default, which reads and runs queries but writes nothing and runs no operation, with the [system rules](authorization.md#system-rules): they cannot read secrets, write configuration, run operations that require confirmation, reach agents, or read or change the `Authorization` subject, roles and users. All clients share these roles; a role per client is not available yet. Change the roles with the operation "Set Roles" of the user `mcp` below the `Authorization` subject. Built-in agents use their own `AllowedTools` and `Roles` instead, see [AI Agents](ai-agents.md#tools-and-permissions).
 
-The endpoint is unauthenticated until a key is created for `mcp`; then clients must send it as a bearer token. Both are described in [Anonymous and MCP](authorization.md#anonymous-and-mcp).
+The endpoint is closed until an administrator creates the key of the user `mcp`, which clients must send as a bearer token, in Development as well. Roles and key are described in [Anonymous and MCP](authorization.md#anonymous-and-mcp), and the settings of the clients in [Connecting MCP Clients](authorization.md#connecting-mcp-clients).
 
 ### Example: Development override
 
-`appsettings.Development.json` enables the MCP server for local testing:
+`appsettings.Development.json` enables the MCP server for local testing, which needs a key as well:
 
 ```json
 {
@@ -255,7 +255,7 @@ The endpoint is unauthenticated until a key is created for `mcp`; then clients m
 
 ### Example: Production
 
-`appsettings.json` exposes MCP in production. Keep the roles of `mcp` at `reader` and create a key before anything else can reach it:
+`appsettings.json` enables MCP in production. Give `mcp` only the roles its clients need, then create its key:
 
 ```json
 {
@@ -265,7 +265,7 @@ The endpoint is unauthenticated until a key is created for `mcp`; then clients m
 }
 ```
 
-Enabling MCP in production exposes the graph to any client that can reach the `/mcp` endpoint, with the access of the roles of `mcp`, and to anyone at all while it has no key. For the design, see [Security Design](../architecture/design/security.md).
+Every client that has the key reaches the graph through `/mcp` with the access of the roles of `mcp`; without a key, the endpoint refuses every request. For the design, see [Security Design](../architecture/design/security.md).
 
 ---
 

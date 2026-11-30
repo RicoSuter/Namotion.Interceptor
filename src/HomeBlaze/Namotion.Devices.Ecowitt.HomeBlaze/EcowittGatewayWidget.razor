@@ -4,93 +4,99 @@
 @inherits PermissionsComponentBase
 @implements ISubjectComponent
 
-<MudPaper Class="pa-4">
-    <MudStack Spacing="2">
-        <MudStack Row="true" AlignItems="AlignItems.Center">
-            <MudIcon Icon="@Icons.Material.Filled.Cloud" Class="mr-2" />
-            <MudText Typo="Typo.h6">@(GatewaySubject?.Title ?? "Ecowitt Gateway")</MudText>
-            <MudSpacer />
-            <MudChip T="string"
-                     Size="Size.Small"
-                     Color="@(GatewaySubject?.IsConnected == true ? Color.Success : Color.Error)"
-                     Variant="Variant.Filled">
-                @(GatewaySubject?.IsConnected == true ? "Connected" : "Disconnected")
-            </MudChip>
-        </MudStack>
+@if (Subject is EcowittGateway gateway)
+{
+    // A value the roles hide is left out or renders as missing, and a sensor they hide, or whose reference they hide, as absent.
+    var outdoorSensor = Shown(gateway, nameof(EcowittGateway.OutdoorSensor), gateway.OutdoorSensor);
+    var rainGauge = Shown(gateway, nameof(EcowittGateway.RainGauge), gateway.RainGauge);
+    var indoorSensor = Shown(gateway, nameof(EcowittGateway.IndoorSensor), gateway.IndoorSensor);
+    <MudPaper Class="pa-4">
+        <MudStack Spacing="2">
+            <MudStack Row="true" AlignItems="AlignItems.Center">
+                <MudIcon Icon="@Icons.Material.Filled.Cloud" Class="mr-2" />
+                <MudText Typo="Typo.h6">@(Read(gateway, nameof(EcowittGateway.Title), gateway.Title) ?? "Ecowitt Gateway")</MudText>
+                <MudSpacer />
+                @if (Read<bool>(gateway, nameof(EcowittGateway.IsConnected), gateway.IsConnected) is { } isConnected)
+                {
+                    <MudChip T="string"
+                             Size="Size.Small"
+                             Color="@(isConnected ? Color.Success : Color.Error)"
+                             Variant="Variant.Filled">
+                        @(isConnected ? "Connected" : "Disconnected")
+                    </MudChip>
+                }
+            </MudStack>
 
-        <MudDivider />
+            <MudDivider />
 
-        <MudStack Row="true" Spacing="4">
-            @if (Shown(GatewaySubject?.OutdoorSensor) is { } outdoorSensor)
-            {
-                <MudStack>
-                    <MudText Typo="Typo.caption">Temperature</MudText>
-                    <MudText Typo="Typo.h5">@(outdoorSensor.Temperature?.ToString("F1") ?? "\u2014") °C</MudText>
-                </MudStack>
+            <MudStack Row="true" Spacing="4">
+                @if (outdoorSensor is not null)
+                {
+                    var temperature = Read(outdoorSensor, nameof(EcowittOutdoorSensor.Temperature), outdoorSensor.Temperature);
+                    var humidity = Read(outdoorSensor, nameof(EcowittOutdoorSensor.Humidity), outdoorSensor.Humidity);
+                    <MudStack>
+                        <MudText Typo="Typo.caption">Temperature</MudText>
+                        <MudText Typo="Typo.h5">@(temperature?.ToString("F1") ?? "—") °C</MudText>
+                    </MudStack>
 
-                <MudStack>
-                    <MudText Typo="Typo.caption">Humidity</MudText>
-                    <MudText Typo="Typo.h5">@((outdoorSensor.Humidity * 100)?.ToString("F0") ?? "\u2014") %</MudText>
-                </MudStack>
+                    <MudStack>
+                        <MudText Typo="Typo.caption">Humidity</MudText>
+                        <MudText Typo="Typo.h5">@((humidity * 100)?.ToString("F0") ?? "—") %</MudText>
+                    </MudStack>
 
-                @if (outdoorSensor.WindSpeed != null)
+                    @if (Read(outdoorSensor, nameof(EcowittOutdoorSensor.WindSpeed), outdoorSensor.WindSpeed) is { } windSpeed)
+                    {
+                        <MudStack>
+                            <MudText Typo="Typo.caption">Wind</MudText>
+                            <MudText Typo="Typo.h5">@windSpeed.ToString("F1") m/s</MudText>
+                        </MudStack>
+                    }
+                }
+
+                @if (Read(rainGauge, nameof(EcowittRainGauge.RainRate), rainGauge?.RainRate) is > 0 and var rainRate)
                 {
                     <MudStack>
-                        <MudText Typo="Typo.caption">Wind</MudText>
-                        <MudText Typo="Typo.h5">@(outdoorSensor.WindSpeed?.ToString("F1") ?? "\u2014") m/s</MudText>
+                        <MudText Typo="Typo.caption">Rain</MudText>
+                        <MudText Typo="Typo.h5">@rainRate.ToString("F1") mm/h</MudText>
                     </MudStack>
                 }
-            }
+            </MudStack>
 
-            @if (Shown(GatewaySubject?.RainGauge) is { RainRate: > 0 } rainGauge)
+            <MudStack Row="true" Spacing="4">
+                @if (CountShown(gateway, nameof(EcowittGateway.ChannelSensors), gateway.ChannelSensors) is > 0 and var channelCount)
+                {
+                    <MudStack>
+                        <MudText Typo="Typo.caption">Channels</MudText>
+                        <MudText Typo="Typo.h5">@channelCount</MudText>
+                    </MudStack>
+                }
+
+                @if (indoorSensor is not null)
+                {
+                    var temperature = Read(indoorSensor, nameof(EcowittIndoorSensor.Temperature), indoorSensor.Temperature);
+                    <MudStack>
+                        <MudText Typo="Typo.caption">Indoor</MudText>
+                        <MudText Typo="Typo.h5">@(temperature?.ToString("F1") ?? "—") °C</MudText>
+                    </MudStack>
+                }
+            </MudStack>
+
+            @if (Read(gateway, nameof(EcowittGateway.HostAddress), gateway.HostAddress) is { } hostAddress)
             {
-                <MudStack>
-                    <MudText Typo="Typo.caption">Rain</MudText>
-                    <MudText Typo="Typo.h5">@rainGauge.RainRate?.ToString("F1") mm/h</MudText>
-                </MudStack>
+                <MudButton Variant="Variant.Text"
+                           Color="Color.Primary"
+                           StartIcon="@Icons.Material.Filled.OpenInNew"
+                           Href="@($"http://{hostAddress}")"
+                           Target="_blank"
+                           Size="Size.Small">
+                    Open Web UI
+                </MudButton>
             }
         </MudStack>
-
-        <MudStack Row="true" Spacing="4">
-            @if (GatewaySubject?.ChannelSensors.Count(sensor => Permissions.CanShow(sensor)) is > 0 and var channelCount)
-            {
-                <MudStack>
-                    <MudText Typo="Typo.caption">Channels</MudText>
-                    <MudText Typo="Typo.h5">@channelCount</MudText>
-                </MudStack>
-            }
-
-            @if (Shown(GatewaySubject?.IndoorSensor) is { } indoorSensor)
-            {
-                <MudStack>
-                    <MudText Typo="Typo.caption">Indoor</MudText>
-                    <MudText Typo="Typo.h5">@(indoorSensor.Temperature?.ToString("F1") ?? "\u2014") °C</MudText>
-                </MudStack>
-            }
-        </MudStack>
-
-        @if (GatewaySubject?.HostAddress != null)
-        {
-            <MudButton Variant="Variant.Text"
-                       Color="Color.Primary"
-                       StartIcon="@Icons.Material.Filled.OpenInNew"
-                       Href="@($"http://{GatewaySubject.HostAddress}")"
-                       Target="_blank"
-                       Size="Size.Small">
-                Open Web UI
-            </MudButton>
-        }
-    </MudStack>
-</MudPaper>
+    </MudPaper>
+}
 
 @code {
     [Parameter]
     public IInterceptorSubject? Subject { get; set; }
-
-    private EcowittGateway? GatewaySubject => Subject as EcowittGateway;
-
-    // A sensor the roles hide renders as absent.
-    private TSensor? Shown<TSensor>(TSensor? sensor)
-        where TSensor : class, IInterceptorSubject =>
-        sensor is not null && Permissions.CanShow(sensor) ? sensor : null;
 }

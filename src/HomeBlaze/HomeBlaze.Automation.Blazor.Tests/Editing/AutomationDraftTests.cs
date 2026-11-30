@@ -131,17 +131,17 @@ public class AutomationDraftTests
     {
         // Arrange
         var automation = CreateWasher();
-        automation.Roles = ["Reader"];
+        automation.Roles = ["reader"];
         var draft = AutomationDraft.From(automation);
 
         // Act
         var read = draft.Roles.ToArray();
-        draft.Roles = ["Reader", "Operator"];
+        draft.Roles = ["reader", "operator"];
         draft.ApplyTo(automation);
 
         // Assert
-        Assert.Equal(["Reader"], read);
-        Assert.Equal(["Reader", "Operator"], automation.Roles);
+        Assert.Equal(["reader"], read);
+        Assert.Equal(["reader", "operator"], automation.Roles);
     }
 
     [Fact]

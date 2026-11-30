@@ -21,7 +21,7 @@ internal sealed class PathPattern
         _segments = segments;
     }
 
-    /// <exception cref="AuthorizationException">The pattern is empty, contains a control or format character, starts with a path separator of another provider, is malformed, has an empty segment, has a segment with leading or trailing whitespace, or matches no member because it has no segment or its last segment has an index.</exception>
+    /// <exception cref="AuthorizationException">The pattern is empty, contains a control or format character, does not start with the path separator, is malformed, has an empty segment, has a segment with leading or trailing whitespace, or matches no member because it has no segment or its last segment has an index.</exception>
     public static PathPattern Parse(string pattern, PathProviderBase pathProvider, string? roleName)
     {
         if (pattern.Length == 0)
@@ -34,17 +34,22 @@ internal sealed class PathPattern
             throw new AuthorizationException($"Path pattern '{pattern}' of {PolicyCompiler.DescribeOwner(roleName)} contains an invisible (control or format) character.");
         }
 
-        ThrowIfStartsWithForeignSeparator(pattern, pathProvider.PathSeparator, roleName);
+        // Absolute only, so that a path has one spelling and a pattern written for another separator fails instead of
+        // compiling as one segment that matches nothing.
+        var separator = pathProvider.PathSeparator;
+        if (pattern[0] != separator)
+        {
+            throw new AuthorizationException($"Path pattern '{pattern}' of {PolicyCompiler.DescribeOwner(roleName)} must start with the path separator '{separator}'.");
+        }
 
         if (!pathProvider.TryParsePath(pattern, out var parsed, out var error))
         {
             throw new AuthorizationException($"Path pattern '{pattern}' of {PolicyCompiler.DescribeOwner(roleName)} is malformed: {error}");
         }
 
-        var separator = pathProvider.PathSeparator;
         if (parsed.Count == 0)
         {
-            ThrowMatchesNoMember(pattern, prefix: string.Empty, separator, roleName);
+            ThrowMatchesNoMember(pattern, prefix: separator.ToString(), roleName);
         }
 
         if (HasEmptySegment(pattern, pathProvider))
@@ -57,22 +62,10 @@ internal sealed class PathPattern
         // A member path ends in a member, which has no index, so such a pattern would match nothing.
         if (segments[^1].Index is not null)
         {
-            ThrowMatchesNoMember(pattern, prefix: pattern + separator, separator, roleName);
+            ThrowMatchesNoMember(pattern, prefix: pattern + separator, roleName);
         }
 
         return new PathPattern(segments);
-    }
-
-    // Under another separator a pattern copied from a slash-separated tool would read as one segment and match nothing.
-    // Only the first character is checked, since an [InlinePaths] key may contain either character.
-    private static void ThrowIfStartsWithForeignSeparator(string pattern, char separator, string? roleName)
-    {
-        var first = pattern[0];
-        if (first is '/' or '\\' && first != separator)
-        {
-            throw new AuthorizationException(
-                $"Path pattern '{pattern}' of {PolicyCompiler.DescribeOwner(roleName)} starts with '{first}', which is not the path provider's separator '{separator}'; write the pattern with '{separator}' or without a leading separator.");
-        }
     }
 
     private static Segment[] ToSegments(List<(string segment, string? index)> parsed, string pattern, string? roleName)
@@ -94,16 +87,17 @@ internal sealed class PathPattern
 
     // A deny that silently matches nothing must not compile.
     [DoesNotReturn]
-    private static void ThrowMatchesNoMember(string pattern, string prefix, char separator, string? roleName)
+    private static void ThrowMatchesNoMember(string pattern, string prefix, string? roleName)
         => throw new AuthorizationException(
             $"Path pattern '{pattern}' of {PolicyCompiler.DescribeOwner(roleName)} matches no member; use '{prefix}**' for the subject and everything below it, or '{prefix}*' for its members.");
 
     // The registry's parser skips empty segments, so a doubled or trailing separator would otherwise compile as a
-    // pattern other than the one written. Only called for a well-formed pattern, so every index is closed.
+    // pattern other than the one written. Only called for a well-formed pattern, so it starts with the separator and
+    // every index is closed.
     private static bool HasEmptySegment(string pattern, PathProviderBase pathProvider)
     {
         var separator = pathProvider.PathSeparator;
-        var position = pattern[0] == separator ? 1 : 0;
+        var position = 1;
         var atSegmentStart = true;
         while (position < pattern.Length)
         {

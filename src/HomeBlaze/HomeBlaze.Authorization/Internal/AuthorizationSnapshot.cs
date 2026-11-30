@@ -53,7 +53,7 @@ internal sealed class AuthorizationSnapshot
         UnavailableRoles = unavailableRoles.AsReadOnly();
         _customRolesError = customRolesError;
         _compiler = new RoleCompiler(roles, pathProvider);
-        _ruleErrors = RuleChecks.GetErrors(roles, pathProvider.PathSeparator);
+        _ruleErrors = RuleChecks.GetErrors(roles);
         RoleNames = ImmutableArray.CreateRange(roles, static role => role.Name);
     }
 
@@ -233,8 +233,7 @@ internal sealed class AuthorizationSnapshot
         var index = IndexOfRole(name);
         var roles = index >= 0 ? _roles.SetItem(index, editedRole) : _roles.Add(editedRole);
         return Compile(
-            roles, [name], RuleChecks.GetErrors(roles, _pathProvider.PathSeparator),
-            new RoleCompiler(roles, _pathProvider), kind);
+            roles, [name], RuleChecks.GetErrors(roles), new RoleCompiler(roles, _pathProvider), kind);
     }
 
     private AuthorizationResult Compile(string[] roleNames, PrincipalKind kind)

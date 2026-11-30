@@ -4,73 +4,79 @@
 @inherits PermissionsComponentBase
 @implements ISubjectComponent
 
-<MudPaper Class="pa-4">
-    <MudStack Spacing="2">
-        <MudStack Row="true" AlignItems="AlignItems.Center">
-            <MudIcon Icon="@Icons.Material.Filled.Hub" Class="mr-2" />
-            <MudText Typo="Typo.h6">@(DeviceSubject?.Title ?? "Shelly Device")</MudText>
-            <MudSpacer />
-            <MudChip T="string"
-                     Size="Size.Small"
-                     Color="@(DeviceSubject?.IsConnected == true ? Color.Success : Color.Error)"
-                     Variant="Variant.Filled">
-                @(DeviceSubject?.IsConnected == true ? "Connected" : "Disconnected")
-            </MudChip>
+@if (Subject is ShellyDevice device)
+{
+    // A value the roles hide is left out or renders as missing, and a child they hide is not counted.
+    <MudPaper Class="pa-4">
+        <MudStack Spacing="2">
+            <MudStack Row="true" AlignItems="AlignItems.Center">
+                <MudIcon Icon="@Icons.Material.Filled.Hub" Class="mr-2" />
+                <MudText Typo="Typo.h6">@(Read(device, nameof(ShellyDevice.Title), device.Title) ?? "Shelly Device")</MudText>
+                <MudSpacer />
+                @if (Read<bool>(device, nameof(ShellyDevice.IsConnected), device.IsConnected) is { } isConnected)
+                {
+                    <MudChip T="string"
+                             Size="Size.Small"
+                             Color="@(isConnected ? Color.Success : Color.Error)"
+                             Variant="Variant.Filled">
+                        @(isConnected ? "Connected" : "Disconnected")
+                    </MudChip>
+                }
+            </MudStack>
+
+            <MudDivider />
+
+            <MudStack Row="true" Spacing="4">
+                @if (CountShown(device, nameof(ShellyDevice.Switches), device.Switches) is > 0 and var switchCount)
+                {
+                    <MudStack>
+                        <MudText Typo="Typo.caption">Switches</MudText>
+                        <MudText Typo="Typo.h5">@switchCount</MudText>
+                    </MudStack>
+                }
+
+                @if (CountShown(device, nameof(ShellyDevice.Covers), device.Covers) is > 0 and var coverCount)
+                {
+                    <MudStack>
+                        <MudText Typo="Typo.caption">Covers</MudText>
+                        <MudText Typo="Typo.h5">@coverCount</MudText>
+                    </MudStack>
+                }
+
+                @if (Shown(device, nameof(ShellyDevice.EnergyMeter), device.EnergyMeter) is { } energyMeter)
+                {
+                    var power = Read(energyMeter, nameof(ShellyEnergyMeter.MeasuredPower), energyMeter.MeasuredPower);
+                    <MudStack>
+                        <MudText Typo="Typo.caption">Power</MudText>
+                        <MudText Typo="Typo.h5">@(power?.ToString("F0") ?? "—") W</MudText>
+                    </MudStack>
+                }
+
+                @if (CountShown(device, nameof(ShellyDevice.Inputs), device.Inputs) is > 0 and var inputCount)
+                {
+                    <MudStack>
+                        <MudText Typo="Typo.caption">Inputs</MudText>
+                        <MudText Typo="Typo.h5">@inputCount</MudText>
+                    </MudStack>
+                }
+            </MudStack>
+
+            @if (Read(device, nameof(ShellyDevice.HostAddress), device.HostAddress) is { } hostAddress)
+            {
+                <MudButton Variant="Variant.Text"
+                           Color="Color.Primary"
+                           StartIcon="@Icons.Material.Filled.OpenInNew"
+                           Href="@($"http://{hostAddress}")"
+                           Target="_blank"
+                           Size="Size.Small">
+                    Open Web UI
+                </MudButton>
+            }
         </MudStack>
-
-        <MudDivider />
-
-        <MudStack Row="true" Spacing="4">
-            @if (CountShown(DeviceSubject, nameof(ShellyDevice.Switches), DeviceSubject?.Switches) is > 0 and var switchCount)
-            {
-                <MudStack>
-                    <MudText Typo="Typo.caption">Switches</MudText>
-                    <MudText Typo="Typo.h5">@switchCount</MudText>
-                </MudStack>
-            }
-
-            @if (CountShown(DeviceSubject, nameof(ShellyDevice.Covers), DeviceSubject?.Covers) is > 0 and var coverCount)
-            {
-                <MudStack>
-                    <MudText Typo="Typo.caption">Covers</MudText>
-                    <MudText Typo="Typo.h5">@coverCount</MudText>
-                </MudStack>
-            }
-
-            @if (DeviceSubject?.EnergyMeter is { } energyMeter && Permissions.CanShow(energyMeter))
-            {
-                <MudStack>
-                    <MudText Typo="Typo.caption">Power</MudText>
-                    <MudText Typo="Typo.h5">@(energyMeter.MeasuredPower?.ToString("F0") ?? "\u2014") W</MudText>
-                </MudStack>
-            }
-
-            @if (CountShown(DeviceSubject, nameof(ShellyDevice.Inputs), DeviceSubject?.Inputs) is > 0 and var inputCount)
-            {
-                <MudStack>
-                    <MudText Typo="Typo.caption">Inputs</MudText>
-                    <MudText Typo="Typo.h5">@inputCount</MudText>
-                </MudStack>
-            }
-        </MudStack>
-
-        @if (DeviceSubject?.HostAddress != null)
-        {
-            <MudButton Variant="Variant.Text"
-                       Color="Color.Primary"
-                       StartIcon="@Icons.Material.Filled.OpenInNew"
-                       Href="@($"http://{DeviceSubject.HostAddress}")"
-                       Target="_blank"
-                       Size="Size.Small">
-                Open Web UI
-            </MudButton>
-        }
-    </MudStack>
-</MudPaper>
+    </MudPaper>
+}
 
 @code {
     [Parameter]
     public IInterceptorSubject? Subject { get; set; }
-
-    private ShellyDevice? DeviceSubject => Subject as ShellyDevice;
 }

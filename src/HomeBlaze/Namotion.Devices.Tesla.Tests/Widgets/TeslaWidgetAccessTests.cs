@@ -90,4 +90,20 @@ public sealed class TeslaWidgetAccessTests : WidgetAccessTestBase
         Assert.Contains("1 vehicle(s)", rendered.Markup, StringComparison.Ordinal);
         Assert.DoesNotContain("Polling paused", rendered.Markup, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void WhenTheVehiclesAndTheStatusOfTheAccountAreNotReadable_ThenTheWidgetLeavesThemOut()
+    {
+        // Arrange
+        var account = Attach(new TeslaAccount(new FakeTimeProvider(), NullLoggerFactory.Instance, () => new HttpClient()));
+        Permissions.CannotRead.Add(Member(account, nameof(TeslaAccount.Vehicles)));
+        Permissions.CannotRead.Add(Member(account, nameof(TeslaAccount.Status)));
+
+        // Act
+        var rendered = Render<TeslaAccountWidget>(parameters => parameters.Add(widget => widget.Subject, account));
+
+        // Assert
+        Assert.DoesNotContain("vehicle(s)", rendered.Markup, StringComparison.Ordinal);
+        Assert.Empty(rendered.FindAll(".mud-chip"));
+    }
 }

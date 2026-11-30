@@ -45,6 +45,32 @@ public sealed class EcowittGatewayWidgetAccessTests : WidgetAccessTestBase
     }
 
     [Fact]
+    public void WhenMembersAreNotReadable_ThenTheWidgetLeavesThemOutOrShowsThemAsMissing()
+    {
+        // Arrange
+        var gateway = Attach(new EcowittGateway(new TestHttpClientFactory(), NullLogger<EcowittGateway>.Instance) { HostAddress = "192.0.2.7" });
+        gateway.OutdoorSensor = new EcowittOutdoorSensor { Temperature = 21.5m, Humidity = 0.43m };
+        gateway.IndoorSensor = new EcowittIndoorSensor { Temperature = 19.3m };
+        var shown = Render<EcowittGatewayWidget>(parameters => parameters.Add(widget => widget.Subject, gateway));
+        var shownMarkup = shown.Markup;
+        Permissions.CannotRead.Add(Member(gateway, nameof(EcowittGateway.Title)));
+        Permissions.CannotRead.Add(Member(gateway, nameof(EcowittGateway.HostAddress)));
+        Permissions.CannotRead.Add(Member(gateway, nameof(EcowittGateway.IsConnected)));
+        Permissions.CannotRead.Add(Member(gateway, nameof(EcowittGateway.IndoorSensor)));
+        Permissions.CannotRead.Add(Member(gateway.OutdoorSensor, nameof(EcowittOutdoorSensor.Temperature)));
+
+        // Act
+        var rendered = Render<EcowittGatewayWidget>(parameters => parameters.Add(widget => widget.Subject, gateway));
+
+        // Assert
+        Assert.Contains("192.0.2.7", shownMarkup, StringComparison.Ordinal);
+        Assert.Contains("Disconnected", shownMarkup, StringComparison.Ordinal);
+        Assert.DoesNotContain("192.0.2.7", rendered.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("onnected", rendered.Markup, StringComparison.Ordinal);
+        Assert.Equal(["\u2014 °C", "43 %"], GetValues(rendered));
+    }
+
+    [Fact]
     public void WhenASensorIsHidden_ThenTheEditComponentDoesNotListIt()
     {
         // Arrange

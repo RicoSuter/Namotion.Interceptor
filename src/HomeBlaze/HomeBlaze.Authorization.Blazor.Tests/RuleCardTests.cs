@@ -108,7 +108,7 @@ public sealed class RuleCardTests : RoleEditorTestContext
 
         // Assert
         var field = component.Find("[data-testid='role-edit-allow-rule-0'] [data-testid='rule-paths']");
-        Assert.Contains("must start with '/'", field.TextContent);
+        Assert.Contains("must start with the path separator '/'", field.TextContent);
         Assert.Empty(GetChips(GetCards(component, "allow")[0], "rule-paths"));
         Assert.False(component.Instance.IsDirty);
     }
@@ -127,7 +127,7 @@ public sealed class RuleCardTests : RoleEditorTestContext
         Assert.DoesNotContain("mud-chip-color-error", chips[0].ClassName);
         Assert.Contains("mud-chip-color-error", chips[1].ClassName);
         var tooltip = Assert.Single(component.FindComponent<RuleCard>().FindComponents<MudTooltip>());
-        Assert.Equal("Path pattern 'garden' must start with '/'.", tooltip.Instance.Text);
+        Assert.Equal("Path pattern 'garden' must start with the path separator '/'.", tooltip.Instance.Text);
         Assert.False(component.Instance.IsValid);
     }
 

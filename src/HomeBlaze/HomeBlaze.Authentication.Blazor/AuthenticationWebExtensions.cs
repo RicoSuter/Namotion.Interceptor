@@ -118,8 +118,8 @@ public static class AuthenticationWebExtensions
     /// <param name="app">The application.</param>
     /// <param name="mcpPath">
     /// The path of the external MCP endpoint, or null when there is none. Below it, the key of the MCP user is required as
-    /// a bearer token while that user has a key, and every request that carries an <c>Origin</c> header, which web pages
-    /// send, is refused with 403. The endpoint itself must allow anonymous access, as it is not authenticated with the
+    /// a bearer token, so every request is refused with 401 while that user has no key, and every request that carries an
+    /// <c>Origin</c> header, which web pages send, is refused with 403. The endpoint itself must allow anonymous access, as it is not authenticated with the
     /// session cookie.
     /// </param>
     public static WebApplication UseHomeBlazeWebAuthentication(this WebApplication app, PathString? mcpPath = null)

@@ -9,7 +9,7 @@ namespace HomeBlaze.Authorization.Blazor.Tests;
 
 public sealed class RoleSelectorTests : BunitContext, IAsyncLifetime
 {
-    // A path character is not allowed in a role name, so the role cannot be used.
+    // The name kitchen/lights breaks the name rule, so that role cannot be used.
     private readonly TestAuthorizationGraph _graph = TestAuthorizationGraph.Create("kitchen", "kitchen/lights");
 
     private readonly IRenderedComponent<MudPopoverProvider> _popoverProvider;
@@ -34,26 +34,27 @@ public sealed class RoleSelectorTests : BunitContext, IAsyncLifetime
     }
 
     [Fact]
-    public void WhenNamesRepeatOrAreBlank_ThenChipsShowEachNameOnceAsWritten()
+    public void WhenNamesAreRepeatedOrBlank_ThenChipsShowEachNameOnceAsItIsWritten()
     {
         // Arrange
-        IReadOnlyList<string> selected = ["everything", " ", "kitchen", "everything", "reader"];
+        IReadOnlyList<string> selected = ["everything", " ", "kitchen", "everything", "READER"];
 
         // Act
         var component = RenderSelector(selected);
 
         // Assert
-        Assert.Equal(["everything", "kitchen", "reader"], GetChipNames(component));
+        Assert.Equal(["everything", "kitchen", "READER"], GetChipNames(component));
+        Assert.Contains("mud-chip-color-error", component.Find("[data-testid='role-READER']").ClassName);
     }
 
     [Fact]
-    public void WhenNamesAreNormalized_ThenDuplicatesAndBlanksAreDroppedAndNamesDifferingInCaseStayApart()
+    public void WhenNamesAreNormalized_ThenDuplicatesAndBlanksAreDropped()
     {
         // Act
-        var names = RoleSelector.Normalize(["kitchen", "", "ghost", "kitchen", "Kitchen"]);
+        var names = RoleSelector.Normalize(["kitchen", "", "ghost", "Kitchen", "ghost", "reader"]);
 
         // Assert
-        Assert.Equal(["kitchen", "ghost", "Kitchen"], names);
+        Assert.Equal(["kitchen", "ghost", "Kitchen", "reader"], names);
     }
 
     [Fact]
@@ -113,13 +114,13 @@ public sealed class RoleSelectorTests : BunitContext, IAsyncLifetime
     public async Task WhenNamesAreExcluded_ThenExactlyTheseAreNotOffered()
     {
         // Arrange
-        var component = RenderSelector([], parameters => parameters.Add(selector => selector.Excluded, ["kitchen", "READER"]));
+        var component = RenderSelector([], parameters => parameters.Add(selector => selector.Excluded, ["kitchen", BuiltInRoles.EverythingName, "READER"]));
 
         // Act
         var options = await GetOfferedNamesAsync(component);
 
         // Assert
-        Assert.Equal([BuiltInRoles.ReaderName, BuiltInRoles.OperatorName, BuiltInRoles.EverythingName], options);
+        Assert.Equal([BuiltInRoles.ReaderName, BuiltInRoles.OperatorName], options);
     }
 
     [Fact]

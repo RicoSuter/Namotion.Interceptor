@@ -16,7 +16,7 @@ services:
       # - /sys/devices/platform/soc:/sys/devices/platform/soc
     environment:
       TZ: Europe/Zurich
-      McpServer__Enabled: "true"
+      McpServer__Enabled: "true"  # /mcp is closed until an administrator creates the key of the user "mcp" in HomeBlaze
       ConnectionStrings__seq: http://seq:5341
     # devices:
     #   - /dev/gpiomem  # GPIO of a Raspberry Pi 3, 4, 400, Zero 2 W or Compute Module 3 or 4, with the two /sys volumes above; Pi 5 is not supported in the container (needs libgpiod)

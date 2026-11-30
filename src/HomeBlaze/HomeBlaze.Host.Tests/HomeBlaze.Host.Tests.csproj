@@ -27,12 +27,17 @@
 
     <ItemGroup>
         <ProjectReference Include="..\HomeBlaze.Host\HomeBlaze.Host.csproj" />
+        <!-- The libraries with widgets, by their names, so that WidgetReadGuardTests also covers those of a new library. -->
+        <ProjectReference Include="..\HomeBlaze.Samples\HomeBlaze.Samples.csproj" />
+        <ProjectReference Include="..\HomeBlaze.*.Blazor\*.csproj" Exclude="..\HomeBlaze.Storage.Blazor\*.csproj;..\HomeBlaze.History.Blazor\*.csproj" />
+        <ProjectReference Include="..\*.HomeBlaze\*.csproj" />
         <ProjectReference Include="..\..\Namotion.Interceptor.Testing\Namotion.Interceptor.Testing.csproj" />
         <ProjectReference Include="..\..\Namotion.Interceptor.Generator\Namotion.Interceptor.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     </ItemGroup>
 
     <ItemGroup>
         <Compile Include="..\HomeBlaze.Components.Tests\Access\TestUserPermissions.cs" Link="Access\TestUserPermissions.cs" />
+        <Compile Include="..\HomeBlaze.Components.Tests\Access\WidgetAccessTestBase.cs" Link="Access\WidgetAccessTestBase.cs" />
         <Compile Include="..\HomeBlaze.Components.Tests\BunitWaitTimeout.cs" Link="BunitWaitTimeout.cs" />
         <Compile Include="..\HomeBlaze.Storage.Blazor.Tests\PageTestGraph.cs" Link="PageTestGraph.cs" />
     </ItemGroup>

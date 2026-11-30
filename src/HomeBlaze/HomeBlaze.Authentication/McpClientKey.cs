@@ -9,8 +9,8 @@ using Microsoft.AspNetCore.Identity;
 namespace HomeBlaze.Authentication;
 
 /// <summary>
-/// The optional key of the built-in user <see cref="NameRules.McpUserName"/>, which clients of the external MCP endpoint
-/// present as a bearer token. Only its hash is stored, in Identity's user tokens. Changed only through the
+/// The key of the built-in user <see cref="NameRules.McpUserName"/>, which clients of the external MCP endpoint present as
+/// a bearer token; without one the endpoint is closed. Only its hash is stored, in Identity's user tokens. Changed only through the
 /// <see cref="UserStore"/>, which holds the hash that requests are checked against.
 /// </summary>
 internal static class McpClientKey

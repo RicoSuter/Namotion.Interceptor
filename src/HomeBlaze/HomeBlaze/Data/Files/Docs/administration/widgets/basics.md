@@ -119,13 +119,14 @@ A value widget shows a dash in place of a value that is not set and for a path t
 A [Slider](slider.md), a [Gauge](gauge.md) and a [Progress](progress.md), and a [Control](control.md) that chooses a slider, show a number within a range. Each end of the range comes from the first of these that gives one:
 
 1. The `Minimum` or `Maximum` argument of the block.
-2. The attribute `Minimum` or `Maximum` of the property, when its value is a number. A type declares them for its properties, see [Range Attributes](../../development/building-subjects.md#range-attributes).
+2. The attribute `Minimum` or `Maximum` of the property, when its value is a number and the [roles](../authorization.md) of the viewer allow to read it. A type declares them for its properties, see [Range Attributes](../../development/building-subjects.md#range-attributes).
 3. For a property with the unit percent, 0 and 1.
 
 Rules for all ranges:
 
 - **No range**: A widget that finds no end of the range of a number shows `Needs a range: set Minimum and Maximum` in its place, see [Value Widget Errors](../page-errors.md#value-widget-errors). Only a number needs a range: a path that leads nowhere, or one to a property that holds no number, shows no message. A `Gauge` then shows an empty ring with the dash of a [missing value](#missing-values) or the value as text, a `Progress` shows the dash, a `Slider` is disabled, and a `Control` chooses a value row.
 - **An empty range**: A `Maximum` that is not above `Minimum` shows `Maximum must be above Minimum` with both ends in place of the widget.
+- **A hidden limit**: An attribute that the roles of the viewer do not allow to read counts as missing. A slider that would take the 0 or 1 of a percent in its place is disabled, with the tooltip `Your roles do not allow this.`, as that range can be wider than the hidden limit and nothing else keeps the written value inside it. Set `Minimum` and `Maximum` on the block to let such a viewer use the slider.
 - **The unit of the property**: `Minimum` and `Maximum` are in the unit of the property, so a percent runs from 0 to 1.
 
 ## Colors

@@ -22,9 +22,9 @@ On this page:
 - [One Authorization Subject](#one-authorization-subject): what happens with two
 - [Agents](#agents): the `Roles` setting, the "Invalid roles" status and who may chat with an agent
 - [Automations](#automations): the `Roles` of an automation
-- [Anonymous and MCP](#anonymous-and-mcp): the roles of signed-out visitors and of `/mcp` clients, and the `mcp` key
+- [Anonymous and MCP](#anonymous-and-mcp): the roles of signed-out visitors and of `/mcp` clients, the `mcp` key, and how [clients send it](#connecting-mcp-clients)
 - [Watch Paths](#watch-paths) and [Page Expressions](#page-expressions)
-- [Role Recipes](#role-recipes): household member, guest, user manager, a wall tablet, MCP clients, vehicle charging and the location of vehicles
+- [Role Recipes](#role-recipes): household member, guest, user manager, a wall tablet, MCP clients, vehicle charging and climate, and the location of vehicles
 - [Remote Access](#remote-access): the unencrypted HTTP warning and reverse proxy settings
 - [Role Settings](#role-settings): `includes`, `allow` and `deny`
 - [Known Limits](#known-limits)
@@ -85,7 +85,7 @@ The empty password is accepted again until `admin` sets a new one, so sign in at
 
 ## People and Users
 
-Users are managed with operations in the subject browser. Select the `Authorization` subject: its pane lists the users under "Users", only for people who may administer them, as described in [Administration](#administration), and has the operation "Add User". The pane of a user shows their roles, whether they are locked, whether they still have to set a password, when they last signed in and, for a built-in user, a `Warning` when its roles are a risk, and has the operations below. Each operation runs at once and reports a refusal with its reason.
+Users are managed with operations in the subject browser. Select the `Authorization` subject: its pane lists the users under "Users", only for people who may administer them, as described in [Administration](#administration), and has the operation "Add User". The pane of a user shows their roles, whether they are locked, whether they still have to set a password, when they last signed in, for `mcp`, whether it has a key, and for `anonymous`, a `Warning` while it has roles, and has the operations below. Each operation runs at once and reports a refusal with its reason.
 
 | Operation | What it does |
 |-----------|--------------|
@@ -95,7 +95,7 @@ Users are managed with operations in the subject browser. Select the `Authorizat
 | "Reset Password" | Removes the password, ends the sessions of the user and shows a new setup code. Nobody resets their own password, full administrators included: the reset would end the session before the code is shown. Change your own password in the Account dialog instead |
 | "Lock", "Unlock" | A locked user cannot sign in and their sessions end |
 | "Remove" | Removes the user and ends their sessions |
-| "Create Key", "Revoke Key" of `mcp` | Create and remove the key of the external MCP endpoint, see [Anonymous and MCP](#anonymous-and-mcp) |
+| "Create Key", "Revoke Key" of `mcp` | Create and remove the key of the external MCP endpoint, which is closed without one, see [Anonymous and MCP](#anonymous-and-mcp) |
 
 The field "Roles" of "Add User" and "Set Roles" picks the roles from a list with a chip per selected role. It offers the roles you may assign: every role to a full administrator, and only the roles you hold, counting the roles those include, to anybody else, see [Delegating User Management](#delegating-user-management). When the selection lacks one of your roles with deny rules, the field names it, see [Roles With Deny Rules](#roles-with-deny-rules). The roles are checked again when the operation runs, and a refusal reports the reason. "Add User" starts without roles, and "Set Roles" starts with the roles the user holds now, when you may read them. The operations that remove, reset, lock and unlock ask for confirmation first and say what they do.
 
@@ -133,7 +133,7 @@ A refused change reports the reason and leaves everything as it was. A delegated
 
 Deny rules apply across all roles of a principal: a person holding `kid`, which includes `operator` and denies writing below `/Heating`, cannot write `/Heating`, although `operator` allows it. A user or an agent holding only `operator` is not bound by that deny rule. So whenever a person acts through another principal, that principal's roles, counting the roles those include, must contain each role of the person that has deny rules of its own:
 
-- **Managing users**: the roles a person assigns, when adding a user or changing a user's roles, must include them, and the user they give roles, reset or unlock must already hold them. A `kid` who manages users can assign `operator` together with `kid`, but not `operator` alone, and cannot reset a user holding only `operator`. The refusal names the missing role, such as "The assigned roles must include your roles with deny rules: Kid." or "This user does not hold your roles with deny rules: Kid.". A change that only takes access away is exempt and needs only the usual rules: locking a user, removing a user, changing a user's roles to no roles at all, and changing them so that the new roles, counting the roles they include, are a subset of what the user holds and still include every one of the person's roles with deny rules that the user holds. So the same `kid` can lock, remove or take roles away from a user holding only `operator`, but not reset them, unlock them or give them a role they did not hold through their roles before. From a user holding `kid` and `operator`, they can take `operator` away or take every role away, but not leave `operator` without `kid`, as dropping `kid` would lift its deny rules from the user. A reset is never exempt, as its setup code lets the person sign in as the user.
+- **Managing users**: the roles a person assigns, when adding a user or changing a user's roles, must include them, and the user they give roles, reset or unlock must already hold them. A `kid` who manages users can assign `operator` together with `kid`, but not `operator` alone, and cannot reset a user holding only `operator`. The refusal names the missing role, such as "The assigned roles must include your roles with deny rules: kid." or "This user does not hold your roles with deny rules: kid.". A change that only takes access away is exempt and needs only the usual rules: locking a user, removing a user, changing a user's roles to no roles at all, and changing them so that the new roles, counting the roles they include, are a subset of what the user holds and still include every one of the person's roles with deny rules that the user holds. So the same `kid` can lock, remove or take roles away from a user holding only `operator`, but not reset them, unlock them or give them a role they did not hold through their roles before. From a user holding `kid` and `operator`, they can take `operator` away or take every role away, but not leave `operator` without `kid`, as dropping `kid` would lift its deny rules from the user. A reset is never exempt, as its setup code lets the person sign in as the user.
 - **Chatting with an agent**: the agent's roles must include them, see [Who May Chat With an Agent](#who-may-chat-with-an-agent).
 - **Editing an automation**: the automation's roles must include them, or the editor blocks Save, see [Authorization](automation.md#authorization) in the automation guide.
 
@@ -243,13 +243,15 @@ Users, agents and the custom roles that include a role name it. A rename keeps t
 
 The property panel of a role shows these values:
 
-- **`Status`**: why the role cannot be used, or empty. "The name 'reader' is reserved for a built-in role." for the name of a built-in role, where agents naming `reader` keep the built-in role; "The role name is not valid." with the rule for a name that breaks the rule for [names](#names); or why the rules do not compile, such as "Role 'light-operator' includes 'readers', which is not defined.", "Action 'run' of role 'light-operator' is not a known action." or "Path pattern 'Devices' of role 'light-operator' must start with '/'.".
+- **`Status`**: why the role cannot be used, or empty. "The name 'reader' is reserved for a built-in role." for the name of a built-in role, where agents naming `reader` keep the built-in role; "The role name is not valid." with the rule for a name that breaks the rule for [names](#names); or why the rules do not compile, such as "Role 'light-operator' includes 'readers', which is not defined.", "Action 'run' of role 'light-operator' is not a known action." or "Path pattern 'Devices' of role 'light-operator' must start with the path separator '/'.".
 - **`Warning`**: hints about rules that likely do not do what they say, or empty; the role stays usable. "Path pattern '/Devices/Kitchen' names a subject, not a member, and matches nothing; use '/Devices/Kitchen/**' for the subject and everything below it, or '/Devices/Kitchen/*' for its members." for a pattern without a wildcard that names an entry of a folder. The patterns are checked against the graph when the roles change, so a subject that appears later is found at the next change of a role. The edit dialog of the role shows above its tabs the warning the role would have with its unsaved changes; it and the field "Paths" of a rule card check a pattern against the current graph while you edit, see [Rule Cards](#rule-cards).
 - **`UsedByAgents`**: the number of started agents that name the role.
 
 Role names compare exactly, see [Names](#names). A saved change applies to the next tool call of each agent, also within a running turn, and to the open pages of people at once, as a whole: nobody gets a part of the changes of one save.
 
 When a role was changed by someone else since you opened its dialog, "Save" does not overwrite their change. The dialog shows "The role 'light-operator' changed since you opened it." and no longer accepts changes; close the dialog, open it again and repeat the change. A change of another role meanwhile does not affect the open dialog.
+
+"Save" and "Rename" also refuse a role that could not be used, with the error the dialog shows above its tabs, such as an include of a role that does not exist or that includes this one, and change nothing, also when nobody holds the role. Only the role and the roles it includes are checked, so a role that does not compile does not block changes of other roles.
 
 ---
 
@@ -282,7 +284,7 @@ The rules are edited on three tabs:
 
 | Field | Takes |
 |-------|-------|
-| "Paths" | [Path patterns](#path-patterns) of members, such as `/Devices/Sonos/*` or `/Devices/**/Volume`. The search button next to the field, named "Browse Paths" for screen readers, opens "Select Path" with the tree of the subjects and their members: properties, methods and attributes. A secret can be picked, so that a deny rule can name it, but its value is not shown, nor is the value of a record or object that has a secret property by its declared property types; a secret held in a property typed as `object`, an interface or a base type, in a field or in a tuple is not detected and is shown. Pick one and click "OK" to put its pattern into the field: a subject, or a property that holds subjects, comes with `/**` appended, so that the pattern covers everything below it, and any other member comes with its own path, such as `/Devices/Sonos/Play`. Edit the pattern, such as to end in `/*` for the subject's own members only, and click "Add". A pattern is checked as you type: an invalid one shows its error under the field, such as "Path pattern 'Devices' must start with '/'.", and one that names an entry of a folder shows the warning of the role's `Warning` below the field, see [Status and Usage](#status-and-usage), and a yellow chip once added. |
+| "Paths" | [Path patterns](#path-patterns) of members, such as `/Devices/Sonos/*` or `/Devices/**/Volume`. The search button next to the field, named "Browse Paths" for screen readers, opens "Select Path" with the tree of the subjects and their members: properties, methods and attributes. A secret can be picked, so that a deny rule can name it, but its value is not shown, nor is the value of a record or object that has a secret property by its declared property types; a secret held in a property typed as `object`, an interface or a base type, in a field or in a tuple is not detected and is shown. Pick one and click "OK" to put its pattern into the field: a subject, or a property that holds subjects, comes with `/**` appended, so that the pattern covers everything below it, and any other member comes with its own path, such as `/Devices/Sonos/Play`. Edit the pattern, such as to end in `/*` for the subject's own members only, and click "Add". A pattern is checked as you type: an invalid one shows its error under the field, such as "Path pattern 'Devices' must start with the path separator '/'.", and one that names an entry of a folder shows the warning of the role's `Warning` below the field, see [Status and Usage](#status-and-usage), and a yellow chip once added. |
 | "Types" | Type names, case-sensitive. While you type, the field suggests the subject types HomeBlaze knows and the device interfaces they implement, such as `ILightbulb`, by simple name. Any other name can be typed as well, simple or full; a name that matches no known type or interface, such as `ILightBulb`, shows as a yellow chip with the tooltip "No known subject type or interface has this name; check its spelling and case." and can still be saved, for a type of a plugin that is not loaded. A name with whitespace is rejected with "A type name contains no whitespace." |
 | "Members" | Member names, case-sensitive, such as `Temperature`; `*` matches any text, such as `Set*`. A name with whitespace is rejected with "A member name contains no whitespace." |
 | "Tags" | [Tags](#tags), suggested while you type. Another text shows "Unknown tag; use one of state, configuration, secret, query, operation, requires-confirmation, subjects, attribute, metadata, administration." |
@@ -296,7 +298,7 @@ At their top, the tabs "Allow" and "Deny" say "In each field, press Enter, click
 - **Invalid values from the file**: a value from the file that is invalid shows as a red chip with the error as its tooltip, and "Save" stays disabled until it is removed. Besides the errors above, this is a value of "Types", "Members" or "Tags" that holds a comma, "Contains a comma, which separates values; remove it and add each part on its own.", has whitespace around it, "Has leading or trailing whitespace.", or is listed a second time in the same field, "Listed twice.". Tags count as listed twice in another case as well.
 - **"any"**: a selector without values shows "any" below its field and matches every value, so a rule with only "Types" applies to every member of every subject of those types.
 - **Every member**: a card whose four selectors are all empty shows "This rule applies to every member.", in red on an allow rule and as a warning on a deny rule. The rule can still be saved, but an allow rule then grants its actions on every member of every subject, as `everything` does.
-- **Deny of one member**: a deny rule with a path that has no `*` and names a property that can hold subjects, such as `/Devices/Kitchen/Lights`, shows "'/Devices/Kitchen/Lights' matches only that one member, not what is below it; add /** to deny everything below it as well.". A deny of `read` on such a property hides the subjects below it from browsing, but their members stay readable when asked for by their paths. A path that names a value, a method or an attribute shows no hint, as nothing is below it, and neither does a path with a `*` anywhere, a path that names an entry of a folder, which has the warning described under "Paths" instead, or a path that names nothing in the current graph.
+- **Deny of one member**: a deny rule with a path that has no `*` and names a property that can hold subjects, such as `/Devices/Kitchen/Lights`, shows the warning "Path pattern '/Devices/Kitchen/Lights' matches only that member, not what is below it: the members of the subjects it holds keep their access when reached by their own paths. Use '/Devices/Kitchen/Lights/**' to deny everything below it as well.", once per such path. A deny of `read` on such a property hides the subjects below it from browsing, but their members stay readable when asked for by their paths. A path that names a value, a method or an attribute shows no such warning, as nothing is below it, and neither does a path with a `*` anywhere, a path that names an entry of a folder, which has the warning described under "Paths" instead, or a path that names nothing in the current graph.
 
 "Save" stays disabled, and the tab of the rule shows a red mark after its number, while a rule has no action, a value is invalid, or a field holds invalid text. An action in the file that is not one of the four shows as a red chip with the tooltip "Unknown action" and keeps "Save" disabled until it is removed.
 
@@ -495,7 +497,7 @@ When the roles cannot be used, the agent shows the status Error with "Invalid ro
 - "Role 'light-operator' is not defined.", for a name that is no built-in or custom role,
 - "A role name is empty.",
 - why a custom role does not compile, see [Status and Usage](#status-and-usage),
-- "Role '...' is unavailable: ...", for a custom role whose name breaks the rule of [Names](#names), is the name of a built-in role or is used by more than one role, or while [several Authorization subjects](#one-authorization-subject) exist.
+- "Role '...' is unavailable: ...", for a custom role whose name breaks the rule of [Names](#names), or while [several Authorization subjects](#one-authorization-subject) exist.
 
 Turns still run, but every tool call is denied, so the agent can tell you what it cannot do. The status is checked again when the agent starts, when its settings are saved, after each turn and when a role or the `Authorization` subject changes, so it follows a saved role without waiting for a turn.
 
@@ -527,11 +529,51 @@ The two built-in users are principals without a password. Only a full administra
 
 **`anonymous`** decides what anyone who can reach HomeBlaze sees without signing in. With no roles, signing in is required. Give `anonymous` roles only on a network you trust: they apply to everyone who can reach the server, and its `Warning` says so while it has roles. `anonymous` can never administer. See [the wall tablet recipe](#wall-tablet).
 
-**`mcp`** is the principal of `/mcp`, which is off unless `McpServer:Enabled` is true, see [Configuration](configuration.md#mcpserver). Its roles decide what clients may read, write and run, with the system rules for agents and `/mcp` clients: they cannot read secrets, write configuration, run operations that require confirmation, reach agents, or read or change the `Authorization` subject, roles and users. The default `reader` keeps `/mcp` read-only, and there is no separate read-only switch; give `mcp` `operator` to let clients write and run operations. All clients share the roles of `mcp`; a role per client is not available yet.
+**`mcp`** is the principal of `/mcp`, which is off unless `McpServer:Enabled` is true, see [Configuration](configuration.md#mcpserver), and closed until `mcp` has a key. Its roles decide what clients may read, write and run, with the system rules for agents and `/mcp` clients: they cannot read secrets, write configuration, run operations that require confirmation, reach agents, or read or change the `Authorization` subject, roles and users. The default `reader` keeps `/mcp` read-only, and there is no separate read-only switch; give `mcp` `operator` to let clients write and run operations. All clients share the roles of `mcp`; a role per client is not available yet.
 
-- **Key**: without a key, `/mcp` is unauthenticated, so anyone who can reach it gets the roles of `mcp`. A key makes `/mcp` require it as a bearer token, `Authorization: Bearer <key>`, and answer 401 without it. The operations `Create Key` and `Revoke Key` of the user `mcp` create and remove it; the key is shown once in a dialog when it is created, replaces an earlier one and is stored only as a hash. Its `Warning` says so while `mcp` holds more than `reader` and has no key. Give the key to the client and keep it as secret as a password. Create a key whenever other devices than the server can reach `/mcp`.
+- **Key**: every client must send the key of `mcp` as a bearer token, `Authorization: Bearer <key>`, also one on the server itself; any other request gets 401. Until a key exists, `/mcp` is closed: every request gets 401 with a text that says how an administrator creates one. A full administrator creates the key with the operation "Create Key" of the user `mcp`, which shows it once in a dialog. It replaces an earlier key and is stored only as a hash. "Revoke Key" removes it and so closes `/mcp` again. Give the key only to the clients, see [Connecting MCP Clients](#connecting-mcp-clients), and keep it as secret as a password: whoever has it gets the roles of `mcp`. The built-in agents do not use `/mcp`, so they need no key and work while it is closed.
 - **Origin**: `/mcp` answers 403 to every request that carries an `Origin` header, so that no web page in a browser can use it with the roles of `mcp`, also one whose host name points to the server (DNS rebinding) and that therefore sends the origin of the server. MCP clients that do not run in a browser send no `Origin` header and pass, so a client that runs in a browser must connect through a proxy that drops the header.
 - **Metadata**: as for agents, `SetMetadata` refuses a call whose arguments do not have the shape of the method with a description of the arguments, and the metadata of a property or subject that the tools do not list as a missing one. A property that the tools do not list, such as a configuration property without `[State]`, gives "The subject has no property '...'.", and a subject that the tools do not list, such as one of an excluded type, gives "No subject at '...' in this storage."
+
+### Connecting MCP Clients
+
+Create the key first, as above. The examples use the address of a container installation, so replace `<host>` with its host name, and `<key>` with the key. Use HTTPS for anything beyond a trusted network, see [Remote Access](#remote-access), as the key is readable on the network otherwise.
+
+**Claude Code** connects to `/mcp` itself:
+
+```bash
+claude mcp add --transport http homeblaze http://<host>:8080/mcp --header "Authorization: Bearer <key>"
+```
+
+To share the server of a project in its `.mcp.json` without the key, let the header read the key from an environment variable, which each person sets before starting Claude Code:
+
+```json
+{
+  "mcpServers": {
+    "homeblaze": {
+      "type": "http",
+      "url": "http://<host>:8080/mcp",
+      "headers": { "Authorization": "Bearer ${HOMEBLAZE_MCP_KEY}" }
+    }
+  }
+}
+```
+
+**Claude Desktop** connects through `mcp-remote`, which needs Node.js. Add the server to `claude_desktop_config.json` and restart Claude Desktop:
+
+```json
+{
+  "mcpServers": {
+    "homeblaze": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "http://<host>:8080/mcp", "--allow-http", "--header", "Authorization:${HOMEBLAZE_AUTHORIZATION}"],
+      "env": { "HOMEBLAZE_AUTHORIZATION": "Bearer <key>" }
+    }
+  }
+}
+```
+
+`mcp-remote` replaces `${HOMEBLAZE_AUTHORIZATION}` with the environment variable. The variable holds `Bearer` as well, because Claude Desktop on Windows does not pass arguments with spaces correctly. Leave out `--allow-http` with an HTTPS address. Keep the file private, as it contains the key.
 
 ---
 
@@ -577,21 +619,31 @@ A person who adds and manages the users of a household without holding `everythi
 
 ### Wall Tablet
 
-A tablet on the wall that shows a dashboard without anyone signing in: give `anonymous` the role `reader`, or a custom role that reads only the dashboard, and use `operator` when the tablet should also switch devices. Everyone who can reach HomeBlaze then gets these rights without signing in. With `operator` that includes operations that require confirmation, such as unlocking a door: the system rules for people and visitors do not deny `requires-confirmation`, so anyone who reaches the server can run them through their confirmation dialog. For a tablet that switches devices, create a custom role that includes `operator` and has a deny rule with the tag `requires-confirmation` and the action `execute`, or restrict the role to the paths the tablet needs. `reader` and `operator` also run `Get Recent Logs`, whose entries are not filtered by roles, so give the role of the tablet, also one that only reads, a deny rule with the types `HostLogs`, the members `GetRecentLogs` and the action `execute`, see [Known Limits](#known-limits). Do this only on a network that only trusted devices reach, never on one that is reachable from the internet, and not behind a reverse proxy that is open to the internet. The alternative is a user for the tablet, signed in once with "Keep me signed in", which lasts 14 days and renews while it is used.
+A tablet on the wall that shows a dashboard without anyone signing in: give `anonymous` the role `reader`, or a custom role that reads only the dashboard, and use `operator` when the tablet should also switch devices. Everyone who can reach HomeBlaze then gets these rights without signing in. With `operator` that includes operations that require confirmation, such as unlocking a door: the system rules for people and visitors do not deny `requires-confirmation`, so anyone who reaches the server can run them through their confirmation dialog. For a tablet that switches devices, create a custom role that includes `operator` and has a deny rule with the tag `requires-confirmation` and the action `execute`, or restrict the role to the paths the tablet needs. The tag leaves out the charging and climate commands of vehicles, which ask for no confirmation, so add the rule of [Deny the Climate Commands](#deny-the-climate-commands) when the tablet must not run them. `reader` and `operator` also run `Get Recent Logs`, whose entries are not filtered by roles, so give the role of the tablet, also one that only reads, a deny rule with the types `HostLogs`, the members `GetRecentLogs` and the action `execute`, see [Known Limits](#known-limits). Do this only on a network that only trusted devices reach, never on one that is reachable from the internet, and not behind a reverse proxy that is open to the internet. The alternative is a user for the tablet, signed in once with "Keep me signed in", which lasts 14 days and renews while it is used.
 
 ### MCP Clients
 
-The user `mcp` holds `reader` by default, which reads everything but secrets and runs every query, including `Get Recent Logs`, whose entries are not filtered by roles, see [Known Limits](#known-limits). For clients that should not read the logs, create a custom role `mcp-reader` that includes `reader` and has a deny rule with the types `HostLogs`, the members `GetRecentLogs` and the action `execute`, and give it to `mcp` in place of `reader` with "Set Roles". Add further deny rules to this role for what the clients must not read, such as [the location of vehicles](#location-of-vehicles).
+`/mcp` is closed until a full administrator creates the key of the user `mcp` and gives it to the clients, see [Connecting MCP Clients](#connecting-mcp-clients). The user `mcp` holds `reader` by default, which reads everything but secrets and runs every query, including `Get Recent Logs`, whose entries are not filtered by roles, see [Known Limits](#known-limits). For clients that should not read the logs, create a custom role `mcp-reader` that includes `reader` and has a deny rule with the types `HostLogs`, the members `GetRecentLogs` and the action `execute`, and give it to `mcp` in place of `reader` with "Set Roles". Add further deny rules to this role for what the clients must not read, such as [the location of vehicles](#location-of-vehicles).
 
 ### Vehicle Charging
 
-An agent that charges an electric vehicle, such as on solar surplus, needs to start and stop charging and set the charge limit, and nothing else of the vehicle. Create a custom role `vehicle-charging`:
+This recipe covers the charging and the climate of a vehicle. An agent that charges an electric vehicle, such as on solar surplus, needs to start and stop charging and set the charge limit; one that prepares it for a trip also needs to start and stop the climate. Neither needs anything else of the vehicle. Create a custom role `vehicle-charging`:
 
 1. On the tab "Roles", include `reader`, or a role that reads only what the agent decides from, such as the vehicles and the meters.
 2. On the tab "Allow", add a rule with the types `IVehicleChargingController`, the members `StartCharging, StopCharging, SetChargeLimit*` and the actions `execute` and `read`. `SetChargeLimit*` also covers `Set Charge Limits` of a Bluelink vehicle.
-3. Check the result on the tab "Preview" as "Agent or MCP client" with the `Charge` subject of a vehicle, such as `/Devices/Bluelink/Vehicles[VIN]/Charge`.
+3. For the climate, add a second rule with the types `IVehicleClimateController`, the members `StartClimate*, StopClimate` and the actions `execute` and `read`. `StartClimate*` also covers `Start Climate With Defrost` of a Bluelink vehicle. Leave this rule out for an agent that only charges.
+4. Check the result on the tab "Preview" as "Agent or MCP client" with the `Charge` and `Climate` subjects of a vehicle, such as `/Devices/Bluelink/Vehicles[VIN]/Charge`.
 
-Give the agent `"roles": ["vehicle-charging"]` and allow `invoke_operation`. The commands that reach the vehicle for anything else ask for confirmation, so the [system rules](#system-rules) refuse them to agents and `/mcp` clients whatever a role allows: `Start Climate`, `Start Climate With Defrost` and `Stop Climate`, `Refresh` of a Bluelink vehicle and `Wake Up` of a Tesla vehicle.
+Give the agent `"roles": ["vehicle-charging"]` and allow `invoke_operation`. `Refresh` of a Bluelink vehicle and `Wake Up` of a Tesla vehicle ask for confirmation, so the [system rules](#system-rules) refuse them to agents and `/mcp` clients whatever a role allows.
+
+#### Deny the Climate Commands
+
+The charging and climate commands ask for no confirmation, so every agent and `/mcp` client whose roles allow `execute` on them runs them, for an agent together with `invoke_operation` in its `AllowedTools`. That includes the role `operator`, which agents hold by default: such an agent can start the climate of a parked vehicle, which uses its battery. For agents and `/mcp` clients that operate other devices but not the climate of vehicles:
+
+1. Create a custom role `operator-without-climate` that includes `operator` and, on the tab "Deny", has a rule with the types `IVehicleClimateController`, the members `StartClimate*, StopClimate` and the action `execute`. To deny charging as well, add the types `IVehicleChargingController` and the members `StartCharging, StopCharging, SetChargeLimit*` to the rule.
+2. Give it to the agents and to `mcp` in place of `operator`, as a deny rule binds only who holds its role.
+
+A person who chats with such an agent needs the role as well, whose deny rule then binds them too, or must be a full administrator, see [Who May Chat With an Agent](#who-may-chat-with-an-agent). When people must chat with the agent and keep the climate, leave `invoke_operation` out of its `AllowedTools` instead.
 
 ### Location of Vehicles
 
@@ -640,8 +692,8 @@ A role has these settings, each optional. Roles are added, renamed and deleted w
 - **Page addresses**: `browse` and `search` give a subject with a page its address as `$url`, which is built with the shallowest path of the subject. When a member or subject on that path is hidden, `$url` is left out, so it names nothing hidden, even when the subject is readable for the tools at another path, such as a subject that is also held below a hidden branch.
 - **Roles changed while they are read**: when an edit or a reload changes the roles while they are compiled, they are read once more; when that fails as well, custom roles are unavailable for that one call, and the next call reads them again.
 - **Watch paths**: see [Watch Paths](#watch-paths).
-- **Read denies apply to member paths, not to where data flows**: a query, a derived property or the raw source of a page can show data of a member the viewer may not read. Inside a widget whose subject is shown, reading is decided per subject. Hide such data with a deny on every path it flows through, not on one.
-- **Plugins**: a plugin widget that assigns a property directly bypasses the checks of the UI, see [Administration](#administration).
+- **Read denies apply to member paths, not to where data flows**: a query, a derived property or the raw source of a page can show data of a member the viewer may not read. Hide such data with a deny on every path it flows through, not on one. A widget checks every value of a device that it shows: a hidden one is left out or shows as missing, with the icons, colors and texts that follow it. A deny on a member does not hide a derived member computed from it, such as a title that contains an address, so deny that one as well.
+- **Plugins**: a plugin widget that assigns a property directly, or shows one without the check, bypasses the checks of the UI, see [Administration](#administration).
 - **Gaps in collection indexes**: a hidden item of a collection is left out where the item is listed, such as in the subject browser, the path picker and a table, but the other items keep their indexes. A viewer can therefore tell from a gap, such as `[0]` and `[2]` without `[1]`, that an item is hidden, though not what it is.
 - **Agents change page text for the people who chat with them**: people change the text of a page only in the page editor, which requires a full administrator, but the Markdown tools of agents run `ReplaceText` and `ReplaceContent` with `execute` on them, see [Changing pages](ai-agents.md#changing-pages). A person who may chat with an agent, such as an `operator` person with an `operator` agent, can therefore ask it to change the text of any page its roles allow. Give agents that people chat with roles without `execute` on these operations of the pages they must not change, or leave `edit_markdown`, `write_markdown` and `invoke_operation` out of their `AllowedTools`, or give the agent roles that only the people who may change these pages hold.
 - **Empty password of `admin`**: on the first start, and after `--reset-admin`, `admin` signs in with an empty password from any address until a password is set, see [First Start](#first-start). Start HomeBlaze only on a network you trust, or keep it unreachable from other devices, until the password is set, and set it right away.
@@ -653,7 +705,6 @@ A role has these settings, each optional. Roles are added, renamed and deleted w
 - **People and agents resolve paths under different rules**: a person sees a member when the roles allow reading it and its subject is shown, that is, some chain of readable parents leads to a root; an agent or `/mcp` client needs every member and subject on the path from the root of the tool readable. The same roles can therefore show a value to a person that an agent with these roles cannot reach at the path it uses. Write roles with rules on the branches, not only on single members, so that both rules agree.
 - **Addresses through hidden folders**: a subject that is held in more than one place has one address, through the first place, which navigation, links and the address bar show also to a viewer who may see the subject only through another place. The name of a hidden folder can therefore appear in such an address. Keep a page in one folder only, or name folders so that their names reveal nothing.
 - **Operations are decided by the operation, not by what they change**: running an operation needs `execute` on it, or `administer` when it requires administration, also when it writes configuration or other members as part of its work, which the roles may not allow writing directly. Deny `execute` on such operations for roles that must not cause these changes.
-- **Metadata checked before a write**: before it decides `SetMetadata` or `SetOrder`, the check adds an empty `HomeBlaze:Metadata` member to the target, also when the write is then refused, so a client without write rights can add such an empty member and raise a structure change. It holds no value and grants nothing.
 - **Recent logs are not filtered**: `Get Recent Logs` of the host system is a query, so every role that runs queries, `reader` included, runs it, for people, agents and `/mcp` clients alike. Its entries are not filtered by roles: they can contain values of subjects the reader cannot otherwise see, and the user names that the logging of sign-ins records. Values that look like secrets are replaced by `***`, which is best effort, see [Recent logs](monitoring.md#recent-logs). Deny `execute` on `GetRecentLogs` for roles that must not see them, as the recipes for a [guest](#guest), a [wall tablet](#wall-tablet) and [MCP clients](#mcp-clients) do.
 - **Unknown type names**: a rule may name a type that is not loaded, such as a type of a plugin that is not installed yet, so the role is saved and the name only shows as a warning; until the type is loaded, the rule matches nothing.
 

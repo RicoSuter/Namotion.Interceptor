@@ -35,7 +35,7 @@
     }
 
     var error = mapError ?? SwitchArguments.Validate(
-        on, off, onProperty?.GetValue() as MethodMetadata, offProperty?.GetValue() as MethodMetadata) ?? labelError ?? subtitleError;
+        on, off, onProperty?.TryGetMethodMetadata(), offProperty?.TryGetMethodMetadata()) ?? labelError ?? subtitleError;
 
     if (error is not null)
     {

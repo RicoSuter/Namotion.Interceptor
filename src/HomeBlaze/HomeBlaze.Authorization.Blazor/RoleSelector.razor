@@ -113,7 +113,7 @@
 
     private bool IsKnownRole(string name) => _roleNames.Contains(name, StringComparer.Ordinal);
 
-    // A custom role that exists but cannot be used, such as one whose name another role has as well.
+    // A custom role that exists but cannot be used, such as one whose name breaks the name rule.
     private bool IsUnavailableRole(string name) => _unavailableRoles.ContainsKey(name);
 
     private string GetRoleError(string name) => _unavailableRoles.GetValueOrDefault(name) ?? "Unknown role";
