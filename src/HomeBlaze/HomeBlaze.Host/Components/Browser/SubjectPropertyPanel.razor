@@ -203,7 +203,7 @@
                                                         <MudIcon Icon="@Icons.Material.Filled.ChevronRight" Color="Color.Primary" />
                                                     </div>
                                                 }
-                                                @RenderChildLabel(property, child, title: null)
+                                                @RenderChildLabel(property, child, description: null)
                                             </MudListItem>
                                             <MudDivider />
                                         }
@@ -397,9 +397,25 @@
         }
     }
 
+    /* A row of a child stays on one line: a long name is cut, and the count keeps its size beside it. A flex container
+       does not run under the floated chevron of the selected child, so the name is cut before it. */
+    .subject-pane-child-label {
+        display: flex;
+        align-items: center;
+        min-width: 0;
+    }
+
     /* The height of the count chip and of the chevron of the selected child, so that all rows are equally high. */
     .subject-pane-child-name {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
         line-height: 24px;
+    }
+
+    .subject-pane-child-count {
+        flex-shrink: 0;
     }
 
     /* Three classes, as MudBlazor sets the height of a panel header with two. */
@@ -1019,15 +1035,19 @@
             });
     }
 
-    // A collection passes no title, as the description of its property does not describe a single item.
-    private RenderFragment RenderChildLabel(RegisteredSubjectProperty property, SubjectPropertyChild child, string? title) => __builder =>
+    // A collection passes no description, as the description of its property does not describe a single item. The
+    // tooltip shows the whole name, which a long one needs as it is cut.
+    private RenderFragment RenderChildLabel(RegisteredSubjectProperty property, SubjectPropertyChild child, string? description) => __builder =>
     {
         var childCount = GetChildCount(child);
-        <span class="subject-pane-child-name" style="word-break: break-word;" title="@title">@property.GetChildDisplayName(child)</span>
-        @if (childCount > 0)
-        {
-            <MudChip T="string" Size="Size.Small" Color="Color.Dark" Class="ml-4 my-0">@childCount</MudChip>
-        }
+        var name = property.GetChildDisplayName(child);
+        <div class="subject-pane-child-label">
+            <span class="subject-pane-child-name" title="@(description is null ? name : $"{name}\n{description}")">@name</span>
+            @if (childCount > 0)
+            {
+                <MudChip T="string" Size="Size.Small" Color="Color.Dark" Class="subject-pane-child-count ml-4 my-0">@childCount</MudChip>
+            }
+        </div>
     };
 
     public record PropertyClickEventArgs(string PropertyName, object? Index, IInterceptorSubject Subject);
@@ -1269,7 +1289,7 @@
                              Color="@(isSelected ? Color.Primary : GetSubjectIconColor(child.Subject))"
                              Class="subject-pane-reorder-icon" />
                     <MudText Typo="Typo.body1" Class="subject-pane-reorder-name">
-                        @RenderChildLabel(property, child, title: null)
+                        @RenderChildLabel(property, child, description: null)
                     </MudText>
                     <span class="subject-pane-move">
                         @if (childIndex > 0)

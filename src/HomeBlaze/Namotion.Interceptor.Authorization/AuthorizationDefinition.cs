@@ -72,14 +72,14 @@ public sealed class AuthorizationDefinition
         };
         var systemDeny = PolicyCompiler.CompileRules(system, system.Deny, actionBits, pathProvider, hasTagProvider);
 
-        var compiledRoles = new Dictionary<string, CompiledRole>(rolesByName.Count, StringComparer.OrdinalIgnoreCase);
+        var compiledRoles = new Dictionary<string, CompiledRole>(rolesByName.Count, StringComparer.Ordinal);
         foreach (var role in rolesByName.Values)
         {
             compiledRoles.Add(role.Name, CompileRole(role, actionBits, pathProvider, hasTagProvider));
         }
 
         return new AuthorizationDefinition(
-            compiledRoles.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase),
+            compiledRoles.ToFrozenDictionary(StringComparer.Ordinal),
             systemDeny,
             actionBits,
             tagProvider ?? EmptyTagProvider.Instance,
@@ -95,9 +95,9 @@ public sealed class AuthorizationDefinition
     /// A rule of those roles is null, has no actions, names an unknown action, has a member, type or tag value that is
     /// empty, has leading or trailing whitespace or contains a control or format character, or selects tags while no tag
     /// provider is given.
-    /// A path pattern of those rules starts with '/' or '\' that is not the provider's separator, is malformed, has an
-    /// empty segment (a doubled or trailing separator), has a segment with leading or trailing whitespace, contains a
-    /// control or format character, or matches no member because it is the separator alone or its last segment has an index.
+    /// A path pattern of those rules does not start with the provider's separator, is malformed, has an empty segment (a
+    /// doubled or trailing separator), has a segment with leading or trailing whitespace, contains a control or format
+    /// character, or matches no member because it is the separator alone or its last segment has an index.
     /// </exception>
     public AuthorizationPolicy Compile(IReadOnlyCollection<string> roleNames)
     {
