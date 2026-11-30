@@ -67,11 +67,11 @@ The **Devices** tab of the hub's edit dialog lists every node of the network wit
 
 A hidden device gets no subject, and the hub sends its node nothing, not even during the interview. A node that left the network loses its subject at the next connect; its entry in `DeviceConfigurations` stays until it is removed in the hub's edit dialog, which shows it as "not in the network" while the hub is connected to the stick of the configured network. The **Devices** tab shows the nodes of the last connection.
 
-Saving the hub's edit dialog changes only the rows edited there, so a name saved meanwhile in the edit dialog of a device or in another browser tab is kept for every other row. An edited row replaces the whole entry of its device, the name and the hidden flag. A row edited back to its current values is not changed. While the stick belongs to another network, the edit dialog of a device shows no name and refuses to save one, as the entries belong to the configured network.
+Saving the hub's edit dialog changes only what was edited there: the connection as a whole, each of the two options and each row of the **Devices** tab. What was saved meanwhile in the edit dialog of a device or in another browser tab is kept, such as the name of another row. An edited row replaces the whole entry of its device, the name and the hidden flag. A row edited back to its current values is not changed. While the stick belongs to another network, the edit dialog of a device shows no name and refuses to save one, as the entries belong to the configured network.
 
 ## Home ID
 
-Every Z-Wave network has a home ID, which the stick keeps in its memory. The hub stores it in `HomeId` at the first connect. When the hub later finds a stick with another home ID, such as another stick or a stick that was reset, it reports that the stick belongs to another network and does not apply the names and hidden devices, as they belong to other devices. The hub then replaces every device and component, as the node IDs of the other network name other devices. Either plug in the right stick, or check **Use the stick's network** above the tabs of the hub's edit dialog to apply the configuration to the new network: this clears `HomeId`, so the hub takes the new home ID at the next connect. Setting `homeId` to `null` in the JSON file does the same.
+Every Z-Wave network has a home ID, which the stick keeps in its memory. The hub stores it in `HomeId` at the first connect. When the hub later finds a stick with another home ID, such as another stick or a stick that was reset, it reports that the stick belongs to another network and does not apply the names and hidden devices, as they belong to other devices. The hub then replaces every device and component, as the node IDs of the other network name other devices, see [Removed Devices](#removed-devices). Either plug in the right stick, or check **Use the stick's network** above the tabs of the hub's edit dialog to apply the configuration to the new network: this clears `HomeId`, so the hub takes the new home ID at the next connect. Setting `homeId` to `null` in the JSON file does the same.
 
 The hub shows the home ID masked, with only its last byte, so that a screenshot does not identify the network.
 
@@ -130,6 +130,10 @@ The operations are in the pane of the device in the subject browser, and are ava
 - **Configuration**: a form to set a configuration parameter, which checks the number and the value for the size and asks for confirmation before it writes. While the write waits for a sleeping device, the tab says so. Closing the dialog cancels the write.
 
 A request to a sleeping device waits for its next wake-up, at most 10 minutes, and then fails. A request to a dead device is still sent, so that a device that was powered again can be reached; when it fails, the error says that the device is presumed dead.
+
+### Removed Devices
+
+The hub removes the device of a node that is hidden or left the network, and every device when the stick belongs to another network. A removed device can no longer be used, as its node ID may name another node now: its requests, also those of its components, and saving its name or hidden flag fail with an error such as "Device 20 is no longer part of the hub.", and nothing is sent. An edit dialog that is still open for it disables **Set**; close it and open the dialog of the device that has the node ID now.
 
 ## Components
 
@@ -204,7 +208,7 @@ Measurements without a contract go to `Sensors` (`ZWaveSensor` with `SensorType`
 
 ## Interview and Node Cache
 
-The hub interviews each device once: its protocol information, manufacturer, versions, command classes, endpoints and what each command class supports. These static facts are kept in `ZWave/NodeCache/` of the data folder, keyed by home ID, so that after a restart the hub only reads the current values. Readings are not cached and are null until the device reports or the refresh reads them. Components are created when the interview of a device is complete; capabilities whose supported values the device cannot report (older command class versions) get their component from the first report; an alarm, presence or tamper component only from a report that sets it, not from one that clears it.
+The hub interviews each device once: its protocol information, manufacturer, versions, command classes, endpoints and what each command class supports. These static facts are kept in `ZWave/NodeCache/` of the data folder, keyed by home ID, so that after a restart the hub only reads the current values. Readings are not cached and are null until the device reports or the refresh reads them. Components are created when the interview of a device is complete; capabilities whose supported values the device cannot report (older command class versions) get their component from the first report, also from one that only clears an alarm. The exception is an idle notification for the whole Home Security type: it does not say whether the device detects motion or tampering, so it clears the presence and tamper components that exist and creates none.
 
 A sleeping device is interviewed and refreshed when it wakes up, which can take hours for some devices; press its button to wake it up sooner. The interview of a device that does not answer is given up after five attempts and shows as given up; the next connect or **Interview Again** starts it again.
 
