@@ -1,6 +1,5 @@
 @* Shows what a role allows on one subject: whether the subject is readable, and each member against each action with the
    rule that decided it. Never writes anything. *@
-@using System.Text
 @using HomeBlaze.Abstractions
 @using HomeBlaze.Abstractions.Metadata
 @using Namotion.Interceptor.Registry.Abstractions
@@ -313,51 +312,25 @@
 
     /// <summary>
     /// Gets a decision as text, for example
-    /// <c>Denied by kitchen: deny paths /Devices; actions write. It overrides reader: allow any member; actions read, write.</c>
+    /// <c>Denied by kitchen: deny write · paths: /Devices/**. It overrides reader: allow read, write.</c>
     /// </summary>
     internal static string Explain(PermissionDecision decision)
     {
         if (decision.DeniedBy is { } deniedBy && decision.DeniedByRule is { } deniedByRule)
         {
             var denier = deniedBy.Name == AuthorizationPolicy.SystemRoleName ? "a system rule" : deniedBy.Name;
-            var text = $"Denied by {denier}: {FormatRule("deny", deniedByRule)}.";
+            var text = $"Denied by {denier}: deny {deniedByRule}.";
             return decision.AllowedBy is { } allowedBy && decision.AllowedByRule is { } allowedByRule
-                ? $"{text} It overrides {allowedBy.Name}: {FormatRule("allow", allowedByRule)}."
+                ? $"{text} It overrides {allowedBy.Name}: allow {allowedByRule}."
                 : text;
         }
 
         if (decision.AllowedBy is { } allower && decision.AllowedByRule is { } allowingRule)
         {
-            return $"Allowed by {allower.Name}: {FormatRule("allow", allowingRule)}.";
+            return $"Allowed by {allower.Name}: allow {allowingRule}.";
         }
 
         return "No role allows it.";
-    }
-
-    /// <summary>Gets a rule as text, for example <c>deny paths /Devices/Bedroom; types ILight; actions write, execute</c>.</summary>
-    internal static string FormatRule(string kind, PermissionRule rule)
-    {
-        var builder = new StringBuilder(kind);
-        var hasSelector = false;
-        AppendSelector(builder, "paths", rule.Paths, ref hasSelector);
-        AppendSelector(builder, "types", rule.Types, ref hasSelector);
-        AppendSelector(builder, "members", rule.Members, ref hasSelector);
-        AppendSelector(builder, "tags", rule.Tags, ref hasSelector);
-        if (!hasSelector)
-        {
-            builder.Append(" any member;");
-        }
-
-        return builder.Append(" actions ").AppendJoin(", ", rule.Actions.Select(action => action.Name)).ToString();
-    }
-
-    private static void AppendSelector(StringBuilder builder, string name, IReadOnlyList<string> values, ref bool hasSelector)
-    {
-        if (values.Count > 0)
-        {
-            builder.Append(' ').Append(name).Append(' ').AppendJoin(", ", values).Append(';');
-            hasSelector = true;
-        }
     }
 
     // The path is the member's path as path patterns spell it, or null when its subject has none.

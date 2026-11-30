@@ -125,8 +125,8 @@ public sealed class RolePreviewTests : BunitContext, IAsyncLifetime
 
         // Assert
         const string expected =
-            "Denied by kitchen: deny paths /Devices/*; members Temperature; actions write. " +
-            "It overrides kitchen: allow any member; actions read, write.";
+            "Denied by kitchen: deny write · paths: /Devices/* · members: Temperature. " +
+            "It overrides kitchen: allow read, write.";
         Assert.Equal($"Temperature, write: {expected}", component.Find("[data-testid='role-preview-explanation']").TextContent.Trim());
         Assert.Contains(component.FindComponents<MudTooltip>(), tooltip => tooltip.Instance.Text == expected);
     }
@@ -145,8 +145,8 @@ public sealed class RolePreviewTests : BunitContext, IAsyncLifetime
 
         // Assert
         Assert.Equal(
-            "Password, read: Denied by a system rule: deny tags secret; actions read, write, history. " +
-            "It overrides kitchen: allow any member; actions read.",
+            "Password, read: Denied by a system rule: deny read, write, history · tags: secret. " +
+            "It overrides kitchen: allow read.",
             component.Find("[data-testid='role-preview-explanation']").TextContent.Trim());
     }
 
