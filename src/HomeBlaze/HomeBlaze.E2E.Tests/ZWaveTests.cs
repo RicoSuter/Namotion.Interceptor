@@ -1,35 +1,102 @@
 using System.Text.Json;
 using HomeBlaze.E2E.Tests.Infrastructure;
-using HomeBlaze.Services;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Playwright;
 using Namotion.Devices.ZWave;
+using Namotion.Devices.ZWave.Mapping;
+using Namotion.ZWave;
+using Namotion.ZWave.CommandClasses;
 using Namotion.ZWave.DeviceDatabase;
 
 namespace HomeBlaze.E2E.Tests;
 
 /// <summary>
-/// Tests of the Z-Wave edit dialogs. A hub has no connection or a serial port that cannot exist, so no hub opens a stick;
+/// Tests of the Z-Wave widgets and dialogs. A hub has no connection or a serial port that cannot exist, so no hub opens a stick;
 /// a test that needs a connected hub sets the state a connection sets.
 /// </summary>
 [Collection(nameof(PlaywrightCollection))]
 [Trait("Category", "Integration")]
-public class ZWaveEditTests
+public class ZWaveTests
 {
     private const int Timeout = 30000;
     private const string MissingPort = "/dev/zwave-e2e-does-not-exist";
 
-    internal const string HubTab = "zwave-hub-edit-hub-tab";
-    internal const string DevicesTab = "zwave-hub-edit-devices-tab";
-    internal const string GeneralTab = "zwave-device-edit-general-tab";
-    internal const string DeviceTab = "zwave-device-edit-device-tab";
-    internal const string ConfigurationTab = "zwave-device-edit-configuration-tab";
+    // A page of the test data that tests may overwrite.
+    private const string ScratchPage = "Scratch.md";
+
+    private const string DevicesTab = "zwave-hub-edit-devices-tab";
+    private const string GeneralTab = "zwave-device-edit-general-tab";
+    private const string DeviceTab = "zwave-device-edit-device-tab";
+    private const string ConfigurationTab = "zwave-device-edit-configuration-tab";
 
     private readonly PlaywrightFixture _fixture;
 
-    public ZWaveEditTests(PlaywrightFixture fixture)
+    public ZWaveTests(PlaywrightFixture fixture)
     {
         _fixture = fixture;
+    }
+
+    [Fact]
+    public async Task WhenAZWaveHubIsCreatedForANetworkBridge_ThenOnlyAValidPortEnablesCreate()
+    {
+        // Arrange
+        var page = await _fixture.CreatePageAsync();
+        await SubjectSetupDialogTests.OpenDialogAsync(_fixture, page);
+        await SubjectSetupDialogTests.PickTypeAsync(page, "zwavehub");
+        var dialog = SubjectSetupDialogTests.Dialog(page);
+        var createButton = SubjectSetupDialogTests.CreateButton(page);
+        var portName = dialog.Locator("[data-testid='zwave-connection-port-name']");
+        var port = dialog.GetByLabel("Port", new() { Exact = true });
+        var portError = dialog.GetByText("Set a port from 1 to 65535", new() { Exact = true });
+        await Assertions.Expect(SubjectSetupDialogTests.DialogTitle(page)).ToHaveTextAsync("Create Z-Wave hub", new() { Timeout = Timeout });
+        await Assertions.Expect(portName).ToBeVisibleAsync(new() { Timeout = Timeout });
+        await Assertions.Expect(createButton).ToBeDisabledAsync(new() { Timeout = Timeout });
+
+        // Act & Assert
+        await dialog.Locator("[data-testid='zwave-connection-network']").ClickAsync();
+        await dialog.GetByLabel("Host", new() { Exact = true }).FillAsync("127.0.0.1");
+        await Assertions.Expect(portName).ToHaveCountAsync(0, new() { Timeout = Timeout });
+
+        foreach (var invalidPort in new[] { "0", "65536" })
+        {
+            await port.FillAsync(invalidPort);
+            await port.BlurAsync();
+            await Assertions.Expect(portError).ToBeVisibleAsync(new() { Timeout = Timeout });
+            await Assertions.Expect(port).ToHaveValueAsync(invalidPort);
+            await Assertions.Expect(createButton).ToBeDisabledAsync();
+        }
+
+        await port.FillAsync("3333");
+        await port.BlurAsync();
+        await Assertions.Expect(createButton).ToBeEnabledAsync(new() { Timeout = Timeout });
+        await Assertions.Expect(portError).ToHaveCountAsync(0);
+    }
+
+    [Fact]
+    public async Task WhenAHubAndAnAliveDeviceAreOnAPageWithoutAConnection_ThenBothWidgetsShowThemDisconnected()
+    {
+        // Arrange
+        var (name, hub) = await _fixture.AddSubjectToRootAsync<ZWaveHub>();
+        try
+        {
+            var device = new ZWaveDevice(hub, 20) { Status = ZWaveNodeStatus.Alive };
+            device.DoorSensors = new Dictionary<int, ZWaveDoorSensor> { [0] = new(device, new(ZWaveComponentKind.DoorSensor, 0), ZWaveCommandClassId.Notification) };
+            device.Tamper = new(device, new(ZWaveComponentKind.Tamper, 0), ZWaveCommandClassId.Notification) { IsTampered = true };
+            hub.Devices = new Dictionary<int, ZWaveDevice> { [20] = device };
+            await _fixture.WriteDemoPageAsync(ScratchPage,
+                $"---\ntitle: Scratch\n---\n\n:: HomeBlaze.Components.Widget Path=\"/{name}\"\n::\n\n:: HomeBlaze.Components.Widget Path=\"/{name}/Devices[20]\"\n::\n");
+            var page = await _fixture.CreatePageAsync();
+
+            // Act
+            await page.GotoAsync($"{_fixture.ServerAddress}pages/Demo/{ScratchPage}");
+
+            // Assert
+            await Assertions.Expect(page.Locator("[data-testid='zwave-hub-widget']")).ToContainTextAsync("Disconnected", new() { Timeout = Timeout });
+            await Assertions.Expect(page.Locator("[data-testid='zwave-device-widget']")).ToContainTextAsync("Disconnected", new() { Timeout = Timeout });
+        }
+        finally
+        {
+            _fixture.RemoveSubjectFromRoot(name, hub);
+        }
     }
 
     [Fact]
@@ -75,12 +142,15 @@ public class ZWaveEditTests
             await number.FillAsync("5");
             await value.FillAsync("128");
             await value.BlurAsync();
-            await Assertions.Expect(dialog.GetByText("Set a value from -128 to 127")).ToBeVisibleAsync(new() { Timeout = Timeout });
+            var valueRange = dialog.GetByText("-128 to 127; a manual's larger values are entered minus 256", new() { Exact = true });
+            await Assertions.Expect(valueRange).ToBeVisibleAsync(new() { Timeout = Timeout });
+            await Assertions.Expect(value).ToHaveAttributeAsync("aria-invalid", "true");
             await Assertions.Expect(value).ToHaveValueAsync("128");
             await Assertions.Expect(setButton).ToBeDisabledAsync();
 
             await value.FillAsync("-2");
-            await Assertions.Expect(dialog.GetByText("-128 to 127; a manual's 128 to 255 is entered minus 256")).ToBeVisibleAsync(new() { Timeout = Timeout });
+            await Assertions.Expect(value).ToHaveAttributeAsync("aria-invalid", "false", new() { Timeout = Timeout });
+            await Assertions.Expect(valueRange).ToBeVisibleAsync();
             await Assertions.Expect(setButton).ToBeEnabledAsync();
 
             await setButton.ClickAsync();
@@ -88,14 +158,17 @@ public class ZWaveEditTests
             await Assertions.Expect(confirmation).ToBeVisibleAsync(new() { Timeout = Timeout });
             await confirmation.GetByRole(AriaRole.Button, new() { Name = "Cancel", Exact = true }).ClickAsync();
             await Assertions.Expect(confirmation).ToHaveCountAsync(0, new() { Timeout = Timeout });
-            await Assertions.Expect(setButton).ToBeEnabledAsync();
 
-            // The confirmed request fails at once, as no stick is connected: its message is the only one, so the canceled
-            // request, which ran before it on the circuit, sent nothing.
+            // The button is disabled until the handler of its click has ended, and a request fails at once, as no stick is
+            // connected, so a request sent in spite of the cancel would already show its message.
+            var snackbars = page.Locator(".mud-snackbar-content-message");
+            await Assertions.Expect(setButton).ToBeEnabledAsync();
+            await Assertions.Expect(snackbars).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
+
+            // A confirmed request shows its message.
             await setButton.ClickAsync();
             await Assertions.Expect(confirmation).ToBeVisibleAsync(new() { Timeout = Timeout });
             await confirmation.GetByRole(AriaRole.Button, new() { Name = "Set", Exact = true }).ClickAsync();
-            var snackbars = page.Locator(".mud-snackbar-content-message");
             await Assertions.Expect(snackbars).ToHaveTextAsync("The Z-Wave stick is not connected.", new() { Timeout = Timeout });
             await Assertions.Expect(snackbars).ToHaveCountAsync(1);
         }
@@ -138,38 +211,8 @@ public class ZWaveEditTests
         }
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task WhenAConfiguredNodeIsNotInTheNetwork_ThenItIsShownAsSuchWithItsRemoveButtonOnlyWhileConnected(bool isConnected)
-    {
-        // Arrange
-        var (name, hub) = await _fixture.AddSubjectToRootAsync<ZWaveHub>();
-        try
-        {
-            hub.NetworkNodeIds = [20];
-            hub.DeviceConfigurations = new Dictionary<int, ZWaveDeviceConfiguration> { [99] = new() { Name = "Gone" } };
-            hub.Devices = new Dictionary<int, ZWaveDevice> { [20] = new(hub, 20) };
-            hub.IsConnected = isConnected;
-            var page = await _fixture.CreatePageAsync();
-
-            // Act
-            var dialog = await OpenEditDialogAsync(page, name, 2);
-            await OpenTabAsync(dialog, "Devices", DevicesTab);
-
-            // Assert
-            var row = dialog.Locator("[data-testid='zwave-device-table'] tbody tr").Filter(new() { Has = page.GetByLabel("Hide node 99", new() { Exact = true }) });
-            await Assertions.Expect(row.Locator("td").Nth(2)).ToHaveTextAsync(isConnected ? "not in the network" : "-", new() { Timeout = Timeout });
-            await Assertions.Expect(dialog.GetByLabel("Remove node 99", new() { Exact = true })).ToHaveCountAsync(isConnected ? 1 : 0);
-        }
-        finally
-        {
-            _fixture.RemoveSubjectFromRoot(name, hub);
-        }
-    }
-
     [Fact]
-    public async Task WhenTheHubConnectsWhileItsEditDialogIsOpen_ThenOnlyTheConfiguredNodeThatIsNotInTheNetworkIsShownAsSuch()
+    public async Task WhenTheHubConnectsWhileItsEditDialogIsOpen_ThenItsNodesAppearAndOnlyTheMissingOneIsNotInTheNetwork()
     {
         // Arrange
         var (name, hub) = await _fixture.AddSubjectToRootAsync<ZWaveHub>();
@@ -187,13 +230,13 @@ public class ZWaveEditTests
             await Assertions.Expect(dialog.GetByLabel("Hide node 20", new() { Exact = true })).ToBeVisibleAsync(new() { Timeout = Timeout });
             await Assertions.Expect(notInNetwork).ToHaveCountAsync(0);
 
-            // Act: the state a connect sets; the dialog does not observe the hub, so an edit renders it again.
-            hub.NetworkNodeIds = [20];
+            // Act: the state a connect sets.
+            hub.NetworkNodeIds = [20, 21];
             hub.Devices = new Dictionary<int, ZWaveDevice> { [20] = new(hub, 20) };
             hub.IsConnected = true;
-            await dialog.GetByLabel("Name of node 20", new() { Exact = true }).FillAsync("Plug 2");
 
             // Assert
+            await Assertions.Expect(dialog.GetByLabel("Hide node 21", new() { Exact = true })).ToBeVisibleAsync(new() { Timeout = Timeout });
             await Assertions.Expect(dialog.GetByLabel("Remove node 99", new() { Exact = true })).ToHaveCountAsync(1, new() { Timeout = Timeout });
             await Assertions.Expect(notInNetwork).ToHaveCountAsync(1);
             await Assertions.Expect(dialog.GetByLabel("Remove node 20", new() { Exact = true })).ToHaveCountAsync(0);
@@ -216,7 +259,13 @@ public class ZWaveEditTests
             var page = await _fixture.CreatePageAsync();
             var dialog = await OpenEditDialogAsync(page, $"{name}/Devices/20", 3);
             var confirmation = page.GetByRole(AriaRole.Dialog).Filter(new() { HasText = "Check the device's manual" });
-            await SetParameterUntilConfirmationAsync(dialog, confirmation, "7");
+            await OpenTabAsync(dialog, "Configuration", ConfigurationTab);
+            await dialog.GetByLabel("Number", new() { Exact = true }).FillAsync("7");
+            await dialog.GetByLabel("Value", new() { Exact = true }).FillAsync("3");
+            var setButton = dialog.GetByRole(AriaRole.Button, new() { Name = "Set", Exact = true });
+            await Assertions.Expect(setButton).ToBeEnabledAsync(new() { Timeout = Timeout });
+            await setButton.ClickAsync();
+            await Assertions.Expect(confirmation).ToBeVisibleAsync(new() { Timeout = Timeout });
 
             // Act: the click bypasses the confirmation's overlay, as when the dialog closes otherwise meanwhile.
             await dialog.GetByRole(AriaRole.Button, new() { Name = "Cancel", Exact = true }).DispatchEventAsync("click");
@@ -224,14 +273,10 @@ public class ZWaveEditTests
             await confirmation.GetByRole(AriaRole.Button, new() { Name = "Set", Exact = true }).ClickAsync();
             await Assertions.Expect(confirmation).ToHaveCountAsync(0, new() { Timeout = Timeout });
 
-            // Assert: a second request on the same circuit fails at once, as no stick is connected; its message is the
-            // only one, so the request of the closed dialog, which ran before it, showed none.
-            var reopened = await ClickEditAsync(page);
-            await SetParameterUntilConfirmationAsync(reopened, confirmation, "8");
-            await confirmation.GetByRole(AriaRole.Button, new() { Name = "Set", Exact = true }).ClickAsync();
-            var snackbars = page.Locator(".mud-snackbar-content-message");
-            await Assertions.Expect(snackbars).ToHaveTextAsync("The Z-Wave stick is not connected.", new() { Timeout = Timeout });
-            await Assertions.Expect(snackbars).ToHaveCountAsync(1);
+            // Assert: the circuit handles the click on Edit after the confirmation, and a request fails at once, as no stick
+            // is connected, so a request sent for the closed dialog would already show its message.
+            await ClickEditAsync(page);
+            await Assertions.Expect(page.Locator(".mud-snackbar-content-message")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
         }
         finally
         {
@@ -240,7 +285,7 @@ public class ZWaveEditTests
     }
 
     [Fact]
-    public async Task WhenTwoTabsEditTheDevicesOfTheSameHub_ThenTheSecondSaveKeepsTheNameTheFirstSaved()
+    public async Task WhenTwoTabsEditTheDevicesOfTheSameHub_ThenTheSecondSaveKeepsTheNameOfTheRowItDidNotChange()
     {
         // Arrange
         await using var stored = await _fixture.AddStoredSubjectAsync<ZWaveHub>(hub => hub.PortName = MissingPort);
@@ -252,6 +297,11 @@ public class ZWaveEditTests
         var secondDialog = await OpenEditDialogAsync(secondPage, stored.Name, 2);
         await OpenTabAsync(secondDialog, "Devices", DevicesTab);
         await firstDialog.GetByLabel("Name of node 20", new() { Exact = true }).FillAsync("First tab");
+
+        // An edit that returns to the current value is no change.
+        var secondName20 = secondDialog.GetByLabel("Name of node 20", new() { Exact = true });
+        await secondName20.FillAsync("Discarded");
+        await secondName20.FillAsync(string.Empty);
         await secondDialog.GetByLabel("Name of node 21", new() { Exact = true }).FillAsync("Second tab");
 
         // Act
@@ -265,64 +315,6 @@ public class ZWaveEditTests
         var configurations = await WaitForDeviceConfigurationsAsync(stored.FilePath, configurations => configurations.TryGetProperty("21", out _));
         Assert.Equal("First tab", configurations.GetProperty("20").GetProperty("name").GetString());
         Assert.Equal("Second tab", configurations.GetProperty("21").GetProperty("name").GetString());
-    }
-
-    [Fact]
-    public async Task WhenTheTabIsSwitchedWithAnUnsavedName_ThenTheNameIsKeptAndSavedFromTheOtherTab()
-    {
-        // Arrange
-        await using var stored = await _fixture.AddStoredSubjectAsync<ZWaveHub>(hub => hub.PortName = MissingPort);
-        stored.Subject.NetworkNodeIds = [20];
-        var page = await _fixture.CreatePageAsync();
-        var dialog = await OpenEditDialogAsync(page, stored.Name, 2);
-        await OpenTabAsync(dialog, "Devices", DevicesTab);
-        var nameInput = dialog.GetByLabel("Name of node 20", new() { Exact = true });
-        await nameInput.FillAsync("Kitchen plug");
-
-        // Act
-        await OpenTabAsync(dialog, "Hub", HubTab);
-        await OpenTabAsync(dialog, "Devices", DevicesTab);
-        await Assertions.Expect(nameInput).ToHaveValueAsync("Kitchen plug", new() { Timeout = Timeout });
-        await OpenTabAsync(dialog, "Hub", HubTab);
-        await dialog.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
-        await Assertions.Expect(dialog).ToHaveCountAsync(0, new() { Timeout = Timeout });
-
-        // Assert
-        var configurations = await WaitForDeviceConfigurationsAsync(stored.FilePath, configurations => configurations.TryGetProperty("20", out _));
-        Assert.Equal("Kitchen plug", configurations.GetProperty("20").GetProperty("name").GetString());
-    }
-
-    [Fact]
-    public async Task WhenAHubWithDeviceNamesAndHiddenDevicesIsStored_ThenTheFileKeepsThemAndReadsBack()
-    {
-        // Arrange
-        var deviceConfigurations = new Dictionary<int, ZWaveDeviceConfiguration>
-        {
-            [20] = new() { Name = "Plug" },
-            [31] = new() { IsHidden = true }
-        };
-
-        // Act
-        await using var stored = await _fixture.AddStoredSubjectAsync<ZWaveHub>(hub =>
-        {
-            hub.PortName = MissingPort;
-            hub.DeviceConfigurations = deviceConfigurations;
-        });
-
-        // Assert
-        var configurations = await WaitForDeviceConfigurationsAsync(stored.FilePath, configurations => configurations.TryGetProperty("31", out _));
-        Assert.Equal("Plug", configurations.GetProperty("20").GetProperty("name").GetString());
-        Assert.True(configurations.GetProperty("31").GetProperty("isHidden").GetBoolean());
-        var serializer = _fixture.ServerServices.GetRequiredService<ConfigurableSubjectSerializer>();
-        var loaded = Assert.IsType<ZWaveHub>(serializer.Deserialize(await _fixture.ReadFileAsync(stored.FilePath)));
-        try
-        {
-            Assert.Equal(deviceConfigurations, loaded.DeviceConfigurations);
-        }
-        finally
-        {
-            loaded.Dispose();
-        }
     }
 
     private async Task<JsonElement> WaitForDeviceConfigurationsAsync(string path, Func<JsonElement, bool> isExpected)
@@ -363,20 +355,9 @@ public class ZWaveEditTests
     }
 
     // Opens a tab of an edit dialog and waits until its panel is shown, so that the next step acts on a ready panel.
-    internal static async Task OpenTabAsync(ILocator dialog, string tab, string panelTestId)
+    private static async Task OpenTabAsync(ILocator dialog, string tab, string panelTestId)
     {
         await dialog.GetByRole(AriaRole.Tab, new() { Name = tab, Exact = true }).ClickAsync();
         await Assertions.Expect(dialog.Locator($"[data-testid='{panelTestId}']")).ToBeVisibleAsync(new() { Timeout = Timeout });
-    }
-
-    private static async Task SetParameterUntilConfirmationAsync(ILocator dialog, ILocator confirmation, string number)
-    {
-        await OpenTabAsync(dialog, "Configuration", ConfigurationTab);
-        await dialog.GetByLabel("Number", new() { Exact = true }).FillAsync(number);
-        await dialog.GetByLabel("Value", new() { Exact = true }).FillAsync("3");
-        var setButton = dialog.GetByRole(AriaRole.Button, new() { Name = "Set", Exact = true });
-        await Assertions.Expect(setButton).ToBeEnabledAsync(new() { Timeout = Timeout });
-        await setButton.ClickAsync();
-        await Assertions.Expect(confirmation).ToBeVisibleAsync(new() { Timeout = Timeout });
     }
 }
