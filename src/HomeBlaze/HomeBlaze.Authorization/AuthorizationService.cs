@@ -97,7 +97,7 @@ public sealed class AuthorizationService : IDisposable
     /// <summary>
     /// Gets the policy of a principal holding <paramref name="roleNames"/>, compiled with the built-in roles, the custom
     /// roles of the single <see cref="Authorization"/> subject, the system rules and the known actions. Results are cached
-    /// per distinct set of names, ignoring case and order, until an <see cref="Authorization"/> or a <see cref="Role"/>
+    /// per distinct set of names, ignoring order, until an <see cref="Authorization"/> or a <see cref="Role"/>
     /// changes.
     /// </summary>
     /// <returns>
@@ -119,16 +119,15 @@ public sealed class AuthorizationService : IDisposable
     public IReadOnlyList<string> GetRoleNames() => GetSnapshot().RoleNames;
 
     /// <summary>
-    /// Gets the custom roles that exist but cannot be used, by name ignoring case, with the reason: a name used by more
-    /// than one role, reserved for the system rules, or with leading or trailing whitespace or an invisible character such
-    /// as a zero-width space, or any custom role while several <see cref="Authorization"/> subjects exist. A custom role
+    /// Gets the custom roles that exist but cannot be used, by name, with the reason: a name that breaks the
+    /// <see cref="NameRules"/>, or any custom role while several <see cref="Authorization"/> subjects exist. A custom role
     /// named like a built-in role is not listed, as the name means the built-in role.
     /// </summary>
     public IReadOnlyDictionary<string, string> GetUnavailableRoles() => GetSnapshot().UnavailableRoles;
 
     /// <summary>
     /// Records the role names of a principal, such as an agent, for <see cref="Role.UsedByAgents"/>, which counts the
-    /// principals naming a role, ignoring case. The principal is compared by reference; <c>null</c> names remove it.
+    /// principals naming a role. The principal is compared by reference; <c>null</c> names remove it.
     /// </summary>
     public void SetPrincipalRoles(object principal, IReadOnlyCollection<string>? roleNames)
     {
@@ -324,8 +323,8 @@ public sealed class AuthorizationService : IDisposable
 
     private Dictionary<string, int> CountPrincipalsPerRoleName()
     {
-        var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        var namesOfPrincipal = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+        var namesOfPrincipal = new HashSet<string>(StringComparer.Ordinal);
         foreach (var (_, roleNames) in _principals)
         {
             namesOfPrincipal.Clear();

@@ -9,7 +9,7 @@ namespace HomeBlaze.Authorization.Internal;
 /// </summary>
 internal static class RuleChecks
 {
-    /// <summary>Gets the error of each of <paramref name="roles"/> with a refused rule, by role name ignoring case, or null when there is none.</summary>
+    /// <summary>Gets the error of each of <paramref name="roles"/> with a refused rule, by role name, or null when there is none.</summary>
     public static Dictionary<string, string>? GetErrors(ImmutableArray<AuthorizationRole> roles)
     {
         Dictionary<string, string>? errors = null;
@@ -17,7 +17,7 @@ internal static class RuleChecks
         {
             if ((FindUnknownTagError(role.Allow, role.Name) ?? FindUnknownTagError(role.Deny, role.Name)) is { } error)
             {
-                (errors ??= new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase))[role.Name] = error;
+                (errors ??= new Dictionary<string, string>(StringComparer.Ordinal))[role.Name] = error;
             }
         }
 
@@ -32,7 +32,7 @@ internal static class RuleChecks
     public static string? FindError(string[] roleNames, ImmutableArray<AuthorizationRole> roles, Dictionary<string, string> errors)
     {
         var pending = new Stack<string>(roleNames);
-        var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var visited = new HashSet<string>(StringComparer.Ordinal);
         while (pending.TryPop(out var name))
         {
             if (string.IsNullOrEmpty(name) || !visited.Add(name))
@@ -80,7 +80,7 @@ internal static class RuleChecks
     {
         foreach (var role in roles)
         {
-            if (string.Equals(role.Name, name, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(role.Name, name, StringComparison.Ordinal))
             {
                 return role.Includes.IsDefault ? [] : role.Includes;
             }

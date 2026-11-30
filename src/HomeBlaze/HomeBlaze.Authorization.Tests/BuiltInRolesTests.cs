@@ -26,11 +26,12 @@ public class BuiltInRolesTests
     }
 
     [Theory]
-    [InlineData("Reader", true)]
+    [InlineData("reader", true)]
     [InlineData("operator", true)]
-    [InlineData("EVERYTHING", true)]
-    [InlineData("MyRole", false)]
-    public void WhenANameIsChecked_ThenBuiltInNamesMatchIgnoringCase(string name, bool expected)
+    [InlineData("everything", true)]
+    [InlineData("Reader", false)]
+    [InlineData("family", false)]
+    public void WhenANameIsChecked_ThenBuiltInNamesMatchOrdinally(string name, bool expected)
     {
         // Act
         var isBuiltIn = BuiltInRoles.IsBuiltIn(name);
@@ -171,7 +172,7 @@ public class BuiltInRolesTests
         var role = new Role(context);
         var authorization = new Authorization(context)
         {
-            Roles = new Dictionary<string, Role> { ["MyRole"] = role }
+            Roles = new Dictionary<string, Role> { ["myrole"] = role }
         };
 
         // Act & Assert
