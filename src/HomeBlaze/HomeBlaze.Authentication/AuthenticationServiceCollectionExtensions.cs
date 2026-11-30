@@ -17,10 +17,14 @@ public static class AuthenticationServiceCollectionExtensions
 {
     /// <summary>
     /// Adds the authentication database (a scoped context and a context factory over the same options), Identity's user
-    /// and role managers and sign-in manager over it, the <see cref="RoleStore"/> as <see cref="IRoleStore"/>, the
-    /// <see cref="UserStore"/> as <see cref="IMcpClientAccess"/>, and the hosted <see cref="AuthenticationStartup"/>.
-    /// Requires the HomeBlaze services, the <see cref="AuthorizationService"/> and Data Protection.
+    /// and role managers and sign-in manager over it, the <see cref="RoleStore"/>, the <see cref="UserStore"/> also as
+    /// <see cref="IMcpClientAccess"/>, and the hosted <see cref="AuthenticationStartup"/>. Requires the HomeBlaze services,
+    /// the <see cref="AuthorizationService"/> and Data Protection.
     /// </summary>
+    /// <remarks>
+    /// No <see cref="IRoleStore"/> is added, which the role operations need: the host adds a <see cref="RoleAdministration"/>
+    /// for the person of each scope, as <c>AddHomeBlazeWebAuthentication</c> does.
+    /// </remarks>
     public static IServiceCollection AddHomeBlazeAuthentication(this IServiceCollection services, IConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(configuration);

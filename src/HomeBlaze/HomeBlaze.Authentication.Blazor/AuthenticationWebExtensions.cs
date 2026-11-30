@@ -36,7 +36,8 @@ public static class AuthenticationWebExtensions
     /// services of the account endpoints, the <see cref="LoginRateLimitPolicy"/> and <see cref="UiStartRateLimitPolicy"/>
     /// and the trusted reverse proxies of <see cref="AuthenticationOptions"/>, and per circuit the revalidated
     /// authentication state, the <see cref="CurrentUser"/>, the <see cref="PolicyUserPermissions"/> as
-    /// <see cref="IUserPermissions"/> and the <see cref="IUserAdministration"/> of that user. Requires
+    /// <see cref="IUserPermissions"/>, and of that user the <see cref="IUserAdministration"/> and the
+    /// <see cref="IRoleStore"/>, a <see cref="RoleAdministration"/> that logs each change as made by them. Requires
     /// <c>AddHomeBlazeAuthentication</c>; call it after the HomeBlaze services, whose permissions it replaces.
     /// </summary>
     public static IServiceCollection AddHomeBlazeWebAuthentication(this IServiceCollection services)
