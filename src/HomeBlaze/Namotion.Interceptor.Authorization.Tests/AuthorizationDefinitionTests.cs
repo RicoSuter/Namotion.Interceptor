@@ -44,13 +44,13 @@ public class AuthorizationDefinitionTests
         [
             Role("Top", includes: ["Middle"]),
             Role("Middle", includes: ["Broken"]),
-            Role("Broken", deny: [Rule(Read, paths: ["Rooms[Kitchen]"])]),
+            Role("Broken", deny: [Rule(Read, paths: ["/Rooms[Kitchen]"])]),
             Role("Reader", allow: [Rule(Read)])
         ]);
 
         // Act & Assert
         var exception = Assert.Throws<AuthorizationException>(() => definition.Compile(["Top"]));
-        Assert.StartsWith("Path pattern 'Rooms[Kitchen]' of role 'Broken'", exception.Message);
+        Assert.StartsWith("Path pattern '/Rooms[Kitchen]' of role 'Broken' matches no member", exception.Message);
         Assert.Equal(["Reader"], definition.Compile(["Reader"]).Roles.Select(role => role.Name));
     }
 

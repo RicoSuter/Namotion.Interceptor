@@ -444,10 +444,10 @@ public class PathSelectorTests
         _ = new TestShadowedInlineReference(CreateContext()) { Label = "label", Child = light };
         var pathProvider = new AttributeBasedPathProvider("test");
         var deny = AuthorizationDefinition.Create(
-            [Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["Other.**"])])], [],
+            [Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: [".Other.**"])])], [],
             KnownActions, pathProvider, TestTags.Default).Compile(["Reader"]);
         var allow = AuthorizationDefinition.Create(
-            [Role("Reader", allow: [Rule(Read, paths: ["Child.**"])])], [],
+            [Role("Reader", allow: [Rule(Read, paths: [".Child.**"])])], [],
             KnownActions, pathProvider, TestTags.Default).Compile(["Reader"]);
 
         // Act
