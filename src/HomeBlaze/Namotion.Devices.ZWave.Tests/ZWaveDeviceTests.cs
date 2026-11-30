@@ -141,6 +141,28 @@ public class ZWaveDeviceTests
     }
 
     [Fact]
+    public void WhenAReinterviewPlansTheRainSensorAfterAGeneralPurposeValue_ThenTheNextRainReportRemovesTheGenericEntry()
+    {
+        // Arrange
+        var device = CreateReconciled(Facts.Node(Facts.Endpoint(0, 0x21, 0x01, (ZWaveCommandClassId.SensorMultilevel, 5))));
+        device.ApplyCommand(Received(new SensorMultilevelReport { SensorType = SensorMultilevelSensorType.GeneralPurposeValue, Scale = 0, Precision = 1, SensorValue = new byte[] { 0x00, 0x7B } }), Timestamp);
+
+        // Without the supported scales, the rain sensor is planned and the command class stays report-defined.
+        device.ApplyFacts(Facts.Node(Facts.Endpoint(0, 0x21, 0x01, (ZWaveCommandClassId.SensorMultilevel, 5)).WithReports(
+            new SensorMultilevelSupportedSensorReport { BitMask = new byte[] { 0x02, 0x08 } })));
+        device.ReconcileComponents();
+        var hasBothAfterTheReinterview = device.RainSensors.ContainsKey(0) && device.Sensors.ContainsKey("0-GeneralPurposeValue");
+
+        // Act
+        device.ApplyCommand(Received(new SensorMultilevelReport { SensorType = SensorMultilevelSensorType.GeneralPurposeValue, Scale = 0, Precision = 1, SensorValue = new byte[] { 0x00, 0x7C } }), Timestamp);
+
+        // Assert
+        Assert.True(hasBothAfterTheReinterview);
+        Assert.Empty(device.Sensors);
+        Assert.Equal(12.4m, device.RainSensors[0].TotalRain);
+    }
+
+    [Fact]
     public void WhenAnUnmappedReadingArrives_ThenAGenericSensorEntryHoldsItWithItsUnit()
     {
         // Arrange

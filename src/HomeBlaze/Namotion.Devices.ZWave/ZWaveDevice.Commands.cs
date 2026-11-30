@@ -102,8 +102,7 @@ public partial class ZWaveDevice
 
         const ZWaveCommandClassId source = ZWaveCommandClassId.SensorMultilevel;
         // A planned rain sensor has a rain rate in the facts, and a report-defined one got a rain rate report.
-        var hasRainSensor = RainSensors.ContainsKey(endpoint);
-        var target = ZWaveSensorMapping.ClassifyMultilevel(report.SensorType, report.Scale, hasRainRate: hasRainSensor);
+        var target = ZWaveSensorMapping.ClassifyMultilevel(report.SensorType, report.Scale, hasRainRate: RainSensors.ContainsKey(endpoint));
         var value = ZWaveSensorMapping.ConvertMultilevel(target, report.Scale, rawValue);
         if (target == ZWaveSensorTarget.Humidity && value is < 0m or > 1m)
         {
@@ -138,10 +137,10 @@ public partial class ZWaveDevice
                 carbonDioxideSensor.Apply(value, timestamp);
                 break;
             case ZWaveRainSensor rainSensor:
-                if (!hasRainSensor)
+                if (rainSensor.LastUpdated is null)
                 {
-                    // A report-defined rain gauge may have sent its total rain before its first rain rate made it one, as a
-                    // generic entry that the rain sensor replaces now.
+                    // A report-defined rain gauge may have sent its total rain before it had a rain sensor, which its first
+                    // rain rate creates or a reinterview plans, as a generic entry that the rain sensor replaces now.
                     ZWaveComponentSlots.Remove(this, new(ZWaveComponentKind.Sensor, endpoint, Name: ZWaveSensorMapping.GetMultilevelName(SensorMultilevelSensorType.GeneralPurposeValue)))?.Dispose();
                 }
 
