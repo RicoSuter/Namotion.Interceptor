@@ -206,6 +206,7 @@ public class SerialApiDriverSendDataTests
         await using var driver = await stick.StartDriverAsync(time, logger);
         var first = driver.SendDataAsync(0x09, SwitchBinaryGet, 0x25, CancellationToken.None);
         await time.WaitForTimerAsync(CallbackTimeout);
+        await time.WaitForTimerAsync(AbortTimeout);
         time.Advance(AbortTimeout);
         await AsyncTestHelpers.WaitUntilAsync(() => stick.ReceivedDataFrames.Any(frame => frame.Function == FunctionId.SendDataAbort));
         time.Advance(CallbackTimeout - AbortTimeout);
