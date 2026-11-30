@@ -8,39 +8,49 @@
 }
 else
 {
+    @* Above the tabs, as it concerns the connection on one and the names and hidden devices on the other. *@
+    @if (Hub.IsHomeIdMismatch)
+    {
+        <MudAlert Severity="Severity.Warning" Class="mb-2">
+            The stick belongs to another network than these settings, so these names and hidden devices are not applied.
+            <MudCheckBox T="bool" @bind-Value="_adoptsStickNetwork" @bind-Value:after="OnChanged" Dense="true"
+                         Label="Use the stick's network: the names and hidden devices then apply to its devices" />
+        </MudAlert>
+    }
+
+    @* The panels are kept alive, so that an empty required field still says so after another tab was shown. *@
     <MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" KeepPanelsAlive="true" TabPanelsClass="pa-4">
-        <MudTabPanel Text="Hub">
-            <div data-testid="zwave-hub-edit-hub-tab">
-                @HubSettings
-            </div>
+        <MudTabPanel Text="Hub" BadgeDot="@(!IsValid)" BadgeColor="Color.Error">
+            @HubSettings
         </MudTabPanel>
         <MudTabPanel Text="Devices">
             <div data-testid="zwave-hub-edit-devices-tab">
-                @if (_rows.Count == 0)
+                @if (GetNodeIds(Hub) is not { Count: > 0 } nodeIds)
                 {
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary">No devices: the table shows the devices of the stick's network at the hub's last connection, and the hub has not connected yet or found none.</MudText>
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">No devices: the hub has not connected yet, or its network has none.</MudText>
                 }
                 else
                 {
-                    <MudSimpleTable Dense="true" data-testid="zwave-device-table">
+                    <MudSimpleTable Dense="true">
                         <thead>
                             <tr><th>Node</th><th>Model</th><th>Status</th><th>Name</th><th>Hidden</th><th></th></tr>
                         </thead>
                         <tbody>
-                            @foreach (var row in _rows)
+                            @foreach (var nodeId in nodeIds)
                             {
-                                var device = Hub.Devices.GetValueOrDefault(row.NodeId);
+                                var device = Hub.Devices.GetValueOrDefault(nodeId);
+                                var configuration = GetConfiguration(Hub, nodeId);
                                 // The node list is known only while the stick of the configured network is connected.
-                                var isNotInNetwork = Hub.IsConnected && !Hub.IsHomeIdMismatch && !Hub.NetworkNodeIds.Contains(row.NodeId);
-                                <tr>
-                                    <td>@row.NodeId</td>
+                                var isNotInNetwork = Hub.IsConnected && !Hub.IsHomeIdMismatch && !Hub.NetworkNodeIds.Contains(nodeId);
+                                <tr @key="nodeId">
+                                    <td>@nodeId</td>
                                     <td>@(device?.Model ?? "-")</td>
                                     <td>
                                         @if (isNotInNetwork)
                                         {
                                             <MudChip T="string" Size="Size.Small" Color="Color.Warning">not in the network</MudChip>
                                         }
-                                        else if (device is null && row.IsHiddenAtLoad)
+                                        else if (device is null && !Hub.IsHomeIdMismatch && Hub.DeviceConfigurations.GetValueOrDefault(nodeId)?.IsHidden == true)
                                         {
                                             @("hidden")
                                         }
@@ -50,15 +60,15 @@ else
                                         }
                                     </td>
                                     <td>
-                                        <MudTextField T="string" Value="@row.Name" ValueChanged="@(value => Update(() => row.Name = value))" Immediate="true" Margin="Margin.Dense" aria-label="@($"Name of node {row.NodeId}")" />
+                                        <MudTextField T="string" Value="@configuration.Name" ValueChanged="@(value => ChangeConfiguration(Hub, nodeId, GetConfiguration(Hub, nodeId) with { Name = string.IsNullOrEmpty(value) ? null : value }))" Immediate="true" Margin="Margin.Dense" aria-label="@($"Name of node {nodeId}")" />
                                     </td>
                                     <td>
-                                        <MudCheckBox T="bool" Value="@row.IsHidden" ValueChanged="@(value => Update(() => row.IsHidden = value))" aria-label="@($"Hide node {row.NodeId}")" />
+                                        <MudCheckBox T="bool" Value="@configuration.IsHidden" ValueChanged="@(value => ChangeConfiguration(Hub, nodeId, GetConfiguration(Hub, nodeId) with { IsHidden = value }))" aria-label="@($"Hide node {nodeId}")" />
                                     </td>
                                     <td>
                                         @if (isNotInNetwork)
                                         {
-                                            <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" OnClick="@(() => Update(() => _rows.Remove(row)))" aria-label="@($"Remove node {row.NodeId}")" />
+                                            <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" OnClick="@(() => Update(() => _changes[nodeId] = null))" aria-label="@($"Remove node {nodeId}")" />
                                         }
                                     </td>
                                 </tr>
@@ -73,7 +83,6 @@ else
 
 @code {
     // Rendered alone while the hub is created, as it has no devices yet, and as the first tab otherwise.
-    // The panels are kept alive, so that a field keeps its validation message while another tab is shown.
     private RenderFragment HubSettings => @<text>
         @if (IsCreating)
         {
@@ -84,7 +93,7 @@ else
         }
 
         <MudRadioGroup T="bool" @bind-Value="_isNetworkBridge" @bind-Value:after="OnChanged">
-            <MudRadio T="bool" Value="false" Color="Color.Primary" data-testid="zwave-connection-serial">USB stick on this machine</MudRadio>
+            <MudRadio T="bool" Value="false" Color="Color.Primary">USB stick on this machine</MudRadio>
             <MudRadio T="bool" Value="true" Color="Color.Primary" data-testid="zwave-connection-network">Network bridge (ser2net)</MudRadio>
         </MudRadioGroup>
 
@@ -106,8 +115,7 @@ else
                            Value="@(_ports.Contains(_portName ?? string.Empty) ? _portName : null)"
                            ValueChanged="@(value => Update(() => _portName = value))"
                            Label="Ports found"
-                           Class="mt-2"
-                           data-testid="zwave-connection-ports">
+                           Class="mt-2">
                     @foreach (var port in _ports)
                     {
                         <MudSelectItem T="string" Value="@port">@port</MudSelectItem>
@@ -116,7 +124,7 @@ else
             }
             else
             {
-                <MudText Typo="Typo.caption" Class="mt-2 mud-text-secondary" data-testid="zwave-connection-no-ports">No serial port was found on this machine.</MudText>
+                <MudText Typo="Typo.caption" Class="mt-2 mud-text-secondary">No serial port was found on this machine.</MudText>
             }
         }
         else
@@ -128,13 +136,14 @@ else
                           Label="Host"
                           Required="true"
                           Class="mt-2" />
+            @* Not Required, whose validation would replace the error of a port out of range; an empty port shows it too. *@
             <MudTextField T="string"
                           @bind-Value="_portText"
                           @bind-Value:after="OnChanged"
                           Immediate="true"
                           Label="Port"
                           InputMode="InputMode.numeric"
-                          Error="@(!string.IsNullOrEmpty(_portText) && Port is null)"
+                          Error="@(Port is null)"
                           ErrorText="Set a port from 1 to 65535"
                           Class="mt-2" />
         }
@@ -152,21 +161,9 @@ else
                    Label="Add the controller to a device's lifeline when it is missing"
                    Class="mt-1" />
 
-        @if (!IsCreating && Hub is not null)
+        @if (!IsCreating && Hub?.MaskedHomeId is { } maskedHomeId)
         {
-            @if (Hub.MaskedHomeId is { } maskedHomeId)
-            {
-                <MudText Typo="Typo.caption" Class="mt-4 mud-text-secondary">Home ID @maskedHomeId</MudText>
-            }
-
-            @if (Hub.IsHomeIdMismatch)
-            {
-                <MudAlert Severity="Severity.Warning" Class="mt-2" data-testid="zwave-hub-edit-home-id-mismatch">
-                    The stick belongs to another network than these settings, so the names and hidden devices on the Devices tab are not applied.
-                    <MudCheckBox T="bool" @bind-Value="_adoptsStickNetwork" @bind-Value:after="OnChanged" Dense="true"
-                                 Label="Use the stick's network: the names and hidden devices then apply to its devices" />
-                </MudAlert>
-            }
+            <MudText Typo="Typo.caption" Class="mt-4 mud-text-secondary">Home ID @maskedHomeId</MudText>
         }
     </text>;
 
@@ -178,9 +175,11 @@ else
     private bool _setWakeUpDestination = true;
     private bool _configureLifeline = true;
     private HubSettingsValues? _saved;
-    private List<DeviceRow> _rows = [];
-    private Dictionary<int, ZWaveDeviceConfiguration> _originalConfigurations = [];
     private bool _adoptsStickNetwork;
+
+    // The rows edited here by node ID, as they were typed, and null for a removed one. Every other row shows the hub's
+    // current configuration, so that it stays current while the dialog is open.
+    private readonly Dictionary<int, ZWaveDeviceConfiguration?> _changes = [];
 
     [Parameter]
     public IInterceptorSubject? Subject { get; set; }
@@ -192,7 +191,7 @@ else
         ? !string.IsNullOrWhiteSpace(_host) && Port is not null
         : !string.IsNullOrWhiteSpace(_portName);
 
-    public bool IsDirty => Values != _saved || _adoptsStickNetwork || GetConfigurationChanges().Count > 0;
+    public bool IsDirty => Values != _saved || _adoptsStickNetwork || _changes.Count > 0;
 
     public event Action<bool>? IsValidChanged;
 
@@ -221,26 +220,10 @@ else
             _portText = Hub.Port > 0 ? Hub.Port.ToString(CultureInfo.InvariantCulture) : null;
             _setWakeUpDestination = Hub.SetWakeUpDestination;
             _configureLifeline = Hub.ConfigureLifeline;
-            _originalConfigurations = new Dictionary<int, ZWaveDeviceConfiguration>(Hub.DeviceConfigurations);
-            _rows = CreateRows(Hub);
         }
 
         _saved = Values;
     }
-
-    private static List<DeviceRow> CreateRows(ZWaveHub hub) => hub.NetworkNodeIds
-        .Union(hub.DeviceConfigurations.Keys)
-        .Order()
-        .Select(nodeId =>
-        {
-            var configuration = hub.DeviceConfigurations.GetValueOrDefault(nodeId);
-            return new DeviceRow(nodeId, configuration?.IsHidden == true)
-            {
-                Name = configuration?.Name,
-                IsHidden = configuration?.IsHidden == true
-            };
-        })
-        .ToList();
 
     private void OnChanged()
     {
@@ -254,27 +237,31 @@ else
         OnChanged();
     }
 
-    private Dictionary<int, ZWaveDeviceConfiguration> CreateConfigurations() => _rows
-        .Select(row => (row.NodeId, Configuration: new ZWaveDeviceConfiguration { Name = string.IsNullOrWhiteSpace(row.Name) ? null : row.Name.Trim(), IsHidden = row.IsHidden }))
-        .Where(entry => entry.Configuration.Name is not null || entry.Configuration.IsHidden)
-        .ToDictionary(entry => entry.NodeId, entry => entry.Configuration);
+    // Also the rows edited here, so that an edit stays visible until it is saved when its node leaves the network.
+    private List<int> GetNodeIds(ZWaveHub hub) => hub.NetworkNodeIds
+        .Union(hub.DeviceConfigurations.Keys)
+        .Union(_changes.Keys)
+        .Where(nodeId => !_changes.TryGetValue(nodeId, out var change) || change is not null)
+        .Order()
+        .ToList();
 
-    // The rows that differ from the configurations the dialog was opened with, null for one that is removed or empty now.
-    private Dictionary<int, ZWaveDeviceConfiguration?> GetConfigurationChanges()
+    private ZWaveDeviceConfiguration GetConfiguration(ZWaveHub hub, int nodeId) =>
+        _changes.GetValueOrDefault(nodeId) ?? hub.DeviceConfigurations.GetValueOrDefault(nodeId) ?? new ZWaveDeviceConfiguration();
+
+    private void ChangeConfiguration(ZWaveHub hub, int nodeId, ZWaveDeviceConfiguration configuration) => Update(() =>
     {
-        var configurations = CreateConfigurations();
-        var changes = new Dictionary<int, ZWaveDeviceConfiguration?>();
-        foreach (var nodeId in configurations.Keys.Union(_originalConfigurations.Keys))
+        // Compared as typed, not trimmed: dropping the change while a name is typed would take back a trailing space.
+        if (configuration == (hub.DeviceConfigurations.GetValueOrDefault(nodeId) ?? new ZWaveDeviceConfiguration()))
         {
-            var configuration = configurations.GetValueOrDefault(nodeId);
-            if (configuration != _originalConfigurations.GetValueOrDefault(nodeId))
-            {
-                changes[nodeId] = configuration;
-            }
+            _changes.Remove(nodeId);
         }
+        else
+        {
+            _changes[nodeId] = configuration;
+        }
+    });
 
-        return changes;
-    }
+    private static string? NormalizeName(string? name) => string.IsNullOrWhiteSpace(name) ? null : name.Trim();
 
     public async Task SaveAsync(CancellationToken cancellationToken)
     {
@@ -286,9 +273,13 @@ else
         var values = Values;
         (Hub.PortName, Hub.Host, Hub.Port, Hub.SetWakeUpDestination, Hub.ConfigureLifeline) = values;
 
-        // Only the rows edited here, so that a device name saved meanwhile elsewhere is kept.
-        await Hub.MergeDeviceConfigurationsAsync(GetConfigurationChanges(), cancellationToken);
-        _originalConfigurations = CreateConfigurations();
+        // Only the rows edited here, so that a device name saved meanwhile elsewhere is kept. When the panel then fails to
+        // write the hub, the merged rows stay applied, and the next save writes them.
+        var changes = _changes.ToDictionary(
+            change => change.Key,
+            change => change.Value is { } configuration ? configuration with { Name = NormalizeName(configuration.Name) } : null);
+        await Hub.MergeDeviceConfigurationsAsync(changes, cancellationToken);
+        _changes.Clear();
         if (_adoptsStickNetwork)
         {
             // Applying the configuration reconnects, and the hub then adopts the home ID of the stick.
@@ -301,15 +292,4 @@ else
     }
 
     private sealed record HubSettingsValues(string? PortName, string? Host, int Port, bool SetWakeUpDestination, bool ConfigureLifeline);
-
-    private sealed class DeviceRow(int nodeId, bool isHiddenAtLoad)
-    {
-        public int NodeId { get; } = nodeId;
-
-        public bool IsHiddenAtLoad { get; } = isHiddenAtLoad;
-
-        public string? Name { get; set; }
-
-        public bool IsHidden { get; set; }
-    }
 }
