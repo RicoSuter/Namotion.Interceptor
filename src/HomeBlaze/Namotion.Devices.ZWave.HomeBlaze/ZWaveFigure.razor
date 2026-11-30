@@ -1,6 +1,6 @@
-<MudStack Spacing="0" data-testid="@TestId">
+<MudStack Spacing="0">
     <MudText Typo="Typo.caption">@Label</MudText>
-    <MudText Typo="Typo.h6">@Text</MudText>
+    <MudText Typo="Typo.h6" Color="@(IsAlarm ? Color.Error : Color.Default)">@Text</MudText>
 </MudStack>
 
 @code {
@@ -12,7 +12,7 @@
     [Parameter, EditorRequired]
     public string Text { get; set; } = string.Empty;
 
-    /// <summary>The test ID of the figure, or null for none.</summary>
+    /// <summary>Whether the value is an active alarm, which is shown in the error color.</summary>
     [Parameter]
-    public string? TestId { get; set; }
+    public bool IsAlarm { get; set; }
 }

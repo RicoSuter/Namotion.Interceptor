@@ -1,4 +1,3 @@
-@using System.Globalization
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(ZWaveDevice))]
 @implements ISubjectComponent
 
@@ -8,7 +7,7 @@
             <MudIcon Icon="@Icons.Material.Filled.Sensors" Class="mr-2" />
             <MudText Typo="Typo.h6">@(Device?.Title ?? "Z-Wave device")</MudText>
             <MudSpacer />
-            <MudChip T="string" Size="Size.Small" Variant="Variant.Filled" Color="@StatusColor" data-testid="zwave-device-widget-status">@(Device?.Status?.ToString() ?? "Unknown")</MudChip>
+            <MudChip T="string" Size="Size.Small" Variant="Variant.Filled" Color="@Status.Color">@Status.Text</MudChip>
         </MudStack>
 
         @if (Device is not null)
@@ -16,23 +15,55 @@
             <MudStack Row="true" Spacing="4" Wrap="Wrap.Wrap">
                 @foreach (var powerSwitch in Device.Switches.Values)
                 {
-                    <ZWaveFigure Label="@(powerSwitch.Title ?? "Switch")" Text="@FormatOnOff(powerSwitch.IsOn)" />
+                    <ZWaveFigure Label="@GetLabel("Switch", powerSwitch)" Text="@FormatOnOff(powerSwitch.IsOn)" />
                 }
                 @foreach (var dimmer in Device.Dimmers.Values)
                 {
-                    <ZWaveFigure Label="@(dimmer.Title ?? "Dimmer")" Text="@(dimmer.IsOn == false ? "Off" : FormatPercent(dimmer.Brightness))" />
+                    <ZWaveFigure Label="@GetLabel("Dimmer", dimmer)" Text="@(dimmer.IsOn == false ? "Off" : FormatPercent(dimmer.Brightness))" />
                 }
                 @foreach (var shutter in Device.RollerShutters.Values)
                 {
-                    <ZWaveFigure Label="@(shutter.Title ?? "Roller shutter")" Text="@($"{FormatPercent(shutter.Position)} closed")" />
+                    <ZWaveFigure Label="@GetLabel("Roller shutter", shutter)" Text="@(shutter.Position is null ? "-" : $"{FormatPercent(shutter.Position)} closed")" />
                 }
                 @foreach (var meter in Device.Meters.Values)
                 {
-                    <ZWaveFigure Label="Power" Text="@($"{Format(meter.MeasuredPower, "F1")} W")" />
+                    <ZWaveFigure Label="@GetLabel("Power", meter)" Text="@Format(meter.MeasuredPower, "W")" />
                 }
                 @foreach (var sensor in Device.TemperatureSensors.Values)
                 {
-                    <ZWaveFigure Label="Temperature" Text="@($"{Format(sensor.Temperature, "F1")} °C")" />
+                    <ZWaveFigure Label="@GetLabel("Temperature", sensor)" Text="@Format(sensor.Temperature, "°C")" />
+                }
+                @foreach (var sensor in Device.HumiditySensors.Values)
+                {
+                    <ZWaveFigure Label="@GetLabel("Humidity", sensor)" Text="@FormatPercent(sensor.Humidity)" />
+                }
+                @foreach (var sensor in Device.LightSensors.Values)
+                {
+                    <ZWaveFigure Label="@GetLabel("Illuminance", sensor)" Text="@Format(sensor.Illuminance, "lx")" />
+                }
+                @foreach (var sensor in Device.DoorSensors.Values)
+                {
+                    <ZWaveFigure Label="@GetLabel("Door", sensor)" Text="@(sensor.DoorState?.ToString() ?? "-")" />
+                }
+                @foreach (var sensor in Device.PresenceSensors.Values)
+                {
+                    <ZWaveFigure Label="@GetLabel("Presence", sensor)" Text="@FormatDetected(sensor.IsPresent)" />
+                }
+                @foreach (var sensor in Device.WaterLeakSensors.Values)
+                {
+                    <ZWaveFigure Label="@GetLabel("Water leak", sensor)" Text="@FormatDetected(sensor.IsLeakDetected)" IsAlarm="@(sensor.IsLeakDetected == true)" />
+                }
+                @foreach (var sensor in Device.SmokeSensors.Values)
+                {
+                    <ZWaveFigure Label="@GetLabel("Smoke", sensor)" Text="@FormatDetected(sensor.IsSmokeDetected)" IsAlarm="@(sensor.IsSmokeDetected == true)" />
+                }
+                @foreach (var sensor in Device.CarbonMonoxideSensors.Values)
+                {
+                    <ZWaveFigure Label="@GetLabel("Carbon monoxide", sensor)" Text="@FormatDetected(sensor.IsCarbonMonoxideDetected)" IsAlarm="@(sensor.IsCarbonMonoxideDetected == true)" />
+                }
+                @if (Device.Tamper is { } tamper)
+                {
+                    <ZWaveFigure Label="Tamper" Text="@FormatDetected(tamper.IsTampered)" IsAlarm="@(tamper.IsTampered == true)" />
                 }
                 @if (Device.Battery is { } battery)
                 {
@@ -42,7 +73,7 @@
 
             @if (Device.IsLifelineMissing == true)
             {
-                <MudAlert Severity="Severity.Warning" Dense="true" data-testid="zwave-device-widget-lifeline">The device's lifeline misses the controller, so it sends no updates on its own.</MudAlert>
+                <MudAlert Severity="Severity.Warning" Dense="true">The device's lifeline misses the controller, so it sends no updates on its own.</MudAlert>
             }
         }
     </MudStack>
@@ -54,18 +85,30 @@
 
     private ZWaveDevice? Device => Subject as ZWaveDevice;
 
-    private Color StatusColor => Device?.Status switch
+    private (string Text, Color Color) Status => Device switch
     {
-        ZWaveNodeStatus.Alive or ZWaveNodeStatus.Awake => Color.Success,
-        ZWaveNodeStatus.Asleep => Color.Info,
-        ZWaveNodeStatus.Dead => Color.Error,
-        _ => Color.Default
+        // The last known status of a device that answers says nothing while the stick is disconnected.
+        { IsConnected: false, Status: ZWaveNodeStatus.Alive or ZWaveNodeStatus.Awake or ZWaveNodeStatus.Asleep } => ("Disconnected", Color.Error),
+        { Status: ZWaveNodeStatus.Alive } => ("Alive", Color.Success),
+        { Status: ZWaveNodeStatus.Awake } => ("Awake", Color.Success),
+        { Status: ZWaveNodeStatus.Asleep } => ("Asleep", Color.Info),
+        { Status: ZWaveNodeStatus.Dead } => ("Dead", Color.Error),
+        _ => ("Unknown", Color.Default)
     };
+
+    private static string GetLabel(string name, ZWaveComponent component) => component.Endpoint == 0 ? name : $"{name} {component.Endpoint}";
 
     private static string FormatOnOff(bool? isOn) => isOn switch
     {
         true => "On",
         false => "Off",
+        null => "-"
+    };
+
+    private static string FormatDetected(bool? isDetected) => isDetected switch
+    {
+        true => "Detected",
+        false => "Clear",
         null => "-"
     };
 
@@ -81,5 +124,5 @@
         return battery.IsBatteryLow == true ? "Low" : "-";
     }
 
-    private static string Format(decimal? value, string format) => value?.ToString(format, CultureInfo.CurrentCulture) ?? "-";
+    private static string Format(decimal? value, string unit) => value is null ? "-" : $"{value.Value.ToString("F1", CultureInfo.CurrentCulture)} {unit}";
 }

@@ -8,8 +8,7 @@
             <MudText Typo="Typo.h6">@(Hub?.Title ?? "Z-Wave hub")</MudText>
             <MudSpacer />
             <MudChip T="string" Size="Size.Small" Variant="Variant.Filled"
-                     Color="@(Hub?.IsConnected == true ? Color.Success : Color.Error)"
-                     data-testid="zwave-hub-widget-connection">
+                     Color="@(Hub?.IsConnected == true ? Color.Success : Color.Error)">
                 @(Hub?.IsConnected == true ? "Connected" : "Disconnected")
             </MudChip>
         </MudStack>
@@ -19,7 +18,7 @@
             <MudDivider />
             <MudText Typo="Typo.overline">Devices</MudText>
             <MudStack Row="true" Spacing="4" Wrap="Wrap.Wrap">
-                <ZWaveFigure Label="Alive" Text="@Hub.AliveDeviceCount.ToString()" TestId="zwave-hub-widget-alive" />
+                <ZWaveFigure Label="Alive" Text="@Hub.AliveDeviceCount.ToString()" />
                 <ZWaveFigure Label="Awake" Text="@Hub.AwakeDeviceCount.ToString()" />
                 <ZWaveFigure Label="Asleep" Text="@Hub.AsleepDeviceCount.ToString()" />
                 <ZWaveFigure Label="Dead" Text="@Hub.DeadDeviceCount.ToString()" />
@@ -37,12 +36,12 @@
 
             @if (Hub.StatusMessage is { } statusMessage)
             {
-                <MudAlert Severity="@(Hub.Status == global::HomeBlaze.Abstractions.ServiceStatus.Error ? Severity.Error : Severity.Warning)" Dense="true" data-testid="zwave-hub-widget-message">@statusMessage</MudAlert>
+                <MudAlert Severity="@(Hub.Status == global::HomeBlaze.Abstractions.ServiceStatus.Error ? Severity.Error : Severity.Warning)" Dense="true">@statusMessage</MudAlert>
             }
 
             @if (Hub.LifelineMissingDeviceCount > 0)
             {
-                <MudAlert Severity="Severity.Warning" Dense="true" data-testid="zwave-hub-widget-lifeline">
+                <MudAlert Severity="Severity.Warning" Dense="true">
                     @(Hub.LifelineMissingDeviceCount == 1
                         ? "1 device sends no updates on its own, because its lifeline misses the controller."
                         : $"{Hub.LifelineMissingDeviceCount} devices send no updates on their own, because their lifelines miss the controller.")
