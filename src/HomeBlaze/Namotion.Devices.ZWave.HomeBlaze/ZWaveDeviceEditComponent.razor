@@ -10,16 +10,6 @@
         <div data-testid="zwave-device-edit-general-tab">
             <MudTextField T="string" @bind-Value="_name" @bind-Value:after="OnChanged" Immediate="true" Label="Name" HelperText="Empty for the model and node ID" />
             <MudCheckBox T="bool" @bind-Value="_isHidden" @bind-Value:after="OnChanged" Color="Color.Primary" Label="Hidden: no subject, and the hub sends the device nothing" Class="mt-2" />
-
-            @if (Device is not null)
-            {
-                <MudDivider Class="my-4" />
-                <MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap">
-                    <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.NetworkPing" Disabled="@(_isBusy || !Device.Ping_IsEnabled)" OnClick="PingAsync">Ping</MudButton>
-                    <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Refresh" Disabled="@(_isBusy || !Device.Refresh_IsEnabled)" OnClick="RefreshAsync">Refresh</MudButton>
-                    <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Replay" Disabled="@(_isBusy || !Device.Reinterview_IsEnabled)" OnClick="ReinterviewAsync">Interview Again</MudButton>
-                </MudStack>
-            }
         </div>
     </MudTabPanel>
     @if (Device is not null)
@@ -51,7 +41,7 @@
                 {
                     <MudAlert Severity="Severity.Warning" Class="mt-2">
                         The lifeline misses the controller, so the device sends no updates on its own. Turn on "Add the controller to a
-                        device's lifeline" in the hub and interview the device again on the General tab.
+                        device's lifeline" in the hub, then run the device's "Interview Again" operation in the browser.
                     </MudAlert>
                 }
             </div>
@@ -82,19 +72,18 @@
                     </MudSelect>
                     <MudButton Variant="Variant.Outlined" Class="mt-4" Disabled="@(_isBusy || !Device.SetConfigurationParameter_IsEnabled || ParameterNumber is null || ParameterValue is null)" OnClick="SetParameterAsync">Set</MudButton>
                 </MudStack>
+
+                @if (_isSettingParameter && Device.Status == ZWaveNodeStatus.Asleep)
+                {
+                    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Class="mt-2">
+                        <MudProgressCircular Size="Size.Small" Indeterminate="true" />
+                        <MudText Typo="Typo.body2">Waiting for the device to wake up</MudText>
+                    </MudStack>
+                }
             </div>
         </MudTabPanel>
     }
 </MudTabs>
-
-@* Below the tabs, as both a Set on the Configuration tab and a Refresh on the General tab wait for the wake-up. *@
-@if (_canWaitForWakeUp && Device?.Status == ZWaveNodeStatus.Asleep)
-{
-    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Class="mt-2 px-4">
-        <MudProgressCircular Size="Size.Small" Indeterminate="true" />
-        <MudText Typo="Typo.body2">Waiting for the device to wake up</MudText>
-    </MudStack>
-}
 
 @code {
     private readonly CancellationTokenSource _disposeCancellation = new();
@@ -106,7 +95,7 @@
     private string? _parameterValueText;
     private int _parameterSize = 1;
     private bool _isBusy;
-    private bool _canWaitForWakeUp;
+    private bool _isSettingParameter;
 
     [Parameter]
     public IInterceptorSubject? Subject { get; set; }
@@ -201,62 +190,25 @@
 
         var size = _parameterSize;
         _isBusy = true;
-        bool? isConfirmed;
         try
         {
-            isConfirmed = await DialogService.ShowMessageBoxAsync(
+            var isConfirmed = await DialogService.ShowMessageBoxAsync(
                 "Set configuration parameter",
                 string.Create(CultureInfo.InvariantCulture, $"Set parameter {number} of {device.Title} to {value} ({size} {(size == 1 ? "byte" : "bytes")})? Check the device's manual; a wrong value can change how the device behaves or reset it."),
                 yesText: "Set",
                 cancelText: "Cancel");
-        }
-        finally
-        {
-            _isBusy = false;
-        }
 
-        if (isConfirmed != true)
-        {
-            return;
-        }
+            // Closed while the confirmation was open: the request is not sent, and the disposed source's Token would throw.
+            if (isConfirmed != true || _disposeCancellation.IsCancellationRequested)
+            {
+                return;
+            }
 
-        await RunAsync(async (target, cancellationToken) =>
-        {
-            await target.SetConfigurationParameterAsync(number, value, size, cancellationToken);
-            return $"Parameter {number} set.";
-        }, canWaitForWakeUp: true);
-    }
-
-    private Task PingAsync() => RunAsync(async (device, cancellationToken) =>
-        await device.PingAsync(cancellationToken) ? "The device answered." : "The device did not answer.", canWaitForWakeUp: false);
-
-    private Task RefreshAsync() => RunAsync(async (device, cancellationToken) =>
-    {
-        await device.RefreshAsync(cancellationToken);
-        return "Values read again.";
-    }, canWaitForWakeUp: true);
-
-    private Task ReinterviewAsync() => RunAsync(async (device, cancellationToken) =>
-    {
-        await device.ReinterviewAsync(cancellationToken);
-        return "Interview started; the interview stage shows its progress.";
-    }, canWaitForWakeUp: false);
-
-    private async Task RunAsync(Func<ZWaveDevice, CancellationToken, Task<string>> operation, bool canWaitForWakeUp)
-    {
-        // Closed while its confirmation was open: the request is not sent, and the disposed source's Token would throw.
-        if (_isBusy || _disposeCancellation.IsCancellationRequested || Device is not { } device)
-        {
-            return;
-        }
-
-        _isBusy = true;
-        _canWaitForWakeUp = canWaitForWakeUp;
-        // A handler renders on its own only at its first await, which for Set was the confirmation.
-        StateHasChanged();
-        try
-        {
-            Snackbar.Add(await operation(device, _disposeCancellation.Token), Severity.Info);
+            _isSettingParameter = true;
+            // A handler renders on its own only at its first await, which was the confirmation.
+            StateHasChanged();
+            await device.SetConfigurationParameterAsync(number, value, size, _disposeCancellation.Token);
+            Snackbar.Add($"Parameter {number} set.", Severity.Info);
         }
         catch (OperationCanceledException) when (_disposeCancellation.IsCancellationRequested)
         {
@@ -270,7 +222,7 @@
         finally
         {
             _isBusy = false;
-            _canWaitForWakeUp = false;
+            _isSettingParameter = false;
         }
     }
 

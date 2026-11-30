@@ -123,9 +123,6 @@ public class ZWaveTests
             var value = dialog.GetByLabel("Value", new() { Exact = true });
 
             // Act & Assert
-            await Assertions.Expect(dialog.GetByRole(AriaRole.Button, new() { Name = "Refresh", Exact = true })).ToBeDisabledAsync(new() { Timeout = Timeout });
-            await Assertions.Expect(dialog.GetByRole(AriaRole.Button, new() { Name = "Interview Again", Exact = true })).ToBeEnabledAsync();
-
             await OpenTabAsync(dialog, "Device", DeviceTab);
             await Assertions.Expect(dialog.Locator("[data-testid='zwave-device-edit-description']")).ToHaveTextAsync("Aeotec Smart Switch 6: Plug-in switch", new() { Timeout = Timeout });
             await Assertions.Expect(dialog.GetByText("Press the button once.")).ToBeVisibleAsync();
