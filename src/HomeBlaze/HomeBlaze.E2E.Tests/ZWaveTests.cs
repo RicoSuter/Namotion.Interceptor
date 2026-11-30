@@ -1,4 +1,6 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
+using HomeBlaze.Abstractions.Sensors;
 using HomeBlaze.E2E.Tests.Infrastructure;
 using Microsoft.Playwright;
 using Namotion.Devices.ZWave;
@@ -15,7 +17,7 @@ namespace HomeBlaze.E2E.Tests;
 /// </summary>
 [Collection(nameof(PlaywrightCollection))]
 [Trait("Category", "Integration")]
-public class ZWaveTests
+public partial class ZWaveTests
 {
     private const int Timeout = 30000;
     private const string MissingPort = "/dev/zwave-e2e-does-not-exist";
@@ -72,14 +74,14 @@ public class ZWaveTests
     }
 
     [Fact]
-    public async Task WhenAHubAndAnAliveDeviceAreOnAPageWithoutAConnection_ThenBothWidgetsShowThemDisconnected()
+    public async Task WhenAHubAndAnAliveDeviceAreOnAPageWithoutAConnection_ThenBothAreDisconnectedAndOnlyTheAlarmIsInTheErrorColor()
     {
         // Arrange
         var (name, hub) = await _fixture.AddSubjectToRootAsync<ZWaveHub>();
         try
         {
             var device = new ZWaveDevice(hub, 20) { Status = ZWaveNodeStatus.Alive };
-            device.DoorSensors = new Dictionary<int, ZWaveDoorSensor> { [0] = new(device, new(ZWaveComponentKind.DoorSensor, 0), ZWaveCommandClassId.Notification) };
+            device.DoorSensors = new Dictionary<int, ZWaveDoorSensor> { [0] = new(device, new(ZWaveComponentKind.DoorSensor, 0), ZWaveCommandClassId.Notification) { DoorState = DoorState.Open } };
             device.Tamper = new(device, new(ZWaveComponentKind.Tamper, 0), ZWaveCommandClassId.Notification) { IsTampered = true };
             hub.Devices = new Dictionary<int, ZWaveDevice> { [20] = device };
             await _fixture.WriteDemoPageAsync(ScratchPage,
@@ -91,7 +93,14 @@ public class ZWaveTests
 
             // Assert
             await Assertions.Expect(page.Locator("[data-testid='zwave-hub-widget']")).ToContainTextAsync("Disconnected", new() { Timeout = Timeout });
-            await Assertions.Expect(page.Locator("[data-testid='zwave-device-widget']")).ToContainTextAsync("Disconnected", new() { Timeout = Timeout });
+            var deviceWidget = page.Locator("[data-testid='zwave-device-widget']");
+            await Assertions.Expect(deviceWidget).ToContainTextAsync("Disconnected", new() { Timeout = Timeout });
+            var door = GetFigureValue(deviceWidget, "Door");
+            await Assertions.Expect(door).ToHaveTextAsync("Open");
+            await Assertions.Expect(door).Not.ToHaveClassAsync(ErrorColor());
+            var tamper = GetFigureValue(deviceWidget, "Tamper");
+            await Assertions.Expect(tamper).ToHaveTextAsync("Detected");
+            await Assertions.Expect(tamper).ToHaveClassAsync(ErrorColor());
         }
         finally
         {
@@ -339,6 +348,13 @@ public class ZWaveTests
         using var document = JsonDocument.Parse(text);
         return document.RootElement.Clone();
     }
+
+    // The value below the label of a widget's figure.
+    private static ILocator GetFigureValue(ILocator widget, string label) =>
+        widget.GetByText(label, new() { Exact = true }).Locator("xpath=following-sibling::*[1]");
+
+    [GeneratedRegex("(^| )mud-error-text( |$)")]
+    private static partial Regex ErrorColor();
 
     private async Task<ILocator> OpenEditDialogAsync(IPage page, string path, int paneCount)
     {
