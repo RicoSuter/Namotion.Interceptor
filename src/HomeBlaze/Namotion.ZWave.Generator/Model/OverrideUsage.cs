@@ -49,7 +49,7 @@ internal sealed class OverrideUsage(ZWaveGeneratorOverrides overrides)
             }
 
             var mask = entry.ParseMask();
-            ThrowIfNoFlag(commandClass, command, entry.Parameter, target, mask);
+            ThrowIfInvalid(commandClass, command, entry.Parameter, result, target, mask);
             result[index] = result[index] with { Condition = new PresenceCondition(target.Key, mask) };
             _usedEntries.Add(entry);
         }
@@ -58,9 +58,9 @@ internal sealed class OverrideUsage(ZWaveGeneratorOverrides overrides)
     }
 
     // An invalid condition in zwave.xml makes its command opaque, but one in overrides.json is a mistake in that file.
-    private static void ThrowIfNoFlag(string commandClass, string command, string parameter, ParameterModel target, byte mask)
+    private static void ThrowIfInvalid(string commandClass, string command, string parameter, IReadOnlyList<ParameterModel> parameters, ParameterModel target, byte mask)
     {
-        if (LayoutValidator.FindConditionMaskProblem(target, mask) is { } problem)
+        if (LayoutValidator.FindConditionMaskProblem(parameters, target, mask) is { } problem)
         {
             throw new InvalidDataException($"The conditional parameter override for {commandClass} {command} '{parameter}' has the mask 0x{mask:X2}, {problem}.");
         }

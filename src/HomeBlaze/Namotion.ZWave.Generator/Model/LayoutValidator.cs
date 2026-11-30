@@ -44,15 +44,18 @@ internal static class LayoutValidator
     };
 
     /// <summary>
-    /// Gets why a condition with the given mask cannot be set through a member of its target, or null when it can: the
-    /// mask must be a flag of a byte of fields, or 0xFF for an integer.
+    /// Gets why a condition with the given mask cannot be set when its target is encoded, or null when it can: the mask
+    /// must be a flag of a byte of fields that is not reserved, or 0xFF for an integer that is not reserved or stores a size.
     /// </summary>
-    public static string? FindConditionMaskProblem(ParameterModel target, byte mask) => target switch
+    public static string? FindConditionMaskProblem(IReadOnlyList<ParameterModel> parameters, ParameterModel target, byte mask) => target switch
     {
         IntegerParameter when mask != byte.MaxValue => "but an integer condition needs 0xFF",
-        IntegerParameter => null,
-        StructByteParameter structByte when !structByte.Fields.Any(field => field.Kind == FieldKind.Flag && field.Mask == mask) => $"which is no flag of '{target.XmlName}'",
-        StructByteParameter => null,
+        IntegerParameter integer => HasValue(integer, parameters) ? null : $"but '{target.XmlName}' is reserved and stores no size",
+        StructByteParameter structByte => structByte.Fields.FirstOrDefault(field => field.Kind == FieldKind.Flag && field.Mask == mask) switch
+        {
+            null => $"which is no flag of '{target.XmlName}'",
+            var flag => ZWaveNames.IsReserved(flag.XmlName) ? $"which is a reserved flag of '{target.XmlName}'" : null
+        },
         _ => $"but '{target.XmlName}' is no integer or byte of fields"
     };
 
@@ -161,7 +164,7 @@ internal static class LayoutValidator
             return $"The condition of '{parameter.XmlName}' references the conditional parameter '{target.XmlName}'.";
         }
 
-        if (FindConditionMaskProblem(target, condition.Mask) is { } problem)
+        if (FindConditionMaskProblem(parameters, target, condition.Mask) is { } problem)
         {
             return $"The condition of '{parameter.XmlName}' has the mask 0x{condition.Mask:X2}, {problem}.";
         }
@@ -173,11 +176,15 @@ internal static class LayoutValidator
     // a value, so a reserved parameter that sizes nothing could never be written.
     private static bool HasValueMember(ParameterModel parameter, IReadOnlyList<ParameterModel> parameters) => parameter switch
     {
-        IntegerParameter integer => !ZWaveNames.IsReserved(integer.XmlName) || GetSizedBy(parameters, integer.Key, 0xFF).Any(),
+        IntegerParameter integer => HasValue(integer, parameters),
         StructByteParameter structByte => structByte.Fields.Any(field =>
             !ZWaveNames.IsReserved(field.XmlName) || (field.Kind == FieldKind.Bits && GetSizedBy(parameters, structByte.Key, field.Mask).Any())),
         _ => true
     };
+
+    // An integer gets its value from its member, or from the parameters whose size it stores; a reserved one has no member.
+    private static bool HasValue(IntegerParameter integer, IReadOnlyList<ParameterModel> parameters)
+        => !ZWaveNames.IsReserved(integer.XmlName) || GetSizedBy(parameters, integer.Key, 0xFF).Any();
 
     // Several parameters may share one size field (Meter Value and Previous Meter Value); they must agree on the change.
     private static string? ValidateSharedSizes(IReadOnlyList<ParameterModel> parameters)

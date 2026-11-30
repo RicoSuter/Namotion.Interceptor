@@ -417,6 +417,8 @@ public class ZWaveXmlReaderTests
     [InlineData("""<param key="0x00" name="A" type="BYTE" /><param key="0x01" name="B" type="BYTE" optionaloffs="0x00" optionalmask="0xFF" /><param key="0x02" name="C" type="BYTE" />""", "Required parameter 'C' follows an optional parameter.")]
     [InlineData("""<param key="0x00" name="A" type="BYTE" /><param key="0x01" name="B" type="BYTE" optionaloffs="0x00" optionalmask="0x01" />""", "The condition of 'B' has the mask 0x01, but an integer condition needs 0xFF.")]
     [InlineData("""<param key="0x00" name="Properties1" type="STRUCT_BYTE"><bitfield key="0x00" fieldname="Mode" fieldmask="0x03" /></param><param key="0x01" name="B" type="BYTE" optionaloffs="0x00" optionalmask="0x01" />""", "The condition of 'B' has the mask 0x01, which is no flag of 'Properties1'.")]
+    [InlineData("""<param key="0x00" name="Reserved" type="BYTE" /><param key="0x01" name="B" type="BYTE" optionaloffs="0x00" optionalmask="0xFF" />""", "The condition of 'B' has the mask 0xFF, but 'Reserved' is reserved and stores no size.")]
+    [InlineData("""<param key="0x00" name="Properties1" type="STRUCT_BYTE"><bitflag key="0x00" flagname="Reserved" flagmask="0x80" /></param><param key="0x01" name="B" type="BYTE" optionaloffs="0x00" optionalmask="0x80" />""", "The condition of 'B' has the mask 0x80, which is a reserved flag of 'Properties1'.")]
     [InlineData("""<param key="0x00" name="Properties1" type="STRUCT_BYTE"><bitflag key="0x00" flagname="Present" flagmask="0x80" /></param><param key="0x01" name="Reserved" type="BYTE" optionaloffs="0x00" optionalmask="0x80" />""", "The conditional parameter 'Reserved' has no member that says whether it is present.")]
     [InlineData("""<param key="0x00" name="Data" type="VARIANT"><variant paramoffs="255" sizemask="0x00" /></param><param key="0x01" name="After" type="BYTE" />""", "'Data' leaves 0 bytes for the parameters after it, which take 1.")]
     [InlineData("""<param key="0x00" name="Value" type="VARIANT"><variant paramoffs="1" sizemask="0x07" /></param><param key="0x01" name="Size" type="BYTE" />""", "The size of 'Value' references parameter 1, which does not precede it.")]
@@ -435,6 +437,28 @@ public class ZWaveXmlReaderTests
 
         // Assert
         Assert.Equal(reason, command.OpaqueReason);
+    }
+
+    [Theory]
+    [InlineData("Length")]
+    [InlineData("Reserved")]
+    public void WhenAConditionReferencesASizeField_ThenTheCommandIsModeled(string sizeFieldName)
+    {
+        // Arrange
+        var xml = $"""
+            <cmd_class key="0x70" version="1" name="COMMAND_CLASS_TEST"><cmd key="0x01" name="TEST_SET">
+              <param key="0x00" name="{sizeFieldName}" type="BYTE" />
+              <param key="0x01" name="Value" type="VARIANT"><variant paramoffs="0" sizemask="0xFF" /></param>
+              <param key="0x02" name="B" type="BYTE" optionaloffs="0x00" optionalmask="0xFF" />
+            </cmd></cmd_class>
+            """;
+
+        // Act
+        var command = Read(xml).Single().Commands.Single();
+
+        // Assert
+        Assert.Null(command.OpaqueReason);
+        Assert.Equal(new PresenceCondition(0, 0xFF), command.Parameters[2].Condition);
     }
 
     [Theory]
@@ -463,14 +487,17 @@ public class ZWaveXmlReaderTests
     [Theory]
     [InlineData("Properties1", "0x40", "The conditional parameter override for COMMAND_CLASS_NOTIFICATION NOTIFICATION_REPORT 'Sequence Number' has the mask 0x40, which is no flag of 'Properties1'.")]
     [InlineData("Event", "0x80", "The conditional parameter override for COMMAND_CLASS_NOTIFICATION NOTIFICATION_REPORT 'Sequence Number' has the mask 0x80, but an integer condition needs 0xFF.")]
-    public void WhenAConditionalParameterOverrideMaskIsNoFlagOfItsTarget_ThenReadingFails(string whenParameter, string mask, string message)
+    [InlineData("Properties1", "0x20", "The conditional parameter override for COMMAND_CLASS_NOTIFICATION NOTIFICATION_REPORT 'Sequence Number' has the mask 0x20, which is a reserved flag of 'Properties1'.")]
+    [InlineData("Reserved", "0xFF", "The conditional parameter override for COMMAND_CLASS_NOTIFICATION NOTIFICATION_REPORT 'Sequence Number' has the mask 0xFF, but 'Reserved' is reserved and stores no size.")]
+    public void WhenNoMemberSetsTheMaskOfAConditionalParameterOverride_ThenReadingFails(string whenParameter, string mask, string message)
     {
         // Arrange
         const string xml = """
             <cmd_class key="0x71" version="1" name="COMMAND_CLASS_NOTIFICATION"><cmd key="0x05" name="NOTIFICATION_REPORT">
               <param key="0x00" name="Event" type="BYTE" />
-              <param key="0x01" name="Properties1" type="STRUCT_BYTE"><bitfield key="0x00" fieldname="Length" fieldmask="0x1F" /><bitflag key="0x01" flagname="Sequence" flagmask="0x80" /></param>
-              <param key="0x02" name="Sequence Number" type="BYTE" />
+              <param key="0x01" name="Properties1" type="STRUCT_BYTE"><bitfield key="0x00" fieldname="Length" fieldmask="0x1F" /><bitflag key="0x01" flagname="Reserved" flagmask="0x20" /><bitflag key="0x02" flagname="Sequence" flagmask="0x80" /></param>
+              <param key="0x02" name="Reserved" type="BYTE" />
+              <param key="0x03" name="Sequence Number" type="BYTE" />
             </cmd></cmd_class>
             """;
 
