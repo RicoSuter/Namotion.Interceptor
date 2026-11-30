@@ -225,9 +225,10 @@ public class ZWaveHubTests
             [22] = new ZWaveDeviceConfiguration { IsHidden = true }
         });
         var hub = host.Hub!;
+        hub.Devices = new() { [23] = new ZWaveDevice(hub, 23) };
         var writeGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         host.WriteGate = writeGate;
-        var deviceSave = hub.UpdateDeviceConfigurationAsync(23, new ZWaveDeviceConfiguration { Name = "Sensor" }, CancellationToken.None);
+        var deviceSave = hub.Devices[23].UpdateConfigurationAsync("Sensor", isHidden: false, CancellationToken.None);
         await host.WriteStarted.Task.WaitAsync(TestTimeouts.Default);
 
         // Act

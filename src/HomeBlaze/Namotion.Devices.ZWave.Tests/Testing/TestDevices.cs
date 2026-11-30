@@ -8,6 +8,12 @@ internal static class TestDevices
     public static ZWaveHub CreateHub(TimeProvider? timeProvider = null) =>
         new(NullLogger<ZWaveHub>.Instance, NullLoggerFactory.Instance) { TimeProvider = timeProvider ?? TimeProvider.System };
 
-    public static ZWaveDevice CreateDevice(byte nodeId = 20, TimeProvider? timeProvider = null) =>
-        new(CreateHub(timeProvider), nodeId);
+    /// <summary>Creates a device and its hub, which has the device.</summary>
+    public static ZWaveDevice CreateDevice(byte nodeId = 20, TimeProvider? timeProvider = null)
+    {
+        var hub = CreateHub(timeProvider);
+        var device = new ZWaveDevice(hub, nodeId);
+        hub.Devices = new() { [nodeId] = device };
+        return device;
+    }
 }

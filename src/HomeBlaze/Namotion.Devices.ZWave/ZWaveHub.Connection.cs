@@ -14,6 +14,7 @@ public partial class ZWaveHub
 
     private const string HomeIdMismatchMessage = "The stick belongs to another network than the configured one, so device names and hidden devices are not applied.";
 
+    // Devices are added and removed only while it is null: a request relies on that, see ZWaveDevice.GetNode.
     private ZWaveController? _controller;
 
     /// <summary>Gets or sets a test hook that runs under the dispatch lock once the devices of a new connection are bound.</summary>

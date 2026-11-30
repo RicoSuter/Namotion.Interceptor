@@ -89,8 +89,11 @@ public class ZWaveHubConnectionTests
         simulator.Time.Advance(ZWaveHub.InitialReconnectDelay);
         await AsyncTestHelpers.WaitUntilAsync(() => hub.IsConnected && device.InterviewOutcome == ZWaveInterviewOutcome.Complete);
         await component.TurnOnAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
+        await device.SetConfigurationParameterAsync(1, 5, 1, CancellationToken.None).WaitAsync(TestTimeouts.Default);
 
         // Assert
+        Assert.True(device.SetConfigurationParameter_IsEnabled);
+        Assert.Contains(simulator.Nodes[20].Received, item => item.Command is ConfigurationSet);
         Assert.False(isDeviceConnectedWhileDisconnected);
         Assert.False(valueWhileDisconnected);
         Assert.Same(device, hub.Devices[20]);
@@ -324,7 +327,8 @@ public class ZWaveHubConnectionTests
         var device = hub.Devices[20];
 
         // Act
-        await hub.UpdateDeviceConfigurationAsync(21, new ZWaveDeviceConfiguration { IsHidden = false }, CancellationToken.None).WaitAsync(TestTimeouts.Default);
+        await hub.MergeDeviceConfigurationsAsync(new Dictionary<int, ZWaveDeviceConfiguration?> { [21] = null }, CancellationToken.None).WaitAsync(TestTimeouts.Default);
+        await hub.ApplyConfigurationAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
 
         // Assert
         await WaitForSwitchAsync(hub, 21, 0);
@@ -446,6 +450,10 @@ public class ZWaveHubConnectionTests
 
         // Assert
         await Assert.ThrowsAsync<ObjectDisposedException>(() => request.WaitAsync(TestTimeouts.Default));
+        await AsyncTestHelpers.WaitUntilAsync(() => simulator.CountConnects() == 2 && hub.IsConnected);
+        simulator.WakeUp(30);
+        await AsyncTestHelpers.WaitUntilAsync(() => hub.Devices[30].InterviewOutcome == ZWaveInterviewOutcome.Complete);
+        Assert.DoesNotContain(simulator.Nodes[30].Received, item => item.Command is ConfigurationSet);
     }
 
     [Fact]

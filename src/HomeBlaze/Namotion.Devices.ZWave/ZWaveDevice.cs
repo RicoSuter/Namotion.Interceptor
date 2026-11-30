@@ -17,7 +17,9 @@ namespace Namotion.Devices.ZWave;
 /// <summary>
 /// A node of a Z-Wave network, with one child subject per capability. Its readings keep their last value across a
 /// reconnect of the stick and are read again by the refresh of the current values; <see cref="IsConnected"/> is false
-/// while the stick is disconnected and for a dead or unknown node.
+/// while the stick is disconnected and for a dead or unknown node. A device the hub removed, as its node was hidden or
+/// left the network or as the stick now belongs to another network, is never used again: it is not connected, and its
+/// requests and those of its components fail.
 /// </summary>
 [InterceptorSubject]
 [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarAnalyzer", "S1200", Justification = "A device root aggregates its function subjects and the capability interfaces it implements; splitting it would only spread the same dependencies across files.")]
@@ -172,11 +174,11 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
 
     /// <inheritdoc />
     [Derived]
-    public bool IsConnected => _hub.IsConnected && Status is ZWaveNodeStatus.Alive or ZWaveNodeStatus.Awake or ZWaveNodeStatus.Asleep;
+    public bool IsConnected => IsHubConnected && Status is ZWaveNodeStatus.Alive or ZWaveNodeStatus.Awake or ZWaveNodeStatus.Asleep;
 
     /// <inheritdoc />
     [Derived]
-    public string? Title => _hub.GetDeviceConfiguration(NodeId)?.Name ?? (Model is { } model ? $"{model} ({NodeId})" : $"Node {NodeId}");
+    public string? Title => Configuration?.Name ?? (Model is { } model ? $"{model} ({NodeId})" : $"Node {NodeId}");
 
     /// <inheritdoc />
     [Derived]
@@ -197,36 +199,44 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
         }
     }
 
-    /// <summary>Gets the configuration of the device in its hub, or null when it has none or the stick belongs to another network than the configured one.</summary>
-    public ZWaveDeviceConfiguration? Configuration => _hub.GetDeviceConfiguration(NodeId);
+    /// <summary>Gets the configuration of the device in its hub, or null when it has none, the hub removed the device or the stick belongs to another network than the configured one.</summary>
+    public ZWaveDeviceConfiguration? Configuration => IsInHub ? _hub.GetDeviceConfiguration(NodeId) : null;
 
     [Derived]
     [PropertyAttribute("Ping", KnownAttributes.IsEnabled)]
-    public bool Ping_IsEnabled => _hub.IsConnected;
+    public bool Ping_IsEnabled => IsHubConnected;
 
     [Derived]
     [PropertyAttribute("Refresh", KnownAttributes.IsEnabled)]
-    public bool Refresh_IsEnabled => _hub.IsConnected && InterviewOutcome == ZWaveInterviewOutcome.Complete;
+    public bool Refresh_IsEnabled => IsHubConnected && InterviewOutcome == ZWaveInterviewOutcome.Complete;
 
     [Derived]
     [PropertyAttribute("Reinterview", KnownAttributes.IsEnabled)]
-    public bool Reinterview_IsEnabled => _hub.IsConnected;
+    public bool Reinterview_IsEnabled => IsHubConnected;
 
     [Derived]
     [PropertyAttribute("SetConfigurationParameter", KnownAttributes.IsEnabled)]
-    public bool SetConfigurationParameter_IsEnabled => _hub.IsConnected;
+    public bool SetConfigurationParameter_IsEnabled => IsHubConnected;
 
     internal ZWaveHub Hub => _hub;
 
+    /// <summary>
+    /// Gets whether the hub still has this device. A removed device never returns: its node ID may name another node, whose
+    /// device is another instance.
+    /// </summary>
+    private bool IsInHub => _hub.Devices.TryGetValue(NodeId, out var device) && ReferenceEquals(device, this);
+
+    private bool IsHubConnected => _hub.IsConnected && IsInHub;
+
     /// <summary>Sends No Operation to the node once and returns whether it acknowledged it; also while the node sleeps.</summary>
-    /// <exception cref="InvalidOperationException">The stick is not connected.</exception>
+    /// <exception cref="InvalidOperationException">The device is no longer part of the hub, or the stick is not connected.</exception>
     /// <exception cref="ObjectDisposedException">The hub closed the connection while the request ran, as it reconnected or stopped.</exception>
     /// <exception cref="ZWaveException">The request failed in the SDK: <see cref="ZWaveConnectionException"/>, <see cref="ZWaveTransmitException"/> or <see cref="ZWaveTimeoutException"/>.</exception>
     [Operation(Title = "Ping", Description = "Sends a No Operation frame to the device and returns whether it acknowledged it.", Icon = "NetworkPing", Position = 1)]
     public async Task<bool> PingAsync(CancellationToken cancellationToken) => await GetNode().PingAsync(cancellationToken);
 
     /// <summary>Reads the current values again; a sleeping node answers at its next wake-up, at most <see cref="WakeUpTimeout"/> later.</summary>
-    /// <exception cref="InvalidOperationException">The stick is not connected, the node's interview has not completed, so the values to read are not known, or the node is presumed dead.</exception>
+    /// <exception cref="InvalidOperationException">The device is no longer part of the hub, the stick is not connected, the node's interview has not completed, so the values to read are not known, or the node is presumed dead.</exception>
     /// <exception cref="ObjectDisposedException">The hub closed the connection while the request ran, as it reconnected or stopped.</exception>
     /// <exception cref="TimeoutException">A sleeping node did not wake up within <see cref="WakeUpTimeout"/>.</exception>
     /// <exception cref="ZWaveException">The request failed in the SDK: <see cref="ZWaveConnectionException"/>, <see cref="ZWaveTransmitException"/> or <see cref="ZWaveTimeoutException"/>.</exception>
@@ -247,7 +257,7 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
     /// for a dead or sleeping node lasts until the node is reachable. <see cref="InterviewStage"/> and
     /// <see cref="InterviewOutcome"/> show its progress, and the components are reconciled once it is complete.
     /// </summary>
-    /// <exception cref="InvalidOperationException">The stick is not connected.</exception>
+    /// <exception cref="InvalidOperationException">The device is no longer part of the hub, or the stick is not connected.</exception>
     /// <exception cref="ZWaveConnectionException">The connection failed before the SDK accepted the interview.</exception>
     /// <exception cref="ObjectDisposedException">The hub closed the connection before the SDK accepted the interview, as it reconnected or stopped.</exception>
     [Operation(Title = "Interview Again", Description = "Starts interviewing the device again, for example after a firmware update. A sleeping device is interviewed at its next wake-up.", Icon = "Replay", Position = 3)]
@@ -267,7 +277,7 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
 
     /// <summary>Sets a configuration parameter of the root device to a signed value of 1, 2 or 4 bytes.</summary>
     /// <exception cref="ArgumentOutOfRangeException">The number is outside 0 to 255, the size is not 1, 2 or 4, or the value does not fit the size.</exception>
-    /// <exception cref="InvalidOperationException">The stick is not connected, or the node is presumed dead.</exception>
+    /// <exception cref="InvalidOperationException">The device is no longer part of the hub, the stick is not connected, or the node is presumed dead.</exception>
     /// <exception cref="ObjectDisposedException">The hub closed the connection while the request ran, as it reconnected or stopped.</exception>
     /// <exception cref="TimeoutException">A sleeping node did not wake up within <see cref="WakeUpTimeout"/>.</exception>
     /// <exception cref="ZWaveException">The request failed in the SDK: <see cref="ZWaveConnectionException"/>, <see cref="ZWaveTransmitException"/> or <see cref="ZWaveTimeoutException"/>.</exception>
@@ -291,9 +301,9 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
     /// once, hiding or showing the device reconnects the hub.
     /// </summary>
     /// <returns>Whether the configuration was written; false when no configuration writer stored it.</returns>
-    /// <exception cref="InvalidOperationException">The stick belongs to another network than the configured one, whose configuration this device does not belong to.</exception>
+    /// <exception cref="InvalidOperationException">The device is no longer part of the hub, or the stick belongs to another network than the configured one, whose configuration this device does not belong to.</exception>
     public Task<bool> UpdateConfigurationAsync(string? name, bool isHidden, CancellationToken cancellationToken) =>
-        _hub.UpdateDeviceConfigurationAsync(NodeId, new ZWaveDeviceConfiguration
+        _hub.UpdateDeviceConfigurationAsync(this, new ZWaveDeviceConfiguration
         {
             Name = string.IsNullOrWhiteSpace(name) ? null : name.Trim(),
             IsHidden = isHidden

@@ -10,7 +10,7 @@ public partial class ZWaveDevice
     /// node that can sleep waits at most <see cref="WakeUpTimeout"/> for its wake-up. A failed read-back is logged and does
     /// not fail the request, as the node acknowledged it.
     /// </summary>
-    /// <exception cref="InvalidOperationException">The stick is not connected, the node is not in the network or presumed dead, or the endpoint is not available, as a reinterview set it aside or the node no longer has it.</exception>
+    /// <exception cref="InvalidOperationException">The device is no longer part of the hub, the stick is not connected, the node is not in the network or presumed dead, or the endpoint is not available, as a reinterview set it aside or the node no longer has it.</exception>
     /// <exception cref="ObjectDisposedException">The hub closed the connection while the request ran, as it reconnected or stopped.</exception>
     /// <exception cref="TimeoutException">A sleeping node did not wake up in time for the request.</exception>
     internal async Task SendAsync(byte endpointIndex, Func<ZWaveEndpoint, CancellationToken, Task> send, Func<ZWaveEndpoint, CancellationToken, Task>? readBack, CancellationToken cancellationToken)
@@ -37,6 +37,16 @@ public partial class ZWaveDevice
         (endpoint, token) => endpoint.SwitchMultilevel.SetAsync(level, cancellationToken: token),
         static (endpoint, token) => endpoint.SwitchMultilevel.GetAsync(token),
         cancellationToken);
+
+    /// <summary>Throws when the hub removed the device.</summary>
+    /// <exception cref="InvalidOperationException">The device is no longer part of the hub.</exception>
+    internal void ThrowIfNotInHub()
+    {
+        if (!IsInHub)
+        {
+            throw new InvalidOperationException($"Device {NodeId} is no longer part of the hub.");
+        }
+    }
 
     private async Task RunAsync(ZWaveNode node, Func<ZWaveNode, CancellationToken, Task> request, CancellationToken cancellationToken)
     {
@@ -70,9 +80,20 @@ public partial class ZWaveDevice
         }
     }
 
+    // Every request starts here and uses only the node returned, also for its read-back, so it fails with the controller
+    // it started on instead of continuing on the next one. The hub removes devices only while it has no controller, so a
+    // controller read before the device was found in the hub belongs to the device's network and includes its node. Read
+    // the other way around, the hub could remove the device and connect to another network in between, where the node ID
+    // names another node.
     private ZWaveNode GetNode()
     {
-        var controller = _hub.Controller ?? throw new InvalidOperationException("The Z-Wave stick is not connected.");
+        var controller = _hub.Controller;
+        ThrowIfNotInHub();
+        if (controller is null)
+        {
+            throw new InvalidOperationException("The Z-Wave stick is not connected.");
+        }
+
         return controller.Nodes.TryGetValue((byte)NodeId, out var node)
             ? node
             : throw new InvalidOperationException($"Node {NodeId} is not in the network.");
