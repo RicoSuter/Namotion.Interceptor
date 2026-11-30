@@ -298,6 +298,39 @@ public class ReinterviewTests
     }
 
     [Fact]
+    public async Task WhenANodeThatWakesUpManuallyOnlyIsReinterviewed_ThenItIsNotSentBackToSleepBeforeItsWakeUpIntervalIsReadAgain()
+    {
+        // Arrange
+        const string NotSentToSleep = "Node 21 wakes up manually only, so it is not sent back to sleep.";
+        var logger = new RecordingLogger();
+        var node = SimulatedNodes.SleepingSensor(21);
+        node.On<WakeUpIntervalGet>(_ => new WakeUpIntervalReport { Seconds = 0, NodeId = SimulatedController.OwnNodeId });
+        var simulator = new SimulatedController(node);
+        await using var controller = await simulator.ConnectAsync(loggerFactory: new RecordingLoggerFactory(logger)).WaitAsync(TestTimeouts.Default);
+        controller.StartInterview();
+        simulator.WakeUp(21);
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[21].State.IsDynamicRefreshDone);
+        var notSentToSleepBefore = logger.Entries.Count(entry => entry.Message == NotSentToSleep);
+
+        // The first attempt of the reinterview fails at Manufacturer Specific, before the static part of Wake Up.
+        var dropped = DroppedAnswer.Of<ManufacturerSpecificGet>(simulator, node, _ => new ManufacturerSpecificReport { ManufacturerId = 0x0086, ProductTypeId = 0x0002, ProductId = 0x0064 });
+
+        // Act
+        var reinterview = controller.Nodes[21].ReinterviewAsync();
+        await dropped.AdvancePastReportTimeoutAsync(simulator);
+        await simulator.Time.WaitForTimerAsync(TimeSpan.FromSeconds(5));
+        await AsyncTestHelpers.WaitUntilAsync(() => logger.Entries.Count(entry => entry.Message == NotSentToSleep) > notSentToSleepBefore);
+        simulator.Time.Advance(TimeSpan.FromSeconds(5));
+        var outcome = await reinterview.WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Equal(ZWaveInterviewOutcome.Complete, outcome);
+        Assert.True(controller.Nodes[21].State.HasManualWakeUpOnly);
+        Assert.DoesNotContain(node.Received, item => item.Command is WakeUpNoMoreInformation);
+        Assert.DoesNotContain(simulator.Time.Timers, timer => timer.DueTime == SendToSleepDelay);
+    }
+
+    [Fact]
     public async Task WhenTheNodeIsNotActive_ThenReinterviewThrows()
     {
         // Arrange
