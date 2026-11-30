@@ -103,7 +103,7 @@ public sealed class AuthorizationService : IDisposable
     /// <summary>
     /// Gets the policy of a principal holding <paramref name="roleNames"/>, compiled with the built-in roles, the custom
     /// roles of the single <see cref="Authorization"/> subject, the system rules and the known actions. Results are cached
-    /// per distinct set of names, ignoring case and order, until an <see cref="Authorization"/> or a <see cref="Role"/>
+    /// per distinct set of names, ignoring order, until an <see cref="Authorization"/> or a <see cref="Role"/>
     /// changes.
     /// </summary>
     /// <returns>
@@ -163,16 +163,14 @@ public sealed class AuthorizationService : IDisposable
     public PathProviderBase PathProvider => _pathProvider;
 
     /// <summary>
-    /// Gets why <paramref name="name"/> cannot name a custom role, or null: it is blank, is the name of a built-in role or
-    /// of the system rules, ignoring case, contains <c>/</c>, <c>[</c> or <c>]</c>, which would break the path of the role,
-    /// starts or ends with whitespace, or contains an invisible character, one of the Unicode categories Format or Control,
-    /// such as a zero-width space. Uniqueness among the custom roles is not checked.
+    /// Gets why <paramref name="name"/> cannot name a custom role, or null: it breaks the <see cref="NameRules"/> or is the
+    /// name of a built-in role. Uniqueness among the custom roles is not checked.
     /// </summary>
     public static string? GetRoleNameError(string name)
     {
         ArgumentNullException.ThrowIfNull(name);
 
-        return RoleNameRules.GetError(name);
+        return AuthorizationSnapshot.GetNameError(name);
     }
 
     /// <summary>
@@ -183,16 +181,15 @@ public sealed class AuthorizationService : IDisposable
     public IReadOnlyList<string> GetRoleNames() => GetSnapshot().RoleNames;
 
     /// <summary>
-    /// Gets the custom roles that exist but cannot be used, by name ignoring case, with the reason: a name that is blank,
-    /// used by more than one role, reserved for the system rules, starts or ends with whitespace or contains a path or
-    /// invisible character, see <see cref="GetRoleNameError"/>, or any custom role while several <see cref="Authorization"/>
-    /// subjects exist. A custom role named like a built-in role is not listed, as the name means the built-in role.
+    /// Gets the custom roles that exist but cannot be used, by name, with the reason: a name that breaks the
+    /// <see cref="NameRules"/>, or any custom role while several <see cref="Authorization"/> subjects exist. A custom role
+    /// named like a built-in role is not listed, as the name means the built-in role.
     /// </summary>
     public IReadOnlyDictionary<string, string> GetUnavailableRoles() => GetSnapshot().UnavailableRoles;
 
     /// <summary>
     /// Records the role names of a principal, such as an agent, for <see cref="Role.UsedByAgents"/>, which counts the
-    /// principals naming a role, ignoring case. The principal is compared by reference; <c>null</c> names remove it.
+    /// principals naming a role. The principal is compared by reference; <c>null</c> names remove it.
     /// </summary>
     public void SetPrincipalRoles(object principal, IReadOnlyCollection<string>? roleNames)
     {

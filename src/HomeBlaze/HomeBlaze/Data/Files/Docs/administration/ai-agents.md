@@ -131,7 +131,7 @@ All settings are `[Configuration]` properties in the agent's JSON file. Time spa
 | `PollInterval` | none | Starts a background run at this interval; at most 365 days |
 | `MinRunInterval` | `00:01:00` | Minimum time between the starts of two automatic runs; at most 365 days |
 | `AllowedTools` | read-only tools | See [Tools and permissions](#tools-and-permissions). An empty list leaves only `update_memory` |
-| `Roles` | `["Operator"]` | The roles that decide what the tools may read, change, run and read the history of, see [Authorization](authorization.md#agents). Also the default when the file has no `Roles` |
+| `Roles` | `["operator"]` | The roles that decide what the tools may read, change, run and read the history of, see [Authorization](authorization.md#agents). Also the default when the file has no `Roles` |
 | `TurnTimeout` | `00:05:00` | Time one turn may take; `00:00:00` for no limit, at most about 24 days |
 | `MaxToolCallsPerTurn` | `25` | Tool calls of one turn, see below |
 | `CliPath` | `claude` | CLI only. The executable; a bare name is resolved through `PATH` |
@@ -222,7 +222,7 @@ The header has a status chip, **Run now** and **New conversation** (disabled whi
 
 ## Tools and permissions
 
-Each turn offers exactly the tools in `AllowedTools`, plus `update_memory`. What these tools may reach, which subjects and properties are readable for them, which properties they write, which methods they run and which history they read, is decided by the agent's `Roles`, see [Authorization](authorization.md). A call needs both: `invoke_operation` with the role `Reader` runs no operation. Both are enforced where the tools are served, not by what the model is told.
+Each turn offers exactly the tools in `AllowedTools`, plus `update_memory`. What these tools may reach, which subjects and properties are readable for them, which properties they write, which methods they run and which history they read, is decided by the agent's `Roles`, see [Authorization](authorization.md). A call needs both: `invoke_operation` with the role `reader` runs no operation. Both are enforced where the tools are served, not by what the model is told.
 
 | Tool | Default | What it does |
 |---|---|---|

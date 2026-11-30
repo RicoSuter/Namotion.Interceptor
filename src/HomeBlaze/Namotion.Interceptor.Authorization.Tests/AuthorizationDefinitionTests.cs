@@ -44,13 +44,13 @@ public class AuthorizationDefinitionTests
         [
             Role("Top", includes: ["Middle"]),
             Role("Middle", includes: ["Broken"]),
-            Role("Broken", deny: [Rule(Read, paths: ["Rooms[Kitchen]"])]),
+            Role("Broken", deny: [Rule(Read, paths: ["/Rooms[Kitchen]"])]),
             Role("Reader", allow: [Rule(Read)])
         ]);
 
         // Act & Assert
         var exception = Assert.Throws<AuthorizationException>(() => definition.Compile(["Top"]));
-        Assert.StartsWith("Path pattern 'Rooms[Kitchen]' of role 'Broken'", exception.Message);
+        Assert.StartsWith("Path pattern '/Rooms[Kitchen]' of role 'Broken' matches no member", exception.Message);
         Assert.Equal(["Reader"], definition.Compile(["Reader"]).Roles.Select(role => role.Name));
     }
 
@@ -133,10 +133,10 @@ public class AuthorizationDefinitionTests
     public void WhenARoleIsNamedSystemOrDefinedTwice_ThenCreateThrows()
     {
         // Act & Assert
-        var reserved = Assert.Throws<AuthorizationException>(() => Define([Role("Reader"), Role("system")]));
-        var duplicate = Assert.Throws<AuthorizationException>(() => Define([Role("Reader"), Role("reader")]));
+        var reserved = Assert.Throws<AuthorizationException>(() => Define([Role("Reader"), Role("System")]));
+        var duplicate = Assert.Throws<AuthorizationException>(() => Define([Role("Reader"), Role("Reader")]));
         Assert.Equal("Role name 'System' is reserved.", reserved.Message);
-        Assert.Equal("Role 'reader' is defined more than once.", duplicate.Message);
+        Assert.Equal("Role 'Reader' is defined more than once.", duplicate.Message);
     }
 
     [Fact]

@@ -21,8 +21,8 @@ namespace HomeBlaze.Authorization;
 public partial class Authorization : IConfigurable, IIconProvider
 {
     /// <summary>
-    /// The custom roles by name, each reachable at the path of this subject followed by its name. Role names compare
-    /// ignoring case when roles are resolved. The dictionary is replaced as a whole; it must not be changed after it is
+    /// The custom roles by name, each reachable at the path of this subject followed by its name, see
+    /// <see cref="NameRules"/> for the names. The dictionary is replaced as a whole; it must not be changed after it is
     /// assigned, as only an assignment gives principals a newly compiled policy.
     /// </summary>
     [Configuration]
@@ -40,7 +40,7 @@ public partial class Authorization : IConfigurable, IIconProvider
 
     public Authorization()
     {
-        Roles = new Dictionary<string, Role>(StringComparer.OrdinalIgnoreCase);
+        Roles = new Dictionary<string, Role>(StringComparer.Ordinal);
         Status = null;
     }
 

@@ -66,40 +66,23 @@ public static class MetadataValues
     }
 
     /// <summary>
-    /// Gets the member that <see cref="Set"/> sets the metadata of the subject, or of its property
-    /// <paramref name="propertyName"/>, in, so that a caller can check access to it before a write: the dynamic property
-    /// <see cref="KnownAttributes.Metadata"/> of the subject, or that attribute of the property. A missing member is
-    /// added with null, which is the same as no metadata and the state that a removal leaves. Null when
-    /// <paramref name="propertyName"/> names no property of the subject other than an attribute or the metadata of the
-    /// subject, as such metadata cannot be set, and when the registration is no longer the current one of the subject.
+    /// Gets whether the subject, or its property <paramref name="propertyName"/>, can have metadata, whether or not it has
+    /// any, without adding anything. False when <paramref name="propertyName"/> names no property of the subject other
+    /// than an attribute or the metadata of the subject, and when the registration is no longer the current one of the
+    /// subject.
     /// </summary>
-    /// <remarks>Holds the lock of the subject, see <see cref="Set"/>.</remarks>
-    public static RegisteredSubjectProperty? GetOrAddMember(RegisteredSubject subject, string? propertyName)
-    {
-        if (propertyName == KnownAttributes.Metadata)
-        {
-            return null;
-        }
+    public static bool CanHaveMetadata(RegisteredSubject subject, string? propertyName)
+        => propertyName != KnownAttributes.Metadata &&
+            ReferenceEquals(subject.Subject.TryGetRegisteredSubject(), subject) &&
+            (propertyName is null || subject.TryGetProperty(propertyName) is { IsAttribute: false });
 
-        var name = GetMemberName(propertyName);
-        lock (GetLock(subject.Subject))
-        {
-            // A value added to a stale registration would be kept in the data of the subject, where Set would find it
-            // without the property of the current registration and then set nothing.
-            if (!ReferenceEquals(subject.Subject.TryGetRegisteredSubject(), subject))
-            {
-                return null;
-            }
-
-            if (subject.TryGetProperty(name) is { } member)
-            {
-                return member;
-            }
-
-            Add(subject, name, propertyName, null);
-            return subject.TryGetProperty(name);
-        }
-    }
+    /// <summary>
+    /// Gets the name of the member that <see cref="Set"/> sets the metadata of a subject, or of its property
+    /// <paramref name="propertyName"/>, in: <see cref="KnownAttributes.Metadata"/>, or that attribute of the property,
+    /// <c>Property@HomeBlaze:Metadata</c>. Only the latter allocates.
+    /// </summary>
+    public static string GetMemberName(string? propertyName)
+        => propertyName is null ? KnownAttributes.Metadata : $"{propertyName}@{KnownAttributes.Metadata}";
 
     /// <summary>Gets the lock that <see cref="Set"/> holds for the subject, the same instance on each call.</summary>
     public static object GetLock(IInterceptorSubject subject)
@@ -130,10 +113,7 @@ public static class MetadataValues
         return true;
     }
 
-    private static string GetMemberName(string? propertyName)
-        => propertyName is null ? KnownAttributes.Metadata : $"{propertyName}@{KnownAttributes.Metadata}";
-
-    private static void Add(RegisteredSubject subject, string name, string? propertyName, ImmutableDictionary<string, JsonElement>? values)
+    private static void Add(RegisteredSubject subject, string name, string? propertyName, ImmutableDictionary<string, JsonElement> values)
     {
         var value = new StrongBox<ImmutableDictionary<string, JsonElement>?>(values);
         if (propertyName is null)

@@ -34,7 +34,7 @@ public class AuthorizationPersistenceTests
         var role = CreateRole(context);
         var authorization = new Authorization(context)
         {
-            Roles = new Dictionary<string, Role> { ["MyRole"] = role }
+            Roles = new Dictionary<string, Role> { ["myrole"] = role }
         };
 
         // Act
@@ -43,7 +43,7 @@ public class AuthorizationPersistenceTests
 
         // Assert
         var loadedRole = Assert.Single(loaded.Roles);
-        Assert.Equal("MyRole", loadedRole.Key);
+        Assert.Equal("myrole", loadedRole.Key);
         Assert.Equal(role.Includes, loadedRole.Value.Includes);
         Assert.Equal(role.Allow, loadedRole.Value.Allow);
         Assert.Equal(role.Deny, loadedRole.Value.Deny);
@@ -56,7 +56,7 @@ public class AuthorizationPersistenceTests
         var context = CreateContext();
         var authorization = new Authorization(context)
         {
-            Roles = new Dictionary<string, Role> { ["MyRole"] = CreateRole(context) }
+            Roles = new Dictionary<string, Role> { ["myrole"] = CreateRole(context) }
         };
 
         // Act
@@ -68,8 +68,8 @@ public class AuthorizationPersistenceTests
         Assert.Equal(typeof(Authorization).FullName, root.GetProperty("$type").GetString());
         Assert.False(root.TryGetProperty("status", out _));
 
-        var role = root.GetProperty("roles").GetProperty("MyRole");
-        Assert.Equal(["Reader"], role.GetProperty("includes").EnumerateArray().Select(element => element.GetString()));
+        var role = root.GetProperty("roles").GetProperty("myrole");
+        Assert.Equal([BuiltInRoles.ReaderName], role.GetProperty("includes").EnumerateArray().Select(element => element.GetString()));
         Assert.False(role.TryGetProperty("usedByAgents", out _));
 
         var allow = Assert.Single(role.GetProperty("allow").EnumerateArray().ToArray());
@@ -92,21 +92,21 @@ public class AuthorizationPersistenceTests
             {
                 ["Authorization"] = new Authorization(context)
                 {
-                    Roles = new Dictionary<string, Role> { ["MyRole"] = role }
+                    Roles = new Dictionary<string, Role> { ["myrole"] = role }
                 }
             }
         };
         var resolver = new SubjectPathResolver(context, () => root);
 
         // Act
-        var resolved = resolver.ResolveSubject("/Authorization/MyRole", PathStyle.Canonical);
-        var resolvedByRegistry = new DefaultPathProvider('/').TryGetSubjectFromPath(root.TryGetRegisteredSubject()!, "/Authorization/MyRole");
+        var resolved = resolver.ResolveSubject("/Authorization/myrole", PathStyle.Canonical);
+        var resolvedByRegistry = new DefaultPathProvider('/').TryGetSubjectFromPath(root.TryGetRegisteredSubject()!, "/Authorization/myrole");
         var path = resolver.GetPath(role, PathStyle.Canonical);
 
         // Assert
         Assert.Same(role, resolved);
         Assert.Same(role, resolvedByRegistry?.Subject);
-        Assert.Equal("/Authorization/MyRole", path);
+        Assert.Equal("/Authorization/myrole", path);
     }
 
     private static IInterceptorSubjectContext CreateContext() =>
@@ -121,7 +121,7 @@ public class AuthorizationPersistenceTests
     private static Role CreateRole(IInterceptorSubjectContext context) =>
         new(context)
         {
-            Includes = ["Reader"],
+            Includes = [BuiltInRoles.ReaderName],
             Allow =
             [
                 new PermissionRule

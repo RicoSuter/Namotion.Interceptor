@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Text.Json;
 using HomeBlaze.AI.Mcp;
 using HomeBlaze.AI.Tests.Agents;
@@ -25,7 +26,10 @@ public class RulePathProviderTests
     {
         // Arrange
         var thing = new TestThing(CreateContext()) { Name = "Pump" };
-        var member = MetadataValues.GetOrAddMember(thing.TryGetRegisteredSubject()!, propertyName)!;
+        var subject = thing.TryGetRegisteredSubject()!;
+        MetadataValues.Set(subject, propertyName, ImmutableDictionary<string, JsonElement>.Empty);
+        MetadataValues.Set(subject, propertyName, null);
+        var member = subject.TryGetProperty(MetadataValues.GetMemberName(propertyName))!;
 
         // Act
         var isListed = new StateAttributePathProvider().TryGetPropertySegment(member, out _);

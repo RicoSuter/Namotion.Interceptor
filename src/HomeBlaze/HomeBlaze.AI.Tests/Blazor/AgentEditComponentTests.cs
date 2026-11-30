@@ -16,8 +16,8 @@ namespace HomeBlaze.AI.Tests.Blazor;
 
 public sealed class AgentEditComponentTests : BunitContext, IAsyncLifetime
 {
-    // The graph has two custom roles whose names differ only in case, so neither can be used.
-    private readonly AgentServices _services = AgentTestContext.CreateServices(CreateRootWithUnusableRoles());
+    // The graph has a custom role whose name breaks the name rule, so it cannot be used.
+    private readonly AgentServices _services = AgentTestContext.CreateServices(CreateRootWithUnusableRole());
 
     public AgentEditComponentTests()
     {
@@ -69,15 +69,15 @@ public sealed class AgentEditComponentTests : BunitContext, IAsyncLifetime
     public void WhenARoleIsUnknown_ThenItIsShownAsAnErrorChip()
     {
         // Arrange
-        var agent = new FakeAgent(_services) { Roles = [BuiltInRoles.ReaderName, "Ghost"] };
+        var agent = new FakeAgent(_services) { Roles = [BuiltInRoles.ReaderName, "ghost"] };
 
         // Act
         var component = RenderEditComponent(agent);
 
         // Assert
-        var chip = component.Find("[data-testid='agent-edit-role-Ghost']");
+        var chip = component.Find("[data-testid='agent-edit-role-ghost']");
         Assert.Contains("mud-chip-color-error", chip.ClassName);
-        Assert.DoesNotContain("mud-chip-color-error", component.Find("[data-testid='agent-edit-role-Reader']").ClassName);
+        Assert.DoesNotContain("mud-chip-color-error", component.Find("[data-testid='agent-edit-role-reader']").ClassName);
         Assert.Single(component.FindComponents<MudTooltip>(), tooltip => tooltip.Instance.Text == "Unknown role");
     }
 
@@ -85,15 +85,15 @@ public sealed class AgentEditComponentTests : BunitContext, IAsyncLifetime
     public void WhenARoleExistsButCannotBeUsed_ThenItIsShownAsAnErrorChipWithTheReason()
     {
         // Arrange
-        var agent = new FakeAgent(_services) { Roles = ["Twin"] };
+        var agent = new FakeAgent(_services) { Roles = ["kitchen/lights"] };
 
         // Act
         var component = RenderEditComponent(agent);
 
         // Assert
-        Assert.Contains("mud-chip-color-error", component.Find("[data-testid='agent-edit-role-Twin']").ClassName);
+        Assert.Contains("mud-chip-color-error", component.Find("[data-testid='agent-edit-role-kitchen/lights']").ClassName);
         var tooltip = Assert.Single(component.FindComponents<MudTooltip>());
-        Assert.Equal("The name 'Twin' is used by more than one role, ignoring case.", tooltip.Instance.Text);
+        Assert.Equal(NameRules.GetNameError("kitchen/lights", "role name"), tooltip.Instance.Text);
     }
 
     [Fact]
@@ -106,7 +106,7 @@ public sealed class AgentEditComponentTests : BunitContext, IAsyncLifetime
         component.Instance.IsValidChanged += value => isValid = value;
 
         // Act
-        await component.Find("[data-testid='agent-edit-role-Operator'] .mud-chip-close-button").ClickAsync(new MouseEventArgs());
+        await component.Find("[data-testid='agent-edit-role-operator'] .mud-chip-close-button").ClickAsync(new MouseEventArgs());
         await component.InvokeAsync(() => component.Instance.SaveAsync(CancellationToken.None));
 
         // Assert
@@ -117,7 +117,7 @@ public sealed class AgentEditComponentTests : BunitContext, IAsyncLifetime
         Assert.Equal([BuiltInRoles.OperatorName], agent.Roles);
     }
 
-    private static AgentTestRoot CreateRootWithUnusableRoles()
+    private static AgentTestRoot CreateRootWithUnusableRole()
     {
         var context = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry();
         return new AgentTestRoot(context)
@@ -126,7 +126,7 @@ public sealed class AgentEditComponentTests : BunitContext, IAsyncLifetime
             {
                 ["Authorization"] = new Authorization.Authorization
                 {
-                    Roles = new Dictionary<string, Role> { ["Twin"] = new(), ["TWIN"] = new() }
+                    Roles = new Dictionary<string, Role> { ["kitchen/lights"] = new() }
                 }
             }
         };

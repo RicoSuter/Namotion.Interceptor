@@ -46,10 +46,10 @@ public sealed class AuthorizationServiceTests : IDisposable
     public void WhenACustomRoleAllowsAMember_ThenThePolicyAllowsIt()
     {
         // Arrange
-        AddAuthorization(("PlainReader", new Role { Allow = [ReadPlain()] }));
+        AddAuthorization(("plainreader", new Role { Allow = [ReadPlain()] }));
 
         // Act
-        var result = _service.GetPolicy(["PlainReader"]);
+        var result = _service.GetPolicy(["plainreader"]);
 
         // Assert
         Assert.Null(result.Error);
@@ -61,7 +61,7 @@ public sealed class AuthorizationServiceTests : IDisposable
     public void WhenACustomRoleIncludesABuiltInRole_ThenThePolicyAllowsBoth()
     {
         // Arrange
-        AddAuthorization(("PlainReader", new Role { Includes = [BuiltInRoles.ReaderName], Allow = [ReadPlain()] }));
+        AddAuthorization(("plainreader", new Role { Includes = [BuiltInRoles.ReaderName], Allow = [ReadPlain()] }));
 
         // Act
         var result = _service.GetPolicy(["plainreader"]);
@@ -114,16 +114,16 @@ public sealed class AuthorizationServiceTests : IDisposable
         // Arrange
         var bad = new Role { Allow = [new PermissionRule { Paths = ["Home"], Actions = [PermissionAction.Read] }] };
         var good = new Role { Allow = [ReadPlain()] };
-        AddAuthorization(("Bad", bad), ("Good", good));
+        AddAuthorization(("bad", bad), ("good", good));
 
         // Act
-        var badResult = _service.GetPolicy(["Good", "Bad"]);
-        var goodResult = _service.GetPolicy(["Good"]);
+        var badResult = _service.GetPolicy(["good", "bad"]);
+        var goodResult = _service.GetPolicy(["good"]);
 
         // Assert
         Assert.Same(AuthorizationPolicy.DenyAll, badResult.Policy);
-        Assert.Contains("'Bad'", badResult.Error);
-        await StatusAssert.ContainsAsync("'Bad'", () => bad.Status);
+        Assert.Contains("'bad'", badResult.Error);
+        await StatusAssert.ContainsAsync("'bad'", () => bad.Status);
         Assert.Null(goodResult.Error);
         Assert.True(goodResult.Policy.CanRead(Member(nameof(TagTestSubject.Plain))));
         await StatusAssert.EqualAsync(null, () => good.Status);
@@ -136,13 +136,13 @@ public sealed class AuthorizationServiceTests : IDisposable
     {
         // Arrange
         var role = new Role { Deny = [new PermissionRule { Paths = ["/Home/**", pattern], Actions = [PermissionAction.Read] }] };
-        AddAuthorization(("Custom", role));
+        AddAuthorization(("custom", role));
 
         // Act
-        var result = _service.GetPolicy(["Custom"]);
+        var result = _service.GetPolicy(["custom"]);
 
         // Assert
-        var expected = $"Path pattern '{pattern}' of role 'Custom' must start with '/'.";
+        var expected = $"Path pattern '{pattern}' of role 'custom' must start with the path separator '/'.";
         Assert.Same(AuthorizationPolicy.DenyAll, result.Policy);
         Assert.Equal(expected, result.Error);
         await StatusAssert.EqualAsync(expected, () => role.Status);
@@ -153,15 +153,15 @@ public sealed class AuthorizationServiceTests : IDisposable
     {
         // Arrange
         var role = new Role { Deny = [new PermissionRule { Paths = ["/"], Actions = [PermissionAction.Read] }] };
-        AddAuthorization(("Custom", role));
+        AddAuthorization(("custom", role));
 
         // Act
-        var result = _service.GetPolicy(["Custom"]);
+        var result = _service.GetPolicy(["custom"]);
 
         // Assert
         Assert.Same(AuthorizationPolicy.DenyAll, result.Policy);
         await StatusAssert.EqualAsync(
-            "Path pattern '/' of role 'Custom' matches no member; use '/**' for every member, or '/*' for the members of the root.",
+            "Path pattern '/' of role 'custom' matches no member; use '/**' for the subject and everything below it, or '/*' for its members.",
             () => role.Status);
     }
 
@@ -170,15 +170,15 @@ public sealed class AuthorizationServiceTests : IDisposable
     {
         // Arrange
         var included = new Role { Allow = [new PermissionRule { Paths = ["Home/**"], Actions = [PermissionAction.Read] }] };
-        var including = new Role { Includes = ["Included"], Allow = [ReadPlain()] };
-        AddAuthorization(("Included", included), ("Including", including));
+        var including = new Role { Includes = ["included"], Allow = [ReadPlain()] };
+        AddAuthorization(("included", included), ("including", including));
 
         // Act
-        var result = _service.GetPolicy(["Including"]);
+        var result = _service.GetPolicy(["including"]);
 
         // Assert
         Assert.Same(AuthorizationPolicy.DenyAll, result.Policy);
-        Assert.Equal("Path pattern 'Home/**' of role 'Included' must start with '/'.", result.Error);
+        Assert.Equal("Path pattern 'Home/**' of role 'included' must start with the path separator '/'.", result.Error);
         await StatusAssert.EqualAsync(result.Error, () => including.Status);
     }
 
@@ -190,18 +190,18 @@ public sealed class AuthorizationServiceTests : IDisposable
         // Arrange
         var role = new Role
         {
-            Includes = ["Operator"],
+            Includes = [BuiltInRoles.OperatorName],
             Deny = [new PermissionRule { Tags = [tag], Actions = [AuthorizationActions.Execute] }]
         };
-        var including = new Role { Includes = ["Custom"] };
-        AddAuthorization(("Custom", role), ("Including", including));
+        var including = new Role { Includes = ["custom"] };
+        AddAuthorization(("custom", role), ("including", including));
 
         // Act
-        var result = _service.GetPolicy(["Custom"]);
-        var includingResult = _service.GetPolicy(["Including"]);
+        var result = _service.GetPolicy(["custom"]);
+        var includingResult = _service.GetPolicy(["including"]);
 
         // Assert
-        var expected = $"Tag '{tag}' of role 'Custom' is unknown; the tags are state, configuration, secret, query, operation, requires-confirmation, subjects, attribute, metadata.";
+        var expected = $"Tag '{tag}' of role 'custom' is unknown; the tags are state, configuration, secret, query, operation, requires-confirmation, subjects, attribute, metadata.";
         Assert.Same(AuthorizationPolicy.DenyAll, result.Policy);
         Assert.Equal(expected, result.Error);
         Assert.Same(AuthorizationPolicy.DenyAll, includingResult.Policy);
@@ -214,10 +214,10 @@ public sealed class AuthorizationServiceTests : IDisposable
     {
         // Arrange
         var role = new Role { Deny = [new PermissionRule { Tags = ["Operation"], Actions = [AuthorizationActions.Execute] }] };
-        AddAuthorization(("Custom", role));
+        AddAuthorization(("custom", role));
 
         // Act
-        var result = _service.GetPolicy(["Custom"]);
+        var result = _service.GetPolicy(["custom"]);
 
         // Assert
         Assert.Null(result.Error);
@@ -241,134 +241,109 @@ public sealed class AuthorizationServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task WhenACustomRoleIsNamedSystem_ThenItIsNotUsedAndOtherRolesStillCompile()
+    public async Task WhenACustomRoleIsNamedSystem_ThenItIsUsedAndTheSystemRulesStillDeny()
     {
         // Arrange
-        var system = new Role { Allow = [ReadPlain()] };
-        AddAuthorization(("system", system), ("Good", new Role { Allow = [ReadPlain()] }));
+        var system = new Role { Includes = [BuiltInRoles.EverythingName] };
+        AddAuthorization(("system", system));
 
         // Act
-        var systemResult = _service.GetPolicy(["system"]);
-        var goodResult = _service.GetPolicy(["Good"]);
+        var result = _service.GetPolicy(["system"]);
+        var secretRead = result.Policy.Explain(Member(nameof(TagTestSubject.Password)), PermissionAction.Read);
 
         // Assert
-        Assert.Same(AuthorizationPolicy.DenyAll, systemResult.Policy);
-        await StatusAssert.NotNullAsync(() => system.Status);
-        Assert.Null(goodResult.Error);
+        Assert.Null(result.Error);
+        Assert.True(result.Policy.CanRead(Member(nameof(TagTestSubject.Plain))));
+        Assert.False(secretRead.IsAllowed);
+        Assert.Equal(AuthorizationPolicy.SystemRoleName, secretRead.DeniedBy!.Name);
+        await StatusAssert.EqualAsync(null, () => system.Status);
     }
 
     [Theory]
-    [InlineData("Kitchen/Lights")]
-    [InlineData("Lights[0]")]
-    [InlineData("Lights]")]
-    public async Task WhenACustomRoleNameHasAPathCharacter_ThenItIsUnavailableWithAStatusAndOtherRolesStillCompile(string name)
-    {
-        // Arrange
-        var invalid = new Role { Allow = [ReadPlain()] };
-        AddAuthorization((name, invalid), ("Good", new Role { Allow = [ReadPlain()] }));
-        var expectedStatus = $"The name '{name}' cannot contain '/', '[' or ']', because it is part of the role's path.";
-
-        // Act
-        var invalidResult = _service.GetPolicy([name]);
-        var goodResult = _service.GetPolicy(["Good"]);
-
-        // Assert
-        Assert.Same(AuthorizationPolicy.DenyAll, invalidResult.Policy);
-        Assert.Equal($"Role '{name}' is unavailable: {expectedStatus}", invalidResult.Error);
-        Assert.Equal(expectedStatus, _service.GetUnavailableRoles()[name]);
-        Assert.DoesNotContain(name, _service.GetRoleNames());
-        Assert.Null(goodResult.Error);
-        await StatusAssert.EqualAsync(expectedStatus, () => invalid.Status);
-    }
-
-    [Theory]
-    [InlineData("LightOperator", null)]
-    [InlineData("Light Operator.2", null)]
-    [InlineData(" ", "A role needs a name.")]
-    [InlineData("OPERATOR", "The name 'OPERATOR' is reserved for a built-in role.")]
-    [InlineData("System", "The name 'System' is reserved for the system rules.")]
-    [InlineData("a/b", "The name 'a/b' cannot contain '/', '[' or ']', because it is part of the role's path.")]
-    [InlineData("Light\u200BOperator", "The name 'Light\u200BOperator' cannot contain invisible characters, such as a zero-width space or a control character.")]
-    [InlineData("\uFEFFKitchen", "The name '\uFEFFKitchen' cannot contain invisible characters, such as a zero-width space or a control character.")]
-    [InlineData("Kit\tchen", "The name 'Kit\tchen' cannot contain invisible characters, such as a zero-width space or a control character.")]
-    [InlineData("Kitchen\U000E0041", "The name 'Kitchen\U000E0041' cannot contain invisible characters, such as a zero-width space or a control character.")] // a tag character, outside the BMP
-    [InlineData("Kit\u200Cchen", "The name 'Kit\u200Cchen' cannot contain invisible characters, such as a zero-width space or a control character.")]
-    [InlineData("Kit\u200Dchen", "The name 'Kit\u200Dchen' cannot contain invisible characters, such as a zero-width space or a control character.")]
-    [InlineData("Kitchen ", "The name 'Kitchen ' cannot start or end with whitespace.")]
-    [InlineData(" Kitchen", "The name ' Kitchen' cannot start or end with whitespace.")]
-    public void WhenARoleNameIsChecked_ThenOnlyBlankReservedPathOuterWhitespaceAndInvisibleCharacterNamesHaveAnError(string name, string? expectedError)
+    [InlineData("light-operator.2")]
+    [InlineData("system")]
+    public void WhenARoleNameFollowsTheNameRule_ThenItHasNoError(string name)
     {
         // Act
         var error = AuthorizationService.GetRoleNameError(name);
 
         // Assert
-        Assert.Equal(expectedError, error);
-    }
-
-    [Fact]
-    public async Task WhenACustomRoleNameHasAnInvisibleCharacter_ThenItIsUnavailableWithAStatus()
-    {
-        // Arrange
-        const string name = "Kitchen\u200B";
-        var invalid = new Role { Allow = [ReadPlain()] };
-        AddAuthorization((name, invalid));
-        const string expectedStatus = $"The name '{name}' cannot contain invisible characters, such as a zero-width space or a control character.";
-
-        // Act
-        var result = _service.GetPolicy([name]);
-
-        // Assert
-        Assert.Same(AuthorizationPolicy.DenyAll, result.Policy);
-        Assert.Equal($"Role '{name}' is unavailable: {expectedStatus}", result.Error);
-        Assert.DoesNotContain(name, _service.GetRoleNames());
-        await StatusAssert.EqualAsync(expectedStatus, () => invalid.Status);
+        Assert.Null(error);
     }
 
     [Theory]
-    [InlineData("kitchen ")]
-    [InlineData(" kitchen")]
-    [InlineData("kit\u200Bchen")]
-    [InlineData("kit\u200Cchen")]
-    [InlineData("kit\u200Dchen")]
-    [InlineData("kit\u0007chen")]
-    [InlineData("kit\U000E0041chen")]
-    public async Task WhenACustomRoleNameHasOuterWhitespaceOrAnInvisibleCharacter_ThenOnlyThatRoleIsUnavailable(string name)
+    [InlineData("")]
+    [InlineData(" ")]
+    [InlineData("OPERATOR")]
+    [InlineData("System")]
+    [InlineData("a/b")]
+    [InlineData("light operator")]
+    [InlineData("light\u200Boperator")]
+    public void WhenARoleNameBreaksTheNameRule_ThenItsErrorNamesTheRule(string name)
+    {
+        // Act
+        var error = AuthorizationService.GetRoleNameError(name);
+
+        // Assert
+        Assert.NotNull(error);
+        Assert.Equal(NameRules.GetNameError(name, "role name"), error);
+    }
+
+    [Fact]
+    public void WhenARoleNameIsABuiltInName_ThenItIsReserved()
+    {
+        // Act
+        var error = AuthorizationService.GetRoleNameError(BuiltInRoles.OperatorName);
+
+        // Assert
+        Assert.Equal("The name 'operator' is reserved for a built-in role.", error);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("kitchen/lights")]
+    [InlineData("lights[0]")]
+    [InlineData("Kitchen")]
+    [InlineData("READER")]
+    [InlineData("System")]
+    [InlineData("kitchen\u200B")]
+    public async Task WhenACustomRoleNameBreaksTheNameRule_ThenItIsUnavailableWithAStatusAndOtherRolesStillCompile(string name)
     {
         // Arrange
-        var badlyNamed = new Role { Allow = [ReadPlain()] };
-        AddAuthorization((name, badlyNamed), ("good", new Role { Allow = [ReadPlain()] }));
+        var invalid = new Role { Allow = [ReadPlain()] };
+        AddAuthorization((name, invalid), ("good", new Role { Allow = [ReadPlain()] }));
+        var expectedStatus = NameRules.GetNameError(name, "role name");
 
         // Act
-        var badlyNamedResult = _service.GetPolicy([name]);
+        var invalidResult = _service.GetPolicy([name]);
         var goodResult = _service.GetPolicy(["good"]);
         var readerResult = _service.GetPolicy([BuiltInRoles.ReaderName]);
 
         // Assert
-        Assert.Same(AuthorizationPolicy.DenyAll, badlyNamedResult.Policy);
+        Assert.NotNull(expectedStatus);
+        Assert.Same(AuthorizationPolicy.DenyAll, invalidResult.Policy);
+        Assert.Equal(expectedStatus, _service.GetUnavailableRoles()[name]);
+        Assert.DoesNotContain(name, _service.GetRoleNames());
         Assert.Null(goodResult.Error);
-        Assert.True(goodResult.Policy.CanRead(Member(nameof(TagTestSubject.Plain))));
         Assert.Null(readerResult.Error);
-        Assert.Contains(name, _service.GetUnavailableRoles().Keys);
-        await StatusAssert.NotNullAsync(() => badlyNamed.Status);
+        await StatusAssert.EqualAsync(expectedStatus, () => invalid.Status);
     }
 
     [Fact]
-    public async Task WhenTwoRolesHaveTheSameNameIgnoringCase_ThenNeitherIsUsedAndBothHaveAStatus()
+    public void WhenARoleIsNamedInAnotherCase_ThenItIsUnknown()
     {
         // Arrange
-        var first = new Role { Allow = [ReadPlain()] };
-        var second = new Role { Allow = [ReadPlain()] };
-        AddAuthorization(("Twin", first), ("twin", second));
+        AddAuthorization(("custom", new Role { Allow = [ReadPlain()] }), ("including", new Role { Includes = ["Custom"] }));
 
         // Act
-        var result = _service.GetPolicy(["Twin"]);
+        var custom = _service.GetPolicy(["Custom"]);
+        var including = _service.GetPolicy(["including"]);
+        var builtIn = _service.GetPolicy(["Reader"]);
 
         // Assert
-        Assert.Same(AuthorizationPolicy.DenyAll, result.Policy);
-        Assert.Contains("'Twin'", result.Error);
-        await StatusAssert.NotNullAsync(() => first.Status);
-        await StatusAssert.NotNullAsync(() => second.Status);
-        Assert.Null(_service.GetPolicy([BuiltInRoles.ReaderName]).Error);
+        Assert.Equal("Role 'Custom' is not defined.", custom.Error);
+        Assert.Equal("Role 'including' includes 'Custom', which is not defined.", including.Error);
+        Assert.Equal("Role 'Reader' is not defined.", builtIn.Error);
     }
 
     [Fact]
@@ -376,7 +351,7 @@ public sealed class AuthorizationServiceTests : IDisposable
     {
         // Arrange
         var role = new Role { Allow = [ReadPlain()] };
-        var first = new Authorization { Roles = new Dictionary<string, Role> { ["PlainReader"] = role } };
+        var first = new Authorization { Roles = new Dictionary<string, Role> { ["plainreader"] = role } };
         var second = new Authorization();
         _root.Children = new Dictionary<string, IInterceptorSubject>
         {
@@ -385,7 +360,7 @@ public sealed class AuthorizationServiceTests : IDisposable
         };
 
         // Act
-        var customResult = _service.GetPolicy(["PlainReader"]);
+        var customResult = _service.GetPolicy(["plainreader"]);
         var builtInResult = _service.GetPolicy([BuiltInRoles.OperatorName]);
 
         // Assert
@@ -397,7 +372,7 @@ public sealed class AuthorizationServiceTests : IDisposable
         await StatusAssert.EqualAsync(expected, () => first.Status);
         await StatusAssert.EqualAsync(expected, () => second.Status);
         await StatusAssert.EqualAsync(expected, () => role.Status);
-        Assert.DoesNotContain("PlainReader", _service.GetRoleNames());
+        Assert.DoesNotContain("plainreader", _service.GetRoleNames());
     }
 
     [Fact]
@@ -405,17 +380,17 @@ public sealed class AuthorizationServiceTests : IDisposable
     {
         // Arrange
         var role = new Role { Allow = [ReadPlain()] };
-        var first = new Authorization { Roles = new Dictionary<string, Role> { ["PlainReader"] = role } };
+        var first = new Authorization { Roles = new Dictionary<string, Role> { ["plainreader"] = role } };
         _root.Children = new Dictionary<string, IInterceptorSubject>
         {
             ["Authorization"] = first,
             ["Authorization2"] = new Authorization()
         };
-        Assert.NotNull(_service.GetPolicy(["PlainReader"]).Error);
+        Assert.NotNull(_service.GetPolicy(["plainreader"]).Error);
 
         // Act
         _root.Children = new Dictionary<string, IInterceptorSubject> { ["Authorization"] = first };
-        var result = _service.GetPolicy(["PlainReader"]);
+        var result = _service.GetPolicy(["plainreader"]);
 
         // Assert
         Assert.Null(result.Error);
@@ -428,12 +403,12 @@ public sealed class AuthorizationServiceTests : IDisposable
     {
         // Arrange
         var role = new Role { Allow = [ReadPlain()] };
-        AddAuthorization(("Custom", role));
-        var before = _service.GetPolicy(["Custom"]).Policy;
+        AddAuthorization(("custom", role));
+        var before = _service.GetPolicy(["custom"]).Policy;
 
         // Act
         role.Allow = [new PermissionRule { Tags = [MemberTags.State], Actions = [PermissionAction.Read] }];
-        var after = _service.GetPolicy(["Custom"]).Policy;
+        var after = _service.GetPolicy(["custom"]).Policy;
 
         // Assert
         Assert.NotSame(before, after);
@@ -466,25 +441,25 @@ public sealed class AuthorizationServiceTests : IDisposable
     {
         // Arrange
         var authorization = AddAuthorization();
-        Assert.NotNull(_service.GetPolicy(["Late"]).Error);
+        Assert.NotNull(_service.GetPolicy(["late"]).Error);
 
         // Act
-        authorization.Roles = new Dictionary<string, Role> { ["Late"] = new Role { Allow = [ReadPlain()] } };
-        var result = _service.GetPolicy(["Late"]);
+        authorization.Roles = new Dictionary<string, Role> { ["late"] = new Role { Allow = [ReadPlain()] } };
+        var result = _service.GetPolicy(["late"]);
 
         // Assert
         Assert.Null(result.Error);
     }
 
     [Fact]
-    public void WhenTheSameNamesAreAskedInAnotherCaseAndOrder_ThenTheCachedPolicyIsReturned()
+    public void WhenTheSameNamesAreAskedInAnotherOrderAndTwice_ThenTheCachedPolicyIsReturned()
     {
         // Arrange
-        AddAuthorization(("Custom", new Role { Allow = [ReadPlain()] }));
+        AddAuthorization(("custom", new Role { Allow = [ReadPlain()] }));
 
         // Act
-        var first = _service.GetPolicy(["Custom", BuiltInRoles.ReaderName]);
-        var second = _service.GetPolicy(["reader", "CUSTOM", "custom"]);
+        var first = _service.GetPolicy(["custom", BuiltInRoles.ReaderName]);
+        var second = _service.GetPolicy(["reader", "custom", "custom"]);
 
         // Assert
         Assert.Same(first.Policy, second.Policy);
@@ -496,11 +471,11 @@ public sealed class AuthorizationServiceTests : IDisposable
         // Arrange
         var role = new Role { Allow = [ReadPlain()] };
         var other = new Role { Allow = [ReadPlain()] };
-        AddAuthorization(("Custom", role), ("Other", other));
+        AddAuthorization(("custom", role), ("other", other));
         var firstAgent = new object();
         var secondAgent = new object();
-        _service.SetPrincipalRoles(firstAgent, ["Custom", "custom"]);
-        _service.SetPrincipalRoles(secondAgent, ["CUSTOM", BuiltInRoles.ReaderName]);
+        _service.SetPrincipalRoles(firstAgent, ["custom", "custom"]);
+        _service.SetPrincipalRoles(secondAgent, ["custom", BuiltInRoles.ReaderName]);
         await StatusAssert.EqualAsync(2, () => role.UsedByAgents);
 
         // Act
@@ -516,11 +491,11 @@ public sealed class AuthorizationServiceTests : IDisposable
     {
         // Arrange
         var authorization = AddAuthorization();
-        _service.SetPrincipalRoles(new object(), ["Late"]);
+        _service.SetPrincipalRoles(new object(), ["late"]);
         var role = new Role();
 
         // Act
-        authorization.Roles = new Dictionary<string, Role> { ["Late"] = role };
+        authorization.Roles = new Dictionary<string, Role> { ["late"] = role };
         _ = _service.GetRoleNames();
 
         // Assert
@@ -532,17 +507,17 @@ public sealed class AuthorizationServiceTests : IDisposable
     {
         // Arrange
         AddAuthorization(
-            ("Zeta", new Role()),
+            ("zeta", new Role()),
             ("alpha", new Role()),
-            ("Everything", new Role()),
-            ("Twin", new Role()),
-            ("TWIN", new Role()));
+            ("everything", new Role()),
+            ("twin", new Role()),
+            ("Twin", new Role()));
 
         // Act
         var names = _service.GetRoleNames();
 
         // Assert
-        Assert.Equal([BuiltInRoles.ReaderName, BuiltInRoles.OperatorName, BuiltInRoles.EverythingName, "alpha", "Zeta"], names);
+        Assert.Equal([BuiltInRoles.ReaderName, BuiltInRoles.OperatorName, BuiltInRoles.EverythingName, "alpha", "twin", "zeta"], names);
     }
 
     [Fact]
@@ -550,17 +525,17 @@ public sealed class AuthorizationServiceTests : IDisposable
     {
         // Arrange
         AddAuthorization(
-            ("Zeta", new Role()),
-            ("Everything", new Role()),
-            ("Twin", new Role()),
-            ("TWIN", new Role()));
+            ("zeta", new Role()),
+            ("everything", new Role()),
+            ("twin", new Role()),
+            ("Twin", new Role()));
 
         // Act
         var unavailable = _service.GetUnavailableRoles();
 
         // Assert
         Assert.Equal(["Twin"], unavailable.Keys);
-        Assert.Equal("The name 'Twin' is used by more than one role, ignoring case.", unavailable["twin"]);
+        Assert.Equal(NameRules.GetNameError("Twin", "role name"), unavailable["Twin"]);
     }
 
     [Fact]
@@ -579,15 +554,15 @@ public sealed class AuthorizationServiceTests : IDisposable
     public void WhenSeveralAuthorizationsExist_ThenTheirCustomRolesAreListedAsUnavailable()
     {
         // Arrange
-        var first = new Authorization { Roles = new Dictionary<string, Role> { ["First"] = new() } };
-        var second = new Authorization { Roles = new Dictionary<string, Role> { ["Second"] = new() } };
+        var first = new Authorization { Roles = new Dictionary<string, Role> { ["first"] = new() } };
+        var second = new Authorization { Roles = new Dictionary<string, Role> { ["second"] = new() } };
         _root.Children = new Dictionary<string, IInterceptorSubject> { ["Authorization"] = first, ["Authorization2"] = second };
 
         // Act
         var unavailable = _service.GetUnavailableRoles();
 
         // Assert
-        Assert.Equal(["First", "Second"], unavailable.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(["first", "second"], unavailable.Keys.Order(StringComparer.Ordinal));
         Assert.All(unavailable.Values, reason => Assert.Equal(AuthorizationService.SeveralAuthorizationsStatus, reason));
     }
 
@@ -596,7 +571,7 @@ public sealed class AuthorizationServiceTests : IDisposable
     {
         // Arrange
         var role = new Role { Allow = [ReadPlain()] };
-        AddAuthorization(("Custom", role));
+        AddAuthorization(("custom", role));
         _ = _service.GetRoleNames();
         await StatusAssert.EqualAsync(null, () => role.Status);
 
@@ -604,7 +579,7 @@ public sealed class AuthorizationServiceTests : IDisposable
         role.Allow = [new PermissionRule { Paths = ["Home"], Actions = [PermissionAction.Read] }];
 
         // Assert
-        await StatusAssert.ContainsAsync("'Custom'", () => role.Status);
+        await StatusAssert.ContainsAsync("'custom'", () => role.Status);
     }
 
     [Fact]
@@ -612,8 +587,8 @@ public sealed class AuthorizationServiceTests : IDisposable
     {
         // Arrange
         var role = new Role { Allow = [ReadPlain()] };
-        AddAuthorization(("Custom", role));
-        var policyBefore = _service.GetPolicy(["Custom"]).Policy;
+        AddAuthorization(("custom", role));
+        var policyBefore = _service.GetPolicy(["custom"]).Policy;
         var raised = 0;
         _service.PoliciesChanged += () => Interlocked.Increment(ref raised);
 
@@ -623,7 +598,7 @@ public sealed class AuthorizationServiceTests : IDisposable
         // Assert
         await AsyncTestHelpers.WaitUntilAsync(() => Volatile.Read(ref raised) > 0, message: "PoliciesChanged should be raised.");
         Assert.True(policyBefore.CanRead(Member(nameof(TagTestSubject.Plain))));
-        Assert.False(_service.GetPolicy(["Custom"]).Policy.CanRead(Member(nameof(TagTestSubject.Plain))));
+        Assert.False(_service.GetPolicy(["custom"]).Policy.CanRead(Member(nameof(TagTestSubject.Plain))));
     }
 
     [Fact]
@@ -777,10 +752,10 @@ public sealed class AuthorizationServiceTests : IDisposable
             Allow = [ReadPlain()],
             Deny = [new PermissionRule { Paths = ["/Kitchen"], Actions = [PermissionAction.Read] }]
         };
-        AddAuthorizationWithKitchen(("Custom", role));
+        AddAuthorizationWithKitchen(("custom", role));
 
         // Act
-        var result = _service.GetPolicy(["Custom"]);
+        var result = _service.GetPolicy(["custom"]);
 
         // Assert
         Assert.Null(result.Error);
@@ -801,10 +776,10 @@ public sealed class AuthorizationServiceTests : IDisposable
             Allow = [new PermissionRule { Paths = ["/Kitchen", "/Authorization"], Actions = [PermissionAction.Read] }],
             Deny = [new PermissionRule { Paths = ["/Kitchen"], Actions = [PermissionAction.Read] }]
         };
-        AddAuthorizationWithKitchen(("Custom", role));
+        AddAuthorizationWithKitchen(("custom", role));
 
         // Act
-        _ = _service.GetPolicy(["Custom"]);
+        _ = _service.GetPolicy(["custom"]);
 
         // Assert
         await StatusAssert.EqualAsync(
@@ -823,10 +798,10 @@ public sealed class AuthorizationServiceTests : IDisposable
     {
         // Arrange
         var role = new Role { Deny = [new PermissionRule { Paths = [pattern], Actions = [PermissionAction.Read] }] };
-        AddAuthorizationWithKitchen(("Custom", role));
+        AddAuthorizationWithKitchen(("custom", role));
 
         // Act
-        var result = _service.GetPolicy(["Custom"]);
+        var result = _service.GetPolicy(["custom"]);
 
         // Assert
         Assert.Null(result.Error);
@@ -842,11 +817,11 @@ public sealed class AuthorizationServiceTests : IDisposable
         _root.Children = new Dictionary<string, IInterceptorSubject>
         {
             ["Kitchen*"] = new TagTestSubject(),
-            ["Authorization"] = new Authorization { Roles = new Dictionary<string, Role> { ["Custom"] = role } }
+            ["Authorization"] = new Authorization { Roles = new Dictionary<string, Role> { ["custom"] = role } }
         };
 
         // Act
-        var result = _service.GetPolicy(["Custom"]);
+        var result = _service.GetPolicy(["custom"]);
 
         // Assert
         Assert.Null(result.Error);
@@ -858,8 +833,8 @@ public sealed class AuthorizationServiceTests : IDisposable
     {
         // Arrange
         var role = new Role { Deny = [new PermissionRule { Paths = ["/Kitchen"], Actions = [PermissionAction.Read] }] };
-        AddAuthorizationWithKitchen(("Custom", role));
-        _ = _service.GetPolicy(["Custom"]);
+        AddAuthorizationWithKitchen(("custom", role));
+        _ = _service.GetPolicy(["custom"]);
         await StatusAssert.NotNullAsync(() => role.Warning);
 
         // Act
@@ -882,11 +857,11 @@ public sealed class AuthorizationServiceTests : IDisposable
         _root.Children = new Dictionary<string, IInterceptorSubject>
         {
             ["Kitchen"] = new ThrowingGetterSubject(),
-            ["Authorization"] = new Authorization { Roles = new Dictionary<string, Role> { ["Custom"] = role } }
+            ["Authorization"] = new Authorization { Roles = new Dictionary<string, Role> { ["custom"] = role } }
         };
 
         // Act
-        var result = _service.GetPolicy(["Custom"]);
+        var result = _service.GetPolicy(["custom"]);
 
         // Assert
         Assert.Null(result.Error);

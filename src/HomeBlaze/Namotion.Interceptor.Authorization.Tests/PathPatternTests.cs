@@ -152,38 +152,30 @@ public class PathPatternTests
     }
 
     [Theory]
-    [InlineData("Wifi/Ssid", "Wifi/Ssid", true)]
-    [InlineData("Wifi/Ssid", "Wifi/Password", false)]
-    [InlineData("Rooms[Kitchen]/**", "Rooms[Kitchen]/Lights[Ceiling]/IsOn", true)]
-    [InlineData("Rooms[Kitchen]/**", "Rooms[Bedroom]/Lights", false)]
-    [InlineData("*", "Wifi", true)]
-    [InlineData("*", "Wifi/Ssid", false)]
-    [InlineData("**", "Rooms[Kitchen]/Sensor", true)]
-    public void WhenPatternHasNoLeadingSeparator_ThenItMatchesLikeThePatternWithOne(string pattern, string memberPath, bool expected)
+    [InlineData("Wifi/Ssid")]
+    [InlineData("Rooms[Kitchen]/**")]
+    [InlineData("Rooms[Kitchen]")]
+    [InlineData("Rooms/")]
+    [InlineData("*")]
+    [InlineData("**")]
+    [InlineData("\\Rooms/*")]
+    [InlineData(".Rooms.*")]
+    public void WhenPatternDoesNotStartWithTheSeparator_ThenParseThrowsNamingTheSeparator(string pattern)
     {
-        // Arrange
-        var provider = Policies.SlashPaths;
-        var withoutSeparator = PathPattern.Parse(pattern, provider, "Test");
-        var withSeparator = PathPattern.Parse("/" + pattern, provider, "Test");
-        var (links, member) = ToMemberPath(provider, memberPath);
-
-        // Act
-        var result = withoutSeparator.Matches(links, member, isDeny: false);
-
-        // Assert
-        Assert.Equal(expected, result);
-        Assert.Equal(withSeparator.Matches(links, member, isDeny: false), result);
+        // Act & Assert
+        var exception = Assert.Throws<AuthorizationException>(() => PathPattern.Parse(pattern, Policies.SlashPaths, "Reader"));
+        Assert.Equal($"Path pattern '{pattern}' of role 'Reader' must start with the path separator '/'.", exception.Message);
     }
 
     [Fact]
-    public void WhenPatternIsAPathTheRegistryWrote_ThenItCompilesAndMatchesThatMember()
+    public void WhenPatternIsThePathTheRegistryWroteAfterTheSeparator_ThenItCompilesAndMatchesThatMember()
     {
         // Arrange
         var home = TestGraph.Create();
         var brightness = TestGraph.Member(home.Rooms["Kitchen"].Lights["Ceiling"], nameof(Models.Light.Brightness));
         var path = brightness.TryGetPath(DefaultPathProvider.Instance, null)!;
         var policy = AuthorizationDefinition.Create(
-            [Policies.Role("Reader", allow: [Policies.Rule([PermissionAction.Read], paths: [path])])], [],
+            [Policies.Role("Reader", allow: [Policies.Rule([PermissionAction.Read], paths: ["." + path])])], [],
             Policies.KnownActions, DefaultPathProvider.Instance, TestTags.Default).Compile(["Reader"]);
 
         // Act
@@ -223,13 +215,12 @@ public class PathPatternTests
     [InlineData("/Rooms[]", "malformed")]
     [InlineData("/ Rooms", "whitespace")]
     [InlineData("/Rooms[ Kitchen]", "whitespace")]
-    [InlineData("/", "matches no member; use '**' for the subject and everything below it, or '*' for its members")]
-    [InlineData("//", "matches no member; use '**'")]
+    [InlineData("/", "matches no member; use '/**' for the subject and everything below it, or '/*' for its members")]
+    [InlineData("//", "matches no member; use '/**'")]
     [InlineData("/Rooms[Kitchen]", "matches no member; use '/Rooms[Kitchen]/**' for the subject and everything below it, or '/Rooms[Kitchen]/*' for its members")]
-    [InlineData("Rooms[Kitchen]", "matches no member; use 'Rooms[Kitchen]/**' for the subject and everything below it, or 'Rooms[Kitchen]/*' for its members")]
     [InlineData("//Rooms/*", "has an empty segment; '/' may only start a pattern and separate segments")]
     [InlineData("/Rooms//*", "has an empty segment")]
-    [InlineData("Rooms/", "has an empty segment")]
+    [InlineData("/Rooms/", "has an empty segment")]
     [InlineData("/Rooms[Kitchen]/", "has an empty segment")]
     [InlineData("/Rooms['a/']//*", "has an empty segment")]
     [InlineData("/Rooms[*]", "matches no member")]
@@ -249,7 +240,7 @@ public class PathPatternTests
     [InlineData("/Rooms[a/b]/*")]
     [InlineData("/Rooms['a//b']/*")]
     [InlineData("/Rooms['it''s/']/*")]
-    [InlineData("Rooms['/']/**")]
+    [InlineData("/Rooms['/']/**")]
     public void WhenAnIndexContainsTheSeparator_ThenThePatternHasNoEmptySegment(string pattern)
     {
         // Act
@@ -260,29 +251,22 @@ public class PathPatternTests
     }
 
     [Theory]
-    [InlineData("/Rooms.*", "starts with '/', which is not the path provider's separator '.'; write the pattern with '.' or without a leading separator")]
-    [InlineData("\\Rooms.*", "starts with '\\', which is not the path provider's separator '.'")]
-    [InlineData("/", "starts with '/'")]
-    public void WhenPatternStartsWithAnotherProvidersSeparator_ThenParseThrowsNamingTheSeparator(string pattern, string expectedMessagePart)
+    [InlineData("/Rooms.*")]
+    [InlineData("\\Rooms.*")]
+    [InlineData("/")]
+    public void WhenPatternStartsWithAnotherProvidersSeparator_ThenParseThrowsNamingTheSeparator(string pattern)
     {
         // Act & Assert
         var exception = Assert.Throws<AuthorizationException>(() => PathPattern.Parse(pattern, DefaultPathProvider.Instance, "Reader"));
-        Assert.Contains(expectedMessagePart, exception.Message);
-    }
-
-    [Fact]
-    public void WhenSlashPatternStartsWithABackslash_ThenParseThrows()
-    {
-        // Act & Assert
-        var exception = Assert.Throws<AuthorizationException>(() => PathPattern.Parse("\\Rooms/*", Policies.SlashPaths, "Reader"));
-        Assert.Contains("separator '/'", exception.Message);
+        Assert.Contains("must start with the path separator '.'", exception.Message);
     }
 
     [Theory]
-    [InlineData("Security.a/b.Name")]
-    [InlineData("Security.a\\b.Name")]
+    [InlineData(".Security.a/b.Name")]
+    [InlineData(".Security.a\\b.Name")]
     [InlineData(".Security.Roles['/a'].Name")]
-    [InlineData("Areas[/Garage].**")]
+    [InlineData(".Areas[/Garage].**")]
+    [InlineData("./Garage.**")]
     public void WhenASeparatorOfAnotherProviderIsNotTheFirstCharacter_ThenThePatternCompiles(string pattern)
     {
         // Act
