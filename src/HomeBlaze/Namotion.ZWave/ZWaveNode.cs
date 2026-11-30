@@ -132,7 +132,8 @@ public sealed class ZWaveNode
     /// <param name="cancellationToken">Stops waiting for the interview; the interview goes on.</param>
     /// <returns>
     /// <see cref="ZWaveInterviewOutcome.Complete"/> once the interview is complete, or <see cref="ZWaveInterviewOutcome.GivenUp"/>
-    /// once every attempt failed; while the node is dead, the task waits until the node is alive and its interview ends.
+    /// once every attempt failed or the interview failed unexpectedly; while the node is dead, the task waits until the
+    /// node is alive and its interview ends.
     /// </returns>
     /// <exception cref="InvalidOperationException">
     /// The node is not active (see <see cref="ZWaveControllerOptions.ActiveNodeIds"/>), such as the controller's own node, or

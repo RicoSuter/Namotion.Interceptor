@@ -11,7 +11,10 @@ internal enum InterviewResult
     /// <summary>An attempt failed while the node was dead; its interview starts again with fresh attempts once it is alive.</summary>
     Dead,
 
-    /// <summary>Every attempt failed; the next connection interviews the node again.</summary>
+    /// <summary>
+    /// Every attempt failed, or the interview failed unexpectedly; the next connection or a reinterview interviews the node
+    /// again.
+    /// </summary>
     GaveUp
 }
 

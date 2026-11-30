@@ -12,7 +12,7 @@ internal enum InterviewProgress
     /// <summary>An attempt failed while the node was dead; its interview is scheduled again once it is alive.</summary>
     Dead,
 
-    /// <summary>Every attempt failed.</summary>
+    /// <summary>Every attempt failed, or the interview failed unexpectedly.</summary>
     GaveUp,
 
     /// <summary>The interview ended complete.</summary>
