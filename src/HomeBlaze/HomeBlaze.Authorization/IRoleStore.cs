@@ -3,15 +3,17 @@ using Namotion.Interceptor.Authorization;
 namespace HomeBlaze.Authorization;
 
 /// <summary>
-/// Saves and deletes custom roles. A change is refused when it would break a principal whose roles work now, and is
-/// committed before <see cref="Authorization.Roles"/> shows it; a refused change leaves everything unchanged. Renaming a
+/// Saves and deletes custom roles. A change is refused when it would break a principal whose roles work now or when the
+/// saved role could not be used, such as for an include cycle, and is committed before <see cref="Authorization.Roles"/> shows it; a refused change leaves everything unchanged. Renaming a
 /// role renames it in the includes of the other custom roles and in every principal.
 /// </summary>
 public interface IRoleStore
 {
     /// <summary>
     /// Saves <paramref name="role"/>: adds it when <paramref name="originalName"/> is null, else replaces the role of
-    /// that name, renaming it when <see cref="AuthorizationRole.Name"/> differs.
+    /// that name, renaming it when <see cref="AuthorizationRole.Name"/> differs. Refused when the role changed since
+    /// <paramref name="concurrencyStamp"/>, and when it does not compile with the roles it includes, also when no
+    /// principal holds it; a broken role elsewhere does not matter.
     /// </summary>
     /// <param name="originalName">The name the role was loaded under, or null to add it.</param>
     /// <param name="role">The role as it is saved.</param>
@@ -26,7 +28,8 @@ public interface IRoleStore
     /// <summary>
     /// Renames the role <paramref name="oldName"/> to <paramref name="newName"/>, keeping its includes and rules as the
     /// store holds them now, and renames it in the includes of the other custom roles and in every principal. Refused
-    /// only when the role no longer exists, the new name is invalid or taken by another role, or a principal would break.
+    /// only when the role no longer exists, the new name is invalid or taken by another role, the role does not compile
+    /// under it, or a principal would break.
     /// </summary>
     /// <returns>As <see cref="SaveRoleAsync"/>.</returns>
     Task<RoleChangeResult> RenameRoleAsync(string oldName, string newName, CancellationToken cancellationToken);

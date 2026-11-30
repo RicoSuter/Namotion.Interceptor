@@ -248,6 +248,8 @@ Role names compare exactly, see [Names](#names). A saved change applies to the n
 
 When a role was changed by someone else since you opened its dialog, "Save" does not overwrite their change. The dialog shows "The role 'light-operator' changed since you opened it." and no longer accepts changes; close the dialog, open it again and repeat the change. A change of another role meanwhile does not affect the open dialog.
 
+"Save" and "Rename" also refuse a role that could not be used, with the error the dialog shows above its tabs, such as an include of a role that does not exist or that includes this one, and change nothing, also when nobody holds the role. Only the role and the roles it includes are checked, so a role that does not compile does not block changes of other roles.
+
 ---
 
 ## Editing a Role
