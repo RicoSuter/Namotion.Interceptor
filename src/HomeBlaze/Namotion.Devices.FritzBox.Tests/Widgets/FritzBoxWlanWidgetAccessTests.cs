@@ -79,9 +79,14 @@ public sealed class FritzBoxWlanWidgetAccessTests : BunitContext, IAsyncLifetime
         ((IInterceptorSubject)_router).Context.AddFallbackContext(context);
 
         await _router.StartAsync(CancellationToken.None);
+
+        // The dictionary already holds the guest WLAN while its members are still being registered, and the widget shows
+        // only registered members.
         await AsyncTestHelpers.WaitUntilAsync(
-            () => _router.Wlans.TryGetValue(FritzBoxWlanRoles.Guest, out var wlan) && wlan.IsOn is not null,
-            message: "The router should report the state of its guest WLAN.");
+            () => _router.Wlans.TryGetValue(FritzBoxWlanRoles.Guest, out var wlan) && wlan.IsOn is not null &&
+                wlan.TryGetMethodMember(nameof(FritzBoxGuestWlan.TurnOnAsync)) is not null &&
+                wlan.TryGetMethodMember(nameof(FritzBoxGuestWlan.TurnOffAsync)) is not null,
+            message: "The router should report the state of its guest WLAN, and its operations should be registered.");
         _guest = (FritzBoxGuestWlan)_router.Wlans[FritzBoxWlanRoles.Guest];
     }
 
