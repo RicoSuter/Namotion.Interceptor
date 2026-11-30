@@ -37,6 +37,9 @@ public partial class AccessTestDevice
     [State(Unit = StateUnit.Percent)]
     public partial double Level { get; set; }
 
+    [State]
+    public partial int Speed { get; set; }
+
     [Configuration]
     public partial bool ConfiguredFlag { get; set; }
 

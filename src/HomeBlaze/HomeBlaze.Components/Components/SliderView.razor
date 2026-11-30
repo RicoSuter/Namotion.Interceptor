@@ -20,7 +20,7 @@ else
 {
     var value = property is null ? null : Permissions.GetValue(property);
     var canWrite = isNumber && PropertyWriter.IsWritable(property!, value);
-    var isDenied = canWrite && !PropertyWriter.MayWrite(Permissions, property!);
+    var isDenied = canWrite && (range.HasHiddenLimit || !PropertyWriter.MayWrite(Permissions, property!));
     var label = ValueReader.GetLabel(property, Label, Path);
 
     @* The input events of the range input bubble here, so the text follows the thumb while the slider writes only on release.
@@ -82,6 +82,13 @@ else
     public double? Maximum { get; set; }
 
     /// <summary>
+    /// Whether the given range has a hidden limit, see <see cref="ValueRange.HasHiddenLimit"/>; set with a range that the
+    /// caller resolved. The slider finds it out itself for an end that is not given.
+    /// </summary>
+    [Parameter]
+    public bool HasHiddenLimit { get; set; }
+
+    /// <summary>
     /// The distance between two positions, in the unit of the property, or null for the default step.
     /// </summary>
     [Parameter]
@@ -106,11 +113,12 @@ else
     {
         step = 0;
         scale = 1;
-        if (!SliderMath.TryGetRange(property, isNumber, Minimum, Maximum, out range, out error))
+        if (!SliderMath.TryGetRange(property, isNumber, Minimum, Maximum, Permissions, out range, out error))
         {
             return false;
         }
 
+        range = range with { HasHiddenLimit = range.HasHiddenLimit || HasHiddenLimit };
         error = SliderMath.ValidateStep(property?.Type, Step);
         if (error is not null)
         {
@@ -150,6 +158,13 @@ else
         var property = Property;
         if (!IsNumber(property) || !TryResolveScale(property, isNumber: true, out var range, out var step, out var scale, out _))
         {
+            return;
+        }
+
+        // Checked here as well, as the limit can have been hidden since the slider was rendered.
+        if (range.HasHiddenLimit)
+        {
+            _resetKey = new object();
             return;
         }
 
