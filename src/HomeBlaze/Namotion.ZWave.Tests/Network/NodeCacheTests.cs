@@ -295,12 +295,16 @@ public class NodeCacheTests
         // Arrange
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var cache = new MemoryNodeCache { FirstSaveGate = gate.Task };
-        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20), SimulatedNodes.BinarySwitch(23));
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20), SimulatedNodes.SleepingSensor(21));
         await using var controller = await simulator.ConnectAsync(new ZWaveControllerOptions { NodeCache = cache }).WaitAsync(TestTimeouts.Default);
         controller.StartInterview();
-        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[23].InterviewStage == ZWaveInterviewStage.Complete);
+
+        // The sleeping node is interviewed only once it wakes up, so its changes come while the save of the first node runs.
+        await cache.FirstSaveStarted.WaitAsync(TestTimeouts.Default);
 
         // Act
+        simulator.WakeUp(21);
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[21].InterviewStage == ZWaveInterviewStage.Complete);
         gate.SetResult();
         await AsyncTestHelpers.WaitUntilAsync(() => cache.Saved?.Nodes.All(node => node.InterviewStage == ZWaveInterviewStage.Complete) == true);
 
@@ -650,6 +654,7 @@ public class NodeCacheTests
     private sealed class MemoryNodeCache : IZWaveNodeCache
     {
         private readonly Lock _lock = new();
+        private readonly TaskCompletionSource _firstSaveStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private int _saving;
         private volatile bool _hasFailedCheck;
         private ZWaveNetworkSnapshot? _saved;
@@ -674,6 +679,9 @@ public class NodeCacheTests
 
         /// <summary>A task the first save waits for.</summary>
         public Task? FirstSaveGate { get; init; }
+
+        /// <summary>Completes when the first save starts, before it waits for <see cref="FirstSaveGate"/>.</summary>
+        public Task FirstSaveStarted => _firstSaveStarted.Task;
 
         public void Replace(Func<ZWaveNetworkSnapshot, ZWaveNetworkSnapshot> replace)
         {
@@ -700,6 +708,7 @@ public class NodeCacheTests
                 isFirst = _saveCount == 0;
             }
 
+            _firstSaveStarted.TrySetResult();
             if (isFirst && FirstSaveGate is not null)
             {
                 await FirstSaveGate.ConfigureAwait(false);
