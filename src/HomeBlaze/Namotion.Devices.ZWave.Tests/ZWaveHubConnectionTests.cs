@@ -1092,9 +1092,10 @@ public class ZWaveHubConnectionTests
         });
         var hub = host.Hub!;
         await hub.StartAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
-        await AsyncTestHelpers.WaitUntilAsync(() =>
-            hub.Devices.TryGetValue(41, out var device) && device.InterviewOutcome == ZWaveInterviewOutcome.Complete && device.LastUpdated is not null);
-        var device = hub.Devices[41];
+
+        // The refresh of the current values follows the complete interview. Its idle report, the last one before the tamper
+        // report, creates this entry, so the hold cannot take that report instead.
+        var device = await WaitForAsync(hub, 41, device => device.Sensors.GetValueOrDefault("0-BinarySensor")?.LastUpdated is null ? null : device);
 
         // The device disposes its button after its tamper sensor, so the button's completion shows both are disposed.
         var isDeviceDisposed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
