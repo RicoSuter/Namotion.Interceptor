@@ -6,7 +6,7 @@ namespace HomeBlaze.Authorization.Blazor.Tests;
 
 public sealed class RulePathsTests : IDisposable
 {
-    private readonly TestAuthorizationGraph _graph = TestAuthorizationGraph.Create("Kitchen");
+    private readonly TestAuthorizationGraph _graph = TestAuthorizationGraph.Create("kitchen");
 
     public void Dispose() => _graph.Dispose();
 
@@ -60,7 +60,7 @@ public sealed class RulePathsTests : IDisposable
         {
             var role = new AuthorizationRole
             {
-                Name = "Kitchen",
+                Name = "kitchen",
                 Allow = [new PermissionRule { Paths = [paths[index]!], Actions = [PermissionAction.Read] }]
             };
             var policy = _graph.Service.PreviewPolicy(role).Policy;

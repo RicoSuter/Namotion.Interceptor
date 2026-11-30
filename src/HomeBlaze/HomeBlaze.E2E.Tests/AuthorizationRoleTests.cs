@@ -26,8 +26,8 @@ namespace HomeBlaze.E2E.Tests;
 public class AuthorizationRoleTests
 {
     private const string AgentPath = "Agents/TestAgent";
-    private const string RoleName = "StateReader";
-    private const string RenamedRoleName = "StateWatcher";
+    private const string RoleName = "state-reader";
+    private const string RenamedRoleName = "state-watcher";
     private const string TypeName = "IConfigurable";
     private const string FolderPath = "/Agents";
     private const string FolderPattern = "/Agents/**";

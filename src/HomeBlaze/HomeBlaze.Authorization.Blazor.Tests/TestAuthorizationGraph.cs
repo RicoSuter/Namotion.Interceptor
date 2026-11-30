@@ -35,7 +35,7 @@ internal sealed class TestAuthorizationGraph : IDisposable
     /// <summary>Gets the custom role saved under <paramref name="name"/>.</summary>
     public Role GetRole(string name) => Authorization.Roles[name];
 
-    /// <param name="roleNames">The names of the custom roles; names differing only in case make both unusable.</param>
+    /// <param name="roleNames">The names of the custom roles.</param>
     public static TestAuthorizationGraph Create(params string[] roleNames)
     {
         // The handlers register the markers that tags are read from, and methods as properties.
@@ -57,7 +57,6 @@ internal sealed class TestAuthorizationGraph : IDisposable
             {
                 ["Authorization"] = new Authorization
                 {
-                    // Case-sensitive, so the tests can configure names that differ only in case.
                     Roles = roleNames.ToDictionary(name => name, _ => new Role(), StringComparer.Ordinal)
                 },
                 ["Devices"] = new TestDevice { Child = new TestDevice() }

@@ -11,7 +11,7 @@ using Xunit;
 namespace HomeBlaze.Authorization.Blazor.Tests;
 
 /// <summary>
-/// Renders the role editor over a graph with the custom roles Kitchen and Garden, with the services it needs and helpers
+/// Renders the role editor over a graph with the custom roles kitchen and garden, with the services it needs and helpers
 /// to drive its rule cards.
 /// </summary>
 public abstract class RoleEditorTestContext : BunitContext, IAsyncLifetime
@@ -19,7 +19,7 @@ public abstract class RoleEditorTestContext : BunitContext, IAsyncLifetime
     private readonly ServiceProvider _serializerServices = new ServiceCollection().BuildServiceProvider();
     private readonly RootManager _rootManager;
 
-    private protected TestAuthorizationGraph Graph { get; } = TestAuthorizationGraph.Create("Kitchen", "Garden");
+    private protected TestAuthorizationGraph Graph { get; } = TestAuthorizationGraph.Create("kitchen", "garden");
 
     protected IRenderedComponent<MudPopoverProvider> PopoverProvider { get; }
 

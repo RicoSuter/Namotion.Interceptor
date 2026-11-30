@@ -18,6 +18,9 @@ public sealed class RoleOperationsTests : IDisposable
     private const string DetachedMessage = "The role is not part of an Authorization subject. It may have been deleted, or its file reloaded.";
     private const string DetachedAuthorizationMessage = "The Authorization subject is not part of the graph. It may have been deleted.";
 
+    private const string InvalidNameMessage =
+        "The role name is not valid. Use lowercase letters a-z, digits, '.', '-' or '_', starting with a letter or digit, at most 64 characters.";
+
     private readonly IInterceptorSubjectContext _context = TestContext.Create();
     private readonly ServiceProvider _serializerServices = new ServiceCollection().BuildServiceProvider();
     private readonly RootManager _rootManager;
@@ -36,10 +39,10 @@ public sealed class RoleOperationsTests : IDisposable
         _service = new AuthorizationService(_context, new DefaultPathProvider('/'));
         _authorization = new Authorization
         {
-            Roles = new Dictionary<string, Role>(StringComparer.OrdinalIgnoreCase)
+            Roles = new Dictionary<string, Role>(StringComparer.Ordinal)
             {
-                ["Kitchen"] = new Role(),
-                ["Garden"] = new Role()
+                ["kitchen"] = new Role(),
+                ["garden"] = new Role()
             }
         };
         _writer = new RecordingConfigurationWriter(_context)
@@ -64,29 +67,28 @@ public sealed class RoleOperationsTests : IDisposable
     {
         // Arrange
         var previousRoles = _authorization.Roles;
-        var kitchen = _authorization.Roles["Kitchen"];
+        var kitchen = _authorization.Roles["kitchen"];
 
         // Act
-        await _authorization.AddRoleAsync(" Pantry ", _service, _rootManager);
+        await _authorization.AddRoleAsync(" pantry ", _service, _rootManager);
 
         // Assert
         Assert.NotSame(previousRoles, _authorization.Roles);
-        Assert.Equal(["Kitchen", "Garden", "Pantry"], _authorization.Roles.Keys);
+        Assert.Equal(["kitchen", "garden", "pantry"], _authorization.Roles.Keys);
         Assert.Same(kitchen, _authorization.Roles["kitchen"]);
-        Assert.Empty(_authorization.Roles["Pantry"].Allow);
+        Assert.Empty(_authorization.Roles["pantry"].Allow);
         var write = Assert.Single(_writer.Writes);
         Assert.Same(_authorization, write.Subject);
-        Assert.Equal(["Kitchen", "Garden", "Pantry"], write.RoleNames);
+        Assert.Equal(["kitchen", "garden", "pantry"], write.RoleNames);
     }
 
     [Theory]
     [InlineData("garden", "A role with this name exists already.")]
     [InlineData("reader", "The name 'reader' is reserved for a built-in role.")]
-    [InlineData("SYSTEM", "The name 'SYSTEM' is reserved for the system rules.")]
     [InlineData("  ", "Enter a name.")]
-    [InlineData("Kitchen/Lights", "The name 'Kitchen/Lights' cannot contain '/', '[' or ']', because it is part of the role's path.")]
-    [InlineData("Lights[0]", "The name 'Lights[0]' cannot contain '/', '[' or ']', because it is part of the role's path.")]
-    [InlineData("Pantry\u200B", "The name 'Pantry\u200B' cannot contain invisible characters, such as a zero-width space or a control character.")]
+    [InlineData("kitchen/lights", InvalidNameMessage)]
+    [InlineData("Garden", InvalidNameMessage)]
+    [InlineData("System", InvalidNameMessage)]
     public async Task WhenTheNameIsInvalid_ThenAddingThrowsItsErrorAndChangesAndWritesNothing(string name, string error)
     {
         // Arrange
@@ -108,9 +110,9 @@ public sealed class RoleOperationsTests : IDisposable
 
         // Act & Assert
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => _authorization.AddRoleAsync("Pantry", _service, _rootManager));
-        Assert.Equal("The role 'Pantry' was added, but the configuration was not saved and will be lost on restart.", exception.Message);
-        Assert.True(_authorization.Roles.ContainsKey("Pantry"));
+            () => _authorization.AddRoleAsync("pantry", _service, _rootManager));
+        Assert.Equal("The role 'pantry' was added, but the configuration was not saved and will be lost on restart.", exception.Message);
+        Assert.True(_authorization.Roles.ContainsKey("pantry"));
     }
 
     [Fact]
@@ -122,12 +124,12 @@ public sealed class RoleOperationsTests : IDisposable
 
         // Act & Assert
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => _authorization.AddRoleAsync("Pantry", _service, _rootManager));
+            () => _authorization.AddRoleAsync("pantry", _service, _rootManager));
         Assert.Equal(
-            "The role 'Pantry' was added, but the configuration could not be saved (The disk is full.) and will be lost on restart.",
+            "The role 'pantry' was added, but the configuration could not be saved (The disk is full.) and will be lost on restart.",
             exception.Message);
         Assert.Same(writeException, exception.InnerException);
-        Assert.True(_authorization.Roles.ContainsKey("Pantry"));
+        Assert.True(_authorization.Roles.ContainsKey("pantry"));
     }
 
     [Fact]
@@ -139,7 +141,7 @@ public sealed class RoleOperationsTests : IDisposable
 
         // Act & Assert
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => _authorization.AddRoleAsync("Pantry", _service, _rootManager));
+            () => _authorization.AddRoleAsync("pantry", _service, _rootManager));
         Assert.Equal(DetachedAuthorizationMessage, exception.Message);
         Assert.Same(previousRoles, _authorization.Roles);
         Assert.Empty(_writer.Writes);
@@ -153,89 +155,37 @@ public sealed class RoleOperationsTests : IDisposable
         using var subscription = RecordLockPerRolesAssignment(isLockHeldPerAssignment);
 
         // Act
-        await _authorization.AddRoleAsync("Pantry", _service, _rootManager);
+        await _authorization.AddRoleAsync("pantry", _service, _rootManager);
 
         // Assert
         Assert.Equal([true], isLockHeldPerAssignment);
     }
 
     [Fact]
-    public async Task WhenTwoRolesHaveTheSameNameIgnoringCase_ThenAddingThrowsAndChangesNothing()
-    {
-        // Arrange
-        _authorization.Roles = new Dictionary<string, Role>(StringComparer.Ordinal) { ["Kitchen"] = new Role(), ["KITCHEN"] = new Role() };
-        var previousRoles = _authorization.Roles;
-
-        // Act & Assert
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => _authorization.AddRoleAsync("Pantry", _service, _rootManager));
-        Assert.Equal("Several roles are named 'KITCHEN', ignoring case. Rename or delete one of them first.", exception.Message);
-        Assert.Same(previousRoles, _authorization.Roles);
-        Assert.Empty(_writer.Writes);
-    }
-
-    [Fact]
-    public async Task WhenOneOfTwoRolesWithTheSameNameIgnoringCaseIsDeleted_ThenTheOtherStays()
-    {
-        // Arrange
-        var upper = new Role();
-        _authorization.Roles = new Dictionary<string, Role>(StringComparer.Ordinal) { ["Kitchen"] = new Role(), ["KITCHEN"] = upper };
-        var lower = _authorization.Roles["Kitchen"];
-
-        // Act
-        await lower.DeleteAsync(_service, _rootManager);
-
-        // Assert
-        Assert.Equal(["KITCHEN"], _authorization.Roles.Keys);
-        Assert.Same(upper, _authorization.Roles["kitchen"]);
-    }
-
-    [Fact]
     public async Task WhenARoleIsRenamed_ThenTheSameRoleWithItsRulesIsHeldUnderTheNewNameAndTheConfigurationIsWrittenOnce()
     {
         // Arrange
-        var kitchen = _authorization.Roles["Kitchen"];
+        var kitchen = _authorization.Roles["kitchen"];
         var rule = new PermissionRule { Paths = ["/Device/**"], Actions = [PermissionAction.Read] };
         kitchen.Allow = [rule];
 
         // Act
-        await kitchen.RenameAsync("Pantry", _service, _rootManager);
+        await kitchen.RenameAsync("pantry", _service, _rootManager);
 
         // Assert
-        Assert.Equal(["Garden", "Pantry"], _authorization.Roles.Keys);
-        Assert.Same(kitchen, _authorization.Roles["Pantry"]);
+        Assert.Equal(["garden", "pantry"], _authorization.Roles.Keys);
+        Assert.Same(kitchen, _authorization.Roles["pantry"]);
         Assert.Equal([rule], kitchen.Allow);
-        Assert.Equal(["Pantry"], kitchen.TryGetRegisteredSubject()!.Parents.Select(parent => parent.Index));
-        Assert.Equal(["Garden", "Pantry"], Assert.Single(_writer.Writes).RoleNames);
-    }
-
-    [Fact]
-    public async Task WhenARoleIsRenamedOnlyInCase_ThenItKeepsItsInstanceAndItsAgentsKeepTheirPolicy()
-    {
-        // Arrange
-        var kitchen = _authorization.Roles["Kitchen"];
-        kitchen.Allow = [new PermissionRule { Members = [nameof(TagTestSubject.Plain)], Actions = [PermissionAction.Read] }];
-        var plain = PlainMember();
-        Assert.True(_service.GetPolicy(["Kitchen"]).Policy.CanRead(plain));
-
-        // Act
-        await kitchen.RenameAsync("KITCHEN", _service, _rootManager);
-
-        // Assert
-        Assert.Equal(["Garden", "KITCHEN"], _authorization.Roles.Keys);
-        Assert.Same(kitchen, _authorization.Roles["KITCHEN"]);
-        Assert.Equal(["KITCHEN"], kitchen.TryGetRegisteredSubject()!.Parents.Select(parent => parent.Index));
-        var result = _service.GetPolicy(["Kitchen"]);
-        Assert.Null(result.Error);
-        Assert.True(result.Policy.CanRead(plain));
+        Assert.Equal(["pantry"], kitchen.TryGetRegisteredSubject()!.Parents.Select(parent => parent.Index));
+        Assert.Equal(["garden", "pantry"], Assert.Single(_writer.Writes).RoleNames);
     }
 
     [Theory]
     [InlineData("garden", "A role with this name exists already.")]
     [InlineData("reader", "The name 'reader' is reserved for a built-in role.")]
     [InlineData("  ", "Enter a name.")]
-    [InlineData("Kitchen/Lights", "The name 'Kitchen/Lights' cannot contain '/', '[' or ']', because it is part of the role's path.")]
-    [InlineData("\uFEFFPantry", "The name '\uFEFFPantry' cannot contain invisible characters, such as a zero-width space or a control character.")]
+    [InlineData("kitchen/lights", InvalidNameMessage)]
+    [InlineData("Kitchen", InvalidNameMessage)]
     public async Task WhenTheNewNameIsInvalid_ThenRenamingThrowsItsErrorAndChangesAndWritesNothing(string name, string error)
     {
         // Arrange
@@ -243,7 +193,7 @@ public sealed class RoleOperationsTests : IDisposable
 
         // Act & Assert
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => _authorization.Roles["Kitchen"].RenameAsync(name, _service, _rootManager));
+            () => _authorization.Roles["kitchen"].RenameAsync(name, _service, _rootManager));
         Assert.Equal(error, exception.Message);
         Assert.Same(previousRoles, _authorization.Roles);
         Assert.Empty(_writer.Writes);
@@ -256,22 +206,7 @@ public sealed class RoleOperationsTests : IDisposable
         var previousRoles = _authorization.Roles;
 
         // Act
-        await _authorization.Roles["Kitchen"].RenameAsync(" Kitchen ", _service, _rootManager);
-
-        // Assert
-        Assert.Same(previousRoles, _authorization.Roles);
-        Assert.Empty(_writer.Writes);
-    }
-
-    [Fact]
-    public async Task WhenTheNameIsUnchangedAndAnotherRoleHasItInAnotherCase_ThenRenamingAssignsAndWritesNothing()
-    {
-        // Arrange
-        _authorization.Roles = new Dictionary<string, Role>(StringComparer.Ordinal) { ["Kitchen"] = new Role(), ["KITCHEN"] = new Role() };
-        var previousRoles = _authorization.Roles;
-
-        // Act
-        await _authorization.Roles["Kitchen"].RenameAsync("Kitchen", _service, _rootManager);
+        await _authorization.Roles["kitchen"].RenameAsync(" kitchen ", _service, _rootManager);
 
         // Assert
         Assert.Same(previousRoles, _authorization.Roles);
@@ -282,30 +217,30 @@ public sealed class RoleOperationsTests : IDisposable
     public async Task WhenTheWriterWritesNothing_ThenRenamingThrowsAndTheRoleStaysRenamed()
     {
         // Arrange
-        var kitchen = _authorization.Roles["Kitchen"];
+        var kitchen = _authorization.Roles["kitchen"];
         _writer.IsWriting = false;
 
         // Act & Assert
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => kitchen.RenameAsync("Pantry", _service, _rootManager));
-        Assert.Equal("The role was renamed to 'Pantry', but the configuration was not saved and will be lost on restart.", exception.Message);
-        Assert.Same(kitchen, _authorization.Roles["Pantry"]);
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => kitchen.RenameAsync("pantry", _service, _rootManager));
+        Assert.Equal("The role was renamed to 'pantry', but the configuration was not saved and will be lost on restart.", exception.Message);
+        Assert.Same(kitchen, _authorization.Roles["pantry"]);
     }
 
     [Fact]
     public async Task WhenTheWriteFails_ThenRenamingThrowsWithItsErrorAndTheRoleStaysRenamed()
     {
         // Arrange
-        var kitchen = _authorization.Roles["Kitchen"];
+        var kitchen = _authorization.Roles["kitchen"];
         var writeException = new IOException("The disk is full.");
         _writer.WriteException = writeException;
 
         // Act & Assert
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => kitchen.RenameAsync("Pantry", _service, _rootManager));
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => kitchen.RenameAsync("pantry", _service, _rootManager));
         Assert.Equal(
-            "The role was renamed to 'Pantry', but the configuration could not be saved (The disk is full.) and will be lost on restart.",
+            "The role was renamed to 'pantry', but the configuration could not be saved (The disk is full.) and will be lost on restart.",
             exception.Message);
         Assert.Same(writeException, exception.InnerException);
-        Assert.Same(kitchen, _authorization.Roles["Pantry"]);
+        Assert.Same(kitchen, _authorization.Roles["pantry"]);
     }
 
     [Fact]
@@ -316,7 +251,7 @@ public sealed class RoleOperationsTests : IDisposable
         using var subscription = RecordLockPerRolesAssignment(isLockHeldPerAssignment);
 
         // Act
-        await _authorization.Roles["Kitchen"].RenameAsync("Pantry", _service, _rootManager);
+        await _authorization.Roles["kitchen"].RenameAsync("pantry", _service, _rootManager);
 
         // Assert
         Assert.Equal([true, true], isLockHeldPerAssignment);
@@ -326,15 +261,15 @@ public sealed class RoleOperationsTests : IDisposable
     public async Task WhenTheRoleWasDeleted_ThenRenamingAndDeletingItThrowAndChangeNothing()
     {
         // Arrange
-        var kitchen = _authorization.Roles["Kitchen"];
-        _authorization.Roles = new Dictionary<string, Role>(StringComparer.OrdinalIgnoreCase) { ["Garden"] = _authorization.Roles["Garden"] };
+        var kitchen = _authorization.Roles["kitchen"];
+        _authorization.Roles = new Dictionary<string, Role>(StringComparer.Ordinal) { ["garden"] = _authorization.Roles["garden"] };
 
         // Act & Assert
-        var renameException = await Assert.ThrowsAsync<InvalidOperationException>(() => kitchen.RenameAsync("Pantry", _service, _rootManager));
+        var renameException = await Assert.ThrowsAsync<InvalidOperationException>(() => kitchen.RenameAsync("pantry", _service, _rootManager));
         var deleteException = await Assert.ThrowsAsync<InvalidOperationException>(() => kitchen.DeleteAsync(_service, _rootManager));
         Assert.Equal(DetachedMessage, renameException.Message);
         Assert.Equal(DetachedMessage, deleteException.Message);
-        Assert.Equal(["Garden"], _authorization.Roles.Keys);
+        Assert.Equal(["garden"], _authorization.Roles.Keys);
         Assert.Empty(_writer.Writes);
     }
 
@@ -345,7 +280,7 @@ public sealed class RoleOperationsTests : IDisposable
         var role = new Role(_context);
 
         // Act & Assert
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => role.RenameAsync("Pantry", _service, _rootManager));
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => role.RenameAsync("pantry", _service, _rootManager));
         Assert.Equal(DetachedMessage, exception.Message);
     }
 
@@ -356,12 +291,12 @@ public sealed class RoleOperationsTests : IDisposable
         var previousRoles = _authorization.Roles;
 
         // Act
-        await _authorization.Roles["Garden"].DeleteAsync(_service, _rootManager);
+        await _authorization.Roles["garden"].DeleteAsync(_service, _rootManager);
 
         // Assert
         Assert.NotSame(previousRoles, _authorization.Roles);
-        Assert.Equal(["Kitchen"], _authorization.Roles.Keys);
-        Assert.Equal(["Kitchen"], Assert.Single(_writer.Writes).RoleNames);
+        Assert.Equal(["kitchen"], _authorization.Roles.Keys);
+        Assert.Equal(["kitchen"], Assert.Single(_writer.Writes).RoleNames);
     }
 
     [Fact]
@@ -372,9 +307,9 @@ public sealed class RoleOperationsTests : IDisposable
 
         // Act & Assert
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => _authorization.Roles["Garden"].DeleteAsync(_service, _rootManager));
-        Assert.Equal("The role 'Garden' was deleted, but the configuration was not saved and will be lost on restart.", exception.Message);
-        Assert.Equal(["Kitchen"], _authorization.Roles.Keys);
+            () => _authorization.Roles["garden"].DeleteAsync(_service, _rootManager));
+        Assert.Equal("The role 'garden' was deleted, but the configuration was not saved and will be lost on restart.", exception.Message);
+        Assert.Equal(["kitchen"], _authorization.Roles.Keys);
     }
 
     [Fact]
@@ -386,24 +321,24 @@ public sealed class RoleOperationsTests : IDisposable
 
         // Act & Assert
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => _authorization.Roles["Garden"].DeleteAsync(_service, _rootManager));
+            () => _authorization.Roles["garden"].DeleteAsync(_service, _rootManager));
         Assert.Equal(
-            "The role 'Garden' was deleted, but the configuration could not be saved (The disk is full.) and will be lost on restart.",
+            "The role 'garden' was deleted, but the configuration could not be saved (The disk is full.) and will be lost on restart.",
             exception.Message);
         Assert.Same(writeException, exception.InnerException);
-        Assert.Equal(["Kitchen"], _authorization.Roles.Keys);
+        Assert.Equal(["kitchen"], _authorization.Roles.Keys);
     }
 
     [Fact]
     public async Task WhenARoleThatAgentsNameIsDeleted_ThenTheirPolicyReportsItAsUnknown()
     {
         // Act
-        await _authorization.Roles["Garden"].DeleteAsync(_service, _rootManager);
+        await _authorization.Roles["garden"].DeleteAsync(_service, _rootManager);
 
         // Assert
-        var result = _service.GetPolicy(["Garden"]);
+        var result = _service.GetPolicy(["garden"]);
         Assert.Same(AuthorizationPolicy.DenyAll, result.Policy);
-        Assert.Contains("'Garden'", result.Error);
+        Assert.Contains("'garden'", result.Error);
     }
 
     [Fact]
@@ -411,7 +346,7 @@ public sealed class RoleOperationsTests : IDisposable
     {
         // Arrange
         var authorization = _authorization.TryGetRegisteredSubject()!;
-        var kitchen = _authorization.Roles["Kitchen"].TryGetRegisteredSubject()!;
+        var kitchen = _authorization.Roles["kitchen"].TryGetRegisteredSubject()!;
 
         // Act
         var addRole = authorization.TryGetProperty("AddRole")?.TryGetMethodMetadata();
@@ -434,7 +369,7 @@ public sealed class RoleOperationsTests : IDisposable
     public void WhenTheDeleteOperationOfARoleIsLookedUp_ThenItIsTheRolesDeleteOperation()
     {
         // Arrange
-        var kitchen = _authorization.Roles["Kitchen"].TryGetRegisteredSubject()!;
+        var kitchen = _authorization.Roles["kitchen"].TryGetRegisteredSubject()!;
 
         // Act
         var deleteOperation = kitchen.GetDeleteOperation(ExclusionTarget.UserInterface);

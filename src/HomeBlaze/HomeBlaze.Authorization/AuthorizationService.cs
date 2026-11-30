@@ -120,7 +120,7 @@ public sealed class AuthorizationService : IDisposable
 
     /// <summary>
     /// Gets the policy of a principal holding only <paramref name="editedRole"/>, compiled like <see cref="GetPolicy"/> with
-    /// <paramref name="editedRole"/> in place of the saved custom role of the same name, ignoring case, or added when none
+    /// <paramref name="editedRole"/> in place of the saved custom role of the same name, or added when none
     /// is saved. Neither policies nor statuses change.
     /// </summary>
     /// <returns>

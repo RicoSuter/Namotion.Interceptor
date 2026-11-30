@@ -100,13 +100,11 @@ public partial class Role : IConfigurable, ITitleProvider, IIconProvider
 
     /// <summary>
     /// Moves this role with its rules to the key <paramref name="name"/>, trimmed, in a new <see cref="Authorization.Roles"/>
-    /// dictionary, and writes the configuration. A name that differs only in case renames it as well; the same name
-    /// changes nothing.
+    /// dictionary, and writes the configuration. The same name changes nothing.
     /// </summary>
     /// <exception cref="InvalidOperationException">
-    /// No <see cref="Authorization"/> holds the role; the name is empty, cannot name a custom role or names another role,
-    /// ignoring case; two other roles have the same name, ignoring case; or the configuration was not or could not be
-    /// written, in which case the role stays renamed.
+    /// No <see cref="Authorization"/> holds the role; the name is empty, cannot name a custom role or names another role; or the
+    /// configuration was not or could not be written, in which case the role stays renamed.
     /// </exception>
     [Operation(Title = "Rename", Description = "Gives the role another name and keeps its rules. Agents and roles that name it by its old name report it as unknown until they are given the new name. Agents and roles that already name the new name get its rules.", Icon = "DriveFileRenameOutline", RequiresConfirmation = true)]
     public Task RenameAsync(string name, [FromServices] AuthorizationService authorizationService, [FromServices] RootManager rootManager) =>
@@ -116,8 +114,7 @@ public partial class Role : IConfigurable, ITitleProvider, IIconProvider
     /// Leaves this role out of a new <see cref="Authorization.Roles"/> dictionary and writes the configuration.
     /// </summary>
     /// <exception cref="InvalidOperationException">
-    /// No <see cref="Authorization"/> holds the role; two other roles have the same name, ignoring case; or the
-    /// configuration was not or could not be written, in which case the role stays deleted.
+    /// No <see cref="Authorization"/> holds the role, or the configuration was not or could not be written, in which case the role stays deleted.
     /// </exception>
     [Operation(Title = "Delete", Description = "Deletes the role. Agents and roles that name it report it as unknown afterwards.", Icon = "Delete", RequiresConfirmation = true, Purpose = OperationPurpose.Delete)]
     public Task DeleteAsync([FromServices] AuthorizationService authorizationService, [FromServices] RootManager rootManager) =>

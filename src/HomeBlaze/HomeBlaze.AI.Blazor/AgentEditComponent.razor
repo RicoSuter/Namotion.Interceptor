@@ -241,7 +241,7 @@
         _toolOptions = AgentToolOptions.Create(ToolSource, agent.AllowedTools, agent.SupportedBackendTools);
         _maxToolCalls = agent.MaxToolCallsPerTurn;
         // Normalized as the selector shows it, so saving without a change writes what was shown.
-        _roles = RoleSelector.Normalize(agent.Roles, AuthorizationService.GetRoleNames());
+        _roles = RoleSelector.Normalize(agent.Roles);
         if (agent is ClaudeCliAgent cliAgent)
         {
             _cliPath = cliAgent.CliPath;

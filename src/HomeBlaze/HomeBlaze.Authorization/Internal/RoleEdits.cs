@@ -30,7 +30,7 @@ internal static class RoleEdits
             }
 
             var roles = authorization.Roles;
-            ThrowIfInvalid(roleName, roles, except: null);
+            ThrowIfInvalid(roleName, roles);
             var changed = CopyRoles(roles, except: null);
             changed.Add(roleName, new Role());
             using (authorizationService.BeginUpdate())
@@ -58,10 +58,10 @@ internal static class RoleEdits
                 return;
             }
 
-            ThrowIfInvalid(newName, roles, except: role);
+            ThrowIfInvalid(newName, roles);
 
             var kept = CopyRoles(roles, except: role);
-            var renamed = new Dictionary<string, Role>(kept, StringComparer.OrdinalIgnoreCase) { [newName] = role };
+            var renamed = new Dictionary<string, Role>(kept, StringComparer.Ordinal) { [newName] = role };
             using (authorizationService.BeginUpdate())
             {
                 // The registry keeps the key a role was attached under while the role stays in the dictionary, which
@@ -94,8 +94,7 @@ internal static class RoleEdits
         await PersistAsync(authorization, rootManager, $"The role '{name}' was deleted");
     }
 
-    // Names compare ignoring case, as roles resolve; the renamed role may keep its own name in another case.
-    private static void ThrowIfInvalid(string name, IReadOnlyDictionary<string, Role>? roles, Role? except)
+    private static void ThrowIfInvalid(string name, IReadOnlyDictionary<string, Role>? roles)
     {
         if (name.Length == 0)
         {
@@ -107,25 +106,21 @@ internal static class RoleEdits
             throw new InvalidOperationException(error);
         }
 
-        foreach (var (key, role) in roles ?? Enumerable.Empty<KeyValuePair<string, Role>>())
+        if (roles?.ContainsKey(name) == true)
         {
-            if (!ReferenceEquals(role, except) && string.Equals(key, name, StringComparison.OrdinalIgnoreCase))
-            {
-                throw new InvalidOperationException("A role with this name exists already.");
-            }
+            throw new InvalidOperationException("A role with this name exists already.");
         }
     }
 
-    // A new dictionary, as only a replaced one is noticed. A file written by hand can hold two roles whose names differ
-    // only in case, which this dictionary cannot, so that throws instead of dropping one of them.
+    // A new dictionary, as only a replaced one is noticed.
     private static Dictionary<string, Role> CopyRoles(IReadOnlyDictionary<string, Role>? roles, Role? except)
     {
-        var copy = new Dictionary<string, Role>(StringComparer.OrdinalIgnoreCase);
+        var copy = new Dictionary<string, Role>(StringComparer.Ordinal);
         foreach (var (key, role) in roles ?? Enumerable.Empty<KeyValuePair<string, Role>>())
         {
-            if (!ReferenceEquals(role, except) && !copy.TryAdd(key, role))
+            if (!ReferenceEquals(role, except))
             {
-                throw new InvalidOperationException($"Several roles are named '{key}', ignoring case. Rename or delete one of them first.");
+                copy.Add(key, role);
             }
         }
 

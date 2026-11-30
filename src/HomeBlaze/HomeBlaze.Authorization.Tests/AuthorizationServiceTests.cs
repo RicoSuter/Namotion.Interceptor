@@ -76,11 +76,11 @@ public sealed class AuthorizationServiceTests : IDisposable
     public void WhenANameIsUnknown_ThenThePolicyDeniesAllAndTheErrorNamesIt()
     {
         // Act
-        var result = _service.GetPolicy([BuiltInRoles.ReaderName, "Missing"]);
+        var result = _service.GetPolicy([BuiltInRoles.ReaderName, "missing"]);
 
         // Assert
         Assert.Same(AuthorizationPolicy.DenyAll, result.Policy);
-        Assert.Contains("'Missing'", result.Error);
+        Assert.Contains("'missing'", result.Error);
     }
 
     [Fact]
@@ -606,28 +606,28 @@ public sealed class AuthorizationServiceTests : IDisposable
     {
         // Arrange
         var role = new Role { Allow = [ReadPlain()] };
-        var authorization = AddAuthorization(("Custom", role));
-        var before = _service.GetPolicy(["Custom"]).Policy;
+        var authorization = AddAuthorization(("custom", role));
+        var before = _service.GetPolicy(["custom"]).Policy;
 
         // Act
         var update = _service.BeginUpdate();
-        role.Includes = ["Added"];
+        role.Includes = ["added"];
         role.Allow = [];
-        authorization.Roles = new Dictionary<string, Role> { ["Custom"] = role, ["Added"] = new Role() };
-        var during = _service.GetPolicy(["Custom"]);
+        authorization.Roles = new Dictionary<string, Role> { ["custom"] = role, ["added"] = new Role() };
+        var during = _service.GetPolicy(["custom"]);
         var namesDuring = _service.GetRoleNames();
-        var previewDuring = _service.PreviewPolicy(new AuthorizationRole { Name = "Other", Includes = ["Added"] });
+        var previewDuring = _service.PreviewPolicy(new AuthorizationRole { Name = "other", Includes = ["added"] });
         update.Dispose();
-        var after = _service.GetPolicy(["Custom"]);
+        var after = _service.GetPolicy(["custom"]);
 
         // Assert
         Assert.Same(before, during.Policy);
-        Assert.DoesNotContain("Added", namesDuring);
+        Assert.DoesNotContain("added", namesDuring);
         Assert.NotNull(previewDuring.Error);
         Assert.Null(after.Error);
         Assert.NotSame(before, after.Policy);
         Assert.False(after.Policy.CanRead(Member(nameof(TagTestSubject.Plain))));
-        Assert.Contains("Added", _service.GetRoleNames());
+        Assert.Contains("added", _service.GetRoleNames());
     }
 
     [Fact]
@@ -635,8 +635,8 @@ public sealed class AuthorizationServiceTests : IDisposable
     {
         // Arrange: an observer that throws on a status write of this thread, as BeginUpdate writes them.
         var role = new Role { Allow = [ReadPlain()] };
-        AddAuthorization(("Custom", role));
-        Assert.True(_service.GetPolicy(["Custom"]).Policy.CanRead(Member(nameof(TagTestSubject.Plain))));
+        AddAuthorization(("custom", role));
+        Assert.True(_service.GetPolicy(["custom"]).Policy.CanRead(Member(nameof(TagTestSubject.Plain))));
         var testThread = Environment.CurrentManagedThreadId;
         var isThrowing = true;
         var throwCount = 0;
@@ -655,7 +655,7 @@ public sealed class AuthorizationServiceTests : IDisposable
         var exceptions = new List<Exception>();
         for (var attempt = 0; attempt < 50 && throwCount == 0; attempt++)
         {
-            role.Includes = attempt % 2 == 0 ? ["Missing"] : [];
+            role.Includes = attempt % 2 == 0 ? ["missing"] : [];
             if (Record.Exception(() => _service.BeginUpdate().Dispose()) is { } exception)
             {
                 exceptions.Add(exception);
@@ -670,7 +670,7 @@ public sealed class AuthorizationServiceTests : IDisposable
         Assert.True(throwCount > 0, "No status write of BeginUpdate threw.");
         Assert.Empty(exceptions);
         await AsyncTestHelpers.WaitUntilAsync(
-            () => !_service.GetPolicy(["Custom"]).Policy.CanRead(Member(nameof(TagTestSubject.Plain))),
+            () => !_service.GetPolicy(["custom"]).Policy.CanRead(Member(nameof(TagTestSubject.Plain))),
             message: "The removed allow rule still applies.");
     }
 
@@ -679,19 +679,19 @@ public sealed class AuthorizationServiceTests : IDisposable
     {
         // Arrange
         var role = new Role { Allow = [ReadPlain()] };
-        AddAuthorization(("Custom", role));
+        AddAuthorization(("custom", role));
         var readableDuringUpdate = 0;
 
         // Act: repeated, as a background rebuild that runs between the change and the update would hide the failure.
         for (var attempt = 0; attempt < 20; attempt++)
         {
             role.Allow = [ReadPlain()];
-            Assert.True(_service.GetPolicy(["Custom"]).Policy.CanRead(Member(nameof(TagTestSubject.Plain))));
+            Assert.True(_service.GetPolicy(["custom"]).Policy.CanRead(Member(nameof(TagTestSubject.Plain))));
 
             role.Allow = [];
             using (_service.BeginUpdate())
             {
-                if (_service.GetPolicy(["Custom"]).Policy.CanRead(Member(nameof(TagTestSubject.Plain))))
+                if (_service.GetPolicy(["custom"]).Policy.CanRead(Member(nameof(TagTestSubject.Plain))))
                 {
                     readableDuringUpdate++;
                 }
@@ -707,8 +707,8 @@ public sealed class AuthorizationServiceTests : IDisposable
     {
         // Arrange
         var role = new Role { Allow = [ReadPlain()] };
-        AddAuthorization(("Custom", role));
-        var before = _service.GetPolicy(["Custom"]).Policy;
+        AddAuthorization(("custom", role));
+        var before = _service.GetPolicy(["custom"]).Policy;
         var outer = _service.BeginUpdate();
         var inner = _service.BeginUpdate();
         role.Allow = [];
@@ -716,9 +716,9 @@ public sealed class AuthorizationServiceTests : IDisposable
         // Act
         inner.Dispose();
         inner.Dispose();
-        var afterInner = _service.GetPolicy(["Custom"]).Policy;
+        var afterInner = _service.GetPolicy(["custom"]).Policy;
         outer.Dispose();
-        var afterOuter = _service.GetPolicy(["Custom"]).Policy;
+        var afterOuter = _service.GetPolicy(["custom"]).Policy;
 
         // Assert
         Assert.Same(before, afterInner);
@@ -731,7 +731,7 @@ public sealed class AuthorizationServiceTests : IDisposable
     {
         // Arrange
         var role = new Role { Allow = [ReadPlain()] };
-        AddAuthorization(("Custom", role));
+        AddAuthorization(("custom", role));
         _ = _service.GetRoleNames();
         var update = _service.BeginUpdate();
         role.Allow = [new PermissionRule { Paths = ["Home"], Actions = [PermissionAction.Read] }];
@@ -740,7 +740,7 @@ public sealed class AuthorizationServiceTests : IDisposable
         update.Dispose();
 
         // Assert
-        await StatusAssert.ContainsAsync("'Custom'", () => role.Status);
+        await StatusAssert.ContainsAsync("'custom'", () => role.Status);
     }
 
     [Fact]

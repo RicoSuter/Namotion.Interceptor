@@ -162,7 +162,7 @@ internal sealed class AuthorizationSnapshot
 
     /// <summary>
     /// Compiles the policy of a principal holding only <paramref name="editedRole"/>, which replaces the custom role of
-    /// the same name ignoring case, or is added. Its error is the status the role would have once saved.
+    /// the same name, or is added. Its error is the status the role would have once saved.
     /// </summary>
     public AuthorizationResult Preview(AuthorizationRole editedRole)
     {
@@ -212,7 +212,7 @@ internal sealed class AuthorizationSnapshot
     {
         for (var index = 0; index < _roles.Length; index++)
         {
-            if (string.Equals(_roles[index].Name, name, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(_roles[index].Name, name, StringComparison.Ordinal))
             {
                 return index;
             }
