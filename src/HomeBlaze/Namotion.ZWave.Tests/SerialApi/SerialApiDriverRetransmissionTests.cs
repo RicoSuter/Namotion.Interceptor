@@ -71,11 +71,14 @@ public class SerialApiDriverRetransmissionTests
         // Arrange
         var time = new TimerRecordingTimeProvider();
         var stick = new FakeZWaveStick { AcknowledgesFrames = false };
-        stick.EnqueueAcknowledgement(FrameHeader.Nak);
         await using var driver = await stick.StartDriverAsync(time);
 
         // Act
         var request = driver.SendRequestAsync(FunctionId.GetControllerId, default, CancellationToken.None);
+
+        // Rejected only once its timer exists, as an attempt rejected before that starts none and the count would be off.
+        await time.WaitForTimerAsync(AcknowledgementTimeout);
+        stick.SendToHost(FrameHeader.Nak);
         await time.WaitForTimerAsync(FirstRetransmissionDelay);
         time.Advance(FirstRetransmissionDelay);
         await time.WaitForTimerAsync(AcknowledgementTimeout, occurrence: 2);
