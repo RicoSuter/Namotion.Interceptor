@@ -277,6 +277,27 @@ public class ReinterviewTests
     }
 
     [Fact]
+    public async Task WhenTheReinterviewFailsUnexpectedly_ThenItsTaskCompletesWithGivenUp()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+        await using var controller = await simulator.ConnectAsync(InterviewRetries.DistinctTimeouts).WaitAsync(TestTimeouts.Default);
+        controller.StartInterview();
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[20].State.IsDynamicRefreshDone);
+
+        // The first attempt fails, and the delay before the next one fails as no expected failure would.
+        simulator.RejectedRequestNodeInfo = 1;
+        simulator.Time.FailNextTimer(TimeSpan.FromSeconds(5), new InvalidOperationException("The timer could not be created."));
+
+        // Act
+        var outcome = await controller.Nodes[20].ReinterviewAsync().WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Equal(ZWaveInterviewOutcome.GivenUp, outcome);
+        Assert.Equal(ZWaveInterviewOutcome.GivenUp, controller.Nodes[20].InterviewOutcome);
+    }
+
+    [Fact]
     public async Task WhenTheNodeIsNotActive_ThenReinterviewThrows()
     {
         // Arrange

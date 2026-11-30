@@ -203,6 +203,7 @@ internal sealed class InterviewScheduler : IAsyncDisposable
         catch (Exception exception)
         {
             _network.Logger.TryLog(LogLevel.Error, exception, "The interview of node {NodeId} failed unexpectedly.", run.Node.Id);
+            await GiveUpAsync(run).ConfigureAwait(false);
         }
         finally
         {
@@ -243,6 +244,20 @@ internal sealed class InterviewScheduler : IAsyncDisposable
         }
 
         _controller.UpdateInterviewOutcome(node);
+    }
+
+    // Never throws. After an unexpected failure no other result follows, so the node is given up, which also completes the
+    // waits of its reinterviews.
+    private async Task GiveUpAsync(InterviewRun run)
+    {
+        try
+        {
+            await _network.InvokeAsync(() => OnInterviewEnded(run, InterviewResult.GaveUp)).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (_network.IsStoppedException(exception))
+        {
+            // Disposed or disconnected: the waits fail with the stopped exception.
+        }
     }
 
     // On the dispatch loop. A node that became alive since its interview found it dead is interviewed again at once, as the
