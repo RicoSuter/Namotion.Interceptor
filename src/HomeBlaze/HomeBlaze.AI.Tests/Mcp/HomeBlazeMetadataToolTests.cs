@@ -128,6 +128,60 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
         Assert.False(File.Exists(Path.Combine(_directory.FullName, "Docs", "Pump.metadata.json")));
     }
 
+    [Theory]
+    [InlineData("SetOrder", null)]
+    [InlineData("SetMetadata", null)]
+    [InlineData("SetMetadata", "FileSize")]
+    public async Task WhenAWriteOfMetadataIsRefused_ThenNoPropertyIsAddedToTheTarget(string method, string? property)
+    {
+        // Arrange
+        WriteFile("Docs/Pump.json", """{ "speed": 1 }""");
+        var role = new AuthorizationRole
+        {
+            Name = "no-metadata-writes",
+            Includes = [BuiltInRoles.OperatorName],
+            Deny = [new PermissionRule { Tags = [MemberTags.Metadata], Actions = [PermissionAction.Write] }]
+        };
+        var (tools, storage) = await CreateToolsAsync(accessPolicy: TestAccessPolicies.Create(role.Name, role));
+        var docs = (VirtualFolder)storage.Children["Docs"];
+        var target = (method == "SetOrder" ? docs : docs.Children["Pump.json"]).TryGetRegisteredSubject()!;
+        var propertiesBefore = target.Properties;
+
+        // Act
+        var result = method == "SetOrder"
+            ? await CallAsync(tools["invoke_operation"], new { path = "/Storage/Docs", method, parameters = new { names = new[] { "Pump.json" } } })
+            : await SetPumpMetadataAsync(tools, property);
+
+        // Assert
+        Assert.Contains("is not writable. The access policy does not allow it.", result.GetProperty("error").GetString());
+        Assert.Equal(propertiesBefore.AsEnumerable(), target.Properties.AsEnumerable());
+    }
+
+    [Fact]
+    public async Task WhenAFirstWriteOfMetadataIsAllowed_ThenItAddsTheMetadata()
+    {
+        // Arrange
+        WriteFile("Docs/Pump.json", """{ "speed": 1 }""");
+        var (tools, storage) = await CreateToolsAsync(isAgent: true);
+        var docs = (VirtualFolder)storage.Children["Docs"];
+        var pump = docs.Children["Pump.json"].TryGetRegisteredSubject()!;
+        var hadMetadata = docs.GetMetadata() is not null || pump.Subject.GetMetadata() is not null;
+
+        // Act
+        var order = await CallAsync(tools["invoke_operation"], new { path = "/Storage/Docs", method = "SetOrder", parameters = new { names = new[] { "Pump.json" } } });
+        var subjectMetadata = await SetPumpMetadataAsync(tools, null);
+        var propertyMetadata = await SetPumpMetadataAsync(tools, "FileSize");
+
+        // Assert
+        Assert.False(hadMetadata);
+        Assert.True(order.GetProperty("success").GetBoolean());
+        Assert.True(subjectMetadata.GetProperty("success").GetBoolean());
+        Assert.True(propertyMetadata.GetProperty("success").GetBoolean());
+        Assert.NotNull(docs.GetMetadata());
+        Assert.Equal("x", pump.Subject.GetMetadata()!["comment"].GetString());
+        Assert.Equal("x", pump.TryGetProperty("FileSize")!.GetMetadata()!["comment"].GetString());
+    }
+
     [Fact]
     public async Task WhenARoleMayNotWriteMetadataThatExists_ThenItIsKept()
     {
