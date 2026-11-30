@@ -67,13 +67,7 @@ internal sealed class SerialApiDriver : IAsyncDisposable
     /// Sends a request and returns the controller's response frame.
     /// </summary>
     public Task<DataFrame> SendRequestAsync(byte function, ReadOnlyMemory<byte> payload, CancellationToken cancellationToken) =>
-        Enqueue(new SerialApiTransaction(function, payload, expectsResponse: true, callback: null, cancellationToken));
-
-    /// <summary>
-    /// Sends a request that the controller only acknowledges.
-    /// </summary>
-    public Task SendCommandAsync(byte function, ReadOnlyMemory<byte> payload, CancellationToken cancellationToken) =>
-        Enqueue(new SerialApiTransaction(function, payload, expectsResponse: false, callback: null, cancellationToken));
+        Enqueue(new SerialApiTransaction(function, payload, callback: null, cancellationToken));
 
     /// <summary>
     /// Sends a request that is answered with a response and then a callback, and returns the callback, or <c>null</c> when
@@ -84,7 +78,7 @@ internal sealed class SerialApiDriver : IAsyncDisposable
     /// <exception cref="ZWaveTimeoutException">The ACK, the response or the callback did not arrive in time; the connection stays up.</exception>
     public async Task<DataFrame?> SendCallbackRequestAsync(byte function, ReadOnlyMemory<byte> payload, SerialApiCallback callback, bool immediate, CancellationToken cancellationToken)
     {
-        var transaction = new SerialApiTransaction(function, payload, expectsResponse: true, callback, cancellationToken) { IsImmediate = immediate };
+        var transaction = new SerialApiTransaction(function, payload, callback, cancellationToken) { IsImmediate = immediate };
         var frame = await Enqueue(transaction).ConfigureAwait(false);
         return frame.Type == FrameType.Response ? null : frame;
     }
@@ -175,12 +169,7 @@ internal sealed class SerialApiDriver : IAsyncDisposable
         try
         {
             await WriteUntilAcknowledgedAsync(transaction, stopping).ConfigureAwait(false);
-            if (transaction.Response is not { } responseTask)
-            {
-                return default;
-            }
-
-            var response = await WaitOrDefaultAsync(responseTask, _options.ResponseTimeout, stopping).ConfigureAwait(false);
+            var response = await WaitOrDefaultAsync(transaction.Response, _options.ResponseTimeout, stopping).ConfigureAwait(false);
             if (response is null)
             {
                 return await HandleMissingResponseAsync(transaction, stopping).ConfigureAwait(false);

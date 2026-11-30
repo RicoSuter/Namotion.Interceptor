@@ -10,7 +10,7 @@ internal sealed class SerialApiTransaction
     private static readonly Task NeverCompleted = new TaskCompletionSource().Task;
 
     private readonly TaskCompletionSource<DataFrame> _result = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private readonly TaskCompletionSource<DataFrame>? _response;
+    private readonly TaskCompletionSource<DataFrame> _response = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly TaskCompletionSource<DataFrame>? _callback;
     private readonly TaskCompletionSource? _cancellationRequested;
     private readonly CancellationTokenRegistration _cancellationRegistration;
@@ -24,18 +24,13 @@ internal sealed class SerialApiTransaction
     private volatile bool _acknowledged;
 
     /// <exception cref="ArgumentOutOfRangeException">The payload, with the callback ID if the request has one, does not fit into a frame.</exception>
-    public SerialApiTransaction(byte function, ReadOnlyMemory<byte> payload, bool expectsResponse, SerialApiCallback? callback, CancellationToken cancellationToken)
+    public SerialApiTransaction(byte function, ReadOnlyMemory<byte> payload, SerialApiCallback? callback, CancellationToken cancellationToken)
     {
         Function = function;
         Callback = callback;
 
         // Encoded here, so that a payload that does not fit fails the caller before anything is queued.
         Frame = FrameEncoder.Encode(FrameType.Request, function, payload.Span, reservedBytes: callback?.UsesCallbackId == true ? 1 : 0);
-
-        if (expectsResponse)
-        {
-            _response = new TaskCompletionSource<DataFrame>(TaskCreationOptions.RunContinuationsAsynchronously);
-        }
 
         if (callback is not null)
         {
@@ -100,9 +95,9 @@ internal sealed class SerialApiTransaction
     public bool IsCompleted => _result.Task.IsCompleted;
 
     /// <summary>
-    /// The controller's response frame, or <c>null</c> for a command that is only acknowledged.
+    /// The controller's response frame.
     /// </summary>
-    public Task<DataFrame>? Response => _response?.Task;
+    public Task<DataFrame> Response => _response.Task;
 
     /// <summary>
     /// Whether the controller answered any attempt with an ACK, NAK or CAN, also after the attempt timed out.
@@ -176,7 +171,7 @@ internal sealed class SerialApiTransaction
     /// acknowledges before it responds, so a response read before the ACK is stale. Called by the read loop.
     /// </summary>
     public bool TryRespond(DataFrame response) =>
-        _acknowledged && response.Function == Function && _response?.TrySetResult(response) == true;
+        _acknowledged && response.Function == Function && _response.TrySetResult(response);
 
     /// <summary>
     /// Assigns the callback ID and writes it into the frame as the last payload byte. Called by the send loop before the

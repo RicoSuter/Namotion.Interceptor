@@ -161,20 +161,6 @@ public class SerialApiDriverTests
     }
 
     [Fact]
-    public async Task WhenACommandIsAcknowledged_ThenItCompletesWithoutAResponse()
-    {
-        // Arrange
-        var stick = new FakeZWaveStick();
-        await using var driver = await stick.StartDriverAsync();
-
-        // Act
-        await driver.SendCommandAsync(0x08, default, CancellationToken.None).WaitAsync(TestTimeouts.Default);
-
-        // Assert
-        Assert.Single(stick.ReceivedDataFrames);
-    }
-
-    [Fact]
     public async Task WhenControllerSendsABadChecksum_ThenANakIsSent()
     {
         // Arrange
