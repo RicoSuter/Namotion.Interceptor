@@ -5,12 +5,12 @@ navTitle: Authorization
 
 # Authorization
 
-Roles decide what the built-in [AI agents](ai-agents.md) and the clients of the external `/mcp` endpoint may read, change, run and read the history of. Each agent names its roles, and `/mcp` uses the built-in role `Everything`. Fixed system rules apply on top of every role. People in the browser have no roles yet and are not affected. The design is in [Security Design](../architecture/design/security.md#graph-authorization-in-progress).
+Roles decide what the built-in [AI agents](ai-agents.md) and the clients of the external `/mcp` endpoint may read, change, run and read the history of. Each agent names its roles, and `/mcp` uses the built-in role `everything`. Fixed system rules apply on top of every role. People in the browser have no roles yet and are not affected. The design is in [Security Design](../architecture/design/security.md#graph-authorization-in-progress).
 
 On this page:
 
 - [Roles and Allowed Tools](#roles-and-allowed-tools): the two gates of an agent
-- [Built-in Roles](#built-in-roles): `Reader`, `Operator` and `Everything`
+- [Built-in Roles](#built-in-roles): `reader`, `operator` and `everything`
 - [Custom Roles](#custom-roles): creating `Authorization.json`
 - [Rules and Selectors](#rules-and-selectors): what a rule matches and how rules combine
 - [Actions](#actions): `read`, `write`, `execute` and `history` in the tools
@@ -31,26 +31,26 @@ An agent passes two gates, and a call needs both:
 | `AllowedTools` | Which tools a turn has, such as `invoke_operation` or `set_property` | The agent's `AllowedTools`, see [Tools and permissions](ai-agents.md#tools-and-permissions) |
 | Roles | What those tools may reach: which subjects and properties are readable for them, which properties they write, which methods they run and which history they read | The agent's `Roles` |
 
-An agent with `invoke_operation` and only the role `Reader` cannot run an operation, and an agent with the role `Operator` but without `invoke_operation` cannot either. Roles also hide: a subject or property the roles do not allow to read is treated as if it did not exist.
+An agent with `invoke_operation` and only the role `reader` cannot run an operation, and an agent with the role `operator` but without `invoke_operation` cannot either. Roles also hide: a subject or property the roles do not allow to read is treated as if it did not exist.
 
 ---
 
 ## Built-in Roles
 
-The built-in roles are defined in code, always available and cannot be changed. Their names are reserved, ignoring case.
+The built-in roles are defined in code, always available and cannot be changed. Their names are reserved.
 
 | Role | Allows |
 |------|--------|
-| `Reader` | `read` and `history` on every member; `execute` on `query` |
-| `Operator` | Everything `Reader` allows, and `write` on every member and `execute` on `operation` |
-| `Everything` | Every action on every member |
+| `reader` | `read` and `history` on every member; `execute` on `query` |
+| `operator` | Everything `reader` allows, and `write` on every member and `execute` on `operation` |
+| `everything` | Every action on every member |
 
-The [system rules](#system-rules) apply to all three, so even `Everything` never reads a secret, writes configuration, runs an operation that requires confirmation or reaches an agent.
+The [system rules](#system-rules) apply to all three, so even `everything` never reads a secret, writes configuration, runs an operation that requires confirmation or reaches an agent.
 
-- **`Reader`** reads every member, also one without a marker, such as a derived title, a property without `[State]` or `[Configuration]` and non-secret configuration. The tools list only state, but such a value reaches a client through page expressions. Read on operations lets `list_methods` list them without allowing them to run.
-- **`Operator`** allows every write and every operation that the system rules leave, which makes it the default of an agent: `AllowedTools` decides which tools the agent has, and the system rules keep secrets, configuration writes, operations that require confirmation and agents out of reach.
+- **`reader`** reads every member, also one without a marker, such as a derived title, a property without `[State]` or `[Configuration]` and non-secret configuration. The tools list only state, but such a value reaches a client through page expressions. Read on operations lets `list_methods` list them without allowing them to run.
+- **`operator`** allows every write and every operation that the system rules leave, which makes it the default of an agent: `AllowedTools` decides which tools the agent has, and the system rules keep secrets, configuration writes, operations that require confirmation and agents out of reach.
 - The built-in roles are broad on purpose; restrict an agent with a custom role.
-- **`Everything`** is the role of `/mcp`.
+- **`everything`** is the role of `/mcp`.
 
 ### Tags
 
@@ -74,7 +74,7 @@ A member can have several tags, such as a property that is both `[State]` and `[
 
 ## Custom Roles
 
-Custom roles live in one `Authorization` subject. Create it in the subject browser (type `Authorization`, category System) or as the file `Files/Authorization.json` with any editor, then write the roles in the file. Its roles are then reachable at the path of the subject followed by the role name, such as `/Authorization/LightOperator`.
+Custom roles live in one `Authorization` subject. Create it in the subject browser (type `Authorization`, category System) or as the file `Files/Authorization.json` with any editor, then write the roles in the file. Its roles are then reachable at the path of the subject followed by the role name, such as `/Authorization/light-operator`.
 
 This file defines a role for an agent that switches and dims the lights, except in the bedroom, and otherwise only reads:
 
@@ -82,8 +82,8 @@ This file defines a role for an agent that switches and dims the lights, except 
 {
   "$type": "HomeBlaze.Authorization.Authorization",
   "roles": {
-    "LightOperator": {
-      "includes": [ "Reader" ],
+    "light-operator": {
+      "includes": [ "reader" ],
       "allow": [ { "types": [ "ILightbulb" ], "members": [ "TurnOn", "TurnOff", "Toggle", "SetBrightness" ], "actions": [ "execute" ] } ],
       "deny": [ { "paths": [ "/Devices/Bedroom/**" ], "types": [ "ILightbulb" ], "actions": [ "execute" ] } ]
     }
@@ -91,11 +91,11 @@ This file defines a role for an agent that switches and dims the lights, except 
 }
 ```
 
-- **`includes`** takes over the rules of `Reader`, so the agent still sees and reads everything else.
+- **`includes`** takes over the rules of `reader`, so the agent still sees and reads everything else.
 - **`allow`** runs the four operations on every subject that is an `ILightbulb`, such as a Philips Hue light. A light that does not implement `IBrightnessController` has no `SetBrightness`, so the member does not match there.
 - **`deny`** removes them again for the lights at and below `/Devices/Bedroom`; `/**` makes the pattern cover the whole branch.
 
-Give an agent this role with `"roles": ["LightOperator"]` and allow `invoke_operation`, see [Agents](#agents). The role allows no `write`, so the agent cannot write a property even with `set_property` allowed.
+Give an agent this role with `"roles": ["light-operator"]` and allow `invoke_operation`, see [Agents](#agents). The role allows no `write`, so the agent cannot write a property even with `set_property` allowed.
 
 A role has these settings, each optional:
 
@@ -107,11 +107,11 @@ A role has these settings, each optional:
 
 The property panel of a role shows three values:
 
-- **`Status`**: why the role cannot be used, or empty. "The name 'Reader' is reserved for a built-in role." or "The name 'System' is reserved for the system rules." for a reserved name, where agents naming `Reader` keep the built-in role; "The name '...' is used by more than one role, ignoring case."; or why the rules do not compile, such as "Role 'LightOperator' includes 'Readers', which is not defined.", "Action 'run' of role 'LightOperator' is not a known action." or "Path pattern 'Devices' of role 'LightOperator' must start with '/'.".
+- **`Status`**: why the role cannot be used, or empty. "The name 'reader' is reserved for a built-in role." for the name of a built-in role, where agents naming `reader` keep the built-in role; "The role name is not valid." with the rule for a name that breaks it; or why the rules do not compile, such as "Role 'light-operator' includes 'readers', which is not defined.", "Action 'run' of role 'light-operator' is not a known action." or "Path pattern 'Devices' of role 'light-operator' must start with the path separator '/'.".
 - **`Warning`**: hints about rules that likely do not do what they say, or empty; the role stays usable. "Path pattern '/Devices/Kitchen' names a subject, not a member, and matches nothing; use '/Devices/Kitchen/**' for the subject and everything below it, or '/Devices/Kitchen/*' for its members." for a pattern without a wildcard that names an entry of a folder. The patterns are checked against the graph when the roles change, so a subject that appears later is found at the next change of a role.
 - **`UsedByAgents`**: the number of started agents that name the role.
 
-Role names compare ignoring case. A change of the file applies to the next tool call of each agent, also within a running turn.
+Role names, of the built-in and of custom roles, use lowercase letters `a-z`, digits `0-9`, `.`, `-` and `_`, start with a letter or a digit and have 1 to 64 characters, such as `light-operator`. They compare exactly, so `Reader` is not the role `reader`. A change of the file applies to the next tool call of each agent, also within a running turn.
 
 ---
 
@@ -135,13 +135,13 @@ Rules combine like this:
 A subject is readable for the tools when at least one of its members is readable and the properties that hold it, on the way from the root, are readable. A `deny` of `read` on a branch therefore hides its subjects, for example for an agent that may operate everything but the cameras:
 
 ```json
-"Household": {
-  "includes": [ "Operator" ],
+"household": {
+  "includes": [ "operator" ],
   "deny": [ { "paths": [ "/Devices/Cameras/**" ], "actions": [ "read", "write", "execute", "history" ] } ]
 }
 ```
 
-A role that does not include `Reader` must also allow `read` on the properties that hold subjects along the way, for example with a rule on the tag `subjects`, or everything below the root is hidden.
+A role that does not include `reader` must also allow `read` on the properties that hold subjects along the way, for example with a rule on the tag `subjects`, or everything below the root is hidden.
 
 ### Path Patterns
 
@@ -165,7 +165,7 @@ An attribute is matched by its property's name followed by `@` and its own name,
 ### Writing Rules in JSON
 
 - A rule is an object with the arrays `paths`, `types`, `members`, `tags` and `actions`. Only `actions` is required.
-- Action names, role names and tags compare ignoring case. Types, member names and path patterns compare exactly.
+- Action names and tags compare ignoring case. Role names, types, member names and path patterns compare exactly.
 - An unknown property, such as `path` instead of `paths`, makes the file unreadable rather than widening a rule: it then loads as a plain JSON file without roles, and agents that name its roles get "Role '...' is not defined.".
 
 ---
@@ -195,7 +195,7 @@ These deny rules apply to every agent and to `/mcp`, whatever the roles allow:
 | Agents (`LlmAgentBase` and every type derived from it) | All four | Reading, starting, resetting or changing agents, including themselves |
 | `Authorization` and `Role` | All four | Reading or granting themselves roles |
 
-They cannot be changed, because each closes a way for a client to gain more than its roles grant: a secret would leak, a configuration write could change an agent's `AllowedTools` or a device's address, a confirmation would be bypassed, and an agent that reaches agents or the roles could raise its own permissions. A deny always wins, so no role, `Everything` included, lifts them.
+They cannot be changed, because each closes a way for a client to gain more than its roles grant: a secret would leak, a configuration write could change an agent's `AllowedTools` or a device's address, a confirmation would be bypassed, and an agent that reaches agents or the roles could raise its own permissions. A deny always wins, so no role, `everything` included, lifts them.
 
 - **Confirmation first**: an operation that requires confirmation is refused with "'Name' requires confirmation by a person and cannot be called through MCP; run it from the HomeBlaze UI.", which names the actual reason. `list_methods` marks such methods with `requiresConfirmation`.
 - **Effects of operations**: the rules decide about members, not about what an operation does. An operation may still change configuration as part of its work, such as **Set Speed** of the sample motor setting `TargetSpeed`, so grant `execute` on operations as carefully as `invoke_operation`.
@@ -209,7 +209,7 @@ Only one `Authorization` subject may exist. The create dialog offers the type on
 
 - neither is used, and each, with each of its roles, shows the status "Only one Authorization subject is allowed; remove the others. Custom roles are unavailable until then.",
 - the built-in roles keep working,
-- an agent that names a custom role is denied everything with "Invalid roles: Role 'LightOperator' is unavailable: Only one Authorization subject is allowed; ...", until one of them is removed.
+- an agent that names a custom role is denied everything with "Invalid roles: Role 'light-operator' is unavailable: Only one Authorization subject is allowed; ...", until one of them is removed.
 
 ---
 
@@ -221,13 +221,13 @@ Each agent has the setting `Roles`, a list of role names:
 {
   "$type": "HomeBlaze.AI.Agents.ClaudeCli.ClaudeCliAgent",
   "name": "Light Assistant",
-  "roles": ["LightOperator"],
+  "roles": ["light-operator"],
   "allowedTools": ["browse", "search", "get_property", "list_methods", "invoke_query", "invoke_operation"]
 }
 ```
 
-- **Default**: `["Operator"]`, for a new agent and for a file without the setting, so `AllowedTools` is the gate of such an agent. Restrict an agent with `Reader` or a custom role.
-- **Edit form**: the Roles section offers the built-in roles and the custom roles. A name that is no role, such as a removed custom role, shows as an error chip that can be removed, and so does a custom role that exists but cannot be used, such as one whose name another role has as well, with the reason as its tooltip. At least one role is required, as an agent without roles is denied everything.
+- **Default**: `["operator"]`, for a new agent and for a file without the setting, so `AllowedTools` is the gate of such an agent. Restrict an agent with `reader` or a custom role.
+- **Edit form**: the Roles section offers the built-in roles and the custom roles. A name that is no role, such as a removed custom role, shows as an error chip that can be removed, and so does a custom role that exists but cannot be used, such as one whose name breaks the rule for names, with the reason as its tooltip. At least one role is required, as an agent without roles is denied everything.
 - **Settings tab**: lists the roles, and the reason when the agent is denied everything.
 - **When it applies**: each tool call takes the policy of the agent's roles when it starts and decides the whole call with it, so a change of the roles or of `Authorization.json` applies to the next tool call, also within a running turn and on the MCP route of a CLI agent. The tools a turn offers, its `AllowedTools`, and the "Invalid roles" status are taken when the turn starts.
 
@@ -236,10 +236,10 @@ Each agent has the setting `Roles`, a list of role names:
 When the roles cannot be used, the agent shows the status Error with "Invalid roles: " and the reason, such as:
 
 - "No roles are assigned.", for a `Roles` list left empty in the file,
-- "Role 'LightOperator' is not defined.", for a name that is no built-in or custom role,
+- "Role 'light-operator' is not defined.", for a name that is no built-in or custom role,
 - "A role name is empty.",
 - why a custom role does not compile, see [Custom Roles](#custom-roles),
-- "Role '...' is unavailable: ...", for a role with a reserved name or while [several Authorization subjects](#one-authorization-subject) exist.
+- "Role '...' is unavailable: ...", for a role whose name breaks the rule for names or while [several Authorization subjects](#one-authorization-subject) exist.
 
 Turns still run, but every tool call is denied, so the agent can tell you what it cannot do. The status is checked again when the agent starts, when its settings are saved, after each turn and when a role or the `Authorization` subject changes, so it follows an edit of `Authorization.json` without waiting for a turn.
 
@@ -247,7 +247,7 @@ Turns still run, but every tool call is denied, so the agent can tell you what i
 
 ## External MCP Clients
 
-Clients of `/mcp` use the role `Everything` with the system rules, and `McpServer:ReadOnly` still applies, see [Configuration](configuration.md#mcpserver). They therefore reach every subject but cannot read secrets, write configuration, run operations that require confirmation, reach agents, or read or change the `Authorization` subject and its roles. As for agents, `SetMetadata` refuses a call whose arguments do not have the shape of the method with a description of the arguments, and refuses as a missing one the metadata of a property or subject that the tools do not list. A property that the tools do not list, such as a configuration property without `[State]`, gives "The subject has no property '...'.", and a subject that the tools do not list, such as one of an excluded type, gives "No subject at '...' in this storage." A role per client is not available yet.
+Clients of `/mcp` use the role `everything` with the system rules, and `McpServer:ReadOnly` still applies, see [Configuration](configuration.md#mcpserver). They therefore reach every subject but cannot read secrets, write configuration, run operations that require confirmation, reach agents, or read or change the `Authorization` subject and its roles. As for agents, `SetMetadata` refuses a call whose arguments do not have the shape of the method with a description of the arguments, and refuses as a missing one the metadata of a property or subject that the tools do not list. A property that the tools do not list, such as a configuration property without `[State]`, gives "The subject has no property '...'.", and a subject that the tools do not list, such as one of an excluded type, gives "No subject at '...' in this storage." A role per client is not available yet.
 
 ---
 
@@ -261,7 +261,7 @@ The state a background run receives from the agent's `WatchPaths` is read with t
 
 When an agent or an `/mcp` client reads a page through the tools, a page expression renders only a property that is readable for the tools at its path: the property, every property on its path and every subject on the way readable. Anything else renders empty, as a secret does, and `ReadEvaluatedContent` with `includeSourcePaths` leaves out its path. So an expression below a branch the roles hide, such as `{{ /Devices/Cameras/Door/IsOpen }}` for a role that denies `read` on `Cameras`, renders empty although `IsOpen` itself is readable. Unlike the tools, an expression may read a member the tools do not list, such as a derived title, when its roles allow it. A value map that an expression applies with `map:` must be readable as well: one the roles hide gives "Cannot resolve map: name", as a missing one does.
 
-For an agent the policy comes from its roles; for `/mcp` clients it is `Everything` with the system rules, so an expression over the state of an agent renders empty for them. The check applies to queries, such as `ReadEvaluatedContent`, which evaluate pages. An operation runs without it, so the change handlers, renders and background work it starts are not restricted by the caller's roles. Pages that people open in the browser are not checked.
+For an agent the policy comes from its roles; for `/mcp` clients it is `everything` with the system rules, so an expression over the state of an agent renders empty for them. The check applies to queries, such as `ReadEvaluatedContent`, which evaluate pages. An operation runs without it, so the change handlers, renders and background work it starts are not restricted by the caller's roles. Pages that people open in the browser are not checked.
 
 ---
 

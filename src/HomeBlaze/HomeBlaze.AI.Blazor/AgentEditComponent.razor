@@ -279,11 +279,9 @@
         _maxToolCalls = agent.MaxToolCallsPerTurn;
         _roleNames = AuthorizationService.GetRoleNames();
         _unavailableRoles = AuthorizationService.GetUnavailableRoles();
-        // Role names ignore case, so a configured name is shown as the role it resolves to.
         _roles = agent.Roles
             .Where(role => !string.IsNullOrWhiteSpace(role))
-            .Select(role => _roleNames.FirstOrDefault(name => string.Equals(name, role, StringComparison.OrdinalIgnoreCase)) ?? role)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Distinct(StringComparer.Ordinal)
             .ToList();
         if (agent is ClaudeCliAgent cliAgent)
         {

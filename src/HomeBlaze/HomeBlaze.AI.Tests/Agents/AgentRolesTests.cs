@@ -150,13 +150,13 @@ public sealed class AgentRolesTests : IAsyncLifetime
     public async Task WhenTheRolesHideAPartOfAWatchedBranch_ThenTheBackgroundMessageLeavesItOut()
     {
         // Arrange
-        var graph = await CreateGraphAsync("# Notes", ("NoCellar", new Role
+        var graph = await CreateGraphAsync("# Notes", ("nocellar", new Role
         {
             Includes = [BuiltInRoles.OperatorName],
             Deny = [new PermissionRule { Paths = ["/Devices/Cellar/**"], Actions = [PermissionAction.Read] }]
         }));
         AddDevices(graph);
-        var agent = new FakeAgent(graph.AgentServices) { Roles = ["NoCellar"], WatchPaths = ["/Devices"], MinRunInterval = TimeSpan.Zero };
+        var agent = new FakeAgent(graph.AgentServices) { Roles = ["nocellar"], WatchPaths = ["/Devices"], MinRunInterval = TimeSpan.Zero };
         await AttachAndWaitForStartAsync(graph, agent);
 
         // Act
@@ -174,14 +174,14 @@ public sealed class AgentRolesTests : IAsyncLifetime
     public async Task WhenAWatchedChangeIsHiddenByTheRoles_ThenItStartsNoRunWhileAReadableOneDoes()
     {
         // Arrange
-        var graph = await CreateGraphAsync("# Notes", ("NoCellar", new Role
+        var graph = await CreateGraphAsync("# Notes", ("nocellar", new Role
         {
             Includes = [BuiltInRoles.OperatorName],
             Deny = [new PermissionRule { Paths = ["/Devices/Cellar/**"], Actions = [PermissionAction.Read] }]
         }));
         AddDevices(graph);
         var logger = new RecordingLogger();
-        var agent = new FakeAgent(graph.AgentServices, logger) { Roles = ["NoCellar"], WatchPaths = ["/Devices"], MinRunInterval = TimeSpan.Zero };
+        var agent = new FakeAgent(graph.AgentServices, logger) { Roles = ["nocellar"], WatchPaths = ["/Devices"], MinRunInterval = TimeSpan.Zero };
         await AttachAndWaitForStartAsync(graph, agent);
         var devices = (AgentTestRoot)graph.Root.Children["Devices"];
 
@@ -235,7 +235,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
             services => new FakeAgent(services),
             agent =>
             {
-                agent.Roles = ["Missing"];
+                agent.Roles = ["missing"];
                 agent.AllowedTools = ["get_property"];
                 agent.Handler = async (request, _, cancellationToken) =>
                 {
@@ -252,13 +252,13 @@ public sealed class AgentRolesTests : IAsyncLifetime
 
         // Assert
         Assert.Equal(ServiceStatus.Error, statusAfterStart.Status);
-        Assert.Contains("'Missing'", statusAfterStart.StatusMessage);
+        Assert.Contains("'missing'", statusAfterStart.StatusMessage);
         Assert.Equal(AgentTimelineEntryKind.Assistant, test.Agent.Timeline.Entries[^1].Kind);
         Assert.Contains("Path not found", getPropertyResult);
         var policy = Assert.IsType<AuthorizationMcpAccessPolicy>(((TestAgentToolSource)test.Services.ToolSource).LastAccessPolicy);
         Assert.Same(AuthorizationPolicy.DenyAll, policy.Policy);
         Assert.Equal(ServiceStatus.Error, test.Agent.Status);
-        Assert.Contains("'Missing'", test.Agent.StatusMessage);
+        Assert.Contains("'missing'", test.Agent.StatusMessage);
     }
 
     [Fact]
@@ -280,7 +280,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
         // Arrange
         await using var test = await AgentTestContext<FakeAgent>.StartAsync(
             services => new FakeAgent(services),
-            agent => agent.Roles = ["Missing"]);
+            agent => agent.Roles = ["missing"]);
 
         // Act
         test.Agent.Roles = [BuiltInRoles.ReaderName];
@@ -288,7 +288,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
 
         // Assert
         Assert.Equal(ServiceStatus.Running, test.Agent.Status);
-        Assert.DoesNotContain("'Missing'", test.Agent.StatusMessage ?? string.Empty);
+        Assert.DoesNotContain("'missing'", test.Agent.StatusMessage ?? string.Empty);
     }
 
     [Fact]
@@ -296,20 +296,20 @@ public sealed class AgentRolesTests : IAsyncLifetime
     {
         // Arrange
         var graph = await CreateGraphAsync("# Notes");
-        var agent = new FakeAgent(graph.AgentServices) { Roles = ["Late"] };
+        var agent = new FakeAgent(graph.AgentServices) { Roles = ["late"] };
         await AttachAndWaitForStartAsync(graph, agent);
         var statusBefore = (agent.Status, agent.StatusMessage);
         var authorization = Assert.IsType<Authorization.Authorization>(graph.Root.Children["Authorization"]);
 
         // Act
-        authorization.Roles = new Dictionary<string, Role> { ["Late"] = new() { Includes = [BuiltInRoles.ReaderName] } };
+        authorization.Roles = new Dictionary<string, Role> { ["late"] = new() { Includes = [BuiltInRoles.ReaderName] } };
 
         // Assert
         Assert.Equal(ServiceStatus.Error, statusBefore.Status);
-        Assert.Contains("'Late'", statusBefore.StatusMessage);
+        Assert.Contains("'late'", statusBefore.StatusMessage);
         // Status and message are written one after the other, so both are waited for.
         await AsyncTestHelpers.WaitUntilAsync(
-            () => agent.Status == ServiceStatus.Running && !(agent.StatusMessage ?? string.Empty).Contains("'Late'"),
+            () => agent.Status == ServiceStatus.Running && !(agent.StatusMessage ?? string.Empty).Contains("'late'"),
             message: "The roles error should clear.");
         Assert.Empty(agent.Requests);
     }
@@ -318,12 +318,12 @@ public sealed class AgentRolesTests : IAsyncLifetime
     public async Task WhenARoleIsRemovedDuringATurn_ThenTheNextToolCallIsRefused()
     {
         // Arrange
-        var graph = await CreateGraphAsync("# Notes", ("Custom", new Role { Includes = [BuiltInRoles.ReaderName] }));
+        var graph = await CreateGraphAsync("# Notes", ("custom", new Role { Includes = [BuiltInRoles.ReaderName] }));
         var authorization = Assert.IsType<Authorization.Authorization>(graph.Root.Children["Authorization"]);
         var results = new List<string>();
         var agent = new FakeAgent(graph.AgentServices)
         {
-            Roles = ["Custom"],
+            Roles = ["custom"],
             AllowedTools = ["get_property"],
             Handler = async (request, _, cancellationToken) =>
             {
@@ -350,12 +350,12 @@ public sealed class AgentRolesTests : IAsyncLifetime
     public async Task WhenARoleHidesAMethodDuringATurn_ThenTheNextListMethodsLeavesItOutAlsoWhenItsResultIsReadLater()
     {
         // Arrange
-        var graph = await CreateGraphAsync("# Notes", ("Custom", new Role { Includes = [BuiltInRoles.ReaderName] }));
+        var graph = await CreateGraphAsync("# Notes", ("custom", new Role { Includes = [BuiltInRoles.ReaderName] }));
         var authorization = Assert.IsType<Authorization.Authorization>(graph.Root.Children["Authorization"]);
         var results = new List<string>();
         var agent = new FakeAgent(graph.AgentServices)
         {
-            Roles = ["Custom"],
+            Roles = ["custom"],
             AllowedTools = ["list_methods"],
             Handler = async (request, _, cancellationToken) =>
             {
@@ -364,7 +364,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
                 results.Add(JsonSerializer.Serialize(await listMethods.Handler(input, cancellationToken)));
                 authorization.Roles = new Dictionary<string, Role>
                 {
-                    ["Custom"] = new()
+                    ["custom"] = new()
                     {
                         Includes = [BuiltInRoles.ReaderName],
                         Deny = [new PermissionRule { Members = [nameof(FluentStorageContainer.GetOrder)], Actions = [PermissionAction.Read] }]
@@ -393,8 +393,8 @@ public sealed class AgentRolesTests : IAsyncLifetime
     public async Task WhenAUsedRoleIsRemovedFromTheAuthorization_ThenTheAgentShowsTheErrorWithoutATurn()
     {
         // Arrange
-        var graph = await CreateGraphAsync("# Notes", ("Custom", new Role { Includes = [BuiltInRoles.ReaderName] }));
-        var agent = new FakeAgent(graph.AgentServices) { Roles = ["Custom"] };
+        var graph = await CreateGraphAsync("# Notes", ("custom", new Role { Includes = [BuiltInRoles.ReaderName] }));
+        var agent = new FakeAgent(graph.AgentServices) { Roles = ["custom"] };
         await AttachAndWaitForStartAsync(graph, agent);
         var statusBefore = agent.Status;
         var authorization = Assert.IsType<Authorization.Authorization>(graph.Root.Children["Authorization"]);
@@ -406,7 +406,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
         Assert.Equal(ServiceStatus.Running, statusBefore);
         // Status and message are written one after the other, so both are waited for.
         await AsyncTestHelpers.WaitUntilAsync(
-            () => agent.Status == ServiceStatus.Error && (agent.StatusMessage ?? string.Empty).Contains("'Custom'"),
+            () => agent.Status == ServiceStatus.Error && (agent.StatusMessage ?? string.Empty).Contains("'custom'"),
             message: "The roles error should be shown.");
     }
 
@@ -416,7 +416,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
         // Arrange
         var graph = await CreateGraphAsync(
             "Temperature: [{{ /Temperature }}], humidity: [{{ /Humidity }}]",
-            ("PageReader", new Role
+            ("page-reader", new Role
             {
                 Includes = [BuiltInRoles.ReaderName],
                 Deny = [new PermissionRule { Members = [nameof(AgentTestRoot.Humidity)], Actions = [PermissionAction.Read] }]
@@ -424,7 +424,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
         string? evaluated = null;
         var agent = new FakeAgent(graph.AgentServices)
         {
-            Roles = ["PageReader"],
+            Roles = ["page-reader"],
             AllowedTools = [HomeBlazeMcpToolProvider.InvokeQueryToolName],
             Handler = async (request, _, cancellationToken) =>
             {
@@ -719,7 +719,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
     {
         // Arrange
         var role = new Role { Includes = [BuiltInRoles.ReaderName] };
-        var graph = await CreateGraphAsync("# Notes", ("Custom", role));
+        var graph = await CreateGraphAsync("# Notes", ("custom", role));
         var agent = new FakeAgent(graph.AgentServices) { Roles = ["custom"] };
 
         // Act
@@ -727,7 +727,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
         var countWhenStarted = role.UsedByAgents;
         agent.Roles = [BuiltInRoles.OperatorName];
         var countAfterChange = role.UsedByAgents;
-        agent.Roles = ["Custom", BuiltInRoles.ReaderName];
+        agent.Roles = ["custom", BuiltInRoles.ReaderName];
         var countAfterChangeBack = role.UsedByAgents;
         graph.Root.Children = graph.Root.Children
             .Where(child => child.Key != "Agent")
