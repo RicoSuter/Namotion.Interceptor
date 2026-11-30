@@ -8,6 +8,7 @@ using HomeBlaze.Storage.Blazor;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -26,7 +27,7 @@ namespace HomeBlaze.Authentication.Blazor.Tests;
 /// A web application on a test server with the authentication of the application: a data directory in a temporary
 /// folder whose root is a storage of the folder <c>Files</c>, the authentication database in it, the request pipeline,
 /// the health endpoints, <c>/protected</c>, the files of the storages under <c>/files</c>, the test pages and the Blazor hub
-/// behind the gate of the app, the account endpoints, and <c>/mcp</c> behind the key of the MCP user. Started once <see cref="AuthenticationStartup"/> completed.
+/// behind the gate of the app, the account endpoints, and <c>/mcp</c>, which takes JSON with POST, behind the key of the MCP user. Started once <see cref="AuthenticationStartup"/> completed.
 /// </summary>
 internal sealed class AuthenticationTestHost : IAsyncDisposable
 {
@@ -196,7 +197,10 @@ internal sealed class AuthenticationTestHost : IAsyncDisposable
             .AddAdditionalAssemblies(typeof(AuthenticationWebExtensions).Assembly)
             .WithHomeBlazeAccountGate();
         application.MapHomeBlazeAccountEndpoints();
-        application.MapPost(McpPath, () => "mcp").AllowAnonymous();
+        // As MapMcp maps it without sessions.
+        application.MapPost(McpPath, () => "mcp").WithMetadata(new AcceptsMetadata(["application/json"])).AllowAnonymous();
+        // As MapStaticAssets maps it in Development, which changes what routing answers to another method than POST on /mcp.
+        application.MapMethods("{**path:file}", ["GET", "HEAD"], () => "file").WithOrder(int.MaxValue);
         application.MapGet(HoldPath, async (RequestHold hold) =>
         {
             await hold.HoldAsync();

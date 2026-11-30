@@ -108,43 +108,46 @@ public static class AuthenticationWebExtensions
     }
 
     /// <summary>
-    /// Adds the request pipeline of sign-in: "authentication unavailable" while the database cannot be used,
-    /// authentication, the refusal of every other endpoint than the app and the account endpoints while a person must
-    /// change their password, authorization with the fallback policy, rate limiting, the key check of the external MCP
-    /// endpoint and the origin check of the Blazor hub. Call it after HTTPS redirection and before antiforgery, map the
-    /// account endpoints with <see cref="AccountEndpoints.MapHomeBlazeAccountEndpoints"/>, and the app with
+    /// Adds the request pipeline of sign-in: "authentication unavailable" while the database cannot be used, the key
+    /// check of the external MCP endpoint, authentication, the refusal of every other endpoint than the app and the
+    /// account endpoints while a person must change their password, authorization with the fallback policy, rate limiting
+    /// and the origin check of the Blazor hub. Call it after HTTPS redirection and before antiforgery, map the account
+    /// endpoints with <see cref="AccountEndpoints.MapHomeBlazeAccountEndpoints"/>, and the app with
     /// <see cref="WithHomeBlazeAccountGate"/>.
     /// </summary>
     /// <param name="app">The application.</param>
     /// <param name="mcpPath">
-    /// The path of the external MCP endpoint, or null when there is none. Below it, the key of the MCP user is required as
-    /// a bearer token, so every request is refused with 401 while that user has no key, and every request that carries an
-    /// <c>Origin</c> header, which web pages send, is refused with 403. The endpoint itself must allow anonymous access, as it is not authenticated with the
-    /// session cookie.
+    /// The path of the external MCP endpoint, or null when there is none. At and below it, whatever the method and the
+    /// session, every request that carries an <c>Origin</c> header, which web pages send, is refused with 403, and any
+    /// other without the key of the MCP user as a bearer token with 401, so every one while that user has no key. With
+    /// the key, a request reaches only an endpoint that allows anonymous access, which the MCP endpoint must do, as it is
+    /// not authenticated with the session cookie, and must take only JSON with POST. Any other request gets 404 below the
+    /// path, 405 for another method and 415 for another content type. With the session of a person who must change their
+    /// password, a request with the key that reaches an endpoint is refused with 403.
     /// </param>
-    /// <exception cref="ArgumentException"><paramref name="mcpPath"/> is empty or does not start with a slash, or is a slash alone.</exception>
+    /// <exception cref="ArgumentException"><paramref name="mcpPath"/> is empty, does not start with a slash or ends with one.</exception>
     public static WebApplication UseHomeBlazeWebAuthentication(this WebApplication app, string? mcpPath = null)
     {
         ArgumentNullException.ThrowIfNull(app);
 
         // A string, as null converts to an empty PathString in a conditional expression. Every path starts with an empty
-        // one, so the key check would refuse the whole app.
-        if (mcpPath is not null && (mcpPath.Length < 2 || mcpPath[0] != '/'))
+        // one, so the key check would refuse the whole app, and none with one that ends with a slash, so it would be skipped.
+        if (mcpPath is not null && (mcpPath.Length < 2 || mcpPath[0] != '/' || mcpPath[^1] == '/'))
         {
-            throw new ArgumentException("The path of the MCP endpoint must start with a slash and name a segment; pass null when there is no endpoint.", nameof(mcpPath));
+            throw new ArgumentException("The path of the MCP endpoint must start with a slash, name a segment and not end with a slash; pass null when there is no endpoint.", nameof(mcpPath));
         }
 
         app.UseMiddleware<AuthenticationUnavailableMiddleware>();
+        if (mcpPath is not null)
+        {
+            // Before authentication and authorization, as no session and no challenge may answer in place of the key.
+            app.UseMiddleware<McpClientKeyMiddleware>(new PathString(mcpPath));
+        }
+
         app.UseAuthentication();
         app.UseMiddleware<MustChangePasswordMiddleware>();
         app.UseAuthorization();
         app.UseRateLimiter();
-        if (mcpPath is not null)
-        {
-            var path = new PathString(mcpPath);
-            app.UseWhen(context => context.Request.Path.StartsWithSegments(path), branch => branch.UseMiddleware<McpClientKeyMiddleware>());
-        }
-
         app.UseMiddleware<BlazorOriginCheckMiddleware>();
         return app;
     }

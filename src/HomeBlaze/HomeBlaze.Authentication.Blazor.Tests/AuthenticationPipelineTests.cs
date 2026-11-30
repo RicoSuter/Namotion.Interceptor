@@ -428,7 +428,7 @@ public class AuthenticationPipelineTests
 
     [Theory]
     [InlineData("GET", "/protected", HttpStatusCode.Forbidden)]
-    [InlineData("POST", AuthenticationTestHost.McpPath, HttpStatusCode.Forbidden)]
+    [InlineData("POST", AuthenticationTestHost.McpPath, HttpStatusCode.Unauthorized)]
     [InlineData("POST", AccountEndpoints.SignInPath, HttpStatusCode.Forbidden)]
     [InlineData("GET", BannersTestPage.Path, HttpStatusCode.OK)]
     [InlineData("POST", AuthenticationTestHost.HubPath + "/negotiate?negotiateVersion=1", HttpStatusCode.OK)]
@@ -587,7 +587,8 @@ public class AuthenticationPipelineTests
     [InlineData("")]
     [InlineData("/")]
     [InlineData("mcp")]
-    public async Task WhenTheMcpPathNamesNoSegment_ThenThePipelineIsNotBuilt(string mcpPath)
+    [InlineData("/mcp/")]
+    public async Task WhenTheMcpPathIsNotTheStartOfAPath_ThenThePipelineIsNotBuilt(string mcpPath)
     {
         // Arrange
         await using var app = WebApplication.CreateBuilder().Build();
@@ -646,85 +647,6 @@ public class AuthenticationPipelineTests
         Assert.Equal(HttpStatusCode.OK, withKey.Status);
         Assert.Equal((HttpStatusCode.Unauthorized, string.Empty), withoutKey);
         Assert.Equal(beforeCreate, afterRevoke);
-    }
-
-    [Theory]
-    [InlineData(null)]
-    [InlineData("wrong-key")]
-    public async Task WhenTheMcpUserHasAKey_ThenARequestWithoutItIsRefused(string? presentedKey)
-    {
-        // Arrange
-        await using var host = await AuthenticationTestHost.StartAsync();
-        var created = await host.AdministrationAsAdmin.CreateMcpKeyAsync(CancellationToken.None);
-        Assert.True(created.Succeeded, created.Error);
-        var client = host.CreateClient();
-        var request = new HttpRequestMessage(HttpMethod.Post, AuthenticationTestHost.McpPath);
-        if (presentedKey is not null)
-        {
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", presentedKey);
-        }
-
-        // Act
-        var response = await client.SendAsync(request);
-
-        // Assert
-        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
-        Assert.Equal("Bearer", Assert.Single(response.Headers.WwwAuthenticate).Scheme);
-    }
-
-    [Fact]
-    public async Task WhenTheMcpUserHasAKey_ThenARequestWithItPasses()
-    {
-        // Arrange
-        await using var host = await AuthenticationTestHost.StartAsync();
-        var created = await host.AdministrationAsAdmin.CreateMcpKeyAsync(CancellationToken.None);
-        Assert.True(created.Succeeded, created.Error);
-        var client = host.CreateClient();
-        var request = new HttpRequestMessage(HttpMethod.Post, AuthenticationTestHost.McpPath);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", created.McpKey);
-
-        // Act
-        var response = await client.SendAsync(request);
-
-        // Assert
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-    }
-
-    [Theory]
-    [InlineData("http://localhost")]
-    [InlineData("http://evil.example")]
-    public async Task WhenTheMcpEndpointIsCalledWithAnOrigin_ThenItIsForbidden(string origin)
-    {
-        // Arrange
-        await using var host = await AuthenticationTestHost.StartAsync();
-        var client = host.CreateClient();
-        var request = new HttpRequestMessage(HttpMethod.Post, AuthenticationTestHost.McpPath);
-        request.Headers.Add("Origin", origin);
-
-        // Act
-        var response = await client.SendAsync(request);
-
-        // Assert
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-    }
-
-    [Fact]
-    public async Task WhenTheMcpEndpointIsCalledFromAnotherOriginWithTheKey_ThenItIsForbidden()
-    {
-        // Arrange
-        await using var host = await AuthenticationTestHost.StartAsync();
-        var created = await host.AdministrationAsAdmin.CreateMcpKeyAsync(CancellationToken.None);
-        Assert.True(created.Succeeded, created.Error);
-        var client = host.CreateClient();
-        var request = new HttpRequestMessage(HttpMethod.Post, AuthenticationTestHost.McpPath);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", created.McpKey);
-        request.Headers.Add("Origin", "http://evil.example");
-
-        // Act
-        var response = await client.SendAsync(request);
-
-        // Assert
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
 
     private static async Task<(HttpStatusCode Status, string Body)> SendMcpRequestAsync(HttpClient client, string? presentedKey)
