@@ -388,7 +388,7 @@ public class PolicyUserPermissionsTests
         // Arrange
         await using var host = await AuthenticationTestHost.StartAsync();
         await using var scope = host.Services.CreateAsyncScope();
-        var authenticationState = await SignInAsync(scope.ServiceProvider, AdminSeeding.AdminUserName);
+        var authenticationState = await AuthenticationTestHost.SignInScopeAsync(scope.ServiceProvider, AdminSeeding.AdminUserName);
         var administration = scope.ServiceProvider.GetRequiredService<IUserAdministration>();
         var beforeSignOut = await administration.AddUserAsync("kid", null, [BuiltInRoles.ReaderName], CancellationToken.None);
 
@@ -410,7 +410,7 @@ public class PolicyUserPermissionsTests
         var addedBoss = await host.AdministrationAsAdmin.AddUserAsync("boss", null, [BuiltInRoles.EverythingName], CancellationToken.None);
         Assert.True(addedBoss.Succeeded, addedBoss.Error);
         await using var scope = host.Services.CreateAsyncScope();
-        var authenticationState = await SignInAsync(scope.ServiceProvider, "boss");
+        var authenticationState = await AuthenticationTestHost.SignInScopeAsync(scope.ServiceProvider, "boss");
         var administration = scope.ServiceProvider.GetRequiredService<IUserAdministration>();
         var signedOut = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         ((AuthenticationStateProvider)authenticationState).AuthenticationStateChanged += _ => signedOut.TrySetResult();
@@ -432,7 +432,7 @@ public class PolicyUserPermissionsTests
         // Arrange
         await using var host = await AuthenticationTestHost.StartAsync();
         await using var scope = host.Services.CreateAsyncScope();
-        var authenticationState = await SignInAsync(scope.ServiceProvider, AdminSeeding.AdminUserName);
+        var authenticationState = await AuthenticationTestHost.SignInScopeAsync(scope.ServiceProvider, AdminSeeding.AdminUserName);
 
         // Act
         var permissions = scope.ServiceProvider.GetRequiredService<IUserPermissions>();
@@ -447,22 +447,6 @@ public class PolicyUserPermissionsTests
         Assert.Equal(host.UserStore.GetUserId(AdminSeeding.AdminUserName), currentUser.UserId);
         Assert.Equal(PrincipalKind.Person, currentUser.Kind);
         Assert.Contains(BuiltInRoles.EverythingName, currentUser.Roles);
-    }
-
-    // Sets the authentication state of the circuit scope to the principal of the user named userName, as the circuit does.
-    private static async Task<IHostEnvironmentAuthenticationStateProvider> SignInAsync(IServiceProvider services, string userName)
-    {
-        var userManager = services.GetRequiredService<UserManager<ApplicationUser>>();
-        var user = (await userManager.FindByNameAsync(userName))!;
-        // As after setting a password, without which the person may do nothing.
-        user.MustChangePassword = false;
-        user.AllowsEmptyPassword = false;
-        Assert.True((await userManager.UpdateAsync(user)).Succeeded);
-        await services.GetRequiredService<UserStore>().RefreshUserAsync(user.Id, CancellationToken.None);
-        var principal = await services.GetRequiredService<IUserClaimsPrincipalFactory<ApplicationUser>>().CreateAsync(user);
-        var authenticationState = (IHostEnvironmentAuthenticationStateProvider)services.GetRequiredService<AuthenticationStateProvider>();
-        authenticationState.SetAuthenticationState(Task.FromResult(new AuthenticationState(principal)));
-        return authenticationState;
     }
 
     [Fact]

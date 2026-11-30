@@ -6,6 +6,7 @@ using HomeBlaze.Services;
 using HomeBlaze.Storage;
 using HomeBlaze.Storage.Blazor;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Metadata;
@@ -279,6 +280,25 @@ internal sealed class AuthenticationTestHost : IAsyncDisposable
         using var response = await browser.PostAsync($"{SignInPath}?userName={Uri.EscapeDataString(userName)}", new Dictionary<string, string>());
         response.EnsureSuccessStatusCode();
         Assert.True(browser.HasSessionCookie);
+    }
+
+    /// <summary>
+    /// Signs the user named <paramref name="userName"/>, who no longer must change their password, in to the scope of
+    /// <paramref name="services"/>, as the host does for a circuit, and returns the provider of its authentication state.
+    /// </summary>
+    public static async Task<IHostEnvironmentAuthenticationStateProvider> SignInScopeAsync(IServiceProvider services, string userName)
+    {
+        var userManager = services.GetRequiredService<UserManager<ApplicationUser>>();
+        var user = (await userManager.FindByNameAsync(userName))!;
+        // As after setting a password, without which the person may do nothing.
+        user.MustChangePassword = false;
+        user.AllowsEmptyPassword = false;
+        Assert.True((await userManager.UpdateAsync(user)).Succeeded);
+        await services.GetRequiredService<UserStore>().RefreshUserAsync(user.Id, CancellationToken.None);
+        var principal = await services.GetRequiredService<IUserClaimsPrincipalFactory<ApplicationUser>>().CreateAsync(user);
+        var authenticationState = (IHostEnvironmentAuthenticationStateProvider)services.GetRequiredService<AuthenticationStateProvider>();
+        authenticationState.SetAuthenticationState(Task.FromResult(new AuthenticationState(principal)));
+        return authenticationState;
     }
 
     /// <summary>
