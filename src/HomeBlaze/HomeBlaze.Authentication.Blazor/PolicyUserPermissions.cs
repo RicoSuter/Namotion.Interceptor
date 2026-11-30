@@ -54,6 +54,9 @@ internal sealed partial class PolicyUserPermissions : IUserPermissions, IDisposa
     public bool CanWrite(RegisteredSubjectProperty member) => _decisions.CanWrite(member);
 
     /// <inheritdoc />
+    public bool CanWriteMetadata(RegisteredSubject subject, string? propertyName) => _decisions.CanWriteMetadata(subject, propertyName);
+
+    /// <inheritdoc />
     public bool CanInvoke(RegisteredSubjectProperty member) => _decisions.CanInvoke(member);
 
     /// <inheritdoc />

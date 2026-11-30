@@ -140,6 +140,8 @@ internal sealed class McpPageReadAccess
         // A query only reads, so its reader neither writes nor runs anything, whatever the policy allows.
         public bool CanWrite(RegisteredSubjectProperty member) => false;
 
+        public bool CanWriteMetadata(RegisteredSubject subject, string? propertyName) => false;
+
         public bool CanInvoke(RegisteredSubjectProperty member) => false;
 
         public bool CanAdminister(RegisteredSubjectProperty member) => false;

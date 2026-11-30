@@ -22,6 +22,14 @@ public interface IUserPermissions
     /// <summary>Whether the user may change the value of <paramref name="member"/>.</summary>
     bool CanWrite(RegisteredSubjectProperty member);
 
+    /// <summary>
+    /// Whether the user may write the metadata of <paramref name="subject"/>, or of its property
+    /// <paramref name="propertyName"/>, whether or not it exists yet: as <see cref="CanWrite"/> answers for the member that
+    /// holds it or, while there is none, for the one the first write adds. It adds nothing to the subject. Ask it only
+    /// when there can be such metadata.
+    /// </summary>
+    bool CanWriteMetadata(RegisteredSubject subject, string? propertyName);
+
     /// <summary>Whether the user may run the method of <paramref name="member"/>: <c>administer</c> when it requires administration, else <c>execute</c>.</summary>
     bool CanInvoke(RegisteredSubjectProperty member);
 

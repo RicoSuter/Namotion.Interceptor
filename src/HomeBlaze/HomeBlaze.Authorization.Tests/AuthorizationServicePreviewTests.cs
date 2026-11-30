@@ -114,6 +114,8 @@ public sealed class AuthorizationServicePreviewTests : IDisposable
     [InlineData(" ")]
     [InlineData(BuiltInRoles.ReaderName)]
     [InlineData("everything")]
+    [InlineData("Custom")]
+    [InlineData("System")]
     public void WhenTheEditedRoleHasAnUnusableName_ThenThePreviewReturnsTheReason(string name)
     {
         // Act
@@ -132,7 +134,7 @@ public sealed class AuthorizationServicePreviewTests : IDisposable
 
         // Assert
         Assert.Same(AuthorizationPolicy.DenyAll, result.Policy);
-        Assert.Equal("Path pattern 'Home/**' of role 'custom' must start with '/'.", result.Error);
+        Assert.Equal("Path pattern 'Home/**' of role 'custom' must start with the path separator '/'.", result.Error);
     }
 
     [Fact]
@@ -146,7 +148,7 @@ public sealed class AuthorizationServicePreviewTests : IDisposable
 
         // Assert
         Assert.Same(AuthorizationPolicy.DenyAll, result.Policy);
-        Assert.Equal("Path pattern 'Home/**' of role 'bad' must start with '/'.", result.Error);
+        Assert.Equal("Path pattern 'Home/**' of role 'bad' must start with the path separator '/'.", result.Error);
     }
 
     [Fact]
@@ -203,10 +205,10 @@ public sealed class AuthorizationServicePreviewTests : IDisposable
 
     [Theory]
     [InlineData("", "A rule has an empty path.")]
-    [InlineData("Devices", "Path pattern 'Devices' must start with '/'.")]
+    [InlineData("Devices", "Path pattern 'Devices' must start with the path separator '/'.")]
     [InlineData("/ a", "Path pattern '/ a' has a segment with leading or trailing whitespace.")]
     [InlineData("/Devices[", "Path pattern '/Devices[' is malformed: ")]
-    [InlineData("/", "Path pattern '/' matches no member; use '/**' for every member, or '/*' for the members of the root.")]
+    [InlineData("/", "Path pattern '/' matches no member; use '/**' for the subject and everything below it, or '/*' for its members.")]
     [InlineData("/a//b", "Path pattern '/a//b' has an empty segment; '/' may only start a pattern and separate segments.")]
     [InlineData("/Devices/", "Path pattern '/Devices/' has an empty segment; '/' may only start a pattern and separate segments.")]
     public void WhenAPathPatternIsInvalid_ThenValidationReturnsTheErrorWithoutNamingARole(string pattern, string expectedStart)

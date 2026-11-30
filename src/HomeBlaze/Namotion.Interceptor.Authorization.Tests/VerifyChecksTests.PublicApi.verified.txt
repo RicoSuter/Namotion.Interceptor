@@ -23,6 +23,7 @@ namespace Namotion.Interceptor.Authorization
         public Namotion.Interceptor.Authorization.PermissionDecision Explain(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member, Namotion.Interceptor.Authorization.PermissionAction action) { }
         public Namotion.Interceptor.Authorization.VisibilityDecision ExplainVisibility(Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject) { }
         public bool IsAllowed(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member, Namotion.Interceptor.Authorization.PermissionAction action) { }
+        public bool IsAllowed(in Namotion.Interceptor.Authorization.MemberDescription member, Namotion.Interceptor.Authorization.PermissionAction action) { }
         public bool IsVisible(Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject) { }
     }
     [System.Text.Json.Serialization.JsonUnmappedMemberHandling(System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow)]
@@ -39,6 +40,10 @@ namespace Namotion.Interceptor.Authorization
     public interface IMemberTagProvider
     {
         System.Collections.Immutable.ImmutableArray<string> GetTags(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member);
+    }
+    public readonly struct MemberDescription
+    {
+        public MemberDescription(Namotion.Interceptor.Registry.Abstractions.RegisteredSubject parent, string name, System.Collections.Immutable.ImmutableArray<string> tags, string segment) { }
     }
     [System.Text.Json.Serialization.JsonConverter(typeof(Namotion.Interceptor.Authorization.PermissionActionJsonConverter))]
     public readonly struct PermissionAction : System.IEquatable<Namotion.Interceptor.Authorization.PermissionAction>

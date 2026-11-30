@@ -83,19 +83,27 @@ internal static class AgentMetadataAccess
 
     private static string? GetWriteError(RegisteredSubject target, string path, string? propertyName, McpServerConfiguration configuration)
     {
-        // A member that is added here and then refused keeps null, which is the same as no metadata: the tools do not
-        // list it and the next write sets it.
-        if (MetadataValues.GetOrAddMember(target, propertyName) is { } member)
+        if (MetadataValues.CanHaveMetadata(target, propertyName))
         {
-            return configuration.IsAllowed(member, McpAccessActions.Write) ? null : GetNotWritableMessage(path, propertyName);
+            return CanWriteMetadata(target, propertyName, configuration) ? null : GetNotWritableMessage(path, propertyName);
         }
 
-        // Without a member, the property cannot have metadata, which the method refuses, or the subject attached again
-        // since it was resolved, so that the policy did not decide on it.
+        // The property cannot have metadata, which the method refuses, or the subject attached again since it was
+        // resolved, so that the policy did not decide on it.
         return propertyName is not null && ReferenceEquals(target.Subject.TryGetRegisteredSubject(), target)
             ? null
             : GetNotWritableMessage(path, propertyName);
     }
+
+    /// <summary>
+    /// Gets whether the subject, or its property <paramref name="propertyName"/>, can have metadata and the access policy
+    /// of <paramref name="configuration"/> allows to write it, see <see cref="IMcpMetadataAccessPolicy"/>. Adds nothing,
+    /// as the write itself adds missing metadata.
+    /// </summary>
+    internal static bool CanWriteMetadata(RegisteredSubject subject, string? propertyName, McpServerConfiguration configuration)
+        => MetadataValues.CanHaveMetadata(subject, propertyName) &&
+            configuration.AccessPolicy is IMcpMetadataAccessPolicy policy &&
+            policy.CanWriteMetadata(subject, propertyName);
 
     /// <summary>
     /// Gets whether the metadata path of <paramref name="path"/> and <paramref name="propertyName"/>, see

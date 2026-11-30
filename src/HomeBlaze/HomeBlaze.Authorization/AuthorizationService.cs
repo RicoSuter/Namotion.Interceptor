@@ -19,8 +19,7 @@ namespace HomeBlaze.Authorization;
 /// </summary>
 /// <remarks>
 /// Thread-safe. A policy, once returned, never changes: a change of an <see cref="Authorization"/> or a <see cref="Role"/>
-/// gives the next call a newly compiled one. Statuses are updated
-/// in the background after such a change.
+/// gives the next call a newly compiled one. Statuses are updated in the background after such a change.
 /// </remarks>
 public sealed class AuthorizationService : IDisposable
 {
@@ -178,6 +177,17 @@ public sealed class AuthorizationService : IDisposable
     }
 
     /// <summary>
+    /// Gets the warnings of the path patterns of <paramref name="role"/>, see <see cref="GetPathPatternWarning"/>, each
+    /// once and worded as <see cref="Role.Warning"/> once the role is saved, or null.
+    /// </summary>
+    public string? GetPathPatternWarnings(AuthorizationRole role)
+    {
+        ArgumentNullException.ThrowIfNull(role);
+
+        return PathPatternChecks.JoinWarnings(role, GetPathPatternWarning);
+    }
+
+    /// <summary>
     /// Gets whether a deny rule matches at least one member of the known subjects for an action that applies to it, as
     /// <see cref="DenyRuleMatcher"/> tells, or null when the rule does not compile. A rule that matches nothing denies
     /// nothing. The answer is cached per rule, compared by value, until the graph changes.
@@ -214,9 +224,9 @@ public sealed class AuthorizationService : IDisposable
     public IReadOnlyList<string> GetRoleNames() => GetSnapshot().RoleNames;
 
     /// <summary>
-    /// Gets the custom roles that exist but cannot be used, by name, with the reason: a name that breaks the <see cref="NameRules"/> or is used by more than one role, see
-    /// <see cref="GetRoleNameError"/>, or any custom role while several <see cref="Authorization"/>
-    /// subjects exist. A custom role named like a built-in role is not listed, as the name means the built-in role.
+    /// Gets the custom roles that exist but cannot be used, by name, with the reason: a name that breaks the
+    /// <see cref="NameRules"/>, or any custom role while several <see cref="Authorization"/> subjects exist. A custom role
+    /// named like a built-in role is not listed, as the name means the built-in role.
     /// </summary>
     public IReadOnlyDictionary<string, string> GetUnavailableRoles() => GetSnapshot().UnavailableRoles;
 
@@ -275,12 +285,7 @@ public sealed class AuthorizationService : IDisposable
         }
 
         Interlocked.Increment(ref _version);
-        ScheduleRefresh();
-    }
-
-    private void ScheduleRefresh()
-    {
-        if (!_isDisposed && Interlocked.Exchange(ref _isRefreshScheduled, 1) == 0)
+        if (Interlocked.Exchange(ref _isRefreshScheduled, 1) == 0)
         {
             ThreadPool.UnsafeQueueUserWorkItem(static service => service.Refresh(), this, preferLocal: false);
         }

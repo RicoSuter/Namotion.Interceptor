@@ -44,7 +44,7 @@ public class FixedPermissionsTests
         Assert.All(unrestrictedNames, answer => Assert.True(answer.Value, answer.Key));
     }
 
-    // Calls every method of IUserPermissions with a registered member, its subject or a set of roles; a method that takes
+    // Calls every method of IUserPermissions with a registered member, its subject, the name of a property or a set of roles; a method that takes
     // anything else, or answers with anything but a decision or role names, fails the test, so that a new question is
     // answered here as well. GetValue gives a value, not a decision, and is asked only for a member CanRead allows. With
     // names, gives for each method answering with role names whether it named none.
@@ -61,6 +61,7 @@ public class FixedPermissionsTests
             {
                 var type when type == typeof(RegisteredSubjectProperty) => (object)member,
                 var type when type == typeof(RegisteredSubject) => registered,
+                var type when type == typeof(string) => member.Name,
                 var type when type == typeof(IReadOnlyCollection<string>) => new[] { "reader" },
                 var type => throw new InvalidOperationException($"{method.Name} takes a {type.Name}, which this test cannot give.")
             }).ToArray();

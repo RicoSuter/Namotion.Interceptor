@@ -14,7 +14,7 @@ using Xunit;
 namespace HomeBlaze.Authorization.Blazor.Tests;
 
 /// <summary>
-/// Renders the role editor over a graph with the custom roles Kitchen and Garden, with the services it needs, a fake role store, a viewer who may do everything until a test restricts them, and helpers
+/// Renders the role editor over a graph with the custom roles kitchen and garden, with the services it needs, a fake role store, a viewer who may do everything until a test restricts them, and helpers
 /// to drive its rule cards.
 /// </summary>
 public abstract class RoleEditorTestContext : BunitContext, IAsyncLifetime

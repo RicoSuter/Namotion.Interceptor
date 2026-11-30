@@ -186,7 +186,7 @@ public class MarkdownReadAccessTests
         {
             Name = "no-blocks",
             Allow = [new PermissionRule { Actions = [PermissionAction.Read] }],
-            Deny = [new PermissionRule { Paths = [holdingPath], Actions = [PermissionAction.Read] }]
+            Deny = [new PermissionRule { Paths = [$"/{holdingPath}"], Actions = [PermissionAction.Read] }]
         };
         var policy = AuthorizationDefinition.Create(
             [role], SystemRules.For(PrincipalKind.Person), AuthorizationActions.All, pathProvider, new HomeBlazeMemberTagProvider())
@@ -277,6 +277,8 @@ public class MarkdownReadAccessTests
         public bool CanRead(RegisteredSubjectProperty member) => canRead(member);
 
         public bool CanWrite(RegisteredSubjectProperty member) => true;
+
+        public bool CanWriteMetadata(RegisteredSubject subject, string? propertyName) => true;
 
         public bool CanInvoke(RegisteredSubjectProperty member) => true;
 
