@@ -24,6 +24,8 @@ namespace Namotion.Devices.Philips.Hue
         [HomeBlaze.Abstractions.Attributes.State(Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Watt)]
         [Namotion.Interceptor.Attributes.Derived]
         public decimal? CombinedPower { get; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public string? HostAddress { get; set; }
         [Namotion.Interceptor.Attributes.Derived]
         public string? IconColor { get; }
         [Namotion.Interceptor.Attributes.Derived]
@@ -67,6 +69,7 @@ namespace Namotion.Devices.Philips.Hue
         protected void RaisePropertyChanged(string propertyName) { }
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
         public static System.TimeSpan GetEffectiveInterval(System.TimeSpan configured, int defaultSeconds) { }
+        public static string? ValidateHostAddress(string? hostAddress) { }
     }
     public sealed class HueBridgeDiscovery : HomeBlaze.Abstractions.Discovery.SubjectDiscovery<Namotion.Devices.Philips.Hue.HueBridge, Namotion.Devices.Philips.Hue.HueDiscoveredBridge>
     {
