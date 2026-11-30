@@ -63,15 +63,15 @@ A changed `Name` applies at once. A changed connection, option, home ID or `IsHi
 
 ### Names and Hidden Devices
 
-The edit dialog of the hub lists every node of the network with its model and status, and the entries of nodes that are no longer in the network. A name and the hidden flag can also be set in the edit dialog of a device. Both are stored in the hub's `DeviceConfigurations`, because a device has no configuration of its own.
+The **Devices** tab of the hub's edit dialog lists every node of the network with its model and status, and the entries of nodes that are no longer in the network. The list stays current while the dialog is open, also when the hub connects meanwhile. The **Hub** tab has the connection and the options, and a red dot marks it while its values are not valid, which also disables **Save**. A name and the hidden flag can also be set in the edit dialog of a device. Both are stored in the hub's `DeviceConfigurations`, because a device has no configuration of its own.
 
-A hidden device gets no subject, and the hub sends its node nothing, not even during the interview. A node that left the network loses its subject at the next connect; its entry in `DeviceConfigurations` stays until it is removed in the hub's edit dialog, which shows it as "not in the network" while the hub is connected to the stick of the configured network. The table shows the nodes of the last connection.
+A hidden device gets no subject, and the hub sends its node nothing, not even during the interview. A node that left the network loses its subject at the next connect; its entry in `DeviceConfigurations` stays until it is removed in the hub's edit dialog, which shows it as "not in the network" while the hub is connected to the stick of the configured network. The **Devices** tab shows the nodes of the last connection.
 
-Saving the hub's edit dialog changes only the rows edited there, so a name saved meanwhile in the edit dialog of a device or in another browser tab is kept. While the stick belongs to another network, the edit dialog of a device shows no name and refuses to save one, as the entries belong to the configured network.
+Saving the hub's edit dialog changes only the rows edited there, so a name saved meanwhile in the edit dialog of a device or in another browser tab is kept for every other row. An edited row replaces the whole entry of its device, the name and the hidden flag. A row edited back to its current values is not changed. While the stick belongs to another network, the edit dialog of a device shows no name and refuses to save one, as the entries belong to the configured network.
 
 ## Home ID
 
-Every Z-Wave network has a home ID, which the stick keeps in its memory. The hub stores it in `HomeId` at the first connect. When the hub later finds a stick with another home ID, such as another stick or a stick that was reset, it reports that the stick belongs to another network and does not apply the names and hidden devices, as they belong to other devices. Either plug in the right stick, or check **Use the stick's network** in the hub's edit dialog to apply the configuration to the new network: this clears `HomeId`, so the hub takes the new home ID at the next connect. Setting `homeId` to `null` in the JSON file does the same.
+Every Z-Wave network has a home ID, which the stick keeps in its memory. The hub stores it in `HomeId` at the first connect. When the hub later finds a stick with another home ID, such as another stick or a stick that was reset, it reports that the stick belongs to another network and does not apply the names and hidden devices, as they belong to other devices. The hub then replaces every device and component, as the node IDs of the other network name other devices. Either plug in the right stick, or check **Use the stick's network** above the tabs of the hub's edit dialog to apply the configuration to the new network: this clears `HomeId`, so the hub takes the new home ID at the next connect. Setting `homeId` to `null` in the JSON file does the same.
 
 The hub shows the home ID masked, with only its last byte, so that a screenshot does not identify the network.
 
@@ -123,7 +123,13 @@ Each node of the network except the controller and the hidden ones is a `ZWaveDe
 
 A configuration value is signed: 1 byte holds -128 to 127, 2 bytes -32768 to 32767 and 4 bytes -2147483648 to 2147483647. A manual that lists an unsigned value above that range, such as 200 for 1 byte, means the same bytes, which are entered minus 256 for 1 byte (200 becomes -56), minus 65536 for 2 bytes and minus 4294967296 for 4 bytes. A value that does not fit its size is refused before anything is sent.
 
-The operations are available while the stick is connected. The edit dialog of a device also shows the device database entry (manufacturer, model, firmware, manual, inclusion, exclusion, reset and wake-up instructions), a form to set a configuration parameter, which checks the number and the value for the size and asks for confirmation before it writes, and buttons for Ping, Refresh and Interview Again. While a request waits for a sleeping device, the dialog says so.
+The operations are available while the stick is connected. The edit dialog of a device has three tabs:
+
+- **General**: the name and the hidden flag, and buttons for Ping, Refresh and Interview Again.
+- **Device**: the product code and firmware, the device database entry (manufacturer, model, manual, and the inclusion, exclusion, reset and wake-up instructions) and the lifeline warning.
+- **Configuration**: a form to set a configuration parameter, which checks the number and the value for the size and asks for confirmation before it writes.
+
+While a Refresh or a parameter Set waits for a sleeping device, the dialog says so below the tabs.
 
 A request to a sleeping device waits for its next wake-up, at most 10 minutes, and then fails. A request to a dead device is still sent, so that a device that was powered again can be reached; when it fails, the error says that the device is presumed dead.
 
@@ -194,13 +200,13 @@ A held key without a further Key Held Down within 400 ms (60 seconds when the de
 
 ### Generic Notifications and Sensors
 
-Every notification also updates the entry of its type in `Notifications` (`ZWaveNotification` with `NotificationType`, `Event`, `EventLabel` and `Status`), also the version 1 alarms and the Sensor Alarm types without a component. The key is `"{endpoint}-{Type}"`, such as `"0-AccessControl"`, `"0-Alarm{type}"` for a version 1 alarm and `"0-SensorAlarm{type}"`.
+A notification also updates the entry of its type in `Notifications` (`ZWaveNotification` with `NotificationType`, `Event`, `EventLabel` and `Status`), when the entry exists or its report is allowed to create it. This includes the version 1 alarms and the Sensor Alarm types without a component. The key is `"{endpoint}-{Type}"`, such as `"0-AccessControl"`, `"0-Alarm{type}"` for a version 1 alarm and `"0-SensorAlarm{type}"`.
 
 Measurements without a contract go to `Sensors` (`ZWaveSensor` with `SensorType`, `Value` and `Unit`). A Multilevel Sensor entry is named after its sensor type, such as `"0-Voltage"` (an unknown type is `"0-Type{n}"`), a meter entry after the meter type and quantity, such as `"0-ElectricVoltage"`, and a Binary Sensor entry `"0-Binary{Type}"` with the value 1 or 0.
 
 ## Interview and Node Cache
 
-The hub interviews each device once: its protocol information, manufacturer, versions, command classes, endpoints and what each command class supports. These static facts are kept in `ZWave/NodeCache/` of the data folder, keyed by home ID, so that after a restart the hub only reads the current values. Readings are not cached and are null until the device reports or the refresh reads them. Components are created when the interview of a device is complete; capabilities whose supported values the device cannot report (older command class versions) get their component from the first report.
+The hub interviews each device once: its protocol information, manufacturer, versions, command classes, endpoints and what each command class supports. These static facts are kept in `ZWave/NodeCache/` of the data folder, keyed by home ID, so that after a restart the hub only reads the current values. Readings are not cached and are null until the device reports or the refresh reads them. Components are created when the interview of a device is complete; capabilities whose supported values the device cannot report (older command class versions) get their component from the first report; an alarm, presence or tamper component only from a report that sets it, not from one that clears it.
 
 A sleeping device is interviewed and refreshed when it wakes up, which can take hours for some devices; press its button to wake it up sooner. The interview of a device that does not answer is given up after five attempts and shows as given up; the next connect or **Interview Again** starts it again.
 
@@ -239,5 +245,5 @@ See [Home ID](#home-id).
 
 - The hub uses the Z-Wave SDK `Namotion.ZWave`, which implements the Serial API, the interview, the node cache and the command classes.
 - After a connection failure the hub connects again after 3 seconds, doubling up to 5 minutes, and resets the delay after a successful connect. A configuration change that needs a new connection connects at once.
-- The device and component subjects are kept across reconnects and bound to the new connection, so pages, automations and history keep pointing at the same subjects.
+- The device and component subjects are kept across reconnects to the same network and bound to the new connection, so pages, automations and history keep pointing at the same subjects. A stick with another home ID replaces every device and component.
 - The SDK raises its events one at a time on its dispatch loop, and all components change there, except the timed reset of the tamper sensor and of a held button, which guard their own state.
