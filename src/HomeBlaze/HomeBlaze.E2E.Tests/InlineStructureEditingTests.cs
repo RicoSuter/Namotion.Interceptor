@@ -901,6 +901,7 @@ public class InlineStructureEditingTests
 
         // The editor only knows its block regions once the decorations are applied, and a click before reveals nothing.
         await Assertions.Expect(page.Locator(".subject-block-decoration").First).ToBeVisibleAsync(new() { Timeout = Timeout });
+        await WaitForMotorNoticeAsync(page);
         return page;
     }
 
@@ -949,8 +950,18 @@ public class InlineStructureEditingTests
         public double Height { get; set; }
     }
 
-    private Task<IPage> OpenPageInInlineModeAsync(string content = Content, BrowserNewContextOptions? contextOptions = null) =>
-        _fixture.OpenDemoPageInInlineModeAsync(PageName, content, contextOptions);
+    private async Task<IPage> OpenPageInInlineModeAsync(string content = Content, BrowserNewContextOptions? contextOptions = null)
+    {
+        var page = await _fixture.OpenDemoPageInInlineModeAsync(PageName, content, contextOptions);
+        await WaitForMotorNoticeAsync(page);
+        return page;
+    }
+
+    // The first test to write the page creates its motor, whose widget shows a notice about its speed only once the motor
+    // runs. The notice moves the blocks below the motor, and a forced click, which does not check what it hits, would land
+    // on another block if that happened after it read the position of its target.
+    private static Task WaitForMotorNoticeAsync(IPage page) =>
+        Assertions.Expect(page.GetByText(new Regex("Adjusting|At target speed"))).ToBeVisibleAsync(new() { Timeout = Timeout });
 
     // A row can be selected once its list is. The list has a bar with a move button as well, so the bar is returned only
     // once it belongs to the row.
