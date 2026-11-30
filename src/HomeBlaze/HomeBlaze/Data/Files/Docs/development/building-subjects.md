@@ -1796,6 +1796,7 @@ Edit components provide configuration forms:
 | `IsDirtyChanged` | Event fired when dirty state changes |
 | `IsCreating` | Set by the hosting panel: `true` while the subject is being created, `false` while it is edited |
 | `SaveAsync` | Persist changes |
+| `SavedSubject` | The subject whose configuration the host writes after `SaveAsync`; null, the default, for the edited subject. Only a component that replaces the edited subject sets it |
 
 A component raises `IsValidChanged` whenever `IsValid` changes. The remarks on `ISubjectEditComponent.IsValidChanged` describe what the dialogs and the page editor do with it. The handler of `@bind-Value:after` runs each time the bound value is committed, whichever way it changed (typing, pasting, autofill), which a key handler such as `OnKeyUp` does not cover. A text field commits its value when it loses focus, and with `Immediate="true"` on every keystroke.
 

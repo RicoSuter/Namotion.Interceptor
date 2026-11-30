@@ -274,7 +274,7 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
         await component.InvokeAsync(autocomplete.Instance.CloseMenuAsync);
 
         // Assert
-        Assert.Equal(["Rol"], role.Allow[0].Types.ToArray());
+        Assert.Equal(["Rol"], Graph.GetRole("kitchen").Allow[0].Types.ToArray());
         Assert.Equal(["Rol"], component.Instance.GetEditedRole().Allow[0].Types.ToArray());
     }
 

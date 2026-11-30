@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using HomeBlaze.Storage.Abstractions;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;
@@ -12,7 +13,7 @@ namespace HomeBlaze.Authorization.Tests;
 [InterceptorSubject]
 public partial class RecordingConfigurationWriter : IConfigurationWriter
 {
-    private readonly List<(IInterceptorSubject Subject, string[] RoleNames)> _writes = [];
+    private readonly ConcurrentQueue<(IInterceptorSubject Subject, string[] RoleNames)> _writes = new();
 
     [InlinePaths]
     public partial Dictionary<string, IInterceptorSubject> Children { get; set; }
@@ -28,7 +29,7 @@ public partial class RecordingConfigurationWriter : IConfigurationWriter
     /// <summary>The exception a write fails with, or null.</summary>
     internal Exception? WriteException { get; set; }
 
-    internal IReadOnlyList<(IInterceptorSubject Subject, string[] RoleNames)> Writes => _writes;
+    internal IReadOnlyList<(IInterceptorSubject Subject, string[] RoleNames)> Writes => [.. _writes];
 
     public Task<bool> WriteConfigurationAsync(IInterceptorSubject subject, CancellationToken cancellationToken)
     {
@@ -37,7 +38,7 @@ public partial class RecordingConfigurationWriter : IConfigurationWriter
             return Task.FromException<bool>(exception);
         }
 
-        _writes.Add((subject, subject is Authorization authorization ? [.. authorization.Roles.Keys] : []));
+        _writes.Enqueue((subject, subject is Authorization authorization ? [.. authorization.Roles.Keys] : []));
         return Task.FromResult(IsWriting);
     }
 }

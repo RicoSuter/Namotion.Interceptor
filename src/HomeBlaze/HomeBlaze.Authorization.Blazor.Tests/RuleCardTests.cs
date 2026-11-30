@@ -223,7 +223,7 @@ public sealed class RuleCardTests : RoleEditorTestContext
         // Assert
         Assert.Equal(
             [new PermissionRule { Paths = ["/Devices/*"], Types = ["TestDevice"], Members = ["Temperature"], Actions = [PermissionAction.Read] }],
-            role.Allow);
+            Graph.GetRole("kitchen").Allow);
     }
 
     [Fact]
@@ -232,7 +232,6 @@ public sealed class RuleCardTests : RoleEditorTestContext
         // Arrange
         var role = Graph.GetRole("kitchen");
         role.Allow = [new PermissionRule { Actions = [PermissionAction.Read] }];
-        var oldAllow = role.Allow;
         var component = RenderEditor(role);
         var validity = new List<bool>();
         component.Instance.IsValidChanged += validity.Add;
@@ -244,7 +243,7 @@ public sealed class RuleCardTests : RoleEditorTestContext
 
         // Assert
         Assert.False(component.Instance.IsValid);
-        Assert.Same(oldAllow, role.Allow);
+        Assert.Same(role, Graph.GetRole("kitchen"));
         Assert.Single(component.FindAll("[data-testid='role-edit-tab-allow-error']"));
 
         // Act
@@ -538,7 +537,8 @@ public sealed class RuleCardTests : RoleEditorTestContext
         // Assert
         var chip = component.Find("[data-testid='role-edit-allow-rule-0'] [data-testid='rule-paths-chip']");
         Assert.DoesNotContain("mud-chip-color-error", chip.ClassName);
-        Assert.Equal([rule], role.Allow);
+        Assert.NotSame(role, Graph.GetRole("kitchen"));
+        Assert.Equal([rule], Graph.GetRole("kitchen").Allow);
     }
 
     [Theory]

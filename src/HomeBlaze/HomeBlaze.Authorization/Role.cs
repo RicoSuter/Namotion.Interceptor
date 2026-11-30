@@ -11,8 +11,9 @@ namespace HomeBlaze.Authorization;
 
 /// <summary>
 /// A custom role of an <see cref="Authorization"/>: rules that allow, rules that deny, and the roles it includes.
-/// Its name is its key in <see cref="Authorization.Roles"/>, see <see cref="Title"/>. Each list is replaced as a whole; a
-/// list must not be changed after it is assigned, as only an assignment gives principals a newly compiled policy.
+/// Its name is its key in <see cref="Authorization.Roles"/>, see <see cref="Title"/>. Editing or renaming it replaces it by
+/// a new role, so a role that its <see cref="Authorization"/> no longer holds was changed since. A list must not be
+/// changed after it is assigned, as only an assignment gives principals a newly compiled policy.
 /// </summary>
 [Description("Custom role with the rules it allows and denies")]
 [DisplayName("Role")]
@@ -99,12 +100,13 @@ public partial class Role : IConfigurable, ITitleProvider, IIconProvider
     }
 
     /// <summary>
-    /// Moves this role with its rules to the key <paramref name="name"/>, trimmed, in a new <see cref="Authorization.Roles"/>
-    /// dictionary, and writes the configuration. The same name changes nothing.
+    /// Replaces this role by a new one with the same includes and rules under the key <paramref name="name"/>, trimmed, in
+    /// a new <see cref="Authorization.Roles"/> dictionary, and writes the configuration. The same name changes nothing.
     /// </summary>
     /// <exception cref="InvalidOperationException">
-    /// No <see cref="Authorization"/> holds the role; the name is empty, cannot name a custom role or names another role; or the
-    /// configuration was not or could not be written, in which case the role stays renamed.
+    /// No <see cref="Authorization"/> holds this role any more; the name is empty, cannot name a custom role or names
+    /// another role; the role could not be used under it, such as for an include cycle; or the configuration was not or
+    /// could not be written, in which case the role stays renamed.
     /// </exception>
     [Operation(Title = "Rename", Description = "Gives the role another name and keeps its rules. Agents and roles that name it by its old name report it as unknown until they are given the new name. Agents and roles that already name the new name get its rules.", Icon = "DriveFileRenameOutline", RequiresConfirmation = true)]
     public Task RenameAsync(string name, [FromServices] AuthorizationService authorizationService, [FromServices] RootManager rootManager) =>
@@ -114,11 +116,11 @@ public partial class Role : IConfigurable, ITitleProvider, IIconProvider
     /// Leaves this role out of a new <see cref="Authorization.Roles"/> dictionary and writes the configuration.
     /// </summary>
     /// <exception cref="InvalidOperationException">
-    /// No <see cref="Authorization"/> holds the role, or the configuration was not or could not be written, in which case the role stays deleted.
+    /// No <see cref="Authorization"/> holds this role any more, or the configuration was not or could not be written, in
+    /// which case the role stays deleted.
     /// </exception>
     [Operation(Title = "Delete", Description = "Deletes the role. Agents and roles that name it report it as unknown afterwards.", Icon = "Delete", RequiresConfirmation = true, Purpose = OperationPurpose.Delete)]
-    public Task DeleteAsync([FromServices] AuthorizationService authorizationService, [FromServices] RootManager rootManager) =>
-        RoleEdits.DeleteAsync(this, authorizationService, rootManager);
+    public Task DeleteAsync([FromServices] RootManager rootManager) => RoleEdits.DeleteAsync(this, rootManager);
 
     public Task ApplyConfigurationAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 }

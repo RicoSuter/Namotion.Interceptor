@@ -179,6 +179,27 @@ internal sealed class AuthorizationSnapshot
             roles, [name], RuleChecks.GetErrors(roles), new RoleCompiler(roles, _pathProvider));
     }
 
+    /// <summary>
+    /// Gets why the role named <paramref name="name"/> cannot be used when <paramref name="customRoles"/> are the custom
+    /// roles, or null: its name, or why it does not compile with the roles it includes. No other role matters.
+    /// </summary>
+    public static string? GetRoleError(string name, IReadOnlyDictionary<string, Role> customRoles, PathProviderBase pathProvider)
+    {
+        if (GetNameError(name) is { } nameError)
+        {
+            return nameError;
+        }
+
+        ImmutableArray<AuthorizationRole> roles =
+        [
+            .. BuiltInRoles.All,
+            .. customRoles
+                .Where(static entry => entry.Value is not null && GetNameError(entry.Key) is null)
+                .Select(static entry => ToAuthorizationRole(entry.Key, entry.Value))
+        ];
+        return Compile(roles, [name], RuleChecks.GetErrors(roles), new RoleCompiler(roles, pathProvider)).Error;
+    }
+
     private AuthorizationResult Compile(string[] roleNames)
     {
         foreach (var name in roleNames)

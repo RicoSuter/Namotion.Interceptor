@@ -1,28 +1,32 @@
 using HomeBlaze.Services;
+using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Registry;
 
 namespace HomeBlaze.Authorization.Internal;
 
 /// <summary>
-/// Adds, renames and deletes custom roles for the operations of <see cref="Authorization"/> and <see cref="Role"/>: each
-/// checks and changes <see cref="Authorization.Roles"/> under <see cref="AuthorizationEditLock"/> in one update of the
-/// <see cref="AuthorizationService"/>, then writes the configuration as the save of an edit dialog does.
+/// Adds, edits, renames and deletes custom roles. Each change assigns a changed copy of <see cref="Authorization.Roles"/>
+/// once, with a new <see cref="Role"/> in place of a changed one, so that nothing sees a part of it. A role that the
+/// <see cref="Authorization"/> no longer holds was changed since, which refuses every change made through it.
 /// </summary>
 internal static class RoleEdits
 {
-    public const string DetachedMessage = "The role is not part of an Authorization subject. It may have been deleted, or its file reloaded.";
+    public const string ChangedMessage =
+        "The role was changed, renamed or deleted, or its file was reloaded, since it was opened. Open it again and repeat the change.";
 
     public const string DetachedAuthorizationMessage = "The Authorization subject is not part of the graph. It may have been deleted.";
 
-    public static async Task AddAsync(
-        Authorization authorization, string name, AuthorizationService authorizationService, RootManager rootManager)
+    // Held from reading the roles until they are assigned, so that no other role edit lands in between, and never across
+    // an await. A reload of the file assigns the roles without it, so one that lands in between can still be overwritten.
+    private static readonly Lock EditLock = new();
+
+    public static async Task AddAsync(Authorization authorization, string name, RootManager rootManager)
     {
         ArgumentNullException.ThrowIfNull(name);
-        ArgumentNullException.ThrowIfNull(authorizationService);
         ArgumentNullException.ThrowIfNull(rootManager);
 
         var roleName = name.Trim();
-        lock (AuthorizationEditLock.Instance)
+        lock (EditLock)
         {
             if (authorization.TryGetRegisteredSubject() is not { IsAttached: true })
             {
@@ -31,15 +35,42 @@ internal static class RoleEdits
 
             var roles = authorization.Roles;
             ThrowIfInvalid(roleName, roles);
-            var changed = CopyRoles(roles, except: null);
-            changed.Add(roleName, new Role());
-            using (authorizationService.BeginUpdate())
+            authorization.Roles = new Dictionary<string, Role>(roles ?? new Dictionary<string, Role>(), StringComparer.Ordinal)
             {
-                authorization.Roles = changed;
-            }
+                [roleName] = new()
+            };
         }
 
         await PersistAsync(authorization, rootManager, $"The role '{roleName}' was added");
+    }
+
+    public static Role Edit(
+        Authorization authorization,
+        Role role,
+        IReadOnlyList<string> includes,
+        IReadOnlyList<PermissionRule> allow,
+        IReadOnlyList<PermissionRule> deny,
+        AuthorizationService authorizationService)
+    {
+        ArgumentNullException.ThrowIfNull(role);
+        ArgumentNullException.ThrowIfNull(includes);
+        ArgumentNullException.ThrowIfNull(allow);
+        ArgumentNullException.ThrowIfNull(deny);
+        ArgumentNullException.ThrowIfNull(authorizationService);
+
+        var edited = new Role { Includes = [.. includes], Allow = [.. allow], Deny = [.. deny] };
+        lock (EditLock)
+        {
+            var (holder, name, roles) = GetHolder(role);
+            if (!ReferenceEquals(holder, authorization))
+            {
+                throw new InvalidOperationException(ChangedMessage);
+            }
+
+            authorization.Roles = ReplaceRole(roles, role, name, edited, authorizationService);
+        }
+
+        return edited;
     }
 
     public static async Task RenameAsync(Role role, string name, AuthorizationService authorizationService, RootManager rootManager)
@@ -50,7 +81,7 @@ internal static class RoleEdits
 
         var newName = name.Trim();
         Authorization authorization;
-        lock (AuthorizationEditLock.Instance)
+        lock (EditLock)
         {
             (authorization, var oldName, var roles) = GetHolder(role);
             if (string.Equals(oldName, newName, StringComparison.Ordinal))
@@ -60,35 +91,26 @@ internal static class RoleEdits
 
             ThrowIfInvalid(newName, roles);
 
-            var kept = CopyRoles(roles, except: role);
-            var renamed = new Dictionary<string, Role>(kept, StringComparer.Ordinal) { [newName] = role };
-            using (authorizationService.BeginUpdate())
-            {
-                // The registry keeps the key a role was attached under while the role stays in the dictionary, which
-                // would leave this role with its old path and name. Left out once, it is attached again under its new key.
-                authorization.Roles = kept;
-                authorization.Roles = renamed;
-            }
+            // A new role, as the registry keeps the key a role was attached under while the role stays in the dictionary.
+            var renamed = new Role { Includes = role.Includes, Allow = role.Allow, Deny = role.Deny };
+            authorization.Roles = ReplaceRole(roles, role, newName, renamed, authorizationService);
         }
 
         await PersistAsync(authorization, rootManager, $"The role was renamed to '{newName}'");
     }
 
-    public static async Task DeleteAsync(Role role, AuthorizationService authorizationService, RootManager rootManager)
+    public static async Task DeleteAsync(Role role, RootManager rootManager)
     {
-        ArgumentNullException.ThrowIfNull(authorizationService);
         ArgumentNullException.ThrowIfNull(rootManager);
 
         Authorization authorization;
         string name;
-        lock (AuthorizationEditLock.Instance)
+        lock (EditLock)
         {
             (authorization, name, var roles) = GetHolder(role);
-            var remaining = CopyRoles(roles, except: role);
-            using (authorizationService.BeginUpdate())
-            {
-                authorization.Roles = remaining;
-            }
+            var remaining = new Dictionary<string, Role>(roles, StringComparer.Ordinal);
+            remaining.Remove(name);
+            authorization.Roles = remaining;
         }
 
         await PersistAsync(authorization, rootManager, $"The role '{name}' was deleted");
@@ -112,38 +134,41 @@ internal static class RoleEdits
         }
     }
 
-    // A new dictionary, as only a replaced one is noticed.
-    private static Dictionary<string, Role> CopyRoles(IReadOnlyDictionary<string, Role>? roles, Role? except)
+    // A copy with the replacement at the position of the replaced role. Only the replacement and the roles it includes
+    // must compile, so that a broken role elsewhere does not block the change.
+    private static Dictionary<string, Role> ReplaceRole(
+        IReadOnlyDictionary<string, Role> roles, Role replaced, string name, Role replacement, AuthorizationService authorizationService)
     {
-        var copy = new Dictionary<string, Role>(StringComparer.Ordinal);
-        foreach (var (key, role) in roles ?? Enumerable.Empty<KeyValuePair<string, Role>>())
+        var copy = new Dictionary<string, Role>(roles.Count, StringComparer.Ordinal);
+        foreach (var (key, role) in roles)
         {
-            if (!ReferenceEquals(role, except))
+            if (ReferenceEquals(role, replaced))
+            {
+                copy.Add(name, replacement);
+            }
+            else
             {
                 copy.Add(key, role);
             }
         }
 
-        return copy;
+        return AuthorizationSnapshot.GetRoleError(name, copy, authorizationService.PathProvider) is { } error
+            ? throw new InvalidOperationException(error)
+            : copy;
     }
 
-    // Read under the edit lock: a delete or a reload of the file takes the role out of its Authorization, and a change
-    // made through the one it had before would bring it back or be lost.
+    // Read under the edit lock: every change of a role, a delete and a reload of the file take the role out of its
+    // Authorization, and a change made through it would overwrite that one or bring the role back.
     private static (Authorization Authorization, string Name, IReadOnlyDictionary<string, Role> Roles) GetHolder(Role role)
     {
         var (authorization, name) = role.FindParent();
-        if (authorization is null || name is null)
+        if (authorization?.Roles is { } roles && name is not null &&
+            roles.TryGetValue(name, out var heldRole) && ReferenceEquals(heldRole, role))
         {
-            throw new InvalidOperationException(DetachedMessage);
+            return (authorization, name, roles);
         }
 
-        var roles = authorization.Roles;
-        if (roles is null || !roles.TryGetValue(name, out var heldRole) || !ReferenceEquals(heldRole, role))
-        {
-            throw new InvalidOperationException(DetachedMessage);
-        }
-
-        return (authorization, name, roles);
+        throw new InvalidOperationException(ChangedMessage);
     }
 
     // As an edit dialog persists its save: written through the configuration writer of the Authorization, then applied,

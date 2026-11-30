@@ -112,7 +112,9 @@ The name is checked when "Execute" is clicked. An invalid name changes nothing a
 
 A change that cannot be saved stays applied until the next restart, and the operation, or "Delete Failed" for a deletion, shows an error that says so. When the file cannot be written, it reads, for example, "The role 'light-operator' was added, but the configuration could not be saved (...) and will be lost on restart.", with the error of the storage in the parentheses. When no file holds the `Authorization` subject, it reads, for example, "The role 'light-operator' was added, but the configuration was not saved and will be lost on restart.".
 
-"Rename" and the Delete button of a role that was deleted, or whose file was reloaded, after its pane was opened change nothing and fail with "The role is not part of an Authorization subject. It may have been deleted, or its file reloaded.". "Add Role" of an `Authorization` subject that was deleted after its pane was opened fails with "The Authorization subject is not part of the graph. It may have been deleted.". Open the subject again in the subject browser.
+"Rename" also checks that the role compiles under its new name, as "Save" does, see [Status and Usage](#status-and-usage).
+
+"Rename" and the Delete button of a role that was changed, renamed or deleted, or whose file was reloaded, after its pane was opened change nothing and fail with "The role was changed, renamed or deleted, or its file was reloaded, since it was opened. Open it again and repeat the change.". "Add Role" of an `Authorization` subject that was deleted after its pane was opened fails with "The Authorization subject is not part of the graph. It may have been deleted.". Open the subject again in the subject browser.
 
 ### Roles That Agents Use
 
@@ -132,9 +134,9 @@ The property panel of a role shows these values:
 
 Role names compare exactly, so `Reader` is not the role `reader`. A change applies to the next tool call of each agent, also within a running turn, as a whole: an agent never gets a part of one change.
 
-When the file of the `Authorization` subject is reloaded while the edit dialog of one of its roles is open, such as after it was edited by hand, or the role is deleted meanwhile, "Save" neither overwrites the reloaded roles nor brings the role back. Neither does "Save" when another dialog of the same role, such as one of another user, saved it since this one was opened, so that the earlier save is not reverted. It shows "Error saving configuration: The roles changed while this dialog was open. Close it and open it again."; close the dialog, open it again and repeat the change. A role renamed while its dialog is open is saved under its new name.
+When the role was saved, renamed or deleted since its edit dialog was opened, such as by another user, or the file of the `Authorization` subject was reloaded, "Save" does not overwrite that change. It shows "Error saving configuration: The role was changed, renamed or deleted, or its file was reloaded, since it was opened. Open it again and repeat the change."; close the dialog, open it again and repeat the change. A change of another role meanwhile does not affect the open dialog. A reload of the file that lands exactly while a change is applied can still be overwritten by it.
 
-A save sets the includes, the allow rules and the deny rules one after the other, and a rename changes the roles in two steps. When a change of another user saves the file between two of these steps, and the server stops or the save of this change fails before it is written, the file holds only a part of the change. Open the role after a restart, or after such a failed save, and check its rules.
+"Save" also refuses a role that could not be used, with the error the dialog shows above its tabs, such as an include of a role that does not exist or that includes this one, and changes nothing. Only the role and the roles it includes are checked, so a role that does not compile does not block changes of other roles.
 
 ---
 
@@ -411,7 +413,6 @@ A role has these settings, each optional:
 - **Page addresses**: `browse` and `search` give a subject with a page its address as `$url`, which is built with the shallowest path of the subject. When a member or subject on that path is hidden, `$url` is left out, so it names nothing hidden, even when the subject is readable for the tools at another path, such as a subject that is also held below a hidden branch.
 - **Roles changed while they are read**: when an edit or a reload changes the roles while they are compiled, they are read once more; when that fails as well, custom roles are unavailable for that one call, and the next call reads them again.
 - **Unknown type names**: a rule may name a type that is not loaded, such as a type of a plugin that is not installed yet, so the role is saved and the name only shows as a warning; until the type is loaded, the rule matches nothing.
-- **Role updates from code**: `AuthorizationService.BeginUpdate` and the edit lock of the roles are public, so code that holds an update open keeps every policy as it was when the update started until it ends; the edit dialog and the role operations end their updates themselves.
 
 ---
 

@@ -12,6 +12,7 @@
 @if (Role is { } role)
 {
     var checks = GetChecks();
+    var usedByAgents = GetCountedRole(role).UsedByAgents;
     <div class="role-edit" data-testid="role-edit">
         @if (checks.Preview.Error is { } error)
         {
@@ -22,7 +23,7 @@
             <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-2" data-testid="role-edit-warning">@warning</MudAlert>
         }
         <MudText Typo="Typo.body2" Class="mud-text-secondary" data-testid="role-edit-used-by">
-            Used by @role.UsedByAgents @(role.UsedByAgents == 1 ? "agent" : "agents")
+            Used by @usedByAgents @(usedByAgents == 1 ? "agent" : "agents")
         </MudText>
 
         @* Kept alive, so that switching tabs keeps the text typed into a rule and the subject chosen for the preview. A tab
@@ -141,8 +142,6 @@
 </style>
 
 @code {
-    internal const string ConcurrentChangeMessage = "The roles changed while this dialog was open. Close it and open it again.";
-
     private static readonly (string Name, string Description)[] BuiltInRoleDescriptions =
     [
         (BuiltInRoles.ReaderName, "Reads every member and its history and executes queries."),
@@ -151,8 +150,12 @@
     ];
 
     private string? _name;
+
+    // Saving replaces the role, but not the Authorization that holds it.
     private Authorization? _authorization;
-    private LoadedLists _loadedLists;
+
+    // The role that the next save replaces: the opened one, then the one the last save replaced it by.
+    private Role? _heldRole;
     private string[] _excluded = [];
     private IReadOnlyList<string> _includes = [];
     private List<RuleEntry> _allow = [];
@@ -181,6 +184,9 @@
 
     public bool IsDirty => _isDirty;
 
+    /// <summary>Gets the <see cref="Authorization"/>, as a save replaces the edited role in it.</summary>
+    public IInterceptorSubject? SavedSubject => _authorization;
+
     /// <summary>
     /// Gets whether every rule can be saved and no selector field holds invalid text, which would otherwise be dropped.
     /// </summary>
@@ -189,20 +195,17 @@
     private Role? Role => Subject as Role;
 
     /// <summary>
-    /// Gets the role as currently edited, unsaved changes included, named by its key in <see cref="Authorization.Roles"/>;
-    /// the same instance until the next change or rename.
+    /// Gets the role as currently edited, unsaved changes included, named by its key in <see cref="Authorization.Roles"/>
+    /// when it was opened; the same instance until the next change.
     /// </summary>
-    internal AuthorizationRole GetEditedRole()
-    {
-        UpdateName();
-        return _editedRole ??= new AuthorizationRole
+    internal AuthorizationRole GetEditedRole() =>
+        _editedRole ??= new AuthorizationRole
         {
             Name = _name ?? string.Empty,
             Includes = [.. _includes],
             Allow = [.. _allow.Select(entry => entry.Rule)],
             Deny = [.. _deny.Select(entry => entry.Rule)]
         };
-    }
 
     protected override void OnInitialized()
     {
@@ -212,7 +215,7 @@
         }
 
         (_authorization, _name) = role.FindParent();
-        _loadedLists = new LoadedLists(role);
+        _heldRole = role;
         _excluded = _name is null ? [] : [_name];
         // Normalized as the selector shows it, so saving without a change writes what was shown. Reading the role
         // names also writes the role's status and agent count.
@@ -223,10 +226,11 @@
         _wasValid = IsValid;
         AuthorizationService.PoliciesChanged += OnPoliciesChanged;
 
-        // The filter runs inside each write of the graph; the rest runs off it, which every other writer waits for.
+        // The filter runs inside each write of the graph; the rest runs off it, which every other writer waits for. Any
+        // role counts, as an edit replaces the role and the count of the new one may be written before it is read here.
         _usedBySubscription = ((IInterceptorSubject)role).Context
             .GetPropertyChangeObservable(ImmediateScheduler.Instance)
-            .Where(change => ReferenceEquals(change.Property.Subject, role) && change.Property.Name == nameof(Role.UsedByAgents))
+            .Where(static change => change.Property.Subject is Role && change.Property.Name == nameof(Role.UsedByAgents))
             .ObserveOn(Scheduler.Default)
             .Subscribe(_ => Refresh(), _ => { });
     }
@@ -238,9 +242,14 @@
         _usedBySubscription?.Dispose();
     }
 
+    /// <summary>
+    /// Replaces the role by one with the edited includes and rules, see <see cref="Authorization.EditRole"/>, which
+    /// refuses a role that was changed since it was opened or last saved here and one that could not be used. The edits
+    /// are kept then.
+    /// </summary>
     public async Task SaveAsync(CancellationToken cancellationToken)
     {
-        if (Role is not { } role)
+        if (_heldRole is not { } role)
         {
             return;
         }
@@ -257,47 +266,22 @@
             throw new InvalidOperationException("The role has invalid rules and cannot be saved.");
         }
 
-        // New instances, as the authorization service notices only replaced lists.
-        List<string> includes = [.. _includes];
-        List<PermissionRule> allow = [.. _allow.Select(entry => entry.Rule)];
-        List<PermissionRule> deny = [.. _deny.Select(entry => entry.Rule)];
-
-        lock (AuthorizationEditLock.Instance)
+        if (_authorization is null)
         {
-            // A reload of the roles replaces them, so this role would be saved nowhere, or into a file it is no longer
-            // part of; so would a role that no Authorization held when the dialog opened. Every save assigns new lists,
-            // so other lists are the save of another dialog, which this one would revert.
-            if (_authorization is null || !ReferenceEquals(role.FindParent().Authorization, _authorization) || !_loadedLists.AreHeldBy(role))
-            {
-                throw new InvalidOperationException(ConcurrentChangeMessage);
-            }
-
-            // In one update, so that no policy has the includes without the deny rules.
-            using (AuthorizationService.BeginUpdate())
-            {
-                role.Includes = includes;
-                role.Allow = allow;
-                role.Deny = deny;
-            }
+            throw new InvalidOperationException("The role is not part of an Authorization subject and cannot be saved.");
         }
 
-        // What this dialog wrote, not what the role holds now, which may already be the save of another dialog.
-        _loadedLists = new LoadedLists(includes, allow, deny);
+        // The role this save put in place, not the one held now, which may already come from a later change.
+        var editedRole = GetEditedRole();
+        _heldRole = _authorization.EditRole(role, editedRole.Includes, editedRole.Allow, editedRole.Deny, AuthorizationService);
 
         _isDirty = false;
         IsDirtyChanged?.Invoke(false);
     }
 
-    // Reads the name again, as the role can be renamed while this dialog is open.
-    private void UpdateName()
-    {
-        if (Role?.Title is { } name && !string.Equals(name, _name, StringComparison.Ordinal))
-        {
-            _name = name;
-            _excluded = [name];
-            _editedRole = null;
-        }
-    }
+    // The count goes by name, so it is that of the role held under the name now, else that of the opened one.
+    private Role GetCountedRole(Role openedRole) =>
+        _name is not null && _authorization?.Roles is { } roles && roles.TryGetValue(_name, out var role) ? role : openedRole;
 
     // Another role saved meanwhile, such as an included one, changes the checks of the same edited role. Raised on the
     // thread pool, also right after this component was disposed, and also for the roles this component checked already,
@@ -477,18 +461,6 @@
     // What the edited role would have once saved: its preview, with the error that makes it unusable, and the warning about
     // its paths, which is null when there is an error.
     private sealed record RoleChecks(AuthorizationResult Preview, string? Warning);
-
-    // The lists of the role as this dialog read them, compared by reference.
-    private readonly record struct LoadedLists(IReadOnlyList<string>? Includes, IReadOnlyList<PermissionRule>? Allow, IReadOnlyList<PermissionRule>? Deny)
-    {
-        public LoadedLists(Role role)
-            : this(role.Includes, role.Allow, role.Deny)
-        {
-        }
-
-        public bool AreHeldBy(Role role) =>
-            ReferenceEquals(role.Includes, Includes) && ReferenceEquals(role.Allow, Allow) && ReferenceEquals(role.Deny, Deny);
-    }
 
     // A rule by reference, so that a card keeps its typed text when another card is removed.
     private sealed class RuleEntry(PermissionRule rule)

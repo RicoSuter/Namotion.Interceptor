@@ -21,8 +21,7 @@ namespace HomeBlaze.Authorization;
 /// </summary>
 /// <remarks>
 /// Thread-safe. A policy, once returned, never changes: a change of an <see cref="Authorization"/> or a <see cref="Role"/>
-/// gives the next call a newly compiled one, unless an update is open, see <see cref="BeginUpdate"/>. Statuses are updated
-/// in the background after such a change.
+/// gives the next call a newly compiled one. Statuses are updated in the background after such a change.
 /// </remarks>
 public sealed class AuthorizationService : IDisposable
 {
@@ -51,8 +50,6 @@ public sealed class AuthorizationService : IDisposable
     // The version of the last snapshot that read the roles, 0 before the first; guarded by _rebuildLock.
     private long _builtVersion;
 
-    // The number of open updates, see BeginUpdate; changed under _rebuildLock.
-    private int _updateCount;
     private int _isRefreshScheduled;
     private volatile bool _isDisposed;
 
@@ -205,47 +202,6 @@ public sealed class AuthorizationService : IDisposable
     }
 
     /// <summary>
-    /// Starts an update of several roles or of the <see cref="Authorization"/> that takes effect as a whole. Until the
-    /// returned scope and every other open one are disposed, <see cref="GetPolicy"/>, <see cref="PreviewPolicy"/>,
-    /// <see cref="GetRoleNames"/> and <see cref="GetUnavailableRoles"/> keep giving the results of the roles as they were
-    /// when the first of them started, so that none sees a part of it. Disposing the last scope compiles the roles again in
-    /// the background.
-    /// </summary>
-    public IDisposable BeginUpdate()
-    {
-        var isRebuilt = false;
-        lock (_rebuildLock)
-        {
-            // Taking the lock also waits for a rebuild that reads the roles, which then sees none of the update. A change
-            // made before the update is compiled first, as the results kept during it would otherwise not show it.
-            if (_updateCount == 0 && (_snapshot is null || _snapshot.Version != Volatile.Read(ref _version)))
-            {
-                Rebuild();
-                isRebuilt = true;
-            }
-
-            // A full fence, so that a reader that sees the update also sees the snapshot published above.
-            Interlocked.Increment(ref _updateCount);
-        }
-
-        // Caught, as Refresh does: a scope that is never returned could not end the update, which would keep every policy
-        // as it is now until the process ends.
-        if (isRebuilt)
-        {
-            try
-            {
-                WriteStatuses();
-            }
-            catch (Exception exception)
-            {
-                _logger?.LogError(exception, "Could not update the statuses of the authorization and its roles.");
-            }
-        }
-
-        return new UpdateScope(this);
-    }
-
-    /// <summary>
     /// Stops observing the graph. Policies already returned stay valid.
     /// </summary>
     public void Dispose()
@@ -280,28 +236,9 @@ public sealed class AuthorizationService : IDisposable
         }
 
         Interlocked.Increment(ref _version);
-        ScheduleRefresh();
-    }
-
-    private void ScheduleRefresh()
-    {
-        if (!_isDisposed && Interlocked.Exchange(ref _isRefreshScheduled, 1) == 0)
+        if (Interlocked.Exchange(ref _isRefreshScheduled, 1) == 0)
         {
             ThreadPool.UnsafeQueueUserWorkItem(static service => service.Refresh(), this, preferLocal: false);
-        }
-    }
-
-    private void EndUpdate()
-    {
-        bool isLastUpdate;
-        lock (_rebuildLock)
-        {
-            isLastUpdate = --_updateCount == 0;
-        }
-
-        if (isLastUpdate)
-        {
-            ScheduleRefresh();
         }
     }
 
@@ -337,47 +274,33 @@ public sealed class AuthorizationService : IDisposable
             return snapshot;
         }
 
-        // Read again, as an update that started since may have compiled a change made before it, see BeginUpdate.
-        if (Volatile.Read(ref _updateCount) > 0 && Volatile.Read(ref _snapshot) is { } updateSnapshot)
-        {
-            return updateSnapshot;
-        }
-
         lock (_rebuildLock)
         {
+            version = Volatile.Read(ref _version);
             snapshot = _snapshot;
-            if (snapshot is not null && (snapshot.Version == Volatile.Read(ref _version) || _updateCount > 0))
+            if (snapshot is not null && snapshot.Version == version)
             {
                 return snapshot;
             }
 
-            snapshot = Rebuild();
+            // Built from the version read before the graph, so a change while building leaves it stale.
+            snapshot = BuildSnapshot(version);
+            Volatile.Write(ref _snapshot, snapshot);
+            Interlocked.Increment(ref _statusVersion);
+            if (snapshot.Version == version)
+            {
+                if (_builtVersion != 0 && _builtVersion != version)
+                {
+                    ThreadPool.UnsafeQueueUserWorkItem(static service => service.RaisePoliciesChanged(), this, preferLocal: false);
+                }
+
+                _builtVersion = version;
+            }
         }
 
         // Outside the lock: a write notifies observers synchronously, which must not wait for a rebuild.
         WriteStatuses();
         hasWrittenStatuses = true;
-        return snapshot;
-    }
-
-    // The caller holds _rebuildLock and writes the statuses after releasing it.
-    private AuthorizationSnapshot Rebuild()
-    {
-        // Built from the version read before the graph, so a change while building leaves it stale.
-        var version = Volatile.Read(ref _version);
-        var snapshot = BuildSnapshot(version);
-        Volatile.Write(ref _snapshot, snapshot);
-        Interlocked.Increment(ref _statusVersion);
-        if (snapshot.Version == version)
-        {
-            if (_builtVersion != 0 && _builtVersion != version)
-            {
-                ThreadPool.UnsafeQueueUserWorkItem(static service => service.RaisePoliciesChanged(), this, preferLocal: false);
-            }
-
-            _builtVersion = version;
-        }
-
         return snapshot;
     }
 
@@ -447,19 +370,6 @@ public sealed class AuthorizationService : IDisposable
             }
         }
         while (statusVersion != Volatile.Read(ref _statusVersion));
-    }
-
-    private sealed class UpdateScope(AuthorizationService service) : IDisposable
-    {
-        private int _isDisposed;
-
-        public void Dispose()
-        {
-            if (Interlocked.Exchange(ref _isDisposed, 1) == 0)
-            {
-                service.EndUpdate();
-            }
-        }
     }
 
     // After the registry, so that a rebuild started by a change finds the subject among the known subjects, or no longer.

@@ -4,6 +4,7 @@ using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Authorization.Internal;
 using HomeBlaze.Services;
 using Namotion.Interceptor.Attributes;
+using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Registry.Attributes;
 
 namespace HomeBlaze.Authorization;
@@ -50,12 +51,28 @@ public partial class Authorization : IConfigurable, IIconProvider
     /// </summary>
     /// <exception cref="InvalidOperationException">
     /// The Authorization is not in the graph; the name is empty, cannot name a custom role (see
-    /// <see cref="AuthorizationService.GetRoleNameError"/>) or names a role already; or the
-    /// configuration was not or could not be written, in which case the role stays added.
+    /// <see cref="AuthorizationService.GetRoleNameError"/>) or names a role already; or
+    /// the configuration was not or could not be written, in which case the role stays added.
     /// </exception>
     [Operation(Title = "Add Role", Description = "Adds a custom role without rules under the given name. Its rules are edited in its own dialog. Agents and roles that already name it get its rules.", Icon = "Add")]
-    public Task AddRoleAsync(string name, [FromServices] AuthorizationService authorizationService, [FromServices] RootManager rootManager) =>
-        RoleEdits.AddAsync(this, name, authorizationService, rootManager);
+    public Task AddRoleAsync(string name, [FromServices] RootManager rootManager) => RoleEdits.AddAsync(this, name, rootManager);
+
+    /// <summary>
+    /// Replaces <paramref name="role"/> by a new role with the given includes and rules under the same name in a new
+    /// <see cref="Roles"/> dictionary, without writing the configuration.
+    /// </summary>
+    /// <returns>The new role, through which the next change is made.</returns>
+    /// <exception cref="InvalidOperationException">
+    /// This subject does not hold <paramref name="role"/> any more, such as after another edit, a rename, a delete or a
+    /// reload of its file; or the role could not be used with them, such as for an include cycle. Nothing is changed then.
+    /// </exception>
+    public Role EditRole(
+        Role role,
+        IReadOnlyList<string> includes,
+        IReadOnlyList<PermissionRule> allow,
+        IReadOnlyList<PermissionRule> deny,
+        AuthorizationService authorizationService) =>
+        RoleEdits.Edit(this, role, includes, allow, deny, authorizationService);
 
     public Task ApplyConfigurationAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 }
