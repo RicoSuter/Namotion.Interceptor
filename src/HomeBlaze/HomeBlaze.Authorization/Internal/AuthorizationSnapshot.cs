@@ -1,7 +1,5 @@
 using System.Collections.Concurrent;
 using System.Collections.Immutable;
-using System.Globalization;
-using System.Text;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Registry.Abstractions;
@@ -39,7 +37,7 @@ internal sealed class AuthorizationSnapshot
         UnavailableRoles = unavailableRoles.AsReadOnly();
         _customRolesError = customRolesError;
         _compiler = new RoleCompiler(roles, pathProvider);
-        _ruleErrors = RuleChecks.GetErrors(roles, pathProvider.PathSeparator);
+        _ruleErrors = RuleChecks.GetErrors(roles);
         RoleNames = ImmutableArray.CreateRange(roles, static role => role.Name);
     }
 
@@ -49,7 +47,7 @@ internal sealed class AuthorizationSnapshot
     /// <summary>The names of the built-in roles, then of the usable custom roles ordered by name.</summary>
     public IReadOnlyList<string> RoleNames { get; }
 
-    /// <summary>The custom roles that exist but cannot be used, by name ignoring case, with the reason.</summary>
+    /// <summary>The custom roles that exist but cannot be used, by name, with the reason.</summary>
     public IReadOnlyDictionary<string, string> UnavailableRoles { get; }
 
     /// <summary>The status of each <see cref="Authorization"/> subject.</summary>
@@ -71,7 +69,7 @@ internal sealed class AuthorizationSnapshot
         var authorizations = knownSubjects.Keys.OfType<Authorization>().ToList();
         var authorizationStatuses = ImmutableArray.CreateBuilder<(Authorization, string?)>(authorizations.Count);
         var roleStatuses = ImmutableArray.CreateBuilder<(Role, string, string?, string?)>();
-        var unavailableRoles = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var unavailableRoles = new Dictionary<string, string>(StringComparer.Ordinal);
         var customRoles = new List<KeyValuePair<string, Role>>();
         string? customRolesError = null;
 
@@ -94,16 +92,9 @@ internal sealed class AuthorizationSnapshot
         else if (authorizations.Count == 1)
         {
             authorizationStatuses.Add((authorizations[0], null));
-            var roles = GetRoles(authorizations[0]);
-            var countsByName = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-            foreach (var (name, _) in roles)
+            foreach (var entry in GetRoles(authorizations[0]))
             {
-                countsByName[name] = countsByName.GetValueOrDefault(name) + 1;
-            }
-
-            foreach (var entry in roles)
-            {
-                var nameError = GetNameError(entry.Key, countsByName[entry.Key]);
+                var nameError = GetNameError(entry.Key);
                 if (nameError is null)
                 {
                     customRoles.Add(entry);
@@ -118,7 +109,7 @@ internal sealed class AuthorizationSnapshot
             }
         }
 
-        customRoles.Sort(static (left, right) => StringComparer.OrdinalIgnoreCase.Compare(left.Key, right.Key));
+        customRoles.Sort(static (left, right) => StringComparer.Ordinal.Compare(left.Key, right.Key));
 
         var allRoles = ImmutableArray.CreateBuilder<AuthorizationRole>(BuiltInRoles.All.Length + customRoles.Count);
         allRoles.AddRange(BuiltInRoles.All);
@@ -143,7 +134,7 @@ internal sealed class AuthorizationSnapshot
     /// unavailable, and no status is written. Its version is <see cref="UnreadableVersion"/>, so it is always stale.
     /// </summary>
     public static AuthorizationSnapshot CreateUnreadable(PathProviderBase pathProvider) =>
-        new(UnreadableVersion, pathProvider, BuiltInRoles.All, new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase),
+        new(UnreadableVersion, pathProvider, BuiltInRoles.All, new Dictionary<string, string>(StringComparer.Ordinal),
             "The roles changed while they were read; try again.");
 
     /// <summary>Gets the cached or newly compiled policy of a principal holding the role names.</summary>
@@ -223,49 +214,14 @@ internal sealed class AuthorizationSnapshot
         return roles;
     }
 
-    private static string? GetNameError(string name, int count)
+    private static string? GetNameError(string name)
     {
-        if (string.IsNullOrWhiteSpace(name))
+        if (NameRules.GetNameError(name, "role name") is { } nameError)
         {
-            return "A role needs a name.";
+            return nameError;
         }
 
-        if (HasOuterWhitespaceOrInvisibleCharacter(name))
-        {
-            return $"The name '{name}' cannot start or end with whitespace or contain an invisible character, such as a zero-width space or a control character.";
-        }
-
-        if (BuiltInRoles.IsBuiltIn(name))
-        {
-            return $"The name '{name}' is reserved for a built-in role.";
-        }
-
-        if (string.Equals(name, AuthorizationPolicy.SystemRoleName, StringComparison.OrdinalIgnoreCase))
-        {
-            return $"The name '{name}' is reserved for the system rules.";
-        }
-
-        return count > 1 ? $"The name '{name}' is used by more than one role, ignoring case." : null;
-    }
-
-    // The authorization library refuses such a name for the whole definition, which would deny every role. Checked per
-    // code point, which also refuses format characters outside the BMP, such as tag characters, that the library accepts.
-    private static bool HasOuterWhitespaceOrInvisibleCharacter(string name)
-    {
-        if (char.IsWhiteSpace(name[0]) || char.IsWhiteSpace(name[^1]))
-        {
-            return true;
-        }
-
-        foreach (var rune in name.EnumerateRunes())
-        {
-            if (Rune.GetUnicodeCategory(rune) is UnicodeCategory.Control or UnicodeCategory.Format)
-            {
-                return true;
-            }
-        }
-
-        return false;
+        return BuiltInRoles.IsBuiltIn(name) ? $"The name '{name}' is reserved for a built-in role." : null;
     }
 
     private static AuthorizationRole ToAuthorizationRole(string name, Role role) =>

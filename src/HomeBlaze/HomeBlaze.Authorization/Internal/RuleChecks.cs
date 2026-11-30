@@ -4,23 +4,20 @@ using Namotion.Interceptor.Authorization;
 namespace HomeBlaze.Authorization.Internal;
 
 /// <summary>
-/// Checks the rules of roles for what the policy accepts but the application refuses: a path pattern without the
-/// leading separator, see <see cref="PathPatternChecks"/>, and a tag that <see cref="HomeBlazeMemberTagProvider"/>
-/// never gives, which would make a deny silently apply to nothing.
+/// Checks the rules of roles for what the policy accepts but the application refuses: a tag that
+/// <see cref="HomeBlazeMemberTagProvider"/> never gives, which would make a deny silently apply to nothing.
 /// </summary>
 internal static class RuleChecks
 {
-    /// <summary>Gets the error of each of <paramref name="roles"/> with a refused rule, by role name ignoring case, or null when there is none.</summary>
-    public static Dictionary<string, string>? GetErrors(ImmutableArray<AuthorizationRole> roles, char separator)
+    /// <summary>Gets the error of each of <paramref name="roles"/> with a refused rule, by role name, or null when there is none.</summary>
+    public static Dictionary<string, string>? GetErrors(ImmutableArray<AuthorizationRole> roles)
     {
         Dictionary<string, string>? errors = null;
         foreach (var role in roles)
         {
-            if ((PathPatternChecks.FindLeadingSeparatorError(role, separator) ??
-                 FindUnknownTagError(role.Allow, role.Name) ??
-                 FindUnknownTagError(role.Deny, role.Name)) is { } error)
+            if ((FindUnknownTagError(role.Allow, role.Name) ?? FindUnknownTagError(role.Deny, role.Name)) is { } error)
             {
-                (errors ??= new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase))[role.Name] = error;
+                (errors ??= new Dictionary<string, string>(StringComparer.Ordinal))[role.Name] = error;
             }
         }
 
@@ -35,7 +32,7 @@ internal static class RuleChecks
     public static string? FindError(string[] roleNames, ImmutableArray<AuthorizationRole> roles, Dictionary<string, string> errors)
     {
         var pending = new Stack<string>(roleNames);
-        var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var visited = new HashSet<string>(StringComparer.Ordinal);
         while (pending.TryPop(out var name))
         {
             if (string.IsNullOrEmpty(name) || !visited.Add(name))
@@ -83,7 +80,7 @@ internal static class RuleChecks
     {
         foreach (var role in roles)
         {
-            if (string.Equals(role.Name, name, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(role.Name, name, StringComparison.Ordinal))
             {
                 return role.Includes.IsDefault ? [] : role.Includes;
             }
