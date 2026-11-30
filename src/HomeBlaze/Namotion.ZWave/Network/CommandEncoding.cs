@@ -63,7 +63,9 @@ internal static class CommandEncoding
         return version > 0 ? version : MultiChannelCmdEncap.MinimumVersion;
     }
 
-    private static void ThrowIfNotAvailable(ZWaveEndpoint endpoint)
+    /// <summary>Throws for a Multi Channel endpoint that is not in its node's <see cref="ZWaveNode.Endpoints"/>.</summary>
+    /// <exception cref="InvalidOperationException">A reinterview set the endpoint aside, or the node no longer has it.</exception>
+    public static void ThrowIfNotAvailable(ZWaveEndpoint endpoint)
     {
         var node = endpoint.Node;
         if (endpoint.Index > 0 && !node.Endpoints.Contains(endpoint))

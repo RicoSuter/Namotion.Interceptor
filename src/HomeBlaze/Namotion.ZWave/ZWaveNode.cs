@@ -153,8 +153,10 @@ public sealed class ZWaveNode
     /// <summary>
     /// Reads the node's current values again, as the interview does after it is complete: per endpoint Basic where it
     /// stands for the state, the switch levels, the battery, the sensors, the meters, the sensor alarms and the
-    /// notification states, in the types and scales of the capability reports. The reports reach consumers as <see cref="CommandReceived"/> like any other; a missing report
-    /// is ignored. For a sleeping node the requests wait for its wake-up, and the node is kept awake until they are done.
+    /// notification states, in the types and scales of the capability reports. The reports reach consumers as
+    /// <see cref="CommandReceived"/> like any other; a missing report is ignored. For a sleeping node the requests wait for
+    /// its wake-up, and the node is kept awake until they are done. During a reinterview only what the interview read
+    /// again is read: the root has no command classes until its node information arrived, so nothing is read for it before.
     /// </summary>
     /// <exception cref="InvalidOperationException">
     /// The node is not active (see <see cref="ZWaveControllerOptions.ActiveNodeIds"/>), such as the controller's own node;

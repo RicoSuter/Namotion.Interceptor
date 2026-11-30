@@ -35,6 +35,7 @@ internal sealed class DynamicRefresh(ZWaveNetwork network, ZWaveNode node)
     /// Reads the values while the node is kept awake, so that a sleeping node is not sent back to sleep between the
     /// requests, which wait for its wake-up. A transmission failure ends the refresh and is thrown.
     /// </summary>
+    /// <exception cref="InvalidOperationException">A reinterview set aside an endpoint whose values were still to be read.</exception>
     /// <exception cref="ZWaveTransmitException">The node did not acknowledge a request.</exception>
     /// <exception cref="ZWaveTimeoutException">The controller did not answer in time.</exception>
     /// <exception cref="ZWaveControllerException">The controller rejected a request.</exception>
@@ -50,10 +51,12 @@ internal sealed class DynamicRefresh(ZWaveNetwork network, ZWaveNode node)
         }
     }
 
+    // A reinterview may set an endpoint aside while an earlier one is read; its emptied state would read nothing.
     private async Task ReadAsync(CancellationToken cancellationToken)
     {
         foreach (var endpoint in node.Endpoints)
         {
+            CommandEncoding.ThrowIfNotAvailable(endpoint);
             foreach (var commandClass in endpoint.State.Supported.Keys.Order().ToArray())
             {
                 await RefreshAsync(endpoint, commandClass, cancellationToken).ConfigureAwait(false);

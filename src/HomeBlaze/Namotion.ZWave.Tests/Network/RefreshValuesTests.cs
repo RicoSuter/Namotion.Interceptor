@@ -8,6 +8,7 @@ namespace Namotion.ZWave.Tests.Network;
 public class RefreshValuesTests
 {
     private static readonly TimeSpan SendToSleepDelay = TimeSpan.FromMilliseconds(250);
+    private static readonly TimeSpan ReportTimeout = TimeSpan.FromSeconds(1);
 
     [Fact]
     public async Task WhenTheValuesOfAListeningNodeAreRefreshed_ThenEachValueIsReadAgainAndReported()
@@ -72,6 +73,41 @@ public class RefreshValuesTests
 
         // Act & Assert
         await Assert.ThrowsAsync<ZWaveTransmitException>(() => controller.Nodes[20].RefreshValuesAsync().WaitAsync(TestTimeouts.Default));
+    }
+
+    [Fact]
+    public async Task WhenRefreshValuesReachesAnEndpointThatAReinterviewSetAside_ThenItFaultsWithInvalidOperationException()
+    {
+        // Arrange
+        var node = SimulatedNodes.MultiChannelSwitch(30);
+        var simulator = new SimulatedController(node);
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        controller.StartInterview();
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[30].State.IsDynamicRefreshDone);
+        node.On<SwitchBinaryGet>(_ => null, endpoint: 1);
+        var reportTimersBefore = simulator.Time.Timers.Count(timer => timer.DueTime == ReportTimeout);
+
+        // The refresh waits for the report of endpoint 1 while the reinterview sets the endpoints aside; the reinterview's
+        // first attempt fails, so that it does not find them again meanwhile.
+        var refresh = controller.Nodes[30].RefreshValuesAsync();
+        await simulator.Time.WaitForTimerAsync(ReportTimeout, reportTimersBefore + 1);
+        simulator.RejectedRequestNodeInfo = 1;
+        var reinterview = controller.Nodes[30].ReinterviewAsync();
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[30].Endpoints.Length == 1);
+
+        // Act
+        simulator.Time.Advance(ReportTimeout);
+        var exception = await Record.ExceptionAsync(() => refresh.WaitAsync(TestTimeouts.Default));
+        var endpoint2GetsAfterRefresh = node.Received.Count(item => item is { Endpoint: 2, Command: SwitchBinaryGet });
+        node.On<SwitchBinaryGet>(_ => new SwitchBinaryReport { CurrentValue = SwitchBinaryCurrentValue.Off }, endpoint: 1);
+        await simulator.Time.WaitForTimerAsync(TimeSpan.FromSeconds(5));
+        simulator.Time.Advance(TimeSpan.FromSeconds(5));
+        var outcome = await reinterview.WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.IsType<InvalidOperationException>(exception);
+        Assert.Equal(1, endpoint2GetsAfterRefresh);
+        Assert.Equal(ZWaveInterviewOutcome.Complete, outcome);
     }
 
     [Fact]
