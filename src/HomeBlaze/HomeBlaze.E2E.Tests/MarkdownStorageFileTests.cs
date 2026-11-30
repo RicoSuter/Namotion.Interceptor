@@ -78,6 +78,9 @@ public class MarkdownStorageFileTests
         var page = await _fixture.CreatePageAsync();
         var expected = await File.ReadAllBytesAsync(_fixture.GetDemoPagePath(Path.Combine("images", "sample.png")));
 
+        // Renews the session when the cookies of the fixture are due: the response that renews them forbids every cache.
+        await page.APIRequest.GetAsync($"{_fixture.ServerAddress}{PictureRoute}");
+
         // Act
         var response = await page.APIRequest.GetAsync($"{_fixture.ServerAddress}{PictureRoute}");
 
