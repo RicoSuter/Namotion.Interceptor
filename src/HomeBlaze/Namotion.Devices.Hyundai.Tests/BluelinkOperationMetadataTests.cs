@@ -48,14 +48,14 @@ public class BluelinkOperationMetadataTests
 
     [Theory]
     [InlineData("Vehicle", "Refresh", true)]
-    [InlineData("Climate", "StartClimate", true)]
-    [InlineData("Climate", "StartClimateWithDefrost", true)]
-    [InlineData("Climate", "StopClimate", true)]
+    [InlineData("Climate", "StartClimate", false)]
+    [InlineData("Climate", "StartClimateWithDefrost", false)]
+    [InlineData("Climate", "StopClimate", false)]
     [InlineData("Charge", "StartCharging", false)]
     [InlineData("Charge", "StopCharging", false)]
     [InlineData("Charge", "SetChargeLimit", false)]
     [InlineData("Charge", "SetChargeLimits", false)]
-    public void WhenAnOperationIsRegistered_ThenOnlyTheClimateCommandsAndRefreshRequireConfirmation(
+    public void WhenAnOperationIsRegistered_ThenOnlyRefreshRequiresConfirmation(
         string subjectName, string operation, bool expectedRequiresConfirmation)
     {
         // Arrange

@@ -23,7 +23,7 @@ On this page:
 - [Agents](#agents): the `Roles` setting, the "Invalid roles" status and who may chat with an agent
 - [Anonymous and MCP](#anonymous-and-mcp): the roles of signed-out visitors and of `/mcp` clients, the `mcp` key, and how [clients send it](#connecting-mcp-clients)
 - [Watch Paths](#watch-paths) and [Page Expressions](#page-expressions)
-- [Role Recipes](#role-recipes): household member, guest, user manager, a wall tablet, MCP clients, vehicle charging and the location of vehicles
+- [Role Recipes](#role-recipes): household member, guest, user manager, a wall tablet, MCP clients, vehicle charging and climate, and the location of vehicles
 - [Remote Access](#remote-access): the unencrypted HTTP warning and reverse proxy settings
 - [Role Settings](#role-settings): `includes`, `allow` and `deny`
 - [Known Limits](#known-limits)
@@ -605,7 +605,7 @@ A person who adds and manages the users of a household without holding `everythi
 
 ### Wall Tablet
 
-A tablet on the wall that shows a dashboard without anyone signing in: give `anonymous` the role `reader`, or a custom role that reads only the dashboard, and use `operator` when the tablet should also switch devices. Everyone who can reach HomeBlaze then gets these rights without signing in. With `operator` that includes operations that require confirmation, such as unlocking a door: the system rules for people and visitors do not deny `requires-confirmation`, so anyone who reaches the server can run them through their confirmation dialog. For a tablet that switches devices, create a custom role that includes `operator` and has a deny rule with the tag `requires-confirmation` and the action `execute`, or restrict the role to the paths the tablet needs. `reader` and `operator` also run `Get Recent Logs`, whose entries are not filtered by roles, so give the role of the tablet, also one that only reads, a deny rule with the types `HostLogs`, the members `GetRecentLogs` and the action `execute`, see [Known Limits](#known-limits). Do this only on a network that only trusted devices reach, never on one that is reachable from the internet, and not behind a reverse proxy that is open to the internet. The alternative is a user for the tablet, signed in once with "Keep me signed in", which lasts 14 days and renews while it is used.
+A tablet on the wall that shows a dashboard without anyone signing in: give `anonymous` the role `reader`, or a custom role that reads only the dashboard, and use `operator` when the tablet should also switch devices. Everyone who can reach HomeBlaze then gets these rights without signing in. With `operator` that includes operations that require confirmation, such as unlocking a door: the system rules for people and visitors do not deny `requires-confirmation`, so anyone who reaches the server can run them through their confirmation dialog. For a tablet that switches devices, create a custom role that includes `operator` and has a deny rule with the tag `requires-confirmation` and the action `execute`, or restrict the role to the paths the tablet needs. The tag leaves out the charging and climate commands of vehicles, which ask for no confirmation, so add the rule of [Deny the Climate Commands](#deny-the-climate-commands) when the tablet must not run them. `reader` and `operator` also run `Get Recent Logs`, whose entries are not filtered by roles, so give the role of the tablet, also one that only reads, a deny rule with the types `HostLogs`, the members `GetRecentLogs` and the action `execute`, see [Known Limits](#known-limits). Do this only on a network that only trusted devices reach, never on one that is reachable from the internet, and not behind a reverse proxy that is open to the internet. The alternative is a user for the tablet, signed in once with "Keep me signed in", which lasts 14 days and renews while it is used.
 
 ### MCP Clients
 
@@ -613,13 +613,23 @@ A tablet on the wall that shows a dashboard without anyone signing in: give `ano
 
 ### Vehicle Charging
 
-An agent that charges an electric vehicle, such as on solar surplus, needs to start and stop charging and set the charge limit, and nothing else of the vehicle. Create a custom role `vehicle-charging`:
+This recipe covers the charging and the climate of a vehicle. An agent that charges an electric vehicle, such as on solar surplus, needs to start and stop charging and set the charge limit; one that prepares it for a trip also needs to start and stop the climate. Neither needs anything else of the vehicle. Create a custom role `vehicle-charging`:
 
 1. On the tab "Roles", include `reader`, or a role that reads only what the agent decides from, such as the vehicles and the meters.
 2. On the tab "Allow", add a rule with the types `IVehicleChargingController`, the members `StartCharging, StopCharging, SetChargeLimit*` and the actions `execute` and `read`. `SetChargeLimit*` also covers `Set Charge Limits` of a Bluelink vehicle.
-3. Check the result on the tab "Preview" as "Agent or MCP client" with the `Charge` subject of a vehicle, such as `/Devices/Bluelink/Vehicles[VIN]/Charge`.
+3. For the climate, add a second rule with the types `IVehicleClimateController`, the members `StartClimate*, StopClimate` and the actions `execute` and `read`. `StartClimate*` also covers `Start Climate With Defrost` of a Bluelink vehicle. Leave this rule out for an agent that only charges.
+4. Check the result on the tab "Preview" as "Agent or MCP client" with the `Charge` and `Climate` subjects of a vehicle, such as `/Devices/Bluelink/Vehicles[VIN]/Charge`.
 
-Give the agent `"roles": ["vehicle-charging"]` and allow `invoke_operation`. The commands that reach the vehicle for anything else ask for confirmation, so the [system rules](#system-rules) refuse them to agents and `/mcp` clients whatever a role allows: `Start Climate`, `Start Climate With Defrost` and `Stop Climate`, `Refresh` of a Bluelink vehicle and `Wake Up` of a Tesla vehicle.
+Give the agent `"roles": ["vehicle-charging"]` and allow `invoke_operation`. `Refresh` of a Bluelink vehicle and `Wake Up` of a Tesla vehicle ask for confirmation, so the [system rules](#system-rules) refuse them to agents and `/mcp` clients whatever a role allows.
+
+#### Deny the Climate Commands
+
+The charging and climate commands ask for no confirmation, so every agent and `/mcp` client whose roles allow `execute` on them runs them, for an agent together with `invoke_operation` in its `AllowedTools`. That includes the role `operator`, which agents hold by default: such an agent can start the climate of a parked vehicle, which uses its battery. For agents and `/mcp` clients that operate other devices but not the climate of vehicles:
+
+1. Create a custom role `operator-without-climate` that includes `operator` and, on the tab "Deny", has a rule with the types `IVehicleClimateController`, the members `StartClimate*, StopClimate` and the action `execute`. To deny charging as well, add the types `IVehicleChargingController` and the members `StartCharging, StopCharging, SetChargeLimit*` to the rule.
+2. Give it to the agents and to `mcp` in place of `operator`, as a deny rule binds only who holds its role.
+
+A person who chats with such an agent needs the role as well, whose deny rule then binds them too, or must be a full administrator, see [Who May Chat With an Agent](#who-may-chat-with-an-agent). When people must chat with the agent and keep the climate, leave `invoke_operation` out of its `AllowedTools` instead.
 
 ### Location of Vehicles
 

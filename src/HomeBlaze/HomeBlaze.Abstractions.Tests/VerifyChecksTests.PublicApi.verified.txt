@@ -573,10 +573,10 @@ namespace HomeBlaze.Abstractions.Devices.Vehicles
     [System.ComponentModel.Description("Starts and stops the climate control of a vehicle.")]
     public interface IVehicleClimateController
     {
-        [HomeBlaze.Abstractions.Attributes.Operation(Icon="Thermostat", Position=1, RequiresConfirmation=true, Title="Start Climate")]
+        [HomeBlaze.Abstractions.Attributes.Operation(Icon="Thermostat", Position=1, Title="Start Climate")]
         [System.ComponentModel.Category("Climate")]
         System.Threading.Tasks.Task StartClimateAsync([HomeBlaze.Abstractions.Attributes.OperationParameter(Unit=HomeBlaze.Abstractions.Attributes.StateUnit.DegreeCelsius)] decimal temperature, System.Threading.CancellationToken cancellationToken);
-        [HomeBlaze.Abstractions.Attributes.Operation(Icon="Stop", Position=2, RequiresConfirmation=true, Title="Stop Climate")]
+        [HomeBlaze.Abstractions.Attributes.Operation(Icon="Stop", Position=2, Title="Stop Climate")]
         [System.ComponentModel.Category("Climate")]
         System.Threading.Tasks.Task StopClimateAsync(System.Threading.CancellationToken cancellationToken);
     }

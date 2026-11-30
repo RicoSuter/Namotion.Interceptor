@@ -174,7 +174,7 @@ namespace Namotion.Devices.Hyundai
         [System.ComponentModel.Category("")]
         public System.Threading.Tasks.Task StartClimateAsync(decimal temperature, System.Threading.CancellationToken cancellationToken) { }
         [HomeBlaze.Abstractions.Attributes.Operation(Description="Starts the climate with the front windshield defrost, for the duration set in the" +
-            " account.", Icon="AcUnit", Position=3, RequiresConfirmation=true, Title="Start Climate With Defrost")]
+            " account.", Icon="AcUnit", Position=3, Title="Start Climate With Defrost")]
         public System.Threading.Tasks.Task StartClimateWithDefrostAsync([HomeBlaze.Abstractions.Attributes.OperationParameter(Unit=HomeBlaze.Abstractions.Attributes.StateUnit.DegreeCelsius)] decimal temperature, System.Threading.CancellationToken cancellationToken) { }
         [System.ComponentModel.Category("")]
         public System.Threading.Tasks.Task StopClimateAsync(System.Threading.CancellationToken cancellationToken) { }
