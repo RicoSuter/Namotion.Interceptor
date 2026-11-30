@@ -219,7 +219,8 @@ public class CommandClassDiscoveryTests
         // Act
         await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
         controller.StartInterview();
-        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[30].InterviewStage == ZWaveInterviewStage.Complete);
+        // The dynamic refresh is the last step, so none of its Gets comes after the Set.
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[30].State.IsDynamicRefreshDone);
         var node = controller.Nodes[30];
         await node.Endpoints[2].SwitchBinary.SetAsync(true).WaitAsync(TestTimeouts.Default);
 
