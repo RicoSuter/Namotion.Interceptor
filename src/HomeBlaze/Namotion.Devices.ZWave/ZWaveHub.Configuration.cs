@@ -110,12 +110,15 @@ public partial class ZWaveHub
         await _configurationLock.WaitAsync(cancellationToken);
         try
         {
-            device.ThrowIfNotInHub();
+            // The home ID first: the hub connects without this lock and removes the devices of another network before it
+            // sets the home ID of the stick. A home ID that matches therefore means that they are gone. The other way
+            // around, the stick could be replaced between the checks, and the old device would pass both.
             if (IsHomeIdMismatch)
             {
                 throw new InvalidOperationException("The stick belongs to another network than the configured one, so the device configuration cannot be changed.");
             }
 
+            device.ThrowIfNotInHub();
             DeviceConfigurations = Merge(DeviceConfigurations, [KeyValuePair.Create<int, ZWaveDeviceConfiguration?>(device.NodeId, configuration)]);
             isWritten = await TryWriteConfigurationAsync(cancellationToken);
         }

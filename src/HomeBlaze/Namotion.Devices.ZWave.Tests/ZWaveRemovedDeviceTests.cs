@@ -118,6 +118,44 @@ public class ZWaveRemovedDeviceTests
     }
 
     [Fact]
+    public async Task WhenTheConfiguredStickReplacesAnotherOneWhileADeviceSavesItsConfiguration_ThenNothingIsChanged()
+    {
+        // Arrange: the first stick belongs to another network than the configured one, and the second one to it.
+        var sticks = new TwoSticks();
+        var configurations = new Dictionary<int, ZWaveDeviceConfiguration> { [20] = new() { Name = "Plug" } };
+        var hold = new ReadHold(property => property.Subject is ZWaveHub && property.Name is nameof(ZWaveHub.Devices) or nameof(ZWaveHub.ConnectedHomeId));
+        var host = ZWaveTestHost.Create(
+            sticks.First,
+            configure: hub =>
+            {
+                hub.TransportFactory = _ => sticks.Current;
+                hub.HomeId = SecondHomeId;
+                hub.DeviceConfigurations = configurations;
+            },
+            configureContext: context => context.WithService(() => hold, _ => false));
+        var hub = host.Hub!;
+        await using var running = await ZWaveTestHost.StartAsync(hub);
+        await WaitForSwitchAsync(hub, 20, 0);
+        var device = hub.Devices[20];
+
+        // Act: the first check of the save goes on with what it read before the stick was replaced, the second one does not.
+        var save = DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() =>
+        {
+            hold.Arm();
+            return (Task)device.UpdateConfigurationAsync("Old device", isHidden: false, CancellationToken.None);
+        });
+        await hold.Entered.Task.WaitAsync(TestTimeouts.Default);
+        await sticks.ReplaceAsync(hub);
+        hold.Release.SetResult();
+
+        // Assert
+        await Assert.ThrowsAsync<InvalidOperationException>(() => save.WaitAsync(TestTimeouts.Default));
+        Assert.Same(configurations, hub.DeviceConfigurations);
+        Assert.Equal(0, host.WriteCount);
+        Assert.Equal("Plug", hub.Devices[20].Title);
+    }
+
+    [Fact]
     public async Task WhenADeviceLeavesTheHubWhileItWaitsToSaveItsConfiguration_ThenNothingIsChanged()
     {
         // Arrange
