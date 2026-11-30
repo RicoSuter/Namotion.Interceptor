@@ -25,18 +25,13 @@ internal sealed class McpPageReadAccess
     }
 
     /// <summary>
-    /// Creates the check of the access policy of <paramref name="configuration"/>; null without a policy, which reads
-    /// every property.
+    /// Creates the check of the access policy of <paramref name="configuration"/>.
     /// </summary>
-    public static McpPageReadAccess? TryCreate(McpServerConfiguration configuration)
+    public static McpPageReadAccess Create(McpServerConfiguration configuration)
     {
-        if (configuration.AccessPolicy is not { } accessPolicy)
-        {
-            return null;
-        }
-
         var pathProvider = new MemberPathProvider(configuration.PathProvider);
-        return new McpPageReadAccess(new McpServerConfiguration { PathProvider = pathProvider, AccessPolicy = accessPolicy }, pathProvider);
+        return new McpPageReadAccess(
+            new McpServerConfiguration { PathProvider = pathProvider, AccessPolicy = configuration.AccessPolicy }, pathProvider);
     }
 
     /// <summary>

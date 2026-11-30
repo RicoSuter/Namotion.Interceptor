@@ -28,7 +28,7 @@ internal sealed class McpMethodInvoker
     private readonly bool _isReadOnly;
     private readonly Func<RegisteredSubject, MethodMetadata, object?[], string?>? _operationFilter;
     private readonly Func<RegisteredSubject, MethodMetadata, object?[], object?, object?>? _resultFilter;
-    private readonly McpPageReadAccess? _pageReadAccess;
+    private readonly McpPageReadAccess _pageReadAccess;
 
     /// <param name="rootSubjectProvider">Resolves the root subject when a tool runs.</param>
     /// <param name="configuration">
@@ -57,7 +57,7 @@ internal sealed class McpMethodInvoker
         _isReadOnly = isReadOnly;
         _operationFilter = operationFilter;
         _resultFilter = resultFilter;
-        _pageReadAccess = McpPageReadAccess.TryCreate(configuration);
+        _pageReadAccess = McpPageReadAccess.Create(configuration);
     }
 
     /// <summary>
@@ -101,7 +101,7 @@ internal sealed class McpMethodInvoker
     private async Task<object?> InvokeWithReadAccessAsync(MethodMetadata method, object?[]? arguments, CancellationToken cancellationToken)
     {
         var isQuery = method.Kind == MethodKind.Query;
-        var readCheck = isQuery ? _pageReadAccess?.CreateCheck(_rootSubjectProvider()) : null;
+        var readCheck = isQuery ? _pageReadAccess.CreateCheck(_rootSubjectProvider()) : null;
         using (PropertyReadAccess.Enter(readCheck, isQuery && _configuration.ValueFilters.Count > 0 ? _configuration.ApplyValueFilters : null))
         {
             return await method.InvokeAsync(arguments, _serviceProvider, cancellationToken);
@@ -211,14 +211,9 @@ internal sealed class McpMethodInvoker
     /// Gets the methods of the subject that are offered to agents and that the access policy of the configuration allows
     /// to read, ordered by position.
     /// </summary>
-    public IEnumerable<MethodMetadata> GetReadableMethods(RegisteredSubject subject)
-    {
-        var methods = subject.GetAllMethods(ExclusionTarget.Agents);
-        return _configuration.AccessPolicy is not { } accessPolicy
-            ? methods
-            : methods.Where(method =>
-                subject.TryGetProperty(method.PropertyName) is { } property && accessPolicy.IsAllowed(property, McpAccessActions.Read));
-    }
+    public IEnumerable<MethodMetadata> GetReadableMethods(RegisteredSubject subject) =>
+        subject.GetAllMethods(ExclusionTarget.Agents).Where(method =>
+            subject.TryGetProperty(method.PropertyName) is { } property && _configuration.IsAllowed(property, McpAccessActions.Read));
 
     private string DescribeWrongKind(string methodName, MethodKind kind) => kind switch
     {
