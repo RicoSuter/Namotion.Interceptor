@@ -116,10 +116,11 @@ public sealed class ZWaveNode
 
     /// <summary>
     /// Interviews the node again from the start. Its interview facts are discarded: the stage goes back to
-    /// <see cref="ZWaveInterviewStage.ProtocolInfo"/>, raising <see cref="ZWaveController.InterviewStageChanged"/>, and the command classes, capability reports, Multi Channel endpoints
-    /// and <see cref="DeviceDescription"/> are read again; an endpoint index found again keeps its endpoint object. The node
-    /// cache keeps the node's previous entry until the new interview reaches <see cref="ZWaveInterviewStage.Complete"/>,
-    /// and the current values are read again after it. The interview follows the scheduling of
+    /// <see cref="ZWaveInterviewStage.ProtocolInfo"/>, raising <see cref="ZWaveController.InterviewStageChanged"/>, and the
+    /// command classes, capability reports, Multi Channel endpoints and <see cref="DeviceDescription"/> are read again; an
+    /// endpoint index found again keeps its endpoint object. The node cache keeps the node's previous entry until the new
+    /// interview reaches <see cref="ZWaveInterviewStage.Complete"/>, and the current values are read again after it. The
+    /// interview follows the scheduling of
     /// <see cref="ZWaveController.StartInterview"/>: a listening node waits for the listening nodes interviewed before it,
     /// and a sleeping node is interviewed at its next wake-up; the interviews of other nodes go on. An interview of this node
     /// that is queued or runs is canceled first, while a reinterview that has not started yet is joined.
