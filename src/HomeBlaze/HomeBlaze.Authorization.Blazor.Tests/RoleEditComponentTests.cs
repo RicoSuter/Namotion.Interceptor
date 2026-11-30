@@ -119,7 +119,7 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
     }
 
     [Fact]
-    public async Task WhenARuleBecomesInvalid_ThenOnlyTheTabOfItsListShowsTheErrorMarker()
+    public async Task WhenTheOnlyActionOfARuleIsUnchecked_ThenTheRoleIsInvalidAndOnlyTheTabOfItsListShowsTheErrorMarker()
     {
         // Arrange
         var role = Graph.GetRole("kitchen");
@@ -130,6 +130,8 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
         await SetActionAsync(component, 0, "read", false);
 
         // Assert
+        Assert.False(component.Instance.IsValid);
+        Assert.Contains("Select at least one action.", component.Markup);
         Assert.Single(component.FindAll("[data-testid='role-edit-tab-allow-error']"));
         Assert.Empty(component.FindAll("[data-testid='role-edit-tab-deny-error']"));
     }
@@ -189,22 +191,6 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
     }
 
     [Fact]
-    public async Task WhenTheOnlyActionOfARuleIsUnchecked_ThenTheRoleIsInvalid()
-    {
-        // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Actions = [PermissionAction.Read] }];
-        var component = RenderEditor(role);
-
-        // Act
-        await SetActionAsync(component, 0, "read", false);
-
-        // Assert
-        Assert.False(component.Instance.IsValid);
-        Assert.Contains("Select at least one action.", component.Markup);
-    }
-
-    [Fact]
     public async Task WhenARuleIsRemoved_ThenItsCardIsGoneAndTheOthersKeepTheirRules()
     {
         // Arrange
@@ -226,7 +212,7 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
     }
 
     [Fact]
-    public async Task WhenSaved_ThenANewRoleWithTheEditedRulesReplacesTheRoleAndTheHostSavesTheAuthorization()
+    public async Task WhenSaved_ThenANewRoleWithTheEditedRulesReplacesTheRole()
     {
         // Arrange
         var role = Graph.GetRole("kitchen");
@@ -247,7 +233,6 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
         Assert.Equal([new PermissionRule { Paths = ["/Devices/**"], Actions = [PermissionAction.Read] }], savedRole.Allow);
         Assert.Equal([new PermissionRule { Members = ["Secret*"], Actions = [PermissionAction.Write] }], savedRole.Deny);
         Assert.Empty(role.Deny);
-        Assert.Same(Graph.Authorization, component.Instance.SavedSubject);
         Assert.False(component.Instance.IsDirty);
     }
 

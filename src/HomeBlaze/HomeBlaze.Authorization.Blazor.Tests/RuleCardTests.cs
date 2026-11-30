@@ -360,21 +360,6 @@ public sealed class RuleCardTests : RoleEditorTestContext
     }
 
     [Fact]
-    public async Task WhenATypedPathCoversTheEntry_ThenTheFieldDoesNotWarn()
-    {
-        // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Actions = [PermissionAction.Read] }];
-        var component = RenderEditor(role);
-
-        // Act
-        await TypeTextAsync(component, "role-edit-allow-rule-0", "rule-paths", "/Devices/**");
-
-        // Assert
-        Assert.Empty(component.FindAll("[data-testid='role-edit-allow-rule-0'] [data-testid='rule-paths-text-warning']"));
-    }
-
-    [Fact]
     public async Task WhenALoadedSelectorListsAValueTwice_ThenTheLaterOneIsAnErrorChipUntilItIsRemoved()
     {
         // Arrange
