@@ -28,7 +28,7 @@ public class ReinterviewTests
 
         // Assert
         Assert.Equal(ZWaveInterviewOutcome.Complete, outcome);
-        Assert.Equal(new[] { ZWaveInterviewStage.NodeInfo, ZWaveInterviewStage.CommandClasses, ZWaveInterviewStage.DeviceDatabase, ZWaveInterviewStage.Complete }, stages);
+        Assert.Equal(new[] { ZWaveInterviewStage.ProtocolInfo, ZWaveInterviewStage.NodeInfo, ZWaveInterviewStage.CommandClasses, ZWaveInterviewStage.DeviceDatabase, ZWaveInterviewStage.Complete }, stages);
         Assert.Equal(2, simulator.Stick.ReceivedDataFrames.Count(frame => frame.Function == FunctionId.RequestNodeInfo));
         Assert.Equal(2, simulator.Nodes[20].Received.Count(item => item.Command is ManufacturerSpecificGet));
         Assert.Equal("ZW090", controller.Nodes[20].DeviceDescription?.Label);
@@ -224,6 +224,27 @@ public class ReinterviewTests
             new byte[] { 20, 22, 22, 22, 20 },
             simulator.Stick.ReceivedDataFrames.Where(frame => frame.Function == FunctionId.RequestNodeInfo).Select(frame => frame.Payload[0]));
         Assert.Equal(2, simulator.Nodes[22].Received.Count(item => item.Command is ManufacturerSpecificGet));
+    }
+
+    [Fact]
+    public async Task WhenACompleteNodeIsReinterviewed_ThenTheStageChangeToProtocolInfoIsRaisedBeforeTheOutcomeChange()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        controller.StartInterview();
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[20].State.IsDynamicRefreshDone);
+        var events = new ConcurrentQueue<string>();
+        controller.InterviewStageChanged += (_, args) => events.Enqueue($"stage {args.Stage}");
+        controller.InterviewOutcomeChanged += (_, args) => events.Enqueue($"outcome {args.Outcome}");
+
+        // Act
+        await controller.Nodes[20].ReinterviewAsync().WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Equal(
+            new[] { "stage ProtocolInfo", "outcome InProgress", "stage NodeInfo", "stage CommandClasses", "stage DeviceDatabase", "stage Complete", "outcome Complete" },
+            events);
     }
 
     [Fact]

@@ -75,9 +75,10 @@ public sealed class ZWaveController : IAsyncDisposable
     public event EventHandler<ZWaveCommandReceivedEventArgs>? CommandReceived;
 
     /// <summary>
-    /// A node completed a stage of its interview, see <see cref="StartInterview"/>. Raised on the dispatch loop, one event
-    /// at a time; a handler that throws is logged and the next handlers still run. A handler must not block, as it delays
-    /// every other state change and event.
+    /// A node completed a stage of its interview, see <see cref="StartInterview"/>, or a reinterview lowered its stage to
+    /// <see cref="ZWaveInterviewStage.ProtocolInfo"/> when it discarded the node's facts (see
+    /// <see cref="ZWaveNode.ReinterviewAsync"/>). Raised on the dispatch loop, one event at a time; a handler that throws is
+    /// logged and the next handlers still run. A handler must not block, as it delays every other state change and event.
     /// </summary>
     public event EventHandler<ZWaveInterviewStageChangedEventArgs>? InterviewStageChanged;
 

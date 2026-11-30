@@ -210,7 +210,9 @@ internal sealed class InterviewScheduler : IAsyncDisposable
         }
     }
 
-    // On the dispatch loop, once the node's previous run ended, so that no earlier result is applied afterwards.
+    // On the dispatch loop, once the node's previous run ended, so that no earlier result is applied afterwards. The progress
+    // is set before the stage change is raised, as the outcome derived from the lowered stage and the progress of the
+    // previous run would be wrong.
     private void Begin(InterviewRun run)
     {
         var node = run.Node;
@@ -225,9 +227,17 @@ internal sealed class InterviewScheduler : IAsyncDisposable
             waiters.AddRange(run.Waiters);
         }
 
+        var previousStage = node.InterviewStage;
         InterviewReset.Apply(node);
+        node.State = node.State with { InterviewProgress = InterviewProgress.Scheduled };
         _network.Logger.TryLog(LogLevel.Information, null, "Node {NodeId} is interviewed again from the start.", node.Id);
-        SetProgress(node, InterviewProgress.Scheduled);
+        if (previousStage > ZWaveInterviewStage.ProtocolInfo)
+        {
+            // Raises the outcome change after the stage change.
+            _controller.OnInterviewStageChanged(new ZWaveInterviewStageChangedEventArgs(node, ZWaveInterviewStage.ProtocolInfo));
+        }
+
+        _controller.UpdateInterviewOutcome(node);
     }
 
     // On the dispatch loop. A node that became alive since its interview found it dead is interviewed again at once, as the
