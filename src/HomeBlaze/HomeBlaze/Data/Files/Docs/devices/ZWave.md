@@ -119,7 +119,7 @@ Each node of the network except the controller and the hidden ones is a `ZWaveDe
 | Ping | Sends a No Operation frame and returns whether the device acknowledged it |
 | Refresh | Reads the current values again; a sleeping device answers at its next wake-up. Available once the interview of the device is complete, as only then are its values known |
 | Interview Again | Starts the interview of the device again, for example after a firmware update, and returns once it started; `InterviewStage` and `InterviewOutcome` show its progress |
-| Set Configuration Parameter | Writes a configuration parameter as the device's manual describes it: number 0 to 255, a signed value, size 1, 2 or 4 bytes; asks for confirmation |
+| Set Configuration Parameter | Writes a configuration parameter as the device's manual describes it: number 0 to 255, a signed value, size 1, 2 or 4 bytes. The pane asks for these values and then writes them without another confirmation; the form in the edit dialog of the device asks for one |
 
 A configuration value is signed: 1 byte holds -128 to 127, 2 bytes -32768 to 32767 and 4 bytes -2147483648 to 2147483647. A manual that lists an unsigned value above that range, such as 200 for 1 byte, means the same bytes, which are entered minus 256 for 1 byte (200 becomes -56), minus 65536 for 2 bytes and minus 4294967296 for 4 bytes. A value that does not fit its size is refused before anything is sent.
 
