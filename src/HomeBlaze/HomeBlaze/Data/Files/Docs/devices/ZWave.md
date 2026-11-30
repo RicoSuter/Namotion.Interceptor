@@ -127,7 +127,7 @@ The operations are in the pane of the device in the subject browser, and are ava
 
 - **General**: the name and the hidden flag.
 - **Device**: the product code and firmware, the device database entry (manufacturer, model, manual, and the inclusion, exclusion, reset and wake-up instructions) and the lifeline warning.
-- **Configuration**: a form to set a configuration parameter, which checks the number and the value for the size and asks for confirmation before it writes. While the write waits for a sleeping device, the tab says so.
+- **Configuration**: a form to set a configuration parameter, which checks the number and the value for the size and asks for confirmation before it writes. While the write waits for a sleeping device, the tab says so. Closing the dialog cancels the write.
 
 A request to a sleeping device waits for its next wake-up, at most 10 minutes, and then fails. A request to a dead device is still sent, so that a device that was powered again can be reached; when it fails, the error says that the device is presumed dead.
 
