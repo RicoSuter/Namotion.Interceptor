@@ -180,21 +180,30 @@ public class ReinterviewTests
     public async Task WhenANodeIsReinterviewedWhileItsInterviewWaitsForTheWakeUp_ThenItIsInterviewedOnceFromTheStart()
     {
         // Arrange
+        var logger = new RecordingLogger();
         var simulator = new SimulatedController(SimulatedNodes.SleepingSensor(21));
-        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        await using var controller = await simulator.ConnectAsync(loggerFactory: new RecordingLoggerFactory(logger)).WaitAsync(TestTimeouts.Default);
         controller.StartInterview();
         await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[21].InterviewOutcome == ZWaveInterviewOutcome.WaitingForNode);
+
+        // Holds the dispatch loop, so that the first reinterview cannot discard the node's facts before the second joins it.
+        var gate = new TaskCompletionSource();
+        var held = controller.Network.InvokeAsync(() => gate.Task.Wait(TestTimeouts.Default));
 
         // Act
         var reinterview = controller.Nodes[21].ReinterviewAsync();
         var joined = controller.Nodes[21].ReinterviewAsync();
+        gate.SetResult();
+        await held.WaitAsync(TestTimeouts.Default);
         simulator.WakeUp(21);
         var outcome = await reinterview.WaitAsync(TestTimeouts.Default);
-        await joined.WaitAsync(TestTimeouts.Default);
+        var joinedOutcome = await joined.WaitAsync(TestTimeouts.Default);
         await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[21].State.IsDynamicRefreshDone);
 
         // Assert
         Assert.Equal(ZWaveInterviewOutcome.Complete, outcome);
+        Assert.Equal(ZWaveInterviewOutcome.Complete, joinedOutcome);
+        Assert.Single(logger.Entries, entry => entry.Message == "Node 21 is interviewed again from the start.");
         Assert.Single(simulator.Stick.ReceivedDataFrames, frame => frame.Function == FunctionId.RequestNodeInfo);
         Assert.Single(simulator.Nodes[21].Received, item => item.Command is ManufacturerSpecificGet);
     }
@@ -274,6 +283,35 @@ public class ReinterviewTests
         Assert.Equal(ZWaveInterviewOutcome.InProgress, outcomeWhileQueued);
         Assert.Equal(ZWaveInterviewOutcome.Complete, outcome);
         Assert.Equal(new[] { ZWaveInterviewOutcome.InProgress, ZWaveInterviewOutcome.Complete }, outcomes);
+    }
+
+    [Fact]
+    public async Task WhenADeadNodeIsReinterviewed_ThenTheReinterviewWaitsUntilTheNodeIsAliveAndCompletes()
+    {
+        // Arrange
+        var node = SimulatedNodes.BinarySwitch(20);
+        var simulator = new SimulatedController(node);
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        controller.StartInterview();
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[20].State.IsDynamicRefreshDone);
+        node.IsDead = true;
+        Assert.False(await controller.Nodes[20].PingAsync().WaitAsync(TestTimeouts.Default));
+
+        // Act
+        var reinterview = controller.Nodes[20].ReinterviewAsync();
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[20].State.InterviewProgress == InterviewProgress.Dead);
+        var outcomeWhileDead = controller.Nodes[20].InterviewOutcome;
+        var isCompleteWhileDead = reinterview.IsCompleted;
+        node.IsDead = false;
+        simulator.SendCommand(20, new SwitchBinaryReport { CurrentValue = SwitchBinaryCurrentValue.Off });
+        var outcome = await reinterview.WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Equal(ZWaveInterviewOutcome.WaitingForNode, outcomeWhileDead);
+        Assert.False(isCompleteWhileDead);
+        Assert.Equal(ZWaveInterviewOutcome.Complete, outcome);
+        Assert.Equal(ZWaveInterviewStage.Complete, controller.Nodes[20].InterviewStage);
+        Assert.Equal(2, simulator.Stick.ReceivedDataFrames.Count(frame => frame.Function == FunctionId.RequestNodeInfo));
     }
 
     [Fact]
