@@ -282,7 +282,7 @@ public class ZWaveTests
     }
 
     [Fact]
-    public async Task WhenTwoTabsEditTheDevicesOfTheSameHub_ThenTheSecondSaveKeepsTheNameOfTheRowItDidNotChange()
+    public async Task WhenTwoTabsEditTheSameHub_ThenTheSecondSaveKeepsTheOptionAndTheNameItDidNotChange()
     {
         // Arrange
         await using var stored = await _fixture.AddStoredSubjectAsync<ZWaveHub>(hub => hub.PortName = MissingPort);
@@ -290,6 +290,9 @@ public class ZWaveTests
         var firstPage = await _fixture.CreatePageAsync();
         var secondPage = await firstPage.Context.NewPageAsync();
         var firstDialog = await OpenEditDialogAsync(firstPage, stored.Name, 2);
+        var firstLifeline = firstDialog.GetByLabel("Add the controller to a device's lifeline when it is missing", new() { Exact = true });
+        await firstLifeline.UncheckAsync(new() { Timeout = Timeout });
+        await Assertions.Expect(firstLifeline).Not.ToBeCheckedAsync(new() { Timeout = Timeout });
         await OpenTabAsync(firstDialog, "Devices", DevicesTab);
         var secondDialog = await OpenEditDialogAsync(secondPage, stored.Name, 2);
         await OpenTabAsync(secondDialog, "Devices", DevicesTab);
@@ -304,33 +307,37 @@ public class ZWaveTests
         // Act
         await firstDialog.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
         await Assertions.Expect(firstDialog).ToHaveCountAsync(0, new() { Timeout = Timeout });
-        await WaitForDeviceConfigurationsAsync(stored.FilePath, configurations => configurations.TryGetProperty("20", out _));
+        await WaitForDeviceConfigurationAsync(stored.FilePath, "20");
         await secondDialog.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
         await Assertions.Expect(secondDialog).ToHaveCountAsync(0, new() { Timeout = Timeout });
 
         // Assert
-        var configurations = await WaitForDeviceConfigurationsAsync(stored.FilePath, configurations => configurations.TryGetProperty("21", out _));
+        var configuration = await WaitForDeviceConfigurationAsync(stored.FilePath, "21");
+        var configurations = configuration.GetProperty("deviceConfigurations");
+        Assert.False(configuration.GetProperty("configureLifeline").GetBoolean());
+        Assert.Equal(MissingPort, configuration.GetProperty("portName").GetString());
         Assert.Equal("First tab", configurations.GetProperty("20").GetProperty("name").GetString());
         Assert.Equal("Second tab", configurations.GetProperty("21").GetProperty("name").GetString());
     }
 
-    private async Task<JsonElement> WaitForDeviceConfigurationsAsync(string path, Func<JsonElement, bool> isExpected)
+    // Waits until the file of a hub has a configuration of the node, and returns the configuration of the hub.
+    private async Task<JsonElement> WaitForDeviceConfigurationAsync(string path, string nodeId)
     {
         var text = await _fixture.WaitForFileTextAsync(path, written =>
         {
             try
             {
                 using var document = JsonDocument.Parse(written);
-                return document.RootElement.TryGetProperty("deviceConfigurations", out var configurations) && isExpected(configurations);
+                return document.RootElement.TryGetProperty("deviceConfigurations", out var configurations) && configurations.TryGetProperty(nodeId, out _);
             }
             catch (JsonException)
             {
                 return false;
             }
-        }, $"The hub file {path} did not get the expected device configurations");
+        }, $"The hub file {path} did not get a configuration of node {nodeId}");
 
         using var document = JsonDocument.Parse(text);
-        return document.RootElement.GetProperty("deviceConfigurations").Clone();
+        return document.RootElement.Clone();
     }
 
     private async Task<ILocator> OpenEditDialogAsync(IPage page, string path, int paneCount)

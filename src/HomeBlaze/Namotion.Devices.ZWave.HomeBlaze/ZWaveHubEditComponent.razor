@@ -174,8 +174,11 @@ else
     private string? _portText;
     private bool _setWakeUpDestination = true;
     private bool _configureLifeline = true;
-    private HubSettingsValues? _saved;
     private bool _adoptsStickNetwork;
+
+    // The hub's values when they were loaded or last saved here, as they were stored: a save writes only what differs, so
+    // it keeps what was changed elsewhere meanwhile, and it still repairs a connection this form cannot show as it is.
+    private HubSettingsValues _saved = new(new(null, null, 0), true, true);
 
     // The rows edited here by node ID, as they were typed, and null for a removed one. Every other row shows the hub's
     // current configuration, so that it stays current while the dialog is open.
@@ -203,9 +206,7 @@ else
 
     // As they are saved: trimmed, and without the kind of connection that is not chosen.
     private HubSettingsValues Values => new(
-        _isNetworkBridge ? null : _portName?.Trim(),
-        _isNetworkBridge ? _host?.Trim() : null,
-        _isNetworkBridge ? Port ?? 0 : 0,
+        _isNetworkBridge ? new(null, _host?.Trim(), Port ?? 0) : new(_portName?.Trim(), null, 0),
         _setWakeUpDestination,
         _configureLifeline);
 
@@ -220,9 +221,8 @@ else
             _portText = Hub.Port > 0 ? Hub.Port.ToString(CultureInfo.InvariantCulture) : null;
             _setWakeUpDestination = Hub.SetWakeUpDestination;
             _configureLifeline = Hub.ConfigureLifeline;
+            _saved = new(new(Hub.PortName, Hub.Host, Hub.Port), Hub.SetWakeUpDestination, Hub.ConfigureLifeline);
         }
-
-        _saved = Values;
     }
 
     private void OnChanged()
@@ -270,8 +270,7 @@ else
             return;
         }
 
-        var values = Values;
-        (Hub.PortName, Hub.Host, Hub.Port, Hub.SetWakeUpDestination, Hub.ConfigureLifeline) = values;
+        SaveSettings(Hub);
 
         // Only the rows edited here, so that a device name saved meanwhile elsewhere is kept. When the panel then fails to
         // write the hub, the merged rows stay applied, and the next save writes them.
@@ -287,9 +286,32 @@ else
             _adoptsStickNetwork = false;
         }
 
-        _saved = values;
-        IsDirtyChanged?.Invoke(false);
+        IsDirtyChanged?.Invoke(IsDirty);
     }
 
-    private sealed record HubSettingsValues(string? PortName, string? Host, int Port, bool SetWakeUpDestination, bool ConfigureLifeline);
+    // The connection is written as a whole, so that it never combines the host of one save with the port of another.
+    private void SaveSettings(ZWaveHub hub)
+    {
+        var values = Values;
+        if (values.Connection != _saved.Connection)
+        {
+            (hub.PortName, hub.Host, hub.Port) = values.Connection;
+        }
+
+        if (values.SetWakeUpDestination != _saved.SetWakeUpDestination)
+        {
+            hub.SetWakeUpDestination = values.SetWakeUpDestination;
+        }
+
+        if (values.ConfigureLifeline != _saved.ConfigureLifeline)
+        {
+            hub.ConfigureLifeline = values.ConfigureLifeline;
+        }
+
+        _saved = values;
+    }
+
+    private sealed record HubConnectionValues(string? PortName, string? Host, int Port);
+
+    private sealed record HubSettingsValues(HubConnectionValues Connection, bool SetWakeUpDestination, bool ConfigureLifeline);
 }
