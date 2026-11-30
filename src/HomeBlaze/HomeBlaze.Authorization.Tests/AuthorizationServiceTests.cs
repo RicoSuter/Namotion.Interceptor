@@ -140,7 +140,7 @@ public sealed class AuthorizationServiceTests : IDisposable
         var result = _service.GetPolicy(["Custom"]);
 
         // Assert
-        var expected = $"Path pattern '{pattern}' of role 'Custom' must start with '/'.";
+        var expected = $"Path pattern '{pattern}' of role 'Custom' must start with the path separator '/'.";
         Assert.Same(AuthorizationPolicy.DenyAll, result.Policy);
         Assert.Equal(expected, result.Error);
         await StatusAssert.EqualAsync(expected, () => role.Status);
@@ -159,7 +159,7 @@ public sealed class AuthorizationServiceTests : IDisposable
         // Assert
         Assert.Same(AuthorizationPolicy.DenyAll, result.Policy);
         await StatusAssert.EqualAsync(
-            "Path pattern '/' of role 'Custom' matches no member; use '/**' for every member, or '/*' for the members of the root.",
+            "Path pattern '/' of role 'Custom' matches no member; use '/**' for the subject and everything below it, or '/*' for its members.",
             () => role.Status);
     }
 
@@ -176,7 +176,7 @@ public sealed class AuthorizationServiceTests : IDisposable
 
         // Assert
         Assert.Same(AuthorizationPolicy.DenyAll, result.Policy);
-        Assert.Equal("Path pattern 'Home/**' of role 'Included' must start with '/'.", result.Error);
+        Assert.Equal("Path pattern 'Home/**' of role 'Included' must start with the path separator '/'.", result.Error);
         await StatusAssert.EqualAsync(result.Error, () => including.Status);
     }
 

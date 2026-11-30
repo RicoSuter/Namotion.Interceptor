@@ -7,23 +7,10 @@ using Namotion.Interceptor.Registry.Paths;
 namespace HomeBlaze.Authorization.Internal;
 
 /// <summary>
-/// Checks path patterns: whether those of a role start with the separator as the application writes them, and whether
-/// they name subjects instead of members.
+/// Checks whether the path patterns of a role name subjects instead of members.
 /// </summary>
 internal static class PathPatternChecks
 {
-    /// <summary>
-    /// Gets the error of the first path pattern of <paramref name="role"/> that does not start with
-    /// <paramref name="separator"/> or is the separator alone, or null when there is none.
-    /// </summary>
-    /// <remarks>
-    /// The policy also takes a pattern without a leading separator, and its hint for the separator alone names
-    /// <c>**</c>; every path the application shows starts with the separator, so its rules keep that one spelling.
-    /// </remarks>
-    public static string? FindLeadingSeparatorError(AuthorizationRole role, char separator) =>
-        FindLeadingSeparatorError(role.Allow, role.Name, separator) ??
-        FindLeadingSeparatorError(role.Deny, role.Name, separator);
-
     // A pattern without a wildcard that resolves to an entry of a dictionary or collection, such as a device in a folder,
     // names a subject that has no member of its own and matches nothing, which the policy cannot tell without the graph.
     // The graph can change while it is read, as in AuthorizationService.BuildSnapshot, and resolving a pattern calls the
@@ -110,40 +97,5 @@ internal static class PathPatternChecks
         }
 
         return namesEntry;
-    }
-
-    private static string? FindLeadingSeparatorError(ImmutableArray<PermissionRule> rules, string roleName, char separator)
-    {
-        foreach (var rule in rules)
-        {
-            if (rule is null || rule.Paths.IsDefault)
-            {
-                continue;
-            }
-
-            foreach (var pattern in rule.Paths)
-            {
-                if (pattern is not null && GetLeadingSeparatorError(pattern, roleName, separator) is { } error)
-                {
-                    return error;
-                }
-            }
-        }
-
-        return null;
-    }
-
-    // An empty pattern is left to the policy, which reports it.
-    private static string? GetLeadingSeparatorError(string pattern, string? roleName, char separator)
-    {
-        var ofRole = roleName is null ? string.Empty : $" of role '{roleName}'";
-        if (pattern.Length > 0 && pattern[0] != separator)
-        {
-            return $"Path pattern '{pattern}'{ofRole} must start with '{separator}'.";
-        }
-
-        return pattern.Length == 1
-            ? $"Path pattern '{pattern}'{ofRole} matches no member; use '{separator}**' for every member, or '{separator}*' for the members of the root."
-            : null;
     }
 }

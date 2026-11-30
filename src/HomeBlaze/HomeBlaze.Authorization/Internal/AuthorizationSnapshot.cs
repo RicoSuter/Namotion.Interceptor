@@ -39,7 +39,7 @@ internal sealed class AuthorizationSnapshot
         UnavailableRoles = unavailableRoles.AsReadOnly();
         _customRolesError = customRolesError;
         _compiler = new RoleCompiler(roles, pathProvider);
-        _ruleErrors = RuleChecks.GetErrors(roles, pathProvider.PathSeparator);
+        _ruleErrors = RuleChecks.GetErrors(roles);
         RoleNames = ImmutableArray.CreateRange(roles, static role => role.Name);
     }
 

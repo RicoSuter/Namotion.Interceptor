@@ -4,21 +4,18 @@ using Namotion.Interceptor.Authorization;
 namespace HomeBlaze.Authorization.Internal;
 
 /// <summary>
-/// Checks the rules of roles for what the policy accepts but the application refuses: a path pattern without the
-/// leading separator, see <see cref="PathPatternChecks"/>, and a tag that <see cref="HomeBlazeMemberTagProvider"/>
-/// never gives, which would make a deny silently apply to nothing.
+/// Checks the rules of roles for what the policy accepts but the application refuses: a tag that
+/// <see cref="HomeBlazeMemberTagProvider"/> never gives, which would make a deny silently apply to nothing.
 /// </summary>
 internal static class RuleChecks
 {
     /// <summary>Gets the error of each of <paramref name="roles"/> with a refused rule, by role name ignoring case, or null when there is none.</summary>
-    public static Dictionary<string, string>? GetErrors(ImmutableArray<AuthorizationRole> roles, char separator)
+    public static Dictionary<string, string>? GetErrors(ImmutableArray<AuthorizationRole> roles)
     {
         Dictionary<string, string>? errors = null;
         foreach (var role in roles)
         {
-            if ((PathPatternChecks.FindLeadingSeparatorError(role, separator) ??
-                 FindUnknownTagError(role.Allow, role.Name) ??
-                 FindUnknownTagError(role.Deny, role.Name)) is { } error)
+            if ((FindUnknownTagError(role.Allow, role.Name) ?? FindUnknownTagError(role.Deny, role.Name)) is { } error)
             {
                 (errors ??= new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase))[role.Name] = error;
             }
