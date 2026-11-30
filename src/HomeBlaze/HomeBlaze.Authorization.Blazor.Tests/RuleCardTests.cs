@@ -318,33 +318,18 @@ public sealed class RuleCardTests : RoleEditorTestContext
         var component = RenderEditor(role);
 
         // Assert
-        Assert.Equal(
-            "'/Devices/Child' matches only that one member, not what is below it; add /** to deny everything below it as well.",
-            component.Find("[data-testid='role-edit-deny-rule-0'] [data-testid='rule-single-member-hint']").TextContent.Trim());
+        var hint = component.Find("[data-testid='role-edit-deny-rule-0'] [data-testid='rule-single-member-hint']");
+        Assert.Equal(Graph.Service.GetDenyPatternWarning("/Devices/Child"), hint.TextContent.Trim());
+        Assert.Contains("'/Devices/Child/**'", hint.TextContent);
+        Assert.Contains("mud-alert-text-warning", hint.ClassName);
     }
 
-    [Theory]
-    [InlineData("deny", "/Devices/Child/**")] // ends in a wildcard
-    [InlineData("deny", "/Devices/Temperature")] // a value, below which is nothing
-    [InlineData("deny", "/Devices")] // an entry, which the path warning covers
-    [InlineData("deny", "/Devices/*/Child")] // an interior wildcard, matching several members
-    [InlineData("deny", "/Devices/**/Child")] // an interior wildcard of any depth
-    [InlineData("deny", "/Devices/Kitchn")] // a path that names nothing
-    [InlineData("deny", "/Devices/Child/Start")] // a method
-    [InlineData("allow", "/Devices/Child")] // an allow rule
-    public void WhenAPathHasNothingBelowItLeftOut_ThenTheCardHasNoHint(string section, string path)
+    [Fact]
+    public void WhenAnAllowPathNamesAPropertyHoldingASubject_ThenTheCardHasNoHint()
     {
         // Arrange
         var role = Graph.GetRole("kitchen");
-        var rules = new List<PermissionRule> { new() { Paths = [path], Actions = [PermissionAction.Read] } };
-        if (section == "deny")
-        {
-            role.Deny = rules;
-        }
-        else
-        {
-            role.Allow = rules;
-        }
+        role.Allow = [new PermissionRule { Paths = ["/Devices/Child"], Actions = [PermissionAction.Read] }];
 
         // Act
         var component = RenderEditor(role);

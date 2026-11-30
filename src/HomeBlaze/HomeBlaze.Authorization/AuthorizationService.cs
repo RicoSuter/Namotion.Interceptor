@@ -2,14 +2,12 @@ using System.Reactive.Concurrency;
 using HomeBlaze.Authorization.Internal;
 using Microsoft.Extensions.Logging;
 using Namotion.Interceptor;
-using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Registry.Paths;
 using Namotion.Interceptor.Tracking;
 using Namotion.Interceptor.Tracking.Change;
-using Namotion.Interceptor.Tracking.Lifecycle;
 
 namespace HomeBlaze.Authorization;
 
@@ -78,10 +76,9 @@ public sealed class AuthorizationService : IDisposable
         _pathProvider = pathProvider;
         _logger = logger;
 
-        _pathPatterns = new PathPatterns(_registry, pathProvider);
-        context.AddService(_pathPatterns);
-        _graphObserver = new GraphObserver(this);
+        _graphObserver = new GraphObserver(Invalidate);
         context.AddService(_graphObserver);
+        _pathPatterns = new PathPatterns(_registry, pathProvider, _graphObserver);
         _subscription = context
             .GetPropertyChangeObservable(ImmediateScheduler.Instance)
             .Subscribe(OnPropertyChanged);
@@ -150,7 +147,20 @@ public sealed class AuthorizationService : IDisposable
     {
         ArgumentNullException.ThrowIfNull(pattern);
 
-        return pattern.Contains('*') || ValidatePathPattern(pattern) is not null ? null : _pathPatterns.GetWarning(pattern);
+        return _pathPatterns.GetWarning(pattern);
+    }
+
+    /// <summary>
+    /// Gets why a valid path pattern of a deny rule, without a wildcard, likely denies less than it says, or null: it names
+    /// a property that holds subjects, such as a reference to a device, so it denies that property alone, and the members
+    /// of the subjects below it keep their access when reached by their own paths. It reads the current graph, so the
+    /// answer changes when the graph does.
+    /// </summary>
+    public string? GetDenyPatternWarning(string pattern)
+    {
+        ArgumentNullException.ThrowIfNull(pattern);
+
+        return _pathPatterns.GetDenyWarning(pattern);
     }
 
     /// <summary>
@@ -381,23 +391,5 @@ public sealed class AuthorizationService : IDisposable
             }
         }
         while (statusVersion != Volatile.Read(ref _statusVersion));
-    }
-
-    // After the registry, so that a rebuild started by a change finds the subject among the known subjects, or no longer.
-    // The context has no way to remove a service, so Detach lets go of a disposed service while the observer stays.
-    [RunsAfter(typeof(SubjectRegistry))]
-    private sealed class GraphObserver(AuthorizationService service) : ILifecycleHandler
-    {
-        private AuthorizationService? _service = service;
-
-        public void Detach() => Volatile.Write(ref _service, null);
-
-        public void HandleLifecycleChange(SubjectLifecycleChange change)
-        {
-            if (change.Subject is Authorization or Role)
-            {
-                Volatile.Read(ref _service)?.Invalidate();
-            }
-        }
     }
 }

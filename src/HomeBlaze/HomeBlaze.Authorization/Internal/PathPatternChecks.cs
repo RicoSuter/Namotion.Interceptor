@@ -6,7 +6,8 @@ using Namotion.Interceptor.Registry.Paths;
 namespace HomeBlaze.Authorization.Internal;
 
 /// <summary>
-/// Checks path patterns: whether one is valid, and whether one or those of a role name subjects instead of members.
+/// Checks path patterns: whether one is valid, whether one or those of a role name subjects instead of members, and
+/// whether a deny pattern leaves what is below the member it names allowed.
 /// </summary>
 internal static class PathPatternChecks
 {
@@ -66,17 +67,13 @@ internal static class PathPatternChecks
     }
 
     /// <summary>
-    /// Gets the warning of one valid path pattern that names an entry below one of <paramref name="roots"/>, as
+    /// Gets the warning of one valid path pattern without a wildcard that names an entry below one of
+    /// <paramref name="roots"/>, as
     /// <see cref="GetWarning(AuthorizationRole, IReadOnlyDictionary{IInterceptorSubject, RegisteredSubject}, PathProviderBase, ref List{RegisteredSubject}?)"/>
     /// gives it for a role, or null.
     /// </summary>
     public static string? GetWarning(string pattern, List<RegisteredSubject> roots, PathProviderBase pathProvider)
     {
-        if (pattern.Contains('*'))
-        {
-            return null;
-        }
-
         // Left out when resolving fails, as for a role.
         try
         {
@@ -84,6 +81,34 @@ internal static class PathPatternChecks
         }
         catch (Exception)
         {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Gets the warning of one valid deny path pattern without a wildcard that names, below one of <paramref name="roots"/>,
+    /// a property that can hold subjects rather than an entry of it: the pattern matches that property alone, so the
+    /// members of the subjects it holds keep their access when reached by their own paths. Null otherwise, also when
+    /// resolving the pattern fails.
+    /// </summary>
+    public static string? GetDenyWarning(string pattern, List<RegisteredSubject> roots, PathProviderBase pathProvider)
+    {
+        try
+        {
+            foreach (var root in roots)
+            {
+                if (pathProvider.TryGetPropertyFromPath(root, pattern) is { Index: null, Property.CanContainSubjects: true })
+                {
+                    var separator = pathProvider.PathSeparator;
+                    return $"Path pattern '{pattern}' matches only that member, not what is below it: the members of the subjects it holds keep their access when reached by their own paths. Use '{pattern}{separator}**' to deny everything below it as well.";
+                }
+            }
+
+            return null;
+        }
+        catch (Exception)
+        {
+            // As for the warning of an entry: the graph can change while it is read and the getters on the path can throw.
             return null;
         }
     }
