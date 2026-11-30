@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Namotion.Interceptor.Testing;
 using Namotion.ZWave.CommandClasses;
+using Namotion.ZWave.Network;
 using Namotion.ZWave.Tests.Testing.Simulation;
 
 namespace Namotion.ZWave.Tests.Network;
@@ -135,6 +136,28 @@ public class InterviewOutcomeTests
 
         // Assert
         Assert.Equal(ZWaveInterviewStage.Complete, controller.Nodes[9].InterviewStage);
+    }
+
+    [Fact]
+    public async Task WhenADeadNodeIsAliveAgain_ThenTheStatusChangeIsRaisedBeforeTheOutcomeChange()
+    {
+        // Arrange
+        var node = SimulatedNodes.Dead(9);
+        var simulator = new SimulatedController(node);
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        controller.StartInterview();
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[9].State.InterviewProgress == InterviewProgress.Dead);
+        var events = new ConcurrentQueue<string>();
+        controller.NodeStatusChanged += (_, args) => events.Enqueue($"status {args.Status}");
+        controller.InterviewOutcomeChanged += (_, args) => events.Enqueue($"outcome {args.Outcome}");
+
+        // Act
+        node.IsDead = false;
+        simulator.SendCommand(9, new SwitchBinaryReport { CurrentValue = SwitchBinaryCurrentValue.Off });
+        await AsyncTestHelpers.WaitUntilAsync(() => events.Contains("outcome Complete"));
+
+        // Assert
+        Assert.Equal(new[] { "status Alive", "outcome InProgress", "outcome Complete" }, events);
     }
 
     [Fact]

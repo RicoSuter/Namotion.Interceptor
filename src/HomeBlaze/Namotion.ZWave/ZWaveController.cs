@@ -195,11 +195,14 @@ public sealed class ZWaveController : IAsyncDisposable
     /// <summary>The nodes, the dispatch loop and the sending of this connection.</summary>
     internal ZWaveNetwork Network => _network;
 
-    /// <summary>Raises <see cref="NodeStatusChanged"/>; called on the dispatch loop.</summary>
+    /// <summary>
+    /// Raises <see cref="NodeStatusChanged"/>, then lets the interview react, such as requeue a node that is alive again,
+    /// so that the outcome change follows the status change; called on the dispatch loop.
+    /// </summary>
     internal void OnNodeStatusChanged(ZWaveNodeStatusChangedEventArgs args)
     {
-        _interviewScheduler?.OnNodeStatusChanged(args.Node, args.Status);
         EventInvoker.Raise(NodeStatusChanged, this, args, _logger);
+        _interviewScheduler?.OnNodeStatusChanged(args.Node, args.Status);
         UpdateInterviewOutcome(args.Node);
     }
 
