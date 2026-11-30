@@ -237,7 +237,7 @@ See [Home ID](#home-id).
 
 ## Implementation Details
 
-- The hub uses the Z-Wave SDK `Namotion.ZWave`, which implements the Serial API, the interview, the node cache and the command classes. The design is in the [Z-Wave integration plan](../plans/zwave-integration.md).
+- The hub uses the Z-Wave SDK `Namotion.ZWave`, which implements the Serial API, the interview, the node cache and the command classes.
 - After a connection failure the hub connects again after 3 seconds, doubling up to 5 minutes, and resets the delay after a successful connect. A configuration change that needs a new connection connects at once.
 - The device and component subjects are kept across reconnects and bound to the new connection, so pages, automations and history keep pointing at the same subjects.
 - The SDK raises its events one at a time on its dispatch loop, and all components change there, except the timed reset of the tamper sensor and of a held button, which guard their own state.
