@@ -393,7 +393,7 @@ public class CommandClassInterviewTests
     {
         // Arrange
         var logger = new RecordingLogger();
-        var node = CreateZWavePlusMultiChannelSwitchWithLifeline(20, multiChannelAssociationVersion: 3, maxNodes: 5, 7);
+        var node = SimulatedNodes.ZWavePlusMultiChannelSwitchWithLifeline(20, multiChannelAssociationVersion: 3, maxNodes: 5, 7);
         var simulator = new SimulatedController(node);
         await using var controller = await simulator.ConnectAsync(loggerFactory: new RecordingLoggerFactory(logger)).WaitAsync(TestTimeouts.Default);
 
@@ -416,7 +416,7 @@ public class CommandClassInterviewTests
     {
         // Arrange
         var logger = new RecordingLogger();
-        var node = CreateZWavePlusMultiChannelSwitchWithLifeline(20, multiChannelAssociationVersion: 2, maxNodes: 5, 7);
+        var node = SimulatedNodes.ZWavePlusMultiChannelSwitchWithLifeline(20, multiChannelAssociationVersion: 2, maxNodes: 5, 7);
         var simulator = new SimulatedController(node);
         await using var controller = await simulator.ConnectAsync(loggerFactory: new RecordingLoggerFactory(logger)).WaitAsync(TestTimeouts.Default);
 
@@ -725,24 +725,6 @@ public class CommandClassInterviewTests
             .On<BasicGet>(_ => new BasicReport { CurrentValue = 0x63 })
             .On<ManufacturerSpecificGet>(_ => new ManufacturerSpecificReport { ManufacturerId = 1, ProductTypeId = 2, ProductId = 3 })
             .AnswersVersions(new() { [ZWaveCommandClassId.Basic] = 1, [ZWaveCommandClassId.ManufacturerSpecific] = 1, [ZWaveCommandClassId.Version] = 2 }, firmware: (1, 0));
-
-    // A Z-Wave Plus double switch: Multi Channel v4 with two endpoints that have Binary Switch only, on a root with
-    // Association v2, Multi Channel Association and the lifeline of AnswersLifeline.
-    private static SimulatedNode CreateZWavePlusMultiChannelSwitchWithLifeline(byte nodeId, byte multiChannelAssociationVersion, byte maxNodes, params byte[] lifeline)
-    {
-        var node = new SimulatedNode(nodeId, SimulatedNodes.ListeningSwitchProtocolInfo, ZWaveCommandClassId.ZWavePlusInfo, ZWaveCommandClassId.MultiChannel, ZWaveCommandClassId.Association, ZWaveCommandClassId.MultiChannelAssociation, ZWaveCommandClassId.ManufacturerSpecific, ZWaveCommandClassId.Version)
-            .On<MultiChannelEndPointGet>(_ => new MultiChannelEndPointReport { Identical = false, Dynamic = false, IndividualEndPoints = 2, AggregatedEndPoints = 0 })
-            .On<MultiChannelCapabilityGet>(get => new MultiChannelCapabilityReport { EndPoint = get.EndPoint, Dynamic = false, GenericDeviceClass = 0x10, SpecificDeviceClass = 0x01, CommandClassList = new byte[] { (byte)ZWaveCommandClassId.SwitchBinary } })
-            .On<ManufacturerSpecificGet>(_ => new ManufacturerSpecificReport { ManufacturerId = 0x0086, ProductTypeId = 0x0003, ProductId = 0x0084 })
-            .AnswersLifeline(maxNodes, lifeline)
-            .AnswersVersions(new() { [ZWaveCommandClassId.ZWavePlusInfo] = 2, [ZWaveCommandClassId.MultiChannel] = 4, [ZWaveCommandClassId.Association] = 2, [ZWaveCommandClassId.MultiChannelAssociation] = multiChannelAssociationVersion, [ZWaveCommandClassId.ManufacturerSpecific] = 2, [ZWaveCommandClassId.Version] = 2, [ZWaveCommandClassId.SwitchBinary] = 1 }, firmware: (2, 1));
-        foreach (var endpoint in new byte[] { 1, 2 })
-        {
-            node.On<SwitchBinaryGet>(_ => new SwitchBinaryReport { CurrentValue = SwitchBinaryCurrentValue.Off }, endpoint);
-        }
-
-        return node;
-    }
 
     // A binary switch with Association v2.
     private static SimulatedNode CreateSwitchWithAssociation(byte nodeId) =>

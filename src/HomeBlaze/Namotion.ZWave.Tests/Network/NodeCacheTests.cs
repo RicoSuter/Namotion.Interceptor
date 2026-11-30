@@ -511,6 +511,29 @@ public class NodeCacheTests
         Assert.Equal(ZWaveInterviewStage.Complete, reconnected.Nodes[20].InterviewStage);
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task WhenTheCachedLifelineOfAMultiChannelNodeNeedsAnEndpointAssociationItsVersionCannotSet_ThenTheRestoredNodeStaysCompleteAndNothingIsSet(byte multiChannelAssociationVersion)
+    {
+        // Arrange
+        var cache = new MemoryNodeCache();
+        await InterviewAsync(cache, SimulatedNodes.ZWavePlusMultiChannelSwitchWithLifeline(20, multiChannelAssociationVersion, maxNodes: 5, 7));
+        var node = SimulatedNodes.ZWavePlusMultiChannelSwitchWithLifeline(20, multiChannelAssociationVersion, maxNodes: 5, 7);
+        var second = new SimulatedController(node);
+
+        // Act
+        await using var reconnected = await second.ConnectAsync(new ZWaveControllerOptions { NodeCache = cache }).WaitAsync(TestTimeouts.Default);
+        var stageAtConnect = reconnected.Nodes[20].InterviewStage;
+        reconnected.StartInterview();
+        await AsyncTestHelpers.WaitUntilAsync(() => reconnected.Nodes[20].State.IsDynamicRefreshDone);
+
+        // Assert
+        Assert.Equal(ZWaveInterviewStage.Complete, stageAtConnect);
+        Assert.False(reconnected.Nodes[20].IsControllerInLifeline);
+        Assert.DoesNotContain(node.Received, item => item.Command is AssociationGet or AssociationSet or MultiChannelAssociationGet or MultiChannelAssociationSet);
+    }
+
     [Fact]
     public async Task WhenTheStaticPartOfACommandClassChangedSinceTheCacheWasWritten_ThenOnlyThatCommandClassIsInterviewedAgain()
     {

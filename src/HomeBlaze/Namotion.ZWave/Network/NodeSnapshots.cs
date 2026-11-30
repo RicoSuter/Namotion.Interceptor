@@ -147,7 +147,8 @@ internal static class NodeSnapshots
     /// <see cref="UnknownCommand"/> is left out, its command class is marked not interviewed and the stage is lowered to
     /// <see cref="ZWaveInterviewStage.NodeInfo"/>, so the interview asks for it again without the node information. The
     /// same applies to Wake Up when the interview would set the wake-up destination of the node, see
-    /// <see cref="NeedsWakeUpDestination"/>.
+    /// <see cref="NeedsWakeUpDestination"/>, and to the lifeline command class when the interview would add the controller
+    /// to the lifeline, see <see cref="LifelineInterview.FindCommandClassToConfigure"/>.
     /// </summary>
     public static bool TryRestore(ZWaveNetwork network, ZWaveNode node, ZWaveNodeSnapshot snapshot)
     {
@@ -168,16 +169,21 @@ internal static class NodeSnapshots
         var stage = snapshot.InterviewStage;
         var root = node.Endpoints[0];
         var endpoints = ImmutableArray.CreateBuilder<ZWaveEndpoint>(snapshot.Endpoints.Length);
+        var states = new EndpointState[snapshot.Endpoints.Length];
+        var needsStaticPart = false;
         foreach (var endpointSnapshot in snapshot.Endpoints)
         {
             var endpoint = endpointSnapshot.Index == 0 ? root : new ZWaveEndpoint(node, endpointSnapshot.Index);
-            endpoint.State = RestoreEndpointState(network, node, endpointSnapshot, out var needsStaticPart);
-            if (needsStaticPart && stage > ZWaveInterviewStage.NodeInfo)
-            {
-                stage = ZWaveInterviewStage.NodeInfo;
-            }
-
+            endpoint.State = states[endpoints.Count] = RestoreEndpointState(network, node, endpointSnapshot, out var endpointNeedsStaticPart);
+            needsStaticPart |= endpointNeedsStaticPart;
             endpoints.Add(endpoint);
+        }
+
+        // After the endpoints, as they decide whether the lifeline needs an endpoint association.
+        needsStaticPart |= MarkLifelineToConfigure(network, node, states);
+        if (needsStaticPart && stage > ZWaveInterviewStage.NodeInfo)
+        {
+            stage = ZWaveInterviewStage.NodeInfo;
         }
 
         var rootSnapshot = snapshot.Endpoints[0];
@@ -226,14 +232,21 @@ internal static class NodeSnapshots
             needsStaticPart = true;
         }
 
-        if (endpointSnapshot.Index == 0 && LifelineInterview.FindCommandClassToConfigure(network, node, state) is { } lifelineCommandClass)
+        return state;
+    }
+
+    // Marks the lifeline command class of the restored root not interviewed when its static part would add the controller
+    // to the cached lifeline, and returns whether it did; states holds the restored state of every endpoint, the root first.
+    private static bool MarkLifelineToConfigure(ZWaveNetwork network, ZWaveNode node, EndpointState[] states)
+    {
+        if (LifelineInterview.FindCommandClassToConfigure(network, node, states[0], states.AsSpan(1)) is not { } commandClass)
         {
-            network.Logger.TryLog(LogLevel.Debug, null, "The cached lifeline of node {NodeId} misses the controller; it is added at the node's next interview.", node.Id);
-            state = state.WithoutInterviewed(lifelineCommandClass);
-            needsStaticPart = true;
+            return false;
         }
 
-        return state;
+        network.Logger.TryLog(LogLevel.Debug, null, "The cached lifeline of node {NodeId} misses the controller; it is added at the node's next interview.", node.Id);
+        node.Endpoints[0].State = states[0].WithoutInterviewed(commandClass);
+        return true;
     }
 
     // As the static part of Wake Up would set the controller as the destination, it is interviewed again when the cache

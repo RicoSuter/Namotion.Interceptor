@@ -77,6 +77,27 @@ internal static class SimulatedNodes
         return node;
     }
 
+    /// <summary>
+    /// A Z-Wave Plus double switch: Multi Channel v4 with two endpoints that have Binary Switch v1 only, on a root with
+    /// Z-Wave Plus Info v2, Association v2, Multi Channel Association in the given version with the lifeline of
+    /// <see cref="AnswersLifeline"/>, Manufacturer Specific v2 and Version v2.
+    /// </summary>
+    public static SimulatedNode ZWavePlusMultiChannelSwitchWithLifeline(byte nodeId, byte multiChannelAssociationVersion, byte maxNodes, params byte[] lifeline)
+    {
+        var node = new SimulatedNode(nodeId, ListeningSwitchProtocolInfo, ZWaveCommandClassId.ZWavePlusInfo, ZWaveCommandClassId.MultiChannel, ZWaveCommandClassId.Association, ZWaveCommandClassId.MultiChannelAssociation, ZWaveCommandClassId.ManufacturerSpecific, ZWaveCommandClassId.Version)
+            .On<MultiChannelEndPointGet>(_ => new MultiChannelEndPointReport { Identical = false, Dynamic = false, IndividualEndPoints = 2, AggregatedEndPoints = 0 })
+            .On<MultiChannelCapabilityGet>(get => new MultiChannelCapabilityReport { EndPoint = get.EndPoint, Dynamic = false, GenericDeviceClass = 0x10, SpecificDeviceClass = 0x01, CommandClassList = new byte[] { (byte)ZWaveCommandClassId.SwitchBinary } })
+            .On<ManufacturerSpecificGet>(_ => new ManufacturerSpecificReport { ManufacturerId = 0x0086, ProductTypeId = 0x0003, ProductId = 0x0084 })
+            .AnswersLifeline(maxNodes, lifeline)
+            .AnswersVersions(new() { [ZWaveCommandClassId.ZWavePlusInfo] = 2, [ZWaveCommandClassId.MultiChannel] = 4, [ZWaveCommandClassId.Association] = 2, [ZWaveCommandClassId.MultiChannelAssociation] = multiChannelAssociationVersion, [ZWaveCommandClassId.ManufacturerSpecific] = 2, [ZWaveCommandClassId.Version] = 2, [ZWaveCommandClassId.SwitchBinary] = 1 }, firmware: (2, 1));
+        foreach (var endpoint in new byte[] { 1, 2 })
+        {
+            node.On<SwitchBinaryGet>(_ => new SwitchBinaryReport { CurrentValue = SwitchBinaryCurrentValue.Off }, endpoint);
+        }
+
+        return node;
+    }
+
     /// <summary>A listening node without power: never acknowledges.</summary>
     public static SimulatedNode Dead(byte nodeId) =>
         new(nodeId, ListeningSwitchProtocolInfo, ZWaveCommandClassId.SwitchBinary) { IsDead = true };

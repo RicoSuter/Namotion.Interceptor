@@ -35,7 +35,11 @@ internal static class CommandEncoding
 
     /// <summary>The version the interview decides by: the reported one, or 1 while it is not known.</summary>
     public static byte GetInterviewVersion(ZWaveEndpoint endpoint, ZWaveCommandClassId commandClass) =>
-        Math.Max(GetReportedVersion(endpoint, commandClass), (byte)1);
+        GetInterviewVersion(endpoint.State, commandClass);
+
+    /// <summary>The version the interview decides by for an endpoint state: the reported one, or 1 while it is not known.</summary>
+    public static byte GetInterviewVersion(EndpointState state, ZWaveCommandClassId commandClass) =>
+        Math.Max(state.CommandClasses.GetValueOrDefault(commandClass).Version, (byte)1);
 
     /// <summary>
     /// Encodes a Supervision Report in the encapsulations its Supervision Get came through: Multi Instance or Multi Channel

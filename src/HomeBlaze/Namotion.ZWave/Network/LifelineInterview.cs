@@ -54,10 +54,11 @@ internal static class LifelineInterview
         FindReport(root) is { } report ? Read(report, ownNodeId).HasController : null;
 
     /// <summary>
-    /// Returns the lifeline command class of a restored root whose static part would add the controller to the cached
-    /// lifeline, so that it is interviewed again; otherwise null.
+    /// Returns the lifeline command class of a restored node whose static part would add the controller to the cached
+    /// lifeline, so that it is interviewed again; otherwise null. <paramref name="endpoints"/> are the states of the
+    /// node's Multi Channel endpoints, which decide whether the Set needs an endpoint association.
     /// </summary>
-    public static ZWaveCommandClassId? FindCommandClassToConfigure(ZWaveNetwork network, ZWaveNode node, EndpointState root)
+    public static ZWaveCommandClassId? FindCommandClassToConfigure(ZWaveNetwork network, ZWaveNode node, EndpointState root, ReadOnlySpan<EndpointState> endpoints)
     {
         if (!network.Options.ConfigureLifeline || !network.IsActive(node) || !root.Supported.ContainsKey(ZWaveCommandClassId.ZWavePlusInfo))
         {
@@ -65,7 +66,11 @@ internal static class LifelineInterview
         }
 
         var report = FindReport(root);
-        return report is not null && Read(report, network.OwnNodeId) is { HasController: false, IsFull: false } ? report.CommandClass : null;
+        return report is not null
+            && Read(report, network.OwnNodeId) is { HasController: false, IsFull: false }
+            && CreateSet(root, endpoints, network.OwnNodeId, report.CommandClass) is not null
+                ? report.CommandClass
+                : null;
     }
 
     // The report that RunAsync stored: of Multi Channel Association when the root supports it, otherwise of Association.
@@ -116,7 +121,8 @@ internal static class LifelineInterview
             return report;
         }
 
-        var set = CreateSet(network, root, commandClass);
+        var endpoints = node.Endpoints.Skip(1).Select(endpoint => endpoint.State).ToArray();
+        var set = CreateSet(root.State, endpoints, network.OwnNodeId, commandClass);
         if (set is null)
         {
             Warn(network, "The controller is not in the lifeline (association group 1) of node {NodeId}, which needs an endpoint association that its Multi Channel Association version does not support, so the node sends it no unsolicited reports.", node.Id);
@@ -135,35 +141,34 @@ internal static class LifelineInterview
         return newReport ?? report;
     }
 
-    // The command and destination zwave-js chooses for the root, without its fallbacks after a Set that did not work.
-    private static IZWaveCommand? CreateSet(ZWaveNetwork network, ZWaveEndpoint root, ZWaveCommandClassId commandClass)
+    // The command and destination zwave-js chooses for the root, without its fallbacks after a Set that did not work; null
+    // when the node needs an endpoint association that its Multi Channel Association version cannot set.
+    private static IZWaveCommand? CreateSet(EndpointState root, ReadOnlySpan<EndpointState> endpoints, byte ownNodeId, ZWaveCommandClassId commandClass)
     {
-        var ownNodeId = network.OwnNodeId;
-        if (commandClass == ZWaveCommandClassId.MultiChannelAssociation && NeedsEndpointAssociation(root))
+        if (commandClass == ZWaveCommandClassId.MultiChannelAssociation && NeedsEndpointAssociation(root, endpoints))
         {
             return CommandEncoding.GetInterviewVersion(root, ZWaveCommandClassId.MultiChannelAssociation) >= EndpointAssociationMinimumVersion
                 ? new MultiChannelAssociationSet { Payload = new byte[] { LifelineGroup, MultiChannelAssociationMarker, ownNodeId, 0 } }
                 : null;
         }
 
-        return root.Supports(ZWaveCommandClassId.Association)
+        return root.Supported.ContainsKey(ZWaveCommandClassId.Association)
             ? new AssociationSet { GroupingIdentifier = LifelineGroup, NodeId = new[] { ownNodeId } }
             : new MultiChannelAssociationSet { Payload = new byte[] { LifelineGroup, ownNodeId } };
     }
 
     // A Multi Channel node whose endpoints have no association of their own reports for them through the root's lifeline,
     // which then needs the controller as endpoint 0 so that the reports keep their source endpoint.
-    private static bool NeedsEndpointAssociation(ZWaveEndpoint root)
+    private static bool NeedsEndpointAssociation(EndpointState root, ReadOnlySpan<EndpointState> endpoints)
     {
-        var endpoints = root.Node.Endpoints;
-        if (!root.Supports(ZWaveCommandClassId.MultiChannel) || endpoints.Length < 2)
+        if (!root.Supported.ContainsKey(ZWaveCommandClassId.MultiChannel) || endpoints.IsEmpty)
         {
             return false;
         }
 
-        for (var index = 1; index < endpoints.Length; index++)
+        foreach (var endpoint in endpoints)
         {
-            if (endpoints[index].Supports(ZWaveCommandClassId.Association) || endpoints[index].Supports(ZWaveCommandClassId.MultiChannelAssociation))
+            if (endpoint.Supported.ContainsKey(ZWaveCommandClassId.Association) || endpoint.Supported.ContainsKey(ZWaveCommandClassId.MultiChannelAssociation))
             {
                 return false;
             }
