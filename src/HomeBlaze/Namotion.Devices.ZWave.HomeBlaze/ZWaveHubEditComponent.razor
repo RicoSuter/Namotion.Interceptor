@@ -83,15 +83,15 @@ else
             </MudText>
         }
 
-        <MudRadioGroup T="bool" @bind-Value="_model.IsNetworkBridge" @bind-Value:after="OnChanged">
+        <MudRadioGroup T="bool" @bind-Value="_isNetworkBridge" @bind-Value:after="OnChanged">
             <MudRadio T="bool" Value="false" Color="Color.Primary" data-testid="zwave-connection-serial">USB stick on this machine</MudRadio>
             <MudRadio T="bool" Value="true" Color="Color.Primary" data-testid="zwave-connection-network">Network bridge (ser2net)</MudRadio>
         </MudRadioGroup>
 
-        @if (!_model.IsNetworkBridge)
+        @if (!_isNetworkBridge)
         {
             <MudTextField T="string"
-                          @bind-Value="_model.PortName"
+                          @bind-Value="_portName"
                           @bind-Value:after="OnChanged"
                           Immediate="true"
                           Label="Serial port"
@@ -103,8 +103,8 @@ else
             @if (_ports.Length > 0)
             {
                 <MudSelect T="string"
-                           Value="@(_ports.Contains(_model.PortName ?? string.Empty) ? _model.PortName : null)"
-                           ValueChanged="@(value => Update(() => _model.PortName = value))"
+                           Value="@(_ports.Contains(_portName ?? string.Empty) ? _portName : null)"
+                           ValueChanged="@(value => Update(() => _portName = value))"
                            Label="Ports found"
                            Class="mt-2"
                            data-testid="zwave-connection-ports">
@@ -122,31 +122,31 @@ else
         else
         {
             <MudTextField T="string"
-                          @bind-Value="_model.Host"
+                          @bind-Value="_host"
                           @bind-Value:after="OnChanged"
                           Immediate="true"
                           Label="Host"
                           Required="true"
                           Class="mt-2" />
             <MudTextField T="string"
-                          Value="@_portText"
-                          ValueChanged="@(value => Update(() => SetPort(value)))"
+                          @bind-Value="_portText"
+                          @bind-Value:after="OnChanged"
                           Immediate="true"
                           Label="Port"
                           InputMode="InputMode.numeric"
-                          Error="@(!string.IsNullOrEmpty(_portText) && !_model.IsPortValid)"
+                          Error="@(!string.IsNullOrEmpty(_portText) && Port is null)"
                           ErrorText="Set a port from 1 to 65535"
                           Class="mt-2" />
         }
 
         <MudSwitch T="bool"
-                   @bind-Value="_model.SetWakeUpDestination"
+                   @bind-Value="_setWakeUpDestination"
                    @bind-Value:after="OnChanged"
                    Color="Color.Primary"
                    Label="Make the controller the wake-up destination of sleeping devices"
                    Class="mt-4" />
         <MudSwitch T="bool"
-                   @bind-Value="_model.ConfigureLifeline"
+                   @bind-Value="_configureLifeline"
                    @bind-Value:after="OnChanged"
                    Color="Color.Primary"
                    Label="Add the controller to a device's lifeline when it is missing"
@@ -171,12 +171,16 @@ else
     </text>;
 
     private ImmutableArray<string> _ports = [];
-    private ZWaveConnectionModel _model = new();
-    private ZWaveConnectionModel _original = new();
+    private bool _isNetworkBridge;
+    private string? _portName;
+    private string? _host;
+    private string? _portText;
+    private bool _setWakeUpDestination = true;
+    private bool _configureLifeline = true;
+    private HubSettingsValues? _saved;
     private List<DeviceRow> _rows = [];
     private Dictionary<int, ZWaveDeviceConfiguration> _originalConfigurations = [];
     private bool _adoptsStickNetwork;
-    private string? _portText;
 
     [Parameter]
     public IInterceptorSubject? Subject { get; set; }
@@ -184,9 +188,11 @@ else
     [Parameter]
     public bool IsCreating { get; set; }
 
-    public bool IsValid => _model.IsValid;
+    public bool IsValid => _isNetworkBridge
+        ? !string.IsNullOrWhiteSpace(_host) && Port is not null
+        : !string.IsNullOrWhiteSpace(_portName);
 
-    public bool IsDirty => _model.Normalize() != _original.Normalize() || _adoptsStickNetwork || GetConfigurationChanges().Count > 0;
+    public bool IsDirty => Values != _saved || _adoptsStickNetwork || GetConfigurationChanges().Count > 0;
 
     public event Action<bool>? IsValidChanged;
 
@@ -194,33 +200,47 @@ else
 
     private ZWaveHub? Hub => Subject as ZWaveHub;
 
+    private int? Port => ushort.TryParse(_portText, NumberStyles.None, CultureInfo.InvariantCulture, out var port) && port > 0 ? port : null;
+
+    // As they are saved: trimmed, and without the kind of connection that is not chosen.
+    private HubSettingsValues Values => new(
+        _isNetworkBridge ? null : _portName?.Trim(),
+        _isNetworkBridge ? _host?.Trim() : null,
+        _isNetworkBridge ? Port ?? 0 : 0,
+        _setWakeUpDestination,
+        _configureLifeline);
+
     protected override void OnInitialized()
     {
         _ports = ZWaveSerialPorts.GetPortNames();
-        if (Hub is null)
+        if (Hub is not null)
         {
-            return;
+            _isNetworkBridge = string.IsNullOrWhiteSpace(Hub.PortName) && !string.IsNullOrWhiteSpace(Hub.Host);
+            _portName = Hub.PortName;
+            _host = Hub.Host;
+            _portText = Hub.Port > 0 ? Hub.Port.ToString(CultureInfo.InvariantCulture) : null;
+            _setWakeUpDestination = Hub.SetWakeUpDestination;
+            _configureLifeline = Hub.ConfigureLifeline;
+            _originalConfigurations = new Dictionary<int, ZWaveDeviceConfiguration>(Hub.DeviceConfigurations);
+            _rows = CreateRows(Hub);
         }
 
-        _model = ZWaveConnectionModel.From(Hub);
-        _original = _model with { };
-        _portText = _model.Port > 0 ? _model.Port.ToString(System.Globalization.CultureInfo.InvariantCulture) : null;
-        _originalConfigurations = new Dictionary<int, ZWaveDeviceConfiguration>(Hub.DeviceConfigurations);
-
-        _rows = Hub.NetworkNodeIds
-            .Union(Hub.DeviceConfigurations.Keys)
-            .Order()
-            .Select(nodeId =>
-            {
-                var configuration = Hub.DeviceConfigurations.GetValueOrDefault(nodeId);
-                return new DeviceRow(nodeId, configuration?.IsHidden == true)
-                {
-                    Name = configuration?.Name,
-                    IsHidden = configuration?.IsHidden == true
-                };
-            })
-            .ToList();
+        _saved = Values;
     }
+
+    private static List<DeviceRow> CreateRows(ZWaveHub hub) => hub.NetworkNodeIds
+        .Union(hub.DeviceConfigurations.Keys)
+        .Order()
+        .Select(nodeId =>
+        {
+            var configuration = hub.DeviceConfigurations.GetValueOrDefault(nodeId);
+            return new DeviceRow(nodeId, configuration?.IsHidden == true)
+            {
+                Name = configuration?.Name,
+                IsHidden = configuration?.IsHidden == true
+            };
+        })
+        .ToList();
 
     private void OnChanged()
     {
@@ -256,12 +276,6 @@ else
         return changes;
     }
 
-    private void SetPort(string? text)
-    {
-        _portText = text;
-        _model.Port = int.TryParse(text, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var port) ? port : 0;
-    }
-
     public async Task SaveAsync(CancellationToken cancellationToken)
     {
         if (Hub is null || !IsValid)
@@ -269,23 +283,24 @@ else
             return;
         }
 
-        _model.ApplyTo(Hub);
-        if (!IsCreating)
+        var values = Values;
+        (Hub.PortName, Hub.Host, Hub.Port, Hub.SetWakeUpDestination, Hub.ConfigureLifeline) = values;
+
+        // Only the rows edited here, so that a device name saved meanwhile elsewhere is kept.
+        await Hub.MergeDeviceConfigurationsAsync(GetConfigurationChanges(), cancellationToken);
+        _originalConfigurations = CreateConfigurations();
+        if (_adoptsStickNetwork)
         {
-            // Only the rows edited here, so that a device name saved meanwhile elsewhere is kept.
-            await Hub.MergeDeviceConfigurationsAsync(GetConfigurationChanges(), cancellationToken);
-            _originalConfigurations = CreateConfigurations();
-            if (_adoptsStickNetwork)
-            {
-                // Applying the configuration reconnects, and the hub then adopts the home ID of the stick.
-                Hub.HomeId = null;
-                _adoptsStickNetwork = false;
-            }
+            // Applying the configuration reconnects, and the hub then adopts the home ID of the stick.
+            Hub.HomeId = null;
+            _adoptsStickNetwork = false;
         }
 
-        _original = _model with { };
+        _saved = values;
         IsDirtyChanged?.Invoke(false);
     }
+
+    private sealed record HubSettingsValues(string? PortName, string? Host, int Port, bool SetWakeUpDestination, bool ConfigureLifeline);
 
     private sealed class DeviceRow(int nodeId, bool isHiddenAtLoad)
     {
