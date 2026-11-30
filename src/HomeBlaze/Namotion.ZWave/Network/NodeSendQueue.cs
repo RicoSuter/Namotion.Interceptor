@@ -239,9 +239,11 @@ internal sealed class NodeSendQueue
         return await next.ConfigureAwait(false);
     }
 
-    // One snapshot per decision.
+    // One snapshot of the root and the node per decision, the root first: a reinterview empties the root before it publishes
+    // the node state that holds the previous wake-up interval, and an emptied root does not support Wake Up.
     private bool ShouldSendToSleep()
     {
+        var root = _node.Endpoints[0].State;
         var state = _node.State;
         if (!state.ProtocolInfo.CanSleep || state.Status != ZWaveNodeStatus.Awake || state.KeepAwakeCount != 0 || !_network.IsActive(_node))
         {
@@ -249,13 +251,13 @@ internal sealed class NodeSendQueue
         }
 
         // As in zwave-js, only a node that supports Wake Up understands Wake Up No More Information.
-        if (!state.Endpoints[0].Supports(ZWaveCommandClassId.WakeUp))
+        if (!root.Supported.ContainsKey(ZWaveCommandClassId.WakeUp))
         {
             _logger.TryLog(LogLevel.Debug, null, "Node {NodeId} does not support Wake Up, so it is not sent back to sleep.", _node.Id);
             return false;
         }
 
-        if (state.HasManualWakeUpOnly)
+        if (state.HasManualWakeUpOnly(root))
         {
             _logger.TryLog(LogLevel.Debug, null, "Node {NodeId} wakes up manually only, so it is not sent back to sleep.", _node.Id);
             return false;

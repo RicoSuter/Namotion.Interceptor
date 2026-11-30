@@ -563,7 +563,7 @@ public class CommandClassInterviewTests
 
         // Assert
         Assert.Equal(0u, secondsInHandler);
-        Assert.True(controller.Nodes[21].State.HasManualWakeUpOnly);
+        Assert.True(controller.Nodes[21].State.HasManualWakeUpOnly(controller.Nodes[21].Endpoints[0].State));
         Assert.NotNull(root.WakeUp.IntervalCapabilities);
     }
 

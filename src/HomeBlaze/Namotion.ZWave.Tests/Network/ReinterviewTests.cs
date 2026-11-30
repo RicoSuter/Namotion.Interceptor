@@ -387,7 +387,7 @@ public class ReinterviewTests
 
         // Assert
         Assert.Equal(ZWaveInterviewOutcome.Complete, outcome);
-        Assert.True(controller.Nodes[21].State.HasManualWakeUpOnly);
+        Assert.True(controller.Nodes[21].State.HasManualWakeUpOnly(controller.Nodes[21].Endpoints[0].State));
         Assert.DoesNotContain(node.Received, item => item.Command is WakeUpNoMoreInformation);
         Assert.DoesNotContain(simulator.Time.Timers, timer => timer.DueTime == SendToSleepDelay);
     }

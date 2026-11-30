@@ -40,16 +40,15 @@ internal sealed record NodeState(
     public NodeCapture? HeldCacheEntry { get; init; }
 
     /// <summary>
-    /// Whether the root's Wake Up Interval Report among its capability reports says 0 seconds: the node wakes up only when
-    /// its user wakes it, and it is left awake until it falls asleep on its own instead of being sent back to sleep. During
-    /// a reinterview, until the static part of Wake Up was interviewed again, the report of <see cref="HeldCacheEntry"/>
-    /// decides.
+    /// Whether the Wake Up Interval Report among the capability reports of <paramref name="root"/>, the state of the node's
+    /// root, says 0 seconds: the node wakes up only when its user wakes it, and it is left awake until it falls asleep on
+    /// its own instead of being sent back to sleep. During a reinterview, until the static part of Wake Up was interviewed
+    /// again, the report of <see cref="HeldCacheEntry"/> decides.
     /// </summary>
-    public bool HasManualWakeUpOnly => FindWakeUpInterval()?.Seconds == 0;
+    public bool HasManualWakeUpOnly(EndpointState root) => FindWakeUpInterval(root)?.Seconds == 0;
 
-    private WakeUpIntervalReport? FindWakeUpInterval()
+    private WakeUpIntervalReport? FindWakeUpInterval(EndpointState root)
     {
-        var root = Endpoints[0].State;
         var decidingRoot = HeldCacheEntry is { } held && !root.CommandClasses.GetValueOrDefault(ZWaveCommandClassId.WakeUp).IsInterviewed
             ? held.Endpoints[0].State
             : root;
