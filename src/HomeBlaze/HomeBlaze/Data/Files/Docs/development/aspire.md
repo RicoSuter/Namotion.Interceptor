@@ -30,7 +30,7 @@ Stop the AppHost with Ctrl+C in its console. Killing the `dotnet run` process do
 | `homeblaze` | HomeBlaze from source, with the development data folder `src/HomeBlaze/HomeBlaze/Data` | http://localhost:5192 |
 | `seq` | Seq log server, receives the logs and traces of HomeBlaze | URL shown in the dashboard |
 
-The dashboard shows the health of HomeBlaze from its `/health` endpoint. HomeBlaze runs in the `Development` environment, so its MCP server at `/mcp` is enabled with write access.
+The dashboard shows the health of HomeBlaze from its `/health` endpoint. HomeBlaze runs in the `Development` environment, so its MCP server at `/mcp` is enabled, but closed until you create the key of the user `mcp`, see [Anonymous and MCP](../administration/authorization.md#anonymous-and-mcp).
 
 ## Persistent containers
 

@@ -49,7 +49,7 @@ The generic editor of a subject, its Edit button (`EditPermissions.CanEdit`) and
 |-----------|--------|
 | Built-in agent | Its `Roles`, default `["operator"]`, which allows every write and operation the system rules leave, so `AllowedTools` is the gate of an agent with the default. A chat turn and a background run take `AllowedTools` once; each tool call, also one through the MCP route of a CLI agent, fetches the policy of the current `Roles` (`AuthorizationMcpAccessPolicy.BeginCall`, cached per compiled snapshot) and decides the whole call with it, so a removed role is refused at the next call while a call stays consistent. Roles that yield `DenyAll`, also an empty list, show "Invalid roles: ..." in the agent's status, and the turn runs with tools that deny everything |
 | Watch paths of an agent | The agent's `Roles` with the system rules, read when a background run starts: a watched value the roles may not read is left out of the state a run receives, and a watched change starts a run only when the roles allow to read the property and show its subject |
-| External `/mcp` | The roles of the built-in user `mcp`, default `reader`, with the non-human system rules. An optional key, created and revoked with operations on `mcp` and stored hashed, makes `/mcp` require it as a bearer token; without a key it is unauthenticated. There is no read-only setting: the policy refuses writes |
+| External `/mcp` | The roles of the built-in user `mcp`, default `reader`, with the non-human system rules. Every request needs the key of `mcp` as a bearer token, which is created and revoked with operations on `mcp` and stored hashed; until a key exists, `/mcp` refuses every request with 401 and says how to create one (`McpClientKeyMiddleware`), and there is no setting for access without a key. There is no read-only setting: the policy refuses writes |
 | People in the browser | The roles of the signed-in user, with the people system rules, kind `Person` |
 | Visitors who are not signed in | The roles of the built-in user `anonymous`, default none, with the system rules of kind `Anonymous` |
 
@@ -118,7 +118,7 @@ Likely approach: mutual TLS or token-based authentication on WebSocket connectio
 
 ## Per-Client MCP Access [Planned]
 
-Planned. Today every `/mcp` client shares the roles of the built-in user `mcp`, and an optional shared key authenticates them. With a client identity, such as per-user tokens for MCP clients and scripts, the MCP session would carry the roles of that user and get its own policy from `AuthorizationService`, as an agent does.
+Planned. Today every `/mcp` client shares the key and the roles of the built-in user `mcp`. With a client identity, such as per-user tokens for MCP clients and scripts, the MCP session would carry the roles of that user and get its own policy from `AuthorizationService`, as an agent does.
 
 ## Key Decisions
 

@@ -582,18 +582,56 @@ public class AuthenticationPipelineTests
         Assert.Equal("/", options.AccessDeniedPath);
     }
 
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("Bearer", "hb_any-key")]
+    [InlineData("Bearer", null)]
+    public async Task WhenTheMcpUserHasNoKey_ThenEveryMcpRequestIsRefusedWithHowToCreateOne(string? scheme, string? presentedKey)
+    {
+        // Arrange
+        await using var host = await AuthenticationTestHost.StartAsync();
+        var client = host.CreateClient();
+        var request = new HttpRequestMessage(HttpMethod.Post, AuthenticationTestHost.McpPath);
+        if (scheme is not null)
+        {
+            request.Headers.Authorization = new AuthenticationHeaderValue(scheme, presentedKey);
+        }
+
+        // Act
+        var response = await client.SendAsync(request);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal("Bearer", Assert.Single(response.Headers.WwwAuthenticate).Scheme);
+        Assert.Equal("text/plain", response.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(
+            "This MCP endpoint is closed until it has a key. An administrator creates the key with the operation \"Create Key\" on the user \"mcp\".",
+            await response.Content.ReadAsStringAsync());
+    }
+
     [Fact]
-    public async Task WhenTheMcpUserHasNoKey_ThenTheMcpEndpointNeedsNone()
+    public async Task WhenTheMcpKeyIsCreatedAndRevoked_ThenItOpensAndClosesTheMcpEndpoint()
     {
         // Arrange
         await using var host = await AuthenticationTestHost.StartAsync();
         var client = host.CreateClient();
 
         // Act
-        var response = await client.PostAsync(AuthenticationTestHost.McpPath, content: null);
+        var beforeCreate = await SendMcpRequestAsync(client, presentedKey: null);
+        var created = await host.AdministrationAsAdmin.CreateMcpKeyAsync(CancellationToken.None);
+        var withKey = await SendMcpRequestAsync(client, created.McpKey);
+        var withoutKey = await SendMcpRequestAsync(client, presentedKey: null);
+        var revoked = await host.AdministrationAsAdmin.RevokeMcpKeyAsync(CancellationToken.None);
+        var afterRevoke = await SendMcpRequestAsync(client, created.McpKey);
 
         // Assert
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.True(created.Succeeded, created.Error);
+        Assert.True(revoked.Succeeded, revoked.Error);
+        Assert.Equal(HttpStatusCode.Unauthorized, beforeCreate.Status);
+        Assert.Contains("Create Key", beforeCreate.Body);
+        Assert.Equal(HttpStatusCode.OK, withKey.Status);
+        Assert.Equal((HttpStatusCode.Unauthorized, string.Empty), withoutKey);
+        Assert.Equal(beforeCreate, afterRevoke);
     }
 
     [Theory]
@@ -673,6 +711,18 @@ public class AuthenticationPipelineTests
 
         // Assert
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    private static async Task<(HttpStatusCode Status, string Body)> SendMcpRequestAsync(HttpClient client, string? presentedKey)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, AuthenticationTestHost.McpPath);
+        if (presentedKey is not null)
+        {
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", presentedKey);
+        }
+
+        using var response = await client.SendAsync(request);
+        return (response.StatusCode, await response.Content.ReadAsStringAsync());
     }
 
     // Directly in the database, which the stamp check of a fresh cookie does not read, and then in the user store; returns the stamp before.

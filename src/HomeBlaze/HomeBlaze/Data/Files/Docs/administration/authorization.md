@@ -21,7 +21,7 @@ On this page:
 - [System Rules](#system-rules): the deny rules no role can lift, per kind of principal
 - [One Authorization Subject](#one-authorization-subject): what happens with two
 - [Agents](#agents): the `Roles` setting, the "Invalid roles" status and who may chat with an agent
-- [Anonymous and MCP](#anonymous-and-mcp): the roles of signed-out visitors and of `/mcp` clients, and the `mcp` key
+- [Anonymous and MCP](#anonymous-and-mcp): the roles of signed-out visitors and of `/mcp` clients, the `mcp` key, and how [clients send it](#connecting-mcp-clients)
 - [Watch Paths](#watch-paths) and [Page Expressions](#page-expressions)
 - [Role Recipes](#role-recipes): household member, guest, user manager, a wall tablet, MCP clients, vehicle charging and the location of vehicles
 - [Remote Access](#remote-access): the unencrypted HTTP warning and reverse proxy settings
@@ -84,7 +84,7 @@ The empty password is accepted again until `admin` sets a new one, so sign in at
 
 ## People and Users
 
-Users are managed with operations in the subject browser. Select the `Authorization` subject: its pane lists the users under "Users", only for people who may administer them, as described in [Administration](#administration), and has the operation "Add User". The pane of a user shows their roles, whether they are locked, whether they still have to set a password, when they last signed in and, for a built-in user, a `Warning` when its roles are a risk, and has the operations below. Each operation runs at once and reports a refusal with its reason.
+Users are managed with operations in the subject browser. Select the `Authorization` subject: its pane lists the users under "Users", only for people who may administer them, as described in [Administration](#administration), and has the operation "Add User". The pane of a user shows their roles, whether they are locked, whether they still have to set a password, when they last signed in, for `mcp`, whether it has a key, and for `anonymous`, a `Warning` while it has roles, and has the operations below. Each operation runs at once and reports a refusal with its reason.
 
 | Operation | What it does |
 |-----------|--------------|
@@ -94,7 +94,7 @@ Users are managed with operations in the subject browser. Select the `Authorizat
 | "Reset Password" | Removes the password, ends the sessions of the user and shows a new setup code. Nobody resets their own password, full administrators included: the reset would end the session before the code is shown. Change your own password in the Account dialog instead |
 | "Lock", "Unlock" | A locked user cannot sign in and their sessions end |
 | "Remove" | Removes the user and ends their sessions |
-| "Create Key", "Revoke Key" of `mcp` | Create and remove the key of the external MCP endpoint, see [Anonymous and MCP](#anonymous-and-mcp) |
+| "Create Key", "Revoke Key" of `mcp` | Create and remove the key of the external MCP endpoint, which is closed without one, see [Anonymous and MCP](#anonymous-and-mcp) |
 
 The field "Roles" of "Add User" and "Set Roles" picks the roles from a list with a chip per selected role. It offers the roles you may assign: every role to a full administrator, and only the roles you hold, counting the roles those include, to anybody else, see [Delegating User Management](#delegating-user-management). When the selection lacks one of your roles with deny rules, the field names it, see [Roles With Deny Rules](#roles-with-deny-rules). The roles are checked again when the operation runs, and a refusal reports the reason. "Add User" starts without roles, and "Set Roles" starts with the roles the user holds now, when you may read them. The operations that remove, reset, lock and unlock ask for confirmation first and say what they do.
 
@@ -515,11 +515,51 @@ The two built-in users are principals without a password. Only a full administra
 
 **`anonymous`** decides what anyone who can reach HomeBlaze sees without signing in. With no roles, signing in is required. Give `anonymous` roles only on a network you trust: they apply to everyone who can reach the server, and its `Warning` says so while it has roles. `anonymous` can never administer. See [the wall tablet recipe](#wall-tablet).
 
-**`mcp`** is the principal of `/mcp`, which is off unless `McpServer:Enabled` is true, see [Configuration](configuration.md#mcpserver). Its roles decide what clients may read, write and run, with the system rules for agents and `/mcp` clients: they cannot read secrets, write configuration, run operations that require confirmation, reach agents, or read or change the `Authorization` subject, roles and users. The default `reader` keeps `/mcp` read-only, and there is no separate read-only switch; give `mcp` `operator` to let clients write and run operations. All clients share the roles of `mcp`; a role per client is not available yet.
+**`mcp`** is the principal of `/mcp`, which is off unless `McpServer:Enabled` is true, see [Configuration](configuration.md#mcpserver), and closed until `mcp` has a key. Its roles decide what clients may read, write and run, with the system rules for agents and `/mcp` clients: they cannot read secrets, write configuration, run operations that require confirmation, reach agents, or read or change the `Authorization` subject, roles and users. The default `reader` keeps `/mcp` read-only, and there is no separate read-only switch; give `mcp` `operator` to let clients write and run operations. All clients share the roles of `mcp`; a role per client is not available yet.
 
-- **Key**: without a key, `/mcp` is unauthenticated, so anyone who can reach it gets the roles of `mcp`. A key makes `/mcp` require it as a bearer token, `Authorization: Bearer <key>`, and answer 401 without it. The operations `Create Key` and `Revoke Key` of the user `mcp` create and remove it; the key is shown once in a dialog when it is created, replaces an earlier one and is stored only as a hash. Its `Warning` says so while `mcp` holds more than `reader` and has no key. Give the key to the client and keep it as secret as a password. Create a key whenever other devices than the server can reach `/mcp`.
+- **Key**: every client must send the key of `mcp` as a bearer token, `Authorization: Bearer <key>`, also one on the server itself; any other request gets 401. Until a key exists, `/mcp` is closed: every request gets 401 with a text that says how an administrator creates one. A full administrator creates the key with the operation "Create Key" of the user `mcp`, which shows it once in a dialog. It replaces an earlier key and is stored only as a hash. "Revoke Key" removes it and so closes `/mcp` again. Give the key only to the clients, see [Connecting MCP Clients](#connecting-mcp-clients), and keep it as secret as a password: whoever has it gets the roles of `mcp`. The built-in agents do not use `/mcp`, so they need no key and work while it is closed.
 - **Origin**: `/mcp` answers 403 to every request that carries an `Origin` header, so that no web page in a browser can use it with the roles of `mcp`, also one whose host name points to the server (DNS rebinding) and that therefore sends the origin of the server. MCP clients that do not run in a browser send no `Origin` header and pass, so a client that runs in a browser must connect through a proxy that drops the header.
 - **Metadata**: as for agents, `SetMetadata` refuses a call whose arguments do not have the shape of the method with a description of the arguments, and the metadata of a property or subject that the tools do not list as a missing one. A property that the tools do not list, such as a configuration property without `[State]`, gives "The subject has no property '...'.", and a subject that the tools do not list, such as one of an excluded type, gives "No subject at '...' in this storage."
+
+### Connecting MCP Clients
+
+Create the key first, as above. The examples use the address of a container installation, so replace `<host>` with its host name, and `<key>` with the key. Use HTTPS for anything beyond a trusted network, see [Remote Access](#remote-access), as the key is readable on the network otherwise.
+
+**Claude Code** connects to `/mcp` itself:
+
+```bash
+claude mcp add --transport http homeblaze http://<host>:8080/mcp --header "Authorization: Bearer <key>"
+```
+
+To share the server of a project in its `.mcp.json` without the key, let the header read the key from an environment variable, which each person sets before starting Claude Code:
+
+```json
+{
+  "mcpServers": {
+    "homeblaze": {
+      "type": "http",
+      "url": "http://<host>:8080/mcp",
+      "headers": { "Authorization": "Bearer ${HOMEBLAZE_MCP_KEY}" }
+    }
+  }
+}
+```
+
+**Claude Desktop** connects through `mcp-remote`, which needs Node.js. Add the server to `claude_desktop_config.json` and restart Claude Desktop:
+
+```json
+{
+  "mcpServers": {
+    "homeblaze": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "http://<host>:8080/mcp", "--allow-http", "--header", "Authorization:${HOMEBLAZE_AUTHORIZATION}"],
+      "env": { "HOMEBLAZE_AUTHORIZATION": "Bearer <key>" }
+    }
+  }
+}
+```
+
+`mcp-remote` replaces `${HOMEBLAZE_AUTHORIZATION}` with the environment variable. The variable holds `Bearer` as well, because Claude Desktop on Windows does not pass arguments with spaces correctly. Leave out `--allow-http` with an HTTPS address. Keep the file private, as it contains the key.
 
 ---
 
@@ -569,7 +609,7 @@ A tablet on the wall that shows a dashboard without anyone signing in: give `ano
 
 ### MCP Clients
 
-The user `mcp` holds `reader` by default, which reads everything but secrets and runs every query, including `Get Recent Logs`, whose entries are not filtered by roles, see [Known Limits](#known-limits). For clients that should not read the logs, create a custom role `mcp-reader` that includes `reader` and has a deny rule with the types `HostLogs`, the members `GetRecentLogs` and the action `execute`, and give it to `mcp` in place of `reader` with "Set Roles". Add further deny rules to this role for what the clients must not read, such as [the location of vehicles](#location-of-vehicles).
+`/mcp` is closed until a full administrator creates the key of the user `mcp` and gives it to the clients, see [Connecting MCP Clients](#connecting-mcp-clients). The user `mcp` holds `reader` by default, which reads everything but secrets and runs every query, including `Get Recent Logs`, whose entries are not filtered by roles, see [Known Limits](#known-limits). For clients that should not read the logs, create a custom role `mcp-reader` that includes `reader` and has a deny rule with the types `HostLogs`, the members `GetRecentLogs` and the action `execute`, and give it to `mcp` in place of `reader` with "Set Roles". Add further deny rules to this role for what the clients must not read, such as [the location of vehicles](#location-of-vehicles).
 
 ### Vehicle Charging
 

@@ -77,7 +77,7 @@ Keep `.env`: Seq creates the user `admin` with `SEQ_ADMIN_PASSWORD` on its first
 
 HomeBlaze sends its logs and traces to Seq through `ConnectionStrings__seq`. Without the `seq` profile the export fails silently and HomeBlaze keeps working; remove the setting if you never use Seq. See [Monitoring](monitoring.md).
 
-MCP clients connect to `http://<host>:8080/mcp` using the MCP Streamable HTTP transport. The compose file enables MCP. The clients get the roles of the built-in user `mcp`, which is `reader` by default, so they can read but not write; to let them write, change its roles. Without a key, anyone who reaches `/mcp` gets these roles, so create a key for it first, see [Anonymous and MCP](authorization.md#anonymous-and-mcp).
+MCP clients connect to `http://<host>:8080/mcp` using the MCP Streamable HTTP transport. The compose file enables MCP, but `/mcp` refuses every client until an administrator creates the key of the built-in user `mcp` with its operation "Create Key". The clients send the key as a bearer token, see [Connecting MCP Clients](authorization.md#connecting-mcp-clients). They get the roles of `mcp`, which is `reader` by default, so they can read but not write; to let them write, change its roles, see [Anonymous and MCP](authorization.md#anonymous-and-mcp).
 
 ### Updater
 
@@ -112,7 +112,7 @@ The compose of the updater may compute the configuration of the container differ
 
 ### Security
 
-HomeBlaze requires signing in, see [Authorization](authorization.md). Use HTTPS for anything beyond a trusted network, for example behind a reverse proxy that terminates TLS and supports WebSockets, and tell HomeBlaze which proxy to trust, see [Remote Access](authorization.md#remote-access). The external `/mcp` endpoint is separate from signing in and unauthenticated until a key is created for the user `mcp`. The container runs as root so it can write the data folder and access GPIO devices.
+HomeBlaze requires signing in, see [Authorization](authorization.md). Use HTTPS for anything beyond a trusted network, for example behind a reverse proxy that terminates TLS and supports WebSockets, and tell HomeBlaze which proxy to trust, see [Remote Access](authorization.md#remote-access). The external `/mcp` endpoint is separate from signing in: it requires the key of the user `mcp` and is closed until that key exists. The container runs as root so it can write the data folder and access GPIO devices.
 
 ### Upgrading to sign-in
 
@@ -120,6 +120,7 @@ A version with sign-in changes what a running installation does on the first sta
 
 - **Signing in is required.** Every page needs a user. Wall tablets, kiosks and bookmarks that opened HomeBlaze without a login show the sign-in dialog after the upgrade: sign in once on the device with "Keep me signed in", or give the built-in user `anonymous` a role on a network you trust, see [the wall tablet recipe](authorization.md#wall-tablet). A visitor who is not signed in sees nothing until then.
 - **`admin` is created** with an empty password and the role `everything` on the first start. Set its password at once, see [First start](#first-start).
+- **`/mcp` requires a key.** It refuses every client until you create the key of the built-in user `mcp` with "Create Key". Then add the key to each client, see [Connecting MCP Clients](authorization.md#connecting-mcp-clients).
 - **The `ReadOnly` setting of `McpServer` is gone.** The roles of the built-in user `mcp` decide what `/mcp` clients may do, `reader` by default, which keeps them read-only. If you set it to false to allow writes, in `appsettings` or in your compose file, give `mcp` the role `operator` instead; the setting is ignored, so remove it.
 - **Back up the authentication database**, see [Data folder](#data-folder). It is part of the data folder by default.
 - **Downgrading** to a version from before sign-in removes sign-in entirely: every page and `/mcp` are open again to anyone who reaches the server, as they were before. Going back between versions with sign-in after a database migration is not supported and may fail. Restore the backup of the data folder taken before the upgrade, or run the newer version again.
