@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Registry.Abstractions;
@@ -49,23 +48,21 @@ internal static class PathPatternChecks
         PathProviderBase pathProvider,
         ref List<RegisteredSubject>? roots)
     {
-        List<string>? entryPatterns = null;
+        var currentRoots = roots;
         try
         {
-            AddEntryPatterns(role.Allow, knownSubjects, pathProvider, ref roots, ref entryPatterns);
-            AddEntryPatterns(role.Deny, knownSubjects, pathProvider, ref roots, ref entryPatterns);
+            return JoinWarnings(role, pattern => pattern.Contains('*')
+                ? null
+                : GetEntryWarning(pattern, currentRoots ??= GetRoots(knownSubjects), pathProvider));
         }
         catch (Exception)
         {
             return null;
         }
-
-        if (entryPatterns is null)
+        finally
         {
-            return null;
+            roots = currentRoots;
         }
-
-        return string.Join(' ', entryPatterns.Select(pattern => FormatWarning(pattern, pathProvider.PathSeparator)));
     }
 
     /// <summary>
@@ -83,12 +80,33 @@ internal static class PathPatternChecks
         // Left out when resolving fails, as for a role.
         try
         {
-            return NamesEntry(pattern, roots, pathProvider) ? FormatWarning(pattern, pathProvider.PathSeparator) : null;
+            return GetEntryWarning(pattern, roots, pathProvider);
         }
         catch (Exception)
         {
             return null;
         }
+    }
+
+    /// <summary>
+    /// Joins the warnings <paramref name="getWarning"/> gives the path patterns of <paramref name="role"/>, each once, allow
+    /// rules first; null without any.
+    /// </summary>
+    public static string? JoinWarnings(AuthorizationRole role, Func<string, string?> getWarning)
+    {
+        List<string>? warnings = null;
+        foreach (var rule in role.Allow.Concat(role.Deny))
+        {
+            foreach (var pattern in rule.Paths)
+            {
+                if (getWarning(pattern) is { } warning && warnings?.Contains(warning) != true)
+                {
+                    (warnings ??= []).Add(warning);
+                }
+            }
+        }
+
+        return warnings is null ? null : string.Join(' ', warnings);
     }
 
     /// <summary>
@@ -98,37 +116,12 @@ internal static class PathPatternChecks
     public static List<RegisteredSubject> GetRoots(IReadOnlyDictionary<IInterceptorSubject, RegisteredSubject> knownSubjects) =>
         knownSubjects.Values.Where(static subject => subject.Parents.Length == 0 && subject.IsAttached).ToList();
 
-    private static string FormatWarning(string pattern, char separator) =>
-        $"Path pattern '{pattern}' names a subject, not a member, and matches nothing; use '{pattern}{separator}**' for the subject and everything below it, or '{pattern}{separator}*' for its members.";
-
-    private static void AddEntryPatterns(
-        ImmutableArray<PermissionRule> rules,
-        IReadOnlyDictionary<IInterceptorSubject, RegisteredSubject> knownSubjects,
-        PathProviderBase pathProvider,
-        ref List<RegisteredSubject>? roots,
-        ref List<string>? entryPatterns)
+    private static string? GetEntryWarning(string pattern, List<RegisteredSubject> roots, PathProviderBase pathProvider)
     {
-        foreach (var rule in rules)
-        {
-            if (rule.Paths.IsDefault)
-            {
-                continue;
-            }
-
-            foreach (var pattern in rule.Paths)
-            {
-                if (pattern.Contains('*') || entryPatterns?.Contains(pattern) == true)
-                {
-                    continue;
-                }
-
-                roots ??= GetRoots(knownSubjects);
-                if (NamesEntry(pattern, roots, pathProvider))
-                {
-                    (entryPatterns ??= []).Add(pattern);
-                }
-            }
-        }
+        var separator = pathProvider.PathSeparator;
+        return NamesEntry(pattern, roots, pathProvider)
+            ? $"Path pattern '{pattern}' names a subject, not a member, and matches nothing; use '{pattern}{separator}**' for the subject and everything below it, or '{pattern}{separator}*' for its members."
+            : null;
     }
 
     // A pattern matches the member paths below every root, so it names an entry when it resolves to an entry holding a

@@ -318,28 +318,10 @@
             // Read before the policy, so that roles compiled in between are checked again.
             _checkedRoleNames = AuthorizationService.GetRoleNames();
             var result = AuthorizationService.PreviewPolicy(role);
-            _checks = new RoleChecks(result, result.Error is null ? GetWarning(role) : null);
+            _checks = new RoleChecks(result, result.Error is null ? AuthorizationService.GetPathPatternWarnings(role) : null);
         }
 
         return _checks;
-    }
-
-    // Worded as Role.Warning once the role is saved: the warning of each path pattern once, allow rules first.
-    private string? GetWarning(AuthorizationRole role)
-    {
-        List<string>? warnings = null;
-        foreach (var rule in role.Allow.Concat(role.Deny))
-        {
-            foreach (var pattern in rule.Paths)
-            {
-                if (AuthorizationService.GetPathPatternWarning(pattern) is { } warning && warnings?.Contains(warning) != true)
-                {
-                    (warnings ??= []).Add(warning);
-                }
-            }
-        }
-
-        return warnings is null ? null : string.Join(' ', warnings);
     }
 
     // A selected name that is not one of the role names, which lists only the roles that can be used.

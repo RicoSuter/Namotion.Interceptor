@@ -154,6 +154,17 @@ public sealed class AuthorizationService : IDisposable
     }
 
     /// <summary>
+    /// Gets the warnings of the path patterns of <paramref name="role"/>, see <see cref="GetPathPatternWarning"/>, each
+    /// once and worded as <see cref="Role.Warning"/> once the role is saved, or null.
+    /// </summary>
+    public string? GetPathPatternWarnings(AuthorizationRole role)
+    {
+        ArgumentNullException.ThrowIfNull(role);
+
+        return PathPatternChecks.JoinWarnings(role, GetPathPatternWarning);
+    }
+
+    /// <summary>
     /// The provider that path patterns in rules are parsed with and matched against, so that a user interface can show
     /// the paths of members as rules match them.
     /// </summary>
