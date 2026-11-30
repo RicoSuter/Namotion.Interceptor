@@ -4,6 +4,7 @@ using HomeBlaze.Authentication.Data;
 using HomeBlaze.Authorization;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
@@ -580,6 +581,19 @@ public class AuthenticationPipelineTests
         Assert.True(options.SlidingExpiration);
         Assert.Equal("/", options.LoginPath);
         Assert.Equal("/", options.AccessDeniedPath);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("/")]
+    [InlineData("mcp")]
+    public async Task WhenTheMcpPathNamesNoSegment_ThenThePipelineIsNotBuilt(string mcpPath)
+    {
+        // Arrange
+        await using var app = WebApplication.CreateBuilder().Build();
+
+        // Act & Assert
+        Assert.Throws<ArgumentException>("mcpPath", () => app.UseHomeBlazeWebAuthentication(mcpPath));
     }
 
     [Theory]

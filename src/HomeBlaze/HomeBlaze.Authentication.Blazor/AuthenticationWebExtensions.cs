@@ -122,17 +122,26 @@ public static class AuthenticationWebExtensions
     /// <c>Origin</c> header, which web pages send, is refused with 403. The endpoint itself must allow anonymous access, as it is not authenticated with the
     /// session cookie.
     /// </param>
-    public static WebApplication UseHomeBlazeWebAuthentication(this WebApplication app, PathString? mcpPath = null)
+    /// <exception cref="ArgumentException"><paramref name="mcpPath"/> is empty or does not start with a slash, or is a slash alone.</exception>
+    public static WebApplication UseHomeBlazeWebAuthentication(this WebApplication app, string? mcpPath = null)
     {
         ArgumentNullException.ThrowIfNull(app);
+
+        // A string, as null converts to an empty PathString in a conditional expression. Every path starts with an empty
+        // one, so the key check would refuse the whole app.
+        if (mcpPath is not null && (mcpPath.Length < 2 || mcpPath[0] != '/'))
+        {
+            throw new ArgumentException("The path of the MCP endpoint must start with a slash and name a segment; pass null when there is no endpoint.", nameof(mcpPath));
+        }
 
         app.UseMiddleware<AuthenticationUnavailableMiddleware>();
         app.UseAuthentication();
         app.UseMiddleware<MustChangePasswordMiddleware>();
         app.UseAuthorization();
         app.UseRateLimiter();
-        if (mcpPath is { } path)
+        if (mcpPath is not null)
         {
+            var path = new PathString(mcpPath);
             app.UseWhen(context => context.Request.Path.StartsWithSegments(path), branch => branch.UseMiddleware<McpClientKeyMiddleware>());
         }
 
