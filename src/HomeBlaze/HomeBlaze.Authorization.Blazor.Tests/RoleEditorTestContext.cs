@@ -43,10 +43,7 @@ public abstract class RoleEditorTestContext : BunitContext, IAsyncLifetime
         var typeProvider = new TypeProvider();
         typeProvider.AddTypes([typeof(Role), typeof(TestRoot)]);
         Services.AddSingleton(new SubjectTypeCatalog(new SubjectTypeRegistry(typeProvider)));
-
-        var componentTypes = new TypeProvider();
-        componentTypes.AddTypes([typeof(RoleEditComponent)]);
-        Services.AddSingleton(new SubjectComponentRegistry(componentTypes));
+        Services.AddSingleton(new SubjectComponentRegistry(new TypeProvider().AddAssembly(typeof(RoleEditComponent).Assembly)));
 
         PopoverProvider = Render<MudPopoverProvider>();
     }
