@@ -261,13 +261,18 @@ internal sealed class InterviewScheduler : IAsyncDisposable
     }
 
     // On the dispatch loop. A node that became alive since its interview found it dead is interviewed again at once, as the
-    // status change that would requeue it is already past.
+    // status change that would requeue it is already past. The result of a run that a reinterview replaced meanwhile is
+    // dropped, as the node's interview is queued again.
     private void OnInterviewEnded(InterviewRun run, InterviewResult result)
     {
         var node = run.Node;
         lock (_lock)
         {
             run.Result = result;
+            if (_runs.GetValueOrDefault(node.Id) != run)
+            {
+                return;
+            }
         }
 
         if (result == InterviewResult.Dead && node.Status != ZWaveNodeStatus.Dead)

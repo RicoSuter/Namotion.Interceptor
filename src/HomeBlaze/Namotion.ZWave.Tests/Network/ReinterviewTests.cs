@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Microsoft.Extensions.Logging;
 using Namotion.Interceptor.Testing;
 using Namotion.ZWave.CommandClasses;
 using Namotion.ZWave.Network;
@@ -281,6 +282,29 @@ public class ReinterviewTests
 
         // Assert
         Assert.Equal(ZWaveInterviewOutcome.InProgress, outcomeWhileQueued);
+        Assert.Equal(ZWaveInterviewOutcome.Complete, outcome);
+        Assert.Equal(new[] { ZWaveInterviewOutcome.InProgress, ZWaveInterviewOutcome.Complete }, outcomes);
+    }
+
+    [Fact]
+    public async Task WhenAReinterviewReplacesARunThatJustFailed_ThenTheResultOfThatRunDoesNotChangeTheOutcome()
+    {
+        // Arrange
+        var logger = new GivingUpGate();
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20)) { RejectedRequestNodeInfo = 1 };
+        await using var controller = await simulator.ConnectAsync(new ZWaveControllerOptions { InterviewAttempts = 1 }, new RecordingLoggerFactory(logger)).WaitAsync(TestTimeouts.Default);
+        var outcomes = new ConcurrentQueue<ZWaveInterviewOutcome>();
+        controller.InterviewOutcomeChanged += (_, args) => outcomes.Enqueue(args.Outcome);
+        controller.StartInterview();
+        await logger.Reached.WaitAsync(TestTimeouts.Default);
+
+        // Act
+        var reinterview = controller.Nodes[20].ReinterviewAsync();
+        await controller.Network.InvokeAsync(() => { }).WaitAsync(TestTimeouts.Default);
+        logger.Release();
+        var outcome = await reinterview.WaitAsync(TestTimeouts.Default);
+
+        // Assert
         Assert.Equal(ZWaveInterviewOutcome.Complete, outcome);
         Assert.Equal(new[] { ZWaveInterviewOutcome.InProgress, ZWaveInterviewOutcome.Complete }, outcomes);
     }
@@ -616,5 +640,26 @@ public class ReinterviewTests
         await simulator.Time.WaitForTimerAsync(SendToSleepDelay);
         simulator.Time.Advance(SendToSleepDelay);
         await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[nodeId].Status == ZWaveNodeStatus.Asleep);
+    }
+
+    // Holds a run between its last failed attempt and its result, where its cancellation has no effect any more.
+    private sealed class GivingUpGate : RecordingLogger, ILogger
+    {
+        private readonly TaskCompletionSource _reached = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _released = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task Reached => _reached.Task;
+
+        public void Release() => _released.TrySetResult();
+
+        void ILogger.Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            Log(logLevel, eventId, state, exception, formatter);
+            if (formatter(state, exception).Contains("it is given up until the next connection", StringComparison.Ordinal))
+            {
+                _reached.TrySetResult();
+                _released.Task.Wait(TestTimeouts.Default);
+            }
+        }
     }
 }
