@@ -123,13 +123,11 @@ Each node of the network except the controller and the hidden ones is a `ZWaveDe
 
 A configuration value is signed: 1 byte holds -128 to 127, 2 bytes -32768 to 32767 and 4 bytes -2147483648 to 2147483647. A manual that lists an unsigned value above that range, such as 200 for 1 byte, means the same bytes, which are entered minus 256 for 1 byte (200 becomes -56), minus 65536 for 2 bytes and minus 4294967296 for 4 bytes. A value that does not fit its size is refused before anything is sent.
 
-The operations are available while the stick is connected. The edit dialog of a device has three tabs:
+The operations are in the pane of the device in the subject browser, and are available while the stick is connected. The edit dialog of a device has three tabs:
 
-- **General**: the name and the hidden flag, and buttons for Ping, Refresh and Interview Again.
+- **General**: the name and the hidden flag.
 - **Device**: the product code and firmware, the device database entry (manufacturer, model, manual, and the inclusion, exclusion, reset and wake-up instructions) and the lifeline warning.
-- **Configuration**: a form to set a configuration parameter, which checks the number and the value for the size and asks for confirmation before it writes.
-
-While a Refresh or a parameter Set waits for a sleeping device, the dialog says so below the tabs.
+- **Configuration**: a form to set a configuration parameter, which checks the number and the value for the size and asks for confirmation before it writes. While the write waits for a sleeping device, the tab says so.
 
 A request to a sleeping device waits for its next wake-up, at most 10 minutes, and then fails. A request to a dead device is still sent, so that a device that was powered again can be reached; when it fails, the error says that the device is presumed dead.
 
@@ -231,7 +229,7 @@ On Linux the user that runs HomeBlaze needs access to the port, usually through 
 
 ### A device never updates on its own
 
-Check `IsLifelineMissing`. When it is true, turn on the lifeline option of the hub and interview the device again. A sleeping device only sends updates when it wakes up or detects something.
+Check `IsLifelineMissing`. When it is true, turn on the lifeline option of the hub, then run **Interview Again** in the pane of the device in the subject browser. A sleeping device only sends updates when it wakes up or detects something.
 
 ### A device stays at an interview stage
 
