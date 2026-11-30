@@ -221,6 +221,15 @@ These are the only writes the interview makes to a device:
 
 Both are on by default, as most devices need them to work with a new controller. They apply to every device of the hub; turn them off when another controller manages the devices and their settings should stay as they are. A device whose lifeline misses the controller shows a warning in its widget and its edit dialog, see [A device never updates on its own](#a-device-never-updates-on-its-own).
 
+## Known Limitations
+
+These features are not supported yet and may follow later:
+
+- **Adding and removing devices**, also a device that failed, see [Supported Devices](#supported-devices) for how to add one.
+- **Replacing a failed device** with a new one that takes over its node ID. Add the new device on its own instead. It gets its own node ID, so set its name again and update what points to the old device, such as pages and automations.
+- **Rebuilding routes** (healing the network), for example after devices were moved. The hub sends its commands with automatic routing, so the stick tries other routes when it cannot reach a device on the known one.
+- **S0 and S2 encryption**, see [Supported Devices](#supported-devices).
+
 ## Troubleshooting
 
 ### The hub cannot open the serial port
