@@ -57,6 +57,10 @@ System deny rules use the same mechanism with one difference: they are not data 
 
 One question can test many rules, and several of them may need the same derived facts about the member. A `MatchContext` struct, passed by reference through the allow and the deny pass, computes each fact at most once per call and only when a rule needs it: the member name (which allocates for an attribute, see [Performance](#performance)), the tags from the provider, and the subject's paths. Type names are cached process-wide per runtime type, since they never change.
 
+### A member that does not exist yet
+
+A check before the first write of a dynamic property has no `RegisteredSubjectProperty` to ask about, and adding one for the check would change the graph, also when the answer is no, which the registry cannot undo. `IsAllowed` therefore also takes a `MemberDescription`. It fills the facts a question caches with the name, tags and segment of the description instead of deriving them, and the parent subject gives the types and paths, so the same rules are matched by the same code and incomplete paths fail closed as for a registered member. The description is a struct passed by reference, and neither provider is asked, so nothing is allocated for it and no provider caches an entry for a member that may never exist. Only the application knows how its providers would see the member, so the tags and the segment are part of the description.
+
 ### Explain
 
 `Explain(member, action)` runs the same passes and returns the first matching allow rule and the first matching deny rule with their roles. Rules are kept in closure order, included roles first, each role's rules in their written order, and the system deny rules last, so the report names the first deciding rule in that order and names `System` only when no role's deny matched. It is meant for a permission tester and for tests, not for hot paths. `ExplainVisibility(subject)` is described under [Subject visibility](#subject-visibility).

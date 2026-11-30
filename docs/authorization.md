@@ -138,6 +138,8 @@ policy.IsVisible(registeredSubject);   // visible at all
 
 The tag provider may be left out when no rule selects tags.
 
+`IsAllowed(new MemberDescription(parent, name, tags, segment), action)` answers the question for a member that the registry does not hold yet, such as a dynamic property that its first write adds, without adding it: a permission check should never change the graph. The description gives what the policy would otherwise read of the member, its name for `Members`, its tags and its path segment; types and paths come from the subject that would hold it. The answer is the one about the added member as long as the name, tags and segment are what the registry and the tag and path provider give that member, so derive them in one place and test them against the added member.
+
 `IsAllowed` and `Explain(member, action)` throw `ArgumentException` for an action that was not among the known actions of the definition.
 
 `AuthorizationDefinition.Create` throws `AuthorizationException` for what concerns every principal, and `Compile` for what concerns the roles of one principal; the message names the role wherever there is one:
