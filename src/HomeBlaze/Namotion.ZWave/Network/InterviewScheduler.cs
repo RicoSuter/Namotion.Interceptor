@@ -25,9 +25,9 @@ internal sealed class InterviewScheduler : IAsyncDisposable
     private readonly Dictionary<byte, List<TaskCompletionSource<ZWaveInterviewOutcome>>> _waiters = [];
     private readonly List<Task> _sleeping = [];
     private bool _isStopped;
+    private Task _marking = Task.CompletedTask;
 
     private Task _listeningLoop = Task.CompletedTask;
-    private Task _marking = Task.CompletedTask;
 
     public InterviewScheduler(ZWaveNetwork network, ZWaveController controller)
     {
@@ -46,11 +46,10 @@ internal sealed class InterviewScheduler : IAsyncDisposable
     public void Start()
     {
         var nodes = _network.Nodes.Values.Where(_network.IsActive).OrderBy(node => node.Id).ToArray();
-
-        // Queued before the interviews' first work items, so that their progress follows it.
-        _marking = MarkScheduledAsync(nodes);
         lock (_lock)
         {
+            // Queued before the interviews' first work items, so that their progress follows it.
+            _marking = MarkScheduledAsync(nodes);
             foreach (var node in nodes)
             {
                 Schedule(new InterviewRun(node, null, isReinterview: false, _stoppingToken));
@@ -88,6 +87,9 @@ internal sealed class InterviewScheduler : IAsyncDisposable
                 var run = new InterviewRun(node, latest, isReinterview: true, _stoppingToken);
                 run.Waiters.Add(waiter);
                 replaced = latest?.RequestCancel();
+
+                // Queued before the run's first work item, so that a node that gave up or is dead shows the queued run.
+                _marking = Task.WhenAll(_marking, MarkScheduledAsync([node]));
                 Schedule(run);
             }
         }
@@ -141,7 +143,7 @@ internal sealed class InterviewScheduler : IAsyncDisposable
         }
     }
 
-    // Never throws.
+    // Never throws. A complete node stays complete until a reinterview's run begins, so its progress is left as it is.
     private async Task MarkScheduledAsync(ZWaveNode[] nodes)
     {
         try
@@ -150,7 +152,10 @@ internal sealed class InterviewScheduler : IAsyncDisposable
             {
                 foreach (var node in nodes)
                 {
-                    SetProgress(node, InterviewProgress.Scheduled);
+                    if (node.InterviewStage < ZWaveInterviewStage.Complete)
+                    {
+                        SetProgress(node, InterviewProgress.Scheduled);
+                    }
                 }
             }).ConfigureAwait(false);
         }
@@ -315,14 +320,16 @@ internal sealed class InterviewScheduler : IAsyncDisposable
         await _stopping.CancelAsync().ConfigureAwait(false);
         await _listeningLoop.ConfigureAwait(false);
         Task[] sleeping;
+        Task marking;
         lock (_lock)
         {
             _isStopped = true;
             sleeping = [.. _sleeping];
+            marking = _marking;
         }
 
         await Task.WhenAll(sleeping).ConfigureAwait(false);
-        await _marking.ConfigureAwait(false);
+        await marking.ConfigureAwait(false);
         await _stoppingRegistration.DisposeAsync().ConfigureAwait(false);
         _stopping.Dispose();
     }

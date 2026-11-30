@@ -248,6 +248,35 @@ public class ReinterviewTests
     }
 
     [Fact]
+    public async Task WhenANodeThatGaveUpIsReinterviewedBehindAnotherNodesRetryDelay_ThenItsOutcomeIsInProgressWhileQueued()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20), SimulatedNodes.BinarySwitch(22)) { RejectedRequestNodeInfo = int.MaxValue };
+        await using var controller = await simulator.ConnectAsync(InterviewRetries.DistinctTimeouts).WaitAsync(TestTimeouts.Default);
+        controller.StartInterview();
+        await InterviewRetries.AdvanceThroughDelaysAsync(simulator);
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[20].InterviewOutcome == ZWaveInterviewOutcome.GivenUp);
+        var outcomes = new ConcurrentQueue<ZWaveInterviewOutcome>();
+        controller.InterviewOutcomeChanged += (_, args) => { if (args.Node.Id == 20) outcomes.Enqueue(args.Outcome); };
+
+        // Node 22 waits for its second attempt, so the reinterview of node 20 waits in the listening queue behind it.
+        await simulator.Time.WaitForTimerAsync(TimeSpan.FromSeconds(5), occurrence: 2);
+
+        // Act
+        var reinterview = controller.Nodes[20].ReinterviewAsync();
+        await controller.Network.InvokeAsync(() => { }).WaitAsync(TestTimeouts.Default);
+        var outcomeWhileQueued = controller.Nodes[20].InterviewOutcome;
+        simulator.RejectedRequestNodeInfo = 0;
+        simulator.Time.Advance(TimeSpan.FromSeconds(5));
+        var outcome = await reinterview.WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Equal(ZWaveInterviewOutcome.InProgress, outcomeWhileQueued);
+        Assert.Equal(ZWaveInterviewOutcome.Complete, outcome);
+        Assert.Equal(new[] { ZWaveInterviewOutcome.InProgress, ZWaveInterviewOutcome.Complete }, outcomes);
+    }
+
+    [Fact]
     public async Task WhenTheNodeIsNotActive_ThenReinterviewThrows()
     {
         // Arrange
