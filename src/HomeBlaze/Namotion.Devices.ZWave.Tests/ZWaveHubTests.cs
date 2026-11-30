@@ -27,8 +27,7 @@ public class ZWaveHubTests
         // Assert
         var device = hub.Devices[20];
         Assert.False(component.IsOn);
-        Assert.True(hub.IsConnected);
-        Assert.Equal(ServiceStatus.Running, hub.Status);
+        await AsyncTestHelpers.WaitUntilAsync(() => hub.Status == ServiceStatus.Running);
         Assert.DoesNotContain(SimulatedController.OwnNodeId, hub.Devices.Keys);
         Assert.Equal(new[] { 20 }, hub.NetworkNodeIds);
         Assert.Equal("ZW090 (20)", device.Title);
@@ -207,7 +206,7 @@ public class ZWaveHubTests
         await device.UpdateConfigurationAsync(null, isHidden: true, CancellationToken.None).WaitAsync(TestTimeouts.Default);
 
         // Assert
-        await AsyncTestHelpers.WaitUntilAsync(() => hub.IsConnected && !hub.Devices.ContainsKey(21));
+        await AsyncTestHelpers.WaitUntilAsync(() => !hub.Devices.ContainsKey(21) && hub.IsConnected);
         Assert.True(hub.Devices.ContainsKey(20));
         Assert.Equal(new[] { 20, 21 }, hub.NetworkNodeIds);
         Assert.True(hub.DeviceConfigurations[21].IsHidden);

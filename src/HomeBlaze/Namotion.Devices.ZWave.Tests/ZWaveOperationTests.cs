@@ -3,6 +3,7 @@ using Namotion.Interceptor.Testing;
 using Namotion.ZWave;
 using Namotion.ZWave.CommandClasses;
 using Namotion.ZWave.Tests.Testing.Simulation;
+using static Namotion.Devices.ZWave.Tests.Testing.ZWaveHubWaits;
 
 namespace Namotion.Devices.ZWave.Tests;
 
@@ -16,10 +17,7 @@ public class ZWaveOperationTests
         var simulator = new SimulatedController(TestNodes.BasicOnly(20, isMultilevel: false));
         var hub = ZWaveTestHost.CreateHub(simulator);
         await using var running = await ZWaveTestHost.StartAsync(hub);
-        ZWaveSwitch? found = null;
-        await AsyncTestHelpers.WaitUntilAsync(() =>
-            hub.Devices.TryGetValue(20, out var device) && device.Switches.TryGetValue(0, out found) && found.IsOn is not null);
-        var component = found!;
+        var component = await WaitForSwitchAsync(hub, 20, 0);
         var isOnAfterConnect = component.IsOn;
         var commandsAfterConnect = GetCommands(simulator, 20);
 
@@ -157,19 +155,9 @@ public class ZWaveOperationTests
     private static IZWaveCommand[] GetCommands(SimulatedController simulator, byte nodeId) =>
         [.. simulator.Nodes[nodeId].Received.Select(item => item.Command)];
 
-    private static async Task<ZWaveDimmer> WaitForDimmerAsync(ZWaveHub hub, int nodeId)
-    {
-        ZWaveDimmer? component = null;
-        await AsyncTestHelpers.WaitUntilAsync(() =>
-            hub.Devices.TryGetValue(nodeId, out var device) && device.Dimmers.TryGetValue(0, out component) && component.IsOn is not null);
-        return component!;
-    }
+    private static Task<ZWaveDimmer> WaitForDimmerAsync(ZWaveHub hub, int nodeId) =>
+        WaitForAsync(hub, nodeId, device => device.Dimmers.GetValueOrDefault(0) is { IsOn: not null } component ? component : null);
 
-    private static async Task<ZWaveRollerShutter> WaitForRollerShutterAsync(ZWaveHub hub, int nodeId)
-    {
-        ZWaveRollerShutter? component = null;
-        await AsyncTestHelpers.WaitUntilAsync(() =>
-            hub.Devices.TryGetValue(nodeId, out var device) && device.RollerShutters.TryGetValue(0, out component) && component.Position is not null);
-        return component!;
-    }
+    private static Task<ZWaveRollerShutter> WaitForRollerShutterAsync(ZWaveHub hub, int nodeId) =>
+        WaitForAsync(hub, nodeId, device => device.RollerShutters.GetValueOrDefault(0) is { Position: not null } component ? component : null);
 }

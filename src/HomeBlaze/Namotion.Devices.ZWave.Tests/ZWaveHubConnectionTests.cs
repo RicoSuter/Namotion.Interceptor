@@ -254,6 +254,9 @@ public class ZWaveHubConnectionTests
         await WaitForSwitchAsync(hub, 20, 0);
         await WaitForSwitchAsync(hub, 21, 0);
 
+        // The status is set after its message.
+        await AsyncTestHelpers.WaitUntilAsync(() => hub.Status == ServiceStatus.Running);
+
         // Assert
         Assert.True(hub.IsHomeIdMismatch);
         Assert.NotNull(hub.StatusMessage);
@@ -634,12 +637,11 @@ public class ZWaveHubConnectionTests
         var simulator = new SimulatedController(SimulatedNodes.Dead(25));
         var hub = ZWaveTestHost.CreateHub(simulator);
         await using var running = await ZWaveTestHost.StartAsync(hub);
-        await AsyncTestHelpers.WaitUntilAsync(() => hub.Devices.TryGetValue(25, out var device) && device.Status == ZWaveNodeStatus.Dead);
+        var device = await WaitForDeadDeviceAsync(hub, 25);
 
         // Act & Assert
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => hub.Devices[25].SetConfigurationParameterAsync(1, 5, 1, CancellationToken.None).WaitAsync(TestTimeouts.Default));
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => device.SetConfigurationParameterAsync(1, 5, 1, CancellationToken.None).WaitAsync(TestTimeouts.Default));
         Assert.Contains("presumed dead", exception.Message, StringComparison.Ordinal);
-        Assert.Equal(ZWaveInterviewOutcome.WaitingForNode, hub.Devices[25].InterviewOutcome);
     }
 
     [Fact]
@@ -719,13 +721,13 @@ public class ZWaveHubConnectionTests
         var simulator = new SimulatedController(SimulatedNodes.Dead(25));
         var hub = ZWaveTestHost.CreateHub(simulator);
         await using var running = await ZWaveTestHost.StartAsync(hub);
-        await AsyncTestHelpers.WaitUntilAsync(() => hub.Devices.TryGetValue(25, out var device) && device.Status == ZWaveNodeStatus.Dead);
+        var device = await WaitForDeadDeviceAsync(hub, 25);
 
         // Act
-        await hub.Devices[25].ReinterviewAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
+        await device.ReinterviewAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
 
         // Assert
-        Assert.NotEqual(ZWaveInterviewOutcome.Complete, hub.Devices[25].InterviewOutcome);
+        Assert.NotEqual(ZWaveInterviewOutcome.Complete, device.InterviewOutcome);
     }
 
     [Fact]
@@ -1114,6 +1116,10 @@ public class ZWaveHubConnectionTests
         // Assert
         Assert.True(device.Tamper?.IsTampered);
     }
+
+    // The outcome follows the status, so both are waited for.
+    private static Task<ZWaveDevice> WaitForDeadDeviceAsync(ZWaveHub hub, int nodeId) =>
+        WaitForAsync(hub, nodeId, device => device is { Status: ZWaveNodeStatus.Dead, InterviewOutcome: ZWaveInterviewOutcome.WaitingForNode } ? device : null);
 
     private static int CountPings(SimulatedController simulator, byte nodeId) =>
         simulator.Stick.ReceivedDataFrames.Count(frame =>
