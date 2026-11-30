@@ -57,7 +57,9 @@ internal sealed class SerialApiTransaction
     public bool WasAnswered => _answered;
 
     /// <summary>
-    /// Whether the controller acknowledged any attempt, also after the attempt timed out.
+    /// Whether the controller acknowledged any attempt, also after the attempt timed out. The limit: a NAK or CAN that comes
+    /// after its attempt timed out can complete the next attempt before that one's own ACK; an ACK that then arrives during
+    /// the retransmission delay is not recorded, so the frame is written again.
     /// </summary>
     public bool WasAcknowledged => _acknowledged;
 
