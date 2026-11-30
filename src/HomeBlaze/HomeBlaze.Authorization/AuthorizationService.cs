@@ -214,7 +214,7 @@ public sealed class AuthorizationService : IDisposable
     {
         ArgumentNullException.ThrowIfNull(name);
 
-        return AuthorizationSnapshot.GetNameError(name, count: 1);
+        return AuthorizationSnapshot.GetNameError(name);
     }
 
     /// <summary>
