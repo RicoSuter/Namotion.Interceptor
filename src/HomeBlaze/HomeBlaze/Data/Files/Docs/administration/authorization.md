@@ -638,10 +638,10 @@ Give the agent `"roles": ["vehicle-charging"]` and allow `invoke_operation`. `Re
 
 #### Deny the Climate Commands
 
-The charging and climate commands ask for no confirmation, so every agent and `/mcp` client whose roles allow `execute` on them runs them, for an agent together with `invoke_operation` in its `AllowedTools`. That includes the role `operator`, which agents hold by default: such an agent can start the climate of a parked vehicle, which uses its battery. For agents and `/mcp` clients that operate other devices but not the climate of vehicles:
+The charging and climate commands ask for no confirmation, so every agent, automation and `/mcp` client whose roles allow `execute` on them runs them, for an agent together with `invoke_operation` in its `AllowedTools`. That includes the role `operator`, which agents hold by default: such an agent can start the climate of a parked vehicle, which uses its battery. For agents, automations and `/mcp` clients that operate other devices but not the climate of vehicles:
 
 1. Create a custom role `operator-without-climate` that includes `operator` and, on the tab "Deny", has a rule with the types `IVehicleClimateController`, the members `StartClimate*, StopClimate` and the action `execute`. To deny charging as well, add the types `IVehicleChargingController` and the members `StartCharging, StopCharging, SetChargeLimit*` to the rule.
-2. Give it to the agents and to `mcp` in place of `operator`, as a deny rule binds only who holds its role.
+2. Give it to the agents, the automations and `mcp` in place of `operator`, as a deny rule binds only who holds its role.
 
 A person who chats with such an agent needs the role as well, whose deny rule then binds them too, or must be a full administrator, see [Who May Chat With an Agent](#who-may-chat-with-an-agent). When people must chat with the agent and keep the climate, leave `invoke_operation` out of its `AllowedTools` instead.
 
