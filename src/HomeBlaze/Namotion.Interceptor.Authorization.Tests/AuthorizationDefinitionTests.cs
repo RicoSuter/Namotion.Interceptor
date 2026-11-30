@@ -133,10 +133,10 @@ public class AuthorizationDefinitionTests
     public void WhenARoleIsNamedSystemOrDefinedTwice_ThenCreateThrows()
     {
         // Act & Assert
-        var reserved = Assert.Throws<AuthorizationException>(() => Define([Role("Reader"), Role("system")]));
-        var duplicate = Assert.Throws<AuthorizationException>(() => Define([Role("Reader"), Role("reader")]));
+        var reserved = Assert.Throws<AuthorizationException>(() => Define([Role("Reader"), Role("System")]));
+        var duplicate = Assert.Throws<AuthorizationException>(() => Define([Role("Reader"), Role("Reader")]));
         Assert.Equal("Role name 'System' is reserved.", reserved.Message);
-        Assert.Equal("Role 'reader' is defined more than once.", duplicate.Message);
+        Assert.Equal("Role 'Reader' is defined more than once.", duplicate.Message);
     }
 
     [Fact]

@@ -21,7 +21,7 @@ A **role** has a name, the names of roles it includes, `Allow` rules and `Deny` 
 
 An **action** is a name. `PermissionAction.Read` and `PermissionAction.Write` are built in; an application defines others, such as `execute` or `history`, and passes every action a rule may name as the known actions of `AuthorizationDefinition.Create`. A rule naming an unknown action fails compilation. At most 64 actions are supported, `read` and `write` included.
 
-Action names, role names and tags compare ignoring case. Type names, member globs and path patterns compare exactly.
+Action names and tags compare ignoring case. Role names, type names, member globs and path patterns compare exactly.
 
 ## How allow and deny combine
 

@@ -72,14 +72,14 @@ public sealed class AuthorizationDefinition
         };
         var systemDeny = PolicyCompiler.CompileRules(system, system.Deny, actionBits, pathProvider, hasTagProvider);
 
-        var compiledRoles = new Dictionary<string, CompiledRole>(rolesByName.Count, StringComparer.OrdinalIgnoreCase);
+        var compiledRoles = new Dictionary<string, CompiledRole>(rolesByName.Count, StringComparer.Ordinal);
         foreach (var role in rolesByName.Values)
         {
             compiledRoles.Add(role.Name, CompileRole(role, actionBits, pathProvider, hasTagProvider));
         }
 
         return new AuthorizationDefinition(
-            compiledRoles.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase),
+            compiledRoles.ToFrozenDictionary(StringComparer.Ordinal),
             systemDeny,
             actionBits,
             tagProvider ?? EmptyTagProvider.Instance,
