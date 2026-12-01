@@ -16,6 +16,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\Namotion.ZWave\DeviceDatabase\ZWaveDeviceIndex.cs" LinkBase="Shared" />
+    <Compile Include="..\Namotion.ZWave\DeviceDatabase\ZWaveDeviceCondition.cs" LinkBase="Shared" />
+    <Compile Include="..\Namotion.ZWave\DeviceDatabase\ZWaveVersion.cs" LinkBase="Shared" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="SonarAnalyzer.CSharp" PrivateAssets="all" />
   </ItemGroup>
 
