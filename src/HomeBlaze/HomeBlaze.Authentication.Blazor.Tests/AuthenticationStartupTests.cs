@@ -51,6 +51,41 @@ public class AuthenticationStartupTests
         }
     }
 
+    [Theory]
+    [InlineData(false, 1)]
+    [InlineData(true, 0)]
+    public async Task WhenHomeBlazeStartsAgain_ThenItWarnsOnceWhileTheAdministratorHasNoPassword(bool isPasswordSet, int expectedWarnings)
+    {
+        // Arrange
+        var directory = Directory.CreateTempSubdirectory("homeblaze-authentication-");
+        try
+        {
+            var settings = new Dictionary<string, string> { [nameof(AuthenticationOptions.Database)] = Path.Combine(directory.FullName, "authentication.db") };
+            var firstLogger = new RecordingLogger();
+            await using (var firstHost = await AuthenticationTestHost.StartAsync(settings: settings, logger: firstLogger))
+            {
+                if (isPasswordSet)
+                {
+                    await firstHost.SetPasswordAsync(AdminSeeding.AdminUserName, AccountTestForms.Password);
+                }
+            }
+
+            var logger = new RecordingLogger();
+
+            // Act
+            await using var host = await AuthenticationTestHost.StartAsync(settings: settings, logger: logger);
+
+            // Assert
+            Assert.Equal(1, CountEmptyPasswordWarnings(firstLogger));
+            Assert.Equal(expectedWarnings, CountEmptyPasswordWarnings(logger));
+            Assert.Equal(!isPasswordSet, host.UserStore.IsSeededAdministratorUnclaimed);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
     [Fact]
     public async Task WhenNoAuthorizationExists_ThenOneIsAddedToTheRootStorageAndShowsTheUsers()
     {
@@ -123,4 +158,7 @@ public class AuthenticationStartupTests
         Assert.Equal(first.Database.GetConnectionString(), created.Database.GetConnectionString());
         Assert.True(await created.Users.AnyAsync(user => user.UserName == AdminSeeding.AdminUserName));
     }
+
+    private static int CountEmptyPasswordWarnings(RecordingLogger logger) =>
+        logger.Warnings.Count(message => message.Contains("empty password", StringComparison.Ordinal));
 }
