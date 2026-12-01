@@ -47,7 +47,10 @@ public class MyStromWebInterfaceAddressTests
     [InlineData("switch\n.test")]
     [InlineData("switch\t.test")]
     [InlineData("switch\0.test")]
+    [InlineData("switch\u2003.test")]
     [InlineData("2001:db8::59")]
+    [InlineData("[2001:db8::59]toggle")]
+    [InlineData("[::1].other.test")]
     public void WhenTheHostAddressIsAnythingElse_ThenThereIsNoWebInterface(string? hostAddress)
     {
         // Act & Assert

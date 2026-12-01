@@ -39,7 +39,7 @@ public partial class MyStromSwitch : BackgroundService,
     // Without it a switch that accepts the connection but never answers holds the last values for the 100 seconds of the HttpClient default.
     internal TimeSpan PollRequestTimeout { get; init; } = TimeSpan.FromSeconds(10);
 
-    // They end the host of a URL or start its user name, path, query or fragment.
+    // They can add a user name, path, query or fragment to a URL.
     private static readonly SearchValues<char> InvalidHostAddressCharacters = SearchValues.Create("/\\?#@");
 
     private readonly Func<HttpClient> _createHttpClient;
@@ -188,15 +188,13 @@ public partial class MyStromSwitch : BackgroundService,
         var address = hostAddress?.Trim();
         if (string.IsNullOrEmpty(address) ||
             address.AsSpan().ContainsAny(InvalidHostAddressCharacters) ||
-            address.Any(character => char.IsWhiteSpace(character) || char.IsControl(character)))
+            address.Any(char.IsWhiteSpace))
         {
             return null;
         }
 
-        return Uri.TryCreate($"http://{address}/", UriKind.Absolute, out var uri) &&
-               uri.HostNameType is UriHostNameType.Dns or UriHostNameType.IPv4 or UriHostNameType.IPv6
-            ? uri
-            : null;
+        // Text after the bracket of an IPv6 address is a path, also without a slash.
+        return Uri.TryCreate($"http://{address}/", UriKind.Absolute, out var uri) && uri.AbsolutePath == "/" ? uri : null;
     }
 
     [Operation(Title = "Turn On", Icon = "PowerSettingsNew", Position = 1)]
@@ -290,6 +288,7 @@ public partial class MyStromSwitch : BackgroundService,
     {
         // Local to this loop, so that reports read by the turn on and off operations do not move the baseline.
         long? previousTimeSinceBoot = null;
+        var hasPolled = false;
         while (!stoppingToken.IsCancellationRequested)
         {
             try
@@ -313,14 +312,15 @@ public partial class MyStromSwitch : BackgroundService,
 
                 await RefreshTemperatureAsync(client, pollToken);
                 LastUpdated = DateTimeOffset.UtcNow;
+                hasPolled = true;
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
                 break;
             }
-            // A poll that the switch rejects fails the connection, which waits for the retry interval: reconnecting at once
-            // would loop without a pause when the switch answers /info but rejects the poll.
-            catch (Exception exception) when (exception is not HttpRequestException { StatusCode: not null })
+            // Reconnects at once only after a successful poll on this connection. Otherwise the failure reaches the outer
+            // catch, which waits: reconnecting at once would loop without a pause when only /info answers.
+            catch (Exception exception) when (hasPolled)
             {
                 _logger.LogWarning(exception, "MyStrom switch {HostAddress} poll failed", HostAddress);
                 IsConnected = false;

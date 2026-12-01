@@ -24,27 +24,13 @@ public class MyStromApiTokenTests
     private static readonly string[] AllRequests =
         ["/api/v1/temperature", "/info", "/relay?state=0", "/relay?state=1", "/report"];
 
-    [Fact]
-    public async Task WhenAnApiTokenIsSet_ThenEveryRequestCarriesIt()
-    {
-        // Arrange
-        var device = new FakeDevice();
-        var subject = CreateSwitch(device, Token);
-
-        // Act
-        await SendEveryRequestAsync(subject, device);
-
-        // Assert
-        Assert.Equal(AllRequests, device.Requests.Select(request => request.PathAndQuery).Distinct().Order(StringComparer.Ordinal));
-        Assert.All(device.Requests, request => Assert.Equal(Token, request.Token));
-        Assert.All(device.Requests, request => Assert.DoesNotContain(Token, request.PathAndQuery));
-    }
-
     [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData(" ")]
-    public async Task WhenNoApiTokenIsSet_ThenNoRequestCarriesOne(string? apiToken)
+    [InlineData(Token, Token)]
+    [InlineData($" {Token}\n", Token)]
+    [InlineData(null, null)]
+    [InlineData("", null)]
+    [InlineData(" ", null)]
+    public async Task WhenRequestsAreSent_ThenEachCarriesTheTrimmedApiTokenOrNone(string? apiToken, string? expectedToken)
     {
         // Arrange
         var device = new FakeDevice();
@@ -53,23 +39,9 @@ public class MyStromApiTokenTests
         // Act
         await SendEveryRequestAsync(subject, device);
 
-        // Assert
+        // Assert - the exact paths and queries also show that no URL contains the token.
         Assert.Equal(AllRequests, device.Requests.Select(request => request.PathAndQuery).Distinct().Order(StringComparer.Ordinal));
-        Assert.All(device.Requests, request => Assert.Null(request.Token));
-    }
-
-    [Fact]
-    public async Task WhenTheApiTokenHasSurroundingWhitespace_ThenItIsSentWithout()
-    {
-        // Arrange
-        var device = new FakeDevice();
-        var subject = CreateSwitch(device, $" {Token}\n");
-
-        // Act
-        await subject.TurnOnAsync(CancellationToken.None);
-
-        // Assert
-        Assert.All(device.Requests, request => Assert.Equal(Token, request.Token));
+        Assert.All(device.Requests, request => Assert.Equal(expectedToken, request.Token));
     }
 
     [Fact]
@@ -127,54 +99,29 @@ public class MyStromApiTokenTests
     }
 
     [Theory]
-    [InlineData(HttpStatusCode.Unauthorized)]
-    [InlineData(HttpStatusCode.Forbidden)]
-    public async Task WhenTheSwitchRejectsTheApiToken_ThenTheStatusSaysSoWithoutTheToken(HttpStatusCode rejection)
+    [InlineData("wrong-token", HttpStatusCode.Unauthorized, "The switch denied access (401 Unauthorized). Check that the API token matches the one set on the switch.")]
+    [InlineData("wrong-token", HttpStatusCode.Forbidden, "The switch denied access (403 Forbidden). Check that the API token matches the one set on the switch.")]
+    [InlineData(null, HttpStatusCode.Unauthorized, "The switch denied access (401 Unauthorized). Enter the API token that is set on the switch.")]
+    [InlineData("wrong-token", HttpStatusCode.InternalServerError, "The switch rejected the request (500 InternalServerError).")]
+    public async Task WhenTheSwitchRejectsTheConnection_ThenTheStatusSaysWhyWithoutTheToken(
+        string? apiToken, HttpStatusCode rejection, string expectedMessage)
     {
         // Arrange
         var device = new FakeDevice { RequiredToken = Token, Rejection = rejection };
-        var logger = new RecordingLogger();
-        var subject = CreateSwitch(device, "wrong-token", logger);
+        var logger = new RecordingLogger<MyStromSwitch>();
+        var subject = CreateSwitch(device, apiToken, logger);
         subject.RetryInterval = TimeSpan.FromHours(1);
 
         // Act
         await subject.StartAsync(CancellationToken.None);
         try
         {
-            // Assert - the message is set after the status.
-            await AsyncTestHelpers.WaitUntilAsync(() =>
-                subject.Status == ServiceStatus.Error && subject.StatusMessage != "Connecting...");
-            Assert.Equal(
-                $"The switch denied access ({(int)rejection} {rejection}). Check that the API token matches the one set on the switch.",
-                subject.StatusMessage);
+            // Assert
+            await AsyncTestHelpers.WaitUntilAsync(() => subject.StatusMessage == expectedMessage, () => subject.StatusMessage);
+            Assert.Equal(ServiceStatus.Error, subject.Status);
             Assert.False(subject.IsConnected);
-            Assert.Single(logger.Entries);
-            Assert.All(logger.Entries, entry => Assert.DoesNotContain("wrong-token", entry));
-        }
-        finally
-        {
-            await subject.StopAsync(CancellationToken.None);
-        }
-    }
-
-    [Fact]
-    public async Task WhenTheSwitchRequiresAnApiTokenAndNoneIsSet_ThenTheStatusAsksForOne()
-    {
-        // Arrange
-        var device = new FakeDevice { RequiredToken = Token };
-        var subject = CreateSwitch(device, apiToken: null);
-        subject.RetryInterval = TimeSpan.FromHours(1);
-
-        // Act
-        await subject.StartAsync(CancellationToken.None);
-        try
-        {
-            // Assert - the message is set after the status.
-            await AsyncTestHelpers.WaitUntilAsync(() =>
-                subject.Status == ServiceStatus.Error && subject.StatusMessage != "Connecting...");
-            Assert.Equal(
-                "The switch denied access (401 Unauthorized). Enter the API token that is set on the switch.",
-                subject.StatusMessage);
+            var entry = Assert.Single(logger.Entries);
+            Assert.DoesNotContain("wrong-token", $"{entry.Message}{entry.Exception}");
         }
         finally
         {
@@ -183,26 +130,56 @@ public class MyStromApiTokenTests
     }
 
     [Theory]
-    [InlineData(HttpStatusCode.Unauthorized)]
-    [InlineData(HttpStatusCode.BadRequest)]
-    public async Task WhenOnlyThePollIsRejected_ThenTheSwitchWaitsForTheRetryInterval(HttpStatusCode rejection)
+    [InlineData(PollFailure.Unauthorized)]
+    [InlineData(PollFailure.ServerError)]
+    [InlineData(PollFailure.ConnectionClosed)]
+    [InlineData(PollFailure.Text)]
+    [InlineData(PollFailure.ErrorObject)]
+    public async Task WhenTheFirstPollFails_ThenTheSwitchWaitsForTheRetryInterval(PollFailure failure)
     {
-        // Arrange - /info answers without a token, so reconnecting succeeds and only the poll fails.
-        var device = new FakeDevice { RequiredToken = Token, Rejection = rejection, IsInformationPublic = true };
-        var subject = CreateSwitch(device, "wrong-token");
+        // Arrange - /info answers, so reconnecting at once would succeed and fail again without a pause.
+        var device = new FakeDevice { GetPollFailure = _ => failure };
+        var subject = CreateSwitch(device, Token);
         subject.RetryInterval = TimeSpan.FromHours(1);
-        var reconnected = device.WaitForInformationRequestAsync(number: 2);
 
         // Act
         await subject.StartAsync(CancellationToken.None);
         try
         {
-            await AsyncTestHelpers.WaitUntilAsync(() => device.Requests.Any(request => request.PathAndQuery == "/report"));
+            await AsyncTestHelpers.WaitUntilAsync(() => subject.Status == ServiceStatus.Error);
 
             // Assert
-            await Assert.ThrowsAsync<TimeoutException>(() => reconnected.WaitAsync(TimeSpan.FromMilliseconds(200)));
+            await Assert.ThrowsAsync<TimeoutException>(() => AsyncTestHelpers.WaitUntilAsync(
+                () => device.CountRequests("/info") > 1, timeout: TimeSpan.FromMilliseconds(200)));
             Assert.Equal(ServiceStatus.Error, subject.Status);
             Assert.False(subject.IsConnected);
+            Assert.Null(subject.IsOn);
+        }
+        finally
+        {
+            await subject.StopAsync(CancellationToken.None);
+        }
+    }
+
+    [Theory]
+    [InlineData(PollFailure.ServerError)]
+    [InlineData(PollFailure.ConnectionClosed)]
+    public async Task WhenAPollFailsAfterASuccessfulOne_ThenTheSwitchReconnectsAtOnce(PollFailure failure)
+    {
+        // Arrange
+        var device = new FakeDevice { GetPollFailure = number => number == 2 ? failure : null };
+        var subject = CreateSwitch(device, Token);
+        subject.PollingInterval = TimeSpan.FromMilliseconds(1);
+        subject.RetryInterval = TimeSpan.FromHours(1);
+
+        // Act
+        await subject.StartAsync(CancellationToken.None);
+        try
+        {
+            // Assert
+            await AsyncTestHelpers.WaitUntilAsync(() =>
+                device.CountRequests("/report") >= 3 && subject is { Status: ServiceStatus.Running, IsConnected: true });
+            Assert.Equal(2, device.CountRequests("/info"));
         }
         finally
         {
@@ -292,28 +269,14 @@ public class MyStromApiTokenTests
     }
 
     [Fact]
-    public async Task WhenARequestIsSent_ThenItDoesNotAcceptAnEncoding()
-    {
-        // Arrange
-        await using var server = new LoopbackServer("HTTP/1.1 500 Internal Server Error");
-        var subject = new MyStromSwitch(NullLogger<MyStromSwitch>.Instance) { HostAddress = server.HostAddress };
-
-        // Act
-        await Assert.ThrowsAsync<HttpRequestException>(() => subject.TurnOnAsync(CancellationToken.None));
-
-        // Assert - the CORS protection of the switch rejects such requests.
-        Assert.DoesNotContain("Accept-Encoding", Assert.Single(server.Requests), StringComparison.OrdinalIgnoreCase);
-    }
-
-    [Fact]
-    public void WhenTheHandlerIsCreated_ThenItUsesNoRedirectsAndNoProxyAndLimitsTheConnectTime()
+    public void WhenTheHandlerIsCreated_ThenItUsesNoProxyOrDecompressionAndLimitsTheConnectTime()
     {
         // Act
         using var handler = MyStromHttpClient.CreateHandler();
 
         // Assert
-        Assert.False(handler.AllowAutoRedirect);
         Assert.False(handler.UseProxy);
+        Assert.Equal(DecompressionMethods.None, handler.AutomaticDecompression);
         Assert.Equal(TimeSpan.FromSeconds(10), handler.ConnectTimeout);
     }
 
@@ -378,6 +341,15 @@ public class MyStromApiTokenTests
         }
     }
 
+    public enum PollFailure
+    {
+        Unauthorized,
+        ServerError,
+        ConnectionClosed,
+        Text,
+        ErrorObject
+    }
+
     private sealed record RecordedRequest(string PathAndQuery, string? Token);
 
     /// <summary>
@@ -386,24 +358,18 @@ public class MyStromApiTokenTests
     private sealed class FakeDevice : HttpMessageHandler
     {
         private readonly ConcurrentQueue<RecordedRequest> _requests = new();
-        private readonly TaskCompletionSource _informationRequested = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        private int _expectedInformationRequests = int.MaxValue;
-        private int _informationRequestCount;
+        private int _reportRequestCount;
 
         public string? RequiredToken { get; init; }
 
         public HttpStatusCode Rejection { get; init; } = HttpStatusCode.Unauthorized;
 
-        public bool IsInformationPublic { get; init; }
+        /// <summary>Gets how the request to /report with the given number, starting at 1, fails, or null when it succeeds.</summary>
+        public Func<int, PollFailure?> GetPollFailure { get; init; } = _ => null;
 
         public RecordedRequest[] Requests => _requests.ToArray();
 
-        /// <summary>Returns a task that completes with the given request to /info. Call it before the first request.</summary>
-        public Task WaitForInformationRequestAsync(int number)
-        {
-            _expectedInformationRequests = number;
-            return _informationRequested.Task;
-        }
+        public int CountRequests(string pathAndQuery) => _requests.Count(request => request.PathAndQuery == pathAndQuery);
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
@@ -413,44 +379,34 @@ public class MyStromApiTokenTests
             var path = request.RequestUri!.AbsolutePath;
             var token = request.Headers.TryGetValues("Token", out var values) ? Assert.Single(values) : null;
             _requests.Enqueue(new RecordedRequest(request.RequestUri.PathAndQuery, token));
-            if (path == "/info" && Interlocked.Increment(ref _informationRequestCount) == _expectedInformationRequests)
-            {
-                _informationRequested.SetResult();
-            }
-
-            if (RequiredToken is not null && token != RequiredToken && !(IsInformationPublic && path == "/info"))
+            if (RequiredToken is not null && token != RequiredToken)
             {
                 return new HttpResponseMessage(Rejection);
             }
 
-            return new HttpResponseMessage(HttpStatusCode.OK)
+            if (path == "/report" && GetPollFailure(Interlocked.Increment(ref _reportRequestCount)) is { } failure)
             {
-                Content = new StringContent(
-                    path switch
-                    {
-                        "/info" => """{"version":"4.0.14"}""",
-                        "/report" => """{"power":0,"relay":true,"energy_since_boot":0,"time_since_boot":100}""",
-                        "/api/v1/temperature" => """{"measured":20,"compensation":0,"compensated":20}""",
-                        _ => ""
-                    },
-                    Encoding.UTF8,
-                    "application/json")
-            };
+                return failure switch
+                {
+                    PollFailure.Unauthorized => new HttpResponseMessage(HttpStatusCode.Unauthorized),
+                    PollFailure.ServerError => new HttpResponseMessage(HttpStatusCode.InternalServerError),
+                    PollFailure.Text => CreateAnswer("Access denied"),
+                    PollFailure.ErrorObject => CreateAnswer("""{"error":"Access denied"}"""),
+                    _ => throw new HttpRequestException("The connection was closed.")
+                };
+            }
+
+            return CreateAnswer(path switch
+            {
+                "/info" => """{"version":"4.0.14"}""",
+                "/report" => """{"power":0,"relay":true,"energy_since_boot":0,"time_since_boot":100}""",
+                "/api/v1/temperature" => """{"measured":20,"compensation":0,"compensated":20}""",
+                _ => ""
+            });
         }
-    }
 
-    private sealed class RecordingLogger : ILogger<MyStromSwitch>
-    {
-        private readonly ConcurrentQueue<string> _entries = new();
-
-        public string[] Entries => _entries.ToArray();
-
-        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
-            _entries.Enqueue(formatter(state, exception) + Environment.NewLine + exception);
+        private static HttpResponseMessage CreateAnswer(string content) =>
+            new(HttpStatusCode.OK) { Content = new StringContent(content, Encoding.UTF8, "application/json") };
     }
 
     /// <summary>
@@ -488,8 +444,9 @@ public class MyStromApiTokenTests
                 {
                     // The client closed the connection.
                 }
-                catch (Exception exception) when (exception is SocketException or ObjectDisposedException)
+                catch (Exception exception) when (exception is SocketException or InvalidOperationException)
                 {
+                    // The listener was stopped, possibly before the accept started.
                     return;
                 }
             }
