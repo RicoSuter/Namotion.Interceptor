@@ -38,7 +38,7 @@ HomeBlaze sends the token in the `Token` header of every request to the switch, 
 
 1. Choose a long, random token, different for each switch.
 2. Enter it in the settings of the switch in HomeBlaze and save. It is used at once.
-3. Open the web interface of the switch at its IP address in a browser, or with **Open Web UI** in the settings. Choose **Advanced** in its menu, keep **Enable REST API** checked, enter the same token under **Token (optional)** and click **Save**. The labels may vary by firmware. The password on the WiFi page is the one of the WiFi network, not the token.
+3. Open the web interface of the switch at its IP address in a browser, or with **Open Web UI** in the settings. Choose **Advanced** in its menu, keep **Enable REST API** checked, enter the same token under **Token (optional)** and click **Save**. The labels may vary by firmware. The **Password** field on the start page is for the WiFi network, not the token.
 
 If the two tokens do not match, HomeBlaze cannot access the switch.
 

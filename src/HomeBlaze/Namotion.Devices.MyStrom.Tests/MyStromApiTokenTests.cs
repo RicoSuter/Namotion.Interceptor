@@ -130,15 +130,17 @@ public class MyStromApiTokenTests
     }
 
     [Theory]
-    [InlineData(PollFailure.Unauthorized)]
-    [InlineData(PollFailure.ServerError)]
-    [InlineData(PollFailure.ConnectionClosed)]
-    [InlineData(PollFailure.Text)]
-    [InlineData(PollFailure.ErrorObject)]
-    public async Task WhenTheFirstPollFails_ThenTheSwitchWaitsForTheRetryInterval(PollFailure failure)
+    [InlineData("/report", PollFailure.Unauthorized)]
+    [InlineData("/report", PollFailure.ServerError)]
+    [InlineData("/report", PollFailure.ConnectionClosed)]
+    [InlineData("/report", PollFailure.Text)]
+    [InlineData("/report", PollFailure.ErrorObject)]
+    [InlineData("/report", PollFailure.Null)]
+    [InlineData("/api/v1/temperature", PollFailure.ServerError)]
+    public async Task WhenTheFirstPollFails_ThenTheSwitchWaitsForTheRetryInterval(string failingPath, PollFailure failure)
     {
         // Arrange - /info answers, so reconnecting at once would succeed and fail again without a pause.
-        var device = new FakeDevice { GetPollFailure = _ => failure };
+        var device = new FakeDevice { FailingPath = failingPath, GetPollFailure = _ => failure };
         var subject = CreateSwitch(device, Token);
         subject.RetryInterval = TimeSpan.FromHours(1);
 
@@ -159,6 +161,46 @@ public class MyStromApiTokenTests
         {
             await subject.StopAsync(CancellationToken.None);
         }
+    }
+
+    [Theory]
+    [InlineData(PollFailure.Text)]
+    [InlineData(PollFailure.ErrorObject)]
+    [InlineData(PollFailure.Null)]
+    public async Task WhenTheReportIsUnexpected_ThenTheStatusSaysSo(PollFailure failure)
+    {
+        // Arrange
+        var device = new FakeDevice { GetPollFailure = _ => failure };
+        var subject = CreateSwitch(device, Token);
+        subject.RetryInterval = TimeSpan.FromHours(1);
+
+        // Act
+        await subject.StartAsync(CancellationToken.None);
+        try
+        {
+            // Assert
+            await AsyncTestHelpers.WaitUntilAsync(
+                () => subject.StatusMessage == "The switch sent an unexpected answer. Check the IP address and the API token.",
+                () => subject.StatusMessage);
+        }
+        finally
+        {
+            await subject.StopAsync(CancellationToken.None);
+        }
+    }
+
+    [Theory]
+    [InlineData(PollFailure.Text)]
+    [InlineData(PollFailure.ErrorObject)]
+    [InlineData(PollFailure.Null)]
+    public async Task WhenTheReportAfterAnOperationIsUnexpected_ThenTheOperationThrows(PollFailure failure)
+    {
+        // Arrange
+        var device = new FakeDevice { GetPollFailure = _ => failure };
+        var subject = CreateSwitch(device, Token);
+
+        // Act & Assert
+        await Assert.ThrowsAsync<JsonException>(() => subject.TurnOffAsync(CancellationToken.None));
     }
 
     [Theory]
@@ -347,7 +389,8 @@ public class MyStromApiTokenTests
         ServerError,
         ConnectionClosed,
         Text,
-        ErrorObject
+        ErrorObject,
+        Null
     }
 
     private sealed record RecordedRequest(string PathAndQuery, string? Token);
@@ -358,13 +401,15 @@ public class MyStromApiTokenTests
     private sealed class FakeDevice : HttpMessageHandler
     {
         private readonly ConcurrentQueue<RecordedRequest> _requests = new();
-        private int _reportRequestCount;
+        private int _failingPathRequestCount;
 
         public string? RequiredToken { get; init; }
 
         public HttpStatusCode Rejection { get; init; } = HttpStatusCode.Unauthorized;
 
-        /// <summary>Gets how the request to /report with the given number, starting at 1, fails, or null when it succeeds.</summary>
+        public string FailingPath { get; init; } = "/report";
+
+        /// <summary>Gets how the request to <see cref="FailingPath"/> with the given number, starting at 1, fails, or null when it succeeds.</summary>
         public Func<int, PollFailure?> GetPollFailure { get; init; } = _ => null;
 
         public RecordedRequest[] Requests => _requests.ToArray();
@@ -384,7 +429,7 @@ public class MyStromApiTokenTests
                 return new HttpResponseMessage(Rejection);
             }
 
-            if (path == "/report" && GetPollFailure(Interlocked.Increment(ref _reportRequestCount)) is { } failure)
+            if (path == FailingPath && GetPollFailure(Interlocked.Increment(ref _failingPathRequestCount)) is { } failure)
             {
                 return failure switch
                 {
@@ -392,6 +437,7 @@ public class MyStromApiTokenTests
                     PollFailure.ServerError => new HttpResponseMessage(HttpStatusCode.InternalServerError),
                     PollFailure.Text => CreateAnswer("Access denied"),
                     PollFailure.ErrorObject => CreateAnswer("""{"error":"Access denied"}"""),
+                    PollFailure.Null => CreateAnswer("null"),
                     _ => throw new HttpRequestException("The connection was closed.")
                 };
             }

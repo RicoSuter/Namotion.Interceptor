@@ -42,8 +42,9 @@
     <MudText Typo="Typo.caption" Class="d-block mt-2">
         To protect the switch, choose a long, random token, different for each switch, and save it here first. Then open
         the web interface of the switch at its IP address in a browser, choose Advanced in its menu, keep Enable REST API
-        checked, enter the same token under Token (optional) and save (labels may vary by firmware). The password on the
-        WiFi page is not the token. If the two tokens do not match, HomeBlaze cannot access the switch.
+        checked, enter the same token under Token (optional) and save (labels may vary by firmware). The Password field
+        on the start page is for the WiFi network, not the token. If the two tokens do not match, HomeBlaze cannot
+        access the switch.
     </MudText>
 
     @if (MyStromSwitch.GetWebInterfaceAddress(_ipAddress) is { } webInterfaceAddress)
@@ -142,6 +143,7 @@
 
     private string ApiTokenHelperText => (IsApiTokenKept, HasStoredApiToken) switch
     {
+        _ when IsApiTokenRemoved => "Saving removes the current token",
         (true, _) => "Leave empty to keep the current token",
         (false, true) => "Enter the token again: the IP address has changed, so saving removes the current token",
         _ => "Leave empty when the switch has no token"

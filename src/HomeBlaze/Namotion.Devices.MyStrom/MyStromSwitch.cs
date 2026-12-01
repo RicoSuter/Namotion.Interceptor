@@ -2,6 +2,7 @@ using System.Buffers;
 using System.ComponentModel;
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Common;
@@ -280,9 +281,12 @@ public partial class MyStromSwitch : BackgroundService,
     }
 
     // The poll timeout and the connect timeout of the handler both surface as an OperationCanceledException; both are 10 seconds.
-    private string GetFailureMessage(Exception exception) => exception is OperationCanceledException
-        ? $"The device did not answer within {PollRequestTimeout.TotalSeconds:0.#} seconds."
-        : exception.Message;
+    private string GetFailureMessage(Exception exception) => exception switch
+    {
+        OperationCanceledException => $"The device did not answer within {PollRequestTimeout.TotalSeconds:0.#} seconds.",
+        JsonException => "The switch sent an unexpected answer. Check the IP address and the API token.",
+        _ => exception.Message
+    };
 
     private async Task RunPollingLoopAsync(HttpClient client, CancellationToken stoppingToken)
     {
@@ -299,16 +303,14 @@ public partial class MyStromSwitch : BackgroundService,
                 var pollToken = pollTimeout.Token;
 
                 var report = await RefreshReportAsync(client, pollToken);
-                if (report != null)
-                {
-                    // The device restarted, for example after a firmware update, so its information may have changed.
-                    if (report.TimeSinceBoot < previousTimeSinceBoot)
-                    {
-                        await FetchInformationAsync(client, pollToken);
-                    }
 
-                    previousTimeSinceBoot = report.TimeSinceBoot;
+                // The device restarted, for example after a firmware update, so its information may have changed.
+                if (report.TimeSinceBoot < previousTimeSinceBoot)
+                {
+                    await FetchInformationAsync(client, pollToken);
                 }
+
+                previousTimeSinceBoot = report.TimeSinceBoot;
 
                 await RefreshTemperatureAsync(client, pollToken);
                 LastUpdated = DateTimeOffset.UtcNow;
@@ -397,19 +399,18 @@ public partial class MyStromSwitch : BackgroundService,
         Information = await response.Content.ReadFromJsonAsync<MyStromSwitchInformation>(cancellationToken);
     }
 
-    private async Task<MyStromSwitchReport?> RefreshReportAsync(HttpClient client, CancellationToken cancellationToken)
+    private async Task<MyStromSwitchReport> RefreshReportAsync(HttpClient client, CancellationToken cancellationToken)
     {
         using var response = await GetAsync(client, "/report", cancellationToken);
 
-        var report = await response.Content.ReadFromJsonAsync<MyStromSwitchReport>(cancellationToken);
-        if (report != null)
-        {
-            IsOn = report.IsRelayOn;
-            MeasuredPower = Math.Round(report.Power, 1);
-            TotalImportedEnergy = Math.Round(report.EnergySinceBoot / 3600m, 2);
-            Uptime = TimeSpan.FromSeconds(report.TimeSinceBoot);
-            IsConnected = true;
-        }
+        var report = await response.Content.ReadFromJsonAsync<MyStromSwitchReport>(cancellationToken)
+            ?? throw new JsonException("The report is empty.");
+
+        IsOn = report.IsRelayOn;
+        MeasuredPower = Math.Round(report.Power, 1);
+        TotalImportedEnergy = Math.Round(report.EnergySinceBoot / 3600m, 2);
+        Uptime = TimeSpan.FromSeconds(report.TimeSinceBoot);
+        IsConnected = true;
 
         return report;
     }
