@@ -14,7 +14,7 @@ internal sealed class AddNodeOperation(NetworkManagement management, TimeSpan wi
     private Task<bool> _assignment = Task.FromResult(true);
 
     /// <inheritdoc />
-    protected override async Task<bool> FollowDeviceAsync(OperationCallback report)
+    protected override async Task<bool> FollowDeviceAsync(OperationCallback report, OperationDeadline deadline)
     {
         if (!NetworkManagementFrames.TryParseAssignedNodeId(report.Payload, out var nodeId))
         {
@@ -22,7 +22,7 @@ internal sealed class AddNodeOperation(NetworkManagement management, TimeSpan wi
         }
 
         var isController = report.Status == NetworkManagementStatus.Controller;
-        TryUpdate(status => status with { Step = ZWaveNetworkOperationStep.Finishing, NodeId = nodeId, IsController = isController });
+        SetStatus(Status with { Step = ZWaveNetworkOperationStep.Finishing, NodeId = nodeId, IsController = isController });
         if (!IsInUse(nodeId))
         {
             // Saves the cache without an old entry under this ID, which must not be restored for the new device later.
@@ -33,8 +33,8 @@ internal sealed class AddNodeOperation(NetworkManagement management, TimeSpan wi
         }
 
         var limit = NetworkOperationLimits.GetProtocolDone(Network.Nodes.Values.Select(node => node.ProtocolInfo), Network.KnownNodeIds.Count(), isController);
-        return await ReadCallbackAsync(limit).ConfigureAwait(false) is { Status: NetworkManagementStatus.ProtocolDone }
-            && await StopAndWaitAsync().ConfigureAwait(false) is { HasStopId: true, Status: NetworkManagementStatus.Done, Payload: var done }
+        return await ReadCallbackAsync(StartDeadline(limit)).ConfigureAwait(false) is { Status: NetworkManagementStatus.ProtocolDone }
+            && await StopAndWaitAsync(followsDevice: false).ConfigureAwait(false) is { Status: NetworkManagementStatus.Done, Payload: var done }
             && NetworkManagementFrames.GetNodeId(done) == nodeId;
     }
 

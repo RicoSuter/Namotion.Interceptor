@@ -4,18 +4,18 @@ using Namotion.ZWave.SerialApi;
 namespace Namotion.ZWave.Network;
 
 /// <summary>
-/// Adding or removing a node, which wait for a device in a window: the start, the window, the STOP before a device is found
-/// and the cleanup. A derived class follows the device that was found and decides the outcome. Every exit after the start
-/// request may have been written ends with the cleanup: the final STOP and, while the connection works, the node list. One
-/// loop takes the inputs one at a time, so the steps need no lock.
+/// Adding or removing a node, which wait for a device in a window: the start, the window, the STOP with its own callback ID
+/// before a device is found or after an error, and the cleanup. A derived class follows the device that was found and
+/// decides the outcome. Every exit after the start request may have been written ends with the cleanup: the final STOP and,
+/// while the connection works, the node list. One loop takes the inputs one at a time, so the steps need no lock.
 /// </summary>
 internal abstract class WindowOperation : ZWaveNetworkOperation
 {
     private const int FinalStopAttempts = 3;
 
     private readonly byte _function;
-    private readonly TimeSpan _initialWindow;
-    private readonly TimeSpan _reportLimit;
+    private readonly TimeSpan _window;
+    private readonly TimeSpan _deviceLimit;
     private readonly byte _startCallbackId = NetworkOperationCallbackIds.Next();
     private readonly NetworkOperationCallbacks _callbacks;
 
@@ -26,13 +26,14 @@ internal abstract class WindowOperation : ZWaveNetworkOperation
 
     private volatile bool _isStopConfirmed;
 
-    protected WindowOperation(NetworkManagement management, ZWaveNetworkOperationKind kind, byte function, TimeSpan window, TimeSpan reportLimit)
+    protected WindowOperation(NetworkManagement management, ZWaveNetworkOperationKind kind, byte function, TimeSpan window, TimeSpan deviceLimit)
         : base(management, kind)
     {
-        ThrowIfInvalidWindow(window);
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(window, TimeSpan.Zero);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(window, MaximumWindow);
         _function = function;
-        _initialWindow = window;
-        _reportLimit = reportLimit;
+        _window = window;
+        _deviceLimit = deviceLimit;
         _callbacks = new NetworkOperationCallbacks(function, _startCallbackId, Network.Logger);
     }
 
@@ -40,10 +41,11 @@ internal abstract class WindowOperation : ZWaveNetworkOperation
     internal override byte? SettleStart() => StartClaim.TryCancel() || _isStopConfirmed ? null : _function;
 
     /// <summary>
-    /// Follows the device from the callback that names its node ID. Returns whether the callbacks say that the controller
-    /// finished with it; otherwise, the cleanup must end it.
+    /// Follows the device from the callback that names its node ID, which came before the deadline that started with the
+    /// first callback of the device. Returns whether the callbacks say that the controller finished with it; otherwise, the
+    /// controller must be stopped.
     /// </summary>
-    protected abstract Task<bool> FollowDeviceAsync(OperationCallback report);
+    protected abstract Task<bool> FollowDeviceAsync(OperationCallback report, OperationDeadline deadline);
 
     /// <summary>Decides the outcome after the cleanup when the controller finished with the device.</summary>
     protected abstract Task<ZWaveNetworkOperationOutcome> DecideAsync(IReadOnlySet<byte> nodeIds);
@@ -60,9 +62,17 @@ internal abstract class WindowOperation : ZWaveNetworkOperation
             {
                 // Answers to the STOP that crossed the device never count as having finished with it.
                 _callbacks.EndStop();
-                TryUpdate(static status => status with { Step = ZWaveNetworkOperationStep.DeviceFound, Window = null, IsDeviceFound = true });
-                var report = callback.IsNodeReport ? callback : await ReadCallbackAsync(_reportLimit).ConfigureAwait(false);
-                _isFinished = report is { IsNodeReport: true } && await FollowDeviceAsync(report).ConfigureAwait(false);
+                var deadline = StartDeadline(_deviceLimit);
+                SetStatus(Status with { Step = ZWaveNetworkOperationStep.DeviceFound, Window = null, IsDeviceFound = true });
+                var report = callback.IsNodeReport ? callback : await ReadCallbackAsync(deadline).ConfigureAwait(false);
+                _isFinished = report is { IsNodeReport: true } && await FollowDeviceAsync(report, deadline).ConfigureAwait(false);
+            }
+
+            // After an error once the controller was ready, unless a STOP was already sent for the same reason or device.
+            // The controller answers once it has cleaned up, which must be before the node list is read.
+            if (!_isFinished && !_callbacks.HasStop && Status.Step != ZWaveNetworkOperationStep.Starting)
+            {
+                await StopAndWaitAsync(followsDevice: false).ConfigureAwait(false);
             }
         }
         catch (Exception exception) when (!Aborted.IsCancellationRequested && !Network.IsStoppedException(exception))
@@ -78,10 +88,9 @@ internal abstract class WindowOperation : ZWaveNetworkOperation
             : await CleanUpAsync().ConfigureAwait(false);
     }
 
-    /// <summary>Returns the next callback of the operation, or null once the limit passed.</summary>
-    protected async Task<OperationCallback?> ReadCallbackAsync(TimeSpan limit)
+    /// <summary>Returns the next callback of the operation, or null once the deadline passed.</summary>
+    protected async Task<OperationCallback?> ReadCallbackAsync(OperationDeadline deadline)
     {
-        var deadline = StartDeadline(limit);
         while (await ReadAsync(deadline).ConfigureAwait(false) is { } input)
         {
             if (input is OperationCallback callback)
@@ -94,23 +103,26 @@ internal abstract class WindowOperation : ZWaveNetworkOperation
     }
 
     /// <summary>
-    /// Sends a STOP with its own callback ID and returns the callback that ends the wait for its answer: the answer, the
-    /// progress of a device or an unexpected one. Returns null when the STOP failed or no answer came in time. A DONE with
-    /// the ID of the start is no answer, and LEARN_READY can cross a STOP.
+    /// Sends a STOP with its own callback ID, waits for its answer and returns it. When <paramref name="followsDevice"/>,
+    /// the progress of a device that comes first is returned instead. Any other callback before the answer is an error: the
+    /// answer is still awaited, but the result is null, as when the STOP failed or no answer came in time. A DONE with the
+    /// ID of the start is neither an answer nor an error, and LEARN_READY can cross a STOP.
     /// </summary>
-    protected async Task<OperationCallback?> StopAndWaitAsync()
+    protected async Task<OperationCallback?> StopAndWaitAsync(bool followsDevice)
     {
+        SetStatus(Status with { Step = ZWaveNetworkOperationStep.Finishing, Window = null });
         var claim = new RequestClaim();
         _ = SendAsync(claim, NetworkManagementFrames.Stop(_callbacks.BeginStop()));
-        var answer = await WaitForStopAnswerAsync(claim).ConfigureAwait(false);
+        var answer = await WaitForStopAnswerAsync(claim, followsDevice).ConfigureAwait(false);
 
         // A STOP that is still queued must not interrupt a device that was found meanwhile.
         claim.TryCancel();
         return answer;
     }
 
-    private async Task<OperationCallback?> WaitForStopAnswerAsync(RequestClaim claim)
+    private async Task<OperationCallback?> WaitForStopAnswerAsync(RequestClaim claim, bool followsDevice)
     {
+        var hasError = false;
         var deadline = StartDeadline(NetworkOperationLimits.Cleanup);
         while (await ReadAsync(deadline).ConfigureAwait(false) is { } input)
         {
@@ -125,8 +137,15 @@ internal abstract class WindowOperation : ZWaveNetworkOperation
                     deadline = StartDeadline(NetworkOperationLimits.StopAnswer);
                     break;
 
-                case OperationCallback callback when callback.HasStopId || callback.Status is not (NetworkManagementStatus.LearnReady or NetworkManagementStatus.Done):
+                case OperationCallback { HasStopId: true } callback when _callbacks.IsStopAnswer(callback.Status):
+                    return hasError ? null : callback;
+
+                case OperationCallback { IsDeviceProgress: true } callback when followsDevice && !hasError:
                     return callback;
+
+                case OperationCallback { HasStopId: true } or OperationCallback { Status: not (NetworkManagementStatus.LearnReady or NetworkManagementStatus.Done) }:
+                    hasError = true;
+                    break;
             }
         }
 
@@ -141,23 +160,22 @@ internal abstract class WindowOperation : ZWaveNetworkOperation
             return null;
         }
 
-        // Nothing closes the window when it was restarted as it ended.
-        while (!TryUpdate(CloseWindowUnlessOpen))
+        while (Status.Window is { } window && await ReadAsync(window).ConfigureAwait(false) is { } input and not StopRequestedInput)
         {
-            if (await ReadAsync(Status.Window).ConfigureAwait(false) is OperationCallback callback)
+            if (input is OperationCallback callback)
             {
                 return callback.Status == NetworkManagementStatus.NodeFound ? callback : null;
             }
         }
 
         // A device found before the answer is followed to its end.
-        var answer = await StopAndWaitAsync().ConfigureAwait(false);
+        var answer = await StopAndWaitAsync(followsDevice: true).ConfigureAwait(false);
         if (answer is { IsDeviceProgress: true })
         {
             return answer;
         }
 
-        _isStopAnswered = answer is { HasStopId: true } && _callbacks.IsStopAnswer(answer.Status);
+        _isStopAnswered = answer is not null;
         return null;
     }
 
@@ -184,7 +202,7 @@ internal abstract class WindowOperation : ZWaveNetworkOperation
                     break;
 
                 case OperationCallback { Status: NetworkManagementStatus.LearnReady }:
-                    TryUpdate(status => status with { Step = ZWaveNetworkOperationStep.WaitingForDevice, Window = StartDeadline(_initialWindow) });
+                    SetStatus(Status with { Step = ZWaveNetworkOperationStep.WaitingForDevice, Window = OpenWindow() });
                     CompleteStart();
                     return true;
 
@@ -198,12 +216,20 @@ internal abstract class WindowOperation : ZWaveNetworkOperation
         return false;
     }
 
-    private NetworkOperationStatus? CloseWindowUnlessOpen(NetworkOperationStatus status) =>
-        status.Window is { } window && window.GetRemaining(Network.Options.TimeProvider) > TimeSpan.Zero ? null : CloseWindow(status);
+    // Its time starts now, but the longest one when the driver took the start. Now also for the latter when LEARN_READY is
+    // the one of an older operation with the same ID, so that the start was not taken yet.
+    private OperationDeadline OpenWindow()
+    {
+        var timeProvider = Network.Options.TimeProvider;
+        var startedAt = StartClaim.TakenAt ?? timeProvider.GetTimestamp();
+        var elapsed = timeProvider.GetElapsedTime(startedAt);
+        var limit = elapsed + _window < MaximumWindow ? elapsed + _window : MaximumWindow;
+        return new OperationDeadline(startedAt, limit, timeProvider.GetUtcNow() + limit - elapsed);
+    }
 
     private async Task<ZWaveNetworkOperationResult> CleanUpAsync()
     {
-        TryUpdate(static status => status with { Step = ZWaveNetworkOperationStep.CleaningUp, Window = null });
+        SetStatus(Status with { Step = ZWaveNetworkOperationStep.CleaningUp, Window = null });
         await SendFinalStopAsync().ConfigureAwait(false);
         var nodeIds = await TryReadNodeIdsAsync().ConfigureAwait(false);
 

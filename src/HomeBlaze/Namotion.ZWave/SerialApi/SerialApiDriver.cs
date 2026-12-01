@@ -183,7 +183,7 @@ internal sealed class SerialApiDriver : IAsyncDisposable
             return;
         }
 
-        if (transaction.Claim?.TryTake() == false)
+        if (transaction.Claim?.TryTake(_options.TimeProvider.GetTimestamp()) == false)
         {
             transaction.Fail(new OperationCanceledException("The request was canceled before it was written."));
             return;

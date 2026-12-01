@@ -179,7 +179,10 @@ public sealed class ZWaveController : IAsyncDisposable
     /// result is in <see cref="ZWaveNetworkOperation.Completion"/>. Commands are still sent meanwhile, but no new interview
     /// attempt or automatic refresh starts.
     /// </summary>
-    /// <param name="window">How long the controller waits for a device, at most <see cref="ZWaveNetworkOperation.MaximumWindow"/>.</param>
+    /// <param name="window">
+    /// How long the controller waits for a device once it is ready, at most <see cref="ZWaveNetworkOperation.MaximumWindow"/>.
+    /// The wait also ends that long after the start request was sent.
+    /// </param>
     /// <param name="onNodeIdAssigned">
     /// Called at most once, as soon as the controller assigned a node ID that was not in use, so that the caller can delete
     /// what it saved for an earlier node with this ID. It runs outside the dispatch loop and the controller doesn't wait for

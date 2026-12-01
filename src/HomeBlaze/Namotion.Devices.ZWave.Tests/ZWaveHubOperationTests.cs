@@ -62,7 +62,7 @@ public class ZWaveHubOperationTests
 
         // Assert
         Assert.False(isPairingBefore);
-        Assert.Equal(simulator.Time.GetUtcNow() + TimeSpan.FromMinutes(2), deadline);
+        Assert.Equal(simulator.Time.GetUtcNow() + TimeSpan.FromSeconds(60), deadline);
         Assert.True(isAcknowledged);
         Assert.Equal("Device 24 was added without encryption (no S0/S2).", hub.LastOperationResult);
         Assert.Equal(simulator.Time.GetUtcNow(), hub.LastOperationTime);

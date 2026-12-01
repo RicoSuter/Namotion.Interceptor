@@ -24,12 +24,11 @@ public class NetworkOperationLimitsTests
     public void WhenTheLimitsAreRead_ThenTheyAreTheOnesOfTheDesign()
     {
         // Act & Assert
-        Assert.Equal(TimeSpan.FromSeconds(30), NetworkOperationLimits.Ready);
-        Assert.Equal(TimeSpan.FromMinutes(2), NetworkOperationLimits.DefaultWindow);
-        Assert.Equal(TimeSpan.FromMinutes(5), NetworkOperationLimits.MaximumWindow);
+        Assert.Equal(TimeSpan.FromSeconds(10), NetworkOperationLimits.Ready);
+        Assert.Equal(TimeSpan.FromSeconds(60), NetworkOperationLimits.DefaultWindow);
+        Assert.Equal(TimeSpan.FromSeconds(60), NetworkOperationLimits.MaximumWindow);
         Assert.Equal(TimeSpan.FromSeconds(60), NetworkOperationLimits.AssignedId);
-        Assert.Equal(TimeSpan.FromSeconds(14), NetworkOperationLimits.ReportedId);
-        Assert.Equal(TimeSpan.FromSeconds(30), NetworkOperationLimits.RemovalDone);
+        Assert.Equal(TimeSpan.FromSeconds(14), NetworkOperationLimits.Removal);
         Assert.Equal(TimeSpan.FromSeconds(30), NetworkOperationLimits.StopAnswer);
         Assert.Equal(TimeSpan.FromSeconds(60), NetworkOperationLimits.Cleanup);
         Assert.Equal(TimeSpan.FromSeconds(5), NetworkOperationLimits.StopOnConnect);

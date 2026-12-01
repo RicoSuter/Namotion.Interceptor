@@ -15,8 +15,8 @@ internal sealed record RequestCompletedInput(RequestClaim Claim, Exception? Fail
 /// <summary>The caller canceled the start.</summary>
 internal sealed record StartCanceledInput : NetworkOperationInput;
 
-/// <summary>Wakes the loop, as the window was restarted or closed.</summary>
-internal sealed record WakeInput : NetworkOperationInput;
+/// <summary>The caller asked to stop, which only counts while the window is open.</summary>
+internal sealed record StopRequestedInput : NetworkOperationInput;
 
 /// <summary>
 /// A time limit that started at a timestamp of <see cref="ZWaveControllerOptions.TimeProvider"/>, and when it ends for users.

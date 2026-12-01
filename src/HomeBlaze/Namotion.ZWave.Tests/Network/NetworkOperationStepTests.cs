@@ -12,7 +12,7 @@ namespace Namotion.ZWave.Tests.Network;
 /// </summary>
 public class NetworkOperationStepTests
 {
-    private static readonly TimeSpan Window = TimeSpan.FromSeconds(119);
+    private static readonly TimeSpan Window = TimeSpan.FromSeconds(59);
     private static readonly TimeSpan RetransmissionDelay = TimeSpan.FromMilliseconds(100);
 
     public static TheoryData<byte, string> Steps
@@ -20,7 +20,7 @@ public class NetworkOperationStepTests
         get
         {
             var steps = new TheoryData<byte, string>();
-            foreach (var step in new[] { "start", "window", "stop", "found", "reported", "cleanup" })
+            foreach (var step in new[] { "start", "window", "stop", "found", "reported", "error", "cleanup" })
             {
                 steps.Add(FunctionId.AddNodeToNetwork, step);
                 steps.Add(FunctionId.RemoveNodeFromNetwork, step);
@@ -29,6 +29,69 @@ public class NetworkOperationStepTests
             steps.Add(FunctionId.AddNodeToNetwork, "protocol done");
             return steps;
         }
+    }
+
+    // The end of the window is no error. A missing answer to a STOP that was already sent has other tests.
+    public static IEnumerable<object[]> Errors =>
+        from function in new[] { FunctionId.AddNodeToNetwork, FunctionId.RemoveNodeFromNetwork }
+        from step in new[] { "window", "stop", "found", "crossed", "reported", "protocol done" }
+        where step != "protocol done" || function == FunctionId.AddNodeToNetwork
+        from error in new[] { "failed", "unexpected", "limit" }
+        where error != "limit" || step is "found" or "crossed" or "reported"
+        select new object[] { function, step, error };
+
+    [Theory]
+    [MemberData(nameof(Errors))]
+    public async Task WhenAnOperationCannotContinueOnceTheControllerWasReady_ThenOneStopMustBeAnsweredBeforeTheCleanupAndTheOutcomeIsUnclear(byte function, string step, string error)
+    {
+        // Arrange
+        var simulator = CreateSimulator(step);
+        await using var controller = await ConnectAsync(simulator);
+        var operation = (await ReachAsync(simulator, StartAsync(controller, function), function, step))!;
+
+        // Act: only the STOP of this device or the end of the window is not sent again.
+        switch (error)
+        {
+            case "failed":
+                simulator.Management.SendProgress(SimulatedNetworkManagement.Failed);
+                break;
+            case "unexpected":
+                simulator.Management.SendProgress(0x23);
+                break;
+            default:
+                await PassLimitAsync(simulator, function, step);
+                break;
+        }
+
+        await simulator.WaitForStopAsync(function, step == "crossed" ? 2 : 1);
+        var stops = simulator.GetStops(function);
+        var stopId = simulator.Management.StopCallbackId;
+        foreach (var earlierStopId in stops[..^1])
+        {
+            simulator.Management.SendCallback(function, earlierStopId, SimulatedNetworkManagement.Done);
+        }
+
+        // The device first, so that no earlier error can hide that it would be followed.
+        simulator.Management.SendCallback(function, stopId, SimulatedNetworkManagement.NodeFound);
+        simulator.Management.SendCallback(function, stopId, SimulatedNetworkManagement.LearnReady);
+        simulator.Management.SendCallback(function, stopId, SimulatedNetworkManagement.EndNode, 24, 4, 0x04, 0x10, 0x01, 0x25);
+        simulator.Management.SendProgress(SimulatedNetworkManagement.ProtocolDone, 24);
+        simulator.Management.SendProgress(SimulatedNetworkManagement.Done, 24);
+        var exception = await Record.ExceptionAsync(() => operation.Completion.WaitAsync(TimeSpan.FromMilliseconds(100)));
+        var stopsBeforeTheAnswer = simulator.GetStops(function);
+        var listsBeforeTheAnswer = CountNodeLists(simulator);
+        var stepBeforeTheAnswer = operation.Step;
+        simulator.Management.SendCallback(function, stopId, GetAnswer(function, error), 24);
+        var result = await operation.Completion.WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.IsType<TimeoutException>(exception);
+        Assert.Equal((ZWaveNetworkOperationStep.Finishing, null), (stepBeforeTheAnswer, operation.Deadline));
+        Assert.Equal(ZWaveNetworkOperationOutcome.Unclear, result.Outcome);
+        Assert.Equal(step is not ("window" or "stop"), operation.IsDeviceFound);
+        Assert.Equal(stops, stopsBeforeTheAnswer);
+        Assert.Equal([.. stops, 0], simulator.GetStops(function));
+        Assert.Equal((2, 3), (listsBeforeTheAnswer, CountNodeLists(simulator)));
     }
 
     [Theory]
@@ -105,18 +168,19 @@ public class NetworkOperationStepTests
         await cancellation.CancelAsync();
         operation?.RequestStop();
         simulator.Management.StopEndsMode = true;
-        if (step is "start" or "window" or "stop")
-        {
-            await simulator.WaitForStopAsync(function);
-            simulator.Management.SendCallback(function, simulator.Management.StopCallbackId, SimulatedNetworkManagement.Done);
-        }
-        else if (step == "cleanup")
+        if (step == "cleanup")
         {
             await simulator.PassAsync(RetransmissionDelay);
         }
         else
         {
-            simulator.Management.SendProgress(SimulatedNetworkManagement.Failed);
+            if (step is not ("start" or "window" or "stop"))
+            {
+                simulator.Management.SendProgress(SimulatedNetworkManagement.Failed);
+            }
+
+            await simulator.WaitForStopAsync(function);
+            simulator.Management.SendCallback(function, simulator.Management.StopCallbackId, SimulatedNetworkManagement.Done);
         }
 
         var result = await GetResultAsync(start, operation);
@@ -147,6 +211,30 @@ public class NetworkOperationStepTests
             ? controller.StartAddNodeAsync(Window, onNodeIdAssigned: null, cancellationToken)
             : controller.StartRemoveNodeAsync(Window, cancellationToken);
 
+    private static int CountNodeLists(SimulatedController simulator) =>
+        simulator.Stick.ReceivedDataFrames.Count(frame => frame.Function == FunctionId.GetSerialApiInitData);
+
+    // Each status that answers a STOP is the answer to some error.
+    private static byte GetAnswer(byte function, string error) => error switch
+    {
+        "failed" => SimulatedNetworkManagement.Done,
+        "unexpected" => SimulatedNetworkManagement.Failed,
+        _ => function == FunctionId.AddNodeToNetwork ? SimulatedNetworkManagement.Done : SimulatedNetworkManagement.ProtocolDone
+    };
+
+    private static async Task PassLimitAsync(SimulatedController simulator, byte function, string step)
+    {
+        if (function == FunctionId.AddNodeToNetwork && step == "reported")
+        {
+            // Nodes 1 (the controller) and 20 are listening. Only this limit starts after the step changed.
+            await simulator.PassAsync(TimeSpan.FromMilliseconds(76_000 + 2 * 217));
+        }
+        else
+        {
+            simulator.Time.Advance(function == FunctionId.AddNodeToNetwork ? NetworkOperationLimits.AssignedId : NetworkOperationLimits.Removal);
+        }
+    }
+
     // The operation of a start that did not return yet is only in its exception.
     private static async Task<ZWaveNetworkOperationResult> GetResultAsync(Task<ZWaveNetworkOperation> start, ZWaveNetworkOperation? operation)
     {
@@ -173,7 +261,13 @@ public class NetworkOperationStepTests
         }
 
         var operation = await start.WaitAsync(TestTimeouts.Default);
-        if (step is "found" or "reported" or "protocol done")
+        if (step is "stop" or "crossed")
+        {
+            operation.RequestStop();
+            await simulator.WaitForStopAsync(function);
+        }
+
+        if (step is not ("window" or "stop" or "cleanup"))
         {
             simulator.Management.SendProgress(SimulatedNetworkManagement.NodeFound);
             await operation.WaitForStepAsync(ZWaveNetworkOperationStep.DeviceFound);
@@ -187,8 +281,8 @@ public class NetworkOperationStepTests
 
         switch (step)
         {
-            case "stop":
-                operation.RequestStop();
+            case "error":
+                simulator.Management.SendProgress(0x23);
                 await simulator.WaitForStopAsync(function);
                 break;
             case "protocol done":
@@ -198,10 +292,11 @@ public class NetworkOperationStepTests
             case "cleanup":
                 // The final STOP is rejected once, and the line stays busy until the delay before its repetition passed.
                 var isRejected = false;
+                simulator.Management.StopAnswer = SimulatedNetworkManagement.Done;
                 simulator.Stick.AcknowledgementHandler = request =>
                 {
-                    var rejects = !isRejected && request.Function == function;
-                    isRejected = true;
+                    var rejects = !isRejected && request.Function == function && request.Payload[1] == 0;
+                    isRejected |= rejects;
                     return rejects ? FakeAcknowledgement.Nak : null;
                 };
                 simulator.Management.SendProgress(SimulatedNetworkManagement.Failed);

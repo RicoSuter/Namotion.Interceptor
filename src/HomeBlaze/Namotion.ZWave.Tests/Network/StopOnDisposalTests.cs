@@ -7,7 +7,7 @@ namespace Namotion.ZWave.Tests.Network;
 
 public class StopOnDisposalTests
 {
-    private static readonly TimeSpan Window = TimeSpan.FromSeconds(119);
+    private static readonly TimeSpan Window = TimeSpan.FromSeconds(59);
 
     [Theory]
     [InlineData(false)]

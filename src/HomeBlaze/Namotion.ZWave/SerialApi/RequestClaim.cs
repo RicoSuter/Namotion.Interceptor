@@ -13,9 +13,13 @@ internal sealed class RequestClaim
 
     private readonly TaskCompletionSource<bool> _accepted = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private int _state;
+    private long _takenAt;
 
     /// <summary>Whether the driver took the request, so that it may have been written.</summary>
     public bool IsTaken => Volatile.Read(ref _state) == Taken;
+
+    /// <summary>The timestamp at which the driver took the request, or null before. Repeated writes don't change it.</summary>
+    public long? TakenAt => IsTaken ? _takenAt : null;
 
     /// <summary>
     /// For a request with a callback: completes with true once the response accepted it, and with false once the ACK or the
@@ -23,8 +27,16 @@ internal sealed class RequestClaim
     /// </summary>
     public Task<bool> Accepted => _accepted.Task;
 
-    /// <summary>On the send loop, before the first write: takes the request; returns false when its owner canceled it.</summary>
-    public bool TryTake() => Interlocked.CompareExchange(ref _state, Taken, Queued) == Queued;
+    /// <summary>
+    /// On the send loop, once, before the first write: takes the request at the given timestamp; returns false when its
+    /// owner canceled it.
+    /// </summary>
+    public bool TryTake(long timestamp)
+    {
+        // Before the state, so that it is set once IsTaken says so.
+        _takenAt = timestamp;
+        return Interlocked.CompareExchange(ref _state, Taken, Queued) == Queued;
+    }
 
     /// <summary>Returns whether the request is canceled and never written; false when the driver took it before.</summary>
     public bool TryCancel() => Interlocked.CompareExchange(ref _state, Canceled, Queued) != Taken;

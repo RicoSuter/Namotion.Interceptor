@@ -22,7 +22,7 @@ public class NetworkOperationInputsTests
     {
         // Arrange
         var deadline = StartDeadline();
-        _inputs.Post(new WakeInput());
+        _inputs.Post(new StopRequestedInput());
         _inputs.Post(new StartCanceledInput());
         _time.Advance(Limit);
 
@@ -32,7 +32,7 @@ public class NetworkOperationInputsTests
         var third = await _inputs.ReadAsync(deadline, CancellationToken.None).WaitAsync(TestTimeouts.Default, CancellationToken.None);
 
         // Assert
-        Assert.IsType<WakeInput>(first);
+        Assert.IsType<StopRequestedInput>(first);
         Assert.IsType<StartCanceledInput>(second);
         Assert.Null(third);
         Assert.Equal(TimeSpan.Zero, deadline.GetRemaining(_time));
@@ -61,7 +61,7 @@ public class NetworkOperationInputsTests
 
         // Act
         await cancellation.CancelAsync();
-        _inputs.Post(new WakeInput());
+        _inputs.Post(new StopRequestedInput());
 
         // Assert
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => read.WaitAsync(TestTimeouts.Default, CancellationToken.None));

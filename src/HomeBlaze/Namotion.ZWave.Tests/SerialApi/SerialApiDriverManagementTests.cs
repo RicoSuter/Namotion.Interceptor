@@ -341,7 +341,7 @@ public class SerialApiDriverManagementTests
             var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
             // Act
-            var take = DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() => start.Task.Wait(TestTimeouts.Default) && claim.TryTake());
+            var take = DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() => start.Task.Wait(TestTimeouts.Default) && claim.TryTake(round));
             var cancel = DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() => start.Task.Wait(TestTimeouts.Default) && claim.TryCancel());
             start.SetResult();
             var isTaken = await take.WaitAsync(TestTimeouts.Default);
@@ -350,6 +350,7 @@ public class SerialApiDriverManagementTests
             // Assert
             Assert.NotEqual(isTaken, isCanceled);
             Assert.Equal(isTaken, claim.IsTaken);
+            Assert.Equal(isTaken ? round : null, claim.TakenAt);
         }
     }
 

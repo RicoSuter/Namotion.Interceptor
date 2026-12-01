@@ -28,8 +28,8 @@ public class ZWaveHubPairingRestartTests
 
     [Theory]
     [InlineData(30, 30)]
-    [InlineData(600, 300)]
-    [InlineData(null, 120)]
+    [InlineData(600, 60)]
+    [InlineData(null, 60)]
     public async Task WhenPairingStartsAgainWhileItWaits_ThenTheStickIsStoppedAndStartedWithTheNewDuration(int? seconds, int expectedSeconds)
     {
         // Arrange

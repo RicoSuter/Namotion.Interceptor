@@ -20,7 +20,7 @@ internal sealed class RemoveFailedNodeOperation : ZWaveNetworkOperation
         (0x04, "it got no callback ID"),
         (0x08, "it did not find the device on its failed list"),
         (0x10, "it is busy"),
-        (0x20, "it could not start the removal")
+        (0x20, "it could not start the removal, maybe because the device answered")
     ];
 
     private readonly byte _nodeId;
@@ -92,7 +92,7 @@ internal sealed class RemoveFailedNodeOperation : ZWaveNetworkOperation
             FailStart("The removal may have started, but it was not confirmed.", Network.CreateStoppedException());
         }
 
-        TryUpdate(static status => status with { Step = ZWaveNetworkOperationStep.Finishing });
+        SetStatus(Status with { Step = ZWaveNetworkOperationStep.Finishing });
         var outcome = await DecideAsync(await removal.WaitAsync(Aborted).ConfigureAwait(false)).ConfigureAwait(false);
         return CreateResult(outcome, isStopConfirmed: true);
     }

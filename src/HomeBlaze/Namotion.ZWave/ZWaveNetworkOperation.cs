@@ -14,9 +14,7 @@ public abstract class ZWaveNetworkOperation
     private readonly TaskCompletionSource<ZWaveNetworkOperation> _started = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly TaskCompletionSource<ZWaveNetworkOperationResult> _completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    // Guards every change of the status, so that a restart of the window and its end exclude each other. Nothing is called
-    // under it that takes another lock.
-    private readonly Lock _statusLock = new();
+    // Only one thread at a time changes it: first the one that starts the operation, and then the operation itself.
     private volatile NetworkOperationStatus _status;
 
     private protected ZWaveNetworkOperation(NetworkManagement management, ZWaveNetworkOperationKind kind, byte? nodeId = null)
@@ -27,10 +25,10 @@ public abstract class ZWaveNetworkOperation
         Inputs = new NetworkOperationInputs(Network.Options.TimeProvider);
     }
 
-    /// <summary>The recommended window: 2 minutes.</summary>
+    /// <summary>The recommended window: 60 seconds.</summary>
     public static TimeSpan DefaultWindow => NetworkOperationLimits.DefaultWindow;
 
-    /// <summary>The longest window: 5 minutes.</summary>
+    /// <summary>The longest window: 60 seconds. Each window also ends 60 seconds after the start request was sent.</summary>
     public static TimeSpan MaximumWindow => NetworkOperationLimits.MaximumWindow;
 
     /// <summary>How long the controller may take to remove a failed node, see <see cref="ZWaveController.StartRemoveFailedNodeAsync"/>.</summary>
@@ -40,7 +38,7 @@ public abstract class ZWaveNetworkOperation
 
     public ZWaveNetworkOperationStep Step => Status.Step;
 
-    /// <summary>When the window ends; null while it is not open.</summary>
+    /// <summary>When the window ends, also when that is before its time passed; null while it is not open.</summary>
     public DateTimeOffset? Deadline => Status.Window?.EndsAt;
 
     /// <summary>
@@ -82,31 +80,11 @@ public abstract class ZWaveNetworkOperation
     /// <summary>What the loop of an operation with a window waits for.</summary>
     private protected NetworkOperationInputs Inputs { get; }
 
-    /// <summary>Starts the open window again, so that it ends after <paramref name="window"/> from now.</summary>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="window"/> is not positive or longer than <see cref="MaximumWindow"/>.</exception>
-    /// <exception cref="InvalidOperationException">The window is not open: a device was found, it ended, it is being stopped, or the operation has none.</exception>
-    public void RestartWindow(TimeSpan window)
-    {
-        ThrowIfInvalidWindow(window);
-        if (!TryUpdate(status => status.Step == ZWaveNetworkOperationStep.WaitingForDevice ? status with { Window = StartDeadline(window) } : null))
-        {
-            throw new InvalidOperationException("The operation does not wait for a device.");
-        }
-
-        Inputs.Post(new WakeInput());
-    }
-
     /// <summary>
     /// Closes the open window and returns without waiting; does nothing without one. Once a device was found, the
     /// operation goes on, as interrupting the controller could leave the device partly added.
     /// </summary>
-    public void RequestStop()
-    {
-        if (TryUpdate(static status => status.Step == ZWaveNetworkOperationStep.WaitingForDevice ? CloseWindow(status) : null))
-        {
-            Inputs.Post(new WakeInput());
-        }
-    }
+    public void RequestStop() => Inputs.Post(new StopRequestedInput());
 
     /// <summary>
     /// Runs the checks, sends the start and returns once it succeeded, see <see cref="ZWaveController.StartAddNodeAsync"/>
@@ -145,15 +123,6 @@ public abstract class ZWaveNetworkOperation
 
     /// <summary>On the dispatch loop: takes a callback frame of adding or removing.</summary>
     internal void PostCallback(DataFrame frame) => Inputs.Post(new FrameInput(frame));
-
-    private protected static void ThrowIfInvalidWindow(TimeSpan window)
-    {
-        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(window, TimeSpan.Zero);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(window, MaximumWindow);
-    }
-
-    private protected static NetworkOperationStatus CloseWindow(NetworkOperationStatus status) =>
-        status with { Step = ZWaveNetworkOperationStep.Finishing, Window = null };
 
     /// <summary>
     /// Runs the checks before the start request; a failure ends the operation, as nothing changed yet. Reads the node list
@@ -199,24 +168,11 @@ public abstract class ZWaveNetworkOperation
         return new OperationDeadline(timeProvider.GetTimestamp(), limit, timeProvider.GetUtcNow() + limit);
     }
 
-    /// <summary>
-    /// Changes the status and raises the event, unless <paramref name="update"/> returns null; exclusive with every other
-    /// change. Returns whether it changed.
-    /// </summary>
-    private protected bool TryUpdate(Func<NetworkOperationStatus, NetworkOperationStatus?> update)
+    /// <summary>Changes the status and raises the event.</summary>
+    private protected void SetStatus(NetworkOperationStatus status)
     {
-        lock (_statusLock)
-        {
-            if (update(_status) is not { } status)
-            {
-                return false;
-            }
-
-            _status = status;
-        }
-
+        _status = status;
         Management.Notify(() => EventInvoker.Raise(Changed, this, EventArgs.Empty, Network.Logger));
-        return true;
     }
 
     /// <summary>Whether the node list is the one before the start.</summary>
@@ -232,7 +188,7 @@ public abstract class ZWaveNetworkOperation
     /// <summary>Reads the node IDs after the operation, or returns null when they can't be read.</summary>
     private protected async Task<IReadOnlySet<byte>?> TryReadNodeIdsAsync()
     {
-        TryUpdate(static status => status with { Step = ZWaveNetworkOperationStep.CheckingNodes });
+        SetStatus(Status with { Step = ZWaveNetworkOperationStep.CheckingNodes });
         try
         {
             return await Management.ReadNodeIdsAsync(Aborted).ConfigureAwait(false);
@@ -282,7 +238,7 @@ public abstract class ZWaveNetworkOperation
     private void Complete(ZWaveNetworkOperationResult result)
     {
         Management.End(this);
-        TryUpdate(static status => status with { Step = ZWaveNetworkOperationStep.Completed, Window = null });
+        SetStatus(Status with { Step = ZWaveNetworkOperationStep.Completed, Window = null });
         _completion.TrySetResult(result);
     }
 }

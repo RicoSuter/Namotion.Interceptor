@@ -12,7 +12,10 @@ namespace Namotion.ZWave.Tests.Network;
 public class RemoveNodeTests
 {
     private const byte Function = FunctionId.RemoveNodeFromNetwork;
-    private static readonly TimeSpan Window = TimeSpan.FromSeconds(119);
+    private static readonly TimeSpan Window = TimeSpan.FromSeconds(59);
+
+    // A response timeout that differs from the limit of LEARN_READY, so that a wait for the timer of the limit finds it.
+    private static readonly ZWaveControllerOptions ReadyOptions = SimulatedOperations.Enabled with { ResponseTimeout = TimeSpan.FromSeconds(9) };
 
     [Fact]
     public async Task WhenANodeIsRemoved_ThenItIsRemovedButStaysInNodes()
@@ -276,24 +279,26 @@ public class RemoveNodeTests
         simulator.Stick.SendToHost(FrameHeader.Ack);
     }
 
-    [Fact]
-    public async Task WhenTheControllerIsNotReadyInTime_ThenTheStartFailsAndTheControllerIsStopped()
+    [Theory]
+    [InlineData(FunctionId.AddNodeToNetwork)]
+    [InlineData(FunctionId.RemoveNodeFromNetwork)]
+    public async Task WhenTheControllerIsNotReadyWithinTenSeconds_ThenTheStartFailsAndTheControllerIsStopped(byte function)
     {
         // Arrange
         var simulator = CreateSimulator();
         simulator.Management.ReportsReady = false;
-        await using var controller = await ConnectAsync(simulator);
+        await using var controller = await simulator.ConnectAsync(ReadyOptions).WaitAsync(TestTimeouts.Default);
 
         // Act
-        var start = controller.StartRemoveNodeAsync(Window);
-        await simulator.PassAsync(NetworkOperationLimits.Ready);
+        var start = StartAsync(controller, function, Window);
+        await simulator.PassAsync(TimeSpan.FromSeconds(10));
         var exception = await Assert.ThrowsAsync<ZWaveNetworkOperationException>(() => start.WaitAsync(TestTimeouts.Default));
         var result = await exception.Operation.Completion.WaitAsync(TestTimeouts.Default);
 
         // Assert
         Assert.Equal(ZWaveNetworkOperationOutcome.Unclear, result.Outcome);
         Assert.Equal(SimulatedControllerMode.Idle, simulator.Management.Mode);
-        Assert.Equal(new byte[] { 0 }, simulator.GetStops(Function));
+        Assert.Equal(new byte[] { 0 }, simulator.GetStops(function));
     }
 
     [Theory]
@@ -376,21 +381,57 @@ public class RemoveNodeTests
         Assert.NotEqual(0, simulator.Management.StartCallbackId);
     }
 
-    [Fact]
-    public async Task WhenTheWindowEnded_ThenItIsClosedAndCannotBeRestarted()
+    [Theory]
+    [InlineData(FunctionId.AddNodeToNetwork, 60, 0, 0, 0, 60)]
+    [InlineData(FunctionId.AddNodeToNetwork, 60, 0, 0, 8, 52)]
+    [InlineData(FunctionId.RemoveNodeFromNetwork, 60, 0, 0, 8, 52)]
+    [InlineData(FunctionId.RemoveNodeFromNetwork, 17, 0, 0, 8, 17)]
+    [InlineData(FunctionId.AddNodeToNetwork, 60, 15, 0, 8, 52)]
+    [InlineData(FunctionId.RemoveNodeFromNetwork, 57, 15, 4, 8, 48)]
+    public async Task WhenTheControllerIsReady_ThenTheWindowEndsAfterItsTimeButAtMost60SecondsAfterTheStartWasTaken(byte function, int window, int queued, int repeated, int ready, int expected)
     {
-        // Arrange
+        // Arrange: another command holds up the start, the first write of the start fails, and LEARN_READY is slow.
         var simulator = CreateSimulator();
+        simulator.Management.ReportsReady = false;
         simulator.Management.StopAnswer = null;
-        await using var controller = await ConnectAsync(simulator);
-        var operation = await controller.StartRemoveNodeAsync(Window).WaitAsync(TestTimeouts.Default);
+        var busy = new BusyLine(simulator);
+        await using var controller = await simulator.ConnectAsync(ReadyOptions).WaitAsync(TestTimeouts.Default);
+        var blocked = busy.BlockAfter(FunctionId.GetSerialApiInitData, controller, 21);
+        var isRejected = repeated == 0;
+        simulator.Stick.AcknowledgementHandler = request =>
+        {
+            var rejects = !isRejected && request.Function == function;
+            isRejected |= rejects;
+            return rejects ? FakeAcknowledgement.Nak : null;
+        };
+        var start = StartAsync(controller, function, TimeSpan.FromSeconds(window));
+        var command = await blocked.WaitAsync(TestTimeouts.Default);
+
+        // Each wait ends once the ACK of the request before it was handled, so that its time doesn't pass.
+        await simulator.Time.WaitForTimerAsync(ReadyOptions.SendDataAbortTimeout);
+        simulator.Time.Advance(TimeSpan.FromSeconds(queued));
+        busy.Release();
+        await command.WaitAsync(TestTimeouts.Default);
+        if (repeated != 0)
+        {
+            await simulator.Time.WaitForTimerAsync(TimeSpan.FromMilliseconds(100));
+            simulator.Time.Advance(TimeSpan.FromSeconds(repeated));
+        }
+
+        await simulator.Time.WaitForTimerAsync(NetworkOperationLimits.Ready);
+        simulator.Time.Advance(TimeSpan.FromSeconds(ready));
 
         // Act
-        await simulator.PassAsync(Window);
-        await simulator.WaitForStopAsync(Function);
+        simulator.Management.SendProgress(SimulatedNetworkManagement.LearnReady);
+        var operation = await start.WaitAsync(TestTimeouts.Default);
+        var deadline = operation.Deadline;
+        var expectedWindow = TimeSpan.FromSeconds(expected);
+        var expectedDeadline = simulator.Time.GetUtcNow() + expectedWindow;
+        await simulator.PassAsync(expectedWindow);
+        await simulator.WaitForStopAsync(function);
 
         // Assert
-        Assert.Throws<InvalidOperationException>(() => operation.RestartWindow(Window));
+        Assert.Equal(expectedDeadline, deadline);
         Assert.Equal((ZWaveNetworkOperationStep.Finishing, null), (operation.Step, operation.Deadline));
     }
 
@@ -445,40 +486,11 @@ public class RemoveNodeTests
         Assert.Equal(ZWaveNetworkOperationOutcome.NoDevice, result.Outcome);
     }
 
-    [Fact]
-    public async Task WhenTheWindowIsRestarted_ThenItEndsAfterTheNewTimeOnly()
-    {
-        // Arrange
-        var simulator = CreateSimulator();
-        await using var controller = await ConnectAsync(simulator);
-        var operation = await controller.StartRemoveNodeAsync(Window).WaitAsync(TestTimeouts.Default);
-        var restarted = TimeSpan.FromSeconds(200);
-        await simulator.Time.WaitForTimerAsync(Window);
-
-        // Act
-        simulator.Time.Advance(TimeSpan.FromSeconds(100));
-        operation.RestartWindow(restarted);
-        var deadline = operation.Deadline;
-        await simulator.Time.WaitForTimerAsync(restarted);
-        simulator.Time.Advance(TimeSpan.FromSeconds(100));
-        await controller.Network.InvokeAsync(() => { }).WaitAsync(TestTimeouts.Default);
-        var stepAfterTheFirstWindow = operation.Step;
-        simulator.Time.Advance(TimeSpan.FromSeconds(100));
-        var result = await operation.Completion.WaitAsync(TestTimeouts.Default);
-
-        // Assert
-        Assert.Equal(simulator.Time.GetUtcNow(), deadline);
-        Assert.Equal(ZWaveNetworkOperationStep.WaitingForDevice, stepAfterTheFirstWindow);
-        Assert.Equal(ZWaveNetworkOperationOutcome.NoDevice, result.Outcome);
-        Assert.Throws<ArgumentOutOfRangeException>(() => operation.RestartWindow(TimeSpan.Zero));
-    }
-
     [Theory]
     [InlineData(SimulatedNetworkManagement.Done, false, ZWaveNetworkOperationOutcome.NoDevice)]
     [InlineData(SimulatedNetworkManagement.Done, true, ZWaveNetworkOperationOutcome.Unclear)]
     [InlineData(SimulatedNetworkManagement.Failed, false, ZWaveNetworkOperationOutcome.NoDevice)]
     [InlineData(SimulatedNetworkManagement.ProtocolDone, false, ZWaveNetworkOperationOutcome.NoDevice)]
-    [InlineData(SimulatedNetworkManagement.LearnReady, false, ZWaveNetworkOperationOutcome.Unclear)]
     public async Task WhenTheOperationIsStopped_ThenOnlyAnAnswerToTheStopAndTheSameListProveThatNoDeviceWasFound(byte answer, bool isListChanged, ZWaveNetworkOperationOutcome expectedOutcome)
     {
         // Arrange
@@ -493,11 +505,9 @@ public class RemoveNodeTests
 
         // Act
         operation.RequestStop();
-        var restart = Record.Exception(() => operation.RestartWindow(Window));
         var result = await operation.Completion.WaitAsync(TestTimeouts.Default);
 
         // Assert
-        Assert.IsType<InvalidOperationException>(restart);
         Assert.Equal(expectedOutcome, result.Outcome);
         Assert.Equal(SimulatedControllerMode.Idle, simulator.Management.Mode);
     }
@@ -510,13 +520,10 @@ public class RemoveNodeTests
         simulator.Management.StopAnswer = null;
         await using var controller = await ConnectAsync(simulator);
         var operation = await controller.StartRemoveNodeAsync(Window).WaitAsync(TestTimeouts.Default);
-        await simulator.Time.WaitForTimerAsync(Window);
 
-        // Act: the limit of the answer starts with the ACK of the STOP. The start had the same limit for LEARN_READY only if
-        // its ACK was read first, so the timers are counted.
-        var timers = simulator.Time.Timers.Count(timer => timer.DueTime == NetworkOperationLimits.StopAnswer);
+        // Act: the limit of the answer starts with the ACK of the STOP.
         operation.RequestStop();
-        await simulator.PassAsync(NetworkOperationLimits.StopAnswer, timers + 1);
+        await simulator.PassAsync(NetworkOperationLimits.StopAnswer);
         var result = await operation.Completion.WaitAsync(TestTimeouts.Default);
 
         // Assert
@@ -594,7 +601,6 @@ public class RemoveNodeTests
 
         // Act
         operation.RequestStop();
-        var restart = Record.Exception(() => operation.RestartWindow(Window));
         simulator.Management.SendNodeId(20);
         await operation.WaitForStepAsync(ZWaveNetworkOperationStep.Finishing);
         var stops = simulator.GetStops(Function);
@@ -603,77 +609,106 @@ public class RemoveNodeTests
         var result = await operation.Completion.WaitAsync(TestTimeouts.Default);
 
         // Assert
-        Assert.IsType<InvalidOperationException>(restart);
         Assert.Empty(stops);
         Assert.True(operation.IsDeviceFound);
         Assert.Equal(ZWaveNetworkOperationOutcome.Removed, result.Outcome);
     }
 
     [Theory]
+    [InlineData(true, 1_499, ZWaveNetworkOperationOutcome.Removed)]
+    [InlineData(true, 1_500, ZWaveNetworkOperationOutcome.Unclear)]
+    [InlineData(false, 13_999, ZWaveNetworkOperationOutcome.Removed)]
+    [InlineData(false, 14_000, ZWaveNetworkOperationOutcome.Unclear)]
+    public async Task WhenADeviceIsRemoved_ThenItsIdAndDoneTogetherHave14SecondsFromItsFirstCallback(bool isFound, int millisecondsAfterTheId, ZWaveNetworkOperationOutcome expectedOutcome)
+    {
+        // Arrange: NODE_FOUND 12.5 s before the ID, or the ID is the first callback and crosses a STOP, whose answer is missing.
+        var simulator = CreateSimulator();
+        simulator.Management.StopAnswer = null;
+        await using var controller = await ConnectAsync(simulator);
+        var operation = await controller.StartRemoveNodeAsync(Window).WaitAsync(TestTimeouts.Default);
+        if (isFound)
+        {
+            simulator.Management.SendProgress(SimulatedNetworkManagement.NodeFound);
+            await operation.WaitForStepAsync(ZWaveNetworkOperationStep.DeviceFound);
+        }
+        else
+        {
+            // Until the ACK of the STOP was handled, so that its time doesn't pass.
+            operation.RequestStop();
+            await simulator.Time.WaitForTimerAsync(NetworkOperationLimits.StopAnswer);
+        }
+
+        simulator.Time.Advance(TimeSpan.FromMilliseconds(12_500));
+        simulator.Management.SendNodeId(20);
+        await simulator.Time.WaitForTimerAsync(isFound ? TimeSpan.FromMilliseconds(1_500) : TimeSpan.FromSeconds(14));
+        simulator.RemoveNetworkNode(20);
+
+        // Act: a late DONE doesn't count and does not end the wait for the answer to the STOP after the missed limit.
+        simulator.Time.Advance(TimeSpan.FromMilliseconds(millisecondsAfterTheId));
+        if (expectedOutcome == ZWaveNetworkOperationOutcome.Unclear)
+        {
+            await simulator.WaitForStopAsync(Function, isFound ? 1 : 2);
+        }
+
+        simulator.Management.SendProgress(SimulatedNetworkManagement.Done);
+        if (expectedOutcome == ZWaveNetworkOperationOutcome.Unclear)
+        {
+            simulator.Management.SendCallback(Function, simulator.Management.StopCallbackId, SimulatedNetworkManagement.Done);
+        }
+
+        var result = await operation.Completion.WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Equal(new ZWaveNetworkOperationResult(expectedOutcome, 20, false, true), result);
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task WhenTheDeviceDoesNotProgressInTime_ThenTheControllerIsStoppedAndTheOutcomeIsUnclear(bool isReported)
+    public async Task WhenAStopAfterAnErrorIsNotAnswered_ThenTheOperationEndsAfterItsLimit(bool isFound)
     {
         // Arrange
         var simulator = CreateSimulator();
+        simulator.Management.StopAnswer = null;
         await using var controller = await ConnectAsync(simulator);
         var operation = await controller.StartRemoveNodeAsync(Window).WaitAsync(TestTimeouts.Default);
-        var timers = simulator.Time.Timers.Count(timer => timer.DueTime == NetworkOperationLimits.RemovalDone);
-        simulator.Management.SendProgress(SimulatedNetworkManagement.NodeFound);
-        if (isReported)
+        if (isFound)
         {
-            simulator.Management.SendNodeId(20);
+            simulator.Management.SendProgress(SimulatedNetworkManagement.NodeFound);
         }
 
-        // Act: the node left, but the callbacks don't prove it.
-        simulator.RemoveNetworkNode(20);
-        await (isReported ? simulator.PassAsync(NetworkOperationLimits.RemovalDone, timers + 1) : simulator.PassAsync(NetworkOperationLimits.ReportedId));
+        // Act
+        simulator.Management.SendProgress(SimulatedNetworkManagement.Failed);
+        await simulator.PassAsync(NetworkOperationLimits.StopAnswer);
         var result = await operation.Completion.WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Equal(new ZWaveNetworkOperationResult(ZWaveNetworkOperationOutcome.Unclear, null, false, true), result);
+        Assert.Equal(isFound, operation.IsDeviceFound);
+        Assert.Equal([simulator.Management.StopCallbackId, 0], simulator.GetStops(Function));
+    }
+
+    [Theory]
+    [InlineData(SimulatedNetworkManagement.Failed)]
+    [InlineData(0x23)]
+    public async Task WhenTheControllerReportsAFailureOrAnUnexpectedStatusBeforeItIsReady_ThenTheStartFailsWithTheCleanupOnly(byte status)
+    {
+        // Arrange
+        var simulator = CreateSimulator();
+        simulator.Management.ReportsReady = false;
+        await using var controller = await ConnectAsync(simulator);
+        var start = controller.StartRemoveNodeAsync(Window);
+        await AsyncTestHelpers.WaitUntilAsync(() => simulator.CountStarts(Function) == 1);
+
+        // Act
+        simulator.Management.SendProgress(status);
+        var exception = await Assert.ThrowsAsync<ZWaveNetworkOperationException>(() => start.WaitAsync(TestTimeouts.Default));
+        var result = await exception.Operation.Completion.WaitAsync(TestTimeouts.Default);
 
         // Assert
         Assert.Equal(ZWaveNetworkOperationOutcome.Unclear, result.Outcome);
         Assert.Equal(SimulatedControllerMode.Idle, simulator.Management.Mode);
         Assert.Equal(new byte[] { 0 }, simulator.GetStops(Function));
-    }
-
-    [Theory]
-    [InlineData("start")]
-    [InlineData("window")]
-    [InlineData("found")]
-    [InlineData("reported")]
-    public async Task WhenTheControllerReportsAFailureOrAnUnexpectedStatus_ThenItIsStoppedAndTheOutcomeIsUnclear(string step)
-    {
-        foreach (var status in new[] { SimulatedNetworkManagement.Failed, (byte)0x23 })
-        {
-            // Arrange
-            var simulator = CreateSimulator();
-            simulator.Management.ReportsReady = step != "start";
-            await using var controller = await ConnectAsync(simulator);
-            var start = controller.StartRemoveNodeAsync(Window);
-            await AsyncTestHelpers.WaitUntilAsync(() => simulator.CountStarts(Function) == 1);
-            if (step is "found" or "reported")
-            {
-                await start.WaitAsync(TestTimeouts.Default);
-                simulator.Management.SendProgress(SimulatedNetworkManagement.NodeFound);
-            }
-
-            if (step == "reported")
-            {
-                simulator.Management.SendNodeId(20);
-            }
-
-            // Act
-            simulator.Management.SendProgress(status);
-            var exception = await Record.ExceptionAsync(() => start.WaitAsync(TestTimeouts.Default)) as ZWaveNetworkOperationException;
-            var operation = exception?.Operation ?? await start;
-            var result = await operation.Completion.WaitAsync(TestTimeouts.Default);
-
-            // Assert
-            Assert.Equal(step == "start", exception is not null);
-            Assert.Equal(ZWaveNetworkOperationOutcome.Unclear, result.Outcome);
-            Assert.Equal(SimulatedControllerMode.Idle, simulator.Management.Mode);
-            Assert.Equal(new byte[] { 0 }, simulator.GetStops(Function));
-        }
     }
 
     [Fact]
@@ -788,6 +823,11 @@ public class RemoveNodeTests
 
     private static Task<ZWaveController> ConnectAsync(SimulatedController simulator) =>
         simulator.ConnectAsync(SimulatedOperations.Enabled).WaitAsync(TestTimeouts.Default);
+
+    private static Task<ZWaveNetworkOperation> StartAsync(ZWaveController controller, byte function, TimeSpan window) =>
+        function == FunctionId.AddNodeToNetwork
+            ? controller.StartAddNodeAsync(window, onNodeIdAssigned: null)
+            : controller.StartRemoveNodeAsync(window);
 
     private static async Task<ZWaveNetworkOperation> StartAndReportAsync(ZWaveController controller, SimulatedController simulator, byte nodeId)
     {

@@ -23,8 +23,11 @@ internal sealed class NetworkOperationCallbacks(byte function, byte startCallbac
     private readonly List<byte> _stopCallbackIds = [];
     private readonly List<byte[]> _handled = [];
 
-    // 0 while no answer to a STOP is awaited.
+    // 0 without a current STOP, whose answer is or was awaited.
     private byte _currentStopCallbackId;
+
+    /// <summary>Whether there is a current STOP, also once it was answered.</summary>
+    public bool HasStop => _currentStopCallbackId != 0;
 
     /// <summary>Returns the callback ID of a new STOP, whose answer is awaited from now on.</summary>
     public byte BeginStop()
@@ -34,7 +37,7 @@ internal sealed class NetworkOperationCallbacks(byte function, byte startCallbac
         return _currentStopCallbackId;
     }
 
-    /// <summary>Ignores the answer to the current STOP from now on.</summary>
+    /// <summary>Ignores the answer to the current STOP from now on, so that there is none.</summary>
     public void EndStop() => _currentStopCallbackId = 0;
 
     /// <summary>Returns the callback, or null for a frame to ignore, which is logged at Debug.</summary>

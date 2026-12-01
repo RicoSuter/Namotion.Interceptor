@@ -11,7 +11,7 @@ namespace Namotion.ZWave.Tests.Network;
 public class AddNodeTests
 {
     private const byte Function = FunctionId.AddNodeToNetwork;
-    private static readonly TimeSpan Window = TimeSpan.FromSeconds(119);
+    private static readonly TimeSpan Window = TimeSpan.FromSeconds(59);
 
     // Nodes 1 (the controller), 20 and 21 are listening.
     private static readonly TimeSpan ProtocolDoneLimit = TimeSpan.FromMilliseconds(76_000 + 3 * 217);
@@ -127,7 +127,7 @@ public class AddNodeTests
         // Assert
         Assert.Equal(new ZWaveNetworkOperationResult(ZWaveNetworkOperationOutcome.Unclear, null, false, true), result);
         Assert.False(isReported);
-        Assert.Equal(new byte[] { 0 }, simulator.GetStops(Function));
+        Assert.Equal([simulator.Management.StopCallbackId, 0], simulator.GetStops(Function));
     }
 
     [Theory]
@@ -141,7 +141,6 @@ public class AddNodeTests
         simulator.Management.StopAnswer = null;
         await using var controller = await ConnectAsync(simulator);
         var operation = await controller.StartAddNodeAsync(Window, onNodeIdAssigned: null).WaitAsync(TestTimeouts.Default);
-        var answerTimers = simulator.Time.Timers.Count(timer => timer.DueTime == NetworkOperationLimits.StopAnswer);
         simulator.Management.SendProgress(SimulatedNetworkManagement.NodeFound);
         simulator.AddNetworkNode(24);
 
@@ -159,26 +158,24 @@ public class AddNodeTests
             default:
                 simulator.Management.SendNodeId(24);
                 simulator.Management.SendProgress(SimulatedNetworkManagement.ProtocolDone);
-                await simulator.PassAsync(NetworkOperationLimits.StopAnswer, answerTimers + 1);
                 break;
         }
 
+        // The only STOP with an ID is the one after PROTOCOL_DONE, or the one after the missed limit.
+        await simulator.PassAsync(NetworkOperationLimits.StopAnswer);
         var result = await operation.Completion.WaitAsync(TestTimeouts.Default);
 
         // Assert
         Assert.Equal(ZWaveNetworkOperationOutcome.Unclear, result.Outcome);
         Assert.Equal(SimulatedControllerMode.Idle, simulator.Management.Mode);
-        Assert.Equal(0, simulator.GetStops(Function)[^1]);
+        Assert.Equal([simulator.Management.StopCallbackId, 0], simulator.GetStops(Function));
     }
 
     [Theory]
-    [InlineData("found", SimulatedNetworkManagement.Failed)]
     [InlineData("found", SimulatedNetworkManagement.ProtocolDone)]
     [InlineData("found", SimulatedNetworkManagement.Done)]
-    [InlineData("assigned", SimulatedNetworkManagement.Failed)]
     [InlineData("assigned", SimulatedNetworkManagement.Done)]
-    [InlineData("assigned", SimulatedNetworkManagement.NodeFound + 0x20)]
-    public async Task WhenAFailureOrAnUnexpectedCallbackArrives_ThenTheControllerIsStoppedAndTheOutcomeIsUnclear(string step, byte status)
+    public async Task WhenACallbackArrivesTooEarly_ThenTheControllerIsStoppedAndTheOutcomeIsUnclear(string step, byte status)
     {
         // Arrange
         var simulator = CreateSimulator();
@@ -197,17 +194,16 @@ public class AddNodeTests
 
         // Assert
         Assert.Equal(ZWaveNetworkOperationOutcome.Unclear, result.Outcome);
-        Assert.Equal(new byte[] { 0 }, simulator.GetStops(Function));
+        Assert.Equal([simulator.Management.StopCallbackId, 0], simulator.GetStops(Function));
         Assert.Equal(SimulatedControllerMode.Idle, simulator.Management.Mode);
     }
 
     [Theory]
-    [InlineData(SimulatedNetworkManagement.Done, 24, true, ZWaveNetworkOperationOutcome.Added)]
-    [InlineData(SimulatedNetworkManagement.Done, 25, true, ZWaveNetworkOperationOutcome.Unclear)]
-    [InlineData(SimulatedNetworkManagement.Done, 0, true, ZWaveNetworkOperationOutcome.Unclear)]
-    [InlineData(SimulatedNetworkManagement.Failed, 24, true, ZWaveNetworkOperationOutcome.Unclear)]
-    [InlineData(SimulatedNetworkManagement.Failed, 24, false, ZWaveNetworkOperationOutcome.Unclear)]
-    public async Task WhenTheControllerAnswersTheStop_ThenOnlyDoneWithTheAssignedIdFinishesTheAdd(byte status, byte nodeId, bool hasStopId, ZWaveNetworkOperationOutcome expectedOutcome)
+    [InlineData(SimulatedNetworkManagement.Done, 24, ZWaveNetworkOperationOutcome.Added)]
+    [InlineData(SimulatedNetworkManagement.Done, 25, ZWaveNetworkOperationOutcome.Unclear)]
+    [InlineData(SimulatedNetworkManagement.Done, 0, ZWaveNetworkOperationOutcome.Unclear)]
+    [InlineData(SimulatedNetworkManagement.Failed, 24, ZWaveNetworkOperationOutcome.Unclear)]
+    public async Task WhenTheControllerAnswersTheStop_ThenOnlyDoneWithTheAssignedIdFinishesTheAdd(byte status, byte nodeId, ZWaveNetworkOperationOutcome expectedOutcome)
     {
         // Arrange
         var simulator = CreateSimulator();
@@ -220,12 +216,12 @@ public class AddNodeTests
 
         // Act: DONE with the ID of the start never answers the STOP.
         simulator.Management.SendProgress(SimulatedNetworkManagement.Done, 24);
-        var callbackId = hasStopId ? simulator.Management.StopCallbackId : simulator.Management.StartCallbackId;
-        simulator.Management.SendCallback(Function, callbackId, status, nodeId);
+        simulator.Management.SendCallback(Function, simulator.Management.StopCallbackId, status, nodeId);
         var result = await operation.Completion.WaitAsync(TestTimeouts.Default);
 
-        // Assert
+        // Assert: each is the answer, so there is no other STOP with an ID.
         Assert.Equal(expectedOutcome, result.Outcome);
+        Assert.Equal([simulator.Management.StopCallbackId, 0], simulator.GetStops(Function));
     }
 
     [Theory]

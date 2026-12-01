@@ -10,7 +10,7 @@ namespace Namotion.ZWave.Tests.Network;
 /// <summary>What happens to an added node in the running connection.</summary>
 public class AddedNodeTests
 {
-    private static readonly TimeSpan Window = TimeSpan.FromSeconds(119);
+    private static readonly TimeSpan Window = TimeSpan.FromSeconds(59);
     private static readonly TimeSpan SendToSleepDelay = TimeSpan.FromMilliseconds(250);
 
     // A response timeout that differs from the limit of the caller's work, so that a timer wait finds its timer.
@@ -204,7 +204,7 @@ public class AddedNodeTests
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
         // Act
-        var operation = await StartAndFinishAsync(controller, simulator, async _ =>
+        var operation = await controller.StartAddNodeAsync(Window, async _ =>
         {
             if (isBlocking)
             {
@@ -212,11 +212,13 @@ public class AddedNodeTests
             }
 
             await gate.Task;
-        });
+        }).WaitAsync(TestTimeouts.Default);
+        var timers = CountCallbackTimers(simulator);
+        simulator.FinishAdd(24);
         bool isPublishedBefore;
         try
         {
-            await simulator.Time.WaitForTimerAsync(NetworkOperationLimits.NodeIdAssignedCallback);
+            await simulator.Time.WaitForTimerAsync(NetworkOperationLimits.NodeIdAssignedCallback, timers + 1);
             isPublishedBefore = controller.Nodes.ContainsKey(24);
         }
         finally
@@ -247,7 +249,7 @@ public class AddedNodeTests
         controller.NodeAdded += (_, _) => isAdded = true;
 
         // Act
-        var operation = await StartAndFinishAsync(controller, simulator, _ =>
+        var operation = await controller.StartAddNodeAsync(Window, _ =>
         {
             if (failure == "blocks")
             {
@@ -260,10 +262,12 @@ public class AddedNodeTests
                 "throws synchronously" => throw new InvalidOperationException("The caller failed."),
                 _ => gate.Task
             };
-        });
+        }).WaitAsync(TestTimeouts.Default);
+        var timers = CountCallbackTimers(simulator);
+        simulator.FinishAdd(24);
         if (failure is "hangs" or "blocks")
         {
-            await simulator.PassAsync(NetworkOperationLimits.NodeIdAssignedCallback);
+            await simulator.PassAsync(NetworkOperationLimits.NodeIdAssignedCallback, timers + 1);
         }
 
         var result = await operation.Completion.WaitAsync(TestTimeouts.Default);
@@ -341,16 +345,14 @@ public class AddedNodeTests
     private static Task<ZWaveController> ConnectAsync(SimulatedController simulator, ZWaveControllerOptions? options = null) =>
         simulator.ConnectAsync(options ?? Options).WaitAsync(TestTimeouts.Default);
 
+    // Counted after the start, as its wait for LEARN_READY can have started a timer with the same time.
+    private static int CountCallbackTimers(SimulatedController simulator) =>
+        simulator.Time.Timers.Count(timer => timer.DueTime == NetworkOperationLimits.NodeIdAssignedCallback);
+
     private static async Task<ZWaveNetworkOperationResult> AddAsync(ZWaveController controller, SimulatedController simulator)
     {
-        var operation = await StartAndFinishAsync(controller, simulator, onNodeIdAssigned: null);
-        return await operation.Completion.WaitAsync(TestTimeouts.Default);
-    }
-
-    private static async Task<ZWaveNetworkOperation> StartAndFinishAsync(ZWaveController controller, SimulatedController simulator, Func<byte, Task>? onNodeIdAssigned)
-    {
-        var operation = await controller.StartAddNodeAsync(Window, onNodeIdAssigned).WaitAsync(TestTimeouts.Default);
+        var operation = await controller.StartAddNodeAsync(Window, onNodeIdAssigned: null).WaitAsync(TestTimeouts.Default);
         simulator.FinishAdd(24);
-        return operation;
+        return await operation.Completion.WaitAsync(TestTimeouts.Default);
     }
 }

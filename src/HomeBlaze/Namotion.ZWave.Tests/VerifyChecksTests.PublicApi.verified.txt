@@ -12801,7 +12801,6 @@ namespace Namotion.ZWave
         public static System.TimeSpan MaximumWindow { get; }
         public event System.EventHandler<System.EventArgs>? Changed;
         public void RequestStop() { }
-        public void RestartWindow(System.TimeSpan window) { }
     }
     public sealed class ZWaveNetworkOperationException : Namotion.ZWave.ZWaveException
     {

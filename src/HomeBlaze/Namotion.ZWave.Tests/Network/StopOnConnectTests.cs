@@ -8,7 +8,7 @@ namespace Namotion.ZWave.Tests.Network;
 
 public class StopOnConnectTests
 {
-    private static readonly TimeSpan Window = TimeSpan.FromSeconds(119);
+    private static readonly TimeSpan Window = TimeSpan.FromSeconds(59);
 
     [Fact]
     public async Task WhenConnected_ThenBothModesAreStoppedAfterTheFunctionMaskAndBeforeTheNodeList()

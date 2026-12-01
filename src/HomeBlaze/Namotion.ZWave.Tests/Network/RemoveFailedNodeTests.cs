@@ -22,7 +22,6 @@ public class RemoveFailedNodeTests
         var operation = await controller.StartRemoveFailedNodeAsync(9).WaitAsync(TestTimeouts.Default);
         await operation.WaitForStepAsync(ZWaveNetworkOperationStep.Finishing);
         operation.RequestStop();
-        var restart = Record.Exception(() => operation.RestartWindow(TimeSpan.FromMinutes(1)));
         var state = controller.NetworkManagementState;
         simulator.RemoveNetworkNode(9);
         simulator.Management.SendFailedRemovalCallback(1);
@@ -30,7 +29,6 @@ public class RemoveFailedNodeTests
 
         // Assert
         Assert.Equal(new ZWaveNetworkOperationResult(ZWaveNetworkOperationOutcome.Removed, 9, false, true), result);
-        Assert.IsType<InvalidOperationException>(restart);
         Assert.Equal(ZWaveNetworkManagementState.Running, state);
         Assert.Equal(ZWaveNetworkManagementState.Ready, controller.NetworkManagementState);
         Assert.Contains((byte)9, controller.Nodes.Keys);
@@ -139,8 +137,8 @@ public class RemoveFailedNodeTests
     [InlineData(0x04, "it got no callback ID")]
     [InlineData(0x08, "it did not find the device on its failed list")]
     [InlineData(0x10, "it is busy")]
-    [InlineData(0x20, "it could not start the removal")]
-    [InlineData(0x30, "it is busy, it could not start the removal")]
+    [InlineData(0x20, "it could not start the removal, maybe because the device answered")]
+    [InlineData(0x30, "it is busy, it could not start the removal, maybe because the device answered")]
     [InlineData(0x40, "it answered with 0x40")]
     public async Task WhenTheControllerRefusesTheRemoval_ThenTheReasonIsThrownWithoutAnOperation(byte response, string reason)
     {
@@ -358,7 +356,7 @@ public class RemoveFailedNodeTests
 
         public bool WasQueuedWhenCanceled { get; private set; }
 
-        private protected override void OnStartCanceled() => _canceled.TrySetResult(StartClaim.TryTake());
+        private protected override void OnStartCanceled() => _canceled.TrySetResult(StartClaim.TryTake(timestamp: 0));
 
         private protected override async Task<ZWaveNetworkOperationResult> ExecuteAsync()
         {

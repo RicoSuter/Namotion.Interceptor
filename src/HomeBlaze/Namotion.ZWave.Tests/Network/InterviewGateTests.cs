@@ -10,7 +10,7 @@ namespace Namotion.ZWave.Tests.Network;
 /// <summary>What waits while an operation runs and while an added node is set up, and the node's SUC return route.</summary>
 public class InterviewGateTests
 {
-    private static readonly TimeSpan Window = TimeSpan.FromSeconds(119);
+    private static readonly TimeSpan Window = TimeSpan.FromSeconds(59);
 
     [Fact]
     public async Task WhenAnOperationRuns_ThenNewInterviewAttemptsWaitButCommandsAndSupervisionAnswersDoNot()
