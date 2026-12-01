@@ -1,4 +1,5 @@
 using Bunit;
+using HomeBlaze.Abstractions;
 using HomeBlaze.Services;
 using HomeBlaze.Authorization.Abstractions;
 using Microsoft.AspNetCore.Components;
@@ -417,7 +418,43 @@ public sealed class RolePreviewTests : BunitContext, IAsyncLifetime
         Assert.Equal("0", hint.GetAttribute("data-count"));
         Assert.Equal("true", hint.GetAttribute("data-matches-nothing"));
         Assert.Contains("mud-alert-text-warning", hint.ClassName);
-        Assert.Equal("Deny rule 1 (deny read · paths: /Kitchen/**) matches nothing: no member of any subject, so it denies nothing.", hint.TextContent.Trim());
+        Assert.Equal(
+            "Deny rule 1 (deny read · paths: /Kitchen/**) matches no existing member of any subject. A rule on metadata also denies the write that adds it.",
+            hint.TextContent.Trim());
+    }
+
+    [Theory]
+    [InlineData("/Devices/HomeBlaze:Metadata", null)]
+    [InlineData(null, "metadata")]
+    public async Task WhenADenyRuleMatchesOnlyMetadataThatDoesNotExistYet_ThenTheWarningDoesNotSayThatItDeniesNothing(string? path, string? tag)
+    {
+        // Arrange
+        var role = _graph.SetRole(
+            "kitchen",
+            allow: [new PermissionRule { Actions = [PermissionAction.Write] }],
+            deny:
+            [
+                new PermissionRule
+                {
+                    Paths = path is null ? [] : [path],
+                    Tags = tag is null ? [] : [tag],
+                    Actions = [PermissionAction.Write]
+                }
+            ]);
+        var canWrite = _graph.Service.GetPolicy(["kitchen"], PrincipalKind.Person).Policy
+            .CanWriteMetadata(_graph.Devices.TryGetRegisteredSubject()!, propertyName: null);
+        var component = RenderEditor(role);
+
+        // Act
+        await ChoosePathAsync(component, "/Devices");
+
+        // Assert
+        Assert.False(canWrite);
+        var hint = component.Find("[data-testid='role-preview-deny-0']");
+        Assert.Equal("true", hint.GetAttribute("data-matches-nothing"));
+        Assert.DoesNotContain("denies nothing", hint.TextContent, StringComparison.Ordinal);
+        Assert.Contains("A rule on metadata also denies the write that adds it.", hint.TextContent, StringComparison.Ordinal);
+        Assert.Null(_graph.Devices.TryGetRegisteredSubject()!.TryGetProperty(KnownAttributes.Metadata));
     }
 
     private IRenderedComponent<RoleEditComponent> RenderEditor(Role role) =>

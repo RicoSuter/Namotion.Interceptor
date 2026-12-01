@@ -285,8 +285,9 @@
         _denyMatches = MatchDenyRules(Role, members);
     }
 
-    // The members a deny rule of the role matches among those of the subject; when none, whether it matches any member
-    // at all, which the service answers from its cache, as a deny rule that matches nothing denies nothing.
+    // The members a deny rule of the role matches among those of the subject; when none, whether it matches any existing
+    // member at all, which the service answers from its cache. A rule that matches none can still deny a write: that of
+    // metadata, which adds its member.
     private List<DenyMatch> MatchDenyRules(AuthorizationRole role, List<MemberEntry> members)
     {
         var matches = new List<DenyMatch>();
@@ -311,7 +312,7 @@
         var name = $"Deny rule {index + 1} (deny {rule})";
         if (matchesNothing)
         {
-            return $"{name} matches nothing: no member of any subject, so it denies nothing.";
+            return $"{name} matches no existing member of any subject. A rule on metadata also denies the write that adds it.";
         }
 
         return count switch

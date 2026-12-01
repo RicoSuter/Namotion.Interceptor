@@ -32,6 +32,8 @@ Stop the AppHost with Ctrl+C in its console. Killing the `dotnet run` process do
 
 The dashboard shows the health of HomeBlaze from its `/health` endpoint. HomeBlaze runs in the `Development` environment, so its MCP server at `/mcp` is enabled, but closed until you create the key of the user `mcp`, see [Anonymous and MCP](../administration/authorization.md#anonymous-and-mcp).
 
+The `.mcp.json` (Claude Code) and `.codex/config.toml` (Codex) of the repository connect to `https://localhost:7298/mcp`, the address of HomeBlaze when you start it directly with its own `https` launch profile, `dotnet run --project src/HomeBlaze/HomeBlaze --launch-profile https`, which is not the `https` profile of the AppHost. They send the key from the environment variable `HOMEBLAZE_MCP_KEY`, so that it is never committed. Create the key, set the variable on your machine to the key alone, without `Bearer`, and restart the client. Set it again after you create a new key or delete the authentication database. Without the variable or with a wrong key, the client cannot connect.
+
 ## Persistent containers
 
 Both launch profiles set `AppHost__PersistentContainers` to `true`. The `seq` container then keeps running after the AppHost stops and is reused on the next start, so a restart does not wait for it. Without the setting, the container belongs to the AppHost session and is removed when it stops.

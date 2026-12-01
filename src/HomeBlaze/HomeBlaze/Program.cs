@@ -223,7 +223,7 @@ if (!app.Environment.IsDevelopment())
 
 // The external MCP server endpoint, if enabled, is not signed in with the session cookie: the key of the MCP user guards
 // it, and the policy of that user's roles decides what its tools may do.
-app.UseHomeBlazeWebAuthentication(mcpEnabled ? new PathString("/mcp") : null);
+app.UseHomeBlazeWebAuthentication(mcpEnabled ? "/mcp" : null);
 app.UseAntiforgery();
 
 if (mcpEnabled)

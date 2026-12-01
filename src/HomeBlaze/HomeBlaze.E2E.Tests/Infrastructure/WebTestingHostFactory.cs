@@ -24,15 +24,19 @@ public class WebTestingHostFactory<TProgram> : WebApplicationFactory<TProgram>
 {
     private readonly IReadOnlyCollection<Type> _testTypes;
     private readonly string _authenticationDatabasePath;
+    private readonly IReadOnlyDictionary<string, string>? _settings;
 
     private int _startedHostCount;
 
     /// <param name="testTypes">Subject and component types of the tests that the server has to know.</param>
     /// <param name="authenticationDatabasePath">The path of the authentication database, which the server creates and seeds when missing.</param>
-    public WebTestingHostFactory(IReadOnlyCollection<Type> testTypes, string authenticationDatabasePath)
+    /// <param name="settings">Settings that replace those of the tests and of the application.</param>
+    public WebTestingHostFactory(
+        IReadOnlyCollection<Type> testTypes, string authenticationDatabasePath, IReadOnlyDictionary<string, string>? settings = null)
     {
         _testTypes = testTypes;
         _authenticationDatabasePath = authenticationDatabasePath;
+        _settings = settings;
         UseKestrel(0);
     }
 
@@ -74,6 +78,11 @@ public class WebTestingHostFactory<TProgram> : WebApplicationFactory<TProgram>
         // The browser contexts of the tests name a client address of their own in X-Forwarded-For, so that the rate limits
         // per address of signing in and of starting the app count each context as the separate client it stands for.
         builder.UseSetting("Authentication:ForwardedHeadersKnownProxies:0", "127.0.0.1");
+
+        foreach (var (key, value) in _settings ?? new Dictionary<string, string>())
+        {
+            builder.UseSetting(key, value);
+        }
 
         // The serializer of the configuration reads the types once, the first time it reads a configuration, which the
         // hosted service that loads the root does. So the types of the tests are added by a hosted service that starts

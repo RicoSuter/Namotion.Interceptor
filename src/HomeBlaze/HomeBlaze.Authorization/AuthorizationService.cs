@@ -188,9 +188,10 @@ public sealed class AuthorizationService : IDisposable
     }
 
     /// <summary>
-    /// Gets whether a deny rule matches at least one member of the known subjects for an action that applies to it, as
-    /// <see cref="DenyRuleMatcher"/> tells, or null when the rule does not compile. A rule that matches nothing denies
-    /// nothing. The answer is cached per rule, compared by value, until the graph changes.
+    /// Gets whether a deny rule matches at least one existing member of the known subjects for an action that applies to
+    /// it, as <see cref="DenyRuleMatcher"/> tells, or null when the rule does not compile. A rule that matches none can
+    /// still deny the first write of metadata, whose member that write adds, see <see cref="MetadataAuthorization"/>. The
+    /// answer is cached per rule, compared by value, until the graph changes.
     /// </summary>
     public bool? DenyRuleMatchesAnyMember(PermissionRule rule)
     {
@@ -213,7 +214,7 @@ public sealed class AuthorizationService : IDisposable
     {
         ArgumentNullException.ThrowIfNull(name);
 
-        return AuthorizationSnapshot.GetNameError(name, count: 1);
+        return AuthorizationSnapshot.GetNameError(name);
     }
 
     /// <summary>

@@ -62,14 +62,30 @@ public class AuthenticationEventsTests
     public async Task WhenTheRoleStoreOfAScopeIsResolved_ThenItActsAsThePersonOfTheScope()
     {
         // Arrange
-        await using var host = await AuthenticationTestHost.StartAsync();
-        await using var scope = host.Services.CreateAsyncScope();
+        var logger = new RecordingLogger();
+        await using var host = await AuthenticationTestHost.StartAsync(logger: logger);
+        var added = await host.AdministrationAsAdmin.AddUserAsync("alice", null, [BuiltInRoles.EverythingName], CancellationToken.None);
+        Assert.True(added.Succeeded, added.Error);
+        await using var aliceScope = host.Services.CreateAsyncScope();
+        await using var adminScope = host.Services.CreateAsyncScope();
+        // Resolved before the people sign in, as a change is made by the person at that time.
+        var aliceRoleStore = aliceScope.ServiceProvider.GetRequiredService<IRoleStore>();
+        var adminRoleStore = adminScope.ServiceProvider.GetRequiredService<IRoleStore>();
+        await AuthenticationTestHost.SignInScopeAsync(aliceScope.ServiceProvider, "alice");
+        await AuthenticationTestHost.SignInScopeAsync(adminScope.ServiceProvider, AdminSeeding.AdminUserName);
 
         // Act
-        var roleStore = scope.ServiceProvider.GetRequiredService<IRoleStore>();
+        var savedByAlice = await aliceRoleStore.SaveRoleAsync(
+            null, new AuthorizationRole { Name = "family", Includes = [BuiltInRoles.OperatorName] }, null, CancellationToken.None);
+        var savedByAdmin = await adminRoleStore.SaveRoleAsync(
+            null, new AuthorizationRole { Name = "guests", Includes = [BuiltInRoles.ReaderName] }, null, CancellationToken.None);
 
         // Assert
-        Assert.IsType<RoleAdministration>(roleStore);
+        Assert.True(savedByAlice.Succeeded, savedByAlice.Error);
+        Assert.True(savedByAdmin.Succeeded, savedByAdmin.Error);
+        var messages = logger.Entries.Select(entry => entry.Message).ToList();
+        Assert.Contains("The role family was changed by alice: created.", messages);
+        Assert.Contains("The role guests was changed by admin: created.", messages);
     }
 
     [Fact]

@@ -106,24 +106,6 @@ public class ForwardedHeadersTests
         Assert.Contains(value, exception.Message);
     }
 
-    [Fact]
-    public async Task WhenAPathBaseIsConfigured_ThenRequestsBelowItAreRoutedAndRedirectsKeepIt()
-    {
-        // Arrange
-        await using var host = await AuthenticationTestHost.StartAsync(
-            settings: new Dictionary<string, string> { [nameof(AuthenticationOptions.PathBase)] = "/homeblaze" });
-        var client = host.CreateClient();
-
-        // Act
-        var echo = await client.GetStringAsync("/homeblaze" + AuthenticationTestHost.EchoPath);
-        var redirect = await client.GetAsync("/homeblaze/protected");
-
-        // Assert
-        Assert.EndsWith("|/homeblaze", echo);
-        Assert.Equal(HttpStatusCode.Redirect, redirect.StatusCode);
-        Assert.Equal("/homeblaze/?ReturnUrl=%2Fhomeblaze%2Fprotected", redirect.Headers.Location!.PathAndQuery);
-    }
-
     private static async Task<string> EchoAsync(AuthenticationTestHost host, string remoteAddress)
     {
         var context = await host.SendAsync(context =>

@@ -3,7 +3,7 @@
 // once the answer arrived, as a tab that reloads before would still send the cookie. Loaded once per page; importing it
 // again does nothing.
 const channel = new BroadcastChannel('homeblaze-sign-out');
-channel.addEventListener('message', () => location.reload());
+channel.addEventListener('message', () => leave(() => location.reload()));
 
 document.addEventListener('submit', event => {
     const form = event.target;
@@ -14,6 +14,15 @@ document.addEventListener('submit', event => {
     event.preventDefault();
     signOut(form);
 });
+
+// Takes away the prompt for unsaved text, as canceling it would keep the circuit of the person who signed out. A listener
+// added here cannot stop the one of Blazor that prompts: Chromium runs those of the window in the order in which they were
+// added, also one that captures. So the event of this document, which is left, can no longer be canceled.
+function leave(navigate) {
+    BeforeUnloadEvent.prototype.preventDefault = () => {};
+    Object.defineProperty(BeforeUnloadEvent.prototype, 'returnValue', { set() {} });
+    navigate();
+}
 
 async function signOut(form) {
     if (form.dataset.submitting === 'true') {
@@ -38,7 +47,7 @@ async function signOut(form) {
 
     if (isSignedOut) {
         channel.postMessage('signed-out');
-        location.assign(document.baseURI);
+        leave(() => location.assign(document.baseURI));
     } else {
         delete form.dataset.submitting;
         form.submit();

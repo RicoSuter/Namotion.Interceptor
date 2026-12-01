@@ -147,18 +147,11 @@ internal sealed class AuthorizationSnapshot
         Dictionary<string, string> unavailableRoles,
         Action<T, string>? onNameError)
     {
-        var countsByName = new Dictionary<string, int>(StringComparer.Ordinal);
-        foreach (var role in roles)
-        {
-            var name = getName(role);
-            countsByName[name] = countsByName.GetValueOrDefault(name) + 1;
-        }
-
         var usableRoles = new List<T>(roles.Count);
         foreach (var role in roles)
         {
             var name = getName(role);
-            if (GetNameError(name, countsByName[name]) is not { } nameError)
+            if (GetNameError(name) is not { } nameError)
             {
                 usableRoles.Add(role);
                 continue;
@@ -224,7 +217,7 @@ internal sealed class AuthorizationSnapshot
     public AuthorizationResult Preview(AuthorizationRole editedRole, PrincipalKind kind)
     {
         var name = editedRole.Name;
-        var reason = GetNameError(name, count: 1) ?? _unavailableRoles.GetValueOrDefault(name) ?? _customRolesError;
+        var reason = GetNameError(name) ?? _unavailableRoles.GetValueOrDefault(name) ?? _customRolesError;
         if (reason is not null)
         {
             return new AuthorizationResult(AuthorizationPolicy.DenyAll, reason);
@@ -343,22 +336,17 @@ internal sealed class AuthorizationSnapshot
     }
 
     /// <summary>
-    /// Gets why <paramref name="name"/> cannot name a custom role held by <paramref name="count"/> roles of the
-    /// <see cref="Authorization"/>, or null, see <see cref="AuthorizationService.GetRoleNameError"/>.
+    /// Gets why <paramref name="name"/> cannot name a custom role, or null, see
+    /// <see cref="AuthorizationService.GetRoleNameError"/>.
     /// </summary>
-    public static string? GetNameError(string name, int count)
+    public static string? GetNameError(string name)
     {
         if (NameRules.GetNameError(name, "role name") is { } nameError)
         {
             return nameError;
         }
 
-        if (BuiltInRoles.IsBuiltIn(name))
-        {
-            return $"The name '{name}' is reserved for a built-in role.";
-        }
-
-        return count > 1 ? $"The name '{name}' is used by more than one role." : null;
+        return BuiltInRoles.IsBuiltIn(name) ? $"The name '{name}' is reserved for a built-in role." : null;
     }
 
     private static AuthorizationRole ToAuthorizationRole(string name, Role role) =>

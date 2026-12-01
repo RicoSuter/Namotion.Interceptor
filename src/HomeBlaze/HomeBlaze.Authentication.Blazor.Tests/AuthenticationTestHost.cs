@@ -6,8 +6,10 @@ using HomeBlaze.Services;
 using HomeBlaze.Storage;
 using HomeBlaze.Storage.Blazor;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -26,7 +28,7 @@ namespace HomeBlaze.Authentication.Blazor.Tests;
 /// A web application on a test server with the authentication of the application: a data directory in a temporary
 /// folder whose root is a storage of the folder <c>Files</c>, the authentication database in it, the request pipeline,
 /// the health endpoints, <c>/protected</c>, the files of the storages under <c>/files</c>, the test pages and the Blazor hub
-/// behind the gate of the app, the account endpoints, and <c>/mcp</c> behind the key of the MCP user. Started once <see cref="AuthenticationStartup"/> completed.
+/// behind the gate of the app, the account endpoints, and <c>/mcp</c>, which takes JSON with POST, behind the key of the MCP user. Started once <see cref="AuthenticationStartup"/> completed.
 /// </summary>
 internal sealed class AuthenticationTestHost : IAsyncDisposable
 {
@@ -77,7 +79,7 @@ internal sealed class AuthenticationTestHost : IAsyncDisposable
     /// <summary>Starts the host and, unless told otherwise, waits until the authentication startup completed.</summary>
     /// <param name="anonymousRoles">The roles given to the built-in user of visitors who are not signed in.</param>
     /// <param name="databaseUnavailable">Whether the seed marker exists without users, which makes the database unavailable.</param>
-    /// <param name="settings">Settings of the <c>Authentication</c> section by key, such as <c>PathBase</c>; null for none.</param>
+    /// <param name="settings">Settings of the <c>Authentication</c> section by key, such as <c>Database</c>; null for none.</param>
     /// <param name="authorizationFileName">The name of a file of an <see cref="AuthorizationSubject"/> stored before the start; null for none.</param>
     /// <param name="logger">Records every log entry of the host; null for none.</param>
     /// <param name="rootType">The type of a root without settings in place of the storage of <c>Files</c>; null for the storage.</param>
@@ -196,7 +198,10 @@ internal sealed class AuthenticationTestHost : IAsyncDisposable
             .AddAdditionalAssemblies(typeof(AuthenticationWebExtensions).Assembly)
             .WithHomeBlazeAccountGate();
         application.MapHomeBlazeAccountEndpoints();
-        application.MapPost(McpPath, () => "mcp").AllowAnonymous();
+        // As MapMcp maps it without sessions.
+        application.MapPost(McpPath, () => "mcp").WithMetadata(new AcceptsMetadata(["application/json"])).AllowAnonymous();
+        // As MapStaticAssets maps it in Development, which changes what routing answers to another method than POST on /mcp.
+        application.MapMethods("{**path:file}", ["GET", "HEAD"], () => "file").WithOrder(int.MaxValue);
         application.MapGet(HoldPath, async (RequestHold hold) =>
         {
             await hold.HoldAsync();
@@ -275,6 +280,25 @@ internal sealed class AuthenticationTestHost : IAsyncDisposable
         using var response = await browser.PostAsync($"{SignInPath}?userName={Uri.EscapeDataString(userName)}", new Dictionary<string, string>());
         response.EnsureSuccessStatusCode();
         Assert.True(browser.HasSessionCookie);
+    }
+
+    /// <summary>
+    /// Signs the user named <paramref name="userName"/>, who no longer must change their password, in to the scope of
+    /// <paramref name="services"/>, as the host does for a circuit, and returns the provider of its authentication state.
+    /// </summary>
+    public static async Task<IHostEnvironmentAuthenticationStateProvider> SignInScopeAsync(IServiceProvider services, string userName)
+    {
+        var userManager = services.GetRequiredService<UserManager<ApplicationUser>>();
+        var user = (await userManager.FindByNameAsync(userName))!;
+        // As after setting a password, without which the person may do nothing.
+        user.MustChangePassword = false;
+        user.AllowsEmptyPassword = false;
+        Assert.True((await userManager.UpdateAsync(user)).Succeeded);
+        await services.GetRequiredService<UserStore>().RefreshUserAsync(user.Id, CancellationToken.None);
+        var principal = await services.GetRequiredService<IUserClaimsPrincipalFactory<ApplicationUser>>().CreateAsync(user);
+        var authenticationState = (IHostEnvironmentAuthenticationStateProvider)services.GetRequiredService<AuthenticationStateProvider>();
+        authenticationState.SetAuthenticationState(Task.FromResult(new AuthenticationState(principal)));
+        return authenticationState;
     }
 
     /// <summary>
