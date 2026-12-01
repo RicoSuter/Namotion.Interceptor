@@ -21,12 +21,12 @@ internal sealed class ShellyAuthentication
     private readonly ShellyNoncePool _nonces;
 
     // Enough for a device to reject a wrong password. A stop is sent after it, even if the answer of another one is lost.
-    private static readonly TimeSpan MaximumStopDelay = TimeSpan.FromSeconds(1);
+    internal TimeSpan MaximumStopDelay { get; init; } = TimeSpan.FromSeconds(1);
 
     // Limit the failures of concurrent requests until the first one knows that the password is wrong. Requests with an idle
     // nonce never wait, and a stop only waits for another one.
-    private readonly SemaphoreSlim _challengeAnswers = new(2);
-    private readonly SemaphoreSlim _stopChallengeAnswers = new(1);
+    private readonly SemaphoreSlim _challengeAnswers = new(2, 2);
+    private readonly SemaphoreSlim _stopChallengeAnswers = new(1, 1);
 
     public ShellyAuthentication(string? hostAddress, string? password, TimeProvider timeProvider, HttpClient? client = null)
     {
@@ -170,15 +170,12 @@ internal sealed class ShellyAuthentication
         var isEntered = await answers.WaitAsync(isStop ? MaximumStopDelay : Timeout.InfiniteTimeSpan, cancellationToken);
         try
         {
-            // Both can have changed since the first request was sent. The nonce was not used, and returning it keeps the
-            // device from holding it for an hour.
-            var refusal = !isProbe && HttpPause.Rejection is { } rejection ? rejection
-                : isSuperseded?.Invoke() == true ? new ShellyAuthenticationException(ShellyAuthenticationException.SupersededMessage)
-                : null;
-            if (refusal is not null)
+            // The password can have been rejected since the first request was sent. The nonce was not used, and returning
+            // it keeps the device from holding it for an hour.
+            if (!isProbe && HttpPause.Rejection is { } rejection)
             {
                 _nonces.Return(nonce);
-                throw refusal;
+                throw rejection;
             }
 
             var response = await SendOnceAsync(client, uri, kind, nonce, isSuperseded, cancellationToken);
@@ -202,7 +199,7 @@ internal sealed class ShellyAuthentication
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, uri);
         if (kind != ShellyRequestKind.Poll || nonce is not null)
-            request.Content = new ShellyRequestContent(isSuperseded);
+            request.Content = new ShellyRequestContent(() => GetRefusal(kind, isSuperseded));
 
         if (nonce is not null)
         {
@@ -230,6 +227,17 @@ internal sealed class ShellyAuthentication
         }
 
         return response;
+    }
+
+    // Checked when the connection is ready: a command must not try a rejected password or undo a newer command.
+    private ShellyAuthenticationException? GetRefusal(ShellyRequestKind kind, Func<bool>? isSuperseded)
+    {
+        if (kind == ShellyRequestKind.Command && HttpPause.Rejection is { } rejection)
+            return rejection;
+
+        return isSuperseded?.Invoke() == true
+            ? new ShellyAuthenticationException(ShellyAuthenticationException.SupersededMessage)
+            : null;
     }
 
     /// <summary>

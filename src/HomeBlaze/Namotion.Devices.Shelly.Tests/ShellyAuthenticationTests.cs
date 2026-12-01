@@ -308,10 +308,51 @@ public sealed class ShellyAuthenticationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task WhenThePasswordIsRejectedWhileACommandConnects_ThenTheCommandIsNotSent()
+    {
+        // Arrange: the command has an idle nonce and a slow connection.
+        var isConnecting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var connectGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var connections = 0;
+        using var handler = ShellyHttpClient.CreateHandler(hasPassword: true);
+        handler.ConnectCallback = async (context, cancellationToken) =>
+        {
+            if (Interlocked.Increment(ref connections) == 3)
+            {
+                isConnecting.SetResult();
+                await connectGate.Task.WaitAsync(cancellationToken);
+            }
+
+            var socket = new Socket(SocketType.Stream, ProtocolType.Tcp);
+            await socket.ConnectAsync(context.DnsEndPoint, cancellationToken);
+            return new NetworkStream(socket, ownsSocket: true);
+        };
+        using var client = new HttpClient(handler);
+        var authentication = new ShellyAuthentication(_server.HostAddress, Password, _timeProvider, client);
+        await SendAsync(authentication);
+
+        // Act
+        var commandTask = SendAsync(authentication, "/rpc/Cover.Open?id=0", isCommand: true);
+        await isConnecting.Task.WaitAsync(TestTimeouts.Default);
+        _server.Password = "changed on the device";
+        await AssertRefusedAsync(authentication);
+        connectGate.SetResult();
+        var exception = await Assert.ThrowsAsync<ShellyAuthenticationException>(() => commandTask);
+
+        // Assert
+        Assert.Contains("rejected the password", exception.Message);
+        Assert.Empty(_server.CommandRequests);
+        Assert.Equal(1, _server.FailedAuthentications);
+    }
+
+    [Fact]
     public async Task WhenOtherCommandsWaitForTheirAnswers_ThenStopDoesNotWait()
     {
-        // Arrange
-        var authentication = CreateAuthentication();
+        // Arrange: without its limit, a stop that waited for the commands would never be sent.
+        var authentication = new ShellyAuthentication(_server.HostAddress, Password, _timeProvider)
+        {
+            MaximumStopDelay = Timeout.InfiniteTimeSpan
+        };
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _server.CommandGate = gate;
         var commands = Enumerable.Range(0, 4).Select(i => SendAsync(authentication, $"/rpc/Cover.Open?id={i}", isCommand: true)).ToArray();
