@@ -119,19 +119,21 @@ public class UserStoreTests
     }
 
     [Fact]
-    public async Task WhenAUserIsRemoved_ThenTheirExternalLoginsAreDeletedWithThem()
+    public async Task WhenAUserIsRemoved_ThenTheirRolesAndSetupCodeAreDeletedWithThem()
     {
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
         var administration = graph.AdministrationAs(graph.AdminUserId);
-        await administration.AddUserAsync("mom", null, [], CancellationToken.None);
-        await graph.AddExternalLoginAsync("mom", "TestProvider", "key-1");
+        await administration.AddUserAsync("mom", null, [BuiltInRoles.ReaderName], CancellationToken.None);
+        var momId = graph.UserStore.GetUserId("mom")!;
+        var before = await graph.CountRolesAndTokensAsync(momId);
 
         // Act
         await administration.RemoveAsync("mom", CancellationToken.None);
 
         // Assert
-        Assert.Equal(0, await graph.CountExternalLoginsAsync("TestProvider", "key-1"));
+        Assert.Equal((1, 1), before);
+        Assert.Equal((0, 0), await graph.CountRolesAndTokensAsync(momId));
     }
 
     [Fact]

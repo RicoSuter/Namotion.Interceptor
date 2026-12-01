@@ -14,7 +14,7 @@ public interface IUserAdministration
     /// <summary>Adds a user without a password, holding <paramref name="roles"/>, and creates their setup code.</summary>
     Task<UserChangeResult> AddUserAsync(string userName, string? email, IReadOnlyCollection<string> roles, CancellationToken cancellationToken);
 
-    /// <summary>Removes the user and their external logins.</summary>
+    /// <summary>Removes the user.</summary>
     Task<UserChangeResult> RemoveAsync(string userName, CancellationToken cancellationToken);
 
     /// <summary>Removes the user's password, ends their sessions and creates a setup code.</summary>

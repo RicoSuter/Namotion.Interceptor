@@ -164,8 +164,8 @@ public partial class User : ITitleProvider
             ? $"{NameRules.AnonymousUserName} holds {string.Join(", ", user.Roles)}: everyone who can reach the user interface gets these roles without signing in. Give {NameRules.AnonymousUserName} roles only on a trusted network."
             : null;
 
-    /// <summary>Removes the user and their external logins.</summary>
-    [Operation(Title = "Remove", Description = "Ends the sessions of the user and deletes them with their external sign-ins.", Icon = "Delete", RequiresAdministration = true, RequiresConfirmation = true)]
+    /// <summary>Removes the user.</summary>
+    [Operation(Title = "Remove", Description = "Deletes the user and ends their sessions.", Icon = "Delete", RequiresAdministration = true, RequiresConfirmation = true)]
     public async Task RemoveAsync([FromServices] IUserAdministration administration, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(administration);
