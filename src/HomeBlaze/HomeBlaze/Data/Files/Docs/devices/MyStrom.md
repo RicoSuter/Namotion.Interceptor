@@ -19,11 +19,28 @@ The announcements are broadcasts, so HomeBlaze in a Docker container finds switc
 |----------|------|---------|-------------|
 | `Name` | string | "" | Display name |
 | `HostAddress` | string | null | Device IP address or host name |
+| `ApiToken` | string (secret) | null | API token of the switch, see [API Token](#api-token) |
 | `AllowTurnOff` | bool | true | Safety flag to prevent relay shutdown |
 | `PollingInterval` | TimeSpan | 15 seconds | How often to poll the device |
 | `RetryInterval` | TimeSpan | 30 seconds | Delay after connection error |
 
+HomeBlaze connects to the switch directly: it uses no proxy and follows no redirects, so `HostAddress` must be an address that answers the requests itself.
+
 A connection to the device that cannot be established is detected within 10 seconds, for polling and for operations. A poll that the device does not answer within 10 seconds counts as failed, so the switch is shown as an error and reconnected instead of keeping its last values. Operations may take longer than 10 seconds once connected.
+
+After a failed poll, HomeBlaze reconnects at once if an earlier poll on the same connection succeeded. Otherwise, or when connecting fails, it waits for the retry interval or until the settings are saved.
+
+## API Token
+
+By default, anyone on the local network can read the switch and turn its relay on or off through its HTTP API. `AllowTurnOff` only keeps HomeBlaze from turning it off. To keep other devices and programs from using the API, for example on a switch that measures equipment that must stay powered, set the optional API token, which the switch then requires with every request. The switch does not issue the token, you choose it. The API has no documented user name or password. The myStrom API documentation describes the token only for requests to this API, so do not rely on it to protect the web interface of the switch, or to block the button on the switch or the myStrom app.
+
+HomeBlaze sends the token in the `Token` header of every request to the switch, and no such header while `ApiToken` is empty. To set a token:
+
+1. Choose a long, random token, different for each switch.
+2. Enter it in the settings of the switch in HomeBlaze and save. It is used at once.
+3. Open the web interface of the switch at its IP address in a browser, or with **Open Web UI** in the settings. Choose **Advanced** in its menu, keep **Enable REST API** checked, enter the same token under **Token (optional)** and click **Save**. The labels may vary by firmware. The **Password** field on the start page is for the WiFi network, not the token.
+
+If the two tokens do not match, HomeBlaze cannot access the switch.
 
 ## Operations
 
@@ -73,7 +90,7 @@ A connection to the device that cannot be established is detected within 10 seco
 
 ## HTTP API
 
-The switch exposes a local HTTP API on port 80:
+The switch exposes a local HTTP API on port 80, which an [API token](#api-token) can protect:
 
 | Endpoint | Purpose |
 |----------|---------|
