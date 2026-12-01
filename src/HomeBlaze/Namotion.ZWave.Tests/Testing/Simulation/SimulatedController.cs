@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
+using Namotion.Interceptor.Testing;
 using Namotion.ZWave.CommandClasses;
 using Namotion.ZWave.SerialApi;
 using Namotion.ZWave.Transport;
@@ -16,6 +17,7 @@ internal sealed class SimulatedController : IZWaveTransport
     public const uint HomeId = 0xC0FFEE01;
     public const byte OwnNodeId = 1;
 
+    private static readonly TimeSpan SendToSleepDelay = TimeSpan.FromMilliseconds(250);
     private static readonly byte[] ControllerProtocolInfo = [0xD3, 0x16, 0x01, 0x02, 0x02, 0x01];
     private static readonly byte[] UnknownNodeProtocolInfo = [0, 0, 0, 0, 0, 0];
 
@@ -81,6 +83,22 @@ internal sealed class SimulatedController : IZWaveTransport
         Nodes[nodeId].IsAwake = true;
         SendCommand(nodeId, new WakeUpNotification());
     }
+
+    /// <summary>
+    /// Advances the clock until an awake node was sent to sleep, by the default send-to-sleep delay for each delay that
+    /// starts: the nudge that ends an interview's or a refresh's hold on the node can end a delay that just started, and
+    /// the host then starts another one.
+    /// </summary>
+    public Task AdvanceUntilAsleepAsync(ZWaveNode node) =>
+        AsyncTestHelpers.WaitUntilAsync(() =>
+        {
+            if (Time.Timers.Any(timer => timer.DueTime == SendToSleepDelay && timer.StartedAt + timer.DueTime > Time.Elapsed))
+            {
+                Time.Advance(SendToSleepDelay);
+            }
+
+            return node.Status == ZWaveNodeStatus.Asleep;
+        });
 
     /// <summary>Sends a command from a node to the host, from an endpoint, optionally supervised and in CRC-16.</summary>
     public void SendCommand(byte nodeId, IZWaveCommand command, byte endpoint = 0, byte? supervisionSessionId = null, bool crc16 = false)

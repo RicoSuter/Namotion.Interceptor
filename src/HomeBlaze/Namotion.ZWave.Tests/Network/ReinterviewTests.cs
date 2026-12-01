@@ -699,9 +699,7 @@ public class ReinterviewTests
         controller.StartInterview();
         simulator.WakeUp(nodeId);
         await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[nodeId].State.IsDynamicRefreshDone);
-        await simulator.Time.WaitForTimerAsync(SendToSleepDelay);
-        simulator.Time.Advance(SendToSleepDelay);
-        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[nodeId].Status == ZWaveNodeStatus.Asleep);
+        await simulator.AdvanceUntilAsleepAsync(controller.Nodes[nodeId]);
     }
 
     // Holds a run between its last failed attempt and its result, where its cancellation has no effect any more.
