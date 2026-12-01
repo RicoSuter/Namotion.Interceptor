@@ -19,24 +19,7 @@ public class ReturnUrlsTests
     public void WhenAReturnUrlIsChecked_ThenOnlyLocalPathsAreKept(string? returnUrl, string expected)
     {
         // Act
-        var safe = ReturnUrls.GetSafe(returnUrl, pathBase: "");
-
-        // Assert
-        Assert.Equal(expected, safe);
-    }
-
-    [Theory]
-    [InlineData("/homeblaze/pages/Dashboard.md", "/homeblaze/pages/Dashboard.md")]
-    [InlineData("/homeblaze", "/homeblaze")]
-    [InlineData("/HomeBlaze/pages", "/HomeBlaze/pages")]
-    [InlineData("/homeblazer/pages", "/homeblaze/")]
-    [InlineData("/other/pages", "/homeblaze/")]
-    [InlineData("//evil.example/", "/homeblaze/")]
-    [InlineData(null, "/homeblaze/")]
-    public void WhenAReturnUrlIsCheckedBelowAPathBase_ThenOnlyPathsBelowItAreKept(string? returnUrl, string expected)
-    {
-        // Act
-        var safe = ReturnUrls.GetSafe(returnUrl, pathBase: "/homeblaze");
+        var safe = ReturnUrls.GetSafe(returnUrl);
 
         // Assert
         Assert.Equal(expected, safe);

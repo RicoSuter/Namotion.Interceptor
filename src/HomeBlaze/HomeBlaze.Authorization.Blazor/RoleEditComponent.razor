@@ -206,7 +206,7 @@
     public bool IsDirty => _isDirty;
 
     /// <summary>
-    /// Gets whether every rule can be saved and no selector field holds invalid text, which would otherwise be dropped.
+    /// Gets whether every rule has an action and no selector field holds invalid text, which would otherwise be dropped.
     /// </summary>
     public bool IsValid => _allow.All(IsValidEntry) && _deny.All(IsValidEntry);
 
@@ -412,7 +412,7 @@
         return !_includes.All(name => roleNames.Contains(name, StringComparer.Ordinal));
     }
 
-    private RenderFragment RenderTabLabel(string title, List<RuleEntry> rules, string section) => __builder =>
+    private static RenderFragment RenderTabLabel(string title, List<RuleEntry> rules, string section) => __builder =>
     {
         <span data-testid="@($"role-edit-tab-{section}")">@title (@rules.Count)</span>
         @if (!rules.TrueForAll(IsValidEntry))
@@ -496,7 +496,7 @@
         ReportValidity();
     }
 
-    private bool IsValidEntry(RuleEntry entry) => !entry.HasInvalidText && RuleCard.IsValid(entry.Rule, AuthorizationService);
+    private static bool IsValidEntry(RuleEntry entry) => !entry.HasInvalidText && !entry.Rule.Actions.IsEmpty;
 
     private void OnChanged()
     {

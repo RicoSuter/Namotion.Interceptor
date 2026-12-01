@@ -127,14 +127,14 @@ internal sealed class AuthorizationSnapshot
 
     /// <summary>
     /// Builds a snapshot of the built-in roles and <paramref name="customRoles"/>, as the complete set of custom roles,
-    /// to compile policies with; a custom role whose name cannot be used is unavailable. Its version is
-    /// <see cref="UnreadableVersion"/>, and it has no statuses.
+    /// to compile policies with; a custom role whose name cannot be used is unavailable. It has no
+    /// statuses, and its version is 0, which no version of the graph has.
     /// </summary>
     public static AuthorizationSnapshot BuildCandidate(IReadOnlyList<AuthorizationRole> customRoles, PathProviderBase pathProvider)
     {
         var unavailableRoles = new Dictionary<string, string>(StringComparer.Ordinal);
         var (_, allRoles) = ClassifyByName(customRoles, static role => role.Name, static role => role, unavailableRoles, onNameError: null);
-        return new AuthorizationSnapshot(UnreadableVersion, pathProvider, allRoles, unavailableRoles, customRolesError: null);
+        return new AuthorizationSnapshot(version: 0, pathProvider, allRoles, unavailableRoles, customRolesError: null);
     }
 
     // The custom roles whose name can be used, ordered by name, and the built-in roles followed by those. Each other one
@@ -175,17 +175,6 @@ internal sealed class AuthorizationSnapshot
 
         return (usableRoles, allRoles.MoveToImmutable());
     }
-
-    /// <summary>The version of a snapshot that could not read the roles, which no version of the graph has.</summary>
-    public const long UnreadableVersion = -1;
-
-    /// <summary>
-    /// Creates a snapshot of the built-in roles for when the roles of the graph could not be read: every custom role is
-    /// unavailable, and no status is written. Its version is <see cref="UnreadableVersion"/>, so it is always stale.
-    /// </summary>
-    public static AuthorizationSnapshot CreateUnreadable(PathProviderBase pathProvider) =>
-        new(UnreadableVersion, pathProvider, BuiltInRoles.All, new Dictionary<string, string>(StringComparer.Ordinal),
-            "The roles changed while they were read; try again.");
 
     /// <summary>Gets the cached or newly compiled policy of a principal holding the role names.</summary>
     public AuthorizationResult GetPolicy(IReadOnlyCollection<string> roleNames, PrincipalKind kind)

@@ -89,20 +89,19 @@ internal sealed class AuthenticationStartup : BackgroundService
         {
             await _database.InitializeAsync(cancellationToken);
             var outcome = await AdminSeeding.SeedAsync(_scopeFactory, _database, cancellationToken);
-            switch (outcome)
+            if (outcome == SeedOutcome.MarkerWithoutUsers)
             {
-                case SeedOutcome.Seeded:
-                    _logger.LogWarning("Seeded the administrator {UserName} with an empty password; sign in with it and set a password.", AdminSeeding.AdminUserName);
-                    break;
-                case SeedOutcome.MarkerWithoutUsers:
-                    _logger.LogError("Authentication is unavailable: {Reason}", _database.UnavailableReason);
-                    break;
+                _logger.LogError("Authentication is unavailable: {Reason}", _database.UnavailableReason);
             }
 
             if (_database.IsAvailable)
             {
                 await _roleStore.LoadAsync(cancellationToken);
                 await _userStore.LoadAsync(cancellationToken);
+                if (_userStore.IsSeededAdministratorUnclaimed)
+                {
+                    _logger.LogWarning("The administrator {UserName} has an empty password; sign in with it and set a password.", AdminSeeding.AdminUserName);
+                }
             }
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)

@@ -4,6 +4,7 @@ using BenchmarkDotNet.Attributes;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Authentication.Blazor;
 using HomeBlaze.Authorization;
+using HomeBlaze.Services;
 using HomeBlaze.Services.Lifecycle;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;
@@ -25,7 +26,8 @@ namespace HomeBlaze.Benchmark;
 /// Asks whether each subject of a folder tree of 3906 subjects (five children per folder, five levels below /Home) is
 /// shown to a person, as a navigation menu or a property panel does on every render: with <c>Everything</c>, and with
 /// a role that reads the subject-holding properties everywhere, every member below /Home/F0 and nothing below /Home/F1,
-/// whose path rules make every member check enumerate the paths of its subject.
+/// whose path rules make every member check enumerate the paths of its subject. Also resolves a path in that tree for
+/// the person.
 /// </summary>
 [MemoryDiagnoser]
 public class CanShowBenchmark
@@ -33,11 +35,14 @@ public class CanShowBenchmark
     private const int ChildCount = 5;
     private const int Depth = 5;
     private const string ScopedRoleName = "scoped";
+    private const string PropertyPath = "/Home/F0/F1/F2/F3/Title";
 
     private AuthorizationService _authorizationService;
     private IReadOnlyCollection<string> _roles;
     private PermissionDecisions _decisions;
     private RegisteredSubject[] _subjects;
+    private ShowFolder _root;
+    private SubjectPathResolver _resolver;
 
     [Params("Everything", "PathScoped")]
     public string Role { get; set; }
@@ -60,10 +65,11 @@ public class CanShowBenchmark
         var subjects = new List<ShowFolder>();
         var home = CreateFolder(Depth, subjects);
         // Constructed with the context, the root attaches the graph to the registry, which keeps it.
-        _ = new ShowFolder(context)
+        _root = new ShowFolder(context)
         {
             Children = new Dictionary<string, IInterceptorSubject> { ["Authorization"] = authorization, ["Home"] = home }
         };
+        _resolver = new SubjectPathResolver(context, () => _root);
 
         authorization.ReplaceRoles(
         [
@@ -98,6 +104,11 @@ public class CanShowBenchmark
         {
             throw new InvalidOperationException($"Expected {expectedShown} shown subjects, found {shown}.");
         }
+
+        if (ResolveShownProperty() is null)
+        {
+            throw new InvalidOperationException($"Expected {PropertyPath} to resolve for the person.");
+        }
     }
 
     [GlobalCleanup]
@@ -114,6 +125,13 @@ public class CanShowBenchmark
     [Benchmark]
     public int CanShowEverySubjectWithNewDecisions() =>
         CountShown(PermissionDecisions.Create(_authorizationService, _roles, PrincipalKind.Person));
+
+    /// <summary>
+    /// The property of a page expression, as every render of a page with an unchanged graph: the path is in the cache of
+    /// the resolver, and the members it reads through are checked for the person.
+    /// </summary>
+    [Benchmark]
+    public RegisteredSubjectProperty? ResolveShownProperty() => _resolver.ResolveShownProperty(PropertyPath, _root, _decisions);
 
     private int CountShown(PermissionDecisions decisions)
     {

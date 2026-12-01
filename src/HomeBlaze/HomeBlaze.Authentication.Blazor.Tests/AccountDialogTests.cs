@@ -185,7 +185,7 @@ public sealed class AccountDialogTests : AccountComponentsTestContext
         var provider = RenderDialogProvider();
 
         // Act
-        await provider.InvokeAsync(() => SetupDialog.ShowAsync(Services.GetRequiredService<IDialogService>(), "mom", "ABCD1234", isClosable: true));
+        await provider.InvokeAsync(() => SetupDialog.ShowAsync(Services.GetRequiredService<IDialogService>(), isClosable: true));
 
         // Assert
         await provider.WaitForAssertionAsync(() => Assert.NotEmpty(provider.FindAll("[data-testid=setup-form]")));

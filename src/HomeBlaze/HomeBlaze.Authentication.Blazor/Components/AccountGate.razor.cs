@@ -28,8 +28,6 @@ public sealed partial class AccountGate : ComponentBase, IDisposable
 
     private AccountGateOutcome _outcome = AccountGateOutcome.Unknown;
     private string? _returnUrl;
-    private string? _setupUserName;
-    private string? _setupCode;
     private bool _isDisposed;
     private PersistingComponentStateSubscription _transportSubscription;
 
@@ -106,11 +104,10 @@ public sealed partial class AccountGate : ComponentBase, IDisposable
     protected override async Task OnParametersSetAsync()
     {
         await DecideAsync();
-        if ((_outcome is not AccountGateOutcome.Allowed and not AccountGateOutcome.Unknown || IsSetupPath(new Uri(Navigation.Uri))) &&
+        if (_outcome is not AccountGateOutcome.Allowed and not AccountGateOutcome.Unknown &&
             HttpContext is { Response.HasStarted: false } context)
         {
-            // The dialogs take passwords and the setup page has its code in the address, so the page must neither be
-            // cached nor sent on as a referrer, also where the gate lets a visitor through to it.
+            // The dialogs take passwords and setup codes, so the page must neither be cached nor sent on as a referrer.
             context.Response.Headers.CacheControl = "no-cache, no-store";
             context.Response.Headers.Pragma = "no-cache";
             context.Response.Headers["Referrer-Policy"] = "no-referrer";
@@ -195,16 +192,13 @@ public sealed partial class AccountGate : ComponentBase, IDisposable
         }
 
         var uri = new Uri(Navigation.Uri);
-        var query = QueryHelpers.ParseQuery(uri.Query);
         if (IsSetupPath(uri))
         {
-            _setupUserName = query.TryGetValue("user", out var userName) ? userName.ToString() : null;
-            _setupCode = query.TryGetValue("code", out var code) ? code.ToString() : null;
             return AccountGateOutcome.Setup;
         }
 
         // A challenge of another endpoint leads to the root with the address it came from.
-        _returnUrl = query.TryGetValue("ReturnUrl", out var returnUrl) ? returnUrl.ToString() : uri.PathAndQuery;
+        _returnUrl = QueryHelpers.ParseQuery(uri.Query).TryGetValue("ReturnUrl", out var returnUrl) ? returnUrl.ToString() : uri.PathAndQuery;
         return AccountGateOutcome.SignIn;
     }
 

@@ -42,18 +42,20 @@ public class McpEndpointTests
     ];
 
     [Theory]
-    [InlineData(Visitor.SignedOut)]
-    [InlineData(Visitor.SignedOutWithAnonymousRoles)]
-    [InlineData(Visitor.SignedIn)]
-    [InlineData(Visitor.MustChangePassword)]
-    public async Task WhenNoKeyExists_ThenEveryRequestIsRefusedWithHowToCreateOne(Visitor visitor)
+    [InlineData(Visitor.SignedOut, "hb_any-key")]
+    [InlineData(Visitor.SignedOut, null)]
+    [InlineData(Visitor.SignedOut, "")]
+    [InlineData(Visitor.SignedOutWithAnonymousRoles, "hb_any-key")]
+    [InlineData(Visitor.SignedIn, "hb_any-key")]
+    [InlineData(Visitor.MustChangePassword, "hb_any-key")]
+    public async Task WhenNoKeyExists_ThenEveryRequestIsRefusedWithHowToCreateOne(Visitor visitor, string? presentedKey)
     {
         // Arrange
         await using var host = await StartAsync(visitor);
         var cookie = await GetCookieAsync(host, visitor);
 
         // Act
-        var answers = await SendAllAsync(host, cookie, presentedKey: "hb_any-key");
+        var answers = await SendAllAsync(host, cookie, presentedKey);
 
         // Assert
         Assert.Equal(Requests.Select(request => Describe(request.Method, request.Path, request.ContentType, HttpStatusCode.Unauthorized, NoKeyMessage)), answers);
@@ -203,9 +205,11 @@ public class McpEndpointTests
         foreach (var (method, path, contentType, _) in Requests)
         {
             using var response = await SendAsync(host, method, path, contentType, cookie, presentedKey, origin);
+            var body = await response.Content.ReadAsStringAsync();
+            var bodyType = body.Length > 0 ? response.Content.Headers.ContentType?.MediaType : null;
             answers.Add($"{method} {path} {contentType}: {(int)response.StatusCode}, location '{response.Headers.Location}', " +
                 $"authenticate '{response.Headers.WwwAuthenticate}', allow '{string.Join(", ", response.Content.Headers.Allow)}', " +
-                $"body '{await response.Content.ReadAsStringAsync()}'");
+                $"body '{bodyType}' '{body}'");
         }
 
         return answers;
@@ -214,7 +218,8 @@ public class McpEndpointTests
     private static string Describe(HttpMethod method, string path, string? contentType, HttpStatusCode status, string body = "") =>
         $"{method} {path} {contentType}: {(int)status}, location '', " +
         $"authenticate '{(status == HttpStatusCode.Unauthorized ? "Bearer" : string.Empty)}', " +
-        $"allow '{(status == HttpStatusCode.MethodNotAllowed ? "POST" : string.Empty)}', body '{body}'";
+        $"allow '{(status == HttpStatusCode.MethodNotAllowed ? "POST" : string.Empty)}', " +
+        $"body '{(body.Length > 0 ? "text/plain" : string.Empty)}' '{body}'";
 
     // Follows no redirect. It accepts what a client that opens the event stream of the endpoint does and no JSON, so a
     // challenge of the session cookie would answer with a redirect.

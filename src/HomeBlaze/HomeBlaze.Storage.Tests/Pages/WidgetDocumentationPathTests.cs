@@ -139,7 +139,7 @@ public class WidgetDocumentationPathTests : IClassFixture<AdministrationFolderFi
                         {
                             yield return $"{name}: the path '{path}' needs a subject, and the Path of the widget leads to none";
                         }
-                        else if (resolver.ResolveDisplayablePropertyFrom(path["subject/".Length..], PathStyle.Canonical, boundSubject) is null)
+                        else if (resolver.ResolveShownPropertyFrom(path["subject/".Length..], boundSubject, UnrestrictedPermissions.Instance) is null)
                         {
                             yield return $"{name}: the path '{path}' leads to no property of the subject of the Path";
                         }

@@ -81,7 +81,7 @@ public class LlmAgentBaseTests
 
         // Act
         var value = resolver.ResolveScopedValue("/Agent/StreamingText", PathStyle.Canonical, test.Root);
-        var relativeValue = resolver.ResolveValue("Agent/StreamingText", PathStyle.Canonical, test.Root);
+        var relativeValue = resolver.ResolveScopedValue("Agent/StreamingText", PathStyle.Canonical, test.Root);
 
         // Assert
         Assert.Null(value);

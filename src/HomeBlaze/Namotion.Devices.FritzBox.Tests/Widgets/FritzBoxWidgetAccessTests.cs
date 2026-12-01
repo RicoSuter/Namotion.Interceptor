@@ -3,12 +3,13 @@ using HomeBlaze.Components.Tests.Access;
 using Microsoft.Extensions.Logging.Abstractions;
 using MudBlazor;
 using Namotion.Devices.FritzBox.HomeBlaze;
+using Namotion.Devices.FritzBox.Parsing;
 using Xunit;
 
 namespace Namotion.Devices.FritzBox.Tests.Widgets;
 
 /// <summary>
-/// The widgets of the router, an access point and a WLAN show only the values the viewer may read.
+/// The widgets of the router, an access point, a WLAN and a client show only the values the viewer may read.
 /// </summary>
 public sealed class FritzBoxWidgetAccessTests : WidgetAccessTestBase
 {
@@ -80,6 +81,31 @@ public sealed class FritzBoxWidgetAccessTests : WidgetAccessTestBase
         Assert.True(isShownOn);
         Assert.False(rendered.HasComponent<MudSwitch<bool>>());
         Assert.Equal("Unknown", rendered.Find(".mud-chip").TextContent.Trim());
+    }
+
+    [Fact]
+    public void WhenValuesOfTheClientAreNotReadable_ThenTheWidgetDoesNotShowThem()
+    {
+        // Arrange
+        const string macAddress = "AA:BB:CC:DD:EE:01";
+        var client = Attach(new FritzBoxClient(_router, macAddress));
+        client.Update(new HostEntry(macAddress, "192.168.178.20", true, "laptop", "802.11", 0, 144, false), null, null);
+        var shownMarkup = Render<FritzBoxClientWidget>(parameters => parameters.Add(widget => widget.Subject, client)).Markup;
+        Permissions.CannotRead.Add(Member(client, nameof(FritzBoxClient.Title)));
+        Permissions.CannotRead.Add(Member(client, nameof(FritzBoxClient.IpAddress)));
+        Permissions.CannotRead.Add(Member(client, nameof(FritzBoxClient.IsPresent)));
+
+        // Act
+        var rendered = Render<FritzBoxClientWidget>(parameters => parameters.Add(widget => widget.Subject, client));
+
+        // Assert
+        Assert.Contains("laptop", shownMarkup, StringComparison.Ordinal);
+        Assert.Contains("192.168.178.20", shownMarkup, StringComparison.Ordinal);
+        Assert.Contains("Present", shownMarkup, StringComparison.Ordinal);
+        Assert.DoesNotContain("laptop", rendered.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("192.168.178.20", rendered.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("Present", rendered.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("Absent", rendered.Markup, StringComparison.Ordinal);
     }
 
     [Fact]

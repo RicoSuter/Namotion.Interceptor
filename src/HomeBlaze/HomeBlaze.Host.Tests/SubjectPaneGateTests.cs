@@ -204,19 +204,6 @@ public sealed class SubjectPaneGateTests : BunitContext, IAsyncLifetime
         Assert.Empty(panel.FindAll("[data-testid='edit-subject-button']"));
     }
 
-    [Fact]
-    public void WhenTheViewerMayNotWriteTheMetadataOfAFolder_ThenItsPaneShowsNoReorderButton()
-    {
-        // Arrange
-        _permissions.CannotWriteMetadata.Add((_graph.Storage, null));
-
-        // Act
-        var panel = RenderPanel(_graph.Storage);
-
-        // Assert
-        Assert.Empty(panel.FindAll("[data-testid='reorder-children-button']"));
-    }
-
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -244,16 +231,6 @@ public sealed class SubjectPaneGateTests : BunitContext, IAsyncLifetime
     }
 
     [Fact]
-    public void WhenTheViewerMayWriteTheMetadataOfAFolder_ThenItsPaneShowsTheReorderButton()
-    {
-        // Act
-        var panel = RenderPanel(_graph.Storage);
-
-        // Assert
-        Assert.Single(panel.FindAll("[data-testid='reorder-children-button']"));
-    }
-
-    [Fact]
     public async Task WhenTheViewerMayNoLongerWriteTheMetadataOfAFolderWhenAChildIsDropped_ThenTheOrderIsKept()
     {
         // Arrange
@@ -268,20 +245,6 @@ public sealed class SubjectPaneGateTests : BunitContext, IAsyncLifetime
         // Assert
         Assert.Equal(order, _graph.Storage.ChildOrder);
         Assert.Contains("Your roles do not allow changing this.", SnackbarMessages);
-    }
-
-    [Fact]
-    public void WhenTheViewerMayNotAdministerTheMemberThatHoldsAFile_ThenTheBrowserShowsNoDeleteButtonInItsPane()
-    {
-        // Arrange
-        _permissions.CannotAdminister.Add(GetMember(_graph.Storage, nameof(FluentStorageContainer.Children)));
-
-        // Act
-        var browser = RenderBrowser("page.md");
-
-        // Assert
-        Assert.Equal(2, browser.FindAll("[data-testid='subject-pane']").Count);
-        Assert.Empty(browser.FindAll("button[aria-label='Delete']"));
     }
 
     [Fact]

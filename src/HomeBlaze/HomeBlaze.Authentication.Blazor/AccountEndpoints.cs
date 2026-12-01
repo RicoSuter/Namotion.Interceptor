@@ -31,6 +31,8 @@ public static class AccountEndpoints
     /// <summary>The path of the endpoint that signs a person out.</summary>
     public const string LogoutPath = "/account/logout";
 
+    private const string RootPath = "/";
+
     private const string TokenRefusal = "The form is outdated. Reload the page and try again.";
 
     /// <summary>
@@ -82,10 +84,10 @@ public static class AccountEndpoints
         // dialog for it, while any other address answers 403.
         if (password.Length == 0)
         {
-            return Redirect(GetRoot(context));
+            return Redirect(RootPath);
         }
 
-        return Redirect(ReturnUrls.GetSafe(form["returnUrl"], context.Request.PathBase));
+        return Redirect(ReturnUrls.GetSafe(form["returnUrl"]));
     }
 
     private static async Task<IResult> ChangePasswordAsync(HttpContext context, IAntiforgery antiforgery, PasswordChange passwordChange)
@@ -99,9 +101,9 @@ public static class AccountEndpoints
             context, form["currentPassword"].ToString(), form["newPassword"].ToString(), form["confirmPassword"].ToString());
         return outcome switch
         {
-            PasswordChangeOutcome.Changed => Redirect(ReturnUrls.GetSafe(form["returnUrl"], context.Request.PathBase)),
+            PasswordChangeOutcome.Changed => Redirect(ReturnUrls.GetSafe(form["returnUrl"])),
             PasswordChangeOutcome.Refused => Errors(errors),
-            _ => Redirect(GetRoot(context))
+            _ => Redirect(RootPath)
         };
     }
 
@@ -116,7 +118,7 @@ public static class AccountEndpoints
             context, form["userName"].ToString(), form["code"].ToString(), form["newPassword"].ToString(), form["confirmPassword"].ToString());
         return outcome switch
         {
-            SetupCodeOutcome.SignedIn => Redirect(GetRoot(context)),
+            SetupCodeOutcome.SignedIn => Redirect(RootPath),
             SetupCodeOutcome.InvalidPassword => Errors(errors),
             _ => Error(SignInRefusals.Message)
         };
@@ -135,7 +137,7 @@ public static class AccountEndpoints
         var userId = signInManager.UserManager.GetUserId(context.User) ?? string.Empty;
         var result = await userStore.SetOwnDisplayNameAsync(userId, form["displayName"].ToString(), context.RequestAborted);
         return result.Succeeded
-            ? Redirect(ReturnUrls.GetSafe(form["returnUrl"], context.Request.PathBase))
+            ? Redirect(ReturnUrls.GetSafe(form["returnUrl"]))
             : Error(result.Error ?? "The display name could not be set.");
     }
 
@@ -181,11 +183,9 @@ public static class AccountEndpoints
             return false;
         }
 
-        await TypedResults.Json(new AccountRedirect(GetRoot(context)), AccountJsonContext.Default.AccountRedirect, statusCode: statusCode).ExecuteAsync(context);
+        await TypedResults.Json(new AccountRedirect(RootPath), AccountJsonContext.Default.AccountRedirect, statusCode: statusCode).ExecuteAsync(context);
         return true;
     }
-
-    private static string GetRoot(HttpContext context) => ReturnUrls.GetSafe(returnUrl: null, context.Request.PathBase);
 
     private static IResult Redirect(string url) =>
         TypedResults.Json(new AccountRedirect(url), AccountJsonContext.Default.AccountRedirect);

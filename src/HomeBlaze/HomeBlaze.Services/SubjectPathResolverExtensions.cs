@@ -12,24 +12,6 @@ namespace HomeBlaze.Services;
 public static class SubjectPathResolverExtensions
 {
     /// <summary>
-    /// Resolves a property value from a path for display. The value of a property that is not
-    /// <see cref="SubjectRegistryExtensions.IsDisplayable"/>, such as a secret configuration property, is never returned.
-    /// </summary>
-    /// <param name="resolver">The path resolver.</param>
-    /// <param name="path">Path to resolve (e.g., "/Demo/Conveyor/Temperature" or "motor/Speed").</param>
-    /// <param name="style">Path style (Canonical or Route).</param>
-    /// <param name="relativeTo">Base subject for relative paths.</param>
-    /// <returns>Resolved property value, or null if not found or not displayable.</returns>
-    public static object? ResolveValue(
-        this SubjectPathResolver resolver,
-        string path,
-        PathStyle style,
-        IInterceptorSubject? relativeTo = null)
-    {
-        return resolver.ResolveProperty(path, style, relativeTo).AsDisplayable()?.GetValue();
-    }
-
-    /// <summary>
     /// Resolves the subject a path leads to for showing it to a viewer: the subject that
     /// <see cref="SubjectPathResolver.ResolveSubject(string, PathStyle, IInterceptorSubject?, IUserPermissions?)"/> finds
     /// when the viewer may read every member the path reads through, and that the viewer is shown, see
@@ -75,21 +57,9 @@ public static class SubjectPathResolverExtensions
     }
 
     /// <summary>
-    /// Resolves a property for showing its value, relative to a subject itself and not to the page that holds it: the last
-    /// segment of the path is the property name, and the part before it is resolved from <paramref name="from"/>. A property
-    /// that is not <see cref="SubjectRegistryExtensions.IsDisplayable"/> resolves to null.
-    /// </summary>
-    public static RegisteredSubjectProperty? ResolveDisplayablePropertyFrom(
-        this SubjectPathResolver resolver,
-        string path,
-        PathStyle style,
-        IInterceptorSubject from) =>
-        resolver.ResolveDisplayablePropertyFrom(path, style, from, permissions: null);
-
-    /// <summary>
     /// Resolves the property a canonical path ends at for showing its value to a viewer, relative to a subject itself and
-    /// not to the page that holds it: the displayable property that
-    /// <see cref="ResolveDisplayablePropertyFrom(SubjectPathResolver, string, PathStyle, IInterceptorSubject)"/> finds, when
+    /// not to the page that holds it: the last segment of the path is the property name, and the part before it is resolved
+    /// from <paramref name="from"/>. The property resolves when it is <see cref="SubjectRegistryExtensions.IsDisplayable"/>,
     /// the viewer may read every member the path reads through, see
     /// <see cref="SubjectPathResolver.ResolveSubject(string, PathStyle, IInterceptorSubject?, IUserPermissions?)"/>, and is
     /// shown its value, see <see cref="UserPermissionsExtensions.CanReadShown(IUserPermissions, RegisteredSubjectProperty)"/>; otherwise null.
@@ -104,17 +74,6 @@ public static class SubjectPathResolverExtensions
         IInterceptorSubject from,
         IUserPermissions permissions)
     {
-        var property = resolver.ResolveDisplayablePropertyFrom(path, PathStyle.Canonical, from, permissions);
-        return property is not null && permissions.CanReadShown(property) ? property : null;
-    }
-
-    private static RegisteredSubjectProperty? ResolveDisplayablePropertyFrom(
-        this SubjectPathResolver resolver,
-        string path,
-        PathStyle style,
-        IInterceptorSubject from,
-        IUserPermissions? permissions)
-    {
         var lastSlash = path.LastIndexOf('/');
         var name = lastSlash < 0 ? path : path[(lastSlash + 1)..];
         if (name.Length == 0)
@@ -122,41 +81,9 @@ public static class SubjectPathResolverExtensions
             return null;
         }
 
-        var owner = lastSlash < 0 ? from : resolver.ResolveSubject(lastSlash == 0 ? "/" : path[..lastSlash], style, from, permissions);
-        return owner?.TryGetRegisteredProperty(name).AsDisplayable();
-    }
-
-    /// <summary>
-    /// Resolves a property from a path: the part up to the last '/' resolves the subject, the rest names the property.
-    /// </summary>
-    /// <returns>The resolved property, or null if not found.</returns>
-    internal static RegisteredSubjectProperty? ResolveProperty(
-        this SubjectPathResolver resolver,
-        string path,
-        PathStyle style,
-        IInterceptorSubject? relativeTo = null)
-    {
-        if (string.IsNullOrEmpty(path))
-            return null;
-
-        var lastSlash = path.LastIndexOf('/');
-
-        if (lastSlash < 0)
-        {
-            // No slash - just a property name on relativeTo or root
-            var subject = relativeTo ?? resolver.ResolveSubject("/", style);
-            return subject?.TryGetRegisteredProperty(path);
-        }
-
-        // Split: subject path up to last slash, property name after
-        var subjectPath = lastSlash == 0 ? "/" : path[..lastSlash];
-        var propertyName = path[(lastSlash + 1)..];
-
-        if (string.IsNullOrEmpty(propertyName))
-            return null; // Path ends with '/' - no property name
-
-        var resolvedSubject = resolver.ResolveSubject(subjectPath, style, relativeTo);
-        return resolvedSubject?.TryGetRegisteredProperty(propertyName);
+        var owner = lastSlash < 0 ? from : resolver.ResolveSubject(lastSlash == 0 ? "/" : path[..lastSlash], PathStyle.Canonical, from, permissions);
+        var property = owner?.TryGetRegisteredProperty(name).AsDisplayable();
+        return property is not null && permissions.CanReadShown(property) ? property : null;
     }
 
     /// <summary>

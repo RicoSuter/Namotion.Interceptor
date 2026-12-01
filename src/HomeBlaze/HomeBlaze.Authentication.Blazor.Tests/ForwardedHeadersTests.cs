@@ -19,7 +19,7 @@ public class ForwardedHeadersTests
         var echo = await EchoAsync(host, "10.0.0.1");
 
         // Assert
-        Assert.Equal("http|localhost|10.0.0.1|", echo);
+        Assert.Equal("http|localhost|10.0.0.1", echo);
     }
 
     [Fact]
@@ -32,7 +32,7 @@ public class ForwardedHeadersTests
         var echo = await EchoAsync(host, "127.0.0.1");
 
         // Assert
-        Assert.Equal("http|localhost|127.0.0.1|", echo);
+        Assert.Equal("http|localhost|127.0.0.1", echo);
     }
 
     [Fact]
@@ -46,7 +46,7 @@ public class ForwardedHeadersTests
         var echo = await EchoAsync(host, "10.0.0.1");
 
         // Assert
-        Assert.Equal("https|example.com|203.0.113.5|", echo);
+        Assert.Equal("https|example.com|203.0.113.5", echo);
     }
 
     [Fact]
@@ -60,7 +60,7 @@ public class ForwardedHeadersTests
         var echo = await EchoAsync(host, "10.0.0.2");
 
         // Assert
-        Assert.Equal("http|localhost|10.0.0.2|", echo);
+        Assert.Equal("http|localhost|10.0.0.2", echo);
     }
 
     [Fact]
@@ -74,7 +74,7 @@ public class ForwardedHeadersTests
         var echo = await EchoAsync(host, "10.1.2.3");
 
         // Assert
-        Assert.Equal("https|example.com|203.0.113.5|", echo);
+        Assert.Equal("https|example.com|203.0.113.5", echo);
     }
 
     [Theory]

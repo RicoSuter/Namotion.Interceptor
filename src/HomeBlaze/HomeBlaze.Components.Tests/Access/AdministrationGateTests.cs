@@ -622,9 +622,6 @@ public sealed class AdministrationGateTests : BunitContext, IAsyncLifetime
         return result!;
     }
 
-    private static void CloseDialogs(IRenderedComponent<MudDialogProvider> provider) =>
-        provider.Find("[data-testid='cancel-button']").Click();
-
     private GridLayout CreateGrid()
     {
         var factory = Services.GetRequiredService<SubjectFactory>();

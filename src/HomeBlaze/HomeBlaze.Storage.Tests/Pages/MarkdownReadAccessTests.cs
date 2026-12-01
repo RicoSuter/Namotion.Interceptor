@@ -11,7 +11,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Registry;
-using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Registry.Paths;
 using Namotion.Interceptor.Tracking;
 using Namotion.Interceptor.Tracking.Change;
@@ -263,35 +262,5 @@ public class MarkdownReadAccessTests
             Assert.Equal("Cannot resolve map: busy", reading.Hidden.MapError);
             Assert.Equal(reading.Missing.Text, reading.Hidden.Text);
         });
-    }
-
-    // May do everything except read the properties the predicate refuses and see the subjects the other one refuses.
-    private sealed class ReadablePermissions(Func<RegisteredSubjectProperty, bool> canRead, Func<RegisteredSubject, bool>? canShow = null) : IUserPermissions
-    {
-        public event Action? Changed
-        {
-            add { }
-            remove { }
-        }
-
-        public bool CanRead(RegisteredSubjectProperty member) => canRead(member);
-
-        public bool CanWrite(RegisteredSubjectProperty member) => true;
-
-        public bool CanWriteMetadata(RegisteredSubject subject, string? propertyName) => true;
-
-        public bool CanInvoke(RegisteredSubjectProperty member) => true;
-
-        public bool CanAdminister(RegisteredSubjectProperty member) => true;
-
-        public bool CanReadHistory(RegisteredSubjectProperty member) => canRead(member);
-
-        public bool CanShow(RegisteredSubject subject) => canShow?.Invoke(subject) ?? true;
-
-        public bool HoldsAllRoles(IReadOnlyCollection<string> roles) => true;
-
-        public bool CanActThrough(IReadOnlyCollection<string> roles) => true;
-
-        public IReadOnlyList<string> GetRolesWithDenyRulesMissingFrom(IReadOnlyCollection<string> roles) => [];
     }
 }

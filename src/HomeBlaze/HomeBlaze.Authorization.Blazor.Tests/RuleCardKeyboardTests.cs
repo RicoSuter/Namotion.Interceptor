@@ -16,7 +16,7 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
     public void WhenChipsAreShown_ThenEachHasARemoveButtonTheKeyboardReachesNamedAfterItsValue()
     {
         // Arrange
-        var role = Graph.SetRole("kitchen", includes: [BuiltInRoles.ReaderName], allow: [new PermissionRule { Members = ["TurnOn"], Tags = ["state"], Actions = [PermissionAction.Read, new PermissionAction("run")] }]);
+        var role = Graph.SetRole("kitchen", includes: [BuiltInRoles.ReaderName], allow: [new PermissionRule { Members = ["TurnOn"], Tags = ["state"], Actions = [PermissionAction.Read] }]);
 
         // Act
         var component = RenderEditor(role);
@@ -24,7 +24,7 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
         // Assert
         var removeButtons = component.FindAll(".mud-chip .mud-chip-close-button");
         Assert.Equal(
-            ["Remove reader", "Remove TurnOn", "Remove state", "Remove run"],
+            ["Remove reader", "Remove TurnOn", "Remove state"],
             removeButtons.Select(button => button.GetAttribute("aria-label")));
         Assert.All(removeButtons, button => Assert.Null(button.GetAttribute("tabindex")));
     }

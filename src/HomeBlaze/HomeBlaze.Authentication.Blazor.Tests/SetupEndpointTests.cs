@@ -216,14 +216,14 @@ public class SetupEndpointTests
     }
 
     [Fact]
-    public async Task WhenTheSetupPageIsRequestedWithACode_ThenItNeedsNoSignIn()
+    public async Task WhenTheSetupPageIsRequested_ThenItNeedsNoSignIn()
     {
         // Arrange
         await using var host = await AuthenticationTestHost.StartAsync();
         using var browser = host.CreateBrowser();
 
         // Act
-        var response = await browser.GetAsync("/account/setup?user=mom&code=ABCD1234");
+        var response = await browser.GetAsync("/account/setup");
 
         // Assert
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);

@@ -34,7 +34,7 @@ internal sealed class AuthenticationTestHost : IAsyncDisposable
 {
     public const string McpPath = "/mcp";
 
-    /// <summary>Answers the scheme, host, client address and path base of the request, separated by <c>|</c>.</summary>
+    /// <summary>Answers the scheme, host and client address of the request, separated by <c>|</c>.</summary>
     public const string EchoPath = "/echo";
 
     public const string HubPath = "/_blazor";
@@ -208,7 +208,7 @@ internal sealed class AuthenticationTestHost : IAsyncDisposable
             return "held";
         }).AllowAnonymous();
         application.MapGet(EchoPath, (HttpContext context) =>
-            $"{context.Request.Scheme}|{context.Request.Host}|{context.Connection.RemoteIpAddress}|{context.Request.PathBase}").AllowAnonymous();
+            $"{context.Request.Scheme}|{context.Request.Host}|{context.Connection.RemoteIpAddress}").AllowAnonymous();
         application.MapPost(SignInPath, async (string? userName, UserManager<ApplicationUser> userManager, SignInManager<ApplicationUser> signInManager, UserStore userStore) =>
         {
             // As after setting a password, which every endpoint but the app and the password endpoint requires first.

@@ -253,22 +253,11 @@ internal sealed class AuthenticationTestGraph : IAsyncDisposable
         return await context.Users.Where(user => user.Id == userId).Select(user => user.SecurityStamp).SingleAsync();
     }
 
-    /// <summary>Links an external login to the user named <paramref name="userName"/>.</summary>
-    public async Task AddExternalLoginAsync(string userName, string loginProvider, string providerKey)
-    {
-        await using var scope = _services.CreateAsyncScope();
-        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        var user = await userManager.FindByNameAsync(userName);
-        Assert.NotNull(user);
-        var result = await userManager.AddLoginAsync(user, new UserLoginInfo(loginProvider, providerKey, loginProvider));
-        Assert.True(result.Succeeded);
-    }
-
-    /// <summary>Counts the stored external logins of <paramref name="loginProvider"/> with <paramref name="providerKey"/>.</summary>
-    public async Task<int> CountExternalLoginsAsync(string loginProvider, string providerKey)
+    /// <summary>Counts the stored roles and tokens, such as a setup code, of the user with <paramref name="userId"/>.</summary>
+    public async Task<(int Roles, int Tokens)> CountRolesAndTokensAsync(string userId)
     {
         await using var context = _database.CreateContext();
-        return await context.UserLogins.CountAsync(login => login.LoginProvider == loginProvider && login.ProviderKey == providerKey);
+        return (await context.UserRoles.CountAsync(role => role.UserId == userId), await context.UserTokens.CountAsync(token => token.UserId == userId));
     }
 
     /// <summary>Gets the names of the built-in role rows of the database.</summary>

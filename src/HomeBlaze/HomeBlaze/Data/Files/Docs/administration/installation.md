@@ -125,6 +125,7 @@ A version with sign-in changes what a running installation does on the first sta
 - **Back up the authentication database**, see [Data folder](#data-folder). It is part of the data folder by default.
 - **Downgrading** to a version from before sign-in removes sign-in entirely: every page and `/mcp` are open again to anyone who reaches the server, as they were before. Going back between versions with sign-in after a database migration is not supported and may fail. Restore the backup of the data folder taken before the upgrade, or run the newer version again.
 - **Configuration is administration.** People change configuration only as full administrators; an `operator` reads, writes state and runs operations. Agents create no Markdown files, and a person chats with an agent only when they hold its roles, see [Authorization](authorization.md#who-may-chat-with-an-agent).
+- **Custom roles in an `Authorization.json` are not read.** Create them again, see [Custom Roles](authorization.md#custom-roles). Until then, every principal that names one, such as an agent, is denied everything. Before you create a role with deny rules, remove the agents that use it, also through another role, or set their whole `roles` list to `[]`: a new role is empty, so their other roles would otherwise apply without its deny rules. Restore them once the rules are saved.
 - **Forwarded headers** from a reverse proxy are applied only for the proxies you list in `Authentication:ForwardedHeadersKnownNetworks` or `Authentication:ForwardedHeadersKnownProxies`.
 
 ### Raspberry Pi

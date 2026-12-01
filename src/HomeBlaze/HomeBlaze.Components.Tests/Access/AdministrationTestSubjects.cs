@@ -12,6 +12,37 @@ using Namotion.Interceptor.Tracking.Parent;
 
 namespace HomeBlaze.Components.Tests.Access;
 
+/// <summary>An edit component that can always save and counts its saves.</summary>
+public abstract class TestEditComponent : ComponentBase, ISubjectEditComponent
+{
+    [Parameter]
+    public IInterceptorSubject? Subject { get; set; }
+
+    [Parameter]
+    public bool IsCreating { get; set; }
+
+    public bool IsValid => true;
+
+    public bool IsDirty => false;
+
+    public event Action<bool>? IsValidChanged
+    {
+        add { }
+        remove { }
+    }
+
+    public event Action<bool>? IsDirtyChanged
+    {
+        add { }
+        remove { }
+    }
+
+    /// <summary>The number of saves.</summary>
+    public int SaveCount { get; protected set; }
+
+    public abstract Task SaveAsync(CancellationToken cancellationToken);
+}
+
 /// <summary>A device that the generated configuration editor edits.</summary>
 [InterceptorSubject]
 public partial class AdministeredDevice : IConfigurable
@@ -40,34 +71,9 @@ public partial class HostedDevice : IConfigurable
 
 /// <summary>An edit component that sets <see cref="HostedDevice.Host"/> to "new" when it saves.</summary>
 [SubjectComponent(SubjectComponentType.Edit, typeof(HostedDevice))]
-public sealed class HostedDeviceEditComponent : ComponentBase, ISubjectEditComponent
+public sealed class HostedDeviceEditComponent : TestEditComponent
 {
-    [Parameter]
-    public IInterceptorSubject? Subject { get; set; }
-
-    [Parameter]
-    public bool IsCreating { get; set; }
-
-    public bool IsValid => true;
-
-    public bool IsDirty => false;
-
-    public event Action<bool>? IsValidChanged
-    {
-        add { }
-        remove { }
-    }
-
-    public event Action<bool>? IsDirtyChanged
-    {
-        add { }
-        remove { }
-    }
-
-    /// <summary>The number of saves.</summary>
-    public int SaveCount { get; private set; }
-
-    public Task SaveAsync(CancellationToken cancellationToken)
+    public override Task SaveAsync(CancellationToken cancellationToken)
     {
         SaveCount++;
         ((HostedDevice)Subject!).Host = "new";
@@ -97,37 +103,12 @@ public partial class SelfPersistedDevice : IConfigurable
 
 /// <summary>An edit component that saves "new" as the label through the edit operation of the device.</summary>
 [SubjectComponent(SubjectComponentType.Edit, typeof(SelfPersistedDevice))]
-public sealed class SelfPersistedDeviceEditComponent : ComponentBase, ISubjectEditComponent
+public sealed class SelfPersistedDeviceEditComponent : TestEditComponent
 {
     [Inject]
     public IUserPermissions Permissions { get; set; } = null!;
 
-    [Parameter]
-    public IInterceptorSubject? Subject { get; set; }
-
-    [Parameter]
-    public bool IsCreating { get; set; }
-
-    public bool IsValid => true;
-
-    public bool IsDirty => false;
-
-    public event Action<bool>? IsValidChanged
-    {
-        add { }
-        remove { }
-    }
-
-    public event Action<bool>? IsDirtyChanged
-    {
-        add { }
-        remove { }
-    }
-
-    /// <summary>The number of saves.</summary>
-    public int SaveCount { get; private set; }
-
-    public async Task SaveAsync(CancellationToken cancellationToken)
+    public override async Task SaveAsync(CancellationToken cancellationToken)
     {
         SaveCount++;
         var result = await Permissions.TryInvokeAsync(Subject!, nameof(SelfPersistedDevice.Save), ["new"], null, cancellationToken);
@@ -151,37 +132,12 @@ public partial class OperationSavedDevice
 
 /// <summary>An edit component that saves "new" as the label through the edit operation of the device.</summary>
 [SubjectComponent(SubjectComponentType.Edit, typeof(OperationSavedDevice))]
-public sealed class OperationSavedDeviceEditComponent : ComponentBase, ISubjectEditComponent
+public sealed class OperationSavedDeviceEditComponent : TestEditComponent
 {
     [Inject]
     public IUserPermissions Permissions { get; set; } = null!;
 
-    [Parameter]
-    public IInterceptorSubject? Subject { get; set; }
-
-    [Parameter]
-    public bool IsCreating { get; set; }
-
-    public bool IsValid => true;
-
-    public bool IsDirty => false;
-
-    public event Action<bool>? IsValidChanged
-    {
-        add { }
-        remove { }
-    }
-
-    public event Action<bool>? IsDirtyChanged
-    {
-        add { }
-        remove { }
-    }
-
-    /// <summary>The number of saves.</summary>
-    public int SaveCount { get; private set; }
-
-    public async Task SaveAsync(CancellationToken cancellationToken)
+    public override async Task SaveAsync(CancellationToken cancellationToken)
     {
         SaveCount++;
         var result = await Permissions.TryInvokeAsync(Subject!, nameof(OperationSavedDevice.Save), ["new"], null, cancellationToken);
@@ -207,34 +163,9 @@ public partial class ConfiguredOperationSavedDevice : IConfigurable
 
 /// <summary>An edit component that sets <see cref="ConfiguredOperationSavedDevice.Label"/> to "new" itself when it saves.</summary>
 [SubjectComponent(SubjectComponentType.Edit, typeof(ConfiguredOperationSavedDevice))]
-public sealed class ConfiguredOperationSavedDeviceEditComponent : ComponentBase, ISubjectEditComponent
+public sealed class ConfiguredOperationSavedDeviceEditComponent : TestEditComponent
 {
-    [Parameter]
-    public IInterceptorSubject? Subject { get; set; }
-
-    [Parameter]
-    public bool IsCreating { get; set; }
-
-    public bool IsValid => true;
-
-    public bool IsDirty => false;
-
-    public event Action<bool>? IsValidChanged
-    {
-        add { }
-        remove { }
-    }
-
-    public event Action<bool>? IsDirtyChanged
-    {
-        add { }
-        remove { }
-    }
-
-    /// <summary>The number of saves.</summary>
-    public int SaveCount { get; private set; }
-
-    public Task SaveAsync(CancellationToken cancellationToken)
+    public override Task SaveAsync(CancellationToken cancellationToken)
     {
         SaveCount++;
         ((ConfiguredOperationSavedDevice)Subject!).Label = "new";
@@ -252,34 +183,9 @@ public partial class UnconfiguredDevice
 
 /// <summary>An edit component that sets <see cref="UnconfiguredDevice.Label"/> to "new" when it saves.</summary>
 [SubjectComponent(SubjectComponentType.Edit, typeof(UnconfiguredDevice))]
-public sealed class UnconfiguredDeviceEditComponent : ComponentBase, ISubjectEditComponent
+public sealed class UnconfiguredDeviceEditComponent : TestEditComponent
 {
-    [Parameter]
-    public IInterceptorSubject? Subject { get; set; }
-
-    [Parameter]
-    public bool IsCreating { get; set; }
-
-    public bool IsValid => true;
-
-    public bool IsDirty => false;
-
-    public event Action<bool>? IsValidChanged
-    {
-        add { }
-        remove { }
-    }
-
-    public event Action<bool>? IsDirtyChanged
-    {
-        add { }
-        remove { }
-    }
-
-    /// <summary>The number of saves.</summary>
-    public int SaveCount { get; private set; }
-
-    public Task SaveAsync(CancellationToken cancellationToken)
+    public override Task SaveAsync(CancellationToken cancellationToken)
     {
         SaveCount++;
         ((UnconfiguredDevice)Subject!).Label = "new";

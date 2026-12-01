@@ -98,8 +98,8 @@ internal static class UserDatabase
     }
 
     /// <summary>
-    /// Applies <paramref name="change"/> to <paramref name="target"/>, updating their security stamp, which ends their
-    /// sessions, unless only their roles or their display name change.
+    /// Applies <paramref name="change"/> to <paramref name="target"/>. A reset, lock or unlock updates their security
+    /// stamp, which ends their sessions.
     /// </summary>
     /// <returns>
     /// The user as written, null for a removal, and the setup code of a reset, or why the database refused the change.
@@ -136,7 +136,7 @@ internal static class UserDatabase
         UserManager<ApplicationUser> userManager, ApplicationUser user, UserChange change, IReadOnlyCollection<string> roles, TimeProvider timeProvider) =>
         change.Action switch
         {
-            UserAction.Remove => new CommitResult(await RemoveAsync(userManager, user)),
+            UserAction.Remove => new CommitResult(IdentityStorage.GetError(await userManager.DeleteAsync(user))),
             UserAction.Reset => await ResetPasswordAsync(userManager, user, timeProvider),
             UserAction.Lock => new CommitResult(await SetLockedAsync(userManager, user, true)),
             UserAction.Unlock => new CommitResult(await SetLockedAsync(userManager, user, false)),
@@ -158,26 +158,6 @@ internal static class UserDatabase
         }
 
         return result;
-    }
-
-    // The stamp first, so that open sessions end, and the external logins with the user, so that a later user of the
-    // same name inherits none.
-    private static async Task<string?> RemoveAsync(UserManager<ApplicationUser> userManager, ApplicationUser user)
-    {
-        if (IdentityStorage.GetError(await userManager.UpdateSecurityStampAsync(user)) is { } error)
-        {
-            return error;
-        }
-
-        foreach (var login in await userManager.GetLoginsAsync(user))
-        {
-            if (IdentityStorage.GetError(await userManager.RemoveLoginAsync(user, login.LoginProvider, login.ProviderKey)) is { } loginError)
-            {
-                return loginError;
-            }
-        }
-
-        return IdentityStorage.GetError(await userManager.DeleteAsync(user));
     }
 
     private static async Task<CommitResult> ResetPasswordAsync(UserManager<ApplicationUser> userManager, ApplicationUser user, TimeProvider timeProvider)

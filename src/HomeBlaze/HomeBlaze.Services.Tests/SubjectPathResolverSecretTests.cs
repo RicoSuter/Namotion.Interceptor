@@ -14,27 +14,27 @@ public class SubjectPathResolverSecretTests
     public void WhenResolvingASecretConfigurationPropertyForDisplay_ThenNothingIsResolved()
     {
         // Arrange
-        var (resolver, _) = CreateResolver();
+        var (resolver, root) = CreateResolver();
 
         // Act
-        var property = resolver.ResolveProperty("/SecretKey", PathStyle.Canonical).AsDisplayable();
-        var value = resolver.ResolveValue("/SecretKey", PathStyle.Canonical);
+        var property = resolver.ResolveScopedDisplayableProperty("/SecretKey", PathStyle.Canonical, root);
+        var value = resolver.ResolveScopedValue("/SecretKey", PathStyle.Canonical, root);
 
         // Assert
         Assert.Null(property);
         Assert.Null(value);
-        Assert.NotNull(resolver.ResolveProperty("/SecretKey", PathStyle.Canonical));
+        Assert.NotNull(resolver.ResolveScopedProperty("/SecretKey", PathStyle.Canonical, root));
     }
 
     [Fact]
     public void WhenResolvingANonSecretConfigurationPropertyForDisplay_ThenItsValueIsResolved()
     {
         // Arrange
-        var (resolver, _) = CreateResolver();
+        var (resolver, root) = CreateResolver();
 
         // Act
-        var property = resolver.ResolveProperty("/PublicConfig", PathStyle.Canonical).AsDisplayable();
-        var value = resolver.ResolveValue("PublicConfig", PathStyle.Canonical);
+        var property = resolver.ResolveScopedDisplayableProperty("/PublicConfig", PathStyle.Canonical, root);
+        var value = resolver.ResolveScopedValue("PublicConfig", PathStyle.Canonical, root);
 
         // Assert
         Assert.Equal("PublicConfig", property?.Name);
@@ -49,29 +49,28 @@ public class SubjectPathResolverSecretTests
         root.RawSource = "Password=s3cr3t";
 
         // Act
-        var property = resolver.ResolveProperty("/RawSource", PathStyle.Canonical).AsDisplayable();
+        var property = resolver.ResolveScopedDisplayableProperty("/RawSource", PathStyle.Canonical, root);
         var scopedValue = resolver.ResolveScopedValue("RawSource", PathStyle.Canonical, root);
 
         // Assert
         Assert.Null(property);
         Assert.Null(scopedValue);
-        Assert.Null(resolver.ResolveValue("RawSource", PathStyle.Canonical));
-        Assert.NotNull(resolver.ResolveProperty("/RawSource", PathStyle.Canonical));
+        Assert.NotNull(resolver.ResolveScopedProperty("/RawSource", PathStyle.Canonical, root));
     }
 
     [Fact]
     public void WhenResolvingAPlainOrADerivedPropertyForDisplay_ThenOnlyTheDerivedOneIsResolved()
     {
         // Arrange
-        var (resolver, _) = CreateResolver();
+        var (resolver, root) = CreateResolver();
 
         // Act
-        var plain = resolver.ResolveProperty("/PlainText", PathStyle.Canonical).AsDisplayable();
-        var derived = resolver.ResolveValue("/DerivedText", PathStyle.Canonical);
+        var plain = resolver.ResolveScopedDisplayableProperty("/PlainText", PathStyle.Canonical, root);
+        var derived = resolver.ResolveScopedValue("/DerivedText", PathStyle.Canonical, root);
 
         // Assert
         Assert.Null(plain);
-        Assert.NotNull(resolver.ResolveProperty("/PlainText", PathStyle.Canonical));
+        Assert.NotNull(resolver.ResolveScopedProperty("/PlainText", PathStyle.Canonical, root));
         Assert.Equal("visible!", derived);
     }
 
@@ -84,12 +83,10 @@ public class SubjectPathResolverSecretTests
         var (resolver, root) = CreateResolver();
 
         // Act
-        var value = resolver.ResolveValue(path, PathStyle.Canonical);
-        var scopedValue = resolver.ResolveScopedValue(path, PathStyle.Canonical, root);
+        var value = resolver.ResolveScopedValue(path, PathStyle.Canonical, root);
 
         // Assert
         Assert.Equal(expected, value);
-        Assert.Equal(expected, scopedValue);
     }
 
     private static (SubjectPathResolver Resolver, SecretConfigTestSubject Root) CreateResolver()
