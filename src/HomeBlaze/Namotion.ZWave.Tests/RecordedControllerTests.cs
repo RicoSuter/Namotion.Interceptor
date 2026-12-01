@@ -28,6 +28,9 @@ public class RecordedControllerTests
         await using var controller = await ZWaveController.ConnectAsync(stick).WaitAsync(TestTimeouts.Default);
 
         // Assert
+        Assert.True(controller.SupportsAddNode);
+        Assert.True(controller.SupportsRemoveNode);
+        Assert.True(controller.SupportsRemoveFailedNode);
         Assert.Equal("Z-Wave 4.54", controller.LibraryVersion);
         Assert.Equal(ZWaveLibraryType.StaticController, controller.LibraryType);
         Assert.Equal("1.1", controller.SerialApiVersion);

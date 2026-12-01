@@ -90,12 +90,20 @@ public sealed record ZWaveControllerOptions
 
     /// <summary>
     /// The nodes the controller sends frames to on its own, such as Supervision answers and the interview; null for all
-    /// nodes. Reports of other nodes are still raised, and explicit calls such as <see cref="ZWaveEndpoint.SendAsync"/> are
-    /// not restricted.
+    /// nodes. A node that <see cref="ZWaveController.StartAddNodeAsync"/> adds is active until the connection ends, also
+    /// when its node ID is not in the set. Reports of other nodes are still raised, and explicit calls such as
+    /// <see cref="ZWaveEndpoint.SendAsync"/> are not restricted.
     /// <see cref="ZWaveController.ConnectAsync"/> takes a snapshot of the set, so changing it afterwards has no effect.
     /// Default: null.
     /// </summary>
     public IReadOnlySet<byte>? ActiveNodeIds { get; init; }
+
+    /// <summary>
+    /// Whether the controller may add and remove nodes, which needs a STOP at each connect, so that it never keeps waiting
+    /// for a device after a program that could not stop it. Off for a program that must only read, as nothing that changes
+    /// what the controller does is sent then. Default: false.
+    /// </summary>
+    public bool StopNetworkManagementOnConnect { get; init; }
 
     /// <summary>
     /// Where the static facts of the network are kept between connections, or null to interview every node on every

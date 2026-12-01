@@ -72,6 +72,22 @@ public class StartupResponsesTests
     }
 
     [Fact]
+    public void WhenTheFunctionMaskIsParsed_ThenBitNIsFunctionNPlusOne()
+    {
+        // Arrange: function 1 is the first bit, 0x4A bit 1 of the tenth byte and 0xFF bit 6 of the last one.
+        var mask = new byte[32];
+        mask[0] = 0x01;
+        mask[9] = 0x02;
+        mask[31] = 0x40;
+
+        // Act
+        var capabilities = StartupResponses.ParseSerialApiCapabilities([0x01, 0x02, 0x00, 0x86, 0x00, 0x01, 0x00, 0x5A, .. mask]);
+
+        // Assert
+        Assert.Equal(new byte[] { 0x01, 0x4A, 0xFF }, Enumerable.Range(0, 256).Select(function => (byte)function).Where(capabilities.Supports));
+    }
+
+    [Fact]
     public void WhenSerialApiCapabilitiesAreParsed_ThenTheVersionAndIdsAreRead()
     {
         // Act

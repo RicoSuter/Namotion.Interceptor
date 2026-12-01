@@ -6,8 +6,9 @@ using Namotion.ZWave.Network;
 namespace Namotion.ZWave;
 
 /// <summary>
-/// A node of the network. The object stays the same while the node is in the network, so subscriptions on it stay valid;
-/// its properties read immutable snapshots that the controller replaces on its dispatch loop.
+/// A node of the network. Within a connection, a node ID always means the same object, also after the node left the network
+/// or its ID was assigned to another device, so subscriptions on it stay valid; its properties read immutable snapshots that
+/// the controller replaces on its dispatch loop.
 /// </summary>
 public sealed class ZWaveNode
 {
@@ -29,7 +30,7 @@ public sealed class ZWaveNode
     public byte Id { get; }
 
     /// <summary>
-    /// What the controller reported about the node during the connect. The interview's
+    /// What the controller reported about the node during the connect or when it was added. The interview's
     /// <see cref="ZWaveInterviewStage.NodeInfo"/> stage replaces the device classes with those of the node's own node
     /// information frame, and a node restored from the node cache gets those at the connect; neither raises an event of
     /// its own.
@@ -123,7 +124,8 @@ public sealed class ZWaveNode
     /// interview follows the scheduling of
     /// <see cref="ZWaveController.StartInterview"/>: a listening node waits for the listening nodes interviewed before it,
     /// and a sleeping node is interviewed at its next wake-up; the interviews of other nodes go on. An interview of this node
-    /// that is queued or runs is canceled first, while a reinterview that has not started yet is joined.
+    /// that is queued or runs is canceled first, while a reinterview that has not started yet is joined. While a node is
+    /// added or removed or the interview of an added node comes first, nothing is discarded.
     /// From the discard on, a request to a Multi Channel endpoint that is not in <see cref="Endpoints"/> throws
     /// <see cref="InvalidOperationException"/> before anything is queued, until the interview finds its index again; a
     /// request queued before is sent as it was encoded. Commands to the root, and to an endpoint found again, are encoded
@@ -178,6 +180,9 @@ public sealed class ZWaveNode
     }
 
     internal ZWaveNetwork Network { get; }
+
+    /// <summary>Whether the node was added to the running connection, which makes it active.</summary>
+    internal bool IsAdded { get; init; }
 
     /// <summary>The node's requests, written one at a time in their order.</summary>
     internal NodeSendQueue SendQueue { get; }

@@ -24,7 +24,15 @@ internal sealed class NodeKeepAwake : IAsyncDisposable
     /// <exception cref="ZWaveConnectionException">The connection failed.</exception>
     public static async Task<NodeKeepAwake> AcquireAsync(ZWaveNetwork network, ZWaveNode node)
     {
-        await network.InvokeAsync(() => node.State = node.State with { KeepAwakeCount = node.State.KeepAwakeCount + 1 }).ConfigureAwait(false);
+        NodeKeepAwake? keepAwake = null;
+        await network.InvokeAsync(() => keepAwake = Acquire(network, node)).ConfigureAwait(false);
+        return keepAwake!;
+    }
+
+    /// <summary>On the dispatch loop: raises the node's <see cref="NodeState.KeepAwakeCount"/> at once.</summary>
+    public static NodeKeepAwake Acquire(ZWaveNetwork network, ZWaveNode node)
+    {
+        node.State = node.State with { KeepAwakeCount = node.State.KeepAwakeCount + 1 };
         return new NodeKeepAwake(network, node);
     }
 

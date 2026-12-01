@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Collections.Immutable;
 using System.Text;
 
 namespace Namotion.ZWave.SerialApi;
@@ -57,7 +58,8 @@ internal static class StartupResponses
             $"{payload[0]}.{payload[1]}",
             BinaryPrimitives.ReadUInt16BigEndian(payload.AsSpan(2)),
             BinaryPrimitives.ReadUInt16BigEndian(payload.AsSpan(4)),
-            BinaryPrimitives.ReadUInt16BigEndian(payload.AsSpan(6)));
+            BinaryPrimitives.ReadUInt16BigEndian(payload.AsSpan(6)),
+            [.. payload.AsSpan(8, FunctionBitmaskLength)]);
     }
 
     public static byte[] ParseNodeIds(byte[] payload)
@@ -97,4 +99,9 @@ internal static class StartupResponses
         new($"The Z-Wave controller sent an invalid response to {function}.");
 }
 
-internal sealed record SerialApiCapabilities(string Version, ushort ManufacturerId, ushort ProductType, ushort ProductId);
+/// <summary>The identity of the controller's firmware, and the functions it lists: bit n of the mask is function n + 1.</summary>
+internal sealed record SerialApiCapabilities(string Version, ushort ManufacturerId, ushort ProductType, ushort ProductId, ImmutableArray<byte> FunctionBitmask)
+{
+    /// <summary>Whether the firmware lists the function, which does not say that it works.</summary>
+    public bool Supports(byte function) => function != 0 && (FunctionBitmask[(function - 1) / 8] & (1 << ((function - 1) % 8))) != 0;
+}

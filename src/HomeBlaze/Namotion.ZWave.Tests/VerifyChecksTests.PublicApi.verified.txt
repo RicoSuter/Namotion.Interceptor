@@ -12640,17 +12640,26 @@ namespace Namotion.ZWave
         public Namotion.ZWave.ZWaveLibraryType LibraryType { get; }
         public string LibraryVersion { get; }
         public ushort ManufacturerId { get; }
+        public Namotion.ZWave.ZWaveNetworkManagementState NetworkManagementState { get; }
         public System.Collections.Generic.IReadOnlyDictionary<byte, Namotion.ZWave.ZWaveNode> Nodes { get; }
         public byte OwnNodeId { get; }
         public ushort ProductId { get; }
         public ushort ProductType { get; }
         public string SerialApiVersion { get; }
+        public bool SupportsAddNode { get; }
+        public bool SupportsRemoveFailedNode { get; }
+        public bool SupportsRemoveNode { get; }
         public event System.EventHandler<Namotion.ZWave.ZWaveCommandReceivedEventArgs>? CommandReceived;
         public event System.EventHandler<Namotion.ZWave.ZWaveInterviewOutcomeChangedEventArgs>? InterviewOutcomeChanged;
         public event System.EventHandler<Namotion.ZWave.ZWaveInterviewStageChangedEventArgs>? InterviewStageChanged;
+        public event System.EventHandler<System.EventArgs>? NetworkManagementStateChanged;
+        public event System.EventHandler<Namotion.ZWave.ZWaveNodeAddedEventArgs>? NodeAdded;
         public event System.EventHandler<Namotion.ZWave.ZWaveNodeStatusChangedEventArgs>? NodeStatusChanged;
         public System.Threading.Tasks.ValueTask DisposeAsync() { }
+        public System.Threading.Tasks.Task<Namotion.ZWave.ZWaveNetworkOperation> StartAddNodeAsync(System.TimeSpan window, System.Func<byte, System.Threading.Tasks.Task>? onNodeIdAssigned, System.Threading.CancellationToken cancellationToken = default) { }
         public void StartInterview() { }
+        public System.Threading.Tasks.Task<Namotion.ZWave.ZWaveNetworkOperation> StartRemoveFailedNodeAsync(byte nodeId, System.Threading.CancellationToken cancellationToken = default) { }
+        public System.Threading.Tasks.Task<Namotion.ZWave.ZWaveNetworkOperation> StartRemoveNodeAsync(System.TimeSpan window, System.Threading.CancellationToken cancellationToken = default) { }
         public static System.Threading.Tasks.Task<Namotion.ZWave.ZWaveController> ConnectAsync(Namotion.ZWave.Transport.IZWaveTransport transport, Namotion.ZWave.ZWaveControllerOptions? options = null, Microsoft.Extensions.Logging.ILoggerFactory? loggerFactory = null, System.Threading.CancellationToken cancellationToken = default) { }
     }
     [System.Flags]
@@ -12688,6 +12697,7 @@ namespace Namotion.ZWave
         public int SendDataAttempts { get; init; }
         public System.TimeSpan SendToSleepDelay { get; init; }
         public bool SetWakeUpDestination { get; init; }
+        public bool StopNetworkManagementOnConnect { get; init; }
         public System.TimeProvider TimeProvider { get; init; }
     }
     public sealed class ZWaveEndpoint
@@ -12771,6 +12781,67 @@ namespace Namotion.ZWave
         AvRemote = 10,
         AvDevice = 11,
     }
+    public enum ZWaveNetworkManagementState
+    {
+        Unavailable = 0,
+        Ready = 1,
+        Running = 2,
+        Blocked = 3,
+    }
+    public abstract class ZWaveNetworkOperation
+    {
+        public System.Threading.Tasks.Task<Namotion.ZWave.ZWaveNetworkOperationResult> Completion { get; }
+        public System.DateTimeOffset? Deadline { get; }
+        public bool IsDeviceFound { get; }
+        public Namotion.ZWave.ZWaveNetworkOperationKind Kind { get; }
+        public byte? NodeId { get; }
+        public Namotion.ZWave.ZWaveNetworkOperationStep Step { get; }
+        public static System.TimeSpan DefaultWindow { get; }
+        public static System.TimeSpan FailedNodeRemovalTimeout { get; }
+        public static System.TimeSpan MaximumWindow { get; }
+        public event System.EventHandler<System.EventArgs>? Changed;
+        public void RequestStop() { }
+        public void RestartWindow(System.TimeSpan window) { }
+    }
+    public sealed class ZWaveNetworkOperationException : Namotion.ZWave.ZWaveException
+    {
+        public ZWaveNetworkOperationException(Namotion.ZWave.ZWaveNetworkOperation operation, string message, System.Exception? innerException) { }
+        public Namotion.ZWave.ZWaveNetworkOperation Operation { get; }
+    }
+    public enum ZWaveNetworkOperationKind
+    {
+        AddNode = 0,
+        RemoveNode = 1,
+        RemoveFailedNode = 2,
+    }
+    public enum ZWaveNetworkOperationOutcome
+    {
+        Unclear = 0,
+        Added = 1,
+        AlreadyInNetwork = 2,
+        Removed = 3,
+        ForeignDeviceReset = 4,
+        NoDevice = 5,
+        NotRemoved = 6,
+    }
+    public sealed class ZWaveNetworkOperationResult : System.IEquatable<Namotion.ZWave.ZWaveNetworkOperationResult>
+    {
+        public ZWaveNetworkOperationResult(Namotion.ZWave.ZWaveNetworkOperationOutcome Outcome, byte? NodeId, bool IsController, bool IsStopConfirmed) { }
+        public bool IsController { get; init; }
+        public bool IsStopConfirmed { get; init; }
+        public byte? NodeId { get; init; }
+        public Namotion.ZWave.ZWaveNetworkOperationOutcome Outcome { get; init; }
+    }
+    public enum ZWaveNetworkOperationStep
+    {
+        Starting = 0,
+        WaitingForDevice = 1,
+        DeviceFound = 2,
+        Finishing = 3,
+        CleaningUp = 4,
+        CheckingNodes = 5,
+        Completed = 6,
+    }
     public sealed class ZWaveNode
     {
         public Namotion.ZWave.DeviceDatabase.ZWaveDeviceDescription? DeviceDescription { get; }
@@ -12789,6 +12860,11 @@ namespace Namotion.ZWave
         public System.Threading.Tasks.Task<bool> PingAsync(System.Threading.CancellationToken cancellationToken = default) { }
         public System.Threading.Tasks.Task RefreshValuesAsync(System.Threading.CancellationToken cancellationToken = default) { }
         public System.Threading.Tasks.Task<Namotion.ZWave.ZWaveInterviewOutcome> ReinterviewAsync(System.Threading.CancellationToken cancellationToken = default) { }
+    }
+    public sealed class ZWaveNodeAddedEventArgs : System.EventArgs
+    {
+        public ZWaveNodeAddedEventArgs(Namotion.ZWave.ZWaveNode node) { }
+        public Namotion.ZWave.ZWaveNode Node { get; }
     }
     public enum ZWaveNodeStatus
     {

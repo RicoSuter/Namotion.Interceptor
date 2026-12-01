@@ -10,7 +10,8 @@ namespace Namotion.ZWave.Network;
 /// completes the node's waiting Get and raises <see cref="ZWaveNode.CommandReceived"/> and
 /// <see cref="ZWaveController.CommandReceived"/>; a supervised command is answered with a Supervision Report before any
 /// event is raised; a node information frame adds its command classes to the root endpoint, a Wake Up Notification adds
-/// Wake Up when the root did not advertise it, and a Wake Up Interval Report of the root replaces its capability report.
+/// Wake Up when the root did not advertise it, and a Wake Up Interval Report of the root replaces its capability report. The
+/// callbacks of adding and removing go to <see cref="NetworkManagement"/>.
 /// </summary>
 internal sealed class FrameHandler
 {
@@ -54,6 +55,10 @@ internal sealed class FrameHandler
                     _network.OnFrameReceived(node, isWakeUpSignal: true);
                 }
 
+                break;
+
+            case FunctionId.AddNodeToNetwork or FunctionId.RemoveNodeFromNetwork:
+                _network.Management.HandleCallback(frame);
                 break;
         }
     }

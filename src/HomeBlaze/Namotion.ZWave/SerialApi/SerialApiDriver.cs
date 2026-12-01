@@ -43,9 +43,10 @@ internal sealed class SerialApiDriver : IAsyncDisposable
 
     /// <summary>
     /// The request frames the controller sent on its own, in their order: ApplicationCommandHandler, its bridge variant and
-    /// ApplicationUpdate, also when such a frame is the callback of the transaction in flight. Any other request frame that
-    /// no transaction expects is logged at Debug and dropped. A frame can be read here before the request whose callback
-    /// follows it on the line completes. Several readers may read at once. Completes when the driver fails or is disposed.
+    /// ApplicationUpdate, also when such a frame is the callback of the transaction in flight, and the callbacks of
+    /// AddNodeToNetwork and RemoveNodeFromNetwork. Any other request frame that no transaction expects is logged at Debug
+    /// and dropped. A frame can be read here before the request whose callback follows it on the line completes. Several
+    /// readers may read at once. Completes when the driver fails or is disposed.
     /// </summary>
     /// <remarks>
     /// The channel is unbounded: its readers must keep up and must never block, or the frames accumulate in memory.
@@ -82,6 +83,37 @@ internal sealed class SerialApiDriver : IAsyncDisposable
         var frame = await Enqueue(transaction).ConfigureAwait(false);
         return frame.Type == FrameType.Response ? null : frame;
     }
+
+    /// <summary>
+    /// Sends a request without a response, like an immediate one of <see cref="SendCallbackRequestAsync"/>, and completes
+    /// with its ACK. As an ACK doesn't say which frame it belongs to, the request is written once every earlier frame was
+    /// answered, or after <see cref="ZWaveControllerOptions.AcknowledgementTimeout"/>; an even later ACK can still complete
+    /// it. A callback of it, whose ID is the last byte of the payload, is in <see cref="UnsolicitedFrames"/>, maybe before
+    /// the request completes. After this callback, the request is not written again, and it completes also without its ACK,
+    /// once the wait for that ended. The task fails with an <see cref="OperationCanceledException"/> when the owner of the
+    /// <paramref name="claim"/> canceled it. After the <paramref name="cancellationToken"/> was canceled, a request that the
+    /// driver already took may still be written.
+    /// </summary>
+    /// <exception cref="ZWaveTimeoutException">The ACK did not arrive in time; the connection stays up.</exception>
+    /// <exception cref="ZWaveControllerException">The controller answered every attempt with a NAK or CAN.</exception>
+    public Task SendWithoutResponseAsync(byte function, ReadOnlyMemory<byte> payload, RequestClaim? claim, CancellationToken cancellationToken) =>
+        Enqueue(new SerialApiTransaction(function, payload, callback: null, cancellationToken)
+        {
+            IsImmediate = true,
+            IsCompletedByAcknowledgement = true,
+            Claim = claim
+        });
+
+    /// <summary>
+    /// Sends an immediate request like <see cref="SendCallbackRequestAsync"/>, and returns the callback, or the response
+    /// when it did not accept the request. It waits for the answers to earlier frames like
+    /// <see cref="SendWithoutResponseAsync"/>. Only its <paramref name="claim"/> cancels it, with an
+    /// <see cref="OperationCanceledException"/>.
+    /// </summary>
+    /// <exception cref="ZWaveTimeoutException">The ACK, the response or the callback did not arrive in time; the connection stays up.</exception>
+    /// <exception cref="ZWaveControllerException">The controller answered every attempt with a NAK or CAN.</exception>
+    public Task<DataFrame> SendClaimedRequestAsync(byte function, ReadOnlyMemory<byte> payload, SerialApiCallback callback, RequestClaim claim) =>
+        Enqueue(new SerialApiTransaction(function, payload, callback, CancellationToken.None) { IsImmediate = true, Claim = claim });
 
     private Task<DataFrame> Enqueue(SerialApiTransaction transaction)
     {
@@ -132,14 +164,28 @@ internal sealed class SerialApiDriver : IAsyncDisposable
     // Completes the transaction in every case.
     private async Task RunAsync(SerialApiTransaction transaction, CancellationToken stopping)
     {
+        if (!transaction.IsCompleted && (transaction.IsCompletedByAcknowledgement || transaction.Claim is not null))
+        {
+            // The answer to an earlier frame must not confirm a request that only its ACK completes, nor end the first write
+            // of RemoveFailedNode, whose repetition the controller may refuse. Before the checks and the claim, so that the
+            // request can still be canceled meanwhile, and before it is in flight.
+            await _frames.WaitForAnswersAsync(stopping).ConfigureAwait(false);
+        }
+
         if (transaction.IsCompleted)
         {
             return;
         }
 
-        if (_lifetime.Failure is not null)
+        if (stopping.IsCancellationRequested || _lifetime.Failure is not null)
         {
             transaction.Fail(CreateStoppedException());
+            return;
+        }
+
+        if (transaction.Claim?.TryTake() == false)
+        {
+            transaction.Fail(new OperationCanceledException("The request was canceled before it was written."));
             return;
         }
 
@@ -168,27 +214,55 @@ internal sealed class SerialApiDriver : IAsyncDisposable
         _inFlight = transaction;
         try
         {
-            await WriteUntilAcknowledgedAsync(transaction, stopping).ConfigureAwait(false);
-            var response = await WaitOrDefaultAsync(transaction.Response, _options.ResponseTimeout, stopping).ConfigureAwait(false);
+            var response = await WriteAndWaitForResponseAsync(transaction, stopping).ConfigureAwait(false);
+            if (transaction.IsCompletedByAcknowledgement)
+            {
+                return default;
+            }
+
             if (response is null)
             {
                 return await HandleMissingResponseAsync(transaction, stopping).ConfigureAwait(false);
             }
 
             // No callback follows a response that did not accept the request; the caller reads that from the response.
-            if (transaction.Callback is not { } callback || !SerialApiCallback.IsAccepted(response.Value))
+            if (transaction.Callback is not { } callback || !callback.IsAccepted(response.Value))
             {
                 return response.Value;
             }
 
+            transaction.Claim?.SetAccepted(true);
             return await WaitForCallbackAsync(transaction, callback.AbortsSendData ? _options.SendDataAbortTimeout : null, stopping).ConfigureAwait(false)
                 ?? throw new ZWaveTimeoutException(
-                    $"The Z-Wave controller did not report the result of function 0x{transaction.Function:X2} within {_options.CallbackTimeout.TotalSeconds} s.");
+                    $"The Z-Wave controller did not report the result of function 0x{transaction.Function:X2} within {GetCallbackTimeout(callback).TotalSeconds} s.");
         }
         finally
         {
             _inFlight = null;
         }
+    }
+
+    // Returns null for a request without a response, and when the response is missing. Without an ACK, or when the response
+    // may refuse only a repetition, it is missing as well, but the controller may have executed the request, so that a
+    // callback can still follow.
+    private async Task<DataFrame?> WriteAndWaitForResponseAsync(SerialApiTransaction transaction, CancellationToken stopping)
+    {
+        try
+        {
+            await WriteUntilAcknowledgedAsync(transaction, stopping).ConfigureAwait(false);
+        }
+        catch (ZWaveException) when (transaction.Callback is { IsAwaitedWithoutResponse: true } && _lifetime.Failure is null)
+        {
+            return null;
+        }
+
+        if (transaction.IsCompletedByAcknowledgement)
+        {
+            return null;
+        }
+
+        var response = await WaitOrDefaultAsync(transaction.Response, _options.ResponseTimeout, stopping).ConfigureAwait(false);
+        return response is { } refusal && transaction.MayRefuseOnlyRepetition(refusal) ? null : response;
     }
 
     // The controller may still be transmitting, so SendData is aborted and its callback is consumed here: taken by a
@@ -205,6 +279,15 @@ internal sealed class SerialApiDriver : IAsyncDisposable
             }
         }
 
+        if (transaction.Callback is { IsAwaitedWithoutResponse: true })
+        {
+            transaction.Claim?.SetAccepted(false);
+            if (await WaitForCallbackAsync(transaction, abortAfter: null, stopping).ConfigureAwait(false) is { } frame)
+            {
+                return frame;
+            }
+        }
+
         throw new ZWaveTimeoutException($"The Z-Wave controller did not answer function 0x{transaction.Function:X2}.");
     }
 
@@ -216,7 +299,7 @@ internal sealed class SerialApiDriver : IAsyncDisposable
         using var timers = CancellationTokenSource.CreateLinkedTokenSource(stopping);
         try
         {
-            var deadline = Task.Delay(_options.CallbackTimeout, _options.TimeProvider, timers.Token);
+            var deadline = Task.Delay(GetCallbackTimeout(transaction.Callback!), _options.TimeProvider, timers.Token);
             if (abortAfter is { } abortTimeout)
             {
                 var abort = Task.WhenAny(Task.Delay(abortTimeout, _options.TimeProvider, timers.Token), transaction.CancellationRequested);
@@ -247,13 +330,10 @@ internal sealed class SerialApiDriver : IAsyncDisposable
     private async Task AbortSendDataAsync(SerialApiTransaction transaction, CancellationToken stopping)
     {
         _logger.TryLog(LogLevel.Warning, null, "Aborting SendData with callback ID {CallbackId}.", transaction.CallbackId);
-        var acknowledgement = transaction.StartAttempt();
-        await WriteAsync(SerialApiCallback.SendDataAbortFrame, stopping).ConfigureAwait(false);
-        if (await WaitOrDefaultAsync(acknowledgement, _options.AcknowledgementTimeout, stopping).ConfigureAwait(false) is null)
-        {
-            transaction.ExpireAttempt();
-        }
+        await WriteAttemptAsync(transaction, SerialApiCallback.SendDataAbortFrame, stopping).ConfigureAwait(false);
     }
+
+    private TimeSpan GetCallbackTimeout(SerialApiCallback callback) => callback.Timeout ?? _options.CallbackTimeout;
 
     private byte NextCallbackId()
     {
@@ -267,17 +347,10 @@ internal sealed class SerialApiDriver : IAsyncDisposable
         FrameKind? result = null;
         for (var attempt = 1; attempt <= attempts; attempt++)
         {
-            var acknowledgement = transaction.StartAttempt();
-            await WriteAsync(transaction.Frame, stopping).ConfigureAwait(false);
-            result = await WaitOrDefaultAsync(acknowledgement, _options.AcknowledgementTimeout, stopping).ConfigureAwait(false);
-            if (result == FrameKind.Ack)
+            result = await WriteAttemptAsync(transaction, transaction.Frame, stopping).ConfigureAwait(false);
+            if (result == FrameKind.Ack || transaction.HasOwnCallback)
             {
                 return;
-            }
-
-            if (result is null)
-            {
-                transaction.ExpireAttempt();
             }
 
             if (attempt < attempts)
@@ -285,10 +358,10 @@ internal sealed class SerialApiDriver : IAsyncDisposable
                 _logger.TryLog(LogLevel.Debug, null, "Retransmitting function 0x{Function:X2} after {Result}.", transaction.Function, result?.ToString() ?? "a timeout");
                 await Task.Delay(TimeSpan.FromMilliseconds(100 + (attempt - 1) * 1000), _options.TimeProvider, stopping).ConfigureAwait(false);
 
-                // The controller executes an acknowledged request, also one acknowledged late, so another write would run it twice.
-                if (transaction.WasAcknowledged)
+                // The controller executes a request it got, so another write would run it twice.
+                if (transaction.WasReceived)
                 {
-                    _logger.TryLog(LogLevel.Debug, null, "Not retransmitting function 0x{Function:X2}: an earlier attempt was acknowledged late.", transaction.Function);
+                    _logger.TryLog(LogLevel.Debug, null, "Not retransmitting function 0x{Function:X2}: the controller got an earlier attempt.", transaction.Function);
                     return;
                 }
             }
@@ -307,6 +380,20 @@ internal sealed class SerialApiDriver : IAsyncDisposable
         throw result is null
             ? new ZWaveTimeoutException($"The Z-Wave controller did not acknowledge function 0x{transaction.Function:X2} after {attempts} attempts.")
             : new ZWaveControllerException($"The Z-Wave controller answered function 0x{transaction.Function:X2} with {result} after {attempts} attempts.");
+    }
+
+    // Writes a data frame as an attempt of the transaction, and returns what answers it, or null when nothing did in time.
+    private async Task<FrameKind?> WriteAttemptAsync(SerialApiTransaction transaction, ReadOnlyMemory<byte> frame, CancellationToken stopping)
+    {
+        var acknowledgement = transaction.StartAttempt();
+        await WriteAsync(frame, stopping).ConfigureAwait(false);
+        var result = await WaitOrDefaultAsync(acknowledgement, _options.AcknowledgementTimeout, stopping).ConfigureAwait(false);
+        if (result is null)
+        {
+            transaction.ExpireAttempt();
+        }
+
+        return result;
     }
 
     private async Task ReadLoopAsync()
@@ -367,7 +454,10 @@ internal sealed class SerialApiDriver : IAsyncDisposable
 
     private void HandleAcknowledgement(FrameKind kind)
     {
+        // Taken after the transaction in flight was read: the last answer lets the send loop write the next request, which
+        // this answer must not acknowledge. Taken before it wakes the send loop, so that the next request doesn't wait for it.
         var transaction = _inFlight;
+        _frames.TakeAnswer();
         switch (transaction?.TryAcknowledge(kind) ?? AcknowledgementMatch.None)
         {
             case AcknowledgementMatch.Late:
@@ -397,6 +487,7 @@ internal sealed class SerialApiDriver : IAsyncDisposable
         var isUnsolicited = FunctionId.IsUnsolicited(data.Function);
         if (isUnsolicited)
         {
+            _inFlight?.DetectOwnCallback(data);
             _unsolicitedFrames.Writer.TryWrite(data);
         }
 

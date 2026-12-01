@@ -15,13 +15,14 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
     private volatile FrozenDictionary<byte, ZWaveNode> _nodes = FrozenDictionary<byte, ZWaveNode>.Empty;
     private volatile NodeCacheWriter? _nodeCacheWriter;
 
-    public ZWaveNetwork(ZWaveController controller, SerialApiDriver driver, ZWaveControllerOptions options, ILogger logger, byte ownNodeId)
+    public ZWaveNetwork(ZWaveController controller, SerialApiDriver driver, ZWaveControllerOptions options, ILogger logger, ControllerInfo info)
     {
         _controller = controller;
         Driver = driver;
         Options = options;
         Logger = logger;
-        OwnNodeId = ownNodeId;
+        Info = info;
+        Management = new NetworkManagement(this);
         var frameHandler = new FrameHandler(this, controller);
 
         // The driver's completion is awaited before work items are rejected, so that they fail with the connection failure,
@@ -35,12 +36,27 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
 
     public ZWaveControllerOptions Options { get; }
 
-    public byte OwnNodeId { get; }
+    /// <summary>What the controller reported at the connect.</summary>
+    public ControllerInfo Info { get; }
+
+    public byte OwnNodeId => Info.OwnNodeId;
+
+    /// <summary>Adds and removes nodes.</summary>
+    public NetworkManagement Management { get; }
 
     public ILogger Logger { get; }
 
-    /// <summary>The nodes by node ID. Set once during the connect; the node objects are never replaced.</summary>
+    /// <summary>
+    /// The nodes by node ID. Set on the dispatch loop, during the connect and by each added node, always to a new dictionary
+    /// that only has more nodes: a node ID never means another node object.
+    /// </summary>
     public IReadOnlyDictionary<byte, ZWaveNode> Nodes => _nodes;
+
+    /// <summary>
+    /// The node IDs in use as far as this connection knows: the ones the controller listed at the connect, also those
+    /// without protocol info, which are not in <see cref="Nodes"/>, and the added ones.
+    /// </summary>
+    public IEnumerable<byte> KnownNodeIds => Info.NodeIds.Union(_nodes.Keys);
 
     /// <summary>Whether <see cref="Nodes"/> was set; read on the dispatch loop, where it is set.</summary>
     public bool AreNodesInitialized { get; private set; }
@@ -61,16 +77,11 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
         var nodes = new Dictionary<byte, ZWaveNode>(nodeIds.Count);
         foreach (var nodeId in nodeIds)
         {
-            var response = await Driver.SendRequestAsync(FunctionId.GetNodeProtocolInfo, new[] { nodeId }, cancellationToken).ConfigureAwait(false);
-            if (!ApplicationFrames.TryParseProtocolInfo(response.Payload, out var protocolInfo))
+            var protocolInfo = await ProtocolInfoReader.ReadAsync(Driver, nodeId, cancellationToken).ConfigureAwait(false);
+            if (protocolInfo is null)
             {
-                if (response.Payload.Length >= 5 && response.Payload[4] == 0)
-                {
-                    Logger.TryLog(LogLevel.Warning, null, "The Z-Wave controller lists node {NodeId} but has no protocol info for it; the node is ignored.", nodeId);
-                    continue;
-                }
-
-                throw new ZWaveException($"The Z-Wave controller sent an invalid response to GetNodeProtocolInfo for node {nodeId}.");
+                Logger.TryLog(LogLevel.Warning, null, "The Z-Wave controller lists node {NodeId} but has no protocol info for it; the node is ignored.", nodeId);
+                continue;
             }
 
             nodes[nodeId] = new ZWaveNode(this, nodeId, protocolInfo, GetInitialStatus(nodeId, protocolInfo));
@@ -80,7 +91,7 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
         var frozenNodes = nodes.ToFrozenDictionary();
         await InvokeAsync(() =>
         {
-            _nodes = frozenNodes;
+            SetNodes(frozenNodes);
             AreNodesInitialized = true;
         }).ConfigureAwait(false);
         foreach (var node in frozenNodes.Values)
@@ -89,11 +100,14 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
         }
     }
 
+    /// <summary>On the dispatch loop: replaces <see cref="Nodes"/>, see there for what may change.</summary>
+    public void SetNodes(FrozenDictionary<byte, ZWaveNode> nodes) => _nodes = nodes;
+
     /// <summary>
-    /// Whether the network sends frames to the node on its own: not to the controller itself, and only to the nodes of
-    /// <see cref="ZWaveControllerOptions.ActiveNodeIds"/> when it is set.
+    /// Whether the network sends frames to the node on its own: not to the controller itself, and, when
+    /// <see cref="ZWaveControllerOptions.ActiveNodeIds"/> is set, only to its nodes and the added ones.
     /// </summary>
-    public bool IsActive(ZWaveNode node) => node.Id != OwnNodeId && (Options.ActiveNodeIds?.Contains(node.Id) ?? true);
+    public bool IsActive(ZWaveNode node) => node.Id != OwnNodeId && (node.IsAdded || (Options.ActiveNodeIds?.Contains(node.Id) ?? true));
 
     /// <summary>On the dispatch loop: the node acknowledged a command.</summary>
     public void OnTransmitted(ZWaveNode node) =>
@@ -212,13 +226,20 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
 
     /// <summary>
     /// After <see cref="InitializeNodesAsync"/> and before the interview: loads <see cref="ZWaveControllerOptions.NodeCache"/>
-    /// and restores the nodes it knows, see <see cref="NodeCacheLoader.OpenAsync"/>; does nothing without a cache.
+    /// and restores the nodes it knows, see <see cref="NodeCacheLoader.OpenAsync"/>, then saves it at once when it has an
+    /// entry of a node that is not in the network; does nothing without a cache.
     /// </summary>
     /// <exception cref="ObjectDisposedException">The network was disposed.</exception>
     /// <exception cref="ZWaveConnectionException">The connection failed.</exception>
     /// <exception cref="OperationCanceledException">The <paramref name="cancellationToken"/> was canceled.</exception>
-    public async Task OpenNodeCacheAsync(uint homeId, CancellationToken cancellationToken) =>
-        _nodeCacheWriter = await NodeCacheLoader.OpenAsync(this, homeId, cancellationToken).ConfigureAwait(false);
+    public async Task OpenNodeCacheAsync(uint homeId, CancellationToken cancellationToken)
+    {
+        (_nodeCacheWriter, var hasRemovedNodes) = await NodeCacheLoader.OpenAsync(this, homeId, cancellationToken).ConfigureAwait(false);
+        if (hasRemovedNodes)
+        {
+            await InvokeAsync(() => RequestNodeCacheSave(isImmediate: true)).ConfigureAwait(false);
+        }
+    }
 
     /// <summary>
     /// Runs a work item on the dispatch loop, after the work items queued before it and after every frame the driver read

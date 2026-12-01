@@ -267,26 +267,71 @@ public class NodeCacheTests
         Assert.Contains(logger.Warnings, message => message.Contains(exceptionType.Name, StringComparison.Ordinal) && message.Contains("not saved", StringComparison.Ordinal));
     }
 
-    [Fact]
-    public async Task WhenTheNetworkIsDisposed_ThenTheLastSnapshotIsSavedWithoutTheOwnNodeAndWithoutNodesThatLeftTheNetwork()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhenTheNetworkIsConnectedAndDisposed_ThenItIsSavedWithoutTheOwnNodeAndAlsoAtTheConnectIfANodeLeft(bool hasNodeLeft)
     {
         // Arrange
         var cache = new MemoryNodeCache();
         await InterviewAsync(cache, SimulatedNodes.BinarySwitch(20), SimulatedNodes.BinarySwitch(23));
-        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+        var saveCount = cache.SaveCount;
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20), SimulatedNodes.BinarySwitch(23));
+        simulator.SetNetworkNodes(hasNodeLeft ? [20] : [20, 23]);
 
         // Act
         var controller = await simulator.ConnectAsync(new ZWaveControllerOptions { NodeCache = cache }).WaitAsync(TestTimeouts.Default);
-        var saveCountAtConnect = cache.SaveCount;
+        if (hasNodeLeft)
+        {
+            await AsyncTestHelpers.WaitUntilAsync(() => cache.SaveCount == saveCount + 1);
+        }
+
+        var savedAtConnect = cache.Saved!;
         await controller.DisposeAsync();
 
         // Assert
-        Assert.Equal(saveCountAtConnect + 1, cache.SaveCount);
-        var saved = Assert.Single(cache.Saved!.Nodes);
-        Assert.Equal(20, saved.NodeId);
-        Assert.Equal(ZWaveInterviewStage.Complete, saved.InterviewStage);
-        Assert.Equal(ZWaveNetworkSnapshot.CurrentFormatVersion, cache.Saved.FormatVersion);
+        Assert.Equal(saveCount + (hasNodeLeft ? 2 : 1), cache.SaveCount);
+        Assert.All([savedAtConnect, cache.Saved], saved =>
+        {
+            Assert.Equal(hasNodeLeft ? [20] : [20, 23], saved!.Nodes.Select(node => (int)node.NodeId));
+            Assert.All(saved.Nodes, node => Assert.Equal(ZWaveInterviewStage.Complete, node.InterviewStage));
+            Assert.Equal(ZWaveNetworkSnapshot.CurrentFormatVersion, saved.FormatVersion);
+        });
         Assert.False(cache.HasFailedCheck);
+    }
+
+    [Fact]
+    public async Task WhenANodeIdWithAnOldEntryIsAssigned_ThenTheCacheIsSavedAtOnceWithoutItAndTheNodeIsInterviewedFromTheStart()
+    {
+        // Arrange: the save at the connect fails, so the old entry of node 24 is still stored.
+        var cache = new MemoryNodeCache();
+        await InterviewAsync(cache, SimulatedNodes.BinarySwitch(20), SimulatedNodes.BinarySwitch(24));
+        var saveCount = cache.SaveCount;
+        cache.SaveFailure = new IOException("Disk full.");
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20), SimulatedNodes.BinarySwitch(24));
+        simulator.SetNetworkNodes(20);
+        await using var controller = await simulator.ConnectAsync(SimulatedOperations.Enabled with { NodeCache = cache }).WaitAsync(TestTimeouts.Default);
+        await AsyncTestHelpers.WaitUntilAsync(() => cache.SaveCount == saveCount + 1);
+        cache.SaveFailure = null;
+        var nodeIdsBefore = GetSavedNodeIds(cache);
+
+        // Act
+        var operation = await controller.StartAddNodeAsync(TimeSpan.FromMinutes(1), onNodeIdAssigned: null).WaitAsync(TestTimeouts.Default);
+        simulator.Management.SendProgress(SimulatedNetworkManagement.NodeFound);
+        simulator.Management.SendNodeId(24);
+        await AsyncTestHelpers.WaitUntilAsync(() => cache.SaveCount == saveCount + 2);
+        var nodeIdsOnceAssigned = GetSavedNodeIds(cache);
+        simulator.AddNetworkNode(24);
+        simulator.Management.SendProgress(SimulatedNetworkManagement.ProtocolDone);
+        await operation.Completion.WaitAsync(TestTimeouts.Default);
+        controller.StartInterview();
+        await AsyncTestHelpers.WaitUntilAsync(() => GetSavedNodeIds(cache).SequenceEqual([20, 24]));
+
+        // Assert
+        Assert.Equal([20, 24], nodeIdsBefore);
+        Assert.Equal([20], nodeIdsOnceAssigned);
+        Assert.Single(simulator.Nodes[24].Received, item => item.Command is ManufacturerSpecificGet);
+        Assert.DoesNotContain(simulator.Nodes[20].Received, item => item.Command is ManufacturerSpecificGet);
     }
 
     [Fact]
@@ -600,6 +645,8 @@ public class NodeCacheTests
         Assert.False(simulator.Stick.HasOpenStream);
     }
 
+    private static int[] GetSavedNodeIds(MemoryNodeCache cache) => cache.Saved!.Nodes.Select(node => (int)node.NodeId).ToArray();
+
     private static Task InterviewAsync(MemoryNodeCache cache, params SimulatedNode[] nodes) => InterviewAsync(cache, new ZWaveControllerOptions(), nodes);
 
     private static async Task InterviewAsync(MemoryNodeCache cache, ZWaveControllerOptions options, params SimulatedNode[] nodes)
@@ -675,7 +722,7 @@ public class NodeCacheTests
 
         public Exception? LoadFailure { get; init; }
 
-        public Exception? SaveFailure { get; init; }
+        public Exception? SaveFailure { get; set; }
 
         /// <summary>A task the first save waits for.</summary>
         public Task? FirstSaveGate { get; init; }

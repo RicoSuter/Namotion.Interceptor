@@ -10,7 +10,8 @@ namespace Namotion.ZWave.Tests.Testing.Simulation;
 /// <summary>
 /// An in-process 500-series Serial API controller with home ID 0xC0FFEE01 and own node ID 1, and scripted nodes. It
 /// answers the startup requests, GetNodeProtocolInfo, SendData (response, callback with the node's transmit status, then
-/// the node's answers as ApplicationCommandHandler frames), RequestNodeInfo (ApplicationUpdate) and SendDataAbort.
+/// the node's answers as ApplicationCommandHandler frames), RequestNodeInfo (ApplicationUpdate) and SendDataAbort, and
+/// <see cref="Management"/> answers the requests that add and remove nodes. Its node list changes only when a test changes it.
 /// </summary>
 internal sealed class SimulatedController : IZWaveTransport
 {
@@ -22,29 +23,41 @@ internal sealed class SimulatedController : IZWaveTransport
     private static readonly byte[] UnknownNodeProtocolInfo = [0, 0, 0, 0, 0, 0];
 
     private readonly Lock _lock = new();
+    private readonly ConcurrentDictionary<byte, SimulatedNode> _nodes;
+    private readonly SortedSet<byte> _networkNodeIds;
+    private int _invalidNodeLists;
     private int _rejectedSendData;
     private int _rejectedRequestNodeInfo;
 
     public SimulatedController(params SimulatedNode[] nodes)
     {
-        Nodes = nodes.ToDictionary(node => node.NodeId);
+        _nodes = new ConcurrentDictionary<byte, SimulatedNode>(nodes.ToDictionary(node => node.NodeId));
+        _networkNodeIds = [OwnNodeId, .. nodes.Select(node => node.NodeId)];
         Stick = new FakeZWaveStick { RequestHandler = HandleRequest };
+        Management = new SimulatedNetworkManagement(Stick);
         Stick.SetResponse(FunctionId.GetControllerVersion, [.. "Z-Wave 4.54"u8, 0x00, 0x01]);
         Stick.SetResponse(FunctionId.GetControllerId, 0xC0, 0xFF, 0xEE, 0x01, OwnNodeId);
         Stick.SetResponse(FunctionId.GetSerialApiCapabilities, [0x01, 0x01, 0x00, 0x86, 0x00, 0x01, 0x00, 0x5A, .. Enumerable.Repeat((byte)0xFF, 32)]);
-        var nodeBitmask = new byte[29];
-        foreach (var nodeId in nodes.Select(node => node.NodeId).Append(OwnNodeId))
-        {
-            nodeBitmask[(nodeId - 1) / 8] |= (byte)(1 << ((nodeId - 1) % 8));
-        }
-
-        Stick.SetResponse(FunctionId.GetSerialApiInitData, [0x05, 0x08, 29, .. nodeBitmask, 0x05, 0x00]);
         Stick.SetResponse(FunctionId.GetControllerCapabilities, 0x1C);
     }
 
     public FakeZWaveStick Stick { get; }
 
-    public IReadOnlyDictionary<byte, SimulatedNode> Nodes { get; }
+    /// <summary>The modes and requests that add and remove nodes.</summary>
+    public SimulatedNetworkManagement Management { get; }
+
+    /// <summary>
+    /// The devices by node ID. A device whose node ID the controller does not list still answers on its ID, such as one
+    /// that was removed as failed and gets power again.
+    /// </summary>
+    public IReadOnlyDictionary<byte, SimulatedNode> Nodes => _nodes;
+
+    /// <summary>The number of following node list requests the controller answers with an invalid response.</summary>
+    public int InvalidNodeLists
+    {
+        get { lock (_lock) { return _invalidNodeLists; } }
+        set { lock (_lock) { _invalidNodeLists = value; } }
+    }
 
     public TimerRecordingTimeProvider Time { get; } = new();
 
@@ -76,6 +89,40 @@ internal sealed class SimulatedController : IZWaveTransport
     /// <summary>Connects a controller on the simulator's clock, which advances only when a test advances it.</summary>
     public Task<ZWaveController> ConnectAsync(ZWaveControllerOptions? options = null, ILoggerFactory? loggerFactory = null) =>
         ZWaveController.ConnectAsync(this, (options ?? new ZWaveControllerOptions()) with { TimeProvider = Time }, loggerFactory);
+
+    /// <summary>
+    /// Replaces the node list the controller has in its memory by its own node and the given ones. Neither a device nor a
+    /// connected host learns about it, so a connected host sees it only when it reads the list again.
+    /// </summary>
+    public void SetNetworkNodes(params byte[] nodeIds)
+    {
+        lock (_lock)
+        {
+            _networkNodeIds.Clear();
+            _networkNodeIds.UnionWith([OwnNodeId, .. nodeIds]);
+        }
+    }
+
+    /// <summary>Adds a node ID to the node list, as the controller does when it adds a device.</summary>
+    public void AddNetworkNode(byte nodeId)
+    {
+        lock (_lock)
+        {
+            _networkNodeIds.Add(nodeId);
+        }
+    }
+
+    /// <summary>Removes a node ID from the node list, as the controller does when it removes a device.</summary>
+    public void RemoveNetworkNode(byte nodeId)
+    {
+        lock (_lock)
+        {
+            _networkNodeIds.Remove(nodeId);
+        }
+    }
+
+    /// <summary>Adds a device, or replaces the one with the same node ID by another physical device.</summary>
+    public void SetNode(SimulatedNode node) => _nodes[node.NodeId] = node;
 
     /// <summary>Wakes a sleeping node up: it becomes reachable and sends a Wake Up Notification.</summary>
     public void WakeUp(byte nodeId)
@@ -130,8 +177,28 @@ internal sealed class SimulatedController : IZWaveTransport
         FunctionId.SendData => HandleSendData(request.Payload),
         FunctionId.RequestNodeInfo => HandleRequestNodeInfo(request.Payload[0]),
         FunctionId.SendDataAbort => [],
-        _ => null
+        FunctionId.GetSerialApiInitData => [Response(FunctionId.GetSerialApiInitData, GetNodeList())],
+        _ => Management.Handle(request)
     };
+
+    private byte[] GetNodeList()
+    {
+        if (TryReject(ref _invalidNodeLists))
+        {
+            return [0x05];
+        }
+
+        var nodeBitmask = new byte[29];
+        lock (_lock)
+        {
+            foreach (var nodeId in _networkNodeIds)
+            {
+                nodeBitmask[(nodeId - 1) / 8] |= (byte)(1 << ((nodeId - 1) % 8));
+            }
+        }
+
+        return [0x05, 0x08, 29, .. nodeBitmask, 0x05, 0x00];
+    }
 
     private byte[] GetProtocolInfo(byte nodeId)
     {

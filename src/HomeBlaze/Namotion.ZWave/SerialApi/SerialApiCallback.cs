@@ -2,7 +2,8 @@ namespace Namotion.ZWave.SerialApi;
 
 /// <summary>
 /// The callback a request expects after its response: the request frame the controller sends when the operation has
-/// finished. Only the transaction in flight accepts a callback, and only after its ACK.
+/// finished. Only the transaction in flight accepts a callback, and only after its ACK unless it
+/// <see cref="IsAwaitedWithoutResponse"/>.
 /// </summary>
 internal sealed class SerialApiCallback
 {
@@ -34,6 +35,31 @@ internal sealed class SerialApiCallback
         (frame, _) => frame.Function == FunctionId.ApplicationUpdate && AnswersNodeInfoRequest(frame.Payload, nodeId));
 
     /// <summary>
+    /// The result of RemoveFailedNode: function 0x61 with the given callback ID, which the caller put into the request, and
+    /// the status. Unlike the other responses, 0 says that the removal started. A missing response does not say that it did
+    /// not, so the callback is still awaited then.
+    /// </summary>
+    public static SerialApiCallback FailedNodeRemoval(byte callbackId, TimeSpan timeout) => new(
+        usesCallbackId: false,
+        abortsSendData: false,
+        (frame, _) => frame.Function == FunctionId.RemoveFailedNode && frame.Payload.Length >= 2 && frame.Payload[0] == callbackId)
+    {
+        Timeout = timeout,
+        IsAcceptedByZero = true,
+        IsAwaitedWithoutResponse = true
+    };
+
+    /// <summary>
+    /// The result of AssignSucReturnRoute and DeleteSucReturnRoute: the request's callback ID and the transmit status. The
+    /// function can be either of the two, as some 500 series controllers report a failure with the wrong one.
+    /// </summary>
+    public static SerialApiCallback SucReturnRoute { get; } = new(
+        usesCallbackId: true,
+        abortsSendData: false,
+        static (frame, callbackId) => frame.Function is FunctionId.AssignSucReturnRoute or FunctionId.DeleteSucReturnRoute
+            && frame.Payload.Length >= 2 && frame.Payload[0] == callbackId);
+
+    /// <summary>
     /// The SendDataAbort request frame, written for a callback that <see cref="AbortsSendData"/>; it has no response
     /// and no callback.
     /// </summary>
@@ -50,6 +76,15 @@ internal sealed class SerialApiCallback
     /// </summary>
     public bool AbortsSendData { get; }
 
+    /// <summary>How long the callback may take, or null for <see cref="ZWaveControllerOptions.CallbackTimeout"/>.</summary>
+    public TimeSpan? Timeout { get; private init; }
+
+    /// <summary>
+    /// Whether the callback is awaited also when the ACK or the response is missing, as the controller may have accepted the
+    /// request.
+    /// </summary>
+    public bool IsAwaitedWithoutResponse { get; private init; }
+
     /// <summary>
     /// Whether the request frame is this callback of the request with the given callback ID (0 when it has none).
     /// </summary>
@@ -64,12 +99,15 @@ internal sealed class SerialApiCallback
 
     /// <summary>
     /// Whether the response says the controller accepted the request, so that its callback follows: a first payload byte
-    /// other than 0, as SendData and RequestNodeInfo answer.
+    /// other than 0, and 0 for <see cref="FailedNodeRemoval"/>.
     /// </summary>
-    public static bool IsAccepted(DataFrame response) => response.Payload.Length >= 1 && response.Payload[0] != 0;
+    public bool IsAccepted(DataFrame response) => response.Payload is [var result, ..] && (result == 0) == IsAcceptedByZero;
 
     /// <summary>
-    /// Whether a callback that <see cref="SendData"/> matched reports that the node acknowledged the frame.
+    /// Whether a callback that <see cref="SendData"/> or <see cref="SucReturnRoute"/> matched reports that the node
+    /// acknowledged the frame.
     /// </summary>
-    public static bool IsTransmitted(DataFrame sendDataCallback) => sendDataCallback.Payload[1] == (byte)ZWaveTransmitStatus.Ok;
+    public static bool IsTransmitted(DataFrame callback) => callback.Payload[1] == (byte)ZWaveTransmitStatus.Ok;
+
+    private bool IsAcceptedByZero { get; init; }
 }
