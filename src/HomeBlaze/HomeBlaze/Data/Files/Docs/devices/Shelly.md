@@ -42,7 +42,7 @@ The password is optional and only needed when authentication is enabled on the d
 
 To protect a device without losing control of it, start with one that is not critical:
 
-1. Save the password in HomeBlaze. The form never shows a stored password: an empty field keeps it, and a changed host address removes it unless you enter it again. If you only change `hostAddress` in the configuration file, the password is kept and used for the new address.
+1. Save the password in HomeBlaze, and keep a copy of it in a safe place, such as a password manager. The form never shows a stored password: an empty field keeps it, and a changed host address removes it unless you enter it again. If you only change `hostAddress` in the configuration file, the password is kept and used for the new address.
 2. Enable authentication on the device with the same password. HomeBlaze uses the password as soon as the device asks for it.
 3. Check that the device stays connected, that the status also updates right after a change on the device (WebSocket) and that its commands work.
 
