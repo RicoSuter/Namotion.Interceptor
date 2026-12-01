@@ -1,10 +1,10 @@
-using HomeBlaze.Abstractions;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services.Tests.Attributes;
 using HomeBlaze.Services.Tests.Models;
 
 namespace HomeBlaze.Services.Tests;
 
-public class SubjectPathResolverExtensionsResolveDisplayablePropertyFromTests : SubjectPathResolverTestBase
+public class SubjectPathResolverExtensionsResolveShownPropertyFromTests : SubjectPathResolverTestBase
 {
     [Fact]
     public void WhenPathIsAPropertyName_ThenThePropertyOfTheSubjectIsResolved()
@@ -13,7 +13,7 @@ public class SubjectPathResolverExtensionsResolveDisplayablePropertyFromTests : 
         var subject = new TestContainer(Context) { Name = "Subject" };
 
         // Act
-        var property = Resolver.ResolveDisplayablePropertyFrom(nameof(TestContainer.Name), PathStyle.Canonical, subject);
+        var property = Resolver.ResolveShownPropertyFrom(nameof(TestContainer.Name), subject, UnrestrictedPermissions.Instance);
 
         // Assert
         Assert.NotNull(property);
@@ -21,15 +21,17 @@ public class SubjectPathResolverExtensionsResolveDisplayablePropertyFromTests : 
         Assert.Equal(nameof(TestContainer.Name), property.Name);
     }
 
-    [Fact]
-    public void WhenPathLeadsThroughAMember_ThenThePropertyOfTheMemberIsResolved()
+    [Theory]
+    [InlineData("Child/Name")]
+    [InlineData("./Child/Name")]
+    public void WhenPathLeadsThroughAMember_ThenThePropertyOfTheMemberIsResolved(string path)
     {
         // Arrange
         var child = new TestContainer(Context) { Name = "Child" };
         var subject = new TestContainer(Context) { Name = "Subject", Child = child };
 
         // Act
-        var property = Resolver.ResolveDisplayablePropertyFrom("Child/Name", PathStyle.Canonical, subject);
+        var property = Resolver.ResolveShownPropertyFrom(path, subject, UnrestrictedPermissions.Instance);
 
         // Assert
         Assert.NotNull(property);
@@ -44,8 +46,8 @@ public class SubjectPathResolverExtensionsResolveDisplayablePropertyFromTests : 
         var subject = new SecretConfigTestSubject(Context) { SecretKey = "s3cr3t" };
 
         // Act
-        var plain = Resolver.ResolveDisplayablePropertyFrom(nameof(SecretConfigTestSubject.PlainText), PathStyle.Canonical, subject);
-        var excluded = Resolver.ResolveDisplayablePropertyFrom(nameof(SecretConfigTestSubject.RawSource), PathStyle.Canonical, subject);
+        var plain = Resolver.ResolveShownPropertyFrom(nameof(SecretConfigTestSubject.PlainText), subject, UnrestrictedPermissions.Instance);
+        var excluded = Resolver.ResolveShownPropertyFrom(nameof(SecretConfigTestSubject.RawSource), subject, UnrestrictedPermissions.Instance);
 
         // Assert
         Assert.Null(plain);
@@ -62,7 +64,7 @@ public class SubjectPathResolverExtensionsResolveDisplayablePropertyFromTests : 
         var subject = new TestContainer(Context) { Name = "Subject", Child = new TestContainer(Context) { Name = "Child" } };
 
         // Act
-        var property = Resolver.ResolveDisplayablePropertyFrom(path, PathStyle.Canonical, subject);
+        var property = Resolver.ResolveShownPropertyFrom(path, subject, UnrestrictedPermissions.Instance);
 
         // Assert
         Assert.Null(property);
@@ -75,7 +77,7 @@ public class SubjectPathResolverExtensionsResolveDisplayablePropertyFromTests : 
         var subject = new TestContainer(Context) { Name = "Subject" };
 
         // Act
-        var property = Resolver.ResolveDisplayablePropertyFrom("Nothing/Name", PathStyle.Canonical, subject);
+        var property = Resolver.ResolveShownPropertyFrom("Nothing/Name", subject, UnrestrictedPermissions.Instance);
 
         // Assert
         Assert.Null(property);

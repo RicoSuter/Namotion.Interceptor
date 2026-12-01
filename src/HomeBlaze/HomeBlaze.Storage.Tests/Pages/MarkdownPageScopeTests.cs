@@ -7,6 +7,7 @@ using HomeBlaze.Storage.Internal;
 using HomeBlaze.Storage.Pages;
 using Microsoft.Extensions.DependencyInjection;
 using Namotion.Interceptor;
+using Namotion.Interceptor.Registry;
 
 namespace HomeBlaze.Storage.Tests.Pages;
 
@@ -355,7 +356,7 @@ public class MarkdownPageScopeTests
         // Assert
         Assert.Same(page, reference.Resolved);
         Assert.Equal("Page", resolver.ResolveScopedValue("../page.md/Title", PathStyle.Canonical, reference));
-        Assert.Equal("Page", resolver.ResolveValue("../page.md/Title", PathStyle.Canonical, reference));
+        Assert.Equal("Page", resolver.ResolveSubject("../page.md", PathStyle.Canonical, reference)?.TryGetRegisteredProperty("Title")?.GetValue());
     }
 
     [Fact]
