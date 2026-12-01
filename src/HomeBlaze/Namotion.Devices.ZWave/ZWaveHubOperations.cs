@@ -476,9 +476,10 @@ internal sealed class ZWaveHubOperations(ZWaveHub hub, Lock attemptLock) : IDisp
         hub.TryRun(() => hub.NetworkManagementState = state);
         hub.TryRun(() => hub.IsReconnectPending = isReconnectPending);
         hub.TryRun(() => hub.MayStillRemoveDevice = mayStillRemove);
-        hub.TryRun(() => hub.CurrentOperation = operation?.Kind ?? ZWaveHubOperationKind.None);
 
-        // After the operation, so that Stop Pairing stays enabled when the new one starts.
+        // Set before the operation and reset after it, so that Stop Pairing stays enabled from one pairing to the next.
+        hub.TryRun(() => hub.IsRestartingPairing |= isRestartingPairing);
+        hub.TryRun(() => hub.CurrentOperation = operation?.Kind ?? ZWaveHubOperationKind.None);
         hub.TryRun(() => hub.IsRestartingPairing = isRestartingPairing);
     }
 

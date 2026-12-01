@@ -1,5 +1,7 @@
+using System.Collections.Concurrent;
 using HomeBlaze.Abstractions.Devices;
 using Namotion.Devices.ZWave.Tests.Testing;
+using Namotion.Interceptor;
 using Namotion.Interceptor.Testing;
 using Namotion.ZWave;
 using Namotion.ZWave.Network;
@@ -308,6 +310,71 @@ public class ZWaveHubPairingRestartTests
     }
 
     [Fact]
+    public async Task WhenTheStateShowsTheEndOfTheFirstOperationAndItsRestartTogether_ThenStopPairingIsNeverDisabled()
+    {
+        // Arrange: a thread of the test holds its write of the state, so that the next write has both.
+        var simulator = CreateSimulator();
+        simulator.Management.StopAnswer = null;
+        var time = new ObservedTimeProvider(simulator.Time);
+        var observer = new WriteObserver(property =>
+            property.Subject is ZWaveHub && property.Name is nameof(ZWaveHub.MayStillRemoveDevice) or nameof(ZWaveHub.CurrentOperation) or nameof(ZWaveHub.IsRestartingPairing));
+        var hub = CreateHub(simulator, time, observer);
+        await using var running = await ZWaveTestHost.StartAsync(hub);
+        await WaitForReadyAsync(hub);
+        await hub.StartPairingAsync(FirstDuration, CancellationToken.None).WaitAsync(TestTimeouts.Default);
+        await AsyncTestHelpers.WaitUntilAsync(() => hub.IsPairing == true);
+        var writeHeld = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var writeReleased = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var isEnabled = new ConcurrentQueue<bool>();
+        var write = DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() =>
+        {
+            var thread = Environment.CurrentManagedThreadId;
+            observer.Written = () =>
+            {
+                if (!writeHeld.Task.IsCompleted)
+                {
+                    if (!hub.MayStillRemoveDevice && Environment.CurrentManagedThreadId == thread)
+                    {
+                        writeHeld.SetResult();
+                        writeReleased.Task.Wait(TestTimeouts.Default);
+                    }
+                }
+                else
+                {
+                    isEnabled.Enqueue(hub.StopPairing_IsEnabled);
+                }
+            };
+
+            // Again when another thread writes the state, which does this write instead.
+            while (!writeHeld.Task.IsCompleted)
+            {
+                hub.MayStillRemoveDevice = true;
+                hub.Operations.RefreshState();
+            }
+        });
+        await writeHeld.Task.WaitAsync(TestTimeouts.Default);
+
+        // Act: the stop comes before the restart, so it doesn't prevent it, and returns once the first operation ended.
+        var stop = hub.StopPairingAsync(CancellationToken.None);
+        var held = new HeldRestart(hub, time, beforeItGoesOn: null, CancellationToken.None);
+        await held.IsHeld.WaitAsync(TestTimeouts.Default);
+        await simulator.WaitForStopAsync(AddFunction);
+        simulator.Management.SendCallback(AddFunction, simulator.Management.StopCallbackId, SimulatedNetworkManagement.Done);
+        await stop.WaitAsync(TestTimeouts.Default);
+        writeReleased.SetResult();
+        await write.WaitAsync(TestTimeouts.Default);
+        await AsyncTestHelpers.WaitUntilAsync(() => hub is { CurrentOperation: ZWaveHubOperationKind.None, OperationBlockedReason: null, IsRestartingPairing: true });
+        held.Release();
+        await held.Call.WaitAsync(TestTimeouts.Default);
+        await AsyncTestHelpers.WaitUntilAsync(() => hub is { IsPairing: true, IsRestartingPairing: false });
+
+        // Assert
+        Assert.NotEmpty(isEnabled);
+        Assert.DoesNotContain(false, isEnabled);
+        Assert.Equal(2, simulator.CountStarts(AddFunction));
+    }
+
+    [Fact]
     public async Task WhenTwoCallsRestartPairing_ThenOnlyTheLastOneStartsItAgain()
     {
         // Arrange
@@ -380,12 +447,15 @@ public class ZWaveHubPairingRestartTests
         return simulator;
     }
 
-    private static ZWaveHub CreateHub(SimulatedController simulator, TimeProvider? time = null) =>
-        ZWaveTestHost.CreateHub(simulator, configure: hub =>
-        {
-            hub.HomeId = SimulatedController.HomeId;
-            hub.TimeProvider = time ?? hub.TimeProvider;
-        });
+    private static ZWaveHub CreateHub(SimulatedController simulator, TimeProvider? time = null, WriteObserver? observer = null) =>
+        ZWaveTestHost.Create(
+            simulator,
+            configure: hub =>
+            {
+                hub.HomeId = SimulatedController.HomeId;
+                hub.TimeProvider = time ?? hub.TimeProvider;
+            },
+            configureContext: context => context.WithService(() => observer ?? new WriteObserver(_ => false), _ => false)).Hub!;
 
     /// <summary>
     /// Restarts pairing, and holds the call when it starts to wait for the end of the first operation, after it stopped it.
