@@ -47,6 +47,12 @@
         access the switch.
     </MudText>
 
+    <MudText Typo="Typo.caption" Class="d-block mt-2">
+        Before you set the token on the switch, keep a copy of it in a safe place, because HomeBlaze does not show it
+        again, and check the other settings of the switch. Once the token is set, the web interface and Open Web UI may
+        no longer be accessible. The myStrom API documentation does not say how to change or remove the token then.
+    </MudText>
+
     @if (MyStromSwitch.GetWebInterfaceAddress(_ipAddress) is { } webInterfaceAddress)
     {
         <MudButton Variant="Variant.Text"
