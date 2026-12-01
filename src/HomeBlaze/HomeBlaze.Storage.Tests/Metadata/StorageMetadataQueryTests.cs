@@ -1,9 +1,7 @@
 using System.Collections.Immutable;
 using System.Text.Json;
-using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services.Metadata;
 using HomeBlaze.Storage.Abstractions.Metadata;
-using Namotion.Interceptor.Registry.Abstractions;
 
 namespace HomeBlaze.Storage.Tests.Metadata;
 
@@ -25,7 +23,7 @@ public class StorageMetadataQueryTests : StorageTestBase
     {
         // Arrange
         var storage = await ConnectWithTaggedDeviceAndChannelAsync();
-        var permissions = new QueryPermissions(canRead: member => !(member.IsMetadata() && member.Parent.Subject is MetadataTestChannel));
+        var permissions = new ReadablePermissions(canRead: member => !(member.IsMetadata() && member.Parent.Subject is MetadataTestChannel));
 
         // Act
         var matches = storage.SearchMetadata("floor-2", null, null, null, permissions);
@@ -39,7 +37,7 @@ public class StorageMetadataQueryTests : StorageTestBase
     {
         // Arrange
         var storage = await ConnectWithTaggedDeviceAndChannelAsync();
-        var permissions = new QueryPermissions(canShow: subject => subject.Subject is not MetadataTestChannel);
+        var permissions = new ReadablePermissions(canShow: subject => subject.Subject is not MetadataTestChannel);
 
         // Act
         var matches = storage.SearchMetadata("floor-2", null, null, null, permissions);
@@ -53,7 +51,7 @@ public class StorageMetadataQueryTests : StorageTestBase
     {
         // Arrange
         var storage = await ConnectWithTaggedDeviceAndChannelAsync();
-        var permissions = new QueryPermissions(getValue: member => member.Parent.Subject is MetadataTestDevice && member.IsMetadata()
+        var permissions = new ReadablePermissions(getValue: member => member.Parent.Subject is MetadataTestDevice && member.IsMetadata()
             ? ImmutableDictionary<string, JsonElement>.Empty
             : member.GetValue());
 
@@ -73,7 +71,7 @@ public class StorageMetadataQueryTests : StorageTestBase
         var device = (MetadataTestDevice)storage.Children["Shelly"];
         device.Meters = new Dictionary<string, MetadataTestChannel> { ["Main"] = device.Channel! };
         await storage.SetMetadataAsync("Shelly/Meters[Main]", null, Values("""{ "tags": ["floor-2"] }"""), CancellationToken.None);
-        var permissions = new QueryPermissions(canRead: member => !(member.Name == nameof(MetadataTestDevice.Channel) && member.Parent.Subject is MetadataTestDevice));
+        var permissions = new ReadablePermissions(canRead: member => !(member.Name == nameof(MetadataTestDevice.Channel) && member.Parent.Subject is MetadataTestDevice));
 
         // Act
         var matches = storage.SearchMetadata("floor-2", null, null, null, permissions);
@@ -89,7 +87,7 @@ public class StorageMetadataQueryTests : StorageTestBase
         WriteFile("Shelly.json", MetadataTestDevice.Serialize());
         var storage = await ConnectAsync();
         await storage.SetMetadataAsync("Shelly/Channel", null, Values("""{ "tags": ["floor-2"] }"""), CancellationToken.None);
-        var permissions = new QueryPermissions(canRead: member => !(member.Name == nameof(MetadataTestDevice.Channel) && member.Parent.Subject is MetadataTestDevice));
+        var permissions = new ReadablePermissions(canRead: member => !(member.Name == nameof(MetadataTestDevice.Channel) && member.Parent.Subject is MetadataTestDevice));
 
         // Act
         var matches = storage.SearchMetadata("floor-2", null, null, null, permissions);
@@ -103,7 +101,7 @@ public class StorageMetadataQueryTests : StorageTestBase
     {
         // Arrange
         var storage = await ConnectWithTaggedDeviceAndChannelAsync();
-        var permissions = new QueryPermissions(canShow: subject => subject.Subject is not MetadataTestDevice);
+        var permissions = new ReadablePermissions(canShow: subject => subject.Subject is not MetadataTestDevice);
 
         // Act
         var matches = storage.SearchMetadata("floor-2", null, null, null, permissions);
@@ -136,7 +134,7 @@ public class StorageMetadataQueryTests : StorageTestBase
         WriteFile("Docs/Readme.md", "# Readme");
         var storage = await ConnectAsync();
         var hidden = storage.Children["Shelly"];
-        var permissions = new QueryPermissions(canShow: subject => !ReferenceEquals(subject.Subject, hidden));
+        var permissions = new ReadablePermissions(canShow: subject => !ReferenceEquals(subject.Subject, hidden));
 
         // Act
         var order = storage.GetOrder(permissions);
@@ -154,7 +152,7 @@ public class StorageMetadataQueryTests : StorageTestBase
         var storage = await ConnectAsync();
         var folder = Assert.IsType<VirtualFolder>(storage.Children["Docs"]);
         var hidden = folder.Children["Shelly"];
-        var permissions = new QueryPermissions(canShow: subject => !ReferenceEquals(subject.Subject, hidden));
+        var permissions = new ReadablePermissions(canShow: subject => !ReferenceEquals(subject.Subject, hidden));
 
         // Act
         var order = folder.GetOrder(permissions);
@@ -169,47 +167,12 @@ public class StorageMetadataQueryTests : StorageTestBase
         // Arrange
         WriteFile("Pump.json", MetadataTestDevice.Serialize());
         var storage = await ConnectAsync();
-        var permissions = new QueryPermissions(canRead: member => member.Name != IMetadataContainer.ChildrenPropertyName);
+        var permissions = new ReadablePermissions(canRead: member => member.Name != IMetadataContainer.ChildrenPropertyName);
 
         // Act
         var order = storage.GetOrder(permissions);
 
         // Assert
         Assert.Empty(order);
-    }
-
-    // Reads and shows what the predicates allow, everything by default, and shows the values getValue returns.
-    private sealed class QueryPermissions(
-        Func<RegisteredSubjectProperty, bool>? canRead = null,
-        Func<RegisteredSubject, bool>? canShow = null,
-        Func<RegisteredSubjectProperty, object?>? getValue = null) : IUserPermissions
-    {
-        public event Action? Changed
-        {
-            add { }
-            remove { }
-        }
-
-        public bool CanRead(RegisteredSubjectProperty member) => canRead?.Invoke(member) ?? true;
-
-        public object? GetValue(RegisteredSubjectProperty member) => getValue is null ? member.GetValue() : getValue(member);
-
-        public bool CanWrite(RegisteredSubjectProperty member) => false;
-
-        public bool CanWriteMetadata(RegisteredSubject subject, string? propertyName) => false;
-
-        public bool CanInvoke(RegisteredSubjectProperty member) => false;
-
-        public bool CanAdminister(RegisteredSubjectProperty member) => false;
-
-        public bool CanReadHistory(RegisteredSubjectProperty member) => false;
-
-        public bool CanShow(RegisteredSubject subject) => canShow?.Invoke(subject) ?? true;
-
-        public bool HoldsAllRoles(IReadOnlyCollection<string> roles) => false;
-
-        public bool CanActThrough(IReadOnlyCollection<string> roles) => false;
-
-        public IReadOnlyList<string> GetRolesWithDenyRulesMissingFrom(IReadOnlyCollection<string> roles) => [];
     }
 }

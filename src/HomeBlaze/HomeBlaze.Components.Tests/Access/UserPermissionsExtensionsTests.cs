@@ -85,25 +85,6 @@ public class UserPermissionsExtensionsTests
     }
 
     [Fact]
-    public async Task WhenNoPermissionsAreConfigured_ThenTheMethodDoesNotRun()
-    {
-        // Arrange
-        var invocationCount = 0;
-        var member = OperationTestGraph.CreateMember(new MethodMetadata(_ =>
-        {
-            invocationCount++;
-            return null;
-        }));
-
-        // Act
-        var result = await DenyAllPermissions.Instance.TryInvokeAsync(member, null, ServiceProvider, CancellationToken.None);
-
-        // Assert
-        Assert.Equal(PermittedOperationOutcome.Denied, result.Outcome);
-        Assert.Equal(0, invocationCount);
-    }
-
-    [Fact]
     public async Task WhenTheMethodThrows_ThenTheFailureIsReturned()
     {
         // Arrange

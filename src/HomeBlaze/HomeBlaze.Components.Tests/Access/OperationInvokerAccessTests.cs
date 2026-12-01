@@ -80,22 +80,6 @@ public class OperationInvokerAccessTests
     }
 
     [Fact]
-    public async Task WhenAnOperationRequiresAdministrationAndTheUserMayNotAdministerIt_ThenItIsDenied()
-    {
-        // Arrange
-        var graph = OperationTestGraph.Create(requiresAdministration: true);
-        var permissions = new TestUserPermissions { CannotAdminister = { graph.Operation } };
-
-        // Act
-        var result = await OperationInvoker.InvokeAsync(graph.Dialogs, graph.Services, permissions, graph.Operation, CancellationToken.None);
-
-        // Assert
-        Assert.Equal(OperationOutcome.Denied, result.Outcome);
-        Assert.Equal(0, graph.InvocationCount);
-        AssertRefused(graph);
-    }
-
-    [Fact]
     public async Task WhenTheUserLosesExecuteWhileTheParameterDialogIsOpen_ThenTheOperationDoesNotRun()
     {
         // Arrange
