@@ -75,33 +75,6 @@ public class ZWaveHubOperationTests
     }
 
     [Theory]
-    [InlineData(90, 90)]
-    [InlineData(600, 300)]
-    public async Task WhenPairingStartsWithADuration_ThenItIsClampedToFiveMinutesAndACallWhileItWaitsRestartsIt(int seconds, int expectedSeconds)
-    {
-        // Arrange
-        var simulator = CreateSimulator();
-        var hub = CreateHub(simulator);
-        await using var running = await ZWaveTestHost.StartAsync(hub);
-        await WaitForReadyAsync(hub);
-        IPairingController pairing = hub;
-
-        // Act
-        await pairing.StartPairingAsync(TimeSpan.FromSeconds(60), CancellationToken.None).WaitAsync(TestTimeouts.Default);
-        simulator.Time.Advance(TimeSpan.FromSeconds(30));
-        await pairing.StartPairingAsync(TimeSpan.FromSeconds(seconds), CancellationToken.None).WaitAsync(TestTimeouts.Default);
-
-        // Assert
-        await AsyncTestHelpers.WaitUntilAsync(() =>
-            hub.CurrentOperation == ZWaveHubOperationKind.AddingDevice && hub.OperationDeadline == simulator.Time.GetUtcNow() + TimeSpan.FromSeconds(expectedSeconds));
-        Assert.Equal(1, simulator.CountStarts(AddFunction));
-        Assert.True(hub.StartPairing_IsEnabled);
-        Assert.True(hub.StopPairing_IsEnabled);
-        Assert.False(hub.StartRemovingDevice_IsEnabled);
-        Assert.False(hub.StopRemovingDevice_IsEnabled);
-    }
-
-    [Theory]
     [InlineData(0)]
     [InlineData(-1)]
     public async Task WhenTheDurationIsNotPositive_ThenStartingThrowsAlsoWhenItCannotStart(int seconds)
@@ -114,33 +87,6 @@ public class ZWaveHubOperationTests
         await Assert.ThrowsAsync<InvalidOperationException>(() => hub.StartPairingAsync(null, CancellationToken.None));
         await hub.StopPairingAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
         await hub.StopRemovingDeviceAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
-    }
-
-    [Fact]
-    public async Task WhenPairingIsStartedAgainBeforeTheStickIsReady_ThenItWaitsForTheSameStartAndThenRestartsTheTime()
-    {
-        // Arrange
-        var simulator = CreateSimulator();
-        simulator.Management.ReportsReady = false;
-        var hub = CreateHub(simulator);
-        await using var running = await ZWaveTestHost.StartAsync(hub);
-        await WaitForReadyAsync(hub);
-
-        // Act
-        var first = hub.StartPairingAsync(TimeSpan.FromSeconds(60), CancellationToken.None);
-        await AsyncTestHelpers.WaitUntilAsync(() => simulator.CountStarts(AddFunction) == 1);
-        var second = hub.StartPairingAsync(TimeSpan.FromSeconds(200), CancellationToken.None);
-        var isSecondDoneBefore = second.IsCompleted;
-        var isPairingBefore = hub.IsPairing;
-        simulator.Management.SendProgress(SimulatedNetworkManagement.LearnReady);
-        await first.WaitAsync(TestTimeouts.Default);
-        await second.WaitAsync(TestTimeouts.Default);
-
-        // Assert
-        Assert.False(isSecondDoneBefore);
-        Assert.False(isPairingBefore);
-        await AsyncTestHelpers.WaitUntilAsync(() => hub.OperationDeadline == simulator.Time.GetUtcNow() + TimeSpan.FromSeconds(200));
-        Assert.Equal(1, simulator.CountStarts(AddFunction));
     }
 
     [Fact]
@@ -160,7 +106,7 @@ public class ZWaveHubOperationTests
         await hub.StopPairingAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
 
         // Assert
-        Assert.Equal("The time can no longer be restarted, as a device was found or pairing ends.", exception.Message);
+        Assert.Equal("Pairing does not start again, as a device was found. The stick finishes with this device.", exception.Message);
         Assert.Equal(ZWaveNetworkOperationStep.DeviceFound, hub.OperationStep);
         Assert.False(hub.StartPairing_IsEnabled);
         Assert.Empty(simulator.GetStops(AddFunction));
@@ -648,9 +594,10 @@ public class ZWaveHubOperationTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task WhenTheContextThatStartedAnOperationIsBlocked_ThenTheHubStillStops(bool isReady)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task WhenTheContextThatStartedAnOperationIsBlocked_ThenTheHubStillStartsItAndStops(bool isReady, bool isRestart)
     {
         // Arrange
         var simulator = CreateSimulator();
@@ -658,19 +605,24 @@ public class ZWaveHubOperationTests
         var hub = CreateHub(simulator);
         await hub.StartAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
         await WaitForReadyAsync(hub);
+        if (isRestart)
+        {
+            await hub.StartPairingAsync(null, CancellationToken.None).WaitAsync(TestTimeouts.Default);
+        }
+
         var start = Task.CompletedTask;
         await DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() =>
         {
             SynchronizationContext.SetSynchronizationContext(new BlockedSynchronizationContext());
             start = hub.StartPairingAsync(null, CancellationToken.None);
         }).WaitAsync(TestTimeouts.Default);
-        await AsyncTestHelpers.WaitUntilAsync(() => simulator.Management.Mode == SimulatedControllerMode.Adding && (!isReady || hub.IsPairing == true));
+        await AsyncTestHelpers.WaitUntilAsync(() => simulator.CountStarts(AddFunction) == (isRestart ? 2 : 1) && (!isReady || hub.IsPairing == true));
 
         // Act
         await hub.StopAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
 
-        // Assert: the caller's method itself waits for its context.
-        Assert.False(start.IsCompleted);
+        // Assert: the caller's method itself waits for its context, unless it left the context to restart pairing.
+        Assert.True(isRestart || !start.IsCompleted);
         Assert.Equal(SimulatedControllerMode.Idle, simulator.Management.Mode);
         await AsyncTestHelpers.WaitUntilAsync(() => hub.CurrentOperation == ZWaveHubOperationKind.None);
         hub.Dispose();
@@ -902,9 +854,18 @@ public class ZWaveHubOperationTests
         await using var running = await ZWaveTestHost.StartAsync(hub);
         await WaitForSwitchAsync(hub, 20, 0);
         await WaitForReadyAsync(hub);
-        var timers = simulator.Time.Timers.Count(timer => timer.DueTime == NetworkOperationLimits.Ready);
+
+        // Other requests have timers with the same time, so they are counted before the ACK of the start.
+        var timers = 0;
+        simulator.Stick.AcknowledgementHandler = request =>
+        {
+            Volatile.Write(ref timers, request.Function == AddFunction ? simulator.Time.Timers.Count(timer => timer.DueTime == NetworkOperationLimits.Ready) : timers);
+            return null;
+        };
         var start = hub.StartPairingAsync(null, CancellationToken.None);
-        await simulator.Time.WaitForTimerAsync(NetworkOperationLimits.Ready, timers + 1);
+        await AsyncTestHelpers.WaitUntilAsync(() => simulator.CountStarts(AddFunction) == 1);
+        await simulator.Time.WaitForTimerAsync(NetworkOperationLimits.Ready, Volatile.Read(ref timers) + 1);
+        var restart = hub.StartPairingAsync(null, CancellationToken.None);
         var stop = Task.CompletedTask;
         time.Read = () =>
         {
@@ -912,12 +873,15 @@ public class ZWaveHubOperationTests
             stop = hub.StopPairingAsync(CancellationToken.None);
         };
 
-        // Act
+        // Act: the start succeeds, but the restart that waited for it does not start pairing again.
         simulator.Management.SendProgress(SimulatedNetworkManagement.LearnReady);
         await start.WaitAsync(TestTimeouts.Default);
         await stop.WaitAsync(TestTimeouts.Default);
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => restart.WaitAsync(TestTimeouts.Default));
 
         // Assert
+        Assert.Equal("Pairing does not start again, as it was stopped or something else was started meanwhile.", exception.Message);
+        Assert.Equal(1, simulator.CountStarts(AddFunction));
         Assert.Equal(SimulatedControllerMode.Idle, simulator.Management.Mode);
         Assert.Equal(TimeSpan.Zero, simulator.Time.Elapsed);
         await AsyncTestHelpers.WaitUntilAsync(() => hub.LastOperationResult == "No device was found.");
@@ -941,24 +905,6 @@ public class ZWaveHubOperationTests
         {
             // Blocked.
         }
-    }
-
-    /// <summary>Runs a callback whenever the time is read.</summary>
-    private sealed class ObservedTimeProvider(TimeProvider time) : TimeProvider
-    {
-        public Action? Read { get; set; }
-
-        public override long TimestampFrequency => time.TimestampFrequency;
-
-        public override DateTimeOffset GetUtcNow()
-        {
-            Read?.Invoke();
-            return time.GetUtcNow();
-        }
-
-        public override long GetTimestamp() => time.GetTimestamp();
-
-        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) => time.CreateTimer(callback, state, dueTime, period);
     }
 
     private static bool IsState(PropertyReference property) =>

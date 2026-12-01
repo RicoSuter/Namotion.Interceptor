@@ -56,11 +56,11 @@ public partial class ZWaveHub : IPairingController
     [PropertyAttribute("StartPairing", KnownAttributes.IsEnabled)]
     public bool StartPairing_IsEnabled =>
         (OperationController?.SupportsAddNode == true && OperationBlockedReason is null) ||
-        (CurrentOperation == ZWaveHubOperationKind.AddingDevice && OperationStep is ZWaveNetworkOperationStep.Starting or ZWaveNetworkOperationStep.WaitingForDevice);
+        this is { CurrentOperation: ZWaveHubOperationKind.AddingDevice, OperationStep: ZWaveNetworkOperationStep.Starting } or { IsPairing: true };
 
     [Derived]
     [PropertyAttribute("StopPairing", KnownAttributes.IsEnabled)]
-    public bool StopPairing_IsEnabled => CurrentOperation == ZWaveHubOperationKind.AddingDevice;
+    public bool StopPairing_IsEnabled => CurrentOperation == ZWaveHubOperationKind.AddingDevice || IsRestartingPairing;
 
     [Derived]
     [PropertyAttribute("StartRemovingDevice", KnownAttributes.IsEnabled)]
@@ -77,6 +77,9 @@ public partial class ZWaveHub : IPairingController
 
     internal partial bool IsReconnectPending { get; set; }
 
+    /// <summary>Gets or sets whether a call restarts pairing, also between the two operations.</summary>
+    internal partial bool IsRestartingPairing { get; set; }
+
     /// <summary>Gets or sets whether the stick may still remove a failed device, as the result was unclear.</summary>
     internal partial bool MayStillRemoveDevice { get; set; }
 
@@ -87,12 +90,15 @@ public partial class ZWaveHub : IPairingController
 
     /// <summary>
     /// Makes the stick wait for a device to add without encryption (no S0/S2), and returns once it is ready. Null waits 2
-    /// minutes, and the longest time is 5 minutes. While the stick waits or gets ready, another call restarts the time.
-    /// <see cref="LastOperationResult"/> shows the result.
+    /// minutes, and the longest time is 5 minutes. While pairing runs and no device was found, another call stops it once the
+    /// stick is ready, and starts it again with the new duration. The last such call counts, and
+    /// <see cref="StopPairingAsync"/> prevents the new start. <see cref="LastOperationResult"/> shows the result.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="duration"/> is zero or negative, also when pairing can't start.</exception>
     /// <exception cref="InvalidOperationException">
-    /// It can't start, see <see cref="OperationBlockedReason"/>, a device was already found, or pairing was stopped before the stick was ready.
+    /// It can't start, see <see cref="OperationBlockedReason"/>, or pairing was stopped before the stick was ready. Or it can't
+    /// start again: a device was found, which the stick finishes, the result of the stopped pairing is unclear, stopping takes
+    /// longer than 10 s and goes on, the hub closed the connection, or another call stopped pairing or started an operation.
     /// </exception>
     /// <exception cref="ZWaveException">The stick did not start; the hub makes sure that it stops.</exception>
     /// <exception cref="ObjectDisposedException">The hub closed the connection while it started, as it stopped.</exception>
@@ -103,6 +109,7 @@ public partial class ZWaveHub : IPairingController
     /// <summary>
     /// Stops waiting for a device to add: cancels the start, or returns once the stick was stopped, after at most 10 s.
     /// Returns at once when a device was already found, which the stick finishes, and does nothing when no pairing runs.
+    /// Always prevents that a running call of <see cref="StartPairingAsync"/> starts pairing again.
     /// </summary>
     [Operation(Title = "Stop Pairing", Icon = "Stop", Position = 3, Description = "Stops waiting for a device to add. A device that was already found is still finished.")]
     [Category("Pairing")]

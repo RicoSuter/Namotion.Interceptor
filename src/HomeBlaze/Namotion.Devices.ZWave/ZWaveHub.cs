@@ -64,6 +64,7 @@ public partial class ZWaveHub : BackgroundService, IConfigurable, IMonitoredServ
         OperationController = null;
         NetworkManagementState = null;
         IsReconnectPending = false;
+        IsRestartingPairing = false;
         MayStillRemoveDevice = false;
     }
 

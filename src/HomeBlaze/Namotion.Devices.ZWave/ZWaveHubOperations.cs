@@ -25,6 +25,10 @@ internal sealed class ZWaveHubOperations(ZWaveHub hub, Lock attemptLock) : IDisp
     private string? _lastResult;
     private DateTimeOffset? _lastResultTime;
 
+    // Guarded by the hub's attempt lock: the last call that restarts pairing, the only one that may start it again. Null
+    // once the call ended, or once Stop Pairing was called or any operation was reserved, also between the two pairings.
+    private object? _pairingRestart;
+
     // Guarded by the hub's attempt lock: set while the stick may still remove a failed device, also in later connections.
     private ITimer? _removalTimer;
     private bool _isDisposed;
@@ -32,9 +36,12 @@ internal sealed class ZWaveHubOperations(ZWaveHub hub, Lock attemptLock) : IDisp
     // The requested writes of the state that are not done yet. Without a lock, as a write runs observers.
     private int _pendingStateWrites;
 
-    /// <summary>Opens the pairing window, or restarts the one that is open or being opened.</summary>
+    /// <summary>
+    /// Starts pairing. While pairing runs, stops it once the stick is ready, waits until its result was handled, for at most
+    /// <see cref="StopTimeout"/>, and then starts it again.
+    /// </summary>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="duration"/> is zero or negative.</exception>
-    /// <exception cref="InvalidOperationException">It can't be started, or a device was already found.</exception>
+    /// <exception cref="InvalidOperationException">It can't be started, also for each reason that prevents starting it again.</exception>
     public async Task StartPairingAsync(TimeSpan? duration, CancellationToken cancellationToken)
     {
         if (duration <= TimeSpan.Zero)
@@ -45,29 +52,8 @@ internal sealed class ZWaveHubOperations(ZWaveHub hub, Lock attemptLock) : IDisp
         var window = duration ?? ZWaveNetworkOperation.DefaultWindow;
         window = window < ZWaveNetworkOperation.MaximumWindow ? window : ZWaveNetworkOperation.MaximumWindow;
 
-        ZWaveHubOperation operation;
-        bool isRestart;
-        lock (attemptLock)
-        {
-            isRestart = _current is { Kind: ZWaveHubOperationKind.AddingDevice };
-            operation = isRestart ? _current! : Reserve(ZWaveHubOperationKind.AddingDevice, hub.Controller);
-        }
-
-        if (!isRestart)
-        {
-            await StartAsync(operation, token => operation.Controller.StartAddNodeAsync(window, nodeId => OnNodeIdAssignedAsync(operation, nodeId), token), cancellationToken);
-            return;
-        }
-
-        var network = await operation.Started.Task.WaitAsync(cancellationToken);
-        try
-        {
-            network.RestartWindow(window);
-        }
-        catch (InvalidOperationException exception)
-        {
-            throw new InvalidOperationException("The time can no longer be restarted, as a device was found or pairing ends.", exception);
-        }
+        var operation = await ReservePairingAsync(cancellationToken).ConfigureAwait(false);
+        await StartAsync(operation, token => operation.Controller.StartAddNodeAsync(window, nodeId => OnNodeIdAssignedAsync(operation, nodeId), token), cancellationToken);
     }
 
     /// <summary>Makes the stick wait for a device to remove.</summary>
@@ -87,13 +73,19 @@ internal sealed class ZWaveHubOperations(ZWaveHub hub, Lock attemptLock) : IDisp
 
     /// <summary>
     /// Stops the operation of the kind, if one runs: cancels its start, or waits for its end, for at most
-    /// <see cref="StopTimeout"/>. Once a device was found, it returns at once and the operation goes on.
+    /// <see cref="StopTimeout"/>. Once a device was found, it returns at once and the operation goes on. Stopping pairing
+    /// also prevents that a running call starts it again.
     /// </summary>
     public async Task StopAsync(ZWaveHubOperationKind kind, CancellationToken cancellationToken)
     {
         ZWaveHubOperation operation;
         lock (attemptLock)
         {
+            if (kind == ZWaveHubOperationKind.AddingDevice)
+            {
+                _pairingRestart = null;
+            }
+
             if (_current is null || _current.Kind != kind)
             {
                 return;
@@ -105,14 +97,7 @@ internal sealed class ZWaveHubOperations(ZWaveHub hub, Lock attemptLock) : IDisp
             operation.Network?.RequestStop();
         }
 
-        try
-        {
-            await Task.WhenAny(operation.Handled.Task, operation.DeviceFound.Task).WaitAsync(StopTimeout, hub.TimeProvider, cancellationToken);
-        }
-        catch (TimeoutException)
-        {
-            // The cleanup continues, and the state shows its step.
-        }
+        await TryWaitForEndAsync(operation, cancellationToken);
     }
 
     /// <summary>Under the hub's attempt lock: throws while an operation runs.</summary>
@@ -218,8 +203,94 @@ internal sealed class ZWaveHubOperations(ZWaveHub hub, Lock attemptLock) : IDisp
                 throw new InvalidOperationException(reason);
             }
 
+            _pairingRestart = null;
             _current = new ZWaveHubOperation(kind, controller!);
             return _current;
+        }
+    }
+
+    // Reserves pairing. While it already runs, stops it first and reserves it again, unless something came between them. The
+    // last check and the reservation are one step. Holds no lock and no reservation while it waits.
+    private async Task<ZWaveHubOperation> ReservePairingAsync(CancellationToken cancellationToken)
+    {
+        var restart = new object();
+        ZWaveHubOperation previous;
+        lock (attemptLock)
+        {
+            if (_current is not { Kind: ZWaveHubOperationKind.AddingDevice })
+            {
+                return Reserve(ZWaveHubOperationKind.AddingDevice, hub.Controller);
+            }
+
+            previous = _current;
+            _pairingRestart = restart;
+        }
+
+        try
+        {
+            await StopToRestartAsync(previous, cancellationToken).ConfigureAwait(false);
+            lock (attemptLock)
+            {
+                if (_pairingRestart != restart)
+                {
+                    throw new InvalidOperationException("Pairing does not start again, as it was stopped or something else was started meanwhile.");
+                }
+
+                // Also after a reconnect that is already complete.
+                if (hub.Controller != previous.Controller)
+                {
+                    throw new InvalidOperationException("Pairing does not start again, as the hub closed the connection meanwhile.");
+                }
+
+                return Reserve(ZWaveHubOperationKind.AddingDevice, previous.Controller);
+            }
+        }
+        catch
+        {
+            lock (attemptLock)
+            {
+                _pairingRestart = _pairingRestart == restart ? null : _pairingRestart;
+            }
+
+            RefreshState();
+            throw;
+        }
+    }
+
+    private async Task StopToRestartAsync(ZWaveHubOperation operation, CancellationToken cancellationToken)
+    {
+        var network = await operation.Started.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        network.RequestStop();
+        if (!await TryWaitForEndAsync(operation, cancellationToken).ConfigureAwait(false))
+        {
+            throw new InvalidOperationException($"Pairing does not start again, as stopping it takes longer than {StopTimeout.TotalSeconds} s. It is still being stopped.");
+        }
+
+        if (network.IsDeviceFound)
+        {
+            throw new InvalidOperationException("Pairing does not start again, as a device was found. The stick finishes with this device.");
+        }
+
+        // It already completed, as its result was handled.
+        var result = await network.Completion.ConfigureAwait(false);
+        if (result.Outcome != ZWaveNetworkOperationOutcome.NoDevice)
+        {
+            throw new InvalidOperationException("Pairing does not start again, as the result of the stopped one is unclear.");
+        }
+    }
+
+    // Returns whether the result of the operation was handled or a device was found within the time. Otherwise, the operation
+    // goes on, and the state shows its step.
+    private async Task<bool> TryWaitForEndAsync(ZWaveHubOperation operation, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await Task.WhenAny(operation.Handled.Task, operation.DeviceFound.Task).WaitAsync(StopTimeout, hub.TimeProvider, cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+        catch (TimeoutException)
+        {
+            return false;
         }
     }
 
@@ -375,6 +446,7 @@ internal sealed class ZWaveHubOperations(ZWaveHub hub, Lock attemptLock) : IDisp
         ZWaveController? controller;
         ZWaveHubOperation? operation;
         ZWaveNetworkOperation? network;
+        bool isRestartingPairing;
         bool isReconnectPending;
         bool mayStillRemove;
         string? lastResult;
@@ -384,6 +456,7 @@ internal sealed class ZWaveHubOperations(ZWaveHub hub, Lock attemptLock) : IDisp
             controller = hub.Controller;
             operation = _current;
             network = operation?.Network;
+            isRestartingPairing = _pairingRestart is not null;
             isReconnectPending = _isReconnectPending;
             mayStillRemove = _removalTimer is not null;
             lastResult = _lastResult;
@@ -404,6 +477,9 @@ internal sealed class ZWaveHubOperations(ZWaveHub hub, Lock attemptLock) : IDisp
         hub.TryRun(() => hub.IsReconnectPending = isReconnectPending);
         hub.TryRun(() => hub.MayStillRemoveDevice = mayStillRemove);
         hub.TryRun(() => hub.CurrentOperation = operation?.Kind ?? ZWaveHubOperationKind.None);
+
+        // After the operation, so that Stop Pairing stays enabled when the new one starts.
+        hub.TryRun(() => hub.IsRestartingPairing = isRestartingPairing);
     }
 
     // Null until this connection confirmed STOP. True from the ready stick until a device is found, or until the operation
