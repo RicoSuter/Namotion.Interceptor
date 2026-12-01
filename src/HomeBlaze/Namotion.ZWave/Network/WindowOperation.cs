@@ -216,15 +216,12 @@ internal abstract class WindowOperation : ZWaveNetworkOperation
         return false;
     }
 
-    // Its time starts now, but the longest one when the driver took the start. Now also for the latter when LEARN_READY is
-    // the one of an older operation with the same ID, so that the start was not taken yet.
+    // Its time starts now, but the longest one when the driver took the start. The start was not taken yet when LEARN_READY
+    // is the one of an older operation with the same ID.
     private OperationDeadline OpenWindow()
     {
-        var timeProvider = Network.Options.TimeProvider;
-        var startedAt = StartClaim.TakenAt ?? timeProvider.GetTimestamp();
-        var elapsed = timeProvider.GetElapsedTime(startedAt);
-        var limit = elapsed + _window < MaximumWindow ? elapsed + _window : MaximumWindow;
-        return new OperationDeadline(startedAt, limit, timeProvider.GetUtcNow() + limit - elapsed);
+        var longest = StartClaim.TakenAt is { } takenAt ? MaximumWindow - Network.Options.TimeProvider.GetElapsedTime(takenAt) : MaximumWindow;
+        return StartDeadline(_window < longest ? _window : longest);
     }
 
     private async Task<ZWaveNetworkOperationResult> CleanUpAsync()
