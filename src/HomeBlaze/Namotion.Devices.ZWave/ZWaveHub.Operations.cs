@@ -1,0 +1,128 @@
+using System.ComponentModel;
+using HomeBlaze.Abstractions;
+using HomeBlaze.Abstractions.Attributes;
+using HomeBlaze.Abstractions.Devices;
+using Namotion.Interceptor.Attributes;
+using Namotion.Interceptor.Registry.Attributes;
+using Namotion.ZWave;
+
+namespace Namotion.Devices.ZWave;
+
+// Adding and removing devices. The logic is in ZWaveHubOperations, which also writes the state.
+public partial class ZWaveHub : IPairingController
+{
+    /// <inheritdoc />
+    [State(IsDiscrete = true, Position = 190)]
+    [Category("Pairing")]
+    public partial bool? IsPairing { get; internal set; }
+
+    /// <summary>Gets whether a device is added or removed, until the result has been handled.</summary>
+    [State(IsDiscrete = true, Position = 191)]
+    [Category("Pairing")]
+    public partial ZWaveHubOperationKind CurrentOperation { get; internal set; }
+
+    /// <summary>Gets the step of <see cref="CurrentOperation"/>, or null without one.</summary>
+    [State(IsDiscrete = true, Position = 192)]
+    [Category("Pairing")]
+    public partial ZWaveNetworkOperationStep? OperationStep { get; internal set; }
+
+    /// <summary>Gets when the stick stops waiting for a device, or null while it does not wait for one.</summary>
+    [State(Position = 193)]
+    [Category("Pairing")]
+    public partial DateTimeOffset? OperationDeadline { get; internal set; }
+
+    /// <summary>Gets the result of the last operation since the start of the application.</summary>
+    [State(Position = 194)]
+    [Category("Pairing")]
+    public partial string? LastOperationResult { get; internal set; }
+
+    /// <summary>Gets when the last operation ended.</summary>
+    [State(Position = 195)]
+    [Category("Pairing")]
+    public partial DateTimeOffset? LastOperationTime { get; internal set; }
+
+    /// <summary>Gets why no device can be added or removed now, or null when one can, if the stick supports it.</summary>
+    [Derived]
+    [State(Position = 196)]
+    [Category("Pairing")]
+    public string? OperationBlockedReason => ZWaveHubOperationText.GetBlockedReason(
+        IsConnected,
+        HomeId is { } homeId && homeId == ConnectedHomeId,
+        NetworkManagementState,
+        CurrentOperation != ZWaveHubOperationKind.None || IsReconnectPending,
+        MayStillRemoveDevice);
+
+    [Derived]
+    [PropertyAttribute("StartPairing", KnownAttributes.IsEnabled)]
+    public bool StartPairing_IsEnabled =>
+        (OperationController?.SupportsAddNode == true && OperationBlockedReason is null) ||
+        (CurrentOperation == ZWaveHubOperationKind.AddingDevice && OperationStep is ZWaveNetworkOperationStep.Starting or ZWaveNetworkOperationStep.WaitingForDevice);
+
+    [Derived]
+    [PropertyAttribute("StopPairing", KnownAttributes.IsEnabled)]
+    public bool StopPairing_IsEnabled => CurrentOperation == ZWaveHubOperationKind.AddingDevice;
+
+    [Derived]
+    [PropertyAttribute("StartRemovingDevice", KnownAttributes.IsEnabled)]
+    public bool StartRemovingDevice_IsEnabled => OperationController?.SupportsRemoveNode == true && OperationBlockedReason is null;
+
+    [Derived]
+    [PropertyAttribute("StopRemovingDevice", KnownAttributes.IsEnabled)]
+    public bool StopRemovingDevice_IsEnabled => CurrentOperation == ZWaveHubOperationKind.RemovingDevice;
+
+    /// <summary>Gets or sets the connected controller, or null; tracked, unlike <see cref="Controller"/>, for the derived properties.</summary>
+    internal partial ZWaveController? OperationController { get; set; }
+
+    internal partial ZWaveNetworkManagementState? NetworkManagementState { get; set; }
+
+    internal partial bool IsReconnectPending { get; set; }
+
+    /// <summary>Gets or sets whether the stick may still remove a failed device, as the result was unclear.</summary>
+    internal partial bool MayStillRemoveDevice { get; set; }
+
+    /// <summary>Gets whether the removal of a failed device can be started now.</summary>
+    internal bool CanRemoveFailedDevice => OperationController?.SupportsRemoveFailedNode == true && OperationBlockedReason is null;
+
+    internal ZWaveHubOperations Operations { get; }
+
+    /// <summary>
+    /// Makes the stick wait for a device to add without encryption (no S0/S2), and returns once it is ready. Null waits 2
+    /// minutes, and the longest time is 5 minutes. While the stick waits or gets ready, another call restarts the time.
+    /// <see cref="LastOperationResult"/> shows the result.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="duration"/> is zero or negative, also when pairing can't start.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// It can't start, see <see cref="OperationBlockedReason"/>, a device was already found, or pairing was stopped before the stick was ready.
+    /// </exception>
+    /// <exception cref="ZWaveException">The stick did not start; the hub makes sure that it stops.</exception>
+    /// <exception cref="ObjectDisposedException">The hub closed the connection while it started, as it stopped.</exception>
+    [Operation(Title = "Start Pairing", Icon = "Add", Position = 2, Description = "Makes the stick wait for a device to add without encryption (no S0/S2): start the inclusion on the device, as its manual describes. An empty duration waits 2 minutes, the longest is 5 minutes.")]
+    [Category("Pairing")]
+    public Task StartPairingAsync(TimeSpan? duration, CancellationToken cancellationToken) => Operations.StartPairingAsync(duration, cancellationToken);
+
+    /// <summary>
+    /// Stops waiting for a device to add: cancels the start, or returns once the stick was stopped, after at most 10 s.
+    /// Returns at once when a device was already found, which the stick finishes, and does nothing when no pairing runs.
+    /// </summary>
+    [Operation(Title = "Stop Pairing", Icon = "Stop", Position = 3, Description = "Stops waiting for a device to add. A device that was already found is still finished.")]
+    [Category("Pairing")]
+    public Task StopPairingAsync(CancellationToken cancellationToken) => Operations.StopAsync(ZWaveHubOperationKind.AddingDevice, cancellationToken);
+
+    /// <summary>
+    /// Makes the stick wait 2 minutes for a device to remove, also one of another network, and returns once it is ready.
+    /// The hub reconnects afterwards, and <see cref="LastOperationResult"/> shows the result.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">It can't start, see <see cref="OperationBlockedReason"/>, or it was stopped before the stick was ready.</exception>
+    /// <exception cref="ZWaveException">The stick did not start; the hub makes sure that it stops.</exception>
+    /// <exception cref="ObjectDisposedException">The hub closed the connection while it started, as it stopped.</exception>
+    [Operation(Title = "Start Removing Device", Icon = "Remove", Position = 4, RequiresConfirmation = true, Description = ZWaveHubOperationText.RemoveDescription)]
+    [Category("Pairing")]
+    public Task StartRemovingDeviceAsync(CancellationToken cancellationToken) => Operations.StartRemovingAsync(cancellationToken);
+
+    /// <summary>Stops waiting for a device to remove, as <see cref="StopPairingAsync"/> does for one to add.</summary>
+    [Operation(Title = "Stop Removing Device", Icon = "Stop", Position = 5, Description = "Stops waiting for a device to remove. A device that was already found is still finished.")]
+    [Category("Pairing")]
+    public Task StopRemovingDeviceAsync(CancellationToken cancellationToken) => Operations.StopAsync(ZWaveHubOperationKind.RemovingDevice, cancellationToken);
+
+    private void OnNetworkManagementStateChanged(object? sender, EventArgs eventArgs) => Operations.RefreshState();
+}

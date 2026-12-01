@@ -1,6 +1,7 @@
 @using System.Collections.Immutable
 @attribute [SubjectComponent(SubjectComponentType.Edit, typeof(ZWaveHub))]
 @implements ISubjectEditComponent
+@inject ISnackbar Snackbar
 
 @if (IsCreating || Hub is null)
 {
@@ -38,6 +39,8 @@ else
                         <tbody>
                             @foreach (var nodeId in nodeIds)
                             {
+                                // Before the values of the row, so that an edit of values that are deleted from here on is not saved.
+                                var version = Hub.GetDeviceConfigurationVersion(nodeId);
                                 var device = Hub.Devices.GetValueOrDefault(nodeId);
                                 var configuration = GetConfiguration(Hub, nodeId);
                                 // The node list is known only while the stick of the configured network is connected.
@@ -60,15 +63,15 @@ else
                                         }
                                     </td>
                                     <td>
-                                        <MudTextField T="string" Value="@configuration.Name" ValueChanged="@(value => ChangeConfiguration(Hub, nodeId, GetConfiguration(Hub, nodeId) with { Name = string.IsNullOrEmpty(value) ? null : value }))" Immediate="true" Margin="Margin.Dense" aria-label="@($"Name of node {nodeId}")" />
+                                        <MudTextField T="string" Value="@configuration.Name" ValueChanged="@(value => ChangeConfiguration(Hub, nodeId, version, GetConfiguration(Hub, nodeId) with { Name = string.IsNullOrEmpty(value) ? null : value }))" Immediate="true" Margin="Margin.Dense" aria-label="@($"Name of node {nodeId}")" />
                                     </td>
                                     <td>
-                                        <MudCheckBox T="bool" Value="@configuration.IsHidden" ValueChanged="@(value => ChangeConfiguration(Hub, nodeId, GetConfiguration(Hub, nodeId) with { IsHidden = value }))" aria-label="@($"Hide node {nodeId}")" />
+                                        <MudCheckBox T="bool" Value="@configuration.IsHidden" ValueChanged="@(value => ChangeConfiguration(Hub, nodeId, version, GetConfiguration(Hub, nodeId) with { IsHidden = value }))" aria-label="@($"Hide node {nodeId}")" />
                                     </td>
                                     <td>
                                         @if (isNotInNetwork)
                                         {
-                                            <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" OnClick="@(() => Update(() => _changes[nodeId] = null))" aria-label="@($"Remove node {nodeId}")" />
+                                            <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" OnClick="@(() => Update(() => SetChange(nodeId, version, null)))" aria-label="@($"Remove node {nodeId}")" />
                                         }
                                     </td>
                                 </tr>
@@ -87,8 +90,8 @@ else
         @if (IsCreating)
         {
             <MudText Typo="Typo.body2" Class="mb-2">
-                Connect the hub to a Z-Wave USB stick, or to a stick behind a network bridge such as ser2net. Devices are added with
-                the stick's own inclusion for now; the hub shows every device of the stick's network.
+                Connect the hub to a Z-Wave USB stick, or to a stick behind a network bridge such as ser2net. The hub shows every
+                device of the stick's network, and its Start Pairing operation adds further ones, without encryption (no S0/S2).
             </MudText>
         }
 
@@ -180,9 +183,10 @@ else
     // it keeps what was changed elsewhere meanwhile, and it still repairs a connection this form cannot show as it is.
     private HubSettingsValues _saved = new(new(null, null, 0), true, true);
 
-    // The rows edited here by node ID, as they were typed, and null for a removed one. Every other row shows the hub's
-    // current configuration, so that it stays current while the dialog is open.
-    private readonly Dictionary<int, ZWaveDeviceConfiguration?> _changes = [];
+    // The rows edited here by node ID, as they were typed, with the version of the configuration that the row showed when it
+    // was first edited; the configuration is null for a removed one. Every other row shows the hub's current configuration,
+    // so that it stays current while the dialog is open.
+    private readonly Dictionary<int, ZWaveDeviceConfigurationChange> _changes = [];
 
     [Parameter]
     public IInterceptorSubject? Subject { get; set; }
@@ -241,14 +245,14 @@ else
     private List<int> GetNodeIds(ZWaveHub hub) => hub.NetworkNodeIds
         .Union(hub.DeviceConfigurations.Keys)
         .Union(_changes.Keys)
-        .Where(nodeId => !_changes.TryGetValue(nodeId, out var change) || change is not null)
+        .Where(nodeId => !_changes.TryGetValue(nodeId, out var change) || change.Configuration is not null)
         .Order()
         .ToList();
 
     private ZWaveDeviceConfiguration GetConfiguration(ZWaveHub hub, int nodeId) =>
-        _changes.GetValueOrDefault(nodeId) ?? hub.DeviceConfigurations.GetValueOrDefault(nodeId) ?? new ZWaveDeviceConfiguration();
+        _changes.GetValueOrDefault(nodeId)?.Configuration ?? hub.DeviceConfigurations.GetValueOrDefault(nodeId) ?? new ZWaveDeviceConfiguration();
 
-    private void ChangeConfiguration(ZWaveHub hub, int nodeId, ZWaveDeviceConfiguration configuration) => Update(() =>
+    private void ChangeConfiguration(ZWaveHub hub, int nodeId, long version, ZWaveDeviceConfiguration configuration) => Update(() =>
     {
         // Compared as typed, not trimmed: dropping the change while a name is typed would take back a trailing space.
         if (configuration == (hub.DeviceConfigurations.GetValueOrDefault(nodeId) ?? new ZWaveDeviceConfiguration()))
@@ -257,9 +261,13 @@ else
         }
         else
         {
-            _changes[nodeId] = configuration;
+            SetChange(nodeId, version, configuration);
         }
     });
+
+    // Another edit keeps the version of the first one.
+    private void SetChange(int nodeId, long version, ZWaveDeviceConfiguration? configuration) =>
+        _changes[nodeId] = new ZWaveDeviceConfigurationChange(configuration, _changes.GetValueOrDefault(nodeId)?.Version ?? version);
 
     private static string? NormalizeName(string? name) => string.IsNullOrWhiteSpace(name) ? null : name.Trim();
 
@@ -276,9 +284,15 @@ else
         // write the hub, the merged rows stay applied, and the next save writes them.
         var changes = _changes.ToDictionary(
             change => change.Key,
-            change => change.Value is { } configuration ? configuration with { Name = NormalizeName(configuration.Name) } : null);
-        await Hub.MergeDeviceConfigurationsAsync(changes, cancellationToken);
+            change => change.Value with { Configuration = change.Value.Configuration is { } configuration ? configuration with { Name = NormalizeName(configuration.Name) } : null });
+        var rejected = await Hub.MergeDeviceConfigurationsAsync(changes, cancellationToken);
         _changes.Clear();
+        if (rejected.Count > 0)
+        {
+            // A message rather than an exception, as everything else is saved and the dialog closes.
+            Snackbar.Add($"Not saved, as another device got the number since the row was edited: {string.Join(", ", rejected)}. Edit the row again if needed.", Severity.Warning);
+        }
+
         if (_adoptsStickNetwork)
         {
             // Applying the configuration reconnects, and the hub then adopts the home ID of the stick.

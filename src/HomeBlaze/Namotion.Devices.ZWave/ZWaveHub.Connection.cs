@@ -14,7 +14,11 @@ public partial class ZWaveHub
 
     private const string HomeIdMismatchMessage = "The stick belongs to another network than the configured one, so device names and hidden devices are not applied.";
 
-    // Devices are added and removed only while it is null: a request relies on that, see ZWaveDevice.GetNode.
+    // Cleared under _attemptLock, so that an operation is reserved either before, and then the next connect waits for its
+    // result, or not at all. A request relies on three rules, see ZWaveDevice.GetNode:
+    // - A device is added while it is set only by NodeAdded, so its node is already in the controller's Nodes.
+    // - Within one controller, an ID always means the same node.
+    // - Devices are removed only while it is null.
     private ZWaveController? _controller;
 
     /// <summary>Gets or sets a test hook that runs under the dispatch lock once the devices of a new connection are bound.</summary>
@@ -49,6 +53,7 @@ public partial class ZWaveHub
                 finally
                 {
                     EndAttempt();
+                    await CompleteDisconnectAsync(stoppingToken);
                 }
             }
         }
@@ -58,9 +63,8 @@ public partial class ZWaveHub
         }
         finally
         {
-            IsConnected = false;
-            StatusMessage = null;
-            Status = ServiceStatus.Stopped;
+            TryRun(() => IsConnected = false);
+            SetStatus(ServiceStatus.Stopped, null);
         }
     }
 
@@ -69,17 +73,14 @@ public partial class ZWaveHub
     {
         if (settings.Error is { } error)
         {
-            // The message first, so that a reader that sees the error status also sees why.
-            StatusMessage = error;
-            Status = ServiceStatus.Error;
+            SetStatus(ServiceStatus.Error, error);
             await WaitForConfigurationChangeAsync(cancellationToken);
         }
 
         ZWaveController? controller = null;
         try
         {
-            StatusMessage = null;
-            Status = ServiceStatus.Starting;
+            SetStatus(ServiceStatus.Starting, null);
             var appliesConfigurations = settings.HomeId is null || ConnectedHomeId is null || ConnectedHomeId == settings.HomeId;
             controller = await ZWaveController.ConnectAsync(
                 TransportFactory(settings),
@@ -95,9 +96,9 @@ public partial class ZWaveHub
         catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             failureCount = IsConnected ? 1 : failureCount + 1;
-            _logger.LogWarning(exception, "The Z-Wave connection failed ({FailureCount} in a row); connecting again in {Delay}.", failureCount, GetReconnectDelay(failureCount));
-            StatusMessage = exception.Message;
-            Status = ServiceStatus.Error;
+            var failures = failureCount;
+            TryRun(() => _logger.LogWarning(exception, "The Z-Wave connection failed ({FailureCount} in a row); connecting again in {Delay}.", failures, GetReconnectDelay(failures)));
+            SetStatus(ServiceStatus.Error, exception.Message);
         }
         finally
         {
@@ -149,12 +150,19 @@ public partial class ZWaveHub
         // handlers it raises meanwhile only wait for the dispatch lock, which is free here.
         controller.StartInterview();
         Volatile.Write(ref _controller, controller);
-        IsConnected = true;
-        StatusMessage = matches ? null : HomeIdMismatchMessage;
-        Status = ServiceStatus.Running;
+        TryRun(() => IsConnected = true);
+        SetStatus(ServiceStatus.Running, matches ? null : HomeIdMismatchMessage);
+        Operations.OnConnected();
 
         await controller.Completion.WaitAsync(cancellationToken);
         throw new ZWaveConnectionException("The Z-Wave connection ended.");
+    }
+
+    // The message first, so that a reader that sees the status also sees its message.
+    private void SetStatus(ServiceStatus status, string? message)
+    {
+        TryRun(() => StatusMessage = message);
+        TryRun(() => Status = status);
     }
 
     private void UpdateControllerState(ZWaveController controller)
@@ -175,16 +183,54 @@ public partial class ZWaveHub
             return;
         }
 
-        Volatile.Write(ref _controller, null);
+        lock (_attemptLock)
+        {
+            Volatile.Write(ref _controller, null);
+        }
+
+        // Observers must not prevent the disposal, which stops adding and removing.
         Unsubscribe(controller);
-        IsConnected = false;
+        TryRun(() => IsConnected = false);
+        Operations.RefreshState();
         try
         {
             await controller.DisposeAsync();
         }
         catch (Exception exception)
         {
-            _logger.LogWarning(exception, "Disposing the Z-Wave controller failed.");
+            TryRun(() => _logger.LogWarning(exception, "Disposing the Z-Wave controller failed."));
+        }
+    }
+
+    // After a disconnect, before the next connect: waits until the result of an operation on the old connection was handled,
+    // and then removes the device and the saved data of the node it removed. A save that takes too long goes on, also when
+    // the hub stops.
+    private async Task CompleteDisconnectAsync(CancellationToken stoppingToken)
+    {
+        if (await Operations.CompleteDisconnectAsync() is not { } removed)
+        {
+            return;
+        }
+
+        RemoveDevice(removed.NodeId);
+        lock (_attemptLock)
+        {
+            if (!TryDeleteDeviceConfiguration(removed.HomeId, removed.NodeId))
+            {
+                return;
+            }
+        }
+
+        try
+        {
+            if (!await SaveDeletionAsync(removed.NodeId).WaitAsync(stoppingToken))
+            {
+                Operations.OnDeletionNotSaved();
+            }
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            // Stopped.
         }
     }
 

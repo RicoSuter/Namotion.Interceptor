@@ -231,19 +231,22 @@ public class ZWaveHubTests
         await host.WriteStarted.Task.WaitAsync(TestTimeouts.Default);
 
         // Act
-        var merge = hub.MergeDeviceConfigurationsAsync(new Dictionary<int, ZWaveDeviceConfiguration?>
+        var merge = hub.MergeDeviceConfigurationsAsync(new Dictionary<int, ZWaveDeviceConfigurationChange>
         {
-            [20] = new ZWaveDeviceConfiguration { Name = "Kitchen plug" },
-            [21] = null,
-            [22] = new ZWaveDeviceConfiguration()
+            [20] = new(new ZWaveDeviceConfiguration { Name = "Kitchen plug" }, 0),
+            [21] = new(null, 0),
+            [22] = new(new ZWaveDeviceConfiguration(), 0),
+            [24] = new(new ZWaveDeviceConfiguration { Name = "Another device" }, 1),
+            [19] = new(new ZWaveDeviceConfiguration { Name = "Another device" }, -1)
         }, CancellationToken.None);
         var isMergeDoneDuringTheDeviceSave = merge.IsCompleted;
         writeGate.SetResult();
         await deviceSave.WaitAsync(TestTimeouts.Default);
-        await merge.WaitAsync(TestTimeouts.Default);
+        var rejected = await merge.WaitAsync(TestTimeouts.Default);
 
         // Assert
         Assert.False(isMergeDoneDuringTheDeviceSave);
+        Assert.Equal([19, 24], rejected);
         Assert.Equal(
             new Dictionary<int, ZWaveDeviceConfiguration>
             {

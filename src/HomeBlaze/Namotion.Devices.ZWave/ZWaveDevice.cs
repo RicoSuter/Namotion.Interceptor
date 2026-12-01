@@ -43,11 +43,13 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
     {
         _hub = hub;
         NodeId = nodeId;
+        ConfigurationVersion = hub.GetDeviceConfigurationVersion(nodeId);
 
         Status = null;
         InterviewStage = null;
         InterviewOutcome = null;
         IsLifelineMissing = null;
+        IsBeingSetUp = false;
         ProtocolInfo = null;
         ManufacturerId = null;
         ProductType = null;
@@ -104,12 +106,23 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
     [Category("Network")]
     public partial bool? IsLifelineMissing { get; internal set; }
 
+    /// <summary>Gets what the user must do for the setup of a device that was just added, or null.</summary>
+    [Derived]
+    [State(Position = 414)]
+    [Category("Network")]
+    public string? InterviewMessage => IsBeingSetUp && InterviewOutcome == ZWaveInterviewOutcome.WaitingForNode && Status == ZWaveNodeStatus.Asleep
+        ? $"Device {NodeId} fell asleep during setup. Wake it, usually by pressing its button."
+        : null;
+
     /// <summary>Gets the device database's description of the product, or null when the database does not know it.</summary>
     public partial ZWaveDeviceDescription? DeviceDescription { get; internal set; }
 
     /// <inheritdoc />
     [State(Position = 950)]
     public partial DateTimeOffset? LastUpdated { get; internal set; }
+
+    /// <summary>Gets or sets whether the device was added while the hub was connected and its first interview is not complete.</summary>
+    internal partial bool IsBeingSetUp { get; set; }
 
     internal partial ZWaveProtocolInfo? ProtocolInfo { get; set; }
 
@@ -218,7 +231,17 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
     [PropertyAttribute("SetConfigurationParameter", KnownAttributes.IsEnabled)]
     public bool SetConfigurationParameter_IsEnabled => IsHubConnected;
 
+    [Derived]
+    [PropertyAttribute("RemoveFailedDevice", KnownAttributes.IsEnabled)]
+    public bool RemoveFailedDevice_IsEnabled => IsInHub && _hub.CanRemoveFailedDevice && Status is ZWaveNodeStatus.Dead or ZWaveNodeStatus.Asleep;
+
     internal ZWaveHub Hub => _hub;
+
+    /// <summary>
+    /// Gets the version of the configuration of the node ID when the device was created, so that a save that started before
+    /// the hub removed the device does not change the configuration of the next one with the node ID.
+    /// </summary>
+    internal long ConfigurationVersion { get; }
 
     /// <summary>
     /// Gets whether the hub still has this device. A removed device never returns: its node ID may name another node, whose
@@ -297,6 +320,33 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
     }
 
     /// <summary>
+    /// Removes the device from the stick when it is lost or broken, and returns once the stick accepted the removal: it must
+    /// be dead or asleep, not answer a ping and be on the stick's failed list. The rest runs in the hub, which shows the
+    /// result in <see cref="ZWaveHub.LastOperationResult"/> and reconnects.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">
+    /// The device is no longer part of the hub, neither dead nor asleep, answered or is not on the failed list, or the
+    /// hub can't start it, see <see cref="ZWaveHub.OperationBlockedReason"/>.
+    /// </exception>
+    /// <exception cref="ObjectDisposedException">The hub closed the connection while it started, as it stopped.</exception>
+    /// <exception cref="ZWaveException">
+    /// The stick refused the removal or a check failed in the SDK. With <see cref="ZWaveNetworkOperationException"/>, the
+    /// removal may still run, and the hub shows its result.
+    /// </exception>
+    [Operation(Title = "Remove Failed Device", Description = ZWaveHubOperationText.RemoveFailedDescription, Icon = "DeleteForever", Position = 5, RequiresConfirmation = true)]
+    public async Task RemoveFailedDeviceAsync(CancellationToken cancellationToken)
+    {
+        // Only this controller is used from here on, so that the number can't mean another device.
+        var (controller, node) = GetControllerAndNode();
+        if (node.Status is not (ZWaveNodeStatus.Dead or ZWaveNodeStatus.Asleep))
+        {
+            throw new InvalidOperationException($"Device {NodeId} is neither dead nor asleep, so it can't be removed as a failed device.");
+        }
+
+        await _hub.Operations.StartRemovingFailedAsync(controller, node.Id, cancellationToken);
+    }
+
+    /// <summary>
     /// Sets the name and whether the device is hidden, writes the hub's configuration and applies it: a name applies at
     /// once, hiding or showing the device reconnects the hub.
     /// </summary>
@@ -340,6 +390,7 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
     /// <summary>Takes the full state of a node whose interview completed, and reconciles the components.</summary>
     internal void Complete(ZWaveNode node)
     {
+        IsBeingSetUp = false;
         Update(node);
         ReconcileComponents();
     }
@@ -347,9 +398,10 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
     /// <summary>Refreshes the status, stage and outcome, on every event of the node.</summary>
     internal void RefreshState(ZWaveNode node)
     {
-        Status = node.Status;
-        InterviewStage = node.InterviewStage;
-        InterviewOutcome = node.InterviewOutcome;
+        // They change at each connect, so that an observer that always throws would otherwise end one attempt per change.
+        _hub.TryRun(() => Status = node.Status);
+        _hub.TryRun(() => InterviewStage = node.InterviewStage);
+        _hub.TryRun(() => InterviewOutcome = node.InterviewOutcome);
     }
 
     internal void ApplyFacts(ZWaveNodeFacts facts) => _facts = facts;

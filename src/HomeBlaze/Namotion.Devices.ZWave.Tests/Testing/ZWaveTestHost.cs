@@ -36,6 +36,9 @@ public partial class ZWaveTestHost : IConfigurationWriter
     /// <summary>Gets or sets a gate every write waits for before it completes; null lets writes complete at once.</summary>
     internal TaskCompletionSource? WriteGate { get; set; }
 
+    /// <summary>Gets or sets what a write returns or throws once its gate opened; null for a successful write.</summary>
+    internal Func<bool>? WriteResult { get; set; }
+
     /// <inheritdoc />
     public async Task<bool> WriteConfigurationAsync(IInterceptorSubject subject, CancellationToken cancellationToken)
     {
@@ -46,7 +49,7 @@ public partial class ZWaveTestHost : IConfigurationWriter
             await gate.Task;
         }
 
-        return true;
+        return WriteResult?.Invoke() ?? true;
     }
 
     internal static ZWaveHub CreateHub(SimulatedController simulator, string? dataDirectory = null, Action<ZWaveHub>? configure = null) =>
