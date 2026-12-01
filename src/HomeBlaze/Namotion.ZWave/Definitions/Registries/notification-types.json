@@ -1,0 +1,1713 @@
+[
+  {
+    "key": 1,
+    "name": "Smoke Alarm",
+    "variables": [
+      {
+        "name": "Sensor status",
+        "idle": true,
+        "states": [
+          {
+            "value": 1,
+            "label": "Smoke detected (location provided)"
+          },
+          {
+            "value": 2,
+            "label": "Smoke detected"
+          }
+        ]
+      },
+      {
+        "name": "Alarm status",
+        "idle": true,
+        "states": [
+          {
+            "value": 3,
+            "label": "Smoke alarm test"
+          },
+          {
+            "value": 6,
+            "label": "Alarm silenced"
+          }
+        ]
+      },
+      {
+        "name": "Maintenance status",
+        "idle": true,
+        "states": [
+          {
+            "value": 4,
+            "label": "Replacement required"
+          },
+          {
+            "value": 5,
+            "label": "Replacement required, End-of-life"
+          }
+        ]
+      },
+      {
+        "name": "Periodic inspection status",
+        "idle": true,
+        "states": [
+          {
+            "value": 7,
+            "label": "Maintenance required, planned periodic inspection"
+          }
+        ]
+      },
+      {
+        "name": "Dust in device status",
+        "idle": true,
+        "states": [
+          {
+            "value": 8,
+            "label": "Maintenance required, dust in device"
+          }
+        ]
+      }
+    ],
+    "events": []
+  },
+  {
+    "key": 2,
+    "name": "CO Alarm",
+    "variables": [
+      {
+        "name": "Sensor status",
+        "idle": true,
+        "states": [
+          {
+            "value": 1,
+            "label": "Carbon monoxide detected (location provided)"
+          },
+          {
+            "value": 2,
+            "label": "Carbon monoxide detected"
+          }
+        ]
+      },
+      {
+        "name": "Test status",
+        "idle": false,
+        "states": [
+          {
+            "value": 3,
+            "label": "Carbon monoxide test"
+          }
+        ]
+      },
+      {
+        "name": "Maintenance status",
+        "idle": true,
+        "states": [
+          {
+            "value": 4,
+            "label": "Replacement required"
+          },
+          {
+            "value": 5,
+            "label": "Replacement required, End-of-life"
+          }
+        ]
+      },
+      {
+        "name": "Alarm status",
+        "idle": true,
+        "states": [
+          {
+            "value": 6,
+            "label": "Alarm silenced"
+          }
+        ]
+      },
+      {
+        "name": "Periodic inspection status",
+        "idle": true,
+        "states": [
+          {
+            "value": 7,
+            "label": "Maintenance required, planned periodic inspection"
+          }
+        ]
+      }
+    ],
+    "events": []
+  },
+  {
+    "key": 3,
+    "name": "CO2 Alarm",
+    "variables": [
+      {
+        "name": "Sensor status",
+        "idle": true,
+        "states": [
+          {
+            "value": 1,
+            "label": "Carbon dioxide detected (location provided)"
+          },
+          {
+            "value": 2,
+            "label": "Carbon dioxide detected"
+          }
+        ]
+      },
+      {
+        "name": "Test status",
+        "idle": false,
+        "states": [
+          {
+            "value": 3,
+            "label": "Carbon dioxide test"
+          }
+        ]
+      },
+      {
+        "name": "Maintenance status",
+        "idle": true,
+        "states": [
+          {
+            "value": 4,
+            "label": "Replacement required"
+          },
+          {
+            "value": 5,
+            "label": "Replacement required, End-of-life"
+          }
+        ]
+      },
+      {
+        "name": "Alarm status",
+        "idle": true,
+        "states": [
+          {
+            "value": 6,
+            "label": "Alarm silenced"
+          }
+        ]
+      },
+      {
+        "name": "Periodic inspection status",
+        "idle": true,
+        "states": [
+          {
+            "value": 7,
+            "label": "Maintenance required, planned periodic inspection"
+          }
+        ]
+      }
+    ],
+    "events": []
+  },
+  {
+    "key": 4,
+    "name": "Heat Alarm",
+    "variables": [
+      {
+        "name": "Heat sensor status",
+        "idle": true,
+        "states": [
+          {
+            "value": 1,
+            "label": "Overheat detected (location provided)"
+          },
+          {
+            "value": 2,
+            "label": "Overheat detected"
+          },
+          {
+            "value": 5,
+            "label": "Underheat detected (location provided)"
+          },
+          {
+            "value": 6,
+            "label": "Underheat detected"
+          }
+        ]
+      },
+      {
+        "name": "Alarm status",
+        "idle": true,
+        "states": [
+          {
+            "value": 7,
+            "label": "Heat alarm test"
+          },
+          {
+            "value": 9,
+            "label": "Alarm silenced"
+          }
+        ]
+      },
+      {
+        "name": "Maintenance status",
+        "idle": true,
+        "states": [
+          {
+            "value": 8,
+            "label": "Replacement required, End-of-life"
+          }
+        ]
+      },
+      {
+        "name": "Periodic inspection status",
+        "idle": true,
+        "states": [
+          {
+            "value": 11,
+            "label": "Maintenance required, planned periodic inspection"
+          }
+        ]
+      },
+      {
+        "name": "Dust in device status",
+        "idle": true,
+        "states": [
+          {
+            "value": 10,
+            "label": "Maintenance required, dust in device"
+          }
+        ]
+      }
+    ],
+    "events": [
+      {
+        "value": 3,
+        "label": "Rapid temperature rise (location provided)"
+      },
+      {
+        "value": 4,
+        "label": "Rapid temperature rise"
+      },
+      {
+        "value": 12,
+        "label": "Rapid temperature fall (location provided)"
+      },
+      {
+        "value": 13,
+        "label": "Rapid temperature fall"
+      }
+    ]
+  },
+  {
+    "key": 5,
+    "name": "Water Alarm",
+    "variables": [
+      {
+        "name": "Sensor status",
+        "idle": true,
+        "states": [
+          {
+            "value": 1,
+            "label": "Water leak detected (location provided)"
+          },
+          {
+            "value": 2,
+            "label": "Water leak detected"
+          }
+        ]
+      },
+      {
+        "name": "Maintenance status",
+        "idle": true,
+        "states": [
+          {
+            "value": 5,
+            "label": "Replace water filter"
+          }
+        ]
+      },
+      {
+        "name": "Water flow alarm status",
+        "idle": true,
+        "states": [
+          {
+            "value": 6,
+            "label": "Water flow alarm"
+          }
+        ]
+      },
+      {
+        "name": "Water pressure alarm status",
+        "idle": true,
+        "states": [
+          {
+            "value": 7,
+            "label": "Water pressure alarm"
+          }
+        ]
+      },
+      {
+        "name": "Water temperature alarm status",
+        "idle": true,
+        "states": [
+          {
+            "value": 8,
+            "label": "Water temperature alarm"
+          }
+        ]
+      },
+      {
+        "name": "Water level alarm status",
+        "idle": true,
+        "states": [
+          {
+            "value": 9,
+            "label": "Water level alarm"
+          }
+        ]
+      },
+      {
+        "name": "Pump status",
+        "idle": true,
+        "states": [
+          {
+            "value": 10,
+            "label": "Sump pump active"
+          },
+          {
+            "value": 11,
+            "label": "Sump pump failure"
+          }
+        ]
+      }
+    ],
+    "events": [
+      {
+        "value": 3,
+        "label": "Water level dropped (location provided)"
+      },
+      {
+        "value": 4,
+        "label": "Water level dropped"
+      }
+    ]
+  },
+  {
+    "key": 6,
+    "name": "Access Control",
+    "variables": [
+      {
+        "name": "Lock state",
+        "idle": true,
+        "states": [
+          {
+            "value": 11,
+            "label": "Lock jammed"
+          }
+        ]
+      },
+      {
+        "name": "Keypad state",
+        "idle": true,
+        "states": [
+          {
+            "value": 16,
+            "label": "Keypad temporary disabled"
+          },
+          {
+            "value": 17,
+            "label": "Keypad busy"
+          }
+        ]
+      },
+      {
+        "name": "Door state",
+        "idle": false,
+        "states": [
+          {
+            "value": 22,
+            "label": "Window/door is open"
+          },
+          {
+            "value": 23,
+            "label": "Window/door is closed"
+          }
+        ]
+      },
+      {
+        "name": "Door handle state",
+        "idle": false,
+        "states": [
+          {
+            "value": 24,
+            "label": "Window/door handle is open"
+          },
+          {
+            "value": 25,
+            "label": "Window/door handle is closed"
+          }
+        ]
+      },
+      {
+        "name": "Barrier performing initialization process status",
+        "idle": false,
+        "states": [
+          {
+            "value": 64,
+            "label": "Barrier performing initialization process"
+          }
+        ]
+      },
+      {
+        "name": "Barrier UL disabling status",
+        "idle": true,
+        "states": [
+          {
+            "value": 69,
+            "label": "Barrier unattended operation has been disabled per UL requirements"
+          }
+        ]
+      },
+      {
+        "name": "Barrier vacation mode status",
+        "idle": false,
+        "states": [
+          {
+            "value": 71,
+            "label": "Barrier vacation mode"
+          }
+        ]
+      },
+      {
+        "name": "Barrier safety beam obstacle status",
+        "idle": false,
+        "states": [
+          {
+            "value": 72,
+            "label": "Barrier safety beam obstacle"
+          }
+        ]
+      },
+      {
+        "name": "Barrier sensor status",
+        "idle": true,
+        "states": [
+          {
+            "value": 73,
+            "label": "Barrier sensor not detected / supervisory error"
+          }
+        ]
+      },
+      {
+        "name": "Barrier battery status",
+        "idle": true,
+        "states": [
+          {
+            "value": 74,
+            "label": "Barrier sensor low battery warning"
+          }
+        ]
+      },
+      {
+        "name": "Barrier short-circuit status",
+        "idle": true,
+        "states": [
+          {
+            "value": 75,
+            "label": "Barrier detected short in wall station wires"
+          }
+        ]
+      },
+      {
+        "name": "Barrier control status",
+        "idle": true,
+        "states": [
+          {
+            "value": 76,
+            "label": "Barrier associated with non Z-Wave remote control"
+          }
+        ]
+      }
+    ],
+    "events": [
+      {
+        "value": 1,
+        "label": "Manual lock operation"
+      },
+      {
+        "value": 2,
+        "label": "Manual unlock operation"
+      },
+      {
+        "value": 3,
+        "label": "RF lock operation"
+      },
+      {
+        "value": 4,
+        "label": "RF unlock operation"
+      },
+      {
+        "value": 5,
+        "label": "Keypad lock operation"
+      },
+      {
+        "value": 6,
+        "label": "Keypad unlock operation"
+      },
+      {
+        "value": 7,
+        "label": "Manual not fully locked operation"
+      },
+      {
+        "value": 8,
+        "label": "RF not fully locked operation"
+      },
+      {
+        "value": 9,
+        "label": "Auto lock locked operation"
+      },
+      {
+        "value": 10,
+        "label": "Auto lock not fully locked operation"
+      },
+      {
+        "value": 12,
+        "label": "All user codes deleted"
+      },
+      {
+        "value": 13,
+        "label": "Single user code deleted"
+      },
+      {
+        "value": 14,
+        "label": "New user code added"
+      },
+      {
+        "value": 15,
+        "label": "New user code not added due to duplicate code"
+      },
+      {
+        "value": 18,
+        "label": "New program code entered: unique code for lock configuration"
+      },
+      {
+        "value": 19,
+        "label": "Manually enter user access code exceeds code limit"
+      },
+      {
+        "value": 20,
+        "label": "Unlock by RF with invalid user code"
+      },
+      {
+        "value": 21,
+        "label": "Locked by RF with invalid user code"
+      },
+      {
+        "value": 32,
+        "label": "Messaging User Code entered via keypad"
+      },
+      {
+        "value": 33,
+        "label": "Lock operation with User Code"
+      },
+      {
+        "value": 34,
+        "label": "Unlock operation with User Code"
+      },
+      {
+        "value": 35,
+        "label": "Credential lock/open operation"
+      },
+      {
+        "value": 36,
+        "label": "Credential unlock/close operation"
+      },
+      {
+        "value": 47,
+        "label": "Valid credential access denied: User Active State set to Occupied Disabled"
+      },
+      {
+        "value": 48,
+        "label": "Valid credential access denied: Schedule inactive"
+      },
+      {
+        "value": 49,
+        "label": "Valid credential access denied: Not enough credentials entered"
+      },
+      {
+        "value": 50,
+        "label": "Invalid credential used"
+      },
+      {
+        "value": 51,
+        "label": "Non-Access credential entered via local interface"
+      },
+      {
+        "value": 65,
+        "label": "Barrier operation (open/close) force has been exceeded"
+      },
+      {
+        "value": 66,
+        "label": "Barrier motor has exceeded manufacturer's operational time limit"
+      },
+      {
+        "value": 67,
+        "label": "Barrier operation has exceeded physical mechanical limits"
+      },
+      {
+        "value": 68,
+        "label": "Barrier unable to perform requested operation due to UL requirements"
+      },
+      {
+        "value": 70,
+        "label": "Barrier failed to perform requested operation, device malfunction"
+      }
+    ]
+  },
+  {
+    "key": 7,
+    "name": "Home Security",
+    "variables": [
+      {
+        "name": "Sensor status",
+        "idle": true,
+        "states": [
+          {
+            "value": 1,
+            "label": "Intrusion (location provided)"
+          },
+          {
+            "value": 2,
+            "label": "Intrusion"
+          }
+        ]
+      },
+      {
+        "name": "Cover status",
+        "idle": true,
+        "states": [
+          {
+            "value": 3,
+            "label": "Tampering, product cover removed"
+          }
+        ]
+      },
+      {
+        "name": "Motion sensor status",
+        "idle": true,
+        "states": [
+          {
+            "value": 7,
+            "label": "Motion detection (location provided)"
+          },
+          {
+            "value": 8,
+            "label": "Motion detection"
+          }
+        ]
+      },
+      {
+        "name": "Magnetic interference status",
+        "idle": true,
+        "states": [
+          {
+            "value": 11,
+            "label": "Magnetic field interference detected"
+          }
+        ]
+      }
+    ],
+    "events": [
+      {
+        "value": 4,
+        "label": "Tampering, invalid code"
+      },
+      {
+        "value": 5,
+        "label": "Glass breakage (location provided)"
+      },
+      {
+        "value": 6,
+        "label": "Glass breakage"
+      },
+      {
+        "value": 9,
+        "label": "Tampering, product moved"
+      },
+      {
+        "value": 10,
+        "label": "Impact detected"
+      },
+      {
+        "value": 12,
+        "label": "RF Jamming detected"
+      }
+    ]
+  },
+  {
+    "key": 8,
+    "name": "Power Management",
+    "variables": [
+      {
+        "name": "Power status",
+        "idle": true,
+        "states": [
+          {
+            "value": 1,
+            "label": "Power has been applied"
+          }
+        ]
+      },
+      {
+        "name": "Mains status",
+        "idle": false,
+        "states": [
+          {
+            "value": 2,
+            "label": "AC mains disconnected"
+          },
+          {
+            "value": 3,
+            "label": "AC mains re-connected"
+          }
+        ]
+      },
+      {
+        "name": "Over-current status",
+        "idle": true,
+        "states": [
+          {
+            "value": 6,
+            "label": "Over-current detected"
+          }
+        ]
+      },
+      {
+        "name": "Over-voltage status",
+        "idle": true,
+        "states": [
+          {
+            "value": 7,
+            "label": "Over-voltage detected"
+          }
+        ]
+      },
+      {
+        "name": "Over-load status",
+        "idle": true,
+        "states": [
+          {
+            "value": 8,
+            "label": "Over-load detected"
+          }
+        ]
+      },
+      {
+        "name": "Load error status",
+        "idle": true,
+        "states": [
+          {
+            "value": 9,
+            "label": "Load error"
+          }
+        ]
+      },
+      {
+        "name": "Battery maintenance status",
+        "idle": true,
+        "states": [
+          {
+            "value": 10,
+            "label": "Replace battery soon"
+          },
+          {
+            "value": 11,
+            "label": "Replace battery now"
+          },
+          {
+            "value": 17,
+            "label": "Battery fluid is low"
+          }
+        ]
+      },
+      {
+        "name": "Battery load status",
+        "idle": true,
+        "states": [
+          {
+            "value": 12,
+            "label": "Battery is charging"
+          }
+        ]
+      },
+      {
+        "name": "Battery level status",
+        "idle": true,
+        "states": [
+          {
+            "value": 13,
+            "label": "Battery is fully charged"
+          },
+          {
+            "value": 14,
+            "label": "Charge battery soon"
+          },
+          {
+            "value": 15,
+            "label": "Charge battery now"
+          }
+        ]
+      },
+      {
+        "name": "Backup battery level status",
+        "idle": true,
+        "states": [
+          {
+            "value": 16,
+            "label": "Back-up battery is low"
+          },
+          {
+            "value": 18,
+            "label": "Back-up battery disconnected"
+          }
+        ]
+      }
+    ],
+    "events": [
+      {
+        "value": 4,
+        "label": "Surge detected"
+      },
+      {
+        "value": 5,
+        "label": "Voltage drop/drift"
+      }
+    ]
+  },
+  {
+    "key": 9,
+    "name": "System",
+    "variables": [
+      {
+        "name": "Hardware status",
+        "idle": true,
+        "states": [
+          {
+            "value": 1,
+            "label": "System hardware failure"
+          },
+          {
+            "value": 3,
+            "label": "System hardware failure (with failure code)"
+          }
+        ]
+      },
+      {
+        "name": "Software status",
+        "idle": true,
+        "states": [
+          {
+            "value": 2,
+            "label": "System software failure"
+          },
+          {
+            "value": 4,
+            "label": "System software failure (with failure code)"
+          }
+        ]
+      },
+      {
+        "name": "Cover status",
+        "idle": true,
+        "states": [
+          {
+            "value": 6,
+            "label": "Tampering, product cover removed"
+          }
+        ]
+      },
+      {
+        "name": "Emergency shutoff status",
+        "idle": true,
+        "states": [
+          {
+            "value": 7,
+            "label": "Emergency shutoff"
+          }
+        ]
+      }
+    ],
+    "events": [
+      {
+        "value": 5,
+        "label": "Heartbeat"
+      }
+    ]
+  },
+  {
+    "key": 10,
+    "name": "Emergency Alarm",
+    "variables": [],
+    "events": [
+      {
+        "value": 1,
+        "label": "Contact police"
+      },
+      {
+        "value": 2,
+        "label": "Contact fire service"
+      },
+      {
+        "value": 3,
+        "label": "Contact medical service"
+      },
+      {
+        "value": 4,
+        "label": "Panic alert"
+      }
+    ]
+  },
+  {
+    "key": 11,
+    "name": "Clock",
+    "variables": [],
+    "events": [
+      {
+        "value": 1,
+        "label": "Wake up alert"
+      },
+      {
+        "value": 2,
+        "label": "Timer ended"
+      },
+      {
+        "value": 3,
+        "label": "Time remaining"
+      }
+    ]
+  },
+  {
+    "key": 12,
+    "name": "Appliance",
+    "variables": [
+      {
+        "name": "Program status",
+        "idle": true,
+        "states": [
+          {
+            "value": 1,
+            "label": "Program started"
+          },
+          {
+            "value": 2,
+            "label": "Program in progress"
+          },
+          {
+            "value": 3,
+            "label": "Program completed"
+          }
+        ]
+      },
+      {
+        "name": "Maintenance status",
+        "idle": true,
+        "states": [
+          {
+            "value": 4,
+            "label": "Replace main filter"
+          }
+        ]
+      },
+      {
+        "name": "Appliance status",
+        "idle": true,
+        "states": [
+          {
+            "value": 6,
+            "label": "Supplying water"
+          },
+          {
+            "value": 8,
+            "label": "Boiling"
+          },
+          {
+            "value": 10,
+            "label": "Washing"
+          },
+          {
+            "value": 12,
+            "label": "Rinsing"
+          },
+          {
+            "value": 14,
+            "label": "Draining"
+          },
+          {
+            "value": 16,
+            "label": "Spinning"
+          },
+          {
+            "value": 18,
+            "label": "Drying"
+          }
+        ]
+      },
+      {
+        "name": "Target temperature failure status",
+        "idle": true,
+        "states": [
+          {
+            "value": 5,
+            "label": "Failure to set target temperature"
+          }
+        ]
+      },
+      {
+        "name": "Water supply failure status",
+        "idle": true,
+        "states": [
+          {
+            "value": 7,
+            "label": "Water supply failure"
+          }
+        ]
+      },
+      {
+        "name": "Boiling failure status",
+        "idle": true,
+        "states": [
+          {
+            "value": 9,
+            "label": "Boiling failure"
+          }
+        ]
+      },
+      {
+        "name": "Washing failure status",
+        "idle": true,
+        "states": [
+          {
+            "value": 11,
+            "label": "Washing failure"
+          }
+        ]
+      },
+      {
+        "name": "Rinsing failure status",
+        "idle": true,
+        "states": [
+          {
+            "value": 13,
+            "label": "Rinsing failure"
+          }
+        ]
+      },
+      {
+        "name": "Draining failure status",
+        "idle": true,
+        "states": [
+          {
+            "value": 15,
+            "label": "Draining failure"
+          }
+        ]
+      },
+      {
+        "name": "Spinning failure status",
+        "idle": true,
+        "states": [
+          {
+            "value": 17,
+            "label": "Spinning failure"
+          }
+        ]
+      },
+      {
+        "name": "Drying failure status",
+        "idle": true,
+        "states": [
+          {
+            "value": 19,
+            "label": "Drying failure"
+          }
+        ]
+      },
+      {
+        "name": "Fan failure status",
+        "idle": true,
+        "states": [
+          {
+            "value": 20,
+            "label": "Fan failure"
+          }
+        ]
+      },
+      {
+        "name": "Compressor failure status",
+        "idle": true,
+        "states": [
+          {
+            "value": 21,
+            "label": "Compressor failure"
+          }
+        ]
+      }
+    ],
+    "events": []
+  },
+  {
+    "key": 13,
+    "name": "Home Health",
+    "variables": [
+      {
+        "name": "Position status",
+        "idle": true,
+        "states": [
+          {
+            "value": 1,
+            "label": "Leaving bed"
+          },
+          {
+            "value": 2,
+            "label": "Sitting on bed"
+          },
+          {
+            "value": 3,
+            "label": "Lying on bed"
+          },
+          {
+            "value": 5,
+            "label": "Sitting on bed edge"
+          }
+        ]
+      },
+      {
+        "name": "VOC level status",
+        "idle": false,
+        "states": [
+          {
+            "value": 6,
+            "label": "Volatile Organic Compound level"
+          }
+        ]
+      },
+      {
+        "name": "Sleep apnea status",
+        "idle": true,
+        "states": [
+          {
+            "value": 7,
+            "label": "Sleep apnea detected"
+          }
+        ]
+      },
+      {
+        "name": "Sleep stage status",
+        "idle": true,
+        "states": [
+          {
+            "value": 8,
+            "label": "Sleep stage 0 detected (Dreaming/REM)"
+          },
+          {
+            "value": 9,
+            "label": "Sleep stage 1 detected (Light sleep, non-REM 1)"
+          },
+          {
+            "value": 10,
+            "label": "Sleep stage 2 detected (Medium sleep, non-REM 2)"
+          },
+          {
+            "value": 11,
+            "label": "Sleep stage 3 detected (Deep sleep, non-REM 3)"
+          }
+        ]
+      }
+    ],
+    "events": [
+      {
+        "value": 4,
+        "label": "Posture changed"
+      },
+      {
+        "value": 12,
+        "label": "Fall detected"
+      }
+    ]
+  },
+  {
+    "key": 14,
+    "name": "Siren",
+    "variables": [
+      {
+        "name": "Siren status",
+        "idle": true,
+        "states": [
+          {
+            "value": 1,
+            "label": "Siren active"
+          }
+        ]
+      }
+    ],
+    "events": []
+  },
+  {
+    "key": 15,
+    "name": "Water Valve",
+    "variables": [
+      {
+        "name": "Valve operation status",
+        "idle": false,
+        "states": [
+          {
+            "value": 1,
+            "label": "Valve operation"
+          }
+        ]
+      },
+      {
+        "name": "Master valve operation status",
+        "idle": false,
+        "states": [
+          {
+            "value": 2,
+            "label": "Master valve operation"
+          }
+        ]
+      },
+      {
+        "name": "Valve short circuit status",
+        "idle": true,
+        "states": [
+          {
+            "value": 3,
+            "label": "Valve short circuit"
+          }
+        ]
+      },
+      {
+        "name": "Master valve short circuit status",
+        "idle": true,
+        "states": [
+          {
+            "value": 4,
+            "label": "Master valve short circuit"
+          }
+        ]
+      },
+      {
+        "name": "Valve current alarm status",
+        "idle": true,
+        "states": [
+          {
+            "value": 5,
+            "label": "Valve current alarm"
+          }
+        ]
+      },
+      {
+        "name": "Master valve current alarm status",
+        "idle": true,
+        "states": [
+          {
+            "value": 6,
+            "label": "Master valve current alarm"
+          }
+        ]
+      },
+      {
+        "name": "Valve jammed status",
+        "idle": true,
+        "states": [
+          {
+            "value": 7,
+            "label": "Valve jammed"
+          }
+        ]
+      }
+    ],
+    "events": []
+  },
+  {
+    "key": 16,
+    "name": "Weather Alarm",
+    "variables": [
+      {
+        "name": "Rain alarm status",
+        "idle": true,
+        "states": [
+          {
+            "value": 1,
+            "label": "Rain alarm"
+          }
+        ]
+      },
+      {
+        "name": "Moisture alarm status",
+        "idle": true,
+        "states": [
+          {
+            "value": 2,
+            "label": "Moisture alarm"
+          }
+        ]
+      },
+      {
+        "name": "Freeze alarm status",
+        "idle": true,
+        "states": [
+          {
+            "value": 3,
+            "label": "Freeze alarm"
+          }
+        ]
+      }
+    ],
+    "events": []
+  },
+  {
+    "key": 17,
+    "name": "Irrigation",
+    "variables": [
+      {
+        "name": "Schedule (id) status",
+        "idle": false,
+        "states": [
+          {
+            "value": 1,
+            "label": "Schedule started"
+          },
+          {
+            "value": 2,
+            "label": "Schedule finished"
+          }
+        ]
+      },
+      {
+        "name": "Valve (id) run status",
+        "idle": false,
+        "states": [
+          {
+            "value": 3,
+            "label": "Valve table run started"
+          },
+          {
+            "value": 4,
+            "label": "Valve table run finished"
+          }
+        ]
+      },
+      {
+        "name": "Device configuration status",
+        "idle": true,
+        "states": [
+          {
+            "value": 5,
+            "label": "Device is not configured"
+          }
+        ]
+      }
+    ],
+    "events": []
+  },
+  {
+    "key": 18,
+    "name": "Gas alarm",
+    "variables": [
+      {
+        "name": "Combustible gas status",
+        "idle": true,
+        "states": [
+          {
+            "value": 1,
+            "label": "Combustible gas detected (location provided)"
+          },
+          {
+            "value": 2,
+            "label": "Combustible gas detected"
+          }
+        ]
+      },
+      {
+        "name": "Toxic gas status",
+        "idle": true,
+        "states": [
+          {
+            "value": 3,
+            "label": "Toxic gas detected (location provided)"
+          },
+          {
+            "value": 4,
+            "label": "Toxic gas detected"
+          }
+        ]
+      },
+      {
+        "name": "Alarm status",
+        "idle": true,
+        "states": [
+          {
+            "value": 5,
+            "label": "Gas alarm test"
+          }
+        ]
+      },
+      {
+        "name": "Maintenance status",
+        "idle": true,
+        "states": [
+          {
+            "value": 6,
+            "label": "Replacement required"
+          }
+        ]
+      }
+    ],
+    "events": []
+  },
+  {
+    "key": 19,
+    "name": "Pest Control",
+    "variables": [
+      {
+        "name": "Trap status",
+        "idle": true,
+        "states": [
+          {
+            "value": 1,
+            "label": "Trap armed (location provided)"
+          },
+          {
+            "value": 2,
+            "label": "Trap armed"
+          },
+          {
+            "value": 3,
+            "label": "Trap re-arm required (location provided)"
+          },
+          {
+            "value": 4,
+            "label": "Trap re-arm required"
+          }
+        ]
+      }
+    ],
+    "events": [
+      {
+        "value": 5,
+        "label": "Pest detected (location provided)"
+      },
+      {
+        "value": 6,
+        "label": "Pest detected"
+      },
+      {
+        "value": 7,
+        "label": "Pest exterminated (location provided)"
+      },
+      {
+        "value": 8,
+        "label": "Pest exterminated"
+      }
+    ]
+  },
+  {
+    "key": 20,
+    "name": "Light sensor",
+    "variables": [
+      {
+        "name": "Light detection status",
+        "idle": true,
+        "states": [
+          {
+            "value": 1,
+            "label": "Light detected"
+          }
+        ]
+      }
+    ],
+    "events": [
+      {
+        "value": 2,
+        "label": "Light color transition detected"
+      }
+    ]
+  },
+  {
+    "key": 21,
+    "name": "Water Quality Monitoring",
+    "variables": [
+      {
+        "name": "Chlorine alarm status",
+        "idle": true,
+        "states": [
+          {
+            "value": 1,
+            "label": "Chlorine alarm"
+          }
+        ]
+      },
+      {
+        "name": "Acidity (pH) status",
+        "idle": true,
+        "states": [
+          {
+            "value": 2,
+            "label": "Acidity (pH) alarm"
+          }
+        ]
+      },
+      {
+        "name": "Water Oxidation alarm status",
+        "idle": true,
+        "states": [
+          {
+            "value": 3,
+            "label": "Water Oxidation alarm"
+          }
+        ]
+      },
+      {
+        "name": "Chlorine Sensor status",
+        "idle": true,
+        "states": [
+          {
+            "value": 4,
+            "label": "Chlorine empty"
+          }
+        ]
+      },
+      {
+        "name": "Acidity (pH) Sensor status",
+        "idle": true,
+        "states": [
+          {
+            "value": 5,
+            "label": "Acidity (pH) empty"
+          }
+        ]
+      },
+      {
+        "name": "Waterflow measuring station sensor",
+        "idle": true,
+        "states": [
+          {
+            "value": 6,
+            "label": "Waterflow measuring station shortage detected"
+          }
+        ]
+      },
+      {
+        "name": "Waterflow clear water sensor",
+        "idle": true,
+        "states": [
+          {
+            "value": 7,
+            "label": "Waterflow clear water shortage detected"
+          }
+        ]
+      },
+      {
+        "name": "Disinfection system status",
+        "idle": true,
+        "states": [
+          {
+            "value": 8,
+            "label": "Disinfection system error detected"
+          }
+        ]
+      },
+      {
+        "name": "Filter cleaning status",
+        "idle": true,
+        "states": [
+          {
+            "value": 9,
+            "label": "Filter cleaning ongoing"
+          }
+        ]
+      },
+      {
+        "name": "Heating status",
+        "idle": true,
+        "states": [
+          {
+            "value": 10,
+            "label": "Heating operation ongoing"
+          }
+        ]
+      },
+      {
+        "name": "Filter pump status",
+        "idle": true,
+        "states": [
+          {
+            "value": 11,
+            "label": "Filter pump operation ongoing"
+          }
+        ]
+      },
+      {
+        "name": "Freshwater flow status",
+        "idle": true,
+        "states": [
+          {
+            "value": 12,
+            "label": "Freshwater operation ongoing"
+          }
+        ]
+      },
+      {
+        "name": "Dry protection status",
+        "idle": true,
+        "states": [
+          {
+            "value": 13,
+            "label": "Dry protection operation active"
+          }
+        ]
+      },
+      {
+        "name": "Water tank status",
+        "idle": false,
+        "states": [
+          {
+            "value": 14,
+            "label": "Water tank is empty"
+          },
+          {
+            "value": 15,
+            "label": "Water tank level is unknown"
+          },
+          {
+            "value": 16,
+            "label": "Water tank is full"
+          }
+        ]
+      },
+      {
+        "name": "Collective disorder status",
+        "idle": true,
+        "states": [
+          {
+            "value": 17,
+            "label": "Collective disorder"
+          }
+        ]
+      }
+    ],
+    "events": []
+  },
+  {
+    "key": 22,
+    "name": "Home monitoring",
+    "variables": [
+      {
+        "name": "Home occupancy status",
+        "idle": true,
+        "states": [
+          {
+            "value": 1,
+            "label": "Home occupied (location provided)"
+          },
+          {
+            "value": 2,
+            "label": "Home occupied"
+          }
+        ]
+      }
+    ],
+    "events": []
+  }
+]
