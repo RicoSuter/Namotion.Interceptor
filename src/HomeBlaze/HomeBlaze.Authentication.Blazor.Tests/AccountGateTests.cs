@@ -33,21 +33,23 @@ public sealed class AccountGateTests : AccountComponentsTestContext
     }
 
     [Fact]
-    public async Task WhenAVisitorOpensASetupLink_ThenTheSetupDialogShowsWithTheLinkFilledIn()
+    public async Task WhenAVisitorOpensTheSetupPage_ThenTheSetupDialogShowsAndTheResponseIsNeitherCachedNorSentOnAsAReferrer()
     {
         // Arrange
         await UseGraphAsync(roles: null);
-        Services.GetRequiredService<NavigationManager>().NavigateTo("account/setup?user=mom&code=ABCD1234");
+        Services.GetRequiredService<NavigationManager>().NavigateTo("account/setup");
+        var context = new DefaultHttpContext();
 
         // Act
-        var gate = RenderGate();
+        var gate = RenderGate(context);
 
         // Assert
         await gate.WaitForAssertionAsync(() => Assert.NotEmpty(gate.FindAll("[data-testid=setup-dialog]")));
-        Assert.Equal("mom", gate.Find("#setup-user-name").GetAttribute("value"));
-        Assert.Equal("ABCD1234", gate.Find("#setup-code").GetAttribute("value"));
         Assert.Empty(gate.FindAll("[data-testid=sign-in-dialog]"));
         Assert.Empty(gate.FindAll("[data-testid=app]"));
+        Assert.Equal("no-referrer", context.Response.Headers["Referrer-Policy"]);
+        Assert.Equal("no-cache, no-store", context.Response.Headers.CacheControl);
+        Assert.Equal("no-cache", context.Response.Headers.Pragma);
     }
 
     [Fact]
@@ -176,29 +178,14 @@ public sealed class AccountGateTests : AccountComponentsTestContext
         });
     }
 
-    [Fact]
-    public async Task WhenTheGateAllowsAVisitorOnTheSetupPage_ThenTheResponseIsNeitherCachedNorSentOnAsAReferrer()
+    [Theory]
+    [InlineData("")]
+    [InlineData("account/setup")]
+    public async Task WhenTheGateAllowsAVisitor_ThenNoReferrerPolicyIsSet(string address)
     {
         // Arrange
         await UseGraphAsync(roles: null, anonymousRoles: [BuiltInRoles.ReaderName]);
-        Services.GetRequiredService<NavigationManager>().NavigateTo("account/setup?user=mom&code=ABCD1234");
-        var context = new DefaultHttpContext();
-
-        // Act
-        var gate = RenderGate(context);
-
-        // Assert
-        await gate.WaitForAssertionAsync(() => Assert.NotEmpty(gate.FindAll("[data-testid=app]")));
-        Assert.Equal("no-referrer", context.Response.Headers["Referrer-Policy"]);
-        Assert.Equal("no-cache, no-store", context.Response.Headers.CacheControl);
-        Assert.Equal("no-cache", context.Response.Headers.Pragma);
-    }
-
-    [Fact]
-    public async Task WhenTheGateAllowsAVisitorElsewhere_ThenNoReferrerPolicyIsSet()
-    {
-        // Arrange
-        await UseGraphAsync(roles: null, anonymousRoles: [BuiltInRoles.ReaderName]);
+        Services.GetRequiredService<NavigationManager>().NavigateTo(address);
         var context = new DefaultHttpContext();
 
         // Act

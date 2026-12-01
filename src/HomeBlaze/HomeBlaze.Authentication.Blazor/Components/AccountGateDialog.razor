@@ -14,12 +14,6 @@
     [Parameter]
     public string? ReturnUrl { get; set; }
 
-    [Parameter]
-    public string? SetupUserName { get; set; }
-
-    [Parameter]
-    public string? SetupCode { get; set; }
-
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender)
@@ -30,7 +24,7 @@
         var dialog = Outcome switch
         {
             AccountGateOutcome.SignIn => await SignInDialog.ShowAsync(DialogService, ReturnUrl, isClosable: false),
-            AccountGateOutcome.Setup => await SetupDialog.ShowAsync(DialogService, SetupUserName, SetupCode, isClosable: false),
+            AccountGateOutcome.Setup => await SetupDialog.ShowAsync(DialogService, isClosable: false),
             AccountGateOutcome.SetPassword => await SetPasswordDialog.ShowAsync(DialogService, ReturnUrl),
             _ => null
         };
