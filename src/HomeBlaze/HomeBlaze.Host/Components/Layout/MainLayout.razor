@@ -6,11 +6,8 @@
 @inherits LayoutComponentBase
 
 @inject RootManager RootManager
-@inject NavigationManager NavigationManager
 @inject BrowserPreferences Preferences
 @inject IOptions<HomeBlazeHostOptions> HostOptions
-
-@implements IDisposable
 
 <MudThemeProvider Theme="@_theme" IsDarkMode="_isDarkMode"/>
 
@@ -53,23 +50,7 @@
                     {
                         <DynamicComponent Type="@banner"/>
                     }
-                    @if (_isRootLoaded || IsErrorPage)
-                    {
-                        @Body
-                    }
-                    else if (_rootLoadFailed)
-                    {
-                        <MudAlert Severity="Severity.Error">
-                            The configuration could not be loaded. See the server log for details.
-                        </MudAlert>
-                    }
-                    else
-                    {
-                        <div class="d-flex flex-column justify-center align-center" style="height: calc(100vh - 128px);">
-                            <MudProgressCircular Color="Color.Primary" Indeterminate="true" Size="Size.Large"/>
-                            <MudText Class="mt-4">Loading configuration...</MudText>
-                        </div>
-                    }
+                    @Body
                 </MudMainContent>
             </MudLayout>
         }
@@ -87,13 +68,9 @@
     private const string DrawerOpen = "open";
     private const string DrawerClosed = "closed";
 
-    private readonly CancellationTokenSource _disposalTokenSource = new();
-
     private bool _drawerOpen;
     private bool _isDarkMode = true;
     private MudTheme? _theme;
-    private bool _isRootLoaded;
-    private bool _rootLoadFailed;
 
     /// <summary>Whether to render only the frame, see <see cref="LayoutFrame"/>.</summary>
     [CascadingParameter(Name = LayoutFrame.CascadingValueName)]
@@ -102,7 +79,6 @@
     protected override void OnInitialized()
     {
         base.OnInitialized();
-        _isRootLoaded = RootManager.RootLoaded.IsCompletedSuccessfully;
         _drawerOpen = Preferences.Get(BrowserPreferenceKeys.Drawer) != DrawerClosed;
 
         _theme = new()
@@ -111,33 +87,6 @@
             PaletteDark = _darkPalette,
             LayoutProperties = new LayoutProperties()
         };
-    }
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (!firstRender || _isRootLoaded || IsFrameOnly)
-        {
-            return;
-        }
-
-        // Not in OnInitializedAsync: prerendering withholds the response until every initialization task completes.
-        try
-        {
-            await RootManager.RootLoaded.WaitAsync(_disposalTokenSource.Token);
-            _isRootLoaded = true;
-        }
-        catch (OperationCanceledException) when (_disposalTokenSource.IsCancellationRequested || RootManager.RootLoaded.IsCanceled)
-        {
-            // Either this component or the host is going away, so there is nothing to report. A
-            // cancellation from anywhere else is a failed load and falls through to the alert.
-            return;
-        }
-        catch (Exception)
-        {
-            _rootLoadFailed = true;
-        }
-
-        StateHasChanged();
     }
 
     // Only this button stores the state: on a narrow view the drawer also closes itself, which is not a choice to remember.
@@ -201,16 +150,4 @@
         TextSecondary = "rgba(255,255,255,0.55)",
         LinesInputs = "rgba(255,255,255,0.4)"
     };
-
-    public void Dispose()
-    {
-        _disposalTokenSource.Cancel();
-        _disposalTokenSource.Dispose();
-    }
-
-    // The error page is shown exactly when the system is unhealthy, so it must render even if the
-    // root never loads.
-    private bool IsErrorPage => NavigationManager
-        .ToBaseRelativePath(NavigationManager.Uri)
-        .StartsWith("Error", StringComparison.OrdinalIgnoreCase);
 }
