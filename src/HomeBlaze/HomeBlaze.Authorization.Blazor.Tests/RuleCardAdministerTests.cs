@@ -1,37 +1,14 @@
 using Bunit;
-using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
 using MudBlazor.Extensions;
-using MudBlazor.Services;
 using Namotion.Interceptor.Authorization;
 using Xunit;
 
 namespace HomeBlaze.Authorization.Blazor.Tests;
 
-public sealed class RuleCardAdministerTests : BunitContext, IAsyncLifetime
+public sealed class RuleCardAdministerTests : RoleEditorTestContext
 {
-    private readonly TestAuthorizationGraph _graph = TestAuthorizationGraph.Create("kitchen");
-
     private PermissionRule? _changedRule;
-
-    public RuleCardAdministerTests()
-    {
-        JSInterop.Mode = JSRuntimeMode.Loose;
-        Services.AddMudServices();
-        Services.AddSingleton(_graph.Service);
-        Services.AddSingleton(_graph.PathResolver);
-
-        Render<MudPopoverProvider>();
-    }
-
-    public Task InitializeAsync() => Task.CompletedTask;
-
-    // MudBlazor's services only dispose asynchronously, which xUnit 2 calls through IAsyncLifetime alone.
-    async Task IAsyncLifetime.DisposeAsync()
-    {
-        await DisposeAsync();
-        _graph.Dispose();
-    }
 
     [Fact]
     public void WhenARuleAllowsAdminister_ThenItsAdministerCheckboxIsChecked()
@@ -63,7 +40,7 @@ public sealed class RuleCardAdministerTests : BunitContext, IAsyncLifetime
         // Assert
         Assert.Equal([PermissionAction.Read, AuthorizationActions.Administer], _changedRule!.Actions.ToArray());
         Assert.Equal(["/Authorization/AddUser"], _changedRule.Paths.ToArray());
-        Assert.True(RuleCard.IsValid(_changedRule, _graph.Service));
+        Assert.True(RuleCard.IsValid(_changedRule, Graph.Service));
 
         // Act
         await component.InvokeAsync(() => GetCheckBox(component, AuthorizationActions.Administer).Instance.ValueChanged.InvokeAsync(false));
