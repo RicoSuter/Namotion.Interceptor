@@ -142,10 +142,10 @@ The tag provider may be left out when no rule selects tags.
 
 `IsAllowed` and `Explain(member, action)` throw `ArgumentException` for an action that was not among the known actions of the definition.
 
-`AuthorizationDefinition.Create` throws `AuthorizationException` for what concerns every principal, and `Compile` for what concerns the roles of one principal; the message names the role wherever there is one:
+A default `ImmutableArray` passed to `Create` or `Compile` reads as empty, so a principal whose role names were never set gets no roles and is denied everything. `AuthorizationDefinition.Create` throws `AuthorizationException` for what concerns every principal, and `Compile` for what concerns the roles of one principal; the message names the role wherever there is one:
 
 - `Create`, for the names of all roles: a role that is null, has no name, has a name with leading or trailing whitespace or a control or format character, has a name defined more than once, or uses the reserved name `System` (`AuthorizationPolicy.SystemRoleName`).
-- `Create`, for the known actions: one without a name, or more than 64 in total.
+- `Create`, for the known actions: one without a name, one with leading or trailing whitespace or a control or format character, or more than 64 in total.
 - `Create`, for the system deny rules, and `Compile`, for the rules of the principal's roles and every role they include: a rule that is null, has no actions, names an unknown action, selects tags while no tag provider is given, or has a selector value that is empty, has leading or trailing whitespace or contains a control or format character, or a path pattern that does not start with the provider's separator, is malformed, has an empty segment, has a segment with leading or trailing whitespace, or matches no member because it is the separator alone or its last segment has an index.
 - `Compile`, for the principal's role names and the includes of their roles: an unknown or empty name or one with leading or trailing whitespace or a control or format character (an include is reported with the including role), a cycle of includes, or includes nested more than 64 levels deep.
 
