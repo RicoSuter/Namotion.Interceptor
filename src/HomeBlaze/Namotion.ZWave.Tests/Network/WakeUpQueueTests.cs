@@ -389,6 +389,38 @@ public class WakeUpQueueTests
         Assert.Equal(ZWaveCommandClassId.NoOperation, Assert.Single(simulator.Nodes[30].Received).Command.CommandClass);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhenAWakeUpSignalShowsThatAnAwakeNodeSupportsWakeUp_ThenItIsSentToSleep(bool isNodeInformation)
+    {
+        // Arrange: the ping makes the node awake before anything says that it supports Wake Up.
+        var logger = new RecordingLogger();
+        var simulator = new SimulatedController(SimulatedNodes.SleepingSensor(21));
+        simulator.Nodes[21].IsAwake = true;
+        await using var controller = await simulator.ConnectAsync(loggerFactory: new RecordingLoggerFactory(logger)).WaitAsync(TestTimeouts.Default);
+        var node = controller.Nodes[21];
+        await node.PingAsync().WaitAsync(TestTimeouts.Default);
+        await AsyncTestHelpers.WaitUntilAsync(() => logger.Entries.Any(entry => entry.Message == "Node 21 does not support Wake Up, so it is not sent back to sleep."));
+
+        // Act
+        if (isNodeInformation)
+        {
+            simulator.Stick.SendFrame(FrameType.Request, FunctionId.ApplicationUpdate, [ApplicationUpdateType.NodeInfoReceived, 21, .. simulator.Nodes[21].NodeInformation]);
+        }
+        else
+        {
+            simulator.WakeUp(21);
+        }
+
+        await simulator.Time.WaitForTimerAsync(SendToSleepDelay);
+        simulator.Time.Advance(SendToSleepDelay);
+        await AsyncTestHelpers.WaitUntilAsync(() => node.Status == ZWaveNodeStatus.Asleep);
+
+        // Assert
+        Assert.IsType<WakeUpNoMoreInformation>(simulator.Nodes[21].Received[^1].Command);
+    }
+
     [Fact]
     public async Task WhenTheNodeIsKeptAwake_ThenNoWakeUpNoMoreInformationIsSent()
     {

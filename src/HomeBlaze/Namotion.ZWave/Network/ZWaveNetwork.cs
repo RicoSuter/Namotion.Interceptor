@@ -158,6 +158,12 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
         {
             SetStatus(node, ZWaveNodeStatus.Alive);
         }
+        else if (isWakeUpSignal && state.Status == ZWaveNodeStatus.Awake)
+        {
+            // The frame may be the first that shows that the node supports Wake Up, and without a status change, an idle
+            // queue would not check again whether to send it to sleep.
+            node.SendQueue.OnStatusChanged(ZWaveNodeStatus.Awake);
+        }
         else if (isWakeUpSignal)
         {
             SetStatus(node, ZWaveNodeStatus.Awake);
