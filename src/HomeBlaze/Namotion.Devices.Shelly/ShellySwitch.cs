@@ -5,6 +5,7 @@ using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Common;
 using HomeBlaze.Abstractions.Devices;
 using HomeBlaze.Abstractions.Sensors;
+using Namotion.Devices.Shelly.Authentication;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Registry.Attributes;
 
@@ -95,13 +96,13 @@ public partial class ShellySwitch :
     [Operation(Title = "Turn On", Icon = "PowerSettingsNew", Position = 1)]
     public async Task TurnOnAsync(CancellationToken cancellationToken)
     {
-        await _device.SendCommandAsync($"switch:{Index}", $"/rpc/Switch.Set?id={Index}&on=true", isStop: false, cancellationToken);
+        await _device.SendCommandAsync($"switch:{Index}", $"/rpc/Switch.Set?id={Index}&on=true", ShellyRequestKind.Command, cancellationToken);
     }
 
     [Operation(Title = "Turn Off", Icon = "PowerOff", Position = 2)]
     public async Task TurnOffAsync(CancellationToken cancellationToken)
     {
-        await _device.SendCommandAsync($"switch:{Index}", $"/rpc/Switch.Set?id={Index}&on=false", isStop: false, cancellationToken);
+        await _device.SendCommandAsync($"switch:{Index}", $"/rpc/Switch.Set?id={Index}&on=false", ShellyRequestKind.Command, cancellationToken);
     }
 
     internal void PublishSwitchEvent()

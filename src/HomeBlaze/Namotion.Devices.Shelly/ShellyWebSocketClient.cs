@@ -34,8 +34,8 @@ internal sealed class ShellyWebSocketClient
             {
                 // While HTTP is refused, the WebSocket would only add failures or take up a challenge.
                 var authentication = _device.GetAuthentication();
-                if (!authentication.HttpPause.IsRejected && authentication.HttpPause.Remaining == TimeSpan.Zero &&
-                    authentication.WebSocketPause.TryEnter(isCommand: false, out var isProbe) is null)
+                if (authentication.HttpPause.Rejection is null && authentication.HttpPause.Remaining == TimeSpan.Zero &&
+                    authentication.WebSocketPause.TryEnter(ShellyRequestKind.Poll, out var isProbe) is null)
                 {
                     await RunConnectionAsync(authentication, isProbe, buffer, cancellationToken);
                 }
@@ -63,11 +63,9 @@ internal sealed class ShellyWebSocketClient
     private async Task RunConnectionAsync(
         ShellyAuthentication authentication, bool isProbe, byte[] buffer, CancellationToken cancellationToken)
     {
-        // The default handler of the WebSocket follows redirects, so another host could get the answer to its challenge.
-        using var handler = ShellyHttpClient.CreateHandler(authentication.HasPassword);
-        using var invoker = new HttpMessageInvoker(handler, disposeHandler: false);
+        // Its own handler follows redirects, so another host could get the answer to its challenge.
         using var webSocket = new ClientWebSocket();
-        await webSocket.ConnectAsync(new Uri($"ws://{authentication.HostAddress}/rpc"), invoker, cancellationToken);
+        await webSocket.ConnectAsync(new Uri($"ws://{authentication.HostAddress}/rpc"), authentication.Client, cancellationToken);
 
         _logger.LogDebug("WebSocket connected to {HostAddress}", authentication.HostAddress);
 

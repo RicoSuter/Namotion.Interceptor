@@ -55,7 +55,17 @@ internal sealed class FakeShellyServer : IAsyncDisposable
     /// <summary>Gets or sets where everything except /shelly is redirected, also the WebSocket.</summary>
     public string? RedirectLocation { get; set; }
 
-    public int RedirectStatusCode { get; set; } = 307;
+    public bool IsDeviceInfoRedirected { get; set; }
+
+    public bool IsUnavailable { get; set; }
+
+    public string CoverState { get; set; } = "stopped";
+
+    /// <summary>Gets or sets a value indicating whether /shelly reports that the device requires a password.</summary>
+    public bool IsAuthenticationReported { get; set; } = true;
+
+    /// <summary>Gets or sets the challenge of a request whose authentication failed.</summary>
+    public string? ChallengeHeaderAfterFailure { get; set; }
 
     /// <summary>Gets or sets a delay of the 401 response to a request.</summary>
     public Func<FakeShellyRequest, Task>? ChallengeDelay { get; set; }
@@ -73,12 +83,9 @@ internal sealed class FakeShellyServer : IAsyncDisposable
     // Firmware before 1.0.2 leaves the query out of its digest.
     private bool IsQueryHashed => !Version.StartsWith('0') && Version is not ("1.0.0" or "1.0.1");
 
-    public bool IsLegacy => Version.StartsWith('0') || Version.StartsWith('1');
+    private bool IsLegacy => Version.StartsWith('0') || Version.StartsWith('1');
 
     public IReadOnlyList<FakeShellyRequest> Requests => [.. _requests];
-
-    public IReadOnlyList<FakeShellyRequest> ProtectedRequests =>
-        [.. _requests.Where(request => request.Target != "/shelly" && !request.IsWebSocketUpgrade)];
 
     public IReadOnlyList<FakeShellyRequest> CommandRequests => [.. _requests.Where(request => request.IsCommand)];
 
@@ -201,16 +208,21 @@ internal sealed class FakeShellyServer : IAsyncDisposable
     /// <returns>The response, or <c>null</c> to close the connection without one.</returns>
     private async Task<string?> CreateResponseAsync(FakeShellyRequest request)
     {
-        if (request.Target == "/shelly")
+        if (request.Target == "/shelly" && !IsDeviceInfoRedirected)
         {
             return Response("200 OK", $$"""
-                { "id": "{{Realm}}", "mac": "001122334455", "gen": 2, "ver": "{{Version}}", "auth_en": {{(Password is null ? "false" : "true")}} }
+                { "id": "{{Realm}}", "mac": "001122334455", "gen": 2, "ver": "{{Version}}", "auth_en": {{(Password is null || !IsAuthenticationReported ? "false" : "true")}} }
                 """);
         }
 
         if (RedirectLocation is not null)
         {
-            return Response($"{RedirectStatusCode} Redirect", "", $"Location: {RedirectLocation}{request.Target}\r\n");
+            return Response("307 Temporary Redirect", "", $"Location: {RedirectLocation}{request.Target}\r\n");
+        }
+
+        if (IsUnavailable)
+        {
+            return Response("503 Service Unavailable", "");
         }
 
         if (TryThrottle())
@@ -225,7 +237,7 @@ internal sealed class FakeShellyServer : IAsyncDisposable
                 await delay(request).WaitAsync(_cancellation.Token);
             }
 
-            return Response("401 Unauthorized", "", $"WWW-Authenticate: {ChallengeHeader ?? challenge}\r\n");
+            return Response("401 Unauthorized", "", $"WWW-Authenticate: {(request.Authorization is null ? ChallengeHeader : ChallengeHeaderAfterFailure ?? ChallengeHeader) ?? challenge}\r\n");
         }
 
         _executed.Enqueue(request.Target);
@@ -250,8 +262,8 @@ internal sealed class FakeShellyServer : IAsyncDisposable
             : StatusJson);
     }
 
-    private const string StatusJson = """
-        { "switch:0": { "id": 0, "output": false }, "cover:0": { "id": 0, "state": "stopped", "current_pos": 50 }, "em:0": { "id": 0, "total_act_power": 250.0 }, "sys": { "cfg_rev": 7 } }
+    private string StatusJson => $$"""
+        { "switch:0": { "id": 0, "output": false }, "cover:0": { "id": 0, "state": "{{CoverState}}", "current_pos": 50 }, "em:0": { "id": 0, "total_act_power": 250.0 }, "sys": { "cfg_rev": 7 } }
         """;
 
     private static string Response(string status, string body, string headers = "") =>
@@ -394,7 +406,7 @@ internal sealed class FakeShellyServer : IAsyncDisposable
             var nonce = IssueNonce(isHexadecimal: false);
             var message = IsLegacy
                 ? $$"""{"auth_type": "digest", "nonce": {{nonce}}, "nc": 1, "realm": "{{Realm}}", "algorithm": "SHA-256"}"""
-                : $$"""{"auth_type": "digest", "nonce": "{{nonce}}", "realm": "{{Realm}}", "algorithm": "SHA-256"{{(isStale ? ", \"stale\": true" : "")}}}""";
+                : $$"""{"auth_type": "digest", "nonce": "{{nonce}}", "realm": "{{Realm}}", "algorithm": "SHA-256"}""";
             return $$"""{ "id": {{id}}, "src": "{{Realm}}", "error": { "code": 401, "message": {{JsonSerializer.Serialize(message)}} } }""";
         }
 

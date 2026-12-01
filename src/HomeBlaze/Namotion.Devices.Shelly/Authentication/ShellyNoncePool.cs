@@ -16,33 +16,21 @@ internal sealed class ShellyNoncePool(TimeProvider timeProvider)
     public const int MaximumIdle = 2;
 
     private readonly Lock _lock = new();
-    private readonly Stack<ShellyNonce> _idle = new(MaximumIdle);
-    private int _generation;
 
-    /// <summary>
-    /// Creates a nonce that its request uses and then returns. Its generation must have been read before the challenge was
-    /// requested, so that <see cref="Return"/> does not keep a nonce from before a <see cref="Clear"/>.
-    /// </summary>
-    public ShellyNonce Create(ShellyChallenge challenge, int generation) => new(challenge, timeProvider.GetTimestamp(), generation);
+    // The most used one is first.
+    private readonly List<ShellyNonce> _idle = new(MaximumIdle + 1);
 
-    public int Generation
-    {
-        get
-        {
-            lock (_lock)
-            {
-                return _generation;
-            }
-        }
-    }
+    public ShellyNonce Create(ShellyChallenge challenge) => new(challenge, timeProvider.GetTimestamp());
 
     /// <returns>An idle nonce for the exclusive use of one request, or <c>null</c> when a new challenge is needed.</returns>
     public ShellyNonce? Rent()
     {
         lock (_lock)
         {
-            while (_idle.TryPop(out var nonce))
+            while (_idle.Count > 0)
             {
+                var nonce = _idle[0];
+                _idle.RemoveAt(0);
                 if (nonce.UseCount < MaximumUses && timeProvider.GetElapsedTime(nonce.IssuedTimestamp) < MaximumAge)
                     return nonce;
             }
@@ -52,27 +40,18 @@ internal sealed class ShellyNoncePool(TimeProvider timeProvider)
     }
 
     /// <summary>
-    /// Keeps the nonce for another request, unless enough are idle or the pool was cleared since the nonce was created. It
-    /// must not be called when the request failed without an answer, because the device can still receive that request.
+    /// Keeps the nonce for another request, unless enough with more uses are idle. It must not be called when the request
+    /// was sent and got no answer, because the device can still receive it.
     /// </summary>
     public void Return(ShellyNonce nonce)
     {
         lock (_lock)
         {
-            if (nonce.Generation == _generation && _idle.Count < MaximumIdle)
-                _idle.Push(nonce);
-        }
-    }
-
-    /// <summary>
-    /// Drops all nonces, also those in use, whose requests return them later.
-    /// </summary>
-    public void Clear()
-    {
-        lock (_lock)
-        {
-            _generation++;
-            _idle.Clear();
+            // The device keeps 32 nonces and can only replace those that were used once. Dropping one that was used more
+            // would block its slot for an hour.
+            _idle.Insert(_idle.TakeWhile(idle => idle.UseCount >= nonce.UseCount).Count(), nonce);
+            if (_idle.Count > MaximumIdle)
+                _idle.RemoveAt(MaximumIdle);
         }
     }
 }

@@ -42,15 +42,15 @@ The password is optional and only needed when authentication is enabled on the d
 
 To protect a device without losing control of it, start with one that is not critical:
 
-1. Save the password in HomeBlaze. The form never shows a stored password: an empty field keeps it, and a changed host address removes it unless you enter it again. If you only change `hostAddress` in the configuration file, the password is kept and used for the new address. While authentication is disabled on the device, it is not used.
+1. Save the password in HomeBlaze. The form never shows a stored password: an empty field keeps it, and a changed host address removes it unless you enter it again. If you only change `hostAddress` in the configuration file, the password is kept and used for the new address.
 2. Enable authentication on the device with the same password. HomeBlaze uses the password as soon as the device asks for it.
 3. Check that the device stays connected, that the status also updates right after a change on the device (WebSocket) and that its commands work.
 
-To change the password, change it on the device and in HomeBlaze. It applies when it is saved, without a restart. In between, commands can fail.
+To change the password, change it on the device first and then in HomeBlaze. It applies when it is saved, without a restart. In between, commands can fail.
 
-- **Wrong password**: The status shows that the device rejected the password. HomeBlaze tries it again after 30 seconds and then every 5 minutes, because firmware 2.0.0 and later delays every client after repeated failures. In between, commands fail without being sent. Saving another password, or disabling authentication on the device, ends the pause.
-- **Missing password**: The status shows that the device requires a password. Until one is set, HomeBlaze only reads `/shelly`, which needs no authentication.
-- **Too many requests (429)**: The status shows an error and polling pauses for 5 seconds, doubling up to 5 minutes. The device stays connected and commands are still sent, each only once, so that a moving cover can be stopped if the device accepts the command.
+- **Wrong password**: The status shows that the device rejected the password. HomeBlaze tries it again after about 30 seconds and then about every 5 minutes, because firmware 2.0.0 and later delays requests after repeated failures. In between, commands fail without being sent. A poll or a stop tries the password again, but no command that could start a movement does. Saving the settings lets the next poll or stop try it at once. If authentication was disabled on the device, HomeBlaze notices it after `RetryInterval`.
+- **Missing password**: The status shows that the device requires a password. Until one is set, HomeBlaze does not poll the device and only reads `/shelly`, which needs no authentication. Commands are still sent once, but the device rejects them.
+- **Too many requests (429)**: The status shows an error and polling pauses for 5 seconds, doubling up to 5 minutes. A connected device stays connected, commands are still sent, and Stop stays available even when the device was not connected before, so that a moving cover can be stopped if the device accepts the command.
 - **WebSocket only**: If only the WebSocket cannot authenticate, a warning is logged and its retries pause. Polling and commands continue.
 - **Protection of the password**: HomeBlaze only answers SHA-256 digest challenges and never sends the password itself. With a password, it does not follow redirects and uses no proxy, so the redirect to HTTPS (`enhanced_security`) is not supported. HTTP is not encrypted: others on the network can still read the status and commands, and can use captured traffic to try to guess a weak password offline.
 
@@ -218,8 +218,7 @@ To remove it, stop and delete the script, delete both components, and delete its
 
 - **"Only Gen2+ Shelly devices are supported"**: The device is Gen1, which uses a different REST API and is not compatible with this integration.
 - **Connection timeout** (10 seconds): Verify the IP address and that the device is on the same network.
-- **The device requires or rejects the password**: Set the password that is configured on the device, see [Authentication](#authentication).
-- **The password can only be used with firmware 1.0.2 or later**: Update the firmware, or disable authentication on the device.
+- **The status mentions the password**: See [Authentication](#authentication).
 - **`IsTotalEnergyPhaseNetted` stays `false`**: The components do not exist (the script was never started, so it has not created them), are named differently, only one exists, or the firmware does not support `Shelly.GetComponents`. Check the script console on the device.
 - **`IsTotalEnergyPhaseNetted` is `null`**: The components were removed after HomeBlaze showed their values, or `Shelly.GetComponents` has not been read successfully yet (see the HomeBlaze log).
 - **`IsTotalEnergyPhaseNetted` is `true` but the counters are null or do not change**: The script does not run, for example after a device reboot with "Run on startup" off. Check the script status on the device.
@@ -240,11 +239,11 @@ This integration only uses the Shelly Gen2 RPC API. A device whose `/shelly` res
 | `GET /rpc/Cover.GoToPosition?id={N}&pos={0-100}` | Cover position control |
 | `ws://{host}/rpc` | WebSocket for real-time push notifications |
 
-### Digest Authentication
+### Sending Commands
 
-HTTP requests are authenticated with the `Authorization` header, which hashes the method and the URI on every firmware. The WebSocket uses the `auth` object of its status request, which hashes `dummy_method:dummy_uri` instead. Concurrent HTTP requests use separate nonces. A command only waits when three other requests are answering a new challenge at that moment.
+Concurrent requests use separate nonces, so a command does not wait for a poll. When it needs a new challenge, it waits while two others answer one. A stop only waits for another stop.
 
-A command is sent a second time only when the device answered 401, which means that it did not execute it. If a newer command for the same cover or switch was sent meanwhile, it fails instead, so that a delayed Open cannot start a cover that was already stopped. Stop is always sent again. A command with an unknown outcome, such as after a timeout or a lost connection, is never repeated. Every command uses a new connection.
+A command is sent a second time only when the device answered 401, which means that it did not execute it. If a newer command for the same cover or switch was sent before that second time, it fails instead, so that a delayed Open does not start a cover that was already stopped. Stop is always sent again, also after a newer command. A command with an unknown outcome, such as after a timeout or a lost connection, is never repeated. Every command uses a new connection. Polls only read, so a poll whose connection closes without a response is repeated once.
 
 ### Polling and WebSocket
 

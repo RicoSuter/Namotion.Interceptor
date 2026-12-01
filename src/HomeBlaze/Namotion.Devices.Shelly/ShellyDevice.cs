@@ -34,6 +34,8 @@ public partial class ShellyDevice : BackgroundService,
     IDeviceInfo,
     IUptimeState
 {
+    internal TimeProvider TimeProvider { get; init; } = TimeProvider.System;
+
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly ILogger<ShellyDevice> _logger;
     private readonly SemaphoreSlim _configChangedSignal = new(0, 1);
@@ -67,6 +69,9 @@ public partial class ShellyDevice : BackgroundService,
 
     [State(IsDiscrete = true)]
     public partial bool IsConnected { get; internal set; }
+
+    // Tracked like the next property. Whether the device limited the last poll (429) and still executes commands.
+    internal partial bool IsThrottled { get; set; }
 
     // Tracked, so that the derived properties that read it change when it is fetched or reset.
     internal partial ShellyDeviceInfo? DeviceInfo { get; set; }
@@ -175,6 +180,7 @@ public partial class ShellyDevice : BackgroundService,
         RetryInterval = TimeSpan.FromSeconds(30);
 
         IsConnected = false;
+        IsThrottled = false;
         Status = ServiceStatus.Stopped;
         StatusMessage = null;
         LastUpdated = null;
@@ -199,9 +205,9 @@ public partial class ShellyDevice : BackgroundService,
         lock (_authenticationLock)
         {
             if (_authentication is null)
-                _authentication = new ShellyAuthentication(HostAddress, Password, TimeProvider.System);
+                _authentication = new ShellyAuthentication(HostAddress, Password, TimeProvider);
             else if (!_authentication.HasPassword && _authentication.HostAddress != HostAddress)
-                _authentication = new ShellyAuthentication(HostAddress, null, TimeProvider.System);
+                _authentication = new ShellyAuthentication(HostAddress, null, TimeProvider);
 
             return _authentication;
         }
@@ -212,14 +218,14 @@ public partial class ShellyDevice : BackgroundService,
     /// </summary>
     /// <param name="component">The component, such as <c>cover:0</c>.</param>
     /// <param name="pathAndQuery">The path and query of the request.</param>
-    /// <param name="isStop">Whether the command stops the component. Any other command that was rejected with a challenge
-    /// is not sent again after a newer one, so that it cannot start a cover that was stopped meanwhile.</param>
+    /// <param name="kind">A <see cref="ShellyRequestKind.Command"/> that was rejected with a challenge is not sent again
+    /// after a newer one, so that it cannot start a cover that was stopped meanwhile.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    internal async Task SendCommandAsync(string component, string pathAndQuery, bool isStop, CancellationToken cancellationToken)
+    internal async Task SendCommandAsync(string component, string pathAndQuery, ShellyRequestKind kind, CancellationToken cancellationToken)
     {
         var number = _commandNumbers.AddOrUpdate(component, 1, (_, current) => current + 1);
         using var response = await GetAuthentication().SendCommandAsync(
-            pathAndQuery, isStop ? null : () => _commandNumbers[component] != number, cancellationToken);
+            pathAndQuery, kind, kind == ShellyRequestKind.Stop ? null : () => _commandNumbers[component] != number, cancellationToken);
         response.EnsureSuccessStatusCode();
     }
 
@@ -265,15 +271,13 @@ public partial class ShellyDevice : BackgroundService,
                 StatusMessage = "Connecting...";
 
                 using var client = CreateHttpClient();
-                var wasAuthenticationEnabled = DeviceInfo?.IsAuthenticationEnabled;
                 await FetchDeviceInfoAsync(client, authentication, stoppingToken);
                 authentication.FirmwareVersion = Version.TryParse(SoftwareVersion?.Split('-')[0], out var version) ? version : null;
 
-                // Only when it was enabled before, so that a device which reports it wrongly cannot end every pause.
-                if (wasAuthenticationEnabled == true && DeviceInfo?.IsAuthenticationEnabled == false)
+                if (DeviceInfo?.IsAuthenticationEnabled == false)
                 {
-                    authentication.HttpPause.Reset();
-                    authentication.WebSocketPause.Reset();
+                    authentication.HttpPause.DismissRejection();
+                    authentication.WebSocketPause.DismissRejection();
                 }
 
                 // Gen1 devices do not report "gen".
@@ -293,7 +297,7 @@ public partial class ShellyDevice : BackgroundService,
                 }
 
                 // /shelly needs no password, so only a poll shows whether the password works.
-                if (DeviceInfo.IsAuthenticationEnabled == true)
+                if (DeviceInfo.IsAuthenticationEnabled == true || authentication.HttpPause.Rejection is not null)
                 {
                     if (_connectedAuthentication != authentication)
                         IsConnected = false;
@@ -332,6 +336,7 @@ public partial class ShellyDevice : BackgroundService,
             {
                 _logger.LogError(exception, "Shelly device {HostAddress} connection failed", HostAddress);
                 IsConnected = false;
+                IsThrottled = false;
                 Status = ServiceStatus.Error;
                 StatusMessage = exception.Message;
                 ResetState();
@@ -340,6 +345,9 @@ public partial class ShellyDevice : BackgroundService,
             }
         }
 
+        // The password can change on the device before the next start.
+        _connectedAuthentication = null;
+        IsThrottled = false;
         Status = ServiceStatus.Stopped;
         StatusMessage = null;
     }
@@ -358,11 +366,9 @@ public partial class ShellyDevice : BackgroundService,
                 LastUpdated = DateTimeOffset.UtcNow;
 
                 // Polling continues after a pause for a 429.
-                if (Status != ServiceStatus.Running)
-                {
-                    Status = ServiceStatus.Running;
-                    StatusMessage = null;
-                }
+                IsThrottled = false;
+                Status = ServiceStatus.Running;
+                StatusMessage = null;
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -370,7 +376,7 @@ public partial class ShellyDevice : BackgroundService,
             }
             catch (Exception exception)
             {
-                if (await HandlePollFailureAsync(exception, stoppingToken) || !IsThrottled(exception))
+                if (await HandlePollFailureAsync(exception, stoppingToken) || !IsThrottled)
                     return;
 
                 // Reconnecting the WebSocket would ask the device for yet another challenge.
@@ -415,7 +421,9 @@ public partial class ShellyDevice : BackgroundService,
         _logger.LogWarning(exception, "Shelly device {HostAddress} poll failed", HostAddress);
 
         // Commands are still sent while the device only throttles, and a moving cover must stay stoppable.
-        if (!IsThrottled(exception))
+        var pause = GetAuthentication().HttpPause;
+        IsThrottled = exception is ShellyAuthenticationException { IsThrottled: true } && pause.Rejection is null;
+        if (!IsThrottled)
             IsConnected = false;
 
         Status = ServiceStatus.Error;
@@ -423,11 +431,8 @@ public partial class ShellyDevice : BackgroundService,
 
         // Reconnecting at once would loop without pause when /shelly answers but RPC calls fail (e.g. authentication).
         // A pause for a rejected password is not waited for, so that a device without authentication connects again.
-        var delay = IsThrottled(exception) ? GetAuthentication().HttpPause.Remaining : RetryInterval;
-        return await WaitForConfigurationChangeAsync(delay, stoppingToken);
+        return await WaitForConfigurationChangeAsync(IsThrottled ? pause.Remaining : RetryInterval, stoppingToken);
     }
-
-    private static bool IsThrottled(Exception exception) => exception is ShellyAuthenticationException { IsThrottled: true };
 
     /// <returns><c>true</c> when the configuration changed within <paramref name="timeout"/>.</returns>
     private async Task<bool> WaitForConfigurationChangeAsync(TimeSpan timeout, CancellationToken stoppingToken)
@@ -899,8 +904,18 @@ public partial class ShellyDevice : BackgroundService,
     {
         lock (_authenticationLock)
         {
-            if (_authentication?.Matches(HostAddress, Password) != true)
-                _authentication = new ShellyAuthentication(HostAddress, Password, TimeProvider.System);
+            var previous = _authentication;
+            if (previous?.Matches(HostAddress, Password) == true)
+            {
+                // The password can have been corrected on the device.
+                previous.HttpPause.RetryNow();
+            }
+            else
+            {
+                _authentication = new ShellyAuthentication(HostAddress, Password, TimeProvider);
+                if (previous is not null && previous.HostAddress == HostAddress)
+                    _authentication.HttpPause.ContinueFrom(previous.HttpPause);
+            }
         }
 
         try { _configChangedSignal.Release(); }

@@ -15,7 +15,7 @@ public class ShellyNoncePoolTests
     }
 
     private ShellyNonce CreateNonce() =>
-        _pool.Create(new ShellyChallenge("realm", "nonce", IsStale: false, LegacyCount: null), _pool.Generation);
+        _pool.Create(new ShellyChallenge("realm", "nonce", IsStale: false, LegacyCount: null));
 
     private List<ShellyNonce> RentAll()
     {
@@ -45,34 +45,21 @@ public class ShellyNoncePoolTests
     }
 
     [Fact]
-    public void WhenANonceFromBeforeAClearIsReturned_ThenItIsNotKept()
+    public void WhenMoreNoncesAreReturnedThanKept_ThenTheMostUsedOnesAreKeptAndRentedFirst()
     {
-        // Arrange: one nonce is in use and another one is idle.
-        var used = CreateNonce();
-        var generationOfRequestedChallenge = _pool.Generation;
-        _pool.Return(CreateNonce());
+        // Arrange: the device can replace a nonce that was used once, but holds one that was used more for an hour.
+        var nonces = new[] { 1, 7, 3, 9 }.Select(useCount =>
+        {
+            var nonce = CreateNonce();
+            nonce.UseCount = useCount;
+            return nonce;
+        }).ToArray();
 
         // Act
-        _pool.Clear();
-        _pool.Return(used);
-        _pool.Return(_pool.Create(used.Challenge, generationOfRequestedChallenge));
+        Array.ForEach(nonces, _pool.Return);
 
         // Assert
-        Assert.Empty(RentAll());
-    }
-
-    [Fact]
-    public void WhenANonceFromAfterAClearIsReturned_ThenItIsKept()
-    {
-        // Arrange
-        _pool.Clear();
-        var nonce = CreateNonce();
-
-        // Act
-        _pool.Return(nonce);
-
-        // Assert
-        Assert.Same(nonce, Assert.Single(RentAll()));
+        Assert.Equal([9, 7], RentAll().Select(nonce => nonce.UseCount));
     }
 
     [Theory]

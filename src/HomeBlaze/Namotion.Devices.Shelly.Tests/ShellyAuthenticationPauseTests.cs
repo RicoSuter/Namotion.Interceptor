@@ -25,14 +25,16 @@ public class ShellyAuthenticationPauseTests
         // Arrange
         Throttle();
         _timeProvider.Advance(TimeSpan.FromSeconds(4));
-        Assert.Null(_pause.TryEnter(isCommand: true, out _));
+        Assert.Null(_pause.TryEnter(ShellyRequestKind.Stop, out _));
 
         // Act
         Reject();
+        var remaining = _pause.Remaining;
         _timeProvider.Advance(TimeSpan.FromSeconds(29));
 
-        // Assert
-        Assert.Equal("rejected", _pause.TryEnter(isCommand: true, out _)?.Message);
+        // Assert: the throttling before does not make the first pause for a rejection longer.
+        Assert.Equal(TimeSpan.FromSeconds(30), remaining);
+        Assert.Equal("rejected", _pause.TryEnter(ShellyRequestKind.Stop, out _)?.Message);
     }
 
     [Fact]
@@ -43,15 +45,82 @@ public class ShellyAuthenticationPauseTests
         _timeProvider.Advance(TimeSpan.FromSeconds(30));
 
         // Act
-        var first = _pause.TryEnter(isCommand: false, out var isFirstProbe);
-        var second = _pause.TryEnter(isCommand: true, out var isSecondProbe);
+        var first = _pause.TryEnter(ShellyRequestKind.Poll, out var isFirstProbe);
+        var second = _pause.TryEnter(ShellyRequestKind.Stop, out var isSecondProbe);
 
         // Assert
         Assert.Null(first);
         Assert.True(isFirstProbe);
         Assert.NotNull(second);
         Assert.False(isSecondProbe);
-        Assert.Throws<ShellyAuthenticationException>(_pause.ThrowIfRejected);
+        Assert.NotNull(_pause.Rejection);
+    }
+
+    [Fact]
+    public void WhenAPauseForARejectionEnds_ThenACommandThatCouldStartAMovementIsNotTheProbe()
+    {
+        // Arrange
+        Reject();
+        _timeProvider.Advance(TimeSpan.FromSeconds(30));
+
+        // Act
+        var command = _pause.TryEnter(ShellyRequestKind.Command, out var isCommandProbe);
+        var stop = _pause.TryEnter(ShellyRequestKind.Stop, out var isStopProbe);
+
+        // Assert
+        Assert.NotNull(command);
+        Assert.False(isCommandProbe);
+        Assert.Null(stop);
+        Assert.True(isStopProbe);
+    }
+
+    [Fact]
+    public void WhenTheSamePasswordIsSavedAgain_ThenItIsTriedAtOnceAndTheNextPauseIsLong()
+    {
+        // Arrange
+        Reject();
+
+        // Act
+        _pause.RetryNow();
+        var refusal = _pause.TryEnter(ShellyRequestKind.Stop, out var isProbe);
+        Reject(isProbe);
+
+        // Assert
+        Assert.Null(refusal);
+        Assert.Equal(TimeSpan.FromMinutes(5), _pause.Remaining);
+    }
+
+    [Fact]
+    public void WhenAnotherPasswordIsRejected_ThenItsFirstPauseIsLong()
+    {
+        // Arrange
+        Reject();
+        var next = new ShellyAuthenticationPause(_timeProvider);
+
+        // Act
+        next.ContinueFrom(_pause);
+        var refusal = next.TryEnter(ShellyRequestKind.Poll, out var isProbe);
+        next.Start("rejected", isProbe);
+
+        // Assert
+        Assert.Null(refusal);
+        Assert.Equal(TimeSpan.FromMinutes(5), next.Remaining);
+    }
+
+    [Fact]
+    public void WhenDeviceWronglyReportsThatItNeedsNoPassword_ThenOnlyOneRejectionIsDismissed()
+    {
+        // Arrange
+        Reject();
+        _pause.DismissRejection();
+        Assert.Null(_pause.Rejection);
+
+        // Act
+        Reject();
+        _pause.DismissRejection();
+
+        // Assert
+        Assert.NotNull(_pause.Rejection);
     }
 
     [Fact]
@@ -60,11 +129,11 @@ public class ShellyAuthenticationPauseTests
         // Arrange
         Reject();
         _timeProvider.Advance(TimeSpan.FromSeconds(30));
-        _pause.TryEnter(isCommand: false, out _);
+        _pause.TryEnter(ShellyRequestKind.Poll, out _);
 
         // Act
         _timeProvider.Advance(TimeSpan.FromSeconds(30));
-        var refusal = _pause.TryEnter(isCommand: false, out var isProbe);
+        var refusal = _pause.TryEnter(ShellyRequestKind.Poll, out var isProbe);
 
         // Assert
         Assert.Null(refusal);
@@ -81,8 +150,8 @@ public class ShellyAuthenticationPauseTests
         _pause.ReportAccepted(isProbe: false);
 
         // Assert
-        Assert.True(_pause.IsRejected);
-        Assert.NotNull(_pause.TryEnter(isCommand: true, out _));
+        Assert.NotNull(_pause.Rejection);
+        Assert.NotNull(_pause.TryEnter(ShellyRequestKind.Stop, out _));
     }
 
     [Fact]
@@ -91,11 +160,11 @@ public class ShellyAuthenticationPauseTests
         // Arrange
         Reject();
         _timeProvider.Advance(TimeSpan.FromSeconds(30));
-        _pause.TryEnter(isCommand: false, out var isProbe);
+        _pause.TryEnter(ShellyRequestKind.Poll, out var isProbe);
 
         // Act
         _pause.ReportAccepted(isProbe);
-        var refusal = _pause.TryEnter(isCommand: true, out _);
+        var refusal = _pause.TryEnter(ShellyRequestKind.Stop, out _);
         Reject();
 
         // Assert
@@ -109,14 +178,14 @@ public class ShellyAuthenticationPauseTests
         // Arrange
         Reject();
         _timeProvider.Advance(TimeSpan.FromSeconds(30));
-        _pause.TryEnter(isCommand: false, out var isProbe);
+        _pause.TryEnter(ShellyRequestKind.Poll, out var isProbe);
 
         // Act
         Throttle(isProbe);
 
         // Assert
-        Assert.True(_pause.IsRejected);
-        Assert.Equal("rejected", _pause.TryEnter(isCommand: true, out _)?.Message);
+        Assert.NotNull(_pause.Rejection);
+        Assert.Equal("rejected", _pause.TryEnter(ShellyRequestKind.Stop, out _)?.Message);
     }
 
     [Fact]

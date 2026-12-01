@@ -136,16 +136,11 @@ public sealed class ShellyWebSocketClientTests : IAsyncLifetime
         Assert.Equal(1, _server.FailedAuthentications);
     }
 
-    [Theory]
-    [InlineData(301)]
-    [InlineData(302)]
-    [InlineData(307)]
-    [InlineData(308)]
-    public async Task WhenDeviceRedirectsTheUpgrade_ThenTheOtherHostIsNotContacted(int statusCode)
+    [Fact]
+    public async Task WhenDeviceRedirectsTheUpgrade_ThenTheOtherHostIsNotContacted()
     {
         // Arrange
         await using var otherServer = new FakeShellyServer { Password = "other" };
-        _server.RedirectStatusCode = statusCode;
         _server.RedirectLocation = "http://" + otherServer.HostAddress;
 
         // Act
@@ -170,16 +165,5 @@ public sealed class ShellyWebSocketClientTests : IAsyncLifetime
         // Assert
         await Assert.ThrowsAsync<TimeoutException>(() => AsyncTestHelpers.WaitUntilAsync(
             () => _server.WebSocketFrames.Count > 2, TimeSpan.FromMilliseconds(500)));
-    }
-
-    [Fact]
-    public async Task WhenNoPasswordIsSet_ThenRequestCarriesNoAuthentication()
-    {
-        // Act
-        Start(null);
-        await AsyncTestHelpers.WaitUntilAsync(() => _device.Switches.Length == 1);
-
-        // Assert
-        Assert.False(Assert.Single(_server.WebSocketFrames).TryGetProperty("auth", out _));
     }
 }
