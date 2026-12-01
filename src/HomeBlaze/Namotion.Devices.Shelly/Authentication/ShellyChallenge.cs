@@ -6,30 +6,13 @@ namespace Namotion.Devices.Shelly.Authentication;
 /// <summary>
 /// A SHA-256 digest challenge of the device. Other schemes and algorithms are not parsed, so they are never answered.
 /// </summary>
-internal sealed partial class ShellyChallenge
+/// <param name="Realm">The realm, usually the device ID.</param>
+/// <param name="Nonce">The nonce.</param>
+/// <param name="IsStale">Whether only the nonce of the request expired, so the password was not rejected.</param>
+/// <param name="LegacyCount">The count that a WebSocket challenge of firmware before 2.0.0 dictates. Its nonce is a JSON
+/// number and must be sent back as one. <c>null</c> when the client counts and the nonce is text.</param>
+internal sealed partial record ShellyChallenge(string Realm, string Nonce, bool IsStale, string? LegacyCount)
 {
-    private const string Algorithm = "SHA-256";
-
-    private ShellyChallenge(string realm, string nonce, bool isStale)
-    {
-        Realm = realm;
-        Nonce = nonce;
-        IsStale = isStale;
-    }
-
-    public string Realm { get; }
-
-    public string Nonce { get; }
-
-    /// <summary>Gets a value indicating whether only the nonce of the request expired, so the password was not rejected.</summary>
-    public bool IsStale { get; }
-
-    /// <summary>Gets a value indicating whether the nonce is a JSON number, which firmware before 2.0.0 requires back as one.</summary>
-    public bool IsNonceNumeric { get; private init; }
-
-    /// <summary>Gets the count that a WebSocket challenge of firmware before 2.0.0 dictates, or <c>null</c> when the client counts.</summary>
-    public string? LegacyCount { get; private init; }
-
     /// <summary>
     /// Parses a <c>WWW-Authenticate</c> header.
     /// </summary>
@@ -53,7 +36,6 @@ internal sealed partial class ShellyChallenge
             parameters.GetValueOrDefault("realm"),
             parameters.GetValueOrDefault("nonce"),
             parameters.GetValueOrDefault("stale", string.Empty).Equals("true", StringComparison.OrdinalIgnoreCase),
-            isNonceNumeric: false,
             legacyCount: null);
     }
 
@@ -70,14 +52,13 @@ internal sealed partial class ShellyChallenge
             if (root.ValueKind != JsonValueKind.Object || GetText(root, "auth_type") != "digest")
                 return null;
 
-            var isNonceNumeric = root.TryGetProperty("nonce", out var nonce) && nonce.ValueKind == JsonValueKind.Number;
+            var isLegacy = root.TryGetProperty("nonce", out var nonce) && nonce.ValueKind == JsonValueKind.Number;
             return Create(
                 GetText(root, "algorithm"),
                 GetText(root, "realm"),
                 GetText(root, "nonce"),
-                root.TryGetProperty("stale", out var stale) && stale.ValueKind == JsonValueKind.True,
-                isNonceNumeric,
-                GetText(root, "nc") ?? (isNonceNumeric ? "1" : null));
+                isStale: false, // Every challenge is answered at once, so it cannot expire.
+                isLegacy ? GetText(root, "nc") ?? "1" : null);
         }
         catch (JsonException)
         {
@@ -85,11 +66,10 @@ internal sealed partial class ShellyChallenge
         }
     }
 
-    private static ShellyChallenge? Create(
-        string? algorithm, string? realm, string? nonce, bool isStale, bool isNonceNumeric, string? legacyCount)
+    private static ShellyChallenge? Create(string? algorithm, string? realm, string? nonce, bool isStale, string? legacyCount)
     {
-        return Algorithm.Equals(algorithm, StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(realm) && !string.IsNullOrEmpty(nonce)
-            ? new ShellyChallenge(realm, nonce, isStale) { IsNonceNumeric = isNonceNumeric, LegacyCount = legacyCount }
+        return "SHA-256".Equals(algorithm, StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(realm) && !string.IsNullOrEmpty(nonce)
+            ? new ShellyChallenge(realm, nonce, isStale, legacyCount)
             : null;
     }
 

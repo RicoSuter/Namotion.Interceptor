@@ -4,7 +4,7 @@ using Xunit;
 
 namespace Namotion.Devices.Shelly.Tests;
 
-public sealed class ShellyWebSocketClientTests : IAsyncDisposable
+public sealed class ShellyWebSocketClientTests : IAsyncLifetime
 {
     private const string Password = "correct";
 
@@ -22,11 +22,12 @@ public sealed class ShellyWebSocketClientTests : IAsyncDisposable
         _client = new ShellyWebSocketClient(_device, _logger, reconnectDelay: TimeSpan.FromMilliseconds(20));
     }
 
-    public async ValueTask DisposeAsync()
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
     {
         await _cancellation.CancelAsync();
         await _runTask.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
-        _client.Dispose();
         _device.Dispose();
         _httpClientFactory.Dispose();
         await _server.DisposeAsync();
@@ -92,6 +93,7 @@ public sealed class ShellyWebSocketClientTests : IAsyncDisposable
         await Assert.ThrowsAsync<TimeoutException>(() => AsyncTestHelpers.WaitUntilAsync(
             () => _server.Requests.Count > 1, TimeSpan.FromMilliseconds(500)));
         _device.Password = Password;
+        await _device.ApplyConfigurationAsync();
         await AsyncTestHelpers.WaitUntilAsync(() => CountExecuted() == 1);
 
         // Assert
@@ -132,6 +134,42 @@ public sealed class ShellyWebSocketClientTests : IAsyncDisposable
         await Assert.ThrowsAsync<TimeoutException>(() => AsyncTestHelpers.WaitUntilAsync(
             () => _server.Requests.Any(request => request.IsWebSocketUpgrade), TimeSpan.FromMilliseconds(500)));
         Assert.Equal(1, _server.FailedAuthentications);
+    }
+
+    [Theory]
+    [InlineData(301)]
+    [InlineData(302)]
+    [InlineData(307)]
+    [InlineData(308)]
+    public async Task WhenDeviceRedirectsTheUpgrade_ThenTheOtherHostIsNotContacted(int statusCode)
+    {
+        // Arrange
+        await using var otherServer = new FakeShellyServer { Password = "other" };
+        _server.RedirectStatusCode = statusCode;
+        _server.RedirectLocation = "http://" + otherServer.HostAddress;
+
+        // Act
+        Start(Password);
+        await AsyncTestHelpers.WaitUntilAsync(() => _server.Requests.Count > 2);
+
+        // Assert
+        Assert.Empty(otherServer.Requests);
+    }
+
+    [Fact]
+    public async Task WhenDeviceChallengesEveryFrame_ThenOnlyOneChallengeIsAnswered()
+    {
+        // Arrange
+        _server.Password = Password;
+        _server.IsWebSocketAlwaysChallenging = true;
+
+        // Act
+        Start(Password);
+        await AsyncTestHelpers.WaitUntilAsync(() => _server.WebSocketFrames.Count >= 2);
+
+        // Assert
+        await Assert.ThrowsAsync<TimeoutException>(() => AsyncTestHelpers.WaitUntilAsync(
+            () => _server.WebSocketFrames.Count > 2, TimeSpan.FromMilliseconds(500)));
     }
 
     [Fact]

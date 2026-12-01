@@ -148,19 +148,19 @@ public partial class ShellyCover :
     [Operation(Title = "Open", Icon = "KeyboardArrowUp", Position = 1)]
     public async Task OpenAsync(CancellationToken cancellationToken)
     {
-        await _device.SendCommandAsync($"/rpc/Cover.Open?id={Index}", cancellationToken);
+        await _device.SendCommandAsync($"cover:{Index}", $"/rpc/Cover.Open?id={Index}", isStop: false, cancellationToken);
     }
 
     [Operation(Title = "Close", Icon = "KeyboardArrowDown", Position = 2)]
     public async Task CloseAsync(CancellationToken cancellationToken)
     {
-        await _device.SendCommandAsync($"/rpc/Cover.Close?id={Index}", cancellationToken);
+        await _device.SendCommandAsync($"cover:{Index}", $"/rpc/Cover.Close?id={Index}", isStop: false, cancellationToken);
     }
 
     [Operation(Title = "Stop", Icon = "Stop", Position = 3)]
     public async Task StopAsync(CancellationToken cancellationToken)
     {
-        await _device.SendCommandAsync($"/rpc/Cover.Stop?id={Index}", cancellationToken);
+        await _device.SendCommandAsync($"cover:{Index}", $"/rpc/Cover.Stop?id={Index}", isStop: true, cancellationToken);
     }
 
     [Operation]
@@ -170,6 +170,6 @@ public partial class ShellyCover :
     {
         // Shelly API expects 0=closed, 100=open; HomeBlaze Position is 0=open, 1=closed
         var apiPosition = (int)((1m - Math.Clamp(position, 0m, 1m)) * 100);
-        await _device.SendCommandAsync($"/rpc/Cover.GoToPosition?id={Index}&pos={apiPosition}", cancellationToken);
+        await _device.SendCommandAsync($"cover:{Index}", $"/rpc/Cover.GoToPosition?id={Index}&pos={apiPosition}", isStop: false, cancellationToken);
     }
 }

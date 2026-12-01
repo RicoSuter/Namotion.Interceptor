@@ -95,13 +95,13 @@ public partial class ShellySwitch :
     [Operation(Title = "Turn On", Icon = "PowerSettingsNew", Position = 1)]
     public async Task TurnOnAsync(CancellationToken cancellationToken)
     {
-        await _device.SendCommandAsync($"/rpc/Switch.Set?id={Index}&on=true", cancellationToken);
+        await _device.SendCommandAsync($"switch:{Index}", $"/rpc/Switch.Set?id={Index}&on=true", isStop: false, cancellationToken);
     }
 
     [Operation(Title = "Turn Off", Icon = "PowerOff", Position = 2)]
     public async Task TurnOffAsync(CancellationToken cancellationToken)
     {
-        await _device.SendCommandAsync($"/rpc/Switch.Set?id={Index}&on=false", cancellationToken);
+        await _device.SendCommandAsync($"switch:{Index}", $"/rpc/Switch.Set?id={Index}&on=false", isStop: false, cancellationToken);
     }
 
     internal void PublishSwitchEvent()

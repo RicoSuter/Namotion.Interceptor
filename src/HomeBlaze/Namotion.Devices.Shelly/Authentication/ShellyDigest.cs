@@ -42,7 +42,7 @@ internal static class ShellyDigest
         {
             ["realm"] = challenge.Realm,
             ["username"] = Username,
-            ["nonce"] = challenge.IsNonceNumeric ? JsonNode.Parse(challenge.Nonce) : challenge.Nonce,
+            ["nonce"] = challenge.LegacyCount is null ? challenge.Nonce : JsonNode.Parse(challenge.Nonce),
             ["cnonce"] = clientNonce,
             ["response"] = ComputeResponse(
                 Username, challenge.Realm, password, challenge.Nonce, count,

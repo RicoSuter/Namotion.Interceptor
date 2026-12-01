@@ -5,7 +5,7 @@ using Xunit;
 
 namespace Namotion.Devices.Shelly.Tests;
 
-public sealed class ShellyDeviceAuthenticationTests : IAsyncDisposable
+public sealed class ShellyDeviceAuthenticationTests : IAsyncLifetime
 {
     private const string Password = "correct horse \"bättery\" staple";
 
@@ -24,7 +24,9 @@ public sealed class ShellyDeviceAuthenticationTests : IAsyncDisposable
         };
     }
 
-    public async ValueTask DisposeAsync()
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
     {
         _server.CommandGate?.TrySetResult();
         await _device.StopAsync(CancellationToken.None);
@@ -177,7 +179,7 @@ public sealed class ShellyDeviceAuthenticationTests : IAsyncDisposable
         await WaitForErrorAsync("1.0.2");
 
         // Assert
-        Assert.Empty(_server.ProtectedRequests);
+        Assert.DoesNotContain(_server.Requests, request => request.Authorization is not null);
     }
 
     [Fact]
@@ -306,6 +308,226 @@ public sealed class ShellyDeviceAuthenticationTests : IAsyncDisposable
         Assert.Equal(["/rpc/Cover.Open?id=0", "/rpc/Cover.Stop?id=0"], _server.Executed);
         gate.SetResult();
         await openTask;
+        Assert.Equal(0, _server.FailedAuthentications);
+    }
+
+    private TaskCompletionSource DelayChallengeOf(string target)
+    {
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _server.ChallengeDelay = request => request.Target == target ? gate.Task : Task.CompletedTask;
+        return gate;
+    }
+
+    [Fact]
+    public async Task WhenStopRunsBeforeTheChallengeOfOpenArrives_ThenOpenIsNotSentAgain()
+    {
+        // Arrange
+        _server.Password = Password;
+        _device.Password = Password;
+        var cover = new ShellyCover(_device, 0);
+        var gate = DelayChallengeOf("/rpc/Cover.Open?id=0");
+
+        // Act
+        var openTask = cover.OpenAsync(CancellationToken.None);
+        await AsyncTestHelpers.WaitUntilAsync(() => _server.IssuedNonceCount == 1);
+        await cover.StopAsync(CancellationToken.None);
+        gate.SetResult();
+        var exception = await Assert.ThrowsAnyAsync<HttpRequestException>(() => openTask);
+
+        // Assert
+        Assert.Contains("newer command", exception.Message);
+        Assert.Equal(["/rpc/Cover.Stop?id=0"], _server.Executed);
+    }
+
+    [Fact]
+    public async Task WhenOtherCommandsRunBeforeTheChallengeOfStopArrives_ThenStopIsStillSent()
+    {
+        // Arrange
+        _server.Password = Password;
+        _device.Password = Password;
+        var cover = new ShellyCover(_device, 0);
+        var gate = DelayChallengeOf("/rpc/Cover.Stop?id=0");
+
+        // Act
+        var stopTask = cover.StopAsync(CancellationToken.None);
+        await AsyncTestHelpers.WaitUntilAsync(() => _server.IssuedNonceCount == 1);
+        await cover.OpenAsync(CancellationToken.None);
+        gate.SetResult();
+        await stopTask;
+
+        // Assert
+        Assert.Equal(["/rpc/Cover.Open?id=0", "/rpc/Cover.Stop?id=0"], _server.Executed);
+    }
+
+    [Fact]
+    public async Task WhenAnotherComponentGetsACommand_ThenADelayedCommandIsStillSent()
+    {
+        // Arrange
+        _server.Password = Password;
+        _device.Password = Password;
+        var gate = DelayChallengeOf("/rpc/Switch.Set?id=0&on=true");
+
+        // Act
+        var turnOnTask = new ShellySwitch(_device, 0).TurnOnAsync(CancellationToken.None);
+        await AsyncTestHelpers.WaitUntilAsync(() => _server.IssuedNonceCount == 1);
+        await new ShellySwitch(_device, 1).TurnOnAsync(CancellationToken.None);
+        await new ShellyCover(_device, 0).StopAsync(CancellationToken.None);
+        gate.SetResult();
+        await turnOnTask;
+
+        // Assert
+        Assert.Equal(3, _server.Executed.Count);
+    }
+
+    [Fact]
+    public async Task WhenAPollIsThrottled_ThenStopStaysEnabledAndPollingRecoversOnTheSameWebSocket()
+    {
+        // Arrange
+        _server.Password = Password;
+        _device.Password = Password;
+        await _device.StartAsync(CancellationToken.None);
+        await AsyncTestHelpers.WaitUntilAsync(() =>
+            _device is { IsConnected: true, Covers.Length: 1 } && _server.Executed.Contains("Shelly.GetStatus"));
+        await _server.PushAsync("""{ "method": "NotifyStatus", "params": { "cover:0": { "id": 0, "state": "opening" } } }""");
+
+        // Act
+        _server.ThrottleNextRequests(1);
+        await WaitForErrorAsync("429");
+        var isStopEnabled = _device.Covers[0].Stop_IsEnabled;
+        await _device.Covers[0].StopAsync(CancellationToken.None);
+        await AsyncTestHelpers.WaitUntilAsync(() => _device.Status == ServiceStatus.Running);
+
+        // Assert
+        Assert.True(isStopEnabled);
+        Assert.True(_device.IsConnected);
+        Assert.Null(_device.StatusMessage);
+        Assert.Single(_server.Requests, request => request.IsWebSocketUpgrade);
+        Assert.Single(_server.CommandRequests);
+    }
+
+    [Fact]
+    public async Task WhenHostAndPasswordChange_ThenBothApplyTogether()
+    {
+        // Arrange
+        await using var newServer = new FakeShellyServer { Password = "new password" };
+        _server.Password = Password;
+        _device.Password = Password;
+        var cover = new ShellyCover(_device, 0);
+        await cover.StopAsync(CancellationToken.None);
+
+        // Act
+        _device.HostAddress = newServer.HostAddress;
+        await cover.StopAsync(CancellationToken.None);
+        _device.Password = "new password";
+        await cover.StopAsync(CancellationToken.None);
+        var requestsBeforeApply = newServer.Requests.Count;
+        await _device.ApplyConfigurationAsync();
+        await cover.StopAsync(CancellationToken.None);
+
+        // Assert
+        Assert.Equal(0, requestsBeforeApply);
+        Assert.Equal(3, _server.Executed.Count);
+        Assert.Single(newServer.Executed);
+        Assert.Equal(0, _server.FailedAuthentications + newServer.FailedAuthentications);
+    }
+
+    [Fact]
+    public async Task WhenHostChangesWithoutAPassword_ThenItAppliesAtOnce()
+    {
+        // Arrange
+        await using var newServer = new FakeShellyServer();
+        var cover = new ShellyCover(_device, 0);
+        await cover.StopAsync(CancellationToken.None);
+
+        // Act
+        _device.HostAddress = newServer.HostAddress;
+        await cover.StopAsync(CancellationToken.None);
+
+        // Assert
+        Assert.Single(_server.Executed);
+        Assert.Single(newServer.Executed);
+    }
+
+    [Fact]
+    public async Task WhenDeviceRedirectsToAHostWithoutAPassword_ThenItIsNotConnectedAndCommandsFail()
+    {
+        // Arrange
+        await using var otherServer = new FakeShellyServer();
+        _server.Password = Password;
+        _server.RedirectLocation = "http://" + otherServer.HostAddress;
+        _device.Password = "wrong";
+
+        // Act
+        await _device.StartAsync(CancellationToken.None);
+        await WaitForErrorAsync("redirected");
+        await Assert.ThrowsAnyAsync<HttpRequestException>(() => new ShellyCover(_device, 0).OpenAsync(CancellationToken.None));
+
+        // Assert
+        Assert.False(_device.IsConnected);
+        Assert.Empty(otherServer.Requests);
+    }
+
+    [Fact]
+    public async Task WhenAuthenticationIsDisabledAfterARejection_ThenDeviceConnectsDuringThePause()
+    {
+        // Arrange
+        _server.Password = Password;
+        _device.Password = "wrong";
+        await _device.StartAsync(CancellationToken.None);
+        await WaitForErrorAsync("rejected the password");
+
+        // Act
+        _server.Password = null;
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => _device is { IsConnected: true, Covers.Length: 1, Status: ServiceStatus.Running }, TimeSpan.FromSeconds(15));
+        await _device.Covers[0].StopAsync(CancellationToken.None);
+
+        // Assert
+        Assert.Equal(1, _server.FailedAuthentications);
+        Assert.Single(_server.CommandRequests);
+    }
+
+    [Fact]
+    public async Task WhenHostChanges_ThenItIsNotConnectedWhileTheNewPasswordIsChecked()
+    {
+        // Arrange
+        await using var newServer = new FakeShellyServer { Password = "new password" };
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        newServer.ChallengeDelay = _ => gate.Task;
+        _server.Password = Password;
+        _device.Password = Password;
+        await _device.StartAsync(CancellationToken.None);
+        await AsyncTestHelpers.WaitUntilAsync(() => _device.IsConnected);
+
+        // Act
+        _device.HostAddress = newServer.HostAddress;
+        _device.Password = "new password";
+        await _device.ApplyConfigurationAsync();
+        await AsyncTestHelpers.WaitUntilAsync(() => newServer.IssuedNonceCount == 1);
+        var isConnectedDuringCheck = _device.IsConnected;
+        gate.SetResult();
+        await AsyncTestHelpers.WaitUntilAsync(() => _device.IsConnected);
+
+        // Assert
+        Assert.False(isConnectedDuringCheck);
+    }
+
+    [Fact]
+    public async Task WhenAuthenticationIsEnabledOnOldFirmwareWhileConnected_ThenItIsNotReportedAsAWrongPassword()
+    {
+        // Arrange
+        _server.Version = "1.0.1";
+        _device.Password = Password;
+        await _device.StartAsync(CancellationToken.None);
+        await AsyncTestHelpers.WaitUntilAsync(() => _device is { IsConnected: true, Covers.Length: 1 });
+        var cover = _device.Covers[0];
+
+        // Act
+        _server.Password = Password;
+        var exception = await Assert.ThrowsAnyAsync<HttpRequestException>(() => cover.StopAsync(CancellationToken.None));
+
+        // Assert
+        Assert.Contains("1.0.2", exception.Message);
         Assert.Equal(0, _server.FailedAuthentications);
     }
 

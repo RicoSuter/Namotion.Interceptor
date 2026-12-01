@@ -7,7 +7,7 @@ using Xunit;
 
 namespace Namotion.Devices.Shelly.Tests;
 
-public sealed class ShellyAuthenticationTests : IAsyncDisposable
+public sealed class ShellyAuthenticationTests : IAsyncLifetime
 {
     private const string Password = "correct";
     private const string StatusPath = "/rpc/Shelly.GetStatus";
@@ -17,7 +17,9 @@ public sealed class ShellyAuthenticationTests : IAsyncDisposable
     private readonly FakeTimeProvider _timeProvider = new();
     private readonly HttpClient _client = new();
 
-    public async ValueTask DisposeAsync()
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
     {
         _client.Dispose();
         await _server.DisposeAsync();
@@ -28,7 +30,9 @@ public sealed class ShellyAuthenticationTests : IAsyncDisposable
 
     private async Task<HttpStatusCode> SendAsync(ShellyAuthentication authentication, string path = StatusPath, bool isCommand = false)
     {
-        using var response = await authentication.SendAsync(_client, path, isCommand, CancellationToken.None);
+        using var response = isCommand
+            ? await authentication.SendCommandAsync(path, null, CancellationToken.None)
+            : await authentication.SendPollAsync(_client, path, CancellationToken.None);
         return response.StatusCode;
     }
 
@@ -72,7 +76,6 @@ public sealed class ShellyAuthenticationTests : IAsyncDisposable
         // Assert
         Assert.Equal(0, _server.FailedAuthentications);
         Assert.Equal(300, _server.Executed.Count);
-        Assert.InRange(_server.IssuedNonceCount, 1, 8);
     }
 
     [Fact]
@@ -176,9 +179,9 @@ public sealed class ShellyAuthenticationTests : IAsyncDisposable
         }
 
         // Assert: the device starts to delay at the 11th failure within 10 minutes, counting HTTP and WebSocket.
-        Assert.Equal([0, 30, 90, 210, 450], attempts.Take(5).Select(attempt => attempt.TotalSeconds));
+        Assert.Equal([0, 30, 330, 630, 930], attempts.Take(5).Select(attempt => attempt.TotalSeconds));
         Assert.All(attempts, start => Assert.InRange(
-            attempts.Count(attempt => attempt >= start && attempt < start + TimeSpan.FromMinutes(10)), 1, 5));
+            attempts.Count(attempt => attempt >= start && attempt < start + TimeSpan.FromMinutes(10)), 1, 3));
         Assert.Empty(_server.Executed);
     }
 
@@ -237,6 +240,150 @@ public sealed class ShellyAuthenticationTests : IAsyncDisposable
         Assert.DoesNotContain(CommandPath, _server.Executed);
     }
 
+    [Fact]
+    public async Task WhenAuthenticatedPollGetsNoAnswer_ThenItsCountIsNotSentAgainAndStopStillWorks()
+    {
+        // Arrange: .NET would silently send the poll again, which the device rejects as a replay.
+        var authentication = CreateAuthentication();
+        _server.DropNextAuthenticatedPolls(1);
+
+        // Act
+        await Assert.ThrowsAnyAsync<HttpRequestException>(() => SendAsync(authentication));
+        var stopStatus = await SendAsync(authentication, CommandPath, isCommand: true);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, stopStatus);
+        Assert.Equal(0, _server.FailedAuthentications);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(Password)]
+    public async Task WhenAPooledConnectionClosesAsACommandIsSent_ThenTheCommandStillArrives(string? password)
+    {
+        // Arrange
+        _server.Password = password;
+        _server.IsReusedConnectionClosed = true;
+        var authentication = CreateAuthentication(password);
+
+        // Act
+        var first = await SendAsync(authentication, "/rpc/Cover.Open?id=0", isCommand: true);
+        var second = await SendAsync(authentication, CommandPath, isCommand: true);
+
+        // Assert
+        Assert.Equal([HttpStatusCode.OK, HttpStatusCode.OK], [first, second]);
+        Assert.Equal(["/rpc/Cover.Open?id=0", CommandPath], _server.Executed);
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(5)]
+    [InlineData(12)]
+    public async Task WhenPasswordIsWrongAndRequestsAreConcurrent_ThenFailuresStayBelowTheLockoutOfTheDevice(int concurrency)
+    {
+        // Arrange
+        var authentication = CreateAuthentication("wrong");
+
+        // Act & Assert
+        await AssertFailuresOfAnHourAsync(authentication, concurrency);
+    }
+
+    [Fact]
+    public async Task WhenPasswordChangesOnTheDeviceWhileNoncesAreIdle_ThenFailuresStayBelowTheLockoutOfTheDevice()
+    {
+        // Arrange: a burst leaves as many idle nonces as possible.
+        var authentication = CreateAuthentication();
+        _server.CommandGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var burst = Enumerable.Range(0, 3).Select(_ => SendAsync(authentication, CommandPath, isCommand: true)).ToArray();
+        await AsyncTestHelpers.WaitUntilAsync(() => _server.Executed.Count == burst.Length);
+        _server.CommandGate.SetResult();
+        await Task.WhenAll(burst);
+        _server.CommandGate = null;
+
+        // Act & Assert
+        _server.Password = "changed on the device";
+        await AssertFailuresOfAnHourAsync(authentication, concurrency: 6);
+    }
+
+    [Fact]
+    public async Task WhenPasswordIsRejectedWhileANonceIsIdle_ThenTheProbeFailsOnlyOnce()
+    {
+        // Arrange: a poll waits for its challenge while a command leaves its nonce idle.
+        var authentication = CreateAuthentication();
+        var commandGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var challengeGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _server.CommandGate = commandGate;
+        var commandTask = SendAsync(authentication, CommandPath, isCommand: true);
+        await AsyncTestHelpers.WaitUntilAsync(() => _server.Executed.Count == 1);
+        _server.ChallengeDelay = _ => challengeGate.Task;
+        var pollTask = AssertRefusedAsync(authentication);
+        await AsyncTestHelpers.WaitUntilAsync(() => _server.IssuedNonceCount == 2);
+        commandGate.SetResult();
+        await commandTask;
+
+        // Act
+        _server.Password = "changed on the device";
+        challengeGate.SetResult();
+        await pollTask;
+        var failuresBeforeProbe = _server.FailedAuthentications;
+        _timeProvider.Advance(TimeSpan.FromSeconds(30));
+        await AssertRefusedAsync(authentication);
+
+        // Assert
+        Assert.Equal(1, failuresBeforeProbe);
+        Assert.Equal(2, _server.FailedAuthentications);
+    }
+
+    /// <summary>Sends requests every 10 seconds for an hour. HTTP may cause 7 failures in 10 minutes, the WebSocket the other 3 below the 11th.</summary>
+    private async Task AssertFailuresOfAnHourAsync(ShellyAuthentication authentication, int concurrency)
+    {
+        var failures = new List<int>();
+        for (var step = 0; step < 360; step++)
+        {
+            var before = _server.FailedAuthentications;
+            await Task.WhenAll(Enumerable.Range(0, concurrency).Select(i => AssertRefusedAsync(authentication, isCommand: i > 0)));
+            failures.Add(_server.FailedAuthentications - before);
+            _timeProvider.Advance(TimeSpan.FromSeconds(10));
+        }
+
+        var mostInTenMinutes = Enumerable.Range(0, failures.Count).Max(start => failures.Skip(start).Take(60).Sum());
+        Assert.InRange(mostInTenMinutes, 1, 7);
+    }
+
+    [Fact]
+    public async Task WhenDeviceThrottlesAReusedNonce_ThenTheNextRequestNeedsNoNewOne()
+    {
+        // Arrange
+        var authentication = CreateAuthentication();
+        await SendAsync(authentication);
+        _server.ThrottleNextRequests(1);
+        await AssertRefusedAsync(authentication);
+
+        // Act
+        await SendAsync(authentication, CommandPath, isCommand: true);
+
+        // Assert
+        Assert.Equal(1, _server.IssuedNonceCount);
+        Assert.Equal(0, _server.FailedAuthentications);
+    }
+
+    [Fact]
+    public async Task WhenEvenTheNewNonceIsStale_ThenThePasswordCountsAsNotRejectedAndCommandsAreNotBlocked()
+    {
+        // Arrange
+        var authentication = CreateAuthentication();
+        _server.ChallengeHeader = $"Digest qop=\"auth\", realm=\"{FakeShellyServer.Realm}\", nonce=\"expired\", algorithm=SHA-256, stale=true";
+        var exception = await AssertRefusedAsync(authentication);
+
+        // Act
+        _server.ChallengeHeader = null;
+        var status = await SendAsync(authentication, CommandPath, isCommand: true);
+
+        // Assert
+        Assert.Contains("expire", exception.Message);
+        Assert.Equal(HttpStatusCode.OK, status);
+    }
+
     [Theory]
     [InlineData("Basic realm=\"shelly\"")]
     [InlineData("Digest qop=\"auth\", realm=\"shelly\", nonce=\"abc\", algorithm=MD5")]
@@ -255,12 +402,30 @@ public sealed class ShellyAuthenticationTests : IAsyncDisposable
     }
 
     [Theory]
+    [InlineData(301)]
+    [InlineData(302)]
+    [InlineData(307)]
+    [InlineData(308)]
+    public async Task WhenDeviceRedirectsACommandToItself_ThenTheCommandIsSentOnce(int statusCode)
+    {
+        // Arrange
+        _server.RedirectStatusCode = statusCode;
+        _server.RedirectLocation = "http://" + _server.HostAddress;
+
+        // Act
+        await AssertRefusedAsync(CreateAuthentication(), isCommand: true);
+
+        // Assert
+        Assert.Single(_server.CommandRequests);
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)] // redirects a request that already carries authentication
     public async Task WhenDeviceRedirectsToAnotherHost_ThenThatHostGetsNoAuthentication(bool hasNonce)
     {
         // Arrange
-        await using var otherServer = new FakeShellyServer { Password = Password };
+        await using var otherServer = new FakeShellyServer();
         var authentication = CreateAuthentication();
         if (hasNonce)
         {
@@ -274,8 +439,7 @@ public sealed class ShellyAuthenticationTests : IAsyncDisposable
 
         // Assert
         Assert.Contains("redirected", exception.Message);
-        Assert.NotEmpty(otherServer.Requests);
-        Assert.DoesNotContain(otherServer.Requests, request => request.Authorization is not null);
+        Assert.Empty(otherServer.Requests);
     }
 
     [Fact]

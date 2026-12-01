@@ -42,17 +42,17 @@ The password is optional and only needed when authentication is enabled on the d
 
 To protect a device without losing control of it, start with one that is not critical:
 
-1. Save the password in HomeBlaze. The form never shows a stored password: an empty field keeps it, and a changed host address removes it unless you enter it again. While authentication is disabled on the device, it is not used.
+1. Save the password in HomeBlaze. The form never shows a stored password: an empty field keeps it, and a changed host address removes it unless you enter it again. If you only change `hostAddress` in the configuration file, the password is kept and used for the new address. While authentication is disabled on the device, it is not used.
 2. Enable authentication on the device with the same password. HomeBlaze uses the password as soon as the device asks for it.
 3. Check that the device stays connected, that the status also updates right after a change on the device (WebSocket) and that its commands work.
 
-To change the password, change it on the device and in HomeBlaze. It applies without a restart. In between, commands can fail.
+To change the password, change it on the device and in HomeBlaze. It applies when it is saved, without a restart. In between, commands can fail.
 
-- **Wrong password**: The status shows that the device rejected the password. HomeBlaze waits 30 seconds before it tries again and doubles the pause up to 5 minutes, because firmware 2.0.0 and later delays every client after repeated failures. Until the next try, commands fail without being sent. Saving another password ends the pause.
+- **Wrong password**: The status shows that the device rejected the password. HomeBlaze tries it again after 30 seconds and then every 5 minutes, because firmware 2.0.0 and later delays every client after repeated failures. In between, commands fail without being sent. Saving another password, or disabling authentication on the device, ends the pause.
 - **Missing password**: The status shows that the device requires a password. Until one is set, HomeBlaze only reads `/shelly`, which needs no authentication.
-- **Too many requests (429)**: Polling pauses in the same way. Commands are still sent, so that a moving cover can be stopped, but each only once.
+- **Too many requests (429)**: The status shows an error and polling pauses for 5 seconds, doubling up to 5 minutes. The device stays connected and commands are still sent, each only once, so that a moving cover can be stopped if the device accepts the command.
 - **WebSocket only**: If only the WebSocket cannot authenticate, a warning is logged and its retries pause. Polling and commands continue.
-- **Protection of the password**: HomeBlaze only answers SHA-256 digest challenges and never sends the password itself. Authentication is not sent to another address that the device redirects to, so the redirect to HTTPS (`enhanced_security`) is not supported. HTTP is not encrypted: others on the network can still read the status and commands, and can use captured traffic to try to guess a weak password offline.
+- **Protection of the password**: HomeBlaze only answers SHA-256 digest challenges and never sends the password itself. With a password, it does not follow redirects and uses no proxy, so the redirect to HTTPS (`enhanced_security`) is not supported. HTTP is not encrypted: others on the network can still read the status and commands, and can use captured traffic to try to guess a weak password offline.
 
 ## Device State
 
@@ -242,11 +242,9 @@ This integration only uses the Shelly Gen2 RPC API. A device whose `/shelly` res
 
 ### Digest Authentication
 
-Over HTTP, the `Authorization` header hashes the method and the URI with its query, on firmware before and after 2.0.0. `dummy_method:dummy_uri` is only used in the `auth` object of an RPC frame, which HomeBlaze sends over the WebSocket. The WebSocket challenge decides the format of that object: firmware before 2.0.0 sends a numeric nonce together with its count, later firmware a text nonce that the client counts with eight hexadecimal digits.
+HTTP requests are authenticated with the `Authorization` header, which hashes the method and the URI on every firmware. The WebSocket uses the `auth` object of its status request, which hashes `dummy_method:dummy_uri` instead. Concurrent HTTP requests use separate nonces. A command only waits when three other requests are answering a new challenge at that moment.
 
-Each HTTP request has a nonce to itself while it runs, and the next request uses that nonce again with a higher count. Concurrent requests therefore never arrive with a count out of order, and a command never waits for another request. A nonce is replaced after 50 minutes or 25,000 uses, below the limits of the device (one hour and 30,000 uses), and dropped when its request failed without an answer.
-
-A command is sent a second time only when the device answered 401, which means that it did not execute it. A command with an unknown outcome, such as after a timeout or a lost connection, is never repeated. Commands carry an empty body for this reason: without one, .NET repeats a GET request by itself when a reused connection closes before the response.
+A command is sent a second time only when the device answered 401, which means that it did not execute it. If a newer command for the same cover or switch was sent meanwhile, it fails instead, so that a delayed Open cannot start a cover that was already stopped. Stop is always sent again. A command with an unknown outcome, such as after a timeout or a lost connection, is never repeated. Every command uses a new connection.
 
 ### Polling and WebSocket
 
@@ -254,7 +252,7 @@ HTTP polling is the **primary update mechanism**. A single `Shelly.GetStatus` ca
 
 On WebSocket connect, a full `Shelly.GetStatus` request is sent. Afterwards the device sends `NotifyStatus` messages containing only the changed properties of the affected components.
 
-If the WebSocket disconnects or fails, polling continues unaffected. The WebSocket reconnects after a 30-second delay. If a poll fails, the device reconnects after `RetryInterval`.
+If the WebSocket disconnects or fails, polling continues unaffected. The WebSocket reconnects after a 30-second delay. If a poll fails, the device reconnects after `RetryInterval`, except after a 429 (see [Authentication](#authentication)).
 
 The polling interval decreases to 1 second while any cover is moving (detected via power consumption > 1 W).
 
@@ -278,4 +276,4 @@ If a `NotifyStatus` only mentions one component type (for example `cover:0`), ot
 
 ### Configuration Changes
 
-`IConfigurable.ApplyConfigurationAsync` signals the polling loop via a `SemaphoreSlim`. The loop exits and reconnects with the new configuration. Nonces and authentication pauses belong to one host address and password, so a change of either starts without them. When the host address changed, all device state is cleared first (child subjects, including the energy meter, are recreated on the next poll); otherwise the children and counters are kept.
+`IConfigurable.ApplyConfigurationAsync` signals the polling loop via a `SemaphoreSlim`. The loop exits and reconnects with the new configuration. With a password, a changed host address or password takes effect only then, so that a password is never used for the wrong host. When the host address changed, all device state is cleared first (child subjects, including the energy meter, are recreated on the next poll); otherwise the children and counters are kept.

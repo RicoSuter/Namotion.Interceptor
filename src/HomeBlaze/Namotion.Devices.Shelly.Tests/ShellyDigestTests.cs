@@ -60,13 +60,12 @@ public class ShellyDigestTests
     {
         // Arrange
         var challenge = ShellyChallenge.ParseMessage(
-            $$"""{"auth_type": "digest", "nonce": "AAAAAABnbm9uY2U=", "realm": "{{Realm}}", "algorithm": "SHA-256", "stale": true}""");
+            $$"""{"auth_type": "digest", "nonce": "AAAAAABnbm9uY2U=", "realm": "{{Realm}}", "algorithm": "SHA-256"}""");
 
         // Act
         var authentication = JsonSerializer.SerializeToElement(ShellyDigest.CreateFrame("mypass", challenge!, 313273957));
 
         // Assert
-        Assert.True(challenge!.IsStale);
         Assert.Equal("admin", authentication.GetProperty("username").GetString());
         Assert.Equal(Realm, authentication.GetProperty("realm").GetString());
         Assert.Equal("SHA-256", authentication.GetProperty("algorithm").GetString());

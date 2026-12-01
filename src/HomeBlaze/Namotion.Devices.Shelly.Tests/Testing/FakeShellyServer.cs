@@ -31,6 +31,7 @@ internal sealed class FakeShellyServer : IAsyncDisposable
     private int _failedAuthentications;
     private int _nonceNumber;
     private int _throttledRequests;
+    private int _droppedPolls;
 
     public FakeShellyServer()
     {
@@ -51,11 +52,26 @@ internal sealed class FakeShellyServer : IAsyncDisposable
 
     public string? ChallengeHeader { get; set; }
 
+    /// <summary>Gets or sets where everything except /shelly is redirected, also the WebSocket.</summary>
     public string? RedirectLocation { get; set; }
+
+    public int RedirectStatusCode { get; set; } = 307;
+
+    /// <summary>Gets or sets a delay of the 401 response to a request.</summary>
+    public Func<FakeShellyRequest, Task>? ChallengeDelay { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether a connection closes when a second request arrives on it, as when it was idle for too long.</summary>
+    public bool IsReusedConnectionClosed { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether every WebSocket frame gets a new challenge for the first request.</summary>
+    public bool IsWebSocketAlwaysChallenging { get; set; }
 
     public bool IsCommandDroppedAfterExecution { get; set; }
 
     public TaskCompletionSource? CommandGate { get; set; }
+
+    // Firmware before 1.0.2 leaves the query out of its digest.
+    private bool IsQueryHashed => !Version.StartsWith('0') && Version is not ("1.0.0" or "1.0.1");
 
     public bool IsLegacy => Version.StartsWith('0') || Version.StartsWith('1');
 
@@ -88,6 +104,9 @@ internal sealed class FakeShellyServer : IAsyncDisposable
 
     /// <summary>Answers the next protected requests with 429.</summary>
     public void ThrottleNextRequests(int count) => Volatile.Write(ref _throttledRequests, count);
+
+    /// <summary>Accepts the next authenticated polls, which uses up their count, but closes the connection without a response.</summary>
+    public void DropNextAuthenticatedPolls(int count) => Volatile.Write(ref _droppedPolls, count);
 
     public void AbortWebSockets()
     {
@@ -129,10 +148,15 @@ internal sealed class FakeShellyServer : IAsyncDisposable
         try
         {
             var stream = client.GetStream();
-            while (await ReadRequestAsync(stream) is { } request)
+            for (var isReused = false; await ReadRequestAsync(stream) is { } request; isReused = true)
             {
+                if (isReused && IsReusedConnectionClosed)
+                {
+                    return;
+                }
+
                 _requests.Enqueue(request);
-                if (request.IsWebSocketUpgrade)
+                if (request.IsWebSocketUpgrade && RedirectLocation is null)
                 {
                     await ServeWebSocketAsync(stream, request);
                     return;
@@ -186,7 +210,7 @@ internal sealed class FakeShellyServer : IAsyncDisposable
 
         if (RedirectLocation is not null)
         {
-            return Response("307 Temporary Redirect", "", $"Location: {RedirectLocation}{request.Target}\r\n");
+            return Response($"{RedirectStatusCode} Redirect", "", $"Location: {RedirectLocation}{request.Target}\r\n");
         }
 
         if (TryThrottle())
@@ -196,10 +220,20 @@ internal sealed class FakeShellyServer : IAsyncDisposable
 
         if (Password is { } password && Authorize(request, password) is { } challenge)
         {
+            if (ChallengeDelay is { } delay)
+            {
+                await delay(request).WaitAsync(_cancellation.Token);
+            }
+
             return Response("401 Unauthorized", "", $"WWW-Authenticate: {ChallengeHeader ?? challenge}\r\n");
         }
 
         _executed.Enqueue(request.Target);
+
+        if (!request.IsCommand && request.Authorization is not null && Interlocked.Decrement(ref _droppedPolls) >= 0)
+        {
+            return null;
+        }
 
         if (request.IsCommand)
         {
@@ -251,7 +285,7 @@ internal sealed class FakeShellyServer : IAsyncDisposable
 
             var expected = Hash(
                 Hash($"admin:{Realm}:{password}") + $":{parameters["nonce"]}:{parameters["nc"]}:{parameters["cnonce"]}:auth:" +
-                Hash($"{request.Method}:{request.Target}"));
+                Hash($"{request.Method}:{(IsQueryHashed ? request.Target : request.Target.Split('?')[0])}"));
             if (parameters["response"] == expected && parameters["uri"] == request.Target &&
                 parameters["username"] == "admin" && parameters["realm"] == Realm && parameters["algorithm"] == "SHA-256")
             {
@@ -349,8 +383,13 @@ internal sealed class FakeShellyServer : IAsyncDisposable
             return $$"""{ "id": {{id}}, "src": "{{Realm}}", "error": { "code": 429, "message": "Too Many Requests" } }""";
         }
 
+        if (IsWebSocketAlwaysChallenging)
+        {
+            id = 1;
+        }
+
         var isStale = false;
-        if ((WebSocketPassword ?? Password) is { } password && !AuthorizeFrame(frame, password, out isStale))
+        if ((WebSocketPassword ?? Password) is { } password && (!AuthorizeFrame(frame, password, out isStale) || IsWebSocketAlwaysChallenging))
         {
             var nonce = IssueNonce(isHexadecimal: false);
             var message = IsLegacy

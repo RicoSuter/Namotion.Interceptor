@@ -191,7 +191,6 @@
 
             DeviceSubject.Name = _name;
 
-            // Removed before the host address changes: a poll in between must not use the password for the new host.
             if (!IsPasswordKept || _removePassword)
             {
                 DeviceSubject.Password = null;
