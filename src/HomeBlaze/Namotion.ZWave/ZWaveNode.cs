@@ -185,8 +185,10 @@ public sealed class ZWaveNode
     internal bool IsAdded { get; init; }
 
     /// <summary>
-    /// Whether the SUC return route of an added node was not assigned and its second try did not end yet. Used only by the
-    /// node's interview runs, of which one runs at a time.
+    /// Whether an added node may still need the second try of its SUC return route, which only an always listening node
+    /// gets. Set before the first try. Cleared when a first try that was not canceled assigned the route or the controller
+    /// does not support it, and when the second try ended. A canceled try leaves it set, also when the node still
+    /// acknowledges it. Used only by the node's interview runs, of which one runs at a time.
     /// </summary>
     internal bool IsReturnRouteMissing { get; set; }
 

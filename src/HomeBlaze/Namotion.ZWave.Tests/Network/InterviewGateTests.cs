@@ -335,11 +335,11 @@ public class InterviewGateTests
     public async Task WhenAnOperationStartsAsTheInterviewEnds_ThenTheReturnRouteIsTriedAgainOnlyAfterIt(bool isReinterviewed)
     {
         // Arrange: the report answers the read of the current values, the last step, which no longer waits for the gate. Its
-        // end is a later work item than this handler.
+        // end is a later work item than this handler. The interview starts after the add ended, so that the handler can
+        // start an operation.
         var simulator = CreateSimulator();
         simulator.Management.ReturnRouteStatus = 1;
         await using var controller = await ConnectAsync(simulator);
-        controller.StartInterview();
         var started = new TaskCompletionSource<Task<ZWaveNetworkOperation>>(TaskCreationOptions.RunContinuationsAsynchronously);
         controller.CommandReceived += (_, args) =>
         {
@@ -351,6 +351,7 @@ public class InterviewGateTests
 
         // Act
         await AddAsync(controller, simulator);
+        controller.StartInterview();
         var operation = await (await started.Task.WaitAsync(TestTimeouts.Default)).WaitAsync(TestTimeouts.Default);
         await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[24].State.InterviewProgress == InterviewProgress.Complete);
         await AssertNoRetryAsync(simulator, 1);
@@ -397,27 +398,26 @@ public class InterviewGateTests
     [Fact]
     public async Task WhenAReinterviewReplacesTheQueuedSecondTryOfTheReturnRoute_ThenItIsTriedAfterTheReinterview()
     {
-        // Arrange: the gate is closed before the interview ends, and then the line is busy, so that the second try is queued.
+        // Arrange: the report answers the read of the current values, the last step. From then on, the line is busy, so that
+        // the second try is queued behind the command.
         var simulator = CreateSimulator();
         simulator.Management.ReturnRouteStatus = 1;
         var busy = new BusyLine(simulator);
         await using var controller = await ConnectAsync(simulator);
-        var gate = controller.Network.Management.InterviewGate;
         controller.StartInterview();
         await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[20].State.IsDynamicRefreshDone);
-        var isClosed = false;
+        var isBusy = false;
+        var command = Task.CompletedTask;
         controller.CommandReceived += (_, args) =>
         {
-            if (args.Node.Id == 24 && args.Received.Command is SwitchBinaryReport && !isClosed)
+            if (args.Node.Id == 24 && args.Received.Command is SwitchBinaryReport && !isBusy)
             {
-                isClosed = true;
-                gate.BeginOperation();
+                isBusy = true;
+                command = busy.Block(controller, 20);
             }
         };
         await AddAsync(controller, simulator);
         await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[24].State.InterviewProgress == InterviewProgress.Complete);
-        var command = busy.Block(controller, 20);
-        gate.EndOperation();
         await AssertNoRetryAsync(simulator, 1);
 
         // Act

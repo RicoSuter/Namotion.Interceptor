@@ -260,7 +260,8 @@ internal sealed class InterviewScheduler : IAsyncDisposable
         var keepAwake = run.KeepAwake ?? await NodeKeepAwake.AcquireAsync(_network, run.Node).ConfigureAwait(false);
         await using (keepAwake.ConfigureAwait(false))
         {
-            // Before the first request of the interview. Missing until it was assigned, also when a reinterview replaces this run.
+            // Before the first request of the interview. Set first, so that a reinterview that replaces this run doesn't lose
+            // the second try.
             run.Node.IsReturnRouteMissing = true;
             run.Node.IsReturnRouteMissing = !await SucReturnRoute.SetAsync(_network, run.Node.Id, run.Token).ConfigureAwait(false);
             return await interview.RunAsync(keepAwake, run.Token).ConfigureAwait(false);
