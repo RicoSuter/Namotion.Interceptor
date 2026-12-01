@@ -83,7 +83,7 @@ public static class AuthenticationWebExtensions
 
     /// <summary>
     /// Applies the forwarded headers of the reverse proxies trusted in <see cref="AuthenticationOptions"/>, none when none
-    /// is configured, and the configured <see cref="AuthenticationOptions.PathBase"/>. Call it first, before the
+    /// is configured. Call it first, before the
     /// exception handler, HSTS and HTTPS redirection, which read the scheme and host it sets.
     /// </summary>
     /// <exception cref="InvalidOperationException">A trusted network or proxy is not a valid network or address; the message names the setting.</exception>
@@ -95,14 +95,6 @@ public static class AuthenticationWebExtensions
         if (app.Services.GetRequiredService<IOptions<ForwardedHeadersOptions>>().Value.ForwardedHeaders != ForwardedHeaders.None)
         {
             app.UseForwardedHeaders();
-        }
-
-        var options = app.Services.GetRequiredService<IOptions<AuthenticationOptions>>().Value;
-        if (!string.IsNullOrEmpty(options.PathBase))
-        {
-            app.UsePathBase(options.PathBase);
-            // Routing must match the path without the base, so it runs after UsePathBase instead of first.
-            app.UseRouting();
         }
 
         return app;

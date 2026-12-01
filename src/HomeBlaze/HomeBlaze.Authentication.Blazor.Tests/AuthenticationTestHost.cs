@@ -79,7 +79,7 @@ internal sealed class AuthenticationTestHost : IAsyncDisposable
     /// <summary>Starts the host and, unless told otherwise, waits until the authentication startup completed.</summary>
     /// <param name="anonymousRoles">The roles given to the built-in user of visitors who are not signed in.</param>
     /// <param name="databaseUnavailable">Whether the seed marker exists without users, which makes the database unavailable.</param>
-    /// <param name="settings">Settings of the <c>Authentication</c> section by key, such as <c>PathBase</c>; null for none.</param>
+    /// <param name="settings">Settings of the <c>Authentication</c> section by key, such as <c>Database</c>; null for none.</param>
     /// <param name="authorizationFileName">The name of a file of an <see cref="AuthorizationSubject"/> stored before the start; null for none.</param>
     /// <param name="logger">Records every log entry of the host; null for none.</param>
     /// <param name="rootType">The type of a root without settings in place of the storage of <c>Files</c>; null for the storage.</param>

@@ -202,8 +202,7 @@ Controls the authentication database and how HomeBlaze trusts a reverse proxy. U
   "Authentication": {
     "Database": "/data/authentication.db",
     "ForwardedHeadersKnownNetworks": ["172.18.0.0/16"],
-    "ForwardedHeadersKnownProxies": [],
-    "PathBase": "/homeblaze"
+    "ForwardedHeadersKnownProxies": []
   }
 }
 ```
@@ -213,7 +212,6 @@ Controls the authentication database and how HomeBlaze trusts a reverse proxy. U
 | `Authentication:Database` | path | `authentication.db` in the data folder | The SQLite file with the users, their password hashes and the roles. It stays outside the browsable `Files` storage. It is read from `appsettings` because it must be known before anyone can sign in. Use an absolute path |
 | `Authentication:ForwardedHeadersKnownNetworks` | list of CIDR networks | empty | Networks of reverse proxies whose `X-Forwarded-For`, `-Proto` and `-Host` headers are trusted, such as `10.0.0.0/8` |
 | `Authentication:ForwardedHeadersKnownProxies` | list of addresses | empty | Addresses of reverse proxies whose forwarded headers are trusted |
-| `Authentication:PathBase` | string | not set | The base path when a reverse proxy serves HomeBlaze below a path, such as `/homeblaze` |
 
 Without a trusted network or proxy no forwarded header is applied, because any client could send one to spoof its address, scheme or host. A proxy that terminates TLS must be listed, or the session cookie is not marked secure and the sign-in dialogs show the warning about unencrypted HTTP. An address that is no valid network in CIDR notation stops the start with a message naming the setting. See [Remote Access](authorization.md#remote-access).
 
@@ -295,7 +293,6 @@ Any setting can be overridden by an environment variable using the ASP.NET Core 
 | `Authentication:Database` | `Authentication__Database` |
 | `Authentication:ForwardedHeadersKnownNetworks` | `Authentication__ForwardedHeadersKnownNetworks__0` (and `__1`, ...) |
 | `Authentication:ForwardedHeadersKnownProxies` | `Authentication__ForwardedHeadersKnownProxies__0` (and `__1`, ...) |
-| `Authentication:PathBase` | `Authentication__PathBase` |
 | `ConnectionStrings:seq` | `ConnectionStrings__seq` |
 | `Logging:LogLevel:Default` | `Logging__LogLevel__Default` |
 
