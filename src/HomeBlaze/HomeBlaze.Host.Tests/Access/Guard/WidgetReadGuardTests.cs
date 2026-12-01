@@ -123,6 +123,8 @@ public partial class WidgetReadGuardTests
         [(typeof(HistoryChartWidget), typeof(IHistoryStore), nameof(IHistoryStore.SupportedAggregations))] = StoreReason,
     };
 
+    private static readonly string[] AssemblyPrefixes = ["HomeBlaze.", "Namotion.", "MyCompany."];
+
     private static readonly WidgetScan Scan = WidgetScan.Run();
 
     public static TheoryData<Type> Widgets() => [.. Scan.Reads.Keys];
@@ -174,7 +176,7 @@ public partial class WidgetReadGuardTests
         Assert.Empty(unneededReads);
     }
 
-    private static string FindSourceDirectory()
+    internal static string FindSourceDirectory()
     {
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
         {
@@ -186,6 +188,13 @@ public partial class WidgetReadGuardTests
 
         throw new DirectoryNotFoundException("The HomeBlaze source directory was not found above " + AppContext.BaseDirectory);
     }
+
+    internal static List<Assembly> LoadAssemblies() =>
+        Directory.EnumerateFiles(AppContext.BaseDirectory, "*.dll")
+            .Select(file => Path.GetFileNameWithoutExtension(file))
+            .Where(name => AssemblyPrefixes.Any(prefix => name.StartsWith(prefix, StringComparison.Ordinal)) && !name.EndsWith(".Tests", StringComparison.Ordinal))
+            .Select(Assembly.Load)
+            .ToList();
 
     private static IEnumerable<string> EnumerateWidgetSources(string sourceDirectory) =>
         Directory.EnumerateDirectories(sourceDirectory)
@@ -202,15 +211,9 @@ public partial class WidgetReadGuardTests
     /// <summary>The unchecked reads by widget, and the names of the checked helpers that the widgets use.</summary>
     private sealed record WidgetScan(IReadOnlyDictionary<Type, IReadOnlySet<UncheckedRead>> Reads, IReadOnlySet<string> UsedHelpers)
     {
-        private static readonly string[] AssemblyPrefixes = ["HomeBlaze.", "Namotion.", "MyCompany."];
-
         public static WidgetScan Run()
         {
-            var assemblies = Directory.EnumerateFiles(AppContext.BaseDirectory, "*.dll")
-                .Select(file => Path.GetFileNameWithoutExtension(file))
-                .Where(name => AssemblyPrefixes.Any(prefix => name.StartsWith(prefix, StringComparison.Ordinal)) && !name.EndsWith(".Tests", StringComparison.Ordinal))
-                .Select(Assembly.Load)
-                .ToList();
+            var assemblies = LoadAssemblies();
             var componentsName = typeof(PermissionsComponentBase).Assembly.GetName().Name;
             var componentAssemblies = assemblies
                 .Where(assembly => assembly.GetReferencedAssemblies().Any(reference => reference.Name == componentsName))

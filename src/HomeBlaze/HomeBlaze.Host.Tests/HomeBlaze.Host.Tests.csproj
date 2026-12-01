@@ -31,6 +31,8 @@
         <ProjectReference Include="..\HomeBlaze.Samples\HomeBlaze.Samples.csproj" />
         <ProjectReference Include="..\HomeBlaze.*.Blazor\*.csproj" Exclude="..\HomeBlaze.Storage.Blazor\*.csproj;..\HomeBlaze.History.Blazor\*.csproj" />
         <ProjectReference Include="..\*.HomeBlaze\*.csproj" />
+        <!-- WidgetOperationGuardTests knows only the operations and queries of referenced libraries: reference here a library that declares any and that no project above references. -->
+        <ProjectReference Include="..\HomeBlaze.Plugins\HomeBlaze.Plugins.csproj" />
         <ProjectReference Include="..\..\Namotion.Interceptor.Testing\Namotion.Interceptor.Testing.csproj" />
         <ProjectReference Include="..\..\Namotion.Interceptor.Generator\Namotion.Interceptor.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     </ItemGroup>
