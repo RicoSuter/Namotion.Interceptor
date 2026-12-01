@@ -260,7 +260,8 @@ internal sealed class InterviewScheduler : IAsyncDisposable
         var keepAwake = run.KeepAwake ?? await NodeKeepAwake.AcquireAsync(_network, run.Node).ConfigureAwait(false);
         await using (keepAwake.ConfigureAwait(false))
         {
-            // Before the first request of the interview.
+            // Before the first request of the interview. Missing until it was assigned, also when a reinterview replaces this run.
+            run.Node.IsReturnRouteMissing = true;
             run.Node.IsReturnRouteMissing = !await SucReturnRoute.SetAsync(_network, run.Node.Id, run.Token).ConfigureAwait(false);
             return await interview.RunAsync(keepAwake, run.Token).ConfigureAwait(false);
         }
@@ -277,9 +278,10 @@ internal sealed class InterviewScheduler : IAsyncDisposable
         }
 
         await _network.Management.InterviewGate.WaitAsync(node, run.Token).ConfigureAwait(false);
-        run.Token.ThrowIfCancellationRequested();
-        node.IsReturnRouteMissing = false;
         await SucReturnRoute.SetAsync(_network, node.Id, run.Token).ConfigureAwait(false);
+
+        // Only now, so that a reinterview that replaces this run doesn't lose the second try.
+        node.IsReturnRouteMissing = false;
     }
 
     // On the dispatch loop, once the node's previous run ended, so that no earlier result is applied afterwards. The progress

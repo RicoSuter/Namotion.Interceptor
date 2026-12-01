@@ -171,8 +171,7 @@ public class InterviewGateTests
 
         // Assert
         Assert.Equal(TimeSpan.Zero, simulator.Time.Elapsed);
-        Assert.Equal(1, CountFrames(simulator, FunctionId.DeleteSucReturnRoute));
-        Assert.Equal(1, CountFrames(simulator, FunctionId.AssignSucReturnRoute));
+        await AssertNoRetryAsync(simulator, 1);
     }
 
     [Fact]
@@ -330,8 +329,10 @@ public class InterviewGateTests
         await AssertNoRetryAsync(simulator, 1);
     }
 
-    [Fact]
-    public async Task WhenAnOperationStartsAsTheInterviewEnds_ThenTheReturnRouteIsTriedAgainOnlyAfterIt()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhenAnOperationStartsAsTheInterviewEnds_ThenTheReturnRouteIsTriedAgainOnlyAfterIt(bool isReinterviewed)
     {
         // Arrange: the report answers the read of the current values, the last step, which no longer waits for the gate. Its
         // end is a later work item than this handler.
@@ -353,11 +354,81 @@ public class InterviewGateTests
         var operation = await (await started.Task.WaitAsync(TestTimeouts.Default)).WaitAsync(TestTimeouts.Default);
         await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[24].State.InterviewProgress == InterviewProgress.Complete);
         await AssertNoRetryAsync(simulator, 1);
+        Task reinterview = isReinterviewed ? controller.Nodes[24].ReinterviewAsync() : Task.CompletedTask;
         operation.RequestStop();
         await operation.Completion.WaitAsync(TestTimeouts.Default);
+        await reinterview.WaitAsync(TestTimeouts.Default);
 
         // Assert
         await AsyncTestHelpers.WaitUntilAsync(() => CountFrames(simulator, FunctionId.AssignSucReturnRoute) == 2);
+        await AssertNoRetryAsync(simulator, 2);
+    }
+
+    [Theory]
+    [InlineData(FunctionId.DeleteSucReturnRoute, 1)]
+    [InlineData(FunctionId.AssignSucReturnRoute, 2)]
+    public async Task WhenAReinterviewReplacesTheFirstTryOfTheReturnRoute_ThenItIsTriedAgainAfterTheReinterview(byte pending, int expectedAssignments)
+    {
+        // Arrange: the pending request of the first try waits for its callback.
+        var simulator = CreateSimulator();
+        simulator.Stick.AcknowledgementHandler = request =>
+        {
+            simulator.Management.ReturnRouteStatus = request.Function == pending ? null : 1;
+            return null;
+        };
+        await using var controller = await ConnectAsync(simulator);
+        controller.StartInterview();
+        await AddAsync(controller, simulator);
+        await AsyncTestHelpers.WaitUntilAsync(() => CountFrames(simulator, pending) == 1);
+        var request = simulator.Stick.ReceivedDataFrames.Single(frame => frame.Function == pending);
+        simulator.Stick.AcknowledgementHandler = null;
+        simulator.Management.ReturnRouteStatus = 0;
+
+        // Act
+        var reinterview = controller.Nodes[24].ReinterviewAsync();
+        simulator.Stick.SendFrame(FrameType.Request, pending, request.Payload[1], 1);
+        await reinterview.WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => CountFrames(simulator, FunctionId.AssignSucReturnRoute) == expectedAssignments);
+        Assert.Equal(2, CountFrames(simulator, FunctionId.DeleteSucReturnRoute));
+    }
+
+    [Fact]
+    public async Task WhenAReinterviewReplacesTheQueuedSecondTryOfTheReturnRoute_ThenItIsTriedAfterTheReinterview()
+    {
+        // Arrange: the gate is closed before the interview ends, and then the line is busy, so that the second try is queued.
+        var simulator = CreateSimulator();
+        simulator.Management.ReturnRouteStatus = 1;
+        var busy = new BusyLine(simulator);
+        await using var controller = await ConnectAsync(simulator);
+        var gate = controller.Network.Management.InterviewGate;
+        controller.StartInterview();
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[20].State.IsDynamicRefreshDone);
+        var isClosed = false;
+        controller.CommandReceived += (_, args) =>
+        {
+            if (args.Node.Id == 24 && args.Received.Command is SwitchBinaryReport && !isClosed)
+            {
+                isClosed = true;
+                gate.BeginOperation();
+            }
+        };
+        await AddAsync(controller, simulator);
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[24].State.InterviewProgress == InterviewProgress.Complete);
+        var command = busy.Block(controller, 20);
+        gate.EndOperation();
+        await AssertNoRetryAsync(simulator, 1);
+
+        // Act
+        var reinterview = controller.Nodes[24].ReinterviewAsync();
+        busy.Release();
+        await command.WaitAsync(TestTimeouts.Default);
+        await reinterview.WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => CountFrames(simulator, FunctionId.AssignSucReturnRoute) == 2);
+        await AssertNoRetryAsync(simulator, 2);
     }
 
     [Fact]
