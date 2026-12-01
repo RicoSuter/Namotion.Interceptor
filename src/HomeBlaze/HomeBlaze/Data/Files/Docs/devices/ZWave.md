@@ -99,9 +99,9 @@ The hub widget shows the connection, the counts and the warnings.
 | Operation | Description |
 |-----------|-------------|
 | Reconnect | Closes the connection and connects again at once, also during the wait before a reconnect, which reads the node list of the stick again; the devices that stay keep their subjects. Not possible while a device is added or removed |
-| Start Pairing | Waits for a device to add, see [Adding a Device](#adding-a-device) |
-| Stop Pairing | Stops waiting. A device that was already found is still finished |
-| Start Removing Device | Asks for confirmation, then waits 2 minutes for a device to remove, see [Removing a Device](#removing-a-device) |
+| Start Pairing | Waits for a device to add, for at most 60 seconds, or starts again while it waits, see [Adding a Device](#adding-a-device) |
+| Stop Pairing | Stops waiting, also when **Start Pairing** is about to start again. A device that was already found is still finished |
+| Start Removing Device | Asks for confirmation, then waits 60 seconds for a device to remove, see [Removing a Device](#removing-a-device) |
 | Stop Removing Device | Stops waiting. A device that was already found is still finished |
 
 ## Adding and Removing Devices
@@ -111,8 +111,17 @@ The operations are in the panes of the hub and the device, where `CurrentOperati
 ### Adding a Device
 
 1. Keep the device close to the stick, and if it was part of another network before, remove it first with **Start Removing Device**, which also works for devices of other networks.
-2. Run **Start Pairing** of the hub. The field for the duration can stay empty, which waits 2 minutes; the longest is 5 minutes. Running it again while the stick waits restarts the time.
+2. Run **Start Pairing** of the hub. The field for the duration can stay empty. The stick then waits 60 seconds, which is also the longest time. If starting takes long, it waits a little shorter, and `OperationDeadline` shows the real end.
 3. Start the inclusion on the device, as its manual describes.
+
+**To get more time,** run **Start Pairing** again. The hub then stops the stick and starts pairing again with the new duration, so for a moment the stick waits for no device. If the stick isn't ready yet, the hub waits for that first. If several calls do this at the same time, only the last one counts. Pairing doesn't start again, and the call says so, if:
+
+- a device was found. The stick still finishes with it.
+- **Stop Pairing** was used or another operation was started in the meantime.
+- stopping the stick takes longer than 10 seconds. It is still being stopped, so try again later.
+- the result of the stopped pairing is unclear, or the hub closed the connection in the meantime, for example to apply a setting.
+
+A running **Start Pairing** blocks the other operations of its pane. Until it returns, use **Stop Pairing** in another browser tab, or through an automation or agent.
 
 **The device is added without encryption.** S0 and S2 are not supported, and some devices, such as locks, may not offer all functions without it. To encrypt it later, the device must be removed and added again with a program that supports encryption.
 
@@ -125,7 +134,7 @@ Automations and agents that are allowed to use the hub's operations can start pa
 ### Removing a Device
 
 1. Update the pages and automations that use the device, as its number can be reused, see [Known Limitations](#known-limitations).
-2. Run **Start Removing Device** of the hub and confirm it. The stick waits 2 minutes.
+2. Run **Start Removing Device** of the hub and confirm it. The stick waits 60 seconds. If starting takes long, it waits a little shorter.
 3. Start the exclusion on the device, as its manual describes.
 
 **The hub reconnects after every removal attempt**, also when nothing was removed, so every device is briefly shown as disconnected. If the device was removed, the hub deletes its subject, name, hidden setting and interview data.
@@ -304,6 +313,7 @@ Adding and removing devices also has these limits:
 - **If the stick doesn't report a new device's number,** the result of adding is unclear, and nothing is deleted. After the reconnect, the device can get the old name, hidden setting or interview data that was saved for its number. This can also happen if the connection ends exactly while a number is being assigned. Rename the device, show it in the hub's edit dialog or run **Interview Again**.
 - **After an unclear removal of a failed device,** adding and removing are blocked for about 2 minutes, as the stick may still be removing it. A restart of HomeBlaze forgets this, so then wait 2 minutes yourself before you add a device.
 - **Other controllers** are not supported. If one was added by mistake, remove it again.
+- **The stick's list of failed devices has only 5 entries,** so a device that isn't on it may still be dead. **Remove Failed Device** pings the device first, which can put it on the list.
 - **A removed failed device** must be reset before it is used again.
 - **The stick decides** whether a failed device can be removed. It is not known whether it puts sleeping devices on its list of failed devices. If it doesn't, they probably can't be removed this way.
 
