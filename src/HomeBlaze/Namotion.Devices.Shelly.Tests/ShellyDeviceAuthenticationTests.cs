@@ -505,8 +505,7 @@ public sealed class ShellyDeviceAuthenticationTests : IAsyncLifetime
         _server.IsAuthenticationReported = false;
         _server.Password = Password;
 
-        // Act: one dismissal, then the password stays rejected.
-        await AsyncTestHelpers.WaitUntilAsync(() => _server.FailedAuthentications >= 2);
+        // Act
         await WaitForErrorAsync("rejected the password");
         var wasConnected = false;
         ((System.ComponentModel.INotifyPropertyChanged)_device).PropertyChanged += (_, args) =>
@@ -515,7 +514,7 @@ public sealed class ShellyDeviceAuthenticationTests : IAsyncLifetime
             () => wasConnected || _device.IsConnected, TimeSpan.FromMilliseconds(500), TimeSpan.FromMilliseconds(1)));
 
         // Assert
-        Assert.InRange(_server.FailedAuthentications, 2, 4);
+        Assert.InRange(_server.FailedAuthentications, 1, 2);
     }
 
     [Fact]
@@ -542,6 +541,35 @@ public sealed class ShellyDeviceAuthenticationTests : IAsyncLifetime
         Assert.Equal(3, _server.Executed.Count);
         Assert.Single(newServer.Executed);
         Assert.Equal(0, _server.FailedAuthentications + newServer.FailedAuthentications);
+    }
+
+    [Fact]
+    public async Task WhenDeviceWronglyReportsDisabledAuthenticationAfterARejection_ThenNoCommandTriesThePassword()
+    {
+        // Arrange
+        _server.Password = Password;
+        _device.Password = "wrong";
+        await _device.StartAsync(CancellationToken.None);
+        await WaitForErrorAsync("rejected the password");
+        var cover = new ShellyCover(_device, 0);
+
+        // Act: send Open all the time while the report changes and the probe runs.
+        _server.IsAuthenticationReported = false;
+        await SendOpenUntilProbeFailedAsync().WaitAsync(TestTimeouts.Default);
+        await WaitForErrorAsync("rejected the password");
+
+        async Task SendOpenUntilProbeFailedAsync()
+        {
+            while (_server.FailedAuthentications < 2)
+            {
+                await Assert.ThrowsAnyAsync<HttpRequestException>(() => cover.OpenAsync(CancellationToken.None));
+                await Task.Yield();
+            }
+        }
+
+        // Assert
+        Assert.Empty(_server.CommandRequests);
+        Assert.False(_device.IsConnected);
     }
 
     [Fact]

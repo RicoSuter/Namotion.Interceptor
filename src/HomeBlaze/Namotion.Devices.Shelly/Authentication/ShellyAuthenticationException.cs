@@ -31,7 +31,7 @@ internal sealed class ShellyAuthenticationException(string message, HttpStatusCo
         "The device redirected the request to another address, which is not followed when a password is set.";
 
     internal const string SupersededMessage =
-        "The command was not executed, because a newer command was sent before the device asked for the password.";
+        "The command was not executed, because a newer command was sent before it reached the device.";
 
     /// <summary>Gets a value indicating whether the device only limits requests, so the password was not rejected.</summary>
     public bool IsThrottled => StatusCode == HttpStatusCode.TooManyRequests;

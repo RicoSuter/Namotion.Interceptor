@@ -108,19 +108,20 @@ public class ShellyAuthenticationPauseTests
     }
 
     [Fact]
-    public void WhenDeviceWronglyReportsThatItNeedsNoPassword_ThenOnlyOneRejectionIsDismissed()
+    public void WhenAPauseIsEndedEarly_ThenACommandThatCouldStartAMovementIsNotTheProbe()
     {
         // Arrange
         Reject();
-        _pause.DismissRejection();
-        Assert.Null(_pause.Rejection);
 
         // Act
-        Reject();
-        _pause.DismissRejection();
+        _pause.RetryNow();
+        var command = _pause.TryEnter(ShellyRequestKind.Command, out _);
+        var stop = _pause.TryEnter(ShellyRequestKind.Stop, out var isStopProbe);
 
         // Assert
-        Assert.NotNull(_pause.Rejection);
+        Assert.NotNull(command);
+        Assert.Null(stop);
+        Assert.True(isStopProbe);
     }
 
     [Fact]

@@ -329,6 +329,46 @@ public sealed class ShellyAuthenticationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task WhenAnotherStopGetsNoAnswer_ThenStopWaitsOnlyBriefly()
+    {
+        // Arrange: without idle nonces, both answer a challenge. The gate stays closed, so the first stop never ends.
+        var authentication = CreateAuthentication();
+        _server.CommandGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var firstTask = SendAsync(authentication, CommandPath, isCommand: true);
+        await AsyncTestHelpers.WaitUntilAsync(() => _server.Executed.Count == 1);
+        var gate = _server.CommandGate;
+        _server.CommandGate = null;
+
+        // Act
+        var status = await SendAsync(authentication, CommandPath, isCommand: true);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.False(firstTask.IsCompleted);
+        gate.SetResult();
+        await firstTask;
+    }
+
+    [Fact]
+    public async Task WhenTheFirstSendOfACommandIsSupersededWhileItConnects_ThenItIsNotSentAndItsNonceIsKept()
+    {
+        // Arrange: an idle nonce, so that the first send is already authenticated.
+        var authentication = CreateAuthentication();
+        await SendAsync(authentication);
+
+        // Act
+        var exception = await Assert.ThrowsAsync<ShellyAuthenticationException>(() => authentication.SendCommandAsync(
+            "/rpc/Cover.Open?id=0", ShellyRequestKind.Command, () => true, CancellationToken.None));
+        await SendAsync(authentication);
+
+        // Assert
+        Assert.Contains("newer command", exception.Message);
+        Assert.Empty(_server.CommandRequests);
+        Assert.Equal(1, _server.IssuedNonceCount);
+        Assert.Equal(0, _server.FailedAuthentications);
+    }
+
+    [Fact]
     public async Task WhenACommandIsSupersededBeforeItsAnswer_ThenItsNonceIsUsedByTheNextRequest()
     {
         // Arrange
@@ -336,10 +376,11 @@ public sealed class ShellyAuthenticationTests : IAsyncLifetime
 
         // Act
         await Assert.ThrowsAsync<ShellyAuthenticationException>(() => authentication.SendCommandAsync(
-            "/rpc/Cover.Open?id=0", ShellyRequestKind.Command, () => true, CancellationToken.None));
+            "/rpc/Cover.Open?id=0", ShellyRequestKind.Command, () => _server.IssuedNonceCount > 0, CancellationToken.None));
         await SendAsync(authentication);
 
         // Assert
+        Assert.Single(_server.CommandRequests);
         Assert.Equal(1, _server.IssuedNonceCount);
     }
 

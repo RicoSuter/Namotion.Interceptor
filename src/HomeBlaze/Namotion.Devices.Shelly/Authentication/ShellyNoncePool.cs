@@ -47,8 +47,8 @@ internal sealed class ShellyNoncePool(TimeProvider timeProvider)
     {
         lock (_lock)
         {
-            // The device keeps 32 nonces and can only replace those that were used once. Dropping one that was used more
-            // would block its slot for an hour.
+            // The device keeps 32 nonces for an hour. It replaces those that were used once first, and any other only
+            // after it has answered 429.
             _idle.Insert(_idle.TakeWhile(idle => idle.UseCount >= nonce.UseCount).Count(), nonce);
             if (_idle.Count > MaximumIdle)
                 _idle.RemoveAt(MaximumIdle);

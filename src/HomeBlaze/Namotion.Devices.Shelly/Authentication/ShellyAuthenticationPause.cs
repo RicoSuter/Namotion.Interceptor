@@ -9,9 +9,10 @@ namespace Namotion.Devices.Shelly.Authentication;
 /// </summary>
 /// <remarks>
 /// Firmware 2.0.0 starts to delay requests at the 11th failure within 10 minutes. HTTP typically causes at most 7 in that
-/// time (2 with idle nonces and 3 answers before the first rejection, then 2 probes) and the WebSocket at most 3. Answers
-/// that get lost and nonces that were in use when the password changed can add to that. They are not limited, because on a
-/// bad connection that would hold back a stop although the password is right.
+/// time (2 with idle nonces and 3 answers before the first rejection, then 2 probes) and the WebSocket at most 3. Slow or
+/// lost answers, nonces that were in use when the password changed, and concurrent requests while several wrong passwords
+/// are saved can add to that. They are not limited, because on a bad connection that would hold back a stop although the
+/// password is right.
 /// </remarks>
 internal sealed class ShellyAuthenticationPause(TimeProvider timeProvider)
 {
@@ -25,7 +26,6 @@ internal sealed class ShellyAuthenticationPause(TimeProvider timeProvider)
     private TimeSpan _duration;
     private int _rejectionCount;
     private int _throttlingCount;
-    private bool _wasRejectionDismissed;
 
     /// <summary>Gets the remaining time, or zero outside of a pause.</summary>
     public TimeSpan Remaining
@@ -132,7 +132,6 @@ internal sealed class ShellyAuthenticationPause(TimeProvider timeProvider)
 
             _rejectionCount = 0;
             _throttlingCount = 0;
-            _wasRejectionDismissed = false;
         }
     }
 
@@ -145,22 +144,6 @@ internal sealed class ShellyAuthenticationPause(TimeProvider timeProvider)
         {
             if (IsRejected)
                 _duration = TimeSpan.Zero;
-        }
-    }
-
-    /// <summary>
-    /// Ends a rejection because the device reports that it needs no password. It does so once until a request is accepted,
-    /// so that a wrong report cannot end every pause.
-    /// </summary>
-    public void DismissRejection()
-    {
-        lock (_lock)
-        {
-            if (!IsRejected || _wasRejectionDismissed)
-                return;
-
-            _refusal = null;
-            _wasRejectionDismissed = true;
         }
     }
 

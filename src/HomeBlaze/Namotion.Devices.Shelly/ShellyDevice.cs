@@ -49,7 +49,6 @@ public partial class ShellyDevice : BackgroundService,
     private int? _wifiSignalStrength;
     private string? _stateHostAddress;
     private ShellyAuthentication? _authentication;
-    private ShellyAuthentication? _connectedAuthentication;
     private bool _isVirtualEnergyCounterReadFailing;
     
     [Configuration]
@@ -238,6 +237,9 @@ public partial class ShellyDevice : BackgroundService,
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        // Starts as null after every start, because the password can have changed on the device.
+        ShellyAuthentication? connectedAuthentication = null;
+
         while (!stoppingToken.IsCancellationRequested)
         {
             // Another host can be another device (or none); the same host keeps its children and counters.
@@ -271,13 +273,16 @@ public partial class ShellyDevice : BackgroundService,
                 StatusMessage = "Connecting...";
 
                 using var client = CreateHttpClient();
+                var wasAuthenticationEnabled = DeviceInfo?.IsAuthenticationEnabled == true;
                 await FetchDeviceInfoAsync(client, authentication, stoppingToken);
                 authentication.FirmwareVersion = Version.TryParse(SoftwareVersion?.Split('-')[0], out var version) ? version : null;
 
-                if (DeviceInfo?.IsAuthenticationEnabled == false)
+                // Only once for each change, so that a wrong report cannot end every pause. The password stays rejected
+                // until a poll or a stop has succeeded, so that no other command can be the first to try it.
+                if (wasAuthenticationEnabled && DeviceInfo?.IsAuthenticationEnabled == false)
                 {
-                    authentication.HttpPause.DismissRejection();
-                    authentication.WebSocketPause.DismissRejection();
+                    authentication.HttpPause.RetryNow();
+                    authentication.WebSocketPause.RetryNow();
                 }
 
                 // Gen1 devices do not report "gen".
@@ -299,14 +304,14 @@ public partial class ShellyDevice : BackgroundService,
                 // /shelly needs no password, so only a poll shows whether the password works.
                 if (DeviceInfo.IsAuthenticationEnabled == true || authentication.HttpPause.Rejection is not null)
                 {
-                    if (_connectedAuthentication != authentication)
+                    if (connectedAuthentication != authentication)
                         IsConnected = false;
 
                     if (!await TryPollWithAuthenticationAsync(client, authentication, stoppingToken))
                         continue;
                 }
 
-                _connectedAuthentication = authentication;
+                connectedAuthentication = authentication;
 
                 Status = ServiceStatus.Running;
                 StatusMessage = null;
@@ -345,8 +350,6 @@ public partial class ShellyDevice : BackgroundService,
             }
         }
 
-        // The password can change on the device before the next start.
-        _connectedAuthentication = null;
         IsThrottled = false;
         Status = ServiceStatus.Stopped;
         StatusMessage = null;

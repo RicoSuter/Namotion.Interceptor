@@ -20,8 +20,11 @@ internal sealed class ShellyAuthentication
     private readonly string? _password;
     private readonly ShellyNoncePool _nonces;
 
+    // Enough for a device to reject a wrong password. A stop is sent after it, even if the answer of another one is lost.
+    private static readonly TimeSpan MaximumStopDelay = TimeSpan.FromSeconds(1);
+
     // Limit the failures of concurrent requests until the first one knows that the password is wrong. Requests with an idle
-    // nonce never wait, and a stop only waits for another one, not for an answer that is slow or lost.
+    // nonce never wait, and a stop only waits for another one.
     private readonly SemaphoreSlim _challengeAnswers = new(2);
     private readonly SemaphoreSlim _stopChallengeAnswers = new(1);
 
@@ -87,8 +90,8 @@ internal sealed class ShellyAuthentication
 
     /// <summary>
     /// Sends a GET request that changes the device. It is sent a second time only when the device answers 401 and so did
-    /// not execute it, unless it is superseded before its bytes are sent. It is never repeated when its outcome is
-    /// unknown, such as after a timeout.
+    /// not execute it. It is never repeated when its outcome is unknown, such as after a timeout. With a password, it is
+    /// not sent when it is superseded before its bytes are sent.
     /// </summary>
     /// <exception cref="ShellyAuthenticationException">The device did not execute the command.</exception>
     public Task<HttpResponseMessage> SendCommandAsync(
@@ -130,7 +133,7 @@ internal sealed class ShellyAuthentication
         // back the stop of a cover. A nonce whose request failed is dropped, since that request can still arrive.
         // The probe asks for a new one, since it could fail twice otherwise: with an idle nonce and with the new one.
         var nonce = isProbe ? null : _nonces.Rent();
-        var response = await SendOnceAsync(client, uri, kind, nonce, null, cancellationToken);
+        var response = await SendOnceAsync(client, uri, kind, nonce, isSuperseded, cancellationToken);
         if (response.StatusCode == HttpStatusCode.Unauthorized)
         {
             var challenge = ReadChallenge(response)
@@ -162,8 +165,9 @@ internal sealed class ShellyAuthentication
         HttpClient client, Uri uri, ShellyRequestKind kind, ShellyNonce nonce, bool isProbe, Func<bool>? isSuperseded,
         CancellationToken cancellationToken)
     {
-        var answers = kind == ShellyRequestKind.Stop ? _stopChallengeAnswers : _challengeAnswers;
-        await answers.WaitAsync(cancellationToken);
+        var isStop = kind == ShellyRequestKind.Stop;
+        var answers = isStop ? _stopChallengeAnswers : _challengeAnswers;
+        var isEntered = await answers.WaitAsync(isStop ? MaximumStopDelay : Timeout.InfiniteTimeSpan, cancellationToken);
         try
         {
             // Both can have changed since the first request was sent. The nonce was not used, and returning it keeps the
@@ -187,7 +191,8 @@ internal sealed class ShellyAuthentication
         }
         finally
         {
-            answers.Release();
+            if (isEntered)
+                answers.Release();
         }
     }
 
@@ -206,7 +211,18 @@ internal sealed class ShellyAuthentication
                 RandomNumberGenerator.GetHexString(16, lowercase: true), request.Method.Method, uri.PathAndQuery));
         }
 
-        var response = await client.SendAsync(request, cancellationToken);
+        HttpResponseMessage response;
+        try
+        {
+            response = await client.SendAsync(request, cancellationToken);
+        }
+        catch (ShellyAuthenticationException) when (nonce is not null)
+        {
+            // Thrown by the content before anything was sent, so the nonce can be used again.
+            _nonces.Return(nonce);
+            throw;
+        }
+
         if (HasPassword && (int)response.StatusCode is >= 300 and < 400)
         {
             response.Dispose();
