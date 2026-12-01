@@ -148,25 +148,19 @@ public partial class ShellyCover :
     [Operation(Title = "Open", Icon = "KeyboardArrowUp", Position = 1)]
     public async Task OpenAsync(CancellationToken cancellationToken)
     {
-        using var client = _device.CreateHttpClient();
-        using var response = await client.GetAsync($"http://{_device.HostAddress}/rpc/Cover.Open?id={Index}", cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await _device.SendCommandAsync($"/rpc/Cover.Open?id={Index}", cancellationToken);
     }
 
     [Operation(Title = "Close", Icon = "KeyboardArrowDown", Position = 2)]
     public async Task CloseAsync(CancellationToken cancellationToken)
     {
-        using var client = _device.CreateHttpClient();
-        using var response = await client.GetAsync($"http://{_device.HostAddress}/rpc/Cover.Close?id={Index}", cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await _device.SendCommandAsync($"/rpc/Cover.Close?id={Index}", cancellationToken);
     }
 
     [Operation(Title = "Stop", Icon = "Stop", Position = 3)]
     public async Task StopAsync(CancellationToken cancellationToken)
     {
-        using var client = _device.CreateHttpClient();
-        using var response = await client.GetAsync($"http://{_device.HostAddress}/rpc/Cover.Stop?id={Index}", cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await _device.SendCommandAsync($"/rpc/Cover.Stop?id={Index}", cancellationToken);
     }
 
     [Operation]
@@ -176,8 +170,6 @@ public partial class ShellyCover :
     {
         // Shelly API expects 0=closed, 100=open; HomeBlaze Position is 0=open, 1=closed
         var apiPosition = (int)((1m - Math.Clamp(position, 0m, 1m)) * 100);
-        using var client = _device.CreateHttpClient();
-        using var response = await client.GetAsync($"http://{_device.HostAddress}/rpc/Cover.GoToPosition?id={Index}&pos={apiPosition}", cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await _device.SendCommandAsync($"/rpc/Cover.GoToPosition?id={Index}&pos={apiPosition}", cancellationToken);
     }
 }

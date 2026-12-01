@@ -1,0 +1,369 @@
+using HomeBlaze.Abstractions;
+using Namotion.Devices.Shelly.Tests.Testing;
+using Namotion.Interceptor.Testing;
+using Xunit;
+
+namespace Namotion.Devices.Shelly.Tests;
+
+public sealed class ShellyDeviceAuthenticationTests : IAsyncDisposable
+{
+    private const string Password = "correct horse \"bättery\" staple";
+
+    private readonly FakeShellyServer _server = new();
+    private readonly TestHttpClientFactory _httpClientFactory = new();
+    private readonly RecordingLogger<ShellyDevice> _logger = new();
+    private readonly ShellyDevice _device;
+
+    public ShellyDeviceAuthenticationTests()
+    {
+        _device = new ShellyDevice(_httpClientFactory, _logger)
+        {
+            HostAddress = _server.HostAddress,
+            PollingInterval = TimeSpan.FromMilliseconds(20),
+            RetryInterval = TimeSpan.FromMilliseconds(20)
+        };
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _server.CommandGate?.TrySetResult();
+        await _device.StopAsync(CancellationToken.None);
+        _device.Dispose();
+        _httpClientFactory.Dispose();
+        await _server.DisposeAsync();
+    }
+
+    // The status and its message are set one after the other, and a retry replaces both, so they are awaited together.
+    private Task WaitForErrorAsync(string message) => AsyncTestHelpers.WaitUntilAsync(() =>
+        _device.StatusMessage?.Contains(message, StringComparison.Ordinal) == true && _device.Status == ServiceStatus.Error);
+
+    [Theory]
+    [InlineData("1.0.2")]
+    [InlineData("1.7.6")]
+    [InlineData("2.0.0")]
+    [InlineData("2.2.2-beta1")]
+    public async Task WhenPasswordIsCorrect_ThenDeviceConnectsAndReadsComponentsOverHttpAndWebSocket(string version)
+    {
+        // Arrange
+        _server.Version = version;
+        _server.Password = Password;
+        _device.Password = Password;
+
+        // Act
+        await _device.StartAsync(CancellationToken.None);
+        await AsyncTestHelpers.WaitUntilAsync(() =>
+            _device is { IsConnected: true, Status: ServiceStatus.Running, Covers.Length: 1 } &&
+            _server.Executed.Any(entry => entry.StartsWith("/rpc/Shelly.GetComponents", StringComparison.Ordinal)) &&
+            _server.Executed.Contains("Shelly.GetStatus"));
+
+        // Assert
+        Assert.Null(_device.StatusMessage);
+        Assert.Equal(0, _server.FailedAuthentications);
+    }
+
+    [Theory]
+    [InlineData("1.7.6")]
+    [InlineData("2.0.1")]
+    public async Task WhenDeviceIsConnected_ThenEveryCommandIsAuthenticatedAndSentOnce(string version)
+    {
+        // Arrange
+        _server.Version = version;
+        _server.Password = Password;
+        _device.Password = Password;
+        var cover = new ShellyCover(_device, 0);
+        var relay = new ShellySwitch(_device, 0);
+
+        // Act
+        await cover.OpenAsync(CancellationToken.None);
+        await cover.CloseAsync(CancellationToken.None);
+        await cover.StopAsync(CancellationToken.None);
+        await cover.SetPositionAsync(0.25m, CancellationToken.None);
+        await relay.TurnOnAsync(CancellationToken.None);
+        await relay.TurnOffAsync(CancellationToken.None);
+
+        // Assert
+        Assert.Equal(
+            [
+                "/rpc/Cover.Open?id=0", "/rpc/Cover.Close?id=0", "/rpc/Cover.Stop?id=0", "/rpc/Cover.GoToPosition?id=0&pos=75",
+                "/rpc/Switch.Set?id=0&on=true", "/rpc/Switch.Set?id=0&on=false"
+            ],
+            _server.Executed);
+
+        // Only the first command needs a challenge; the others use its nonce again.
+        Assert.Equal(7, _server.CommandRequests.Count);
+        Assert.Equal(1, _server.IssuedNonceCount);
+        Assert.Equal(0, _server.FailedAuthentications);
+    }
+
+    [Fact]
+    public async Task WhenPasswordIsWrong_ThenStatusSaysSoAndPasswordIsNotTriedAgain()
+    {
+        // Arrange
+        _server.Password = Password;
+        _device.Password = "wrong";
+
+        // Act
+        await _device.StartAsync(CancellationToken.None);
+        await WaitForErrorAsync("rejected the password");
+
+        // Assert: many retry intervals pass without another attempt.
+        await Assert.ThrowsAsync<TimeoutException>(() => AsyncTestHelpers.WaitUntilAsync(
+            () => _server.FailedAuthentications > 1 || _device.IsConnected, TimeSpan.FromMilliseconds(500)));
+        Assert.Equal(1, _server.FailedAuthentications);
+        Assert.Empty(_server.WebSocketFrames);
+    }
+
+    [Fact]
+    public async Task WhenPasswordWasRejected_ThenCommandFailsWithoutReachingTheDevice()
+    {
+        // Arrange
+        _server.Password = Password;
+        _device.Password = "wrong";
+        var cover = new ShellyCover(_device, 0);
+        await Assert.ThrowsAnyAsync<HttpRequestException>(() => cover.OpenAsync(CancellationToken.None));
+        var requestCount = _server.Requests.Count;
+
+        // Act
+        var exception = await Assert.ThrowsAnyAsync<HttpRequestException>(() => cover.CloseAsync(CancellationToken.None));
+
+        // Assert
+        Assert.Contains("rejected the password", exception.Message);
+        Assert.Equal(requestCount, _server.Requests.Count);
+        Assert.Equal(1, _server.FailedAuthentications);
+        Assert.Empty(_server.Executed);
+    }
+
+    [Fact]
+    public async Task WhenPasswordIsMissing_ThenStatusSaysSoAndNoProtectedRequestIsSent()
+    {
+        // Arrange
+        _server.Password = Password;
+
+        // Act
+        await _device.StartAsync(CancellationToken.None);
+        await WaitForErrorAsync("requires a password");
+        await AsyncTestHelpers.WaitUntilAsync(() => _server.Requests.Count(request => request.Target == "/shelly") > 3);
+
+        // Assert
+        Assert.Empty(_server.ProtectedRequests);
+        Assert.Equal(0, _server.IssuedNonceCount);
+    }
+
+    [Fact]
+    public async Task WhenPasswordIsMissing_ThenCommandSaysSoAndIsSentOnce()
+    {
+        // Arrange
+        _server.Password = Password;
+
+        // Act
+        var exception = await Assert.ThrowsAnyAsync<HttpRequestException>(
+            () => new ShellyCover(_device, 0).OpenAsync(CancellationToken.None));
+
+        // Assert
+        Assert.Contains("requires a password", exception.Message);
+        Assert.Single(_server.CommandRequests);
+    }
+
+    [Fact]
+    public async Task WhenFirmwareLeavesQueryOutOfDigest_ThenStatusAsksForUpdateAndNoPasswordIsSent()
+    {
+        // Arrange
+        _server.Version = "1.0.1";
+        _server.Password = Password;
+        _device.Password = Password;
+
+        // Act
+        await _device.StartAsync(CancellationToken.None);
+        await WaitForErrorAsync("1.0.2");
+
+        // Assert
+        Assert.Empty(_server.ProtectedRequests);
+    }
+
+    [Fact]
+    public async Task WhenPasswordIsCorrectedWhileRunning_ThenDeviceConnectsAtOnce()
+    {
+        // Arrange
+        _server.Password = Password;
+        _device.Password = "wrong";
+        await _device.StartAsync(CancellationToken.None);
+        await WaitForErrorAsync("rejected the password");
+
+        // Act
+        _device.Password = Password;
+        await _device.ApplyConfigurationAsync();
+        await AsyncTestHelpers.WaitUntilAsync(() =>
+            _device is { IsConnected: true, Status: ServiceStatus.Running } && _server.Executed.Contains("Shelly.GetStatus"));
+
+        // Assert
+        Assert.Null(_device.StatusMessage);
+        Assert.Equal(1, _server.FailedAuthentications);
+    }
+
+    [Fact]
+    public async Task WhenAuthenticationIsEnabledAfterPasswordIsSaved_ThenPollingContinuesWithoutInterruption()
+    {
+        // Arrange
+        _device.Password = Password;
+        await _device.StartAsync(CancellationToken.None);
+        await AsyncTestHelpers.WaitUntilAsync(() => _device is { IsConnected: true, Switches.Length: 1 });
+        Assert.DoesNotContain(_server.Requests, request => request.Authorization is not null);
+
+        // Act
+        _server.Password = Password;
+        await AsyncTestHelpers.WaitUntilAsync(() =>
+            _server.Requests.Count(request => request.Authorization is not null) > 5);
+
+        // Assert
+        Assert.True(_device.IsConnected);
+        Assert.Equal(0, _server.FailedAuthentications);
+        Assert.Empty(_logger.Warnings);
+    }
+
+    [Fact]
+    public async Task WhenPasswordIsRejectedAfterDeviceWasConnected_ThenComponentsAreKept()
+    {
+        // Arrange
+        _server.Password = Password;
+        _device.Password = Password;
+        await _device.StartAsync(CancellationToken.None);
+        await AsyncTestHelpers.WaitUntilAsync(() => _device is { IsConnected: true, EnergyMeter: not null });
+        var energyMeter = _device.EnergyMeter;
+
+        // Act
+        _server.Password = "changed on the device";
+        _server.ExpireNonces();
+        await WaitForErrorAsync("rejected the password");
+        await _device.ApplyConfigurationAsync();
+        await AsyncTestHelpers.WaitUntilAsync(() => _server.Requests.Count(request => request.Target == "/shelly") > 1);
+        await WaitForErrorAsync("rejected the password");
+
+        // Assert
+        Assert.False(_device.IsConnected);
+        Assert.Same(energyMeter, _device.EnergyMeter);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(Password)]
+    public async Task WhenConnectionDropsAfterCommandWasExecuted_ThenCommandIsNotRepeated(string? password)
+    {
+        // Arrange: the first command leaves a pooled connection, on which .NET would silently send a GET again.
+        _server.Password = password;
+        _device.Password = password;
+        var cover = new ShellyCover(_device, 0);
+        await cover.StopAsync(CancellationToken.None);
+        _server.IsCommandDroppedAfterExecution = true;
+
+        // Act
+        await Assert.ThrowsAnyAsync<HttpRequestException>(() => cover.OpenAsync(CancellationToken.None));
+        await Assert.ThrowsAnyAsync<HttpRequestException>(() => new ShellySwitch(_device, 0).TurnOnAsync(CancellationToken.None));
+
+        // Assert
+        Assert.Single(_server.Executed, "/rpc/Cover.Open?id=0");
+        Assert.Single(_server.Executed, "/rpc/Switch.Set?id=0&on=true");
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(Password)]
+    public async Task WhenCommandGetsNoAnswer_ThenItIsNotRepeated(string? password)
+    {
+        // Arrange
+        _server.Password = password;
+        _device.Password = password;
+        _server.CommandGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var cancellation = new CancellationTokenSource();
+
+        // Act
+        var openTask = new ShellyCover(_device, 0).OpenAsync(cancellation.Token);
+        await AsyncTestHelpers.WaitUntilAsync(() => _server.Executed.Count == 1);
+        await cancellation.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => openTask);
+
+        // Assert
+        Assert.Equal(["/rpc/Cover.Open?id=0"], _server.Executed);
+    }
+
+    [Fact]
+    public async Task WhenAnotherCommandGetsNoAnswer_ThenStopIsNotHeldBack()
+    {
+        // Arrange
+        _server.Password = Password;
+        _device.Password = Password;
+        var cover = new ShellyCover(_device, 0);
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _server.CommandGate = gate;
+        var openTask = cover.OpenAsync(CancellationToken.None);
+        await AsyncTestHelpers.WaitUntilAsync(() => _server.Executed.Count == 1);
+        _server.CommandGate = null;
+
+        // Act
+        await cover.StopAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.False(openTask.IsCompleted);
+        Assert.Equal(["/rpc/Cover.Open?id=0", "/rpc/Cover.Stop?id=0"], _server.Executed);
+        gate.SetResult();
+        await openTask;
+        Assert.Equal(0, _server.FailedAuthentications);
+    }
+
+    [Fact]
+    public async Task WhenNoPasswordIsSetAndNoneIsRequired_ThenRequestsCarryNoAuthentication()
+    {
+        // Act
+        await _device.StartAsync(CancellationToken.None);
+        await AsyncTestHelpers.WaitUntilAsync(() =>
+            _device is { IsConnected: true, Switches.Length: 1 } && _server.Executed.Contains("Shelly.GetStatus"));
+        await _device.Switches[0].TurnOnAsync(CancellationToken.None);
+
+        // Assert
+        Assert.DoesNotContain(_server.Requests, request => request.Authorization is not null);
+        Assert.DoesNotContain(_server.WebSocketFrames, frame => frame.TryGetProperty("auth", out _));
+        Assert.Single(_server.CommandRequests);
+    }
+
+    [Fact]
+    public async Task WhenWebSocketRejectsThePassword_ThenPollingAndCommandsContinue()
+    {
+        // Arrange
+        _server.Password = Password;
+        _server.WebSocketPassword = "other";
+        _device.Password = Password;
+
+        // Act
+        await _device.StartAsync(CancellationToken.None);
+        await AsyncTestHelpers.WaitUntilAsync(() => _server.FailedAuthentications == 1);
+        var executedCount = _server.Executed.Count;
+        await AsyncTestHelpers.WaitUntilAsync(() => _server.Executed.Count > executedCount + 3);
+        await _device.Covers[0].StopAsync(CancellationToken.None);
+
+        // Assert
+        Assert.True(_device.IsConnected);
+        Assert.Equal(ServiceStatus.Running, _device.Status);
+        Assert.Contains("/rpc/Cover.Stop?id=0", _server.Executed);
+    }
+
+    [Theory]
+    [InlineData(Password)]
+    [InlineData("wrong-secret")]
+    public async Task WhenAuthenticationSucceedsOrFails_ThenPasswordAndHashesAreNeitherLoggedNorExposed(string password)
+    {
+        // Arrange
+        _server.Password = Password;
+        _device.Password = password;
+
+        // Act
+        await _device.StartAsync(CancellationToken.None);
+        await AsyncTestHelpers.WaitUntilAsync(() =>
+            _device.Status == ServiceStatus.Error || (_device.IsConnected && _server.Executed.Contains("Shelly.GetStatus")));
+        var exception = await Record.ExceptionAsync(() => new ShellyCover(_device, 0).StopAsync(CancellationToken.None));
+
+        // Assert
+        var visible = string.Join('\n', _logger.Entries) + exception + _device.StatusMessage + string.Join('\n', _server.Requests.Select(request => request.Target));
+        Assert.DoesNotContain(password, visible);
+        Assert.DoesNotContain(FakeShellyServer.Hash($"admin:{FakeShellyServer.Realm}:{password}"), visible);
+        Assert.DoesNotContain("response=", visible);
+    }
+}

@@ -95,17 +95,13 @@ public partial class ShellySwitch :
     [Operation(Title = "Turn On", Icon = "PowerSettingsNew", Position = 1)]
     public async Task TurnOnAsync(CancellationToken cancellationToken)
     {
-        using var client = _device.CreateHttpClient();
-        using var response = await client.GetAsync($"http://{_device.HostAddress}/rpc/Switch.Set?id={Index}&on=true", cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await _device.SendCommandAsync($"/rpc/Switch.Set?id={Index}&on=true", cancellationToken);
     }
 
     [Operation(Title = "Turn Off", Icon = "PowerOff", Position = 2)]
     public async Task TurnOffAsync(CancellationToken cancellationToken)
     {
-        using var client = _device.CreateHttpClient();
-        using var response = await client.GetAsync($"http://{_device.HostAddress}/rpc/Switch.Set?id={Index}&on=false", cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await _device.SendCommandAsync($"/rpc/Switch.Set?id={Index}&on=false", cancellationToken);
     }
 
     internal void PublishSwitchEvent()

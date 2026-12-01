@@ -32,9 +32,27 @@ The Discover page of the create dialog finds Shelly devices of the second genera
 |----------|------|---------|-------------|
 | `Name` | string | "" | Display name (falls back to the device name from the API) |
 | `HostAddress` | string | null | Device IP address or hostname |
-| `Password` | string | null | Reserved, device authentication is not supported yet |
+| `Password` | string | null | Optional password of the device, stored as a secret. See [Authentication](#authentication) |
 | `PollingInterval` | TimeSpan | 15 seconds | Normal polling rate |
 | `RetryInterval` | TimeSpan | 30 seconds | Delay before reconnecting after a connection or poll error |
+
+## Authentication
+
+The password is optional and only needed when authentication is enabled on the device. The username is always `admin`. Firmware 1.0.2 or later is required, because older firmware would accept the polls but reject the commands.
+
+To protect a device without losing control of it, start with one that is not critical:
+
+1. Save the password in HomeBlaze. The form never shows a stored password: an empty field keeps it, and a changed host address removes it unless you enter it again. While authentication is disabled on the device, it is not used.
+2. Enable authentication on the device with the same password. HomeBlaze uses the password as soon as the device asks for it.
+3. Check that the device stays connected, that the status also updates right after a change on the device (WebSocket) and that its commands work.
+
+To change the password, change it on the device and in HomeBlaze. It applies without a restart. In between, commands can fail.
+
+- **Wrong password**: The status shows that the device rejected the password. HomeBlaze waits 30 seconds before it tries again and doubles the pause up to 5 minutes, because firmware 2.0.0 and later delays every client after repeated failures. Until the next try, commands fail without being sent. Saving another password ends the pause.
+- **Missing password**: The status shows that the device requires a password. Until one is set, HomeBlaze only reads `/shelly`, which needs no authentication.
+- **Too many requests (429)**: Polling pauses in the same way. Commands are still sent, so that a moving cover can be stopped, but each only once.
+- **WebSocket only**: If only the WebSocket cannot authenticate, a warning is logged and its retries pause. Polling and commands continue.
+- **Protection of the password**: HomeBlaze only answers SHA-256 digest challenges and never sends the password itself. Authentication is not sent to another address that the device redirects to, so the redirect to HTTPS (`enhanced_security`) is not supported. HTTP is not encrypted: others on the network can still read the status and commands, and can use captured traffic to try to guess a weak password offline.
 
 ## Device State
 
@@ -200,7 +218,8 @@ To remove it, stop and delete the script, delete both components, and delete its
 
 - **"Only Gen2+ Shelly devices are supported"**: The device is Gen1, which uses a different REST API and is not compatible with this integration.
 - **Connection timeout** (10 seconds): Verify the IP address and that the device is on the same network.
-- **Authentication errors**: Device authentication is not supported yet. Disable authentication on the device.
+- **The device requires or rejects the password**: Set the password that is configured on the device, see [Authentication](#authentication).
+- **The password can only be used with firmware 1.0.2 or later**: Update the firmware, or disable authentication on the device.
 - **`IsTotalEnergyPhaseNetted` stays `false`**: The components do not exist (the script was never started, so it has not created them), are named differently, only one exists, or the firmware does not support `Shelly.GetComponents`. Check the script console on the device.
 - **`IsTotalEnergyPhaseNetted` is `null`**: The components were removed after HomeBlaze showed their values, or `Shelly.GetComponents` has not been read successfully yet (see the HomeBlaze log).
 - **`IsTotalEnergyPhaseNetted` is `true` but the counters are null or do not change**: The script does not run, for example after a device reboot with "Run on startup" off. Check the script status on the device.
@@ -220,6 +239,14 @@ This integration only uses the Shelly Gen2 RPC API. A device whose `/shelly` res
 | `GET /rpc/Cover.Open\|Close\|Stop?id={N}` | Cover control |
 | `GET /rpc/Cover.GoToPosition?id={N}&pos={0-100}` | Cover position control |
 | `ws://{host}/rpc` | WebSocket for real-time push notifications |
+
+### Digest Authentication
+
+Over HTTP, the `Authorization` header hashes the method and the URI with its query, on firmware before and after 2.0.0. `dummy_method:dummy_uri` is only used in the `auth` object of an RPC frame, which HomeBlaze sends over the WebSocket. The WebSocket challenge decides the format of that object: firmware before 2.0.0 sends a numeric nonce together with its count, later firmware a text nonce that the client counts with eight hexadecimal digits.
+
+Each HTTP request has a nonce to itself while it runs, and the next request uses that nonce again with a higher count. Concurrent requests therefore never arrive with a count out of order, and a command never waits for another request. A nonce is replaced after 50 minutes or 25,000 uses, below the limits of the device (one hour and 30,000 uses), and dropped when its request failed without an answer.
+
+A command is sent a second time only when the device answered 401, which means that it did not execute it. A command with an unknown outcome, such as after a timeout or a lost connection, is never repeated. Commands carry an empty body for this reason: without one, .NET repeats a GET request by itself when a reused connection closes before the response.
 
 ### Polling and WebSocket
 
@@ -251,4 +278,4 @@ If a `NotifyStatus` only mentions one component type (for example `cover:0`), ot
 
 ### Configuration Changes
 
-`IConfigurable.ApplyConfigurationAsync` signals the polling loop via a `SemaphoreSlim`. The loop exits and reconnects with the new configuration. When the host address changed, all device state is cleared first (child subjects, including the energy meter, are recreated on the next poll); otherwise the children and counters are kept.
+`IConfigurable.ApplyConfigurationAsync` signals the polling loop via a `SemaphoreSlim`. The loop exits and reconnects with the new configuration. Nonces and authentication pauses belong to one host address and password, so a change of either starts without them. When the host address changed, all device state is cleared first (child subjects, including the energy meter, are recreated on the next poll); otherwise the children and counters are kept.

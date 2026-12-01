@@ -9,6 +9,7 @@ using HomeBlaze.Abstractions.Devices;
 using HomeBlaze.Abstractions.Networking;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Namotion.Devices.Shelly.Authentication;
 using Namotion.Devices.Shelly.Model;
 using Namotion.Interceptor.Attributes;
 
@@ -32,16 +33,21 @@ public partial class ShellyDevice : BackgroundService,
     IDeviceInfo,
     IUptimeState
 {
+    // Older firmware leaves the query out of its digest, so it would accept polls but reject commands.
+    private static readonly Version MinimumAuthenticationVersion = new(1, 0, 2);
+
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly ILogger<ShellyDevice> _logger;
     private readonly SemaphoreSlim _configChangedSignal = new(0, 1);
     private readonly Lock _updateLock = new();
+    private readonly Lock _authenticationLock = new();
     private readonly ShellyVirtualEnergyCounters _virtualEnergyCounters = new();
 
     private string? _ethernetIpAddress;
     private string? _wifiIpAddress;
     private int? _wifiSignalStrength;
     private string? _stateHostAddress;
+    private ShellyAuthentication? _authentication;
     private bool _isVirtualEnergyCounterReadFailing;
     
     [Configuration]
@@ -183,7 +189,34 @@ public partial class ShellyDevice : BackgroundService,
         SignalStrength = null;
     }
 
-    internal HttpClient CreateHttpClient()
+    /// <summary>
+    /// Gets the authentication for the configured host and password. The caller also takes the host from it, so that a
+    /// configuration change cannot send the authentication of one host to another.
+    /// </summary>
+    internal ShellyAuthentication GetAuthentication()
+    {
+        lock (_authenticationLock)
+        {
+            var hostAddress = HostAddress;
+            var password = Password;
+            if (_authentication?.Matches(hostAddress, password) != true)
+                _authentication = new ShellyAuthentication(hostAddress, password, TimeProvider.System);
+
+            return _authentication;
+        }
+    }
+
+    /// <summary>
+    /// Sends a request that changes the device. It is never repeated when its outcome is unknown.
+    /// </summary>
+    internal async Task SendCommandAsync(string pathAndQuery, CancellationToken cancellationToken)
+    {
+        using var client = CreateHttpClient();
+        using var response = await GetAuthentication().SendAsync(client, pathAndQuery, isCommand: true, cancellationToken);
+        response.EnsureSuccessStatusCode();
+    }
+
+    private HttpClient CreateHttpClient()
     {
         var client = _httpClientFactory.CreateClient();
         client.Timeout = TimeSpan.FromSeconds(10);
@@ -239,6 +272,13 @@ public partial class ShellyDevice : BackgroundService,
                     {
                         break;
                     }
+                    continue;
+                }
+
+                // /shelly needs no password, so only a poll shows whether the password works.
+                if (DeviceInfo.IsAuthenticationEnabled == true &&
+                    !await TryPollWithAuthenticationAsync(client, stoppingToken))
+                {
                     continue;
                 }
 
@@ -302,13 +342,7 @@ public partial class ShellyDevice : BackgroundService,
             }
             catch (Exception exception)
             {
-                _logger.LogWarning(exception, "Shelly device {HostAddress} poll failed", HostAddress);
-                IsConnected = false;
-                Status = ServiceStatus.Error;
-                StatusMessage = exception.Message;
-
-                // Reconnecting at once would loop without pause when /shelly answers but RPC calls fail (e.g. authentication).
-                await WaitForConfigurationChangeAsync(RetryInterval, stoppingToken);
+                await HandlePollFailureAsync(exception, stoppingToken);
                 return;
             }
 
@@ -319,6 +353,50 @@ public partial class ShellyDevice : BackgroundService,
             if (await WaitForConfigurationChangeAsync(pollingInterval, stoppingToken))
                 return;
         }
+    }
+
+    /// <summary>
+    /// Polls a device that requires a password once, and waits like after any failed poll when that fails.
+    /// </summary>
+    /// <returns><c>true</c> when the poll succeeded.</returns>
+    private async Task<bool> TryPollWithAuthenticationAsync(HttpClient client, CancellationToken stoppingToken)
+    {
+        try
+        {
+            // Without this check, every retry would take one of the few challenges that the device keeps at a time.
+            if (!GetAuthentication().HasPassword)
+            {
+                throw new ShellyAuthenticationException(
+                    ShellyAuthenticationException.PasswordRequiredMessage, HttpStatusCode.Unauthorized);
+            }
+
+            if (Version.TryParse(SoftwareVersion?.Split('-')[0], out var version) && version < MinimumAuthenticationVersion)
+            {
+                throw new ShellyAuthenticationException(
+                    $"The password can only be used with firmware {MinimumAuthenticationVersion} or later. Update the firmware of the device.",
+                    HttpStatusCode.Unauthorized);
+            }
+
+            await PollStatusAsync(client, stoppingToken);
+            return true;
+        }
+        catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
+        {
+            await HandlePollFailureAsync(exception, stoppingToken);
+            return false;
+        }
+    }
+
+    private async Task HandlePollFailureAsync(Exception exception, CancellationToken stoppingToken)
+    {
+        _logger.LogWarning(exception, "Shelly device {HostAddress} poll failed", HostAddress);
+        IsConnected = false;
+        Status = ServiceStatus.Error;
+        StatusMessage = exception.Message;
+
+        // Reconnecting at once would loop without pause when /shelly answers but RPC calls fail (e.g. authentication).
+        var pause = GetAuthentication().HttpPause.Remaining;
+        await WaitForConfigurationChangeAsync(pause > RetryInterval ? pause : RetryInterval, stoppingToken);
     }
 
     /// <returns><c>true</c> when the configuration changed within <paramref name="timeout"/>.</returns>
@@ -343,7 +421,7 @@ public partial class ShellyDevice : BackgroundService,
 
     private async Task PollStatusAsync(HttpClient client, CancellationToken cancellationToken)
     {
-        using var response = await client.GetAsync($"http://{HostAddress}/rpc/Shelly.GetStatus", cancellationToken);
+        using var response = await GetAuthentication().SendAsync(client, "/rpc/Shelly.GetStatus", isCommand: false, cancellationToken);
         response.EnsureSuccessStatusCode();
         var statusJson = await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken);
 
@@ -410,8 +488,11 @@ public partial class ShellyDevice : BackgroundService,
     private async Task<(int NextOffset, int Total, int? ConfigurationRevision)> ReadVirtualNumbersPageAsync(
         HttpClient client, int offset, List<ShellyVirtualNumber> numbers, CancellationToken cancellationToken)
     {
-        using var response = await client.GetAsync(
-            $"http://{HostAddress}/rpc/Shelly.GetComponents?dynamic_only=true&include=%5B%22config%22,%22status%22%5D&offset={offset}",
+        // The comma is escaped because the digest authentication requires it.
+        using var response = await GetAuthentication().SendAsync(
+            client,
+            $"/rpc/Shelly.GetComponents?dynamic_only=true&include=%5B%22config%22%2C%22status%22%5D&offset={offset}",
+            isCommand: false,
             cancellationToken);
         response.EnsureSuccessStatusCode();
         await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
