@@ -410,12 +410,10 @@ namespace Namotion.Devices.ZWave
         public System.Threading.Tasks.Task ReconnectAsync(System.Threading.CancellationToken cancellationToken) { }
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
         public override System.Threading.Tasks.Task StartAsync(System.Threading.CancellationToken cancellationToken) { }
-        [HomeBlaze.Abstractions.Attributes.Operation(Description="Makes the stick wait for a device to add without encryption (no S0/S2): start the" +
-            " inclusion on the device, as its manual describes. An empty duration waits 2 min" +
-            "utes, the longest is 5 minutes.", Icon="Add", Position=2, Title="Start Pairing")]
+        [HomeBlaze.Abstractions.Attributes.Operation(Description=@"Makes the stick wait for a device to add without encryption (no S0/S2): start the inclusion on the device, as its manual describes. An empty duration waits 60 seconds, which is also the longest. While the stick waits, this stops it and starts again with the new duration.", Icon="Add", Position=2, Title="Start Pairing")]
         [System.ComponentModel.Category("Pairing")]
         public System.Threading.Tasks.Task StartPairingAsync(System.TimeSpan? duration, System.Threading.CancellationToken cancellationToken) { }
-        [HomeBlaze.Abstractions.Attributes.Operation(Description=@"Makes the stick wait 2 minutes for a device to remove, also one of another network: start the removal on the device, as its manual describes. If its number is reused, pages and automations that use this device show or control the new one, so update them before you add another device.", Icon="Remove", Position=4, RequiresConfirmation=true, Title="Start Removing Device")]
+        [HomeBlaze.Abstractions.Attributes.Operation(Description=@"Makes the stick wait 60 seconds for a device to remove, also one of another network: start the removal on the device, as its manual describes. If its number is reused, pages and automations that use this device show or control the new one, so update them before you add another device.", Icon="Remove", Position=4, RequiresConfirmation=true, Title="Start Removing Device")]
         [System.ComponentModel.Category("Pairing")]
         public System.Threading.Tasks.Task StartRemovingDeviceAsync(System.Threading.CancellationToken cancellationToken) { }
         [HomeBlaze.Abstractions.Attributes.Operation(Description="Stops waiting for a device to add. A device that was already found is still finis" +

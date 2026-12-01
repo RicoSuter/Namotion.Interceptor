@@ -9,7 +9,7 @@ internal static class ZWaveHubOperationText
 {
     /// <summary>The description of removing a device, which its confirmation shows.</summary>
     public const string RemoveDescription =
-        "Makes the stick wait 2 minutes for a device to remove, also one of another network: start the removal on the device, as its manual describes. " + NumberWarning;
+        "Makes the stick wait 60 seconds for a device to remove, also one of another network: start the removal on the device, as its manual describes. " + NumberWarning;
 
     /// <summary>The description of removing a failed device, which its confirmation shows.</summary>
     public const string RemoveFailedDescription =

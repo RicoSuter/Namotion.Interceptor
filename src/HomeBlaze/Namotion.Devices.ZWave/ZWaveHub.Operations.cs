@@ -89,8 +89,8 @@ public partial class ZWaveHub : IPairingController
     internal ZWaveHubOperations Operations { get; }
 
     /// <summary>
-    /// Makes the stick wait for a device to add without encryption (no S0/S2), and returns once it is ready. Null waits 2
-    /// minutes, and the longest time is 5 minutes. While pairing runs and no device was found, another call stops it once the
+    /// Makes the stick wait for a device to add without encryption (no S0/S2), and returns once it is ready. Null waits 60
+    /// seconds, which is also the longest time. While pairing runs and no device was found, another call stops it once the
     /// stick is ready, and starts it again with the new duration. The last such call counts, and
     /// <see cref="StopPairingAsync"/> prevents the new start. <see cref="LastOperationResult"/> shows the result.
     /// </summary>
@@ -102,7 +102,7 @@ public partial class ZWaveHub : IPairingController
     /// </exception>
     /// <exception cref="ZWaveException">The stick did not start; the hub makes sure that it stops.</exception>
     /// <exception cref="ObjectDisposedException">The hub closed the connection while it started, as it stopped.</exception>
-    [Operation(Title = "Start Pairing", Icon = "Add", Position = 2, Description = "Makes the stick wait for a device to add without encryption (no S0/S2): start the inclusion on the device, as its manual describes. An empty duration waits 2 minutes, the longest is 5 minutes.")]
+    [Operation(Title = "Start Pairing", Icon = "Add", Position = 2, Description = "Makes the stick wait for a device to add without encryption (no S0/S2): start the inclusion on the device, as its manual describes. An empty duration waits 60 seconds, which is also the longest. While the stick waits, this stops it and starts again with the new duration.")]
     [Category("Pairing")]
     public Task StartPairingAsync(TimeSpan? duration, CancellationToken cancellationToken) => Operations.StartPairingAsync(duration, cancellationToken);
 
@@ -116,7 +116,7 @@ public partial class ZWaveHub : IPairingController
     public Task StopPairingAsync(CancellationToken cancellationToken) => Operations.StopAsync(ZWaveHubOperationKind.AddingDevice, cancellationToken);
 
     /// <summary>
-    /// Makes the stick wait 2 minutes for a device to remove, also one of another network, and returns once it is ready.
+    /// Makes the stick wait 60 seconds for a device to remove, also one of another network, and returns once it is ready.
     /// The hub reconnects afterwards, and <see cref="LastOperationResult"/> shows the result.
     /// </summary>
     /// <exception cref="InvalidOperationException">It can't start, see <see cref="OperationBlockedReason"/>, or it was stopped before the stick was ready.</exception>
