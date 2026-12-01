@@ -71,6 +71,12 @@ public class NetworkOperationStepTests
             simulator.Management.SendCallback(function, earlierStopId, SimulatedNetworkManagement.Done);
         }
 
+        // The list confirms the add, so that only the error prevents Added.
+        if (step == "protocol done")
+        {
+            simulator.AddNetworkNode(24);
+        }
+
         // The device first, so that no earlier error can hide that it would be followed.
         simulator.Management.SendCallback(function, stopId, SimulatedNetworkManagement.NodeFound);
         simulator.Management.SendCallback(function, stopId, SimulatedNetworkManagement.LearnReady);

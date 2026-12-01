@@ -338,12 +338,16 @@ public class RemoveNodeTests
         Assert.Empty(simulator.GetStops(Function));
     }
 
-    [Fact]
-    public async Task WhenTheStartIsCanceledAfterItWasWritten_ThenTheControllerIsStoppedWithoutTheTokenOfTheCaller()
+    [Theory]
+    [InlineData(null, ZWaveNetworkOperationOutcome.NoDevice)]
+    [InlineData(false, ZWaveNetworkOperationOutcome.NoDevice)]
+    [InlineData(true, ZWaveNetworkOperationOutcome.Unclear)]
+    public async Task WhenTheStartIsCanceledAfterItWasWritten_ThenTheControllerIsStoppedAndOnlyItsOwnLearnReadyMayCrossTheStop(bool? learnReadyHasStopId, ZWaveNetworkOperationOutcome expected)
     {
         // Arrange
         var simulator = CreateSimulator();
         simulator.Management.ReportsReady = false;
+        simulator.Management.StopAnswer = null;
         await using var controller = await ConnectAsync(simulator);
         using var cancellation = new CancellationTokenSource();
         var start = controller.StartRemoveNodeAsync(Window, cancellation.Token);
@@ -352,11 +356,19 @@ public class RemoveNodeTests
         // Act
         await cancellation.CancelAsync();
         var exception = await Assert.ThrowsAsync<ZWaveNetworkOperationException>(() => start.WaitAsync(TestTimeouts.Default));
+        await simulator.WaitForStopAsync(Function);
+        if (learnReadyHasStopId is { } hasStopId)
+        {
+            var callbackId = hasStopId ? simulator.Management.StopCallbackId : simulator.Management.StartCallbackId;
+            simulator.Management.SendCallback(Function, callbackId, SimulatedNetworkManagement.LearnReady);
+        }
+
+        simulator.Management.SendCallback(Function, simulator.Management.StopCallbackId, SimulatedNetworkManagement.Done);
         var result = await exception.Operation.Completion.WaitAsync(TestTimeouts.Default);
 
         // Assert
         Assert.IsType<OperationCanceledException>(exception.InnerException);
-        Assert.Equal(new ZWaveNetworkOperationResult(ZWaveNetworkOperationOutcome.NoDevice, null, false, true), result);
+        Assert.Equal(new ZWaveNetworkOperationResult(expected, null, false, true), result);
         Assert.Equal(SimulatedControllerMode.Idle, simulator.Management.Mode);
         Assert.Equal([simulator.Management.StopCallbackId, 0], simulator.GetStops(Function));
     }

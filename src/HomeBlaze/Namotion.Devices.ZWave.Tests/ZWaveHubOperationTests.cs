@@ -842,8 +842,10 @@ public class ZWaveHubOperationTests
         Assert.Equal(0, simulator.CountStarts(AddFunction));
     }
 
-    [Fact]
-    public async Task WhenPairingIsStoppedAsTheStickBecomesReady_ThenTheOperationEnds()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhenPairingIsStoppedAsTheStickBecomesReady_ThenTheOperationEndsAndDoesNotStartAgain(bool isRestarted)
     {
         // Arrange: after the ACK of the start, the SDK reads the time next for the window when the stick is ready. The start
         // can't be canceled any more then, and the hub doesn't have the operation yet.
@@ -865,7 +867,7 @@ public class ZWaveHubOperationTests
         var start = hub.StartPairingAsync(null, CancellationToken.None);
         await AsyncTestHelpers.WaitUntilAsync(() => simulator.CountStarts(AddFunction) == 1);
         await simulator.Time.WaitForTimerAsync(NetworkOperationLimits.Ready, Volatile.Read(ref timers) + 1);
-        var restart = hub.StartPairingAsync(null, CancellationToken.None);
+        var restart = isRestarted ? hub.StartPairingAsync(null, CancellationToken.None) : Task.CompletedTask;
         var stop = Task.CompletedTask;
         time.Read = () =>
         {
@@ -873,14 +875,15 @@ public class ZWaveHubOperationTests
             stop = hub.StopPairingAsync(CancellationToken.None);
         };
 
-        // Act: the start succeeds, but the restart that waited for it does not start pairing again.
+        // Act: the start succeeds, but a restart that waited for it does not start pairing again. Only without a restart, the
+        // stop must reach the operation by itself.
         simulator.Management.SendProgress(SimulatedNetworkManagement.LearnReady);
         await start.WaitAsync(TestTimeouts.Default);
         await stop.WaitAsync(TestTimeouts.Default);
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => restart.WaitAsync(TestTimeouts.Default));
+        var exception = await Record.ExceptionAsync(() => restart.WaitAsync(TestTimeouts.Default));
 
         // Assert
-        Assert.Equal("Pairing does not start again, as it was stopped or something else was started meanwhile.", exception.Message);
+        Assert.Equal(isRestarted ? "Pairing does not start again, as it was stopped or something else was started meanwhile." : null, exception?.Message);
         Assert.Equal(1, simulator.CountStarts(AddFunction));
         Assert.Equal(SimulatedControllerMode.Idle, simulator.Management.Mode);
         Assert.Equal(TimeSpan.Zero, simulator.Time.Elapsed);
