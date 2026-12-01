@@ -14,6 +14,7 @@ The Philips Hue integration connects to a Hue Bridge on the local network and ex
 | Property | Type | Default | Description |
 |----------|------|---------|-------------|
 | `BridgeId` | string? | null | Bridge identifier from discovery |
+| `HostAddress` | string? | null | Optional IP address or host name of the bridge, tried before the search |
 | `AppKey` | string? | null | Authentication key from Link button registration (secret) |
 | `PollingInterval` | TimeSpan | 60s | Interval of the device set reconciliation poll |
 | `RetryInterval` | TimeSpan | 30s | Retry interval on connection failure |
@@ -26,6 +27,7 @@ Both intervals accept 5 seconds to 1 hour; a value outside that range is clamped
 {
   "$type": "Namotion.Devices.Philips.Hue.HueBridge",
   "bridgeId": "MY_BRIDGE_ID",
+  "hostAddress": "192.0.2.10",
   "appKey": "MY_APP_KEY",
   "pollingInterval": "00:01:00",
   "retryInterval": "00:00:30"
@@ -36,7 +38,11 @@ Both intervals accept 5 seconds to 1 hour; a value outside that range is clamped
 
 ### Bridge Discovery
 
-When `BridgeId` and `AppKey` are configured, the bridge tries each locator in turn until one reports the configured `BridgeId`: the Philips discovery endpoint, mDNS, SSDP (5-second budget each), then a local network scan (30-second budget). Each locator runs under its own timeout and a failure is kept local to it, so one locator being unavailable does not end the discovery. This matters in practice: the discovery endpoint answers 429 once it has been asked too often, and on macOS the mDNS locator can never bind port 5353 because the system resolver holds it.
+When `HostAddress` is configured, each connection attempt tries this address first. It reads the bridge ID from the config resource of the bridge, without the `AppKey`, and uses the address only when the ID matches the configured `BridgeId`. When the address is invalid, does not give a valid answer within 5 seconds, or belongs to another bridge, a warning is logged and the search below runs. The connection therefore recovers when DHCP gives the bridge another address, as long as the search can reach the bridge. The configured `HostAddress` stays as it is, so update it when the address has changed. The bridge ID check finds an address that has gone to another bridge, but it is no protection against a device that pretends to be the bridge, because the certificate of the bridge is not checked.
+
+`HostAddress` is an IP address or a host name, optionally with a port (443 by default), without `https://` and without a path. Enclose an IPv6 address in brackets, such as `[2001:db8::1]`. Set it when the server and the bridge are in different subnets or VLANs: SSDP and the network scan do not reach the bridge there, mDNS needs a reflector, and the Philips discovery endpoint needs internet access. HTTPS from the server to the bridge must be allowed.
+
+Without `HostAddress`, or when it does not lead to the bridge, the bridge tries each locator in turn until one reports the configured `BridgeId`: the Philips discovery endpoint, mDNS, SSDP (5-second budget each), then a local network scan (30-second budget). Each locator runs under its own timeout and a failure is kept local to it, so one locator being unavailable does not end the discovery. This matters in practice: the discovery endpoint answers 429 once it has been asked too often, and on macOS the mDNS locator can never bind port 5353 because the system resolver holds it.
 
 ### Link Button Registration
 
@@ -46,11 +52,11 @@ To register with a bridge:
 2. Press the physical **Link** button on the Hue Bridge
 3. Select the discovered bridge from the list
 4. The component calls the registration API to obtain an `AppKey`
-5. `BridgeId` and `AppKey` are saved automatically
+5. `BridgeId`, `HostAddress` and `AppKey` are saved automatically
 
 ### Manual Configuration
 
-If you prefer manual setup, set `BridgeId` (the bridge identifier printed on the hardware or found via the Hue app) and `AppKey` (obtained from the Hue API registration endpoint) directly in the JSON configuration file.
+If you prefer manual setup, set `BridgeId` (the bridge identifier printed on the hardware or found via the Hue app) and `AppKey` (obtained from the Hue API registration endpoint) directly in the JSON configuration file. `HostAddress` is optional.
 
 ## Discovery
 
@@ -175,7 +181,7 @@ The bridge runs in a reconnect loop inside `ExecuteAsync`:
 1. If `BridgeId` or `AppKey` is missing, the bridge enters an error state and waits for configuration changes via `IConfigurable.ApplyConfigurationAsync`
 2. On successful connection, it starts the event stream and polling loop in parallel
 3. If the event stream fails, the connection is torn down and retried after `RetryInterval`. A failed poll is tolerated: the event stream carries the state changes and the poll only reconciles the device set, so the connection is kept until three consecutive polls fail
-4. Configuration changes (e.g., changing `BridgeId`) signal the bridge to restart the connection loop immediately
+4. A configuration change ends the wait for missing configuration. It does not interrupt an existing connection or the wait for the next attempt: a changed `BridgeId`, `HostAddress` or `AppKey` is used from the next connection attempt
 
 ### Failure Modes and Recovery
 
@@ -202,6 +208,7 @@ If the bridge is not discovered on the network:
 - Verify the bridge is powered on and connected to the same network
 - Check that `BridgeId` matches the bridge identifier (visible in the Hue app under Settings > Hue Bridges)
 - Ensure mDNS/UPnP is not blocked by the network
+- Set `HostAddress` when the bridge is in another subnet or VLAN, and check the log for a warning about this address
 
 ### Registration failed
 
