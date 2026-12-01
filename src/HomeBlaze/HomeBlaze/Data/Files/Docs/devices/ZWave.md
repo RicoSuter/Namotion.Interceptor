@@ -125,7 +125,7 @@ A running **Start Pairing** blocks the other operations of its pane. Until it re
 
 **The device is added without encryption.** S0 and S2 are not supported, and some devices, such as locks, may not offer all functions without it. To encrypt it later, the device must be removed and added again with a program that supports encryption.
 
-Once the stick assigned a number to the device, the hub deletes the saved name, hidden setting and interview data of an earlier device with this number, and they are not restored if the device can't be added after all. The new device appears at once without a reconnect, and its interview goes before those of the other devices, for at most 2 minutes. If the stick manages the routes of the network, the hub also sets the device's route to the stick.
+Once the stick assigned a number to the device, the hub deletes the saved name, hidden setting and interview data of an earlier device with this number, and they are not restored if the device can't be added after all. The new device appears at once without a reconnect, and its interview goes before those of the other devices, for at most 2 minutes. If the stick manages the routes of the network, the hub also sets the device's route to the stick. If that fails, it tries once more after the interview, but only for a device that always listens, such as a plug, and only until the next reconnect.
 
 **Battery devices** stay awake only for a short time after they were added. If such a device falls asleep too early, its `InterviewMessage` says so: wake it, usually by pressing its button, and the interview continues.
 

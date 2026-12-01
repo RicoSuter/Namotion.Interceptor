@@ -272,7 +272,7 @@ public class InterviewGateTests
     [Theory]
     [InlineData("refused", "the controller refused it")]
     [InlineData("failed", "status 1")]
-    public async Task WhenAReturnRouteFails_ThenBothAreTriedWithWarningsAndTheInterviewGoesOn(string failure, string reason)
+    public async Task WhenAReturnRouteFails_ThenBothAreTriedOnceMoreAfterTheInterviewWithWarnings(string failure, string reason)
     {
         // Arrange
         var logger = new RecordingLogger();
@@ -287,15 +287,112 @@ public class InterviewGateTests
         var operation = await controller.StartAddNodeAsync(Window, onNodeIdAssigned: null).WaitAsync(TestTimeouts.Default);
         simulator.FinishAdd(24);
         await operation.Completion.WaitAsync(TestTimeouts.Default);
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[24].InterviewOutcome == ZWaveInterviewOutcome.Complete && logger.Warnings.Count() == 4);
+        await controller.Nodes[24].ReinterviewAsync().WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        string[] warnings =
+        [
+            $"Function 0x55 for the SUC return route of node 24 failed: {reason}.",
+            $"Function 0x51 for the SUC return route of node 24 failed: {reason}."
+        ];
+        Assert.Equal([.. warnings, .. warnings], logger.Warnings);
+        Assert.Equal(
+            [FunctionId.DeleteSucReturnRoute, FunctionId.AssignSucReturnRoute, FunctionId.RequestNodeInfo, FunctionId.DeleteSucReturnRoute, FunctionId.AssignSucReturnRoute, FunctionId.RequestNodeInfo],
+            GetSetupFunctions(simulator));
+        await AssertNoRetryAsync(simulator, 2);
+    }
+
+    [Theory]
+    [InlineData("only the deletion fails")]
+    [InlineData("frequently listening")]
+    public async Task WhenTheReturnRouteIsAssignedOrTheNodeIsNotAlwaysListening_ThenItIsNotTriedAgain(string reason)
+    {
+        // Arrange
+        var isFrequentListening = reason == "frequently listening";
+        var added = SimulatedNodes.BinarySwitch(24, isFrequentListening ? SimulatedNodes.FrequentListeningSwitchProtocolInfo : null);
+        added.IsAwake = isFrequentListening;
+        var simulator = CreateSimulator(added);
+        simulator.Stick.AcknowledgementHandler = request =>
+        {
+            simulator.Management.ReturnRouteStatus = isFrequentListening || request.Function == FunctionId.DeleteSucReturnRoute ? (byte)1 : (byte)0;
+            return null;
+        };
+        await using var controller = await ConnectAsync(simulator);
+        controller.StartInterview();
+
+        // Act
+        await AddAsync(controller, simulator);
         await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[24].InterviewOutcome == ZWaveInterviewOutcome.Complete);
 
         // Assert
-        Assert.Equal(
-            [
-                $"Function 0x55 for the SUC return route of node 24 failed: {reason}.",
-                $"Function 0x51 for the SUC return route of node 24 failed: {reason}."
-            ],
-            logger.Warnings);
+        Assert.Equal(isFrequentListening, controller.Nodes[24].ProtocolInfo.IsFrequentListening);
+        await AssertNoRetryAsync(simulator, 1);
+    }
+
+    [Fact]
+    public async Task WhenAnOperationStartsAsTheInterviewEnds_ThenTheReturnRouteIsTriedAgainOnlyAfterIt()
+    {
+        // Arrange: the report answers the read of the current values, the last step, which no longer waits for the gate. Its
+        // end is a later work item than this handler.
+        var simulator = CreateSimulator();
+        simulator.Management.ReturnRouteStatus = 1;
+        await using var controller = await ConnectAsync(simulator);
+        controller.StartInterview();
+        var started = new TaskCompletionSource<Task<ZWaveNetworkOperation>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        controller.CommandReceived += (_, args) =>
+        {
+            if (args.Node.Id == 24 && args.Received.Command is SwitchBinaryReport && !started.Task.IsCompleted)
+            {
+                started.SetResult(controller.StartRemoveNodeAsync(Window));
+            }
+        };
+
+        // Act
+        await AddAsync(controller, simulator);
+        var operation = await (await started.Task.WaitAsync(TestTimeouts.Default)).WaitAsync(TestTimeouts.Default);
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[24].State.InterviewProgress == InterviewProgress.Complete);
+        await AssertNoRetryAsync(simulator, 1);
+        operation.RequestStop();
+        await operation.Completion.WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => CountFrames(simulator, FunctionId.AssignSucReturnRoute) == 2);
+    }
+
+    [Fact]
+    public async Task WhenTheAddedNodeIsDeadBeforeItsInterviewIsComplete_ThenTheReturnRouteIsTriedAgainAfterALaterInterview()
+    {
+        // Arrange
+        var added = SimulatedNodes.BinarySwitch(24);
+        added.IsDead = true;
+        var simulator = CreateSimulator(added);
+        simulator.Management.ReturnRouteStatus = 1;
+        await using var controller = await ConnectAsync(simulator);
+        controller.StartInterview();
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[20].State.IsDynamicRefreshDone);
+        var retryDelay = TimeSpan.FromSeconds(5);
+        var timers = simulator.Time.Timers.Count(timer => timer.DueTime == retryDelay);
+        await AddAsync(controller, simulator);
+        var node = controller.Nodes[24];
+
+        // An added node is alive at first, so the first attempt fails without a ping. Only the ping makes the node dead,
+        // and the second attempt ends because of that.
+        await simulator.Time.WaitForTimerAsync(retryDelay, timers + 1);
+        var isAlive = await node.PingAsync().WaitAsync(TestTimeouts.Default);
+        simulator.Time.Advance(retryDelay);
+        await AsyncTestHelpers.WaitUntilAsync(() => node.State.InterviewProgress == InterviewProgress.Dead);
+        var assignmentsBefore = CountFrames(simulator, FunctionId.AssignSucReturnRoute);
+
+        // Act
+        added.IsDead = false;
+        simulator.SendCommand(24, new SwitchBinaryReport { CurrentValue = SwitchBinaryCurrentValue.Off });
+        await AsyncTestHelpers.WaitUntilAsync(() => node.InterviewOutcome == ZWaveInterviewOutcome.Complete);
+
+        // Assert
+        Assert.False(isAlive);
+        Assert.Equal(1, assignmentsBefore);
+        await AsyncTestHelpers.WaitUntilAsync(() => CountFrames(simulator, FunctionId.AssignSucReturnRoute) == 2);
     }
 
     [Fact]
@@ -319,6 +416,9 @@ public class InterviewGateTests
 
         // Assert
         await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[24].InterviewOutcome == ZWaveInterviewOutcome.Complete);
+
+        // The second try waits for the callback of its deletion.
+        await AsyncTestHelpers.WaitUntilAsync(() => CountFrames(simulator, FunctionId.DeleteSucReturnRoute) == 2);
         Assert.Equal(1, CountFrames(simulator, FunctionId.AssignSucReturnRoute));
     }
 
@@ -342,6 +442,24 @@ public class InterviewGateTests
         Assert.Equal(0, CountFrames(simulator, FunctionId.DeleteSucReturnRoute) + CountFrames(simulator, FunctionId.AssignSucReturnRoute));
         Assert.Contains(logger.Entries, entry => entry.Level == LogLevel.Debug && entry.Message.StartsWith("Node 24 gets no SUC return route", StringComparison.Ordinal));
     }
+
+    private static async Task AddAsync(ZWaveController controller, SimulatedController simulator)
+    {
+        var operation = await controller.StartAddNodeAsync(Window, onNodeIdAssigned: null).WaitAsync(TestTimeouts.Default);
+        simulator.FinishAdd(24);
+        await operation.Completion.WaitAsync(TestTimeouts.Default);
+    }
+
+    private static async Task AssertNoRetryAsync(SimulatedController simulator, int tries)
+    {
+        await Assert.ThrowsAnyAsync<Exception>(() => AsyncTestHelpers.WaitUntilAsync(() => CountFrames(simulator, FunctionId.DeleteSucReturnRoute) > tries, TimeSpan.FromMilliseconds(200)));
+        Assert.Equal((tries, tries), (CountFrames(simulator, FunctionId.DeleteSucReturnRoute), CountFrames(simulator, FunctionId.AssignSucReturnRoute)));
+    }
+
+    private static IEnumerable<byte> GetSetupFunctions(SimulatedController simulator) =>
+        simulator.Stick.ReceivedDataFrames
+            .Where(frame => frame.Function is FunctionId.DeleteSucReturnRoute or FunctionId.AssignSucReturnRoute or FunctionId.RequestNodeInfo && frame.Payload[0] == 24)
+            .Select(frame => frame.Function);
 
     private static SimulatedController CreateSimulator(SimulatedNode? added = null)
     {

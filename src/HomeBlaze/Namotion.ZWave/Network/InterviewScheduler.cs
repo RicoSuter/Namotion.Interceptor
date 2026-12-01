@@ -220,6 +220,10 @@ internal sealed class InterviewScheduler : IAsyncDisposable
 
             var result = await InterviewAsync(run).ConfigureAwait(false);
             await _network.InvokeAsync(() => OnInterviewEnded(run, result)).ConfigureAwait(false);
+            if (result == InterviewResult.Complete)
+            {
+                await RetryReturnRouteAsync(run).ConfigureAwait(false);
+            }
         }
         catch (Exception exception) when (run.Token.IsCancellationRequested || _network.IsStoppedException(exception))
         {
@@ -256,10 +260,26 @@ internal sealed class InterviewScheduler : IAsyncDisposable
         var keepAwake = run.KeepAwake ?? await NodeKeepAwake.AcquireAsync(_network, run.Node).ConfigureAwait(false);
         await using (keepAwake.ConfigureAwait(false))
         {
-            // Before the first request of the interview, and only once, also when the node turns out to be asleep.
-            await SucReturnRoute.SetAsync(_network, run.Node.Id, run.Token).ConfigureAwait(false);
+            // Before the first request of the interview.
+            run.Node.IsReturnRouteMissing = !await SucReturnRoute.SetAsync(_network, run.Node.Id, run.Token).ConfigureAwait(false);
             return await interview.RunAsync(keepAwake, run.Token).ConfigureAwait(false);
         }
+    }
+
+    // Once, as the node just answered: a node can miss the first try right after it was added. Only for a listening node, as
+    // any other one may be asleep again. Waits for the gate, as it's an automatic request like those of an interview.
+    private async Task RetryReturnRouteAsync(InterviewRun run)
+    {
+        var node = run.Node;
+        if (!node.IsReturnRouteMissing || !node.ProtocolInfo.IsListening)
+        {
+            return;
+        }
+
+        await _network.Management.InterviewGate.WaitAsync(node, run.Token).ConfigureAwait(false);
+        run.Token.ThrowIfCancellationRequested();
+        node.IsReturnRouteMissing = false;
+        await SucReturnRoute.SetAsync(_network, node.Id, run.Token).ConfigureAwait(false);
     }
 
     // On the dispatch loop, once the node's previous run ended, so that no earlier result is applied afterwards. The progress

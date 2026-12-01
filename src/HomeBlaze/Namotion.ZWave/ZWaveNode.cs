@@ -184,6 +184,12 @@ public sealed class ZWaveNode
     /// <summary>Whether the node was added to the running connection, which makes it active.</summary>
     internal bool IsAdded { get; init; }
 
+    /// <summary>
+    /// Whether the SUC return route of an added node could not be assigned and was not tried again yet. Used only by the
+    /// node's interview runs, of which one runs at a time.
+    /// </summary>
+    internal bool IsReturnRouteMissing { get; set; }
+
     /// <summary>The node's requests, written one at a time in their order.</summary>
     internal NodeSendQueue SendQueue { get; }
 
