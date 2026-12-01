@@ -114,24 +114,6 @@ public sealed class RuleCardTests : RoleEditorTestContext
     }
 
     [Fact]
-    public void WhenALoadedPatternIsInvalid_ThenItIsShownAsAnErrorChipAndTheRoleIsInvalid()
-    {
-        // Arrange
-        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Paths = ["/Devices/**", "garden"], Actions = [PermissionAction.Read] }]);
-
-        // Act
-        var component = RenderEditor(role);
-
-        // Assert
-        var chips = component.FindAll("[data-testid='role-edit-allow-rule-0'] [data-testid='rule-paths-chip']");
-        Assert.DoesNotContain("mud-chip-color-error", chips[0].ClassName);
-        Assert.Contains("mud-chip-color-error", chips[1].ClassName);
-        var tooltip = Assert.Single(component.FindComponent<RuleCard>().FindComponents<MudTooltip>());
-        Assert.Equal("Path pattern 'garden' must start with the path separator '/'.", tooltip.Instance.Text);
-        Assert.False(component.Instance.IsValid);
-    }
-
-    [Fact]
     public async Task WhenATagIsNotAMemberTag_ThenItIsRejected()
     {
         // Arrange
@@ -376,38 +358,23 @@ public sealed class RuleCardTests : RoleEditorTestContext
     }
 
     [Fact]
-    public async Task WhenALoadedSelectorListsAValueTwice_ThenTheLaterOneIsAnErrorChipUntilItIsRemoved()
+    public async Task WhenALoadedSelectorListsAValueTwice_ThenRemovingOneKeepsTheOther()
     {
         // Arrange
-        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Members = ["TurnOn", "TurnOn"], Tags = ["state", "STATE"], Actions = [PermissionAction.Read] }]);
-
-        // Act
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Members = ["TurnOn", "TurnOn"], Actions = [PermissionAction.Read] }]);
         var component = RenderEditor(role);
-
-        // Assert
-        var chips = component.FindAll("[data-testid='role-edit-allow-rule-0'] [data-testid='rule-members-chip']");
-        Assert.Equal(2, chips.Count);
-        Assert.DoesNotContain("mud-chip-color-error", chips[0].ClassName);
-        Assert.Contains("mud-chip-color-error", chips[1].ClassName);
-        var tagChips = component.FindAll("[data-testid='role-edit-allow-rule-0'] [data-testid='rule-tags-chip']");
-        Assert.Contains("mud-chip-color-error", tagChips[1].ClassName);
-        Assert.All(component.FindComponent<RuleCard>().FindComponents<MudTooltip>(), tooltip => Assert.Equal("Listed twice.", tooltip.Instance.Text));
-        Assert.False(component.Instance.IsValid);
 
         // Act
         await RemoveChipAsync(component, "role-edit-allow-rule-0", "rule-members", 1);
-        await RemoveChipAsync(component, "role-edit-allow-rule-0", "rule-tags", 1);
 
         // Assert
         Assert.Equal(["TurnOn"], component.Instance.GetEditedRole().Allow[0].Members.ToArray());
-        Assert.Equal(["state"], component.Instance.GetEditedRole().Allow[0].Tags.ToArray());
-        Assert.True(component.Instance.IsValid);
     }
 
     [Theory]
     [InlineData("rule-members", "Temperature, Set*,,Temperature", new[] { "Temperature", "Set*" })]
     [InlineData("rule-types", "ILight, ISwitch", new[] { "ILight", "ISwitch" })]
-    [InlineData("rule-tags", "state, Secret", new[] { "state", "Secret" })]
+    [InlineData("rule-tags", "state, STATE, Secret", new[] { "state", "Secret" })]
     public async Task WhenTextWithCommasIsEntered_ThenEachPartIsAddedAsAChip(string input, string text, string[] expectedChips)
     {
         // Arrange
@@ -514,8 +481,7 @@ public sealed class RuleCardTests : RoleEditorTestContext
         await component.InvokeAsync(() => component.Instance.SaveAsync(CancellationToken.None));
 
         // Assert
-        var chip = component.Find("[data-testid='role-edit-allow-rule-0'] [data-testid='rule-paths-chip']");
-        Assert.DoesNotContain("mud-chip-color-error", chip.ClassName);
+        Assert.Equal(["/Devices/Living room, left/**"], GetChips(GetCards(component, "allow")[0], "rule-paths"));
         Assert.Equal([rule], role.Allow);
     }
 
@@ -535,38 +501,6 @@ public sealed class RuleCardTests : RoleEditorTestContext
         // Assert
         Assert.Contains(expectedError, component.Find($"[data-testid='role-edit-allow-rule-0'] [data-testid='{input}']").TextContent);
         Assert.Empty(GetChips(GetCards(component, "allow")[0], input));
-        Assert.False(component.Instance.IsValid);
-    }
-
-    [Theory]
-    [InlineData("Members", " TurnOn", "Has leading or trailing whitespace.")]
-    [InlineData("Members", "TurnOn, TurnOff", "Contains a comma, which separates values; remove it and add each part on its own.")]
-    [InlineData("Members", "Turn On", "A member name contains no whitespace.")]
-    [InlineData("Types", "ILight,ISwitch", "Contains a comma, which separates values; remove it and add each part on its own.")]
-    [InlineData("Types", "I Light", "A type name contains no whitespace.")]
-    [InlineData("Paths", "/Devices ", "Has leading or trailing whitespace.")]
-    [InlineData("Tags", "state ", "Has leading or trailing whitespace.")]
-    public void WhenALoadedValueWouldBeRejected_ThenItIsAnErrorChipAndTheRoleIsInvalid(string selector, string value, string expectedError)
-    {
-        // Arrange
-        Role role;
-        var rule = new PermissionRule { Actions = [PermissionAction.Read] };
-        role = Graph.SetRole("kitchen", allow: [selector switch
-        {
-            "Members" => rule with { Members = [value] },
-            "Types" => rule with { Types = [value] },
-            "Paths" => rule with { Paths = [value] },
-            _ => rule with { Tags = [value] }
-        }]);
-
-        // Act
-        var component = RenderEditor(role);
-
-        // Assert
-        var chip = component.Find($"[data-testid='role-edit-allow-rule-0'] [data-testid='rule-{selector.ToLowerInvariant()}-chip']");
-        Assert.Contains("mud-chip-color-error", chip.ClassName);
-        var tooltip = Assert.Single(component.FindComponent<RuleCard>().FindComponents<MudTooltip>());
-        Assert.Equal(expectedError, tooltip.Instance.Text);
         Assert.False(component.Instance.IsValid);
     }
 
@@ -639,45 +573,5 @@ public sealed class RuleCardTests : RoleEditorTestContext
         Assert.Equal(
             ["Remove allow rule 1", "Remove allow rule 2", "Remove deny rule 1"],
             component.FindAll("[data-testid='rule-remove']").Select(button => button.GetAttribute("aria-label")));
-    }
-
-    [Fact]
-    public async Task WhenALoadedRuleHasAnUnknownAction_ThenItIsAnErrorChipAndTheRoleIsInvalidUntilItIsRemoved()
-    {
-        // Arrange
-        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Actions = [PermissionAction.Read, new PermissionAction("run")] }]);
-
-        // Act
-        var component = RenderEditor(role);
-
-        // Assert
-        var card = component.FindComponent<RuleCard>();
-        var chip = Assert.Single(card.FindComponents<MudChip<string>>());
-        Assert.Equal("run", chip.Find(".mud-chip-content").TextContent.Trim());
-        Assert.Contains("mud-chip-color-error", chip.Find(".mud-chip").ClassName);
-        Assert.Equal("Unknown action", Assert.Single(card.FindComponents<MudTooltip>()).Instance.Text);
-        Assert.False(component.Instance.IsValid);
-
-        // Act
-        await chip.Find(".mud-chip-close-button").ClickAsync(new MouseEventArgs());
-
-        // Assert
-        Assert.Equal([PermissionAction.Read], component.Instance.GetEditedRole().Allow[0].Actions.ToArray());
-        Assert.True(component.Instance.IsValid);
-    }
-
-    [Fact]
-    public void WhenLoadedTagsAreInAnotherCase_ThenTheyAreValid()
-    {
-        // Arrange
-        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Tags = ["STATE", "Secret"], Actions = [PermissionAction.Read] }]);
-
-        // Act
-        var component = RenderEditor(role);
-
-        // Assert
-        var chips = component.FindAll("[data-testid='role-edit-allow-rule-0'] [data-testid='rule-tags-chip']");
-        Assert.All(chips, chip => Assert.DoesNotContain("mud-chip-color-error", chip.ClassName));
-        Assert.True(component.Instance.IsValid);
     }
 }

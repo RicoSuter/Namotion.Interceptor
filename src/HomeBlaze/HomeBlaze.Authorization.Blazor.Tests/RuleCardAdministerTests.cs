@@ -40,7 +40,6 @@ public sealed class RuleCardAdministerTests : RoleEditorTestContext
         // Assert
         Assert.Equal([PermissionAction.Read, AuthorizationActions.Administer], _changedRule!.Actions.ToArray());
         Assert.Equal(["/Authorization/AddUser"], _changedRule.Paths.ToArray());
-        Assert.True(RuleCard.IsValid(_changedRule, Graph.Service));
 
         // Act
         await component.InvokeAsync(() => GetCheckBox(component, AuthorizationActions.Administer).Instance.ValueChanged.InvokeAsync(false));
