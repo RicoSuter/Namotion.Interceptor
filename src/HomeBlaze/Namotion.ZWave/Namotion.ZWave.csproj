@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Namotion.ZWave.Tests" />
+    <!-- The device library's tests compile the SDK's simulated controller, which uses internal Serial API types. -->
+    <InternalsVisibleTo Include="Namotion.Devices.ZWave.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="DeviceDatabase\devices.json.gz" LogicalName="Namotion.ZWave.DeviceDatabase.devices.json.gz" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+    <PackageReference Include="System.IO.Ports" />
+    <PackageReference Include="SonarAnalyzer.CSharp" PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>

@@ -36,7 +36,7 @@ public sealed class AuthorizationDefinition
     /// <summary>
     /// Validates the role names, the known actions and the system deny rules, and compiles the rules of every role. A
     /// role whose rules are invalid does not fail the definition; <see cref="Compile"/> throws its error for every
-    /// principal holding or including it.
+    /// principal holding or including it. A default <see cref="ImmutableArray{T}"/> passed for a collection reads as empty.
     /// </summary>
     /// <param name="roles">All roles, by which principals' role names and includes are resolved.</param>
     /// <param name="systemDenyRules">Deny rules of the application that no role can override.</param>
@@ -47,7 +47,8 @@ public sealed class AuthorizationDefinition
     /// A role is null, has no name, has a name with leading or trailing whitespace or a control or format character, is
     /// defined more than once or uses <see cref="AuthorizationPolicy.SystemRoleName"/>.
     /// A system deny rule is invalid, as listed for rules under <see cref="Compile"/>.
-    /// A known action has no name, or there are more than 64 known actions.
+    /// A known action has no name, has a name with leading or trailing whitespace or a control or format character, or
+    /// there are more than 64 known actions.
     /// </exception>
     public static AuthorizationDefinition Create(
         IReadOnlyCollection<AuthorizationRole> roles,
@@ -61,14 +62,14 @@ public sealed class AuthorizationDefinition
         ArgumentNullException.ThrowIfNull(knownActions);
         ArgumentNullException.ThrowIfNull(pathProvider);
 
-        var rolesByName = RoleClosure.Index(roles);
-        var actionBits = PolicyCompiler.BuildActionBits(knownActions);
+        var rolesByName = RoleClosure.Index(OrEmpty(roles));
+        var actionBits = PolicyCompiler.BuildActionBits(OrEmpty(knownActions));
 
         var hasTagProvider = tagProvider is not null;
         var system = new AuthorizationRole
         {
             Name = AuthorizationPolicy.SystemRoleName,
-            Deny = systemDenyRules is ImmutableArray<PermissionRule> { IsDefault: true } ? [] : [.. systemDenyRules]
+            Deny = [.. OrEmpty(systemDenyRules)]
         };
         var systemDeny = PolicyCompiler.CompileRules(system, system.Deny, actionBits, pathProvider, hasTagProvider);
 
@@ -87,7 +88,7 @@ public sealed class AuthorizationDefinition
     }
 
     /// <summary>Builds the policy of a principal holding <paramref name="roleNames"/>, with the roles they include and the system deny rules.</summary>
-    /// <param name="roleNames">The roles of the principal.</param>
+    /// <param name="roleNames">The roles of the principal; a default <see cref="ImmutableArray{T}"/> reads as empty.</param>
     /// <exception cref="AuthorizationException">
     /// A role name or include name of the principal's roles and the roles they include is empty, has leading or trailing
     /// whitespace or a control or format character, or names no role of the definition; includes form a cycle, or are
@@ -103,7 +104,7 @@ public sealed class AuthorizationDefinition
     {
         ArgumentNullException.ThrowIfNull(roleNames);
 
-        var closure = RoleClosure.Resolve(_rolesByName, roleNames);
+        var closure = RoleClosure.Resolve(_rolesByName, OrEmpty(roleNames));
         var roles = new AuthorizationRole[closure.Count];
         var allow = new List<CompiledRule>();
         var deny = new List<CompiledRule>();
@@ -124,6 +125,10 @@ public sealed class AuthorizationDefinition
         return new AuthorizationPolicy(
             ImmutableCollectionsMarshal.AsImmutableArray(roles), [.. allow], [.. deny], _actionBits, _tagProvider, _pathProvider);
     }
+
+    // A default ImmutableArray reads as empty, as the array properties of roles and rules do.
+    private static IReadOnlyCollection<T> OrEmpty<T>(IReadOnlyCollection<T> items)
+        => items is ImmutableArray<T> { IsDefault: true } ? [] : items;
 
     private static CompiledRole CompileRole(
         AuthorizationRole role, FrozenDictionary<string, ulong> actionBits, PathProviderBase pathProvider, bool hasTagProvider)

@@ -1,0 +1,18 @@
+<MudStack Spacing="0">
+    <MudText Typo="Typo.caption">@Label</MudText>
+    <MudText Typo="Typo.h6" Color="@(IsAlarm ? Color.Error : Color.Default)">@Text</MudText>
+</MudStack>
+
+@code {
+    /// <summary>The caption above the value.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>The value as it is shown.</summary>
+    [Parameter, EditorRequired]
+    public string Text { get; set; } = string.Empty;
+
+    /// <summary>Whether the value is an active alarm, which is shown in the error color.</summary>
+    [Parameter]
+    public bool IsAlarm { get; set; }
+}

@@ -1,7 +1,9 @@
+using System.Net;
 using System.Net.WebSockets;
-using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
+using Namotion.Devices.Shelly.Authentication;
 
 namespace Namotion.Devices.Shelly;
 
@@ -9,18 +11,17 @@ namespace Namotion.Devices.Shelly;
 /// WebSocket client for real-time push updates from Shelly Gen2 devices.
 /// Runs as a managed task alongside the polling loop.
 /// </summary>
-internal sealed class ShellyWebSocketClient : IDisposable
+internal sealed class ShellyWebSocketClient
 {
     private readonly ShellyDevice _device;
     private readonly ILogger _logger;
-    private readonly TimeSpan _reconnectDelay = TimeSpan.FromSeconds(30);
+    private readonly TimeSpan _reconnectDelay;
 
-    private ClientWebSocket? _webSocket;
-
-    public ShellyWebSocketClient(ShellyDevice device, ILogger logger)
+    public ShellyWebSocketClient(ShellyDevice device, ILogger logger, TimeSpan? reconnectDelay = null)
     {
         _device = device;
         _logger = logger;
+        _reconnectDelay = reconnectDelay ?? TimeSpan.FromSeconds(30);
     }
 
     public async Task RunAsync(CancellationToken cancellationToken)
@@ -31,35 +32,37 @@ internal sealed class ShellyWebSocketClient : IDisposable
         {
             try
             {
-                _webSocket?.Dispose();
-                _webSocket = new ClientWebSocket();
+                // While HTTP is refused, the WebSocket would only add failures or take up a challenge.
+                var authentication = _device.GetAuthentication();
+                var isProbe = false;
+                var refusal = authentication.HttpPause.Rejection
+                    ?? (authentication.HttpPause.Remaining > TimeSpan.Zero
+                        ? new ShellyAuthenticationException(ShellyAuthenticationException.ThrottledMessage, HttpStatusCode.TooManyRequests)
+                        : authentication.WebSocketPause.TryEnter(ShellyRequestKind.Poll, out isProbe));
 
-                var uri = new Uri($"ws://{_device.HostAddress}/rpc");
-                await _webSocket.ConnectAsync(uri, cancellationToken);
-
-                _logger.LogDebug("WebSocket connected to {HostAddress}", _device.HostAddress);
-
-                // Request full status on connect
-                var request = JsonSerializer.Serialize(new
+                if (refusal is null)
                 {
-                    id = 1,
-                    src = $"HomeBlaze:{_device.HostAddress}",
-                    method = "Shelly.GetStatus",
-                    @params = new { }
-                });
-                var requestBytes = Encoding.UTF8.GetBytes(request);
-                await _webSocket.SendAsync(requestBytes, WebSocketMessageType.Text, true, cancellationToken);
-
-                // Receive loop
-                await ReceiveLoopAsync(buffer, cancellationToken);
+                    await RunConnectionAsync(authentication, isProbe, buffer, cancellationToken);
+                    SetState(isConnected: false, "The device closed the WebSocket connection.");
+                }
+                else
+                {
+                    SetState(isConnected: false, refusal.Message);
+                }
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 break;
             }
+            catch (ShellyAuthenticationException exception)
+            {
+                _logger.LogWarning(exception, "WebSocket of {HostAddress} could not authenticate", _device.HostAddress);
+                SetState(isConnected: false, exception.Message);
+            }
             catch (Exception exception)
             {
                 _logger.LogDebug(exception, "WebSocket disconnected from {HostAddress}", _device.HostAddress);
+                SetState(isConnected: false, exception.Message);
             }
 
             if (!cancellationToken.IsCancellationRequested)
@@ -69,18 +72,54 @@ internal sealed class ShellyWebSocketClient : IDisposable
         }
     }
 
-    private async Task ReceiveLoopAsync(byte[] buffer, CancellationToken cancellationToken)
+    private async Task RunConnectionAsync(
+        ShellyAuthentication authentication, bool isProbe, byte[] buffer, CancellationToken cancellationToken)
+    {
+        // Its own handler follows redirects, so another host could get the answer to its challenge.
+        using var webSocket = new ClientWebSocket();
+        await webSocket.ConnectAsync(new Uri($"ws://{authentication.HostAddress}/rpc"), authentication.Client, cancellationToken);
+
+        _logger.LogDebug("WebSocket connected to {HostAddress}", authentication.HostAddress);
+
+        // Request full status on connect
+        await SendStatusRequestAsync(webSocket, authentication, null, cancellationToken);
+        await ReceiveLoopAsync(webSocket, authentication, isProbe, buffer, cancellationToken);
+    }
+
+    private static async Task SendStatusRequestAsync(
+        ClientWebSocket webSocket, ShellyAuthentication authentication, ShellyChallenge? challenge, CancellationToken cancellationToken)
+    {
+        var request = new JsonObject
+        {
+            ["id"] = challenge is null ? 1 : 2,
+            ["src"] = $"HomeBlaze:{authentication.HostAddress}",
+            ["method"] = "Shelly.GetStatus",
+            ["params"] = new JsonObject()
+        };
+
+        if (challenge is not null)
+            request["auth"] = authentication.CreateWebSocketFrame(challenge);
+
+        await webSocket.SendAsync(
+            JsonSerializer.SerializeToUtf8Bytes(request), WebSocketMessageType.Text, true, cancellationToken);
+    }
+
+    private async Task ReceiveLoopAsync(
+        ClientWebSocket webSocket, ShellyAuthentication authentication, bool isProbe, byte[] buffer, CancellationToken cancellationToken)
     {
         using var messageBuffer = new MemoryStream();
 
-        while (_webSocket?.State == WebSocketState.Open && !cancellationToken.IsCancellationRequested)
+        // Not derived from the ID of a response, which the device controls: it could have any number of challenges answered.
+        var hasAnsweredChallenge = false;
+
+        while (webSocket.State == WebSocketState.Open && !cancellationToken.IsCancellationRequested)
         {
             messageBuffer.SetLength(0);
 
             WebSocketReceiveResult result;
             do
             {
-                result = await _webSocket.ReceiveAsync(buffer, cancellationToken);
+                result = await webSocket.ReceiveAsync(buffer, cancellationToken);
                 if (result.MessageType == WebSocketMessageType.Close)
                     return;
 
@@ -88,14 +127,49 @@ internal sealed class ShellyWebSocketClient : IDisposable
             }
             while (!result.EndOfMessage);
 
-            if (messageBuffer.Length > 0)
+            if (messageBuffer.Length == 0 ||
+                HandleMessage(messageBuffer.GetBuffer().AsMemory(0, (int)messageBuffer.Length)) is not { } response ||
+                !authentication.HasPassword)
             {
-                HandleMessage(messageBuffer.GetBuffer().AsMemory(0, (int)messageBuffer.Length));
+                continue;
+            }
+
+            switch (response.ErrorCode)
+            {
+                case null:
+                    authentication.WebSocketPause.ReportAccepted(isProbe);
+                    break;
+
+                case (int)HttpStatusCode.TooManyRequests:
+                    throw authentication.WebSocketPause.Start(
+                        ShellyAuthenticationException.ThrottledMessage, isProbe, HttpStatusCode.TooManyRequests);
+
+                case (int)HttpStatusCode.Unauthorized when hasAnsweredChallenge:
+                    throw authentication.WebSocketPause.Start(ShellyAuthenticationException.PasswordRejectedMessage, isProbe);
+
+                case (int)HttpStatusCode.Unauthorized:
+                    var challenge = ShellyChallenge.ParseMessage(response.ErrorMessage)
+                        ?? throw authentication.WebSocketPause.Start(ShellyAuthenticationException.UnsupportedChallengeMessage, isProbe);
+
+                    // The request only reads, so it can be sent again.
+                    hasAnsweredChallenge = true;
+                    await SendStatusRequestAsync(webSocket, authentication, challenge, cancellationToken);
+                    break;
             }
         }
     }
 
-    private void HandleMessage(ReadOnlyMemory<byte> utf8Json)
+    private void SetState(bool isConnected, string? message)
+    {
+        _device.IsWebSocketConnected = isConnected;
+        _device.WebSocketStatusMessage = message;
+    }
+
+    /// <summary>
+    /// Applies a notification or the result of a request.
+    /// </summary>
+    /// <returns>The error code and message of a response, both empty when it succeeded, or <c>null</c> for any other message.</returns>
+    private (int? ErrorCode, string ErrorMessage)? HandleMessage(ReadOnlyMemory<byte> utf8Json)
     {
         try
         {
@@ -111,25 +185,24 @@ internal sealed class ShellyWebSocketClient : IDisposable
             else if (root.TryGetProperty("result", out var resultElement))
             {
                 _device.ParseStatusComponents(resultElement);
+                SetState(isConnected: true, null);
+                return (null, string.Empty);
+            }
+            else if (root.TryGetProperty("error", out var error) && error.ValueKind == JsonValueKind.Object &&
+                error.TryGetProperty("code", out var codeElement) && codeElement.ValueKind == JsonValueKind.Number &&
+                codeElement.TryGetInt32(out var code))
+            {
+                var message = error.TryGetProperty("message", out var messageElement) && messageElement.ValueKind == JsonValueKind.String
+                    ? messageElement.GetString()
+                    : null;
+                return (code, message ?? string.Empty);
             }
         }
         catch (Exception exception)
         {
             _logger.LogWarning(exception, "Failed to parse WebSocket message from {HostAddress}", _device.HostAddress);
         }
-    }
 
-    public void Dispose()
-    {
-        try
-        {
-            _webSocket?.Dispose();
-        }
-        catch
-        {
-            // Ignore errors during disposal
-        }
-
-        _webSocket = null;
+        return null;
     }
 }
