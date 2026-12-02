@@ -125,13 +125,6 @@
         _ => "pt-4"
     };
 
-    protected override void OnInitialized()
-    {
-        Permissions.Changed += OnPermissionsChanged;
-    }
-
-    private void OnPermissionsChanged() => _ = InvokeAsync(StateHasChanged);
-
     // A tab the roles hide is neither named nor rendered. The array of the layout is returned when every tab is shown.
     private Tab[] GetShownTabs()
     {
@@ -239,7 +232,6 @@
     public async ValueTask DisposeAsync()
     {
         _isDisposed = true;
-        Permissions.Changed -= OnPermissionsChanged;
         UnsubscribeSelection();
         if (_isSubscribed)
         {
