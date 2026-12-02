@@ -316,9 +316,9 @@
     /// </summary>
     internal static string Explain(PermissionDecision decision)
     {
-        if (decision.DeniedBy is { } deniedBy && decision.DeniedByRule is { } deniedByRule)
+        if (decision.DeniedByRule is { } deniedByRule)
         {
-            var denier = deniedBy.Name == AuthorizationPolicy.SystemRoleName ? "a system rule" : deniedBy.Name;
+            var denier = decision.IsDeniedBySystem ? "a system rule" : decision.DeniedBy?.Name;
             var text = $"Denied by {denier}: deny {deniedByRule}.";
             return decision.AllowedBy is { } allowedBy && decision.AllowedByRule is { } allowedByRule
                 ? $"{text} It overrides {allowedBy.Name}: allow {allowedByRule}."

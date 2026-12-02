@@ -255,7 +255,8 @@ public sealed class AuthorizationServiceTests : IDisposable
         Assert.Null(result.Error);
         Assert.True(result.Policy.CanRead(Member(nameof(TagTestSubject.Plain))));
         Assert.False(secretRead.IsAllowed);
-        Assert.Equal(AuthorizationPolicy.SystemRoleName, secretRead.DeniedBy!.Name);
+        Assert.True(secretRead.IsDeniedBySystem);
+        Assert.Null(secretRead.DeniedBy);
         await StatusAssert.EqualAsync(null, () => system.Status);
     }
 

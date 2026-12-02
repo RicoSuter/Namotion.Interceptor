@@ -18,7 +18,6 @@ namespace Namotion.Interceptor.Authorization
     {
         public System.Collections.Immutable.ImmutableArray<Namotion.Interceptor.Authorization.AuthorizationRole> Roles { get; }
         public static Namotion.Interceptor.Authorization.AuthorizationPolicy DenyAll { get; }
-        public static string SystemRoleName { get; }
         public bool CanRead(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member) { }
         public bool CanWrite(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member) { }
         public Namotion.Interceptor.Authorization.PermissionDecision Explain(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member, Namotion.Interceptor.Authorization.PermissionAction action) { }
@@ -70,6 +69,7 @@ namespace Namotion.Interceptor.Authorization
         public Namotion.Interceptor.Authorization.AuthorizationRole? DeniedBy { get; }
         public Namotion.Interceptor.Authorization.PermissionRule? DeniedByRule { get; }
         public bool IsAllowed { get; }
+        public bool IsDeniedBySystem { get; }
     }
     [System.Text.Json.Serialization.JsonConverter(typeof(Namotion.Interceptor.Authorization.PermissionRuleJsonConverter))]
     public sealed class PermissionRule : System.IEquatable<Namotion.Interceptor.Authorization.PermissionRule>
