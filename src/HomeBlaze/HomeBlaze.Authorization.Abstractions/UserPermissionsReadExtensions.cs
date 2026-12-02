@@ -11,8 +11,10 @@ namespace HomeBlaze.Authorization.Abstractions;
 /// is the value is also checked with <see cref="UserPermissionsExtensions.CanShow(IUserPermissions, IInterceptorSubject)"/>.
 /// </summary>
 /// <remarks>
-/// The getter is a lambda that reads one property of its parameter, such as <c>static device => device.Title</c>; the
-/// name of the property is taken from its source text. Any other getter throws an <see cref="ArgumentException"/>.
+/// The getter is a lambda that reads one property of its parameter, such as <c>static device => device.Title</c>. The
+/// property that is checked is named by the source text of the getter, which the compiler passes, and a text of any other
+/// form throws an <see cref="ArgumentException"/>. Whether the lambda reads the property that its text names is not checked
+/// when it runs, so the text is never passed by hand.
 /// </remarks>
 public static class UserPermissionsReadExtensions
 {
@@ -20,14 +22,19 @@ public static class UserPermissionsReadExtensions
 
     /// <summary>
     /// Gets the value of a property of the subject when the user is shown it, otherwise <paramref name="fallback"/>, also
-    /// without a subject. A collection of subjects is read with <c>ReadSubjects</c>.
+    /// without a subject.
     /// </summary>
+    /// <remarks>
+    /// A collection of subjects, also one typed as an interface that subjects implement, is read with <c>ReadSubjects</c>.
+    /// A collection of a type that implements <see cref="IInterceptorSubject"/> throws an <see cref="ArgumentException"/>;
+    /// the items of any other collection are not checked.
+    /// </remarks>
     /// <param name="permissions">The permissions of the user.</param>
     /// <param name="subject">The subject, or null.</param>
     /// <param name="getter">A lambda that reads one property of the subject, such as <c>static device => device.Title</c>.</param>
     /// <param name="fallback">The value when the user is not shown the property or the subject that is its value.</param>
     /// <param name="getterText">The source text of <paramref name="getter"/>, which the compiler passes.</param>
-    public static T Read<TSubject, T>(
+    public static T Read<TSubject, [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.Interfaces)] T>(
         this IUserPermissions permissions,
         TSubject? subject,
         Func<TSubject, T> getter,
@@ -38,14 +45,19 @@ public static class UserPermissionsReadExtensions
 
     /// <summary>
     /// Gets the value of a property of the subject when the user is shown it; false when not, also without a subject, so
-    /// that a hidden value differs from a null one. A collection of subjects is read with <c>TryReadSubjects</c>.
+    /// that a hidden value differs from a null one.
     /// </summary>
+    /// <remarks>
+    /// A collection of subjects, also one typed as an interface that subjects implement, is read with <c>TryReadSubjects</c>.
+    /// A collection of a type that implements <see cref="IInterceptorSubject"/> throws an <see cref="ArgumentException"/>;
+    /// the items of any other collection are not checked.
+    /// </remarks>
     /// <param name="permissions">The permissions of the user.</param>
     /// <param name="subject">The subject, or null.</param>
     /// <param name="getter">A lambda that reads one property of the subject, such as <c>static device => device.Title</c>.</param>
     /// <param name="value">The value, or the default when false.</param>
     /// <param name="getterText">The source text of <paramref name="getter"/>, which the compiler passes.</param>
-    public static bool TryRead<TSubject, T>(
+    public static bool TryRead<TSubject, [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.Interfaces)] T>(
         this IUserPermissions permissions,
         TSubject? subject,
         Func<TSubject, T> getter,
@@ -76,8 +88,11 @@ public static class UserPermissionsReadExtensions
 
     /// <summary>
     /// Gets the subjects of a property of the subject that the user is shown, when the user is shown the property; empty
-    /// when not, also without a subject.
+    /// when not, also without a subject. An item that is not an <see cref="IInterceptorSubject"/> is left out.
     /// </summary>
+    /// <remarks>
+    /// The subjects are filtered when the result is enumerated, so it is enumerated within the render and not kept.
+    /// </remarks>
     /// <param name="permissions">The permissions of the user.</param>
     /// <param name="subject">The subject, or null.</param>
     /// <param name="getter">A lambda that reads one property of the subject, such as <c>static device => device.Switches</c>.</param>
@@ -88,13 +103,16 @@ public static class UserPermissionsReadExtensions
         Func<TSubject, IEnumerable<TChild>?> getter,
         [CallerArgumentExpression(nameof(getter))] string getterText = "")
         where TSubject : class
-        where TChild : class, IInterceptorSubject =>
+        where TChild : class =>
         permissions.TryReadSubjects(subject, getter, out var children, getterText) ? children : [];
 
     /// <summary>
     /// Gets the values of a dictionary property of the subject that the user is shown, when the user is shown the property;
-    /// empty when not, also without a subject.
+    /// empty when not, also without a subject. A value that is not an <see cref="IInterceptorSubject"/> is left out.
     /// </summary>
+    /// <remarks>
+    /// The subjects are filtered when the result is enumerated, so it is enumerated within the render and not kept.
+    /// </remarks>
     /// <param name="permissions">The permissions of the user.</param>
     /// <param name="subject">The subject, or null.</param>
     /// <param name="getter">A lambda that reads one property of the subject, such as <c>static device => device.Switches</c>.</param>
@@ -105,13 +123,17 @@ public static class UserPermissionsReadExtensions
         Func<TSubject, IEnumerable<KeyValuePair<TKey, TChild>>?> getter,
         [CallerArgumentExpression(nameof(getter))] string getterText = "")
         where TSubject : class
-        where TChild : class, IInterceptorSubject =>
+        where TChild : class =>
         permissions.TryReadSubjects(subject, getter, out var children, getterText) ? children : [];
 
     /// <summary>
     /// Gets the subjects of a property of the subject that the user is shown; false when the user is not shown the
-    /// property, also without a subject, so that a hidden property differs from an empty one.
+    /// property, also without a subject, so that a hidden property differs from an empty one. An item that is not an
+    /// <see cref="IInterceptorSubject"/> is left out.
     /// </summary>
+    /// <remarks>
+    /// The subjects are filtered when the result is enumerated, so it is enumerated within the render and not kept.
+    /// </remarks>
     /// <param name="permissions">The permissions of the user.</param>
     /// <param name="subject">The subject, or null.</param>
     /// <param name="getter">A lambda that reads one property of the subject, such as <c>static device => device.Switches</c>.</param>
@@ -124,7 +146,7 @@ public static class UserPermissionsReadExtensions
         out IEnumerable<TChild> subjects,
         [CallerArgumentExpression(nameof(getter))] string getterText = "")
         where TSubject : class
-        where TChild : class, IInterceptorSubject
+        where TChild : class
     {
         if (!CanReadShown(permissions, subject, getterText))
         {
@@ -138,8 +160,12 @@ public static class UserPermissionsReadExtensions
 
     /// <summary>
     /// Gets the values of a dictionary property of the subject that the user is shown; false when the user is not shown the
-    /// property, also without a subject, so that a hidden property differs from an empty one.
+    /// property, also without a subject, so that a hidden property differs from an empty one. A value that is not an
+    /// <see cref="IInterceptorSubject"/> is left out.
     /// </summary>
+    /// <remarks>
+    /// The subjects are filtered when the result is enumerated, so it is enumerated within the render and not kept.
+    /// </remarks>
     /// <param name="permissions">The permissions of the user.</param>
     /// <param name="subject">The subject, or null.</param>
     /// <param name="getter">A lambda that reads one property of the subject, such as <c>static device => device.Switches</c>.</param>
@@ -152,7 +178,7 @@ public static class UserPermissionsReadExtensions
         out IEnumerable<TChild> subjects,
         [CallerArgumentExpression(nameof(getter))] string getterText = "")
         where TSubject : class
-        where TChild : class, IInterceptorSubject
+        where TChild : class
     {
         if (!CanReadShown(permissions, subject, getterText))
         {
@@ -177,11 +203,11 @@ public static class UserPermissionsReadExtensions
     }
 
     private static IEnumerable<TChild> FilterShown<TChild>(IUserPermissions permissions, IEnumerable<TChild> children)
-        where TChild : class, IInterceptorSubject
+        where TChild : class
     {
         foreach (var child in children)
         {
-            if (child is not null && permissions.CanShow(child))
+            if (child is IInterceptorSubject childSubject && permissions.CanShow(childSubject))
             {
                 yield return child;
             }
@@ -189,32 +215,30 @@ public static class UserPermissionsReadExtensions
     }
 
     private static IEnumerable<TChild> FilterShownValues<TKey, TChild>(IUserPermissions permissions, IEnumerable<KeyValuePair<TKey, TChild>> children)
-        where TChild : class, IInterceptorSubject
+        where TChild : class
     {
         foreach (var child in children)
         {
-            if (child.Value is not null && permissions.CanShow(child.Value))
+            if (child.Value is IInterceptorSubject childSubject && permissions.CanShow(childSubject))
             {
                 yield return child.Value;
             }
         }
     }
 
-    // The source text of each call is a constant, so the cache holds one entry per call that ran.
+    // The source text of each call is a constant, so the cache holds one entry per distinct getter text.
     private static string GetPropertyName(string getterText) =>
-        PropertyNames.TryGetValue(getterText, out var propertyName)
-            ? propertyName
-            : PropertyNames.GetOrAdd(getterText, static text => GetterText.TryParsePropertyName(text, out var name)
-                ? name
-                : throw new ArgumentException(
-                    $"The getter '{text}' must read one property of its parameter, such as 'static device => device.Title', so that the property can be checked."));
+        PropertyNames.GetOrAdd(getterText, static text => GetterText.TryParsePropertyName(text, out var name)
+            ? name
+            : throw new ArgumentException(
+                $"The getter '{text}' must read one property of its parameter, such as 'static device => device.Title', so that the property can be checked."));
 
     /// <summary>Whether <typeparamref name="T"/> is a collection of subjects, which <c>Read</c> would return unchecked.</summary>
-    private static class ValueKind<T>
+    private static class ValueKind<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.Interfaces)] T>
     {
         public static readonly bool IsSubjectCollection = IsCollectionOfSubjects(typeof(T));
 
-        private static bool IsCollectionOfSubjects(Type type)
+        private static bool IsCollectionOfSubjects([DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.Interfaces)] Type type)
         {
             if (type == typeof(string))
             {

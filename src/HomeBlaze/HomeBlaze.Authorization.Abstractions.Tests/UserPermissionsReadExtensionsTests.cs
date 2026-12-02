@@ -34,21 +34,32 @@ public class UserPermissionsReadExtensionsTests
     }
 
     [Fact]
+    public void WhenThePropertyIsShown_ThenReadRunsItsGetterOnce()
+    {
+        // Arrange
+        var runsBefore = _subject.CountedNameRuns;
+
+        // Act
+        var name = _permissions.Read(_subject, static subject => subject.CountedName, "fallback");
+
+        // Assert
+        Assert.Equal("subject", name);
+        Assert.Equal(runsBefore + 1, _subject.CountedNameRuns);
+    }
+
+    [Fact]
     public void WhenThePropertyIsHidden_ThenReadGetsTheFallbackWithoutRunningTheGetter()
     {
         // Arrange
-        _permissions.HiddenProperties.Add(nameof(ReadTestSubject.Name));
-        var getterRuns = 0;
+        _permissions.HiddenProperties.Add(nameof(ReadTestSubject.CountedName));
+        var runsBefore = _subject.CountedNameRuns;
 
         // Act
-        // A getter that counts its runs is not one property, so the text of the property it stands for is given.
-#pragma warning disable S3236
-        var name = _permissions.Read(_subject, subject => { getterRuns++; return subject.Name; }, "fallback", "subject => subject.Name");
-#pragma warning restore S3236
+        var name = _permissions.Read(_subject, static subject => subject.CountedName, "fallback");
 
         // Assert
         Assert.Equal("fallback", name);
-        Assert.Equal(0, getterRuns);
+        Assert.Equal(runsBefore, _subject.CountedNameRuns);
     }
 
     [Fact]
@@ -174,6 +185,49 @@ public class UserPermissionsReadExtensionsTests
     }
 
     [Fact]
+    public void WhenACollectionTypedAsASubjectInterfaceIsRead_ThenReadSubjectsLeavesOutTheHiddenOnes()
+    {
+        // Arrange
+        _subject.Levels = [_shownChild, _hiddenChild];
+
+        // Act
+        var levels = _permissions.ReadSubjects(_subject, static subject => subject.Levels);
+
+        // Assert
+        Assert.Equal([_shownChild], levels);
+    }
+
+    [Fact]
+    public void WhenADictionaryTypedAsASubjectInterfaceIsRead_ThenTryReadSubjectsGetsTheShownValues()
+    {
+        // Arrange
+        _subject.LevelsByName = new Dictionary<string, IReadTestLevel> { ["shown"] = _shownChild, ["hidden"] = _hiddenChild };
+
+        // Act
+        var isRead = _permissions.TryReadSubjects(_subject, static subject => subject.LevelsByName, out var levels);
+
+        // Assert
+        Assert.True(isRead);
+        Assert.Equal([_shownChild], levels);
+    }
+
+    [Fact]
+    public void WhenAnItemIsNotASubject_ThenReadSubjectsLeavesItOut()
+    {
+        // Arrange
+        _subject.Levels = [_shownChild, new PlainLevel()];
+        _subject.LevelsByName = new Dictionary<string, IReadTestLevel> { ["shown"] = _shownChild, ["plain"] = new PlainLevel() };
+
+        // Act
+        var levels = _permissions.ReadSubjects(_subject, static subject => subject.Levels);
+        var levelsByName = _permissions.ReadSubjects(_subject, static subject => subject.LevelsByName);
+
+        // Assert
+        Assert.Equal([_shownChild], levels);
+        Assert.Equal([_shownChild], levelsByName);
+    }
+
+    [Fact]
     public void WhenTheCollectionPropertyIsHidden_ThenTryReadSubjectsIsFalseAndReadSubjectsIsEmpty()
     {
         // Arrange
@@ -252,6 +306,11 @@ public class UserPermissionsReadExtensionsTests
         Assert.Throws<ArgumentException>(() => _permissions.Read(_subject, static subject => subject.Child!.Name, null));
     }
 
+    private sealed class PlainLevel : IReadTestLevel
+    {
+        public int? Level => 1;
+    }
+
     private sealed class HidingPermissions : IUserPermissions
     {
         public HashSet<string> HiddenProperties { get; } = [];
@@ -315,10 +374,27 @@ public partial class ReadTestSubject : IReadTestLevel
 
     public partial string[] Names { get; set; }
 
+    public partial IReadTestLevel[] Levels { get; set; }
+
+    public partial Dictionary<string, IReadTestLevel>? LevelsByName { get; set; }
+
+    public int CountedNameRuns { get; private set; }
+
+    [Derived]
+    public string? CountedName
+    {
+        get
+        {
+            CountedNameRuns++;
+            return Name;
+        }
+    }
+
     public ReadTestSubject()
     {
         Children = [];
         Names = [];
+        Levels = [];
     }
 
     public string Describe() => $"{Name}: {Level}";

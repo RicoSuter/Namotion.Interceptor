@@ -82,21 +82,21 @@ namespace HomeBlaze.Authorization.Abstractions
     }
     public static class UserPermissionsReadExtensions
     {
-        public static T Read<TSubject, T>(this HomeBlaze.Authorization.Abstractions.IUserPermissions permissions, TSubject? subject, System.Func<TSubject, T> getter, T fallback, [System.Runtime.CompilerServices.CallerArgumentExpression("getter")] string getterText = "")
+        public static T Read<TSubject, [System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembers(System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.Interfaces)]  T>(this HomeBlaze.Authorization.Abstractions.IUserPermissions permissions, TSubject? subject, System.Func<TSubject, T> getter, T fallback, [System.Runtime.CompilerServices.CallerArgumentExpression("getter")] string getterText = "")
             where TSubject :  class { }
         public static System.Collections.Generic.IEnumerable<TChild> ReadSubjects<TSubject, TChild>(this HomeBlaze.Authorization.Abstractions.IUserPermissions permissions, TSubject? subject, System.Func<TSubject, System.Collections.Generic.IEnumerable<TChild>?> getter, [System.Runtime.CompilerServices.CallerArgumentExpression("getter")] string getterText = "")
             where TSubject :  class
-            where TChild :  class, Namotion.Interceptor.IInterceptorSubject { }
+            where TChild :  class { }
         public static System.Collections.Generic.IEnumerable<TChild> ReadSubjects<TSubject, TKey, TChild>(this HomeBlaze.Authorization.Abstractions.IUserPermissions permissions, TSubject? subject, System.Func<TSubject, System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<TKey, TChild>>?> getter, [System.Runtime.CompilerServices.CallerArgumentExpression("getter")] string getterText = "")
             where TSubject :  class
-            where TChild :  class, Namotion.Interceptor.IInterceptorSubject { }
-        public static bool TryRead<TSubject, T>(this HomeBlaze.Authorization.Abstractions.IUserPermissions permissions, TSubject? subject, System.Func<TSubject, T> getter, [System.Diagnostics.CodeAnalysis.MaybeNullWhen(false)] out T value, [System.Runtime.CompilerServices.CallerArgumentExpression("getter")] string getterText = "")
+            where TChild :  class { }
+        public static bool TryRead<TSubject, [System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembers(System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.Interfaces)]  T>(this HomeBlaze.Authorization.Abstractions.IUserPermissions permissions, TSubject? subject, System.Func<TSubject, T> getter, [System.Diagnostics.CodeAnalysis.MaybeNullWhen(false)] out T value, [System.Runtime.CompilerServices.CallerArgumentExpression("getter")] string getterText = "")
             where TSubject :  class { }
         public static bool TryReadSubjects<TSubject, TChild>(this HomeBlaze.Authorization.Abstractions.IUserPermissions permissions, TSubject? subject, System.Func<TSubject, System.Collections.Generic.IEnumerable<TChild>?> getter, out System.Collections.Generic.IEnumerable<TChild> subjects, [System.Runtime.CompilerServices.CallerArgumentExpression("getter")] string getterText = "")
             where TSubject :  class
-            where TChild :  class, Namotion.Interceptor.IInterceptorSubject { }
+            where TChild :  class { }
         public static bool TryReadSubjects<TSubject, TKey, TChild>(this HomeBlaze.Authorization.Abstractions.IUserPermissions permissions, TSubject? subject, System.Func<TSubject, System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<TKey, TChild>>?> getter, out System.Collections.Generic.IEnumerable<TChild> subjects, [System.Runtime.CompilerServices.CallerArgumentExpression("getter")] string getterText = "")
             where TSubject :  class
-            where TChild :  class, Namotion.Interceptor.IInterceptorSubject { }
+            where TChild :  class { }
     }
 }
