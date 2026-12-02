@@ -14,7 +14,7 @@ public class RecordEqualityTests
     private static AuthorizationRole CreateRole(string name = "Reader") => new()
     {
         Name = name,
-        Includes = ["Viewer"],
+        Includes = ["Permissions"],
         Allow = [CreateRule()],
         Deny = [CreateRule() with { Actions = [PermissionAction.Write] }]
     };
