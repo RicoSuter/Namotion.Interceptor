@@ -34,7 +34,7 @@ After a failed poll, HomeBlaze reconnects at once if an earlier poll on the same
 
 By default, anyone on the local network can read the switch and turn its relay on or off through its HTTP API. `AllowTurnOff` only keeps HomeBlaze from turning it off. To keep other devices and programs from using the API, for example on a switch that measures equipment that must stay powered, set the optional API token, which the switch then requires with every request. The switch does not issue the token, you choose it. The API has no documented user name or password. On a tested switch, setting the token also made its web interface inaccessible. The myStrom API documentation describes the token only for requests to this API, and this may vary by model and firmware, so do not rely on it to protect the web interface. Also do not rely on it to block the button on the switch or the myStrom app, which was not tested.
 
-HomeBlaze sends the token in the `Token` header of every request to the switch, and no such header while `ApiToken` is empty. To set a token:
+HomeBlaze sends the token in the `Token` header of every request to the switch, except the check described below, and no such header while `ApiToken` is empty. To set a token:
 
 1. Choose a long, random token, different for each switch.
 2. Keep a copy of the token in a safe place, such as a password manager, because HomeBlaze does not show it again.

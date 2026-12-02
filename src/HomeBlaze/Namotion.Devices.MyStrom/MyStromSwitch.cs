@@ -349,10 +349,6 @@ public partial class MyStromSwitch : BackgroundService,
     }
 
     /// <summary>
-    /// Sends a request to the switch, with the API token when one is set.
-    /// </summary>
-    /// <exception cref="HttpRequestException">The request failed or the switch did not answer it with success.</exception>
-    /// <summary>
     /// When an API token is set, reads /report without it and fails when the switch answers with a report.
     /// </summary>
     /// <exception cref="InvalidOperationException">An API token is set, but the switch does not require one.</exception>
@@ -381,6 +377,10 @@ public partial class MyStromSwitch : BackgroundService,
             "An API token is set, but the switch does not require one. Set it on the switch, or remove it here.");
     }
 
+    /// <summary>
+    /// Sends a request to the switch, with the API token when one is set, unless <paramref name="sendsApiToken"/> is false.
+    /// </summary>
+    /// <exception cref="HttpRequestException">The request failed or the switch did not answer it with success.</exception>
     private async Task<HttpResponseMessage> GetAsync(
         HttpClient client, string pathAndQuery, CancellationToken cancellationToken, bool sendsApiToken = true)
     {
@@ -441,7 +441,6 @@ public partial class MyStromSwitch : BackgroundService,
         MeasuredPower = Math.Round(report.Power, 1);
         TotalImportedEnergy = Math.Round(report.EnergySinceBoot / 3600m, 2);
         Uptime = TimeSpan.FromSeconds(report.TimeSinceBoot);
-        IsConnected = true;
 
         return report;
     }

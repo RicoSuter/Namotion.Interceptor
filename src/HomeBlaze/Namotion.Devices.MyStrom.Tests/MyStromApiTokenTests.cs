@@ -169,6 +169,85 @@ public class MyStromApiTokenTests
     }
 
     [Fact]
+    public async Task WhenTheSwitchDoesNotRequireTheApiToken_ThenItsInformationIsReadAndAnOperationDoesNotConnectIt()
+    {
+        // Arrange
+        var device = new FakeDevice();
+        var subject = CreateSwitch(device, Token);
+        subject.RetryInterval = TimeSpan.FromHours(1);
+        await subject.StartAsync(CancellationToken.None);
+        try
+        {
+            await AsyncTestHelpers.WaitUntilAsync(() => subject.StatusMessage?.StartsWith("An API token is set") == true);
+
+            // Act
+            await subject.TurnOnAsync(CancellationToken.None);
+
+            // Assert - the information identifies the switch, and the error state stays.
+            Assert.Equal("4.0.14", subject.FirmwareVersion);
+            Assert.False(subject.IsConnected);
+            Assert.False(subject.TurnOff_IsEnabled);
+            Assert.Equal(ServiceStatus.Error, subject.Status);
+        }
+        finally
+        {
+            await subject.StopAsync(CancellationToken.None);
+        }
+    }
+
+    [Fact]
+    public async Task WhenTheReportWithoutTheApiTokenClosesTheConnection_ThenTheSwitchIsInErrorAndDoesNotPoll()
+    {
+        // Arrange
+        var device = new FakeDevice { GetPollFailure = _ => PollFailure.ConnectionClosed, FailsOnlyWithoutToken = true };
+        var subject = CreateSwitch(device, Token);
+        subject.RetryInterval = TimeSpan.FromHours(1);
+
+        // Act
+        await subject.StartAsync(CancellationToken.None);
+        try
+        {
+            // Assert
+            await AsyncTestHelpers.WaitUntilAsync(() => subject.StatusMessage == "The connection was closed.", () => subject.StatusMessage);
+            Assert.Equal(ServiceStatus.Error, subject.Status);
+            Assert.False(subject.IsConnected);
+            Assert.Equal(0, device.CountRequests("/api/v1/temperature"));
+        }
+        finally
+        {
+            await subject.StopAsync(CancellationToken.None);
+        }
+    }
+
+    [Fact]
+    public async Task WhenTheReportWithoutTheApiTokenIsNotAnswered_ThenTheConnectTimeoutApplies()
+    {
+        // Arrange
+        var device = new FakeDevice { HangsWithoutToken = true };
+        var subject = new MyStromSwitch(() => new HttpClient(device, disposeHandler: false), NullLogger<MyStromSwitch>.Instance)
+        {
+            HostAddress = "switch.test",
+            ApiToken = Token,
+            RetryInterval = TimeSpan.FromHours(1),
+            PollRequestTimeout = TimeSpan.FromMilliseconds(500)
+        };
+
+        // Act
+        await subject.StartAsync(CancellationToken.None);
+        try
+        {
+            // Assert
+            await AsyncTestHelpers.WaitUntilAsync(
+                () => subject.StatusMessage == "The device did not answer within 0.5 seconds.", () => subject.StatusMessage);
+            Assert.False(subject.IsConnected);
+        }
+        finally
+        {
+            await subject.StopAsync(CancellationToken.None);
+        }
+    }
+
+    [Fact]
     public async Task WhenTheSwitchStartsRequiringTheApiToken_ThenTheSwitchConnectsAfterTheSettingsAreSaved()
     {
         // Arrange
@@ -527,6 +606,9 @@ public class MyStromApiTokenTests
         /// <summary>Gets whether only requests without a token fail as <see cref="GetPollFailure"/> says.</summary>
         public bool FailsOnlyWithoutToken { get; init; }
 
+        /// <summary>Gets whether a request without a token is never answered.</summary>
+        public bool HangsWithoutToken { get; init; }
+
         public HttpStatusCode Rejection { get; init; } = HttpStatusCode.Unauthorized;
 
         public string FailingPath { get; init; } = "/report";
@@ -546,6 +628,11 @@ public class MyStromApiTokenTests
             var path = request.RequestUri!.AbsolutePath;
             var token = request.Headers.TryGetValues("Token", out var values) ? Assert.Single(values) : null;
             _requests.Enqueue(new RecordedRequest(request.RequestUri.PathAndQuery, token));
+            if (HangsWithoutToken && token is null)
+            {
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+            }
+
             if ((RequiredToken is not null && token != RequiredToken) || (RequiresToken && token is null))
             {
                 return new HttpResponseMessage(Rejection);
