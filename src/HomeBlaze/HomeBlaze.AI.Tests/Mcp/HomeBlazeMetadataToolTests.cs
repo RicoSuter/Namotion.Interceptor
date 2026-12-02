@@ -82,7 +82,7 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
     {
         // Arrange
         WriteFile("Docs/Pump.json", """{ "speed": 1 }""");
-        var (tools, _) = await CreateToolsAsync(accessPolicy: TestAccessPolicies.Create(BuiltInRoles.ReaderName));
+        var (tools, _) = await CreateToolsAsync(createAccessPolicy: root => TestAccessPolicies.Create(BuiltInRoles.ReaderName, root));
 
         // Act
         var result = await CallAsync(tools["invoke_operation"], new
@@ -109,8 +109,7 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
             Includes = [BuiltInRoles.OperatorName],
             Deny = [new PermissionRule { Tags = [MemberTags.Metadata], Actions = [PermissionAction.Write] }]
         };
-        var accessPolicy = TestAccessPolicies.Create(role.Name, role);
-        var (tools, storage) = await CreateToolsAsync(accessPolicy: accessPolicy);
+        var (tools, storage) = await CreateToolsAsync(createAccessPolicy: root => TestAccessPolicies.Create(role.Name, root, role));
 
         // Act
         var result = await CallAsync(tools["invoke_operation"], new
@@ -142,7 +141,7 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
             Includes = [BuiltInRoles.OperatorName],
             Deny = [new PermissionRule { Tags = [MemberTags.Metadata], Actions = [PermissionAction.Write] }]
         };
-        var (tools, storage) = await CreateToolsAsync(accessPolicy: TestAccessPolicies.Create(role.Name, role));
+        var (tools, storage) = await CreateToolsAsync(createAccessPolicy: root => TestAccessPolicies.Create(role.Name, root, role));
         var docs = (VirtualFolder)storage.Children["Docs"];
         var target = (method == "SetOrder" ? docs : docs.Children["Pump.json"]).TryGetRegisteredSubject()!;
         var propertiesBefore = target.Properties;
@@ -194,7 +193,7 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
             Includes = [BuiltInRoles.OperatorName],
             Deny = [new PermissionRule { Members = [KnownAttributes.Metadata], Actions = [PermissionAction.Write] }]
         };
-        var (tools, _) = await CreateToolsAsync(accessPolicy: TestAccessPolicies.Create(role.Name, role));
+        var (tools, _) = await CreateToolsAsync(createAccessPolicy: root => TestAccessPolicies.Create(role.Name, root, role));
 
         // Act
         var result = await CallAsync(tools["invoke_operation"], new
@@ -228,7 +227,7 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
             Includes = [BuiltInRoles.OperatorName],
             Deny = [new PermissionRule { Paths = [deniedPath], Actions = [PermissionAction.Write] }]
         };
-        var (tools, _) = await CreateToolsAsync(accessPolicy: TestAccessPolicies.Create(role.Name, role));
+        var (tools, _) = await CreateToolsAsync(createAccessPolicy: root => TestAccessPolicies.Create(role.Name, root, role));
 
         // Act
         var propertyResult = await SetPumpMetadataAsync(tools, "FileSize");
@@ -261,7 +260,7 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
                 new PermissionRule { Paths = [PumpFileSizeMetadataPath], Actions = [PermissionAction.Write] }
             ]
         };
-        var (tools, storage) = await CreateToolsAsync(accessPolicy: TestAccessPolicies.Create(role.Name, role));
+        var (tools, storage) = await CreateToolsAsync(createAccessPolicy: root => TestAccessPolicies.Create(role.Name, root, role));
 
         // Act
         var first = await SetPumpMetadataAsync(tools, "FileSize");
@@ -297,7 +296,7 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
             Includes = [BuiltInRoles.OperatorName],
             Deny = [new PermissionRule { Paths = ["/Storage/Docs/**"], Actions = [PermissionAction.Read] }]
         };
-        var (tools, storage) = await CreateToolsAsync(accessPolicy: TestAccessPolicies.Create(role.Name, role));
+        var (tools, storage) = await CreateToolsAsync(createAccessPolicy: root => TestAccessPolicies.Create(role.Name, root, role));
 
         // Act
         var result = await CallAsync(tools["invoke_operation"], new
@@ -385,7 +384,7 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
             Includes = [BuiltInRoles.OperatorName],
             Deny = deniesMetadataWrites ? [new PermissionRule { Tags = [MemberTags.Metadata], Actions = [PermissionAction.Write] }] : []
         };
-        var (tools, _) = await CreateToolsAsync(accessPolicy: TestAccessPolicies.Create(role.Name, role));
+        var (tools, _) = await CreateToolsAsync(createAccessPolicy: root => TestAccessPolicies.Create(role.Name, root, role));
 
         // Act
         var result = await CallAsync(tools["invoke_operation"], new { path = "/Storage/Logs", method = "SetOrder", parameters = new { names = new[] { "info.md" } } });
@@ -412,7 +411,7 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
         WriteFile("Docs/Pump.json", """{ "speed": 1 }""");
         WriteFile("Secret/Valve.json", """{ "speed": 3 }""");
         WriteFile("Agent.json", $$"""{ "$type": "{{typeof(ClaudeCliAgent).FullName}}" }""");
-        var (tools, storage) = await CreateToolsAsync(accessPolicy: TestAccessPolicies.Create(HiddenSecretRole.Name, HiddenSecretRole));
+        var (tools, storage) = await CreateToolsAsync(createAccessPolicy: root => TestAccessPolicies.Create(HiddenSecretRole.Name, root, HiddenSecretRole));
 
         // Act
         var result = await CallAsync(tools["invoke_query"], new { path = "/Storage", method = "GetOrder" });
@@ -431,7 +430,7 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
         WriteFile("Secret/Valve.json", """{ "speed": 3 }""");
         WriteFile("Agent.json", $$"""{ "$type": "{{typeof(ClaudeCliAgent).FullName}}" }""");
         WriteFile(".metadata.json", """{ "navTitle": "Root", "order": ["Secret", "Agent", "Docs"] }""");
-        var (tools, storage) = await CreateToolsAsync(accessPolicy: TestAccessPolicies.Create(HiddenSecretRole.Name, HiddenSecretRole));
+        var (tools, storage) = await CreateToolsAsync(createAccessPolicy: root => TestAccessPolicies.Create(HiddenSecretRole.Name, root, HiddenSecretRole));
 
         // Act
         var metadata = await CallAsync(tools["get_property"], new { path = "/Storage/HomeBlaze:Metadata" });
@@ -454,7 +453,7 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
         WriteFile("Agent.json", $$"""{ "$type": "{{typeof(ClaudeCliAgent).FullName}}" }""");
         WriteFile(".metadata.json", """{ "order": ["Secret", "Agent", "Docs"] }""");
         WriteFile("Probe.md", "Order: {{ /Storage/HomeBlaze:Metadata }}");
-        var (tools, storage) = await CreateToolsAsync(accessPolicy: TestAccessPolicies.Create(HiddenSecretRole.Name, HiddenSecretRole));
+        var (tools, storage) = await CreateToolsAsync(createAccessPolicy: root => TestAccessPolicies.Create(HiddenSecretRole.Name, root, HiddenSecretRole));
 
         // Act
         var result = await CallAsync(tools["invoke_query"], new { path = "/Storage/Probe.md", method = "ReadEvaluatedContent" });
@@ -477,7 +476,7 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
         WriteFile("Agent.json", $$"""{ "$type": "{{typeof(ClaudeCliAgent).FullName}}" }""");
         WriteFile(".metadata.json", """{ "order": ["Secret", "Agent", "Docs"] }""");
         var (tools, storage, configuration) = await CreateToolsWithConfigurationAsync(
-            TestAccessPolicies.Create(HiddenSecretRole.Name, HiddenSecretRole));
+            root => TestAccessPolicies.Create(HiddenSecretRole.Name, root, HiddenSecretRole));
         var childOrder = storage.TryGetRegisteredSubject()!.TryGetProperty(nameof(FluentStorageContainer.ChildOrder))!;
 
         // Act
@@ -504,7 +503,7 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
         WriteFile("Agent.json", $$"""{ "$type": "{{typeof(ClaudeCliAgent).FullName}}" }""");
         WriteFile(".metadata.json", """{ "order": ["Secret", "Agent", "Docs"] }""");
         WriteFile("Probe.md", "Root: [{{ /Storage/ChildOrder }}] Docs: [{{ /Storage/Docs/ChildOrder }}]");
-        var (tools, storage) = await CreateToolsAsync(accessPolicy: TestAccessPolicies.Create(HiddenSecretRole.Name, HiddenSecretRole));
+        var (tools, storage) = await CreateToolsAsync(createAccessPolicy: root => TestAccessPolicies.Create(HiddenSecretRole.Name, root, HiddenSecretRole));
 
         // Act
         var result = await CallAsync(tools["invoke_query"], new { path = "/Storage/Probe.md", method = "ReadEvaluatedContent" });
@@ -526,7 +525,7 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
         WriteFile("Secret/Valve.json", """{ "speed": 3 }""");
         WriteFile("Agent.json", $$"""{ "$type": "{{typeof(ClaudeCliAgent).FullName}}" }""");
         WriteFile(".metadata.json", """{ "order": ["Secret", "Agent", "Docs"] }""");
-        var (tools, storage) = await CreateToolsAsync(accessPolicy: TestAccessPolicies.Create(HiddenSecretRole.Name, HiddenSecretRole));
+        var (tools, storage) = await CreateToolsAsync(createAccessPolicy: root => TestAccessPolicies.Create(HiddenSecretRole.Name, root, HiddenSecretRole));
 
         // Act
         var result = await CallAsync(tools["invoke_query"], new { path = "/Storage", method = "SearchMetadata", parameters = new { key = "order", value = name } });
@@ -544,7 +543,7 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
         // Arrange
         WriteFile("Docs/Pump.json", """{ "speed": 1 }""");
         WriteFile("Secret/Valve.json", """{ "speed": 3 }""");
-        var (tools, _) = await CreateToolsAsync(accessPolicy: TestAccessPolicies.Create(HiddenSecretRole.Name, HiddenSecretRole));
+        var (tools, _) = await CreateToolsAsync(createAccessPolicy: root => TestAccessPolicies.Create(HiddenSecretRole.Name, root, HiddenSecretRole));
         var expectedError = $"Names that are not children of the folder: '{name}'. Its children: 'Docs'.";
 
         // Act
@@ -753,7 +752,7 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
                 new PermissionRule { Paths = ["/Storage/Docs/Fan.json/*"], Tags = [MemberTags.Metadata], Actions = [PermissionAction.Read] }
             ]
         };
-        var (tools, _) = await CreateToolsAsync(accessPolicy: TestAccessPolicies.Create(role.Name, role));
+        var (tools, _) = await CreateToolsAsync(createAccessPolicy: root => TestAccessPolicies.Create(role.Name, root, role));
 
         // Act
         var result = await CallAsync(tools["invoke_query"], new { path = "/Storage", method = "SearchMetadata", parameters = new { tag = "floor-2" } });
@@ -777,7 +776,7 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
             Includes = [BuiltInRoles.ReaderName],
             Deny = [new PermissionRule { Paths = ["/Storage/Docs/*"], Tags = [MemberTags.Metadata], Actions = [PermissionAction.Read] }]
         };
-        var (tools, _) = await CreateToolsAsync(accessPolicy: TestAccessPolicies.Create(role.Name, role));
+        var (tools, _) = await CreateToolsAsync(createAccessPolicy: root => TestAccessPolicies.Create(role.Name, root, role));
 
         // Act
         var result = await CallAsync(tools["invoke_query"], new { path = "/Storage", method = "SearchMetadata", parameters = new { tag = "floor-2" } });
@@ -829,14 +828,15 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
             $"{match.GetProperty("path").GetString()}|{(match.TryGetProperty("property", out var property) ? property.GetString() : null)}")];
 
     private async Task<(Dictionary<string, McpToolInfo> Tools, FluentStorageContainer Storage)> CreateToolsAsync(
-        bool isAgent = false, IMcpAccessPolicy? accessPolicy = null)
+        bool isAgent = false, Func<IInterceptorSubject, IMcpAccessPolicy>? createAccessPolicy = null)
     {
-        var (tools, storage, _) = await CreateToolsWithConfigurationAsync(accessPolicy ?? (isAgent ? TestAccessPolicies.Operator : TestAccessPolicies.Everything));
+        var (tools, storage, _) = await CreateToolsWithConfigurationAsync(
+            createAccessPolicy ?? (isAgent ? TestAccessPolicies.Operator : TestAccessPolicies.Everything));
         return (tools, storage);
     }
 
     private async Task<(Dictionary<string, McpToolInfo> Tools, FluentStorageContainer Storage, McpServerConfiguration Configuration)>
-        CreateToolsWithConfigurationAsync(IMcpAccessPolicy accessPolicy)
+        CreateToolsWithConfigurationAsync(Func<IInterceptorSubject, IMcpAccessPolicy> createAccessPolicy)
     {
         var typeProvider = new TypeProvider();
         typeProvider.AddAssembly(typeof(FluentStorageContainer).Assembly);
@@ -870,7 +870,7 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
 
         root = new AgentTestRoot(context) { Children = new Dictionary<string, IInterceptorSubject> { ["Storage"] = storage } };
         await storage.ConnectAsync(CancellationToken.None);
-        var configuration = HomeBlazeMcpConfigurationFactory.Create(serviceProvider, () => root, isReadOnly: false, accessPolicy);
+        var configuration = HomeBlazeMcpConfigurationFactory.Create(serviceProvider, () => root, isReadOnly: false, createAccessPolicy(root));
         return (new McpToolFactory(root, configuration).CreateTools().ToDictionary(tool => tool.Name), storage, configuration);
     }
 

@@ -32,8 +32,8 @@ public class AuthorizationMcpAccessPolicyTests
             Name = "OnlyOne",
             Allow = [new PermissionRule { Paths = ["/**"], Actions = [new PermissionAction(allowedAction)] }]
         };
-        var accessPolicy = TestAccessPolicies.Create(role.Name, role);
         var member = GetStateMember();
+        var accessPolicy = TestAccessPolicies.Create(role.Name, member.Parent.Subject, role);
 
         // Act
         var isAllowed = accessPolicy.IsAllowed(member, action);
@@ -53,8 +53,8 @@ public class AuthorizationMcpAccessPolicyTests
     public void WhenTheActionIsUnknown_ThenItIsDenied(string action)
     {
         // Arrange
-        var accessPolicy = TestAccessPolicies.Everything;
         var member = GetStateMember();
+        var accessPolicy = TestAccessPolicies.Everything(member.Parent.Subject);
 
         // Act
         var isAllowed = accessPolicy.IsAllowed(member, action);

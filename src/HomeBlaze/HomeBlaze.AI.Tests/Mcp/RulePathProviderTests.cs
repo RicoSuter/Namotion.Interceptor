@@ -79,7 +79,7 @@ public class RulePathProviderTests
         var configuration = new McpServerConfiguration
         {
             PathProvider = new StateAttributePathProvider(),
-            AccessPolicy = TestAccessPolicies.Create(role.Name, role)
+            AccessPolicy = TestAccessPolicies.Create(role.Name, root, role)
         };
         var getProperty = new McpToolFactory(root, configuration).CreateTools().First(tool => tool.Name == "get_property");
 

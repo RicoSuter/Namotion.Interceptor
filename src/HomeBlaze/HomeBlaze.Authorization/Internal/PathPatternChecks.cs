@@ -1,4 +1,3 @@
-using Namotion.Interceptor;
 using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Registry.Paths;
@@ -30,7 +29,7 @@ internal static class PathPatternChecks
 
         try
         {
-            AuthorizationDefinition.Create([role], [], [], pathProvider, TagProvider).Compile([PatternValidationRoleName]);
+            AuthorizationDefinition.Create([role], [], [], pathProvider, RoleCompiler.ValidationRoot, TagProvider).Compile([PatternValidationRoleName]);
             return null;
         }
         catch (AuthorizationException exception)
@@ -43,41 +42,40 @@ internal static class PathPatternChecks
     // names a subject that has no member of its own and matches nothing, which the policy cannot tell without the graph.
     // The graph can change while it is read, as in AuthorizationService.BuildSnapshot, and resolving a pattern calls the
     // getters on its path, which can throw. The warning is advisory, so it is then left out rather than failing the policy.
-    public static string? GetWarning(
-        AuthorizationRole role,
-        IReadOnlyDictionary<IInterceptorSubject, RegisteredSubject> knownSubjects,
-        PathProviderBase pathProvider,
-        ref List<RegisteredSubject>? roots)
+    // Paths start at the root only while it has no parents, see AuthorizationDefinition.Create, so no pattern is resolved
+    // below a root with parents.
+    public static string? GetWarning(AuthorizationRole role, RegisteredSubject root, PathProviderBase pathProvider)
     {
-        var currentRoots = roots;
+        if (root.Parents.Length > 0)
+        {
+            return null;
+        }
+
         try
         {
-            return JoinWarnings(role, pattern => pattern.Contains('*')
-                ? null
-                : GetEntryWarning(pattern, currentRoots ??= GetRoots(knownSubjects), pathProvider));
+            return JoinWarnings(role, pattern => pattern.Contains('*') ? null : GetEntryWarning(pattern, root, pathProvider));
         }
         catch (Exception)
         {
             return null;
         }
-        finally
-        {
-            roots = currentRoots;
-        }
     }
 
     /// <summary>
-    /// Gets the warning of one valid path pattern without a wildcard that names an entry below one of
-    /// <paramref name="roots"/>, as
-    /// <see cref="GetWarning(AuthorizationRole, IReadOnlyDictionary{IInterceptorSubject, RegisteredSubject}, PathProviderBase, ref List{RegisteredSubject}?)"/>
-    /// gives it for a role, or null.
+    /// Gets the warning of one valid path pattern without a wildcard that names an entry below <paramref name="root"/>, as
+    /// <see cref="GetWarning(AuthorizationRole, RegisteredSubject, PathProviderBase)"/> gives it for a role, or null.
     /// </summary>
-    public static string? GetWarning(string pattern, List<RegisteredSubject> roots, PathProviderBase pathProvider)
+    public static string? GetWarning(string pattern, RegisteredSubject root, PathProviderBase pathProvider)
     {
+        if (root.Parents.Length > 0)
+        {
+            return null;
+        }
+
         // Left out when resolving fails, as for a role.
         try
         {
-            return GetEntryWarning(pattern, roots, pathProvider);
+            return GetEntryWarning(pattern, root, pathProvider);
         }
         catch (Exception)
         {
@@ -86,22 +84,24 @@ internal static class PathPatternChecks
     }
 
     /// <summary>
-    /// Gets the warning of one valid deny path pattern without a wildcard that names, below one of <paramref name="roots"/>,
-    /// a property that can hold subjects rather than an entry of it: the pattern matches that property alone, so the
+    /// Gets the warning of one valid deny path pattern without a wildcard that names, below <paramref name="root"/>, a
+    /// property that can hold subjects rather than an entry of it: the pattern matches that property alone, so the
     /// members of the subjects it holds keep their access when reached by their own paths. Null otherwise, also when
-    /// resolving the pattern fails.
+    /// resolving the pattern fails or the root has parents.
     /// </summary>
-    public static string? GetDenyWarning(string pattern, List<RegisteredSubject> roots, PathProviderBase pathProvider)
+    public static string? GetDenyWarning(string pattern, RegisteredSubject root, PathProviderBase pathProvider)
     {
+        if (root.Parents.Length > 0)
+        {
+            return null;
+        }
+
         try
         {
-            foreach (var root in roots)
+            if (pathProvider.TryGetPropertyFromPath(root, pattern) is { Index: null, Property.CanContainSubjects: true })
             {
-                if (pathProvider.TryGetPropertyFromPath(root, pattern) is { Index: null, Property.CanContainSubjects: true })
-                {
-                    var separator = pathProvider.PathSeparator;
-                    return $"Path pattern '{pattern}' matches only that member, not what is below it: the members of the subjects it holds keep their access when reached by their own paths. Use '{pattern}{separator}**' to deny everything below it as well.";
-                }
+                var separator = pathProvider.PathSeparator;
+                return $"Path pattern '{pattern}' matches only that member, not what is below it: the members of the subjects it holds keep their access when reached by their own paths. Use '{pattern}{separator}**' to deny everything below it as well.";
             }
 
             return null;
@@ -134,41 +134,16 @@ internal static class PathPatternChecks
         return warnings is null ? null : string.Join(' ', warnings);
     }
 
-    /// <summary>
-    /// Gets the attached subjects without parents among <paramref name="knownSubjects"/>, which patterns are resolved below.
-    /// </summary>
-    // Parents before IsAttached, see RegisteredSubject.IsAttached.
-    public static List<RegisteredSubject> GetRoots(IReadOnlyDictionary<IInterceptorSubject, RegisteredSubject> knownSubjects) =>
-        knownSubjects.Values.Where(static subject => subject.Parents.Length == 0 && subject.IsAttached).ToList();
-
-    private static string? GetEntryWarning(string pattern, List<RegisteredSubject> roots, PathProviderBase pathProvider)
+    private static string? GetEntryWarning(string pattern, RegisteredSubject root, PathProviderBase pathProvider)
     {
         var separator = pathProvider.PathSeparator;
-        return NamesEntry(pattern, roots, pathProvider)
+        return NamesEntry(pattern, root, pathProvider)
             ? $"Path pattern '{pattern}' names a subject, not a member, and matches nothing; use '{pattern}{separator}**' for the subject and everything below it, or '{pattern}{separator}*' for its members."
             : null;
     }
 
-    // A pattern matches the member paths below every root, so it names an entry when it resolves to an entry holding a
-    // subject below one root and to a member below none.
-    private static bool NamesEntry(string pattern, List<RegisteredSubject> roots, PathProviderBase pathProvider)
-    {
-        var namesEntry = false;
-        foreach (var root in roots)
-        {
-            if (pathProvider.TryGetPropertyFromPath(root, pattern) is not { } resolved)
-            {
-                continue;
-            }
-
-            if (resolved.Index is null)
-            {
-                return false;
-            }
-
-            namesEntry |= pathProvider.TryGetSubjectFromPath(root, pattern) is not null;
-        }
-
-        return namesEntry;
-    }
+    // A pattern names an entry when it resolves to an entry holding a subject rather than to a member.
+    private static bool NamesEntry(string pattern, RegisteredSubject root, PathProviderBase pathProvider) =>
+        pathProvider.TryGetPropertyFromPath(root, pattern) is { Index: not null } &&
+        pathProvider.TryGetSubjectFromPath(root, pattern) is not null;
 }

@@ -48,7 +48,7 @@ public class WorkedExampleTests
         Rule(KnownActions, types: ["Wifi"])
     ];
 
-    private static AuthorizationPolicy Policy() => Compile([FullReader, LightOperator], ["LightOperator"], SystemDeny, Tags);
+    private static AuthorizationPolicy Policy(Home home) => Compile([FullReader, LightOperator], ["LightOperator"], SystemDeny, Tags, root: home);
 
     [Fact]
     public void WhenKitchenLightIsWritten_ThenItIsAllowed()
@@ -58,7 +58,7 @@ public class WorkedExampleTests
         var brightness = Member(home.Rooms["Kitchen"].Lights["Ceiling"], nameof(Light.Brightness));
 
         // Act
-        var canWriteBrightness = Policy().CanWrite(brightness);
+        var canWriteBrightness = Policy(home).CanWrite(brightness);
 
         // Assert
         Assert.True(canWriteBrightness);
@@ -72,7 +72,7 @@ public class WorkedExampleTests
         var isOn = Member(home.Rooms["Bedroom"].Lights["Lamp"], nameof(Light.IsOn));
 
         // Act
-        var decision = Policy().Explain(isOn, Execute);
+        var decision = Policy(home).Explain(isOn, Execute);
 
         // Assert
         Assert.False(decision.IsAllowed);
@@ -85,7 +85,7 @@ public class WorkedExampleTests
     {
         // Arrange
         var home = Create();
-        var policy = Policy();
+        var policy = Policy(home);
         var brightness = Member(home.Rooms["Bedroom"].Lights["Lamp"], nameof(Light.Brightness));
 
         // Act
@@ -102,7 +102,7 @@ public class WorkedExampleTests
     {
         // Arrange
         var home = Create();
-        var policy = Policy();
+        var policy = Policy(home);
 
         // Act
         var decision = policy.Explain(Member(home.Wifi!, nameof(Wifi.Password)), PermissionAction.Read);
@@ -119,7 +119,7 @@ public class WorkedExampleTests
     {
         // Arrange
         var home = Create();
-        var policy = Policy();
+        var policy = Policy(home);
 
         // Act
         var canReadSsid = policy.CanRead(Member(home.Wifi!, nameof(Wifi.Ssid)));
@@ -135,7 +135,7 @@ public class WorkedExampleTests
     {
         // Arrange
         var home = Create();
-        var policy = Policy();
+        var policy = Policy(home);
         var sensor = home.Rooms["Kitchen"].Sensor!;
 
         // Act

@@ -28,7 +28,8 @@ internal static class RoleEdits
         var roleName = name.Trim();
         lock (EditLock)
         {
-            if (authorization.TryGetRegisteredSubject() is not { IsAttached: true })
+            // A detached Authorization is no longer registered, and one in the graph is never its root, so it has a parent.
+            if (authorization.TryGetRegisteredSubject() is not { Parents.Length: > 0 })
             {
                 throw new InvalidOperationException(DetachedAuthorizationMessage);
             }

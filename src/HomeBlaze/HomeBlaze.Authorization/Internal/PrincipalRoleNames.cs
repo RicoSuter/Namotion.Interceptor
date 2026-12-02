@@ -27,13 +27,13 @@ internal sealed class PrincipalRoleNames
     public Dictionary<string, int> CountPerName()
     {
         var counts = new Dictionary<string, int>(StringComparer.Ordinal);
-        var namesOfPrincipal = new HashSet<string>(StringComparer.Ordinal);
         foreach (var (_, roleNames) in _principals)
         {
-            namesOfPrincipal.Clear();
-            foreach (var name in roleNames)
+            for (var i = 0; i < roleNames.Length; i++)
             {
-                if (name is not null && namesOfPrincipal.Add(name))
+                // A name the principal holds twice counts once; a principal holds few names.
+                var name = roleNames[i];
+                if (name is not null && roleNames.IndexOf(name, 0, i) < 0)
                 {
                     counts[name] = counts.GetValueOrDefault(name) + 1;
                 }

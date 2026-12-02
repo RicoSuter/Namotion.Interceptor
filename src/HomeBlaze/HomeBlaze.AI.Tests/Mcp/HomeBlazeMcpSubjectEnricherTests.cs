@@ -64,7 +64,7 @@ public class HomeBlazeMcpSubjectEnricherTests
             Includes = [BuiltInRoles.OperatorName],
             Deny = deniesTitle ? [new PermissionRule { Members = [nameof(TitledTestDevice.Title)], Actions = [PermissionAction.Read] }] : []
         };
-        var enricher = new HomeBlazeMcpSubjectEnricher([], CreateConfiguration(TestAccessPolicies.Create(role.Name, role)), isReadOnly: false);
+        var enricher = new HomeBlazeMcpSubjectEnricher([], CreateConfiguration(TestAccessPolicies.Create(role.Name, device, role)), isReadOnly: false);
 
         // Act
         var enrichments = enricher.GetSubjectEnrichments(device.TryGetRegisteredSubject()!);
@@ -150,7 +150,7 @@ public class HomeBlazeMcpSubjectEnricherTests
     {
         // Arrange
         var graph = CreateHolderGraph();
-        var enricher = CreatePageEnricher(graph, CreateNoSecretPolicy());
+        var enricher = CreatePageEnricher(graph, CreateNoSecretPolicy(graph.Root));
 
         // Act
         var enrichments = enricher.GetSubjectEnrichments(graph.Device.TryGetRegisteredSubject()!);
@@ -165,7 +165,7 @@ public class HomeBlazeMcpSubjectEnricherTests
     {
         // Arrange
         var graph = CreateHolderGraph();
-        var enricher = CreatePageEnricher(graph, CreateNoSecretPolicy());
+        var enricher = CreatePageEnricher(graph, CreateNoSecretPolicy(graph.Root));
 
         // Act
         var folderEnrichments = enricher.GetSubjectEnrichments(graph.Folder.TryGetRegisteredSubject()!);
@@ -181,7 +181,7 @@ public class HomeBlazeMcpSubjectEnricherTests
     {
         // Arrange
         var graph = CreateHolderGraph();
-        var configuration = new McpServerConfiguration { PathProvider = new StateAttributePathProvider(), AccessPolicy = CreateNoSecretPolicy() };
+        var configuration = new McpServerConfiguration { PathProvider = new StateAttributePathProvider(), AccessPolicy = CreateNoSecretPolicy(graph.Root) };
 
         // Act
         var resolved = configuration.TryGetReadableSubject(graph.Root.TryGetRegisteredSubject()!, "/Open/Open");
@@ -370,7 +370,7 @@ public class HomeBlazeMcpSubjectEnricherTests
         return new HolderGraph(root, folder, device);
     }
 
-    private static IMcpAccessPolicy CreateNoSecretPolicy()
+    private static IMcpAccessPolicy CreateNoSecretPolicy(IInterceptorSubject root)
     {
         var role = new AuthorizationRole
         {
@@ -378,7 +378,7 @@ public class HomeBlazeMcpSubjectEnricherTests
             Includes = [BuiltInRoles.OperatorName],
             Deny = [new PermissionRule { Members = [nameof(TestHolder.Secret)], Actions = [PermissionAction.Read] }]
         };
-        return TestAccessPolicies.Create(role.Name, role);
+        return TestAccessPolicies.Create(role.Name, root, role);
     }
 
     private static HomeBlazeMcpSubjectEnricher CreatePageEnricher(HolderGraph graph, IMcpAccessPolicy accessPolicy)

@@ -524,7 +524,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
             Includes = [BuiltInRoles.ReaderName],
             Deny = [new PermissionRule { Members = [nameof(TestThing.Child)], Actions = [PermissionAction.Read] }]
         };
-        var tools = CreateClientTools(graph, TestAccessPolicies.Create(role.Name, role));
+        var tools = CreateClientTools(graph, TestAccessPolicies.Create(role.Name, graph.Root, role));
 
         // Act
         var browse = JsonSerializer.Serialize(await tools["get_property"].Handler(
@@ -554,7 +554,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
                 new PermissionRule { Tags = [MemberTags.Query], Actions = [PermissionAction.Read, AuthorizationActions.Execute] }
             ]
         };
-        var tools = CreateClientTools(graph, TestAccessPolicies.Create(role.Name, role));
+        var tools = CreateClientTools(graph, TestAccessPolicies.Create(role.Name, graph.Root, role));
 
         // Act
         var evaluated = await ReadEvaluatedContentAsync(tools, includeSourcePaths: false);
@@ -632,7 +632,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
             Includes = [BuiltInRoles.OperatorName],
             Deny = hidesMap ? [new PermissionRule { Paths = ["/Storage/Notes.md/busy/**"], Actions = [PermissionAction.Read] }] : []
         };
-        var tools = CreateClientTools(graph, TestAccessPolicies.Create(role.Name, role));
+        var tools = CreateClientTools(graph, TestAccessPolicies.Create(role.Name, graph.Root, role));
 
         // Act
         var evaluated = await ReadEvaluatedContentAsync(tools, includeSourcePaths: false);
@@ -663,7 +663,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
             .GetPropertyChangeObservable(ImmediateScheduler.Instance)
             .Where(change => change.Property.Name == nameof(AgentTestRoot.Temperature))
             .Subscribe(_ => canReadInHandler = PropertyReadAccess.CanRead(humidity));
-        var tools = CreateClientTools(graph, TestAccessPolicies.Create("NoHumidity", CreateNoHumidityRole()), isReadOnly: false);
+        var tools = CreateClientTools(graph, TestAccessPolicies.Create("NoHumidity", graph.Root, CreateNoHumidityRole()), isReadOnly: false);
 
         // Act
         var result = JsonSerializer.Serialize(await tools[HomeBlazeMcpToolProvider.InvokeOperationToolName].Handler(
@@ -696,7 +696,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
             Title = "Check",
             PropertyName = "Check"
         });
-        var tools = CreateClientTools(graph, TestAccessPolicies.Create("NoHumidity", CreateNoHumidityRole()));
+        var tools = CreateClientTools(graph, TestAccessPolicies.Create("NoHumidity", graph.Root, CreateNoHumidityRole()));
 
         // Act
         await tools[HomeBlazeMcpToolProvider.InvokeQueryToolName].Handler(
@@ -816,7 +816,8 @@ public sealed class AgentRolesTests : IAsyncLifetime
         context.AddService(pathResolver);
         services.AddSingleton(pathResolver);
         services.AddSingleton<MarkdownContentParser>();
-        services.AddHomeBlazeAuthorization(McpAuthorization.PathProvider);
+        // Over the root of this graph, which has no RootManager to take it from.
+        services.AddSingleton(_ => new AuthorizationService(context, McpAuthorization.PathProvider, () => root));
         var serviceProvider = services.BuildServiceProvider();
         _disposables.Add(serviceProvider);
 

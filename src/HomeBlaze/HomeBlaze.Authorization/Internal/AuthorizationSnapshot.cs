@@ -19,7 +19,9 @@ internal sealed class AuthorizationSnapshot
     private readonly Dictionary<string, string> _unavailableRoles;
     private readonly string? _customRolesError;
     private readonly ConcurrentDictionary<RoleNameSet, AuthorizationResult> _policies = new();
-    private readonly RoleCompiler _compiler;
+
+    // Null while the root of the graph is not loaded.
+    private readonly RoleCompiler? _compiler;
 
     // The error of each role with a rule the application refuses, see RuleChecks; null when there is none.
     private readonly Dictionary<string, string>? _ruleErrors;
@@ -29,21 +31,29 @@ internal sealed class AuthorizationSnapshot
         PathProviderBase pathProvider,
         ImmutableArray<AuthorizationRole> roles,
         Dictionary<string, string> unavailableRoles,
-        string? customRolesError)
+        string? customRolesError,
+        IInterceptorSubject? root)
     {
         Version = version;
+        Root = root;
         _pathProvider = pathProvider;
         _roles = roles;
         _unavailableRoles = unavailableRoles;
         UnavailableRoles = unavailableRoles.AsReadOnly();
         _customRolesError = customRolesError;
-        _compiler = new RoleCompiler(roles, pathProvider);
+        _compiler = root is null ? null : new RoleCompiler(roles, pathProvider, root);
         _ruleErrors = RuleChecks.GetErrors(roles);
         RoleNames = ImmutableArray.CreateRange(roles, static role => role.Name);
     }
 
     /// <summary>The version of the graph's roles this snapshot was built from.</summary>
     public long Version { get; }
+
+    /// <summary>The root of the graph the policies were compiled with, or null while it is not loaded.</summary>
+    public IInterceptorSubject? Root { get; }
+
+    /// <summary>Whether this snapshot was built from <paramref name="version"/> and <paramref name="root"/>.</summary>
+    public bool IsCurrent(long version, IInterceptorSubject? root) => Version == version && ReferenceEquals(Root, root);
 
     /// <summary>The names of the built-in roles, then of the usable custom roles ordered by name.</summary>
     public IReadOnlyList<string> RoleNames { get; }
@@ -60,12 +70,14 @@ internal sealed class AuthorizationSnapshot
     /// <summary>
     /// Builds the snapshot from the <see cref="Authorization"/> subjects among <paramref name="knownSubjects"/>, compiling
     /// each usable custom role on its own for its status, and checking the path patterns of each that compiles against
-    /// the graph for its warning.
+    /// <paramref name="root"/> for its warning. While <paramref name="root"/> is null, every policy denies everything and
+    /// the statuses report only the errors found without compiling.
     /// </summary>
     public static AuthorizationSnapshot Build(
         long version,
         IReadOnlyDictionary<IInterceptorSubject, RegisteredSubject> knownSubjects,
-        PathProviderBase pathProvider)
+        PathProviderBase pathProvider,
+        IInterceptorSubject? root)
     {
         var authorizations = knownSubjects.Keys.OfType<Authorization>().ToList();
         var authorizationStatuses = ImmutableArray.CreateBuilder<(Authorization, string?)>(authorizations.Count);
@@ -119,7 +131,7 @@ internal sealed class AuthorizationSnapshot
             allRoles.Add(ToAuthorizationRole(name, role));
         }
 
-        var snapshot = new AuthorizationSnapshot(version, pathProvider, allRoles.MoveToImmutable(), unavailableRoles, customRolesError);
+        var snapshot = new AuthorizationSnapshot(version, pathProvider, allRoles.MoveToImmutable(), unavailableRoles, customRolesError, root);
 
         snapshot.AddCustomRoleStatuses(customRoles, knownSubjects, roleStatuses);
         snapshot.AuthorizationStatuses = authorizationStatuses.ToImmutable();
@@ -134,9 +146,9 @@ internal sealed class AuthorizationSnapshot
     /// Creates a snapshot of the built-in roles for when the roles of the graph could not be read: every custom role is
     /// unavailable, and no status is written. Its version is <see cref="UnreadableVersion"/>, so it is always stale.
     /// </summary>
-    public static AuthorizationSnapshot CreateUnreadable(PathProviderBase pathProvider) =>
+    public static AuthorizationSnapshot CreateUnreadable(PathProviderBase pathProvider, IInterceptorSubject? root) =>
         new(UnreadableVersion, pathProvider, BuiltInRoles.All, new Dictionary<string, string>(StringComparer.Ordinal),
-            "The roles changed while they were read; try again.");
+            "The roles changed while they were read; try again.", root);
 
     /// <summary>Gets the cached or newly compiled policy of a principal holding the role names.</summary>
     public AuthorizationResult GetPolicy(IReadOnlyCollection<string> roleNames)
@@ -162,7 +174,8 @@ internal sealed class AuthorizationSnapshot
 
     /// <summary>
     /// Compiles the policy of a principal holding only <paramref name="editedRole"/>, which replaces the custom role of
-    /// the same name, or is added. Its error is the status the role would have once saved.
+    /// the same name, or is added. Its error is the status the role would have once saved, or that the root of the graph
+    /// is not loaded.
     /// </summary>
     public AuthorizationResult Preview(AuthorizationRole editedRole)
     {
@@ -176,7 +189,7 @@ internal sealed class AuthorizationSnapshot
         var index = IndexOfRole(name);
         var roles = index >= 0 ? _roles.SetItem(index, editedRole) : _roles.Add(editedRole);
         return Compile(
-            roles, [name], RuleChecks.GetErrors(roles), new RoleCompiler(roles, _pathProvider));
+            roles, [name], RuleChecks.GetErrors(roles), Root is null ? null : new RoleCompiler(roles, _pathProvider, Root));
     }
 
     /// <summary>
@@ -197,8 +210,11 @@ internal sealed class AuthorizationSnapshot
                 .Where(static entry => entry.Value is not null && GetNameError(entry.Key) is null)
                 .Select(static entry => ToAuthorizationRole(entry.Key, entry.Value))
         ];
-        return Compile(roles, [name], RuleChecks.GetErrors(roles), new RoleCompiler(roles, pathProvider)).Error;
+        return Compile(roles, [name], RuleChecks.GetErrors(roles), new RoleCompiler(roles, pathProvider, RoleCompiler.ValidationRoot)).Error;
     }
+
+    private static readonly AuthorizationResult GraphNotLoaded =
+        new(AuthorizationPolicy.DenyAll, AuthorizationService.GraphNotLoadedError);
 
     private AuthorizationResult Compile(string[] roleNames)
     {
@@ -219,14 +235,14 @@ internal sealed class AuthorizationSnapshot
         ImmutableArray<AuthorizationRole> roles,
         string[] roleNames,
         Dictionary<string, string>? ruleErrors,
-        RoleCompiler compiler)
+        RoleCompiler? compiler)
     {
         if (ruleErrors is not null && RuleChecks.FindError(roleNames, roles, ruleErrors) is { } ruleError)
         {
             return new AuthorizationResult(AuthorizationPolicy.DenyAll, ruleError);
         }
 
-        return compiler.Compile(roleNames);
+        return compiler?.Compile(roleNames) ?? GraphNotLoaded;
     }
 
     private int IndexOfRole(string name)
@@ -248,13 +264,16 @@ internal sealed class AuthorizationSnapshot
         IReadOnlyDictionary<IInterceptorSubject, RegisteredSubject> knownSubjects,
         ImmutableArray<(Role, string, string?, string?)>.Builder roleStatuses)
     {
-        List<RegisteredSubject>? roots = null;
+        var root = Root is null ? null : knownSubjects.GetValueOrDefault(Root);
         for (var i = 0; i < customRoles.Count; i++)
         {
             var (name, role) = customRoles[i];
-            var error = GetPolicy([name]).Error;
-            var warning = error is null
-                ? PathPatternChecks.GetWarning(_roles[BuiltInRoles.All.Length + i], knownSubjects, _pathProvider, ref roots)
+            var result = GetPolicy([name]);
+
+            // A root that is not loaded yet is no error of the role.
+            var error = result == GraphNotLoaded ? null : result.Error;
+            var warning = error is null && root is not null
+                ? PathPatternChecks.GetWarning(_roles[BuiltInRoles.All.Length + i], root, _pathProvider)
                 : null;
             roleStatuses.Add((role, name, error, warning));
         }
