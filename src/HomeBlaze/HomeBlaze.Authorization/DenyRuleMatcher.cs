@@ -1,4 +1,5 @@
 using HomeBlaze.Abstractions.Metadata;
+using Namotion.Interceptor;
 using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Registry.Paths;
@@ -32,26 +33,40 @@ public sealed class DenyRuleMatcher
     }
 
     /// <summary>
-    /// Creates the matcher of <paramref name="rule"/>, or null when the rule does not compile, such as for an unknown
-    /// action or an invalid path pattern.
+    /// Creates the matcher of <paramref name="rule"/> with the paths of members starting at <paramref name="root"/>, the
+    /// root of the graph as <see cref="AuthorizationDefinition.Create"/> takes it, or null when the rule does not compile,
+    /// such as for an unknown action or an invalid path pattern.
     /// </summary>
-    public static DenyRuleMatcher? Create(PermissionRule rule, PathProviderBase pathProvider)
+    public static DenyRuleMatcher? Create(PermissionRule rule, PathProviderBase pathProvider, IInterceptorSubject root)
     {
         ArgumentNullException.ThrowIfNull(rule);
         ArgumentNullException.ThrowIfNull(pathProvider);
+        ArgumentNullException.ThrowIfNull(root);
 
         // Allowed everything and denied the rule alone, without system rules, a member is denied exactly when the rule
         // matches it; the selectors are the same for each action of the rule, so one action answers for all.
         var role = new AuthorizationRole { Name = ProbeRoleName, Allow = [AllowEverything], Deny = [rule] };
         try
         {
-            var definition = AuthorizationDefinition.Create([role], [], AuthorizationActions.All, pathProvider, TagProvider);
+            var definition = AuthorizationDefinition.Create([role], [], AuthorizationActions.All, pathProvider, root, TagProvider);
             return new DenyRuleMatcher(rule, definition.Compile([ProbeRoleName]));
         }
         catch (AuthorizationException)
         {
             return null;
         }
+    }
+
+    /// <summary>
+    /// Creates the matcher of <paramref name="rule"/> with the path provider and the root of the graph that
+    /// <paramref name="authorizationService"/> compiles policies with, or null when the rule does not compile or the root
+    /// is not loaded.
+    /// </summary>
+    public static DenyRuleMatcher? Create(PermissionRule rule, AuthorizationService authorizationService)
+    {
+        ArgumentNullException.ThrowIfNull(authorizationService);
+
+        return authorizationService.Root is { } root ? Create(rule, authorizationService.PathProvider, root) : null;
     }
 
     /// <summary>

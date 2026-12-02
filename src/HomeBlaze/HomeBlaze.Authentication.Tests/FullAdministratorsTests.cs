@@ -8,7 +8,7 @@ namespace HomeBlaze.Authentication.Tests;
 
 public class FullAdministratorsTests
 {
-    private readonly AuthorizationService _service = new(TestContext.Create(), new RulePathProvider());
+    private readonly AuthorizationService _service = CreateService();
 
     [Fact]
     public void WhenTheOtherAdministratorAlsoHoldsAnUnknownRole_ThenLockingTheLastUsableOneIsRefused()
@@ -93,4 +93,11 @@ public class FullAdministratorsTests
         Name = name,
         Allow = [new PermissionRule { Paths = ["Home/**"], Actions = [PermissionAction.Read] }]
     };
+
+    private static AuthorizationService CreateService()
+    {
+        var context = TestContext.Create();
+        var root = new TestRoot(context);
+        return new AuthorizationService(context, new RulePathProvider(), () => root);
+    }
 }

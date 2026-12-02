@@ -59,7 +59,7 @@ public class CanShowBenchmark
             .WithService<IPropertyLifecycleHandler>(() => new PropertyAttributeInitializer(), handler => handler is PropertyAttributeInitializer);
 
         // Observes the graph from its creation, so it is created before the subjects.
-        _authorizationService = new AuthorizationService(context, new DefaultPathProvider('/'));
+        _authorizationService = new AuthorizationService(context, new DefaultPathProvider('/'), () => _root);
 
         var authorization = new AuthorizationSubject();
         var subjects = new List<ShowFolder>();

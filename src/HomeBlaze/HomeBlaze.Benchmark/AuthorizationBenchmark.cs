@@ -68,11 +68,11 @@ public class AuthorizationBenchmark
         deny.Add(new PermissionRule { Tags = ["secret"], Actions = [PermissionAction.Read, PermissionAction.Write] });
 
         var role = new AuthorizationRole { Name = "Operator", Allow = [.. allow], Deny = [.. deny] };
-        _policy = AuthorizationDefinition.Create([role], [], [PermissionAction.Read, PermissionAction.Write, Execute], DefaultPathProvider.Instance, new TagProvider()).Compile(["Operator"]);
+        _policy = AuthorizationDefinition.Create([role], [], [PermissionAction.Read, PermissionAction.Write, Execute], DefaultPathProvider.Instance, building, new TagProvider()).Compile(["Operator"]);
 
         deny.Add(new PermissionRule { Paths = [".Floors[Floor49].**"], Actions = [PermissionAction.Read] });
         var readPathDenyRole = new AuthorizationRole { Name = "Operator", Allow = [.. allow], Deny = [.. deny] };
-        _readPathDenyPolicy = AuthorizationDefinition.Create([readPathDenyRole], [], [PermissionAction.Read, PermissionAction.Write, Execute], DefaultPathProvider.Instance, new TagProvider()).Compile(["Operator"]);
+        _readPathDenyPolicy = AuthorizationDefinition.Create([readPathDenyRole], [], [PermissionAction.Read, PermissionAction.Write, Execute], DefaultPathProvider.Instance, building, new TagProvider()).Compile(["Operator"]);
 
         _lampBrightness = Member(building.Floors["Floor5"].Lamps["Lamp3"], nameof(Lamp.Brightness));
         _restrictedLampBrightness = Member(building.Floors["Floor45"].Lamps["Lamp3"], nameof(Lamp.Brightness));

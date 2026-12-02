@@ -16,9 +16,13 @@ internal static class Policies
     public static AuthorizationPolicy Compile(params AuthorizationRole[] roles)
         => Compile(roles, roles.Select(role => role.Name).ToArray(), systemDeny: []);
 
+    public static AuthorizationPolicy Compile(IInterceptorSubject root, params AuthorizationRole[] roles)
+        => Compile(roles, roles.Select(role => role.Name).ToArray(), systemDeny: [], root: root);
+
     public static AuthorizationPolicy Compile(
-        AuthorizationRole[] roles, string[] roleNames, ImmutableArray<PermissionRule> systemDeny, IMemberTagProvider? tags = null)
-        => AuthorizationDefinition.Create(roles, systemDeny, KnownActions, Policies.SlashPaths, tags ?? TestTags.Default).Compile(roleNames);
+        AuthorizationRole[] roles, string[] roleNames, ImmutableArray<PermissionRule> systemDeny,
+        IMemberTagProvider? tags = null, IInterceptorSubject? root = null)
+        => AuthorizationDefinition.Create(roles, systemDeny, KnownActions, SlashPaths, root ?? new Models.Home(), tags ?? TestTags.Default).Compile(roleNames);
 
     public static PermissionRule Rule(
         PermissionAction[] actions, string[]? paths = null, string[]? types = null, string[]? members = null, string[]? tags = null)

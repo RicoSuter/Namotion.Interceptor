@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Components.Web;
 using MudBlazor;
 using HomeBlaze.Components.Inputs;
 using Namotion.Interceptor.Authorization;
+using Namotion.Interceptor.Testing;
 using Xunit;
 
 namespace HomeBlaze.Authorization.Blazor.Tests;
@@ -39,8 +40,10 @@ public sealed class RuleCardTests : RoleEditorTestContext
         // Act: the click waits for the dialog to close.
         var browse = component.Find("[data-testid='role-edit-allow-rule-0'] [data-testid='rule-paths'] button[aria-label='Browse Paths']")
             .ClickAsync(new MouseEventArgs());
-        // The dialog provider renders the dialog once the click handler yields, which can be after the click returned.
-        await dialogProvider.WaitForAssertionAsync(() => Assert.Single(dialogProvider.FindComponents<SubjectPathPickerDialog>()));
+        // The dialog provider renders the dialog once the click handler yields, which can be after the click returned and
+        // which a slow runner can delay.
+        await dialogProvider.WaitForAssertionAsync(
+            () => Assert.Single(dialogProvider.FindComponents<SubjectPathPickerDialog>()), TestTimeouts.Default);
         var listsMembers = dialogProvider.FindComponent<SubjectPathPickerDialog>().Instance.ListsPropertiesWithoutState;
         await dialogProvider.Find("[data-testid='subject-path-picker'] input").InputAsync(new ChangeEventArgs { Value = "/Devices/Child" });
         await dialogProvider.FindAll("button").Single(button => button.TextContent.Trim() == "OK").ClickAsync(new MouseEventArgs());

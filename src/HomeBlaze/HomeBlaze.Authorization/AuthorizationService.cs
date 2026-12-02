@@ -23,8 +23,12 @@ namespace HomeBlaze.Authorization;
 /// </remarks>
 public sealed class AuthorizationService : IDisposable
 {
+    /// <summary>The error of every policy while the root of the graph is not loaded.</summary>
+    internal const string GraphNotLoadedError = "The graph is not loaded yet.";
+
     private readonly ISubjectRegistry _registry;
     private readonly PathProviderBase _pathProvider;
+    private readonly Func<IInterceptorSubject?> _rootProvider;
     private readonly ILogger<AuthorizationService>? _logger;
     private readonly IDisposable _subscription;
     private readonly PrincipalRoleNames _principals = new();
@@ -57,22 +61,32 @@ public sealed class AuthorizationService : IDisposable
     /// that show the graph to the principals, so that a pattern matches the paths a principal sees; it is given here
     /// because those tools are registered by another project, which supplies it.
     /// </param>
+    /// <param name="rootProvider">
+    /// Gets the root subject of the graph, at which path patterns start, or <c>null</c> while it is not loaded; every
+    /// policy then denies everything. Called on every <see cref="GetPolicy(IReadOnlyCollection{string}, PrincipalKind)"/>
+    /// and must be thread-safe. When it returns another instance, the roles are compiled again and
+    /// <see cref="PoliciesChanged"/> is raised; the change is noticed on the next call, or when a subject enters or leaves
+    /// the graph of <paramref name="context"/> without a parent, as a root does.
+    /// </param>
     /// <param name="logger">Logs a failed background update of the statuses.</param>
     public AuthorizationService(
         IInterceptorSubjectContext context,
         PathProviderBase pathProvider,
+        Func<IInterceptorSubject?> rootProvider,
         ILogger<AuthorizationService>? logger = null)
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(pathProvider);
+        ArgumentNullException.ThrowIfNull(rootProvider);
 
         _registry = context.GetService<ISubjectRegistry>();
         _pathProvider = pathProvider;
+        _rootProvider = rootProvider;
         _logger = logger;
 
-        _graphObserver = new GraphObserver(Invalidate);
+        _graphObserver = new GraphObserver(Invalidate, ScheduleRefresh);
         context.AddService(_graphObserver);
-        _pathPatterns = new PathPatterns(_registry, pathProvider, _graphObserver);
+        _pathPatterns = new PathPatterns(_registry, rootProvider, pathProvider, _graphObserver);
         _subscription = context
             .GetPropertyChangeObservable(ImmediateScheduler.Instance)
             .Subscribe(OnPropertyChanged);
@@ -91,8 +105,8 @@ public sealed class AuthorizationService : IDisposable
     public long GraphVersion => _graphObserver.GraphVersion;
 
     /// <summary>
-    /// Raised on the thread pool after the roles were compiled again because an <see cref="Authorization"/> or a
-    /// <see cref="Role"/> changed, so that <see cref="GetPolicy(IReadOnlyCollection{string})"/> may now give other results for the same names, for
+    /// Raised on the thread pool after the roles were compiled again because an <see cref="Authorization"/>, a
+    /// <see cref="Role"/> or the root of the graph changed, so that <see cref="GetPolicy(IReadOnlyCollection{string})"/> may now give other results for the same names, for
     /// example to report that a role became known or unknown. Handlers must not throw; an exception is logged and skips the
     /// handlers after it.
     /// </summary>
@@ -101,13 +115,13 @@ public sealed class AuthorizationService : IDisposable
     /// <summary>
     /// Gets the policy of a principal holding <paramref name="roleNames"/>, compiled with the built-in roles, the custom
     /// roles of the single <see cref="Authorization"/> subject, the system rules of agents and MCP clients (<see cref="PrincipalKind.NonHuman"/>) and the known actions. Results are cached
-    /// per distinct set of names, ignoring order, until an <see cref="Authorization"/> or a <see cref="Role"/>
-    /// changes.
+    /// per distinct set of names, ignoring order, until an <see cref="Authorization"/>, a <see cref="Role"/> or the root of
+    /// the graph changes.
     /// </summary>
     /// <returns>
     /// The policy and no error, or <see cref="AuthorizationPolicy.DenyAll"/> and the reason when no name is given, a name is
-    /// empty or unknown, a role does not compile, a named custom role cannot be used because of its name, or a custom role is
-    /// named while several <see cref="Authorization"/> subjects exist.
+    /// empty or unknown, a role does not compile, a named custom role cannot be used because of its name, a custom role is
+    /// named while several <see cref="Authorization"/> subjects exist, or the root of the graph is not loaded.
     /// </returns>
     public AuthorizationResult GetPolicy(IReadOnlyCollection<string> roleNames) => GetPolicy(roleNames, PrincipalKind.NonHuman);
 
@@ -129,7 +143,8 @@ public sealed class AuthorizationService : IDisposable
     /// </summary>
     /// <returns>
     /// The policy and no error, or <see cref="AuthorizationPolicy.DenyAll"/> and the status the role would have once saved:
-    /// why its name cannot be used, why custom roles are unavailable, or why it does not compile.
+    /// why its name cannot be used, why custom roles are unavailable, or why it does not compile; or that the root of the
+    /// graph is not loaded.
     /// </returns>
     public AuthorizationResult PreviewPolicy(AuthorizationRole editedRole, PrincipalKind kind)
     {
@@ -196,6 +211,11 @@ public sealed class AuthorizationService : IDisposable
 
         return _pathPatterns.DenyRuleMatchesAnyMember(rule);
     }
+
+    /// <summary>
+    /// The root of the graph that policies are compiled with, or null while it is not loaded.
+    /// </summary>
+    internal IInterceptorSubject? Root => _rootProvider();
 
     /// <summary>
     /// The provider that path patterns in rules are parsed with and matched against, so that a user interface can show
@@ -283,7 +303,12 @@ public sealed class AuthorizationService : IDisposable
         }
 
         Interlocked.Increment(ref _version);
-        if (Interlocked.Exchange(ref _isRefreshScheduled, 1) == 0)
+        ScheduleRefresh();
+    }
+
+    private void ScheduleRefresh()
+    {
+        if (!_isDisposed && Interlocked.Exchange(ref _isRefreshScheduled, 1) == 0)
         {
             ThreadPool.UnsafeQueueUserWorkItem(static service => service.Refresh(), this, preferLocal: false);
         }
@@ -315,8 +340,9 @@ public sealed class AuthorizationService : IDisposable
     {
         hasWrittenStatuses = false;
         var version = Volatile.Read(ref _version);
+        var root = _rootProvider();
         var snapshot = Volatile.Read(ref _snapshot);
-        if (snapshot is not null && snapshot.Version == version)
+        if (snapshot?.IsCurrent(version, root) == true)
         {
             return snapshot;
         }
@@ -324,15 +350,16 @@ public sealed class AuthorizationService : IDisposable
         lock (_rebuildLock)
         {
             version = Volatile.Read(ref _version);
+            root = _rootProvider();
             snapshot = _snapshot;
-            if (snapshot is not null && snapshot.Version == version)
+            if (snapshot?.IsCurrent(version, root) == true)
             {
                 return snapshot;
             }
 
             // Built from the version read before the graph, so a change while building leaves it stale.
             var isFirst = snapshot is null;
-            snapshot = AuthorizationSnapshot.Build(version, _registry.KnownSubjects, _pathProvider);
+            snapshot = AuthorizationSnapshot.Build(version, _registry.KnownSubjects, _pathProvider, root);
             Volatile.Write(ref _snapshot, snapshot);
             Interlocked.Increment(ref _statusVersion);
             if (!isFirst)

@@ -188,7 +188,7 @@ public class MarkdownReadAccessTests
             Deny = [new PermissionRule { Paths = [$"/{holdingPath}"], Actions = [PermissionAction.Read] }]
         };
         var policy = AuthorizationDefinition.Create(
-            [role], SystemRules.For(PrincipalKind.Person), AuthorizationActions.All, pathProvider, new HomeBlazeMemberTagProvider())
+            [role], SystemRules.For(PrincipalKind.Person), AuthorizationActions.All, pathProvider, fixture.Storage, new HomeBlazeMemberTagProvider())
             .Compile([role.Name]);
         var permissions = new ReadablePermissions(policy.CanRead, policy.IsVisible);
 

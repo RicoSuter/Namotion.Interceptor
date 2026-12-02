@@ -77,7 +77,7 @@ internal sealed class TestAuthorizationGraph : IDisposable
         var pathResolver = new SubjectPathResolver(context, () => root);
         context.AddService<ISubjectPathResolver>(pathResolver);
 
-        var service = new AuthorizationService(context, SlashPathProvider.Instance);
+        var service = new AuthorizationService(context, SlashPathProvider.Instance, () => root);
         root = new TestRoot(context)
         {
             Children = new Dictionary<string, IInterceptorSubject>

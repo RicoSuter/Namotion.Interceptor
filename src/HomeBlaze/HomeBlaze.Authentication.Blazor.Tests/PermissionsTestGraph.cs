@@ -92,18 +92,21 @@ internal sealed class PermissionsTestGraph : IAsyncDisposable
             .AddInMemoryCollection(new Dictionary<string, string?> { [$"{AuthenticationOptions.SectionName}:{nameof(AuthenticationOptions.Database)}"] = databasePath })
             .Build();
 
+        PermissionsTestRoot? root = null;
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddDataProtection();
         services.AddSingleton(context);
-        services.AddHomeBlazeAuthorization(new RulePathProvider());
+        // Over the root of this graph, which has no RootManager to take it from.
+        services.AddSingleton(serviceProvider => new AuthorizationService(
+            context, new RulePathProvider(), () => root, serviceProvider.GetService<ILogger<AuthorizationService>>()));
         services.AddHomeBlazeAuthentication(configuration);
         services.AddHomeBlazeWebAuthentication();
         var provider = services.BuildServiceProvider();
 
         // The service observes the graph from its creation, so it is created before the subjects.
         _ = provider.GetRequiredService<AuthorizationService>();
-        var root = new PermissionsTestRoot(context)
+        root = new PermissionsTestRoot(context)
         {
             Children = new Dictionary<string, IInterceptorSubject>
             {

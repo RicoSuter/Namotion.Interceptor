@@ -27,13 +27,14 @@ public class HomeBlazeMcpConfigurationFactoryTests
         // Arrange
         var (room, _) = HomeBlazeMcpToolProviderTests.CreateTestSetup();
         var services = CreateServices(services => services.AddHomeBlazeMcpToolProvider(_ => new StubToolProvider()));
+        var accessPolicy = TestAccessPolicies.Everything(room);
 
         // Act
-        var configuration = HomeBlazeMcpConfigurationFactory.Create(services, () => room, TestAccessPolicies.Everything);
+        var configuration = HomeBlazeMcpConfigurationFactory.Create(services, () => room, accessPolicy);
         var toolNames = new McpToolFactory(room, configuration).CreateTools().Select(tool => tool.Name).ToArray();
 
         // Assert
-        Assert.Same(TestAccessPolicies.Everything, configuration.AccessPolicy);
+        Assert.Same(accessPolicy, configuration.AccessPolicy);
         Assert.Contains("invoke_query", toolNames);
         Assert.Contains("invoke_operation", toolNames);
         Assert.Contains("stub_tool", toolNames);
@@ -241,7 +242,7 @@ public class HomeBlazeMcpConfigurationFactoryTests
         var services = CreateServices(services => services.AddSingleton(new SubjectTypeRegistry(typeProvider)));
 
         // Act
-        var configuration = HomeBlazeMcpConfigurationFactory.Create(services, () => room, TestAccessPolicies.Everything);
+        var configuration = HomeBlazeMcpConfigurationFactory.Create(services, () => room, TestAccessPolicies.Everything(room));
 
         // Assert
         Assert.Contains(typeof(AgentExcludedThing), configuration.ExcludeTypes);
@@ -264,7 +265,7 @@ public class HomeBlazeMcpConfigurationFactoryTests
         var typeProvider = new TypeProvider();
         typeProvider.AddTypes([typeof(AgentExcludedThing)]);
         var services = CreateServices(services => services.AddSingleton(new SubjectTypeRegistry(typeProvider)));
-        var configuration = HomeBlazeMcpConfigurationFactory.Create(services, () => room, TestAccessPolicies.Everything);
+        var configuration = HomeBlazeMcpConfigurationFactory.Create(services, () => room, TestAccessPolicies.Everything(room));
         var invokeQuery = new McpToolFactory(room, configuration).CreateTools().First(tool => tool.Name == "invoke_query");
 
         // Act
@@ -354,7 +355,7 @@ public class HomeBlazeMcpConfigurationFactoryTests
     {
         var services = CreateServices();
         var configuration = HomeBlazeMcpConfigurationFactory.Create(
-            services, () => room, isAgent ? TestAccessPolicies.Operator : TestAccessPolicies.Everything);
+            services, () => room, isAgent ? TestAccessPolicies.Operator(room) : TestAccessPolicies.Everything(room));
         return new McpToolFactory(room, configuration).CreateTools().ToDictionary(tool => tool.Name);
     }
 
@@ -363,7 +364,8 @@ public class HomeBlazeMcpConfigurationFactoryTests
         CreateServices(services =>
         {
             services.AddSingleton(((IInterceptorSubject)room).Context);
-            services.AddHomeBlazeAuthorization(McpAuthorization.PathProvider);
+            // Over room, as the graph has no RootManager to take the root from.
+            services.AddSingleton(_ => new AuthorizationService(((IInterceptorSubject)room).Context, McpAuthorization.PathProvider, () => room));
             if (access is not null)
             {
                 services.AddSingleton(access);

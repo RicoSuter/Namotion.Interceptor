@@ -67,9 +67,11 @@ public class MemberDescriptionTests
         string selector, string value, SubjectState state, bool allowMatches, bool denyMatches)
     {
         // Arrange
-        var (allow, deny) = CompileAllowAndDeny(selector, value, state);
-        var parent = CreateParent(state, addMembers: false);
-        var member = CreateParent(state, addMembers: true).TryGetProperty(PropertyName)!;
+        var (parent, root) = CreateParent(state, addMembers: false);
+        var (otherParent, otherRoot) = CreateParent(state, addMembers: true);
+        var (allow, deny) = CompileAllowAndDeny(selector, value, state, root);
+        var (otherAllow, otherDeny) = CompileAllowAndDeny(selector, value, state, otherRoot);
+        var member = otherParent.TryGetProperty(PropertyName)!;
         var description = new MemberDescription(parent, PropertyName, PropertyTags, PropertyName);
         var membersBefore = parent.Properties;
 
@@ -80,8 +82,8 @@ public class MemberDescriptionTests
         // Assert
         Assert.Equal(allowMatches, isAllowedByAllow);
         Assert.Equal(!denyMatches, isAllowedByDeny);
-        Assert.Equal(allow.CanWrite(member), isAllowedByAllow);
-        Assert.Equal(deny.CanWrite(member), isAllowedByDeny);
+        Assert.Equal(otherAllow.CanWrite(member), isAllowedByAllow);
+        Assert.Equal(otherDeny.CanWrite(member), isAllowedByDeny);
         Assert.Equal(membersBefore.AsEnumerable(), parent.Properties.AsEnumerable());
     }
 
@@ -91,9 +93,11 @@ public class MemberDescriptionTests
         string selector, string value, SubjectState state, bool allowMatchesProperty, bool denyMatchesProperty)
     {
         // Arrange
-        var (allow, deny) = CompileAllowAndDeny(selector, value, state);
-        var parent = CreateParent(state, addMembers: false);
-        var member = CreateParent(state, addMembers: true).TryGetProperty(AttributedProperty)!.TryGetAttribute(PropertyName)!;
+        var (parent, root) = CreateParent(state, addMembers: false);
+        var (otherParent, otherRoot) = CreateParent(state, addMembers: true);
+        var (allow, deny) = CompileAllowAndDeny(selector, value, state, root);
+        var (otherAllow, otherDeny) = CompileAllowAndDeny(selector, value, state, otherRoot);
+        var member = otherParent.TryGetProperty(AttributedProperty)!.TryGetAttribute(PropertyName)!;
         var description = new MemberDescription(parent, AttributeName, AttributeTags, PropertyName);
         var membersBefore = parent.Properties;
 
@@ -107,8 +111,8 @@ public class MemberDescriptionTests
         var isTagOfAttribute = selector == "tags" && value == "attribute";
         Assert.Equal(isNameOfOne || isTagOfAttribute ? !allowMatchesProperty : allowMatchesProperty, isAllowedByAllow);
         Assert.Equal(isNameOfOne || isTagOfAttribute ? denyMatchesProperty : !denyMatchesProperty, isAllowedByDeny);
-        Assert.Equal(allow.CanWrite(member), isAllowedByAllow);
-        Assert.Equal(deny.CanWrite(member), isAllowedByDeny);
+        Assert.Equal(otherAllow.CanWrite(member), isAllowedByAllow);
+        Assert.Equal(otherDeny.CanWrite(member), isAllowedByDeny);
         Assert.Equal(membersBefore.AsEnumerable(), parent.Properties.AsEnumerable());
     }
 
@@ -116,7 +120,7 @@ public class MemberDescriptionTests
     public void WhenAMemberIsDescribed_ThenNoProviderIsAskedAboutAMemberOfTheSubject()
     {
         // Arrange
-        var parent = CreateParent(SubjectState.OnePath, addMembers: false);
+        var (parent, _) = CreateParent(SubjectState.OnePath, addMembers: false);
         var askedMembers = new List<RegisteredSubjectProperty>();
         var tagProvider = new DelegateTagProvider(member =>
         {
@@ -137,10 +141,10 @@ public class MemberDescriptionTests
     public void WhenAMemberIsDescribed_ThenTheCheckAllocatesNothing()
     {
         // Arrange
-        var parent = CreateParent(SubjectState.OnePath, addMembers: false);
+        var (parent, root) = CreateParent(SubjectState.OnePath, addMembers: false);
         var policy = Compile(
             [Role("Writer", allow: [Rule(Write, tags: ["note"])], deny: [Rule(Write, paths: ["/Rooms/**"]), Rule(Write, members: ["Other"])])],
-            ["Writer"], systemDeny: [], Tags);
+            ["Writer"], systemDeny: [], Tags, root: root);
         var isAllowed = IsAllowed(policy, parent);
 
         // Act
@@ -161,7 +165,7 @@ public class MemberDescriptionTests
     public void WhenTheActionIsUnknown_ThenItIsHandledAsForAMember()
     {
         // Arrange
-        var parent = CreateParent(SubjectState.OnePath, addMembers: false);
+        var (parent, _) = CreateParent(SubjectState.OnePath, addMembers: false);
         var policy = Compile(Role("Writer", allow: [Rule(Write)]));
         var unknown = new PermissionAction("unknown");
 
@@ -178,7 +182,7 @@ public class MemberDescriptionTests
     public void WhenTheDescriptionIsIncomplete_ThenItThrows()
     {
         // Arrange
-        var parent = CreateParent(SubjectState.OnePath, addMembers: false);
+        var (parent, _) = CreateParent(SubjectState.OnePath, addMembers: false);
 
         // Act & Assert
         Assert.Throws<ArgumentNullException>(() => new MemberDescription(null!, PropertyName, [], PropertyName));
@@ -191,7 +195,8 @@ public class MemberDescriptionTests
     private static bool IsAllowed(AuthorizationPolicy policy, RegisteredSubject parent)
         => policy.IsAllowed(new MemberDescription(parent, PropertyName, PropertyTags, PropertyName), PermissionAction.Write);
 
-    private static (AuthorizationPolicy Allow, AuthorizationPolicy Deny) CompileAllowAndDeny(string selector, string value, SubjectState state)
+    private static (AuthorizationPolicy Allow, AuthorizationPolicy Deny) CompileAllowAndDeny(
+        string selector, string value, SubjectState state, IInterceptorSubject root)
     {
         string[] values = [value];
         var rule = selector switch
@@ -204,12 +209,12 @@ public class MemberDescriptionTests
         var excludedProperty = state == SubjectState.PathThroughAnExcludedProperty ? nameof(Home.Spare) : string.Empty;
         var definition = AuthorizationDefinition.Create(
             [Role("Allow", allow: [rule]), Role("Deny", allow: [Rule(Write)], deny: [rule])], [],
-            KnownActions, new ExcludingPathProvider(excludedProperty, '/'), Tags);
+            KnownActions, new ExcludingPathProvider(excludedProperty, '/'), root, Tags);
         return (definition.Compile(["Allow"]), definition.Compile(["Deny"]));
     }
 
     // Two graphs of the same state have the same paths, so the described member of one is compared with the real one of the other.
-    private static RegisteredSubject CreateParent(SubjectState state, bool addMembers)
+    private static (RegisteredSubject Parent, IInterceptorSubject Root) CreateParent(SubjectState state, bool addMembers)
     {
         var light = state is SubjectState.Root ? new Light(CreateContext()) : new Light();
         var home = Create();
@@ -247,7 +252,7 @@ public class MemberDescriptionTests
             home.Spare = null;
         }
 
-        return registered;
+        return (registered, state == SubjectState.Root ? light : home);
     }
 
     private static ImmutableArray<string> GetTags(RegisteredSubjectProperty member)

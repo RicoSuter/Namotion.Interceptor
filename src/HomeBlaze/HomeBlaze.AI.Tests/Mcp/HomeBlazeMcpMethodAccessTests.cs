@@ -2,6 +2,7 @@ using System.Text.Json;
 using HomeBlaze.Abstractions.Metadata;
 using HomeBlaze.AI.Mcp;
 using HomeBlaze.Authorization;
+using Namotion.Interceptor;
 using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Mcp;
 using Namotion.Interceptor.Mcp.Abstractions;
@@ -22,7 +23,7 @@ public class HomeBlazeMcpMethodAccessTests
     public async Task WhenAReaderInvokesAnOperation_ThenItIsRefusedWithoutInvoking()
     {
         // Arrange
-        var graph = CreateGraph(TestAccessPolicies.Create(BuiltInRoles.ReaderName));
+        var graph = CreateGraph(root => TestAccessPolicies.Create(BuiltInRoles.ReaderName, root));
 
         // Act
         var result = await CallAsync(graph.Tools[HomeBlazeMcpToolProvider.InvokeOperationToolName], new { path = "", method = OperationName });
@@ -36,7 +37,7 @@ public class HomeBlazeMcpMethodAccessTests
     public async Task WhenAReaderInvokesAQuery_ThenItIsInvoked()
     {
         // Arrange
-        var graph = CreateGraph(TestAccessPolicies.Create(BuiltInRoles.ReaderName));
+        var graph = CreateGraph(root => TestAccessPolicies.Create(BuiltInRoles.ReaderName, root));
 
         // Act
         var result = await CallAsync(graph.Tools[HomeBlazeMcpToolProvider.InvokeQueryToolName], new { path = "", method = QueryName });
@@ -70,7 +71,7 @@ public class HomeBlazeMcpMethodAccessTests
             Includes = [BuiltInRoles.ReaderName],
             Deny = [new PermissionRule { Members = [QueryName], Actions = [AuthorizationActions.Execute] }]
         };
-        var graph = CreateGraph(TestAccessPolicies.Create(role.Name, role));
+        var graph = CreateGraph(root => TestAccessPolicies.Create(role.Name, root, role));
 
         // Act
         var result = await CallAsync(graph.Tools[HomeBlazeMcpToolProvider.InvokeQueryToolName], new { path = "", method = QueryName });
@@ -90,7 +91,7 @@ public class HomeBlazeMcpMethodAccessTests
             Includes = [BuiltInRoles.OperatorName],
             Deny = [new PermissionRule { Members = [OperationName], Actions = [PermissionAction.Read] }]
         };
-        var graph = CreateGraph(TestAccessPolicies.Create(role.Name, role));
+        var graph = CreateGraph(root => TestAccessPolicies.Create(role.Name, root, role));
 
         // Act
         var listed = await CallAsync(graph.Tools["list_methods"], new { path = "" });
@@ -114,7 +115,7 @@ public class HomeBlazeMcpMethodAccessTests
     public async Task WhenAnOperationRequiresConfirmation_ThenTheConfirmationRefusalIsReturnedWithoutInvoking(string roleName)
     {
         // Arrange
-        var graph = CreateGraph(TestAccessPolicies.Create(roleName));
+        var graph = CreateGraph(root => TestAccessPolicies.Create(roleName, root));
 
         // Act
         var result = await CallAsync(graph.Tools[HomeBlazeMcpToolProvider.InvokeOperationToolName], new { path = "", method = ConfirmedOperationName });
@@ -136,7 +137,7 @@ public class HomeBlazeMcpMethodAccessTests
             Includes = [BuiltInRoles.OperatorName],
             Deny = [new PermissionRule { Members = [ConfirmedOperationName], Actions = [PermissionAction.Read] }]
         };
-        var graph = CreateGraph(TestAccessPolicies.Create(role.Name, role));
+        var graph = CreateGraph(root => TestAccessPolicies.Create(role.Name, root, role));
 
         // Act
         var result = await CallAsync(graph.Tools[HomeBlazeMcpToolProvider.InvokeOperationToolName], new { path = "", method = ConfirmedOperationName });
@@ -159,7 +160,7 @@ public class HomeBlazeMcpMethodAccessTests
             Includes = [BuiltInRoles.OperatorName],
             Deny = [new PermissionRule { Members = [nameof(TestThing.Child)], Actions = [PermissionAction.Read] }]
         };
-        var graph = CreateGraph(TestAccessPolicies.Create(role.Name, role));
+        var graph = CreateGraph(root => TestAccessPolicies.Create(role.Name, root, role));
         var method = toolName == HomeBlazeMcpToolProvider.InvokeQueryToolName ? QueryName : OperationName;
 
         // Act
@@ -170,7 +171,7 @@ public class HomeBlazeMcpMethodAccessTests
         Assert.Equal(0, graph.ChildInvocations);
     }
 
-    private static Graph CreateGraph(IMcpAccessPolicy accessPolicy)
+    private static Graph CreateGraph(Func<IInterceptorSubject, IMcpAccessPolicy> createAccessPolicy)
     {
         var (room, _) = HomeBlazeMcpToolProviderTests.CreateTestSetup();
         var invocations = new Dictionary<string, int> { [OperationName] = 0, [QueryName] = 0, [ConfirmedOperationName] = 0 };
@@ -186,7 +187,7 @@ public class HomeBlazeMcpMethodAccessTests
         AddMethod(room.Child.TryGetRegisteredSubject()!, QueryName, MethodKind.Query, () => graph.ChildInvocations++);
 
         graph.Configuration = HomeBlazeMcpConfigurationFactory.Create(
-            HomeBlazeMcpConfigurationFactoryTests.CreateServices(), () => room, accessPolicy);
+            HomeBlazeMcpConfigurationFactoryTests.CreateServices(), () => room, createAccessPolicy(room));
         graph.Tools = new McpToolFactory(room, graph.Configuration).CreateTools().ToDictionary(tool => tool.Name);
         return graph;
     }

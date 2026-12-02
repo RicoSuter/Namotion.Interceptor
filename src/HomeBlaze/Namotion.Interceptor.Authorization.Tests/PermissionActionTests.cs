@@ -115,7 +115,7 @@ public class PermissionActionTests
         Assert.False(isAllowedByDenyAll);
         Assert.Throws<ArgumentException>(() => policy.IsAllowed(member, default));
         var exception = Assert.Throws<AuthorizationException>(
-            () => AuthorizationDefinition.Create([], [], [default], Policies.SlashPaths, TestTags.Default));
+            () => AuthorizationDefinition.Create([], [], [default], Policies.SlashPaths, new Models.Home(), TestTags.Default));
         Assert.Equal("A known action has no name.", exception.Message);
     }
 }

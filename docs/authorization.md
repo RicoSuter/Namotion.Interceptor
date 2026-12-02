@@ -37,13 +37,13 @@ What is left is allowed. `IsAllowed` computes `any allow matches && no deny matc
 - Naming several roles for a principal is the same as one role that includes them all.
 - No matching allow means denied.
 
-A **subject** is visible (`IsVisible(RegisteredSubject)`) when at least one of its members is readable and some chain of parents leads from it to a root (see [Subjects with several paths](#subjects-with-several-paths)) on which every subject-holding property is readable. A deny with `read` on a subject-holding property, such as `.Home.Cameras`, therefore hides the subjects it holds and every branch beneath them from browsing, while their members stay readable when asked for directly; `.Home.Cameras.**` denies the members as well. The link is the property itself: a pattern naming one entry of a collection or dictionary, such as `.Home.Rooms[Kitchen]`, names no member and fails compilation (see [Path patterns](#path-patterns)), so hiding one entry takes `.Home.Rooms[Kitchen].**`, which denies the entry's members and hides the entry with them.
+A **subject** is visible (`IsVisible(RegisteredSubject)`) when at least one of its members is readable and some chain of parents leads from it to a trusted root supplied by the application (see [Subjects with several paths](#subjects-with-several-paths)) on which every subject-holding property is readable. A deny with `read` on a subject-holding property, such as `.Home.Cameras`, therefore hides the subjects it holds and every branch beneath them from browsing, while their members stay readable when asked for directly; `.Home.Cameras.**` denies the members as well. The link is the property itself: a pattern naming one entry of a collection or dictionary, such as `.Home.Rooms[Kitchen]`, names no member and fails compilation (see [Path patterns](#path-patterns)), so hiding one entry takes `.Home.Rooms[Kitchen].**`, which denies the entry's members and hides the entry with them.
 
 ## Path patterns
 
 Patterns are parsed with the registry's path parser of the `PathProviderBase` given to `AuthorizationDefinition.Create`, so a segment means what it means to that provider, quoted keys included. The examples use the registry's default provider, whose separator is `.`; a provider with another separator, such as `/`, works the same way with its own separator. Only `*` and `**` are wildcards.
 
-A pattern names paths from the root and starts with the separator, as in `.Home.Kitchen.Temperature`; a pattern without it, such as `Home.Kitchen.Temperature`, fails compilation. The registry's `TryGetPath` writes a path without the leading separator, so the separator followed by the path of a member usually compiles as a pattern for that member. Exceptions include a segment or key with leading or trailing whitespace or a control or format character, which fails compilation, and a key containing `*`, which is read as a glob. The path of a subject held by a collection or dictionary ends in an index, names no member and fails compilation too.
+A pattern applies from the trusted root and starts with the separator, as in `.Home.Kitchen.Temperature`; a pattern without it, such as `Home.Kitchen.Temperature`, fails compilation. The registry's `TryGetPath` writes a path without the leading separator, so the separator followed by the path of a member usually compiles as a pattern for that member. Exceptions include a segment or key with leading or trailing whitespace or a control or format character, which fails compilation, and a key containing `*`, which is read as a glob. The path of a subject held by a collection or dictionary ends in an index, names no member and fails compilation too.
 
 A pattern matches **member paths**, and only whole ones, like a file glob. A member's path is the path of its subject followed by the separator and the member's segment: `Home.Kitchen.Temperature` is the member `Temperature` of the subject at `Home.Kitchen`, and `Volume` a member of the root. The pattern of a subject's path, `.Home.Kitchen`, therefore names the member `Kitchen` of `Home`, the property holding the kitchen, and none of the kitchen's own members.
 
@@ -62,7 +62,7 @@ A member's segment is:
 | `.Home.Kitchen.Light*` | `LightA`, `Lights`, ...; `*` inside a segment is a glob over the segment text |
 | `.Line.Machines[*].**` | every member of every item of the collection or dictionary and below; the glob covers the index text, so `Machines[CNC*]` works |
 | `.Line.Machines.**` | the same, and the member `Machines` itself: a pattern segment without an index matches a path segment with or without one |
-| `.*` | every member of the root |
+| `.*` | every member of the trusted root |
 | `.**` | every member of every subject that has a path, members the provider excludes included, through their `BrowseName`; unlike no `Paths`, an allow with it does not match a member of a subject none of whose paths can be listed, see [Subjects with several paths](#subjects-with-several-paths) |
 
 A member has no index and a member path has at least one segment, so a pattern whose last segment has an index, such as `.Line.Machines[CNC1]`, and the separator alone, `.`, would match no member; they fail compilation, so that a deny cannot silently match nothing. A rule for a branch ends in `.**`: a deny on `.Line.Machines[CNC1].**` covers the machine's members and everything below, and `.Line.Machines[CNC1].*` only the machine's own members.
@@ -82,15 +82,15 @@ The policy enumerates every path of a member's subject, at most 64, and an allow
 
 - a path passes a property the path provider excludes, or an attribute of an excluded property, through which the registry builds and resolves no path either;
 - a path passes an `[InlinePaths]` key that resolves neither bare nor in the explicit form, or an `[InlinePaths]` property without an index whose own segment another property shadows, for which the registry builds no path either;
-- the subject has parents but no chain to a root;
-- the subject or one on a chain is no longer attached because it is being detached or was detached;
+- a chain ends at a parentless subject other than the configured root, or no chain reaches a trusted root;
+- the registry no longer holds the registration of the subject or of an ancestor on a chain;
 - the registry changed during every attempt to list the paths as of one instant, anywhere in the graph, in which case no path is listed at all;
 - more than 64 paths exist; or
 - the parents are too densely connected for the search budget of 64 parent links per allowed path.
 
 A path deny that fails closed this way still needs its other selectors to match, so giving it one, such as a type or a tag, keeps it from denying members it was not written for.
 
-A root is a subject without parents that the registry still counts as attached (`RegisteredSubject.IsAttached`); the paths of its members have one segment. A subject being detached, a subject below it, and a detached subject whose member a caller still holds are never taken for a root: a question asked during or after the detach sees such a subject either on its old path or with paths that cannot be listed, and a path deny applies either way. The [design](design/authorization.md#patterns-match-member-paths-exactly) explains how the registry's attachment guarantees this. A root assigned into its own graph has a parent and is no root any more, and no other subject becomes one: every path is incomplete, so allow rules with paths match nothing, deny rules with paths match everything and no subject is readable. That fails closed and costs only availability.
+Pass the graph's root subject to `AuthorizationDefinition.Create`. A path starts at that exact instance while it is registered and has no parents. Its own members have one-segment paths. An ordinary child that loses its last parent during a detach cannot become a new root. If the configured root acquires a parent, no path can end at it until it is parentless again. Rules without `Paths` still apply to its members when checked directly.
 
 ### Known limits
 
@@ -98,6 +98,8 @@ A root is a subject without parents that the registry still counts as attached (
 - A deny with paths applies where a subject is now. A principal allowed to change the structure of the graph, by moving a subject, re-keying a dictionary entry, reordering a collection or adding a subject a second time to a collection, can take a subject out of a denied branch. A deny with paths is reliable only while such writes are restricted, so select secrets with `Types`, `Tags` or `Members`, which do not depend on where a subject is.
 
 ## Usage
+
+In this example, `applicationRoot` is the subject instance that owns the graph containing `Home`.
 
 ```csharp
 var execute = new PermissionAction("execute");
@@ -122,11 +124,11 @@ var roles = new[]
 
 PermissionRule[] systemDeny = [new() { Tags = ["secret"], Actions = [PermissionAction.Read, PermissionAction.Write] }];
 
-// Once, and again whenever the roles change.
+// Rebuild when the roles or the trusted root change.
 var definition = AuthorizationDefinition.Create(
     roles, systemDeny,
     knownActions: [PermissionAction.Read, PermissionAction.Write, execute],
-    pathProvider, tagProvider);
+    pathProvider, root: applicationRoot, tagProvider: tagProvider);
 
 // Once per distinct set of role names.
 var policy = definition.Compile(["LightOperator"]);
@@ -136,7 +138,7 @@ policy.IsAllowed(member, execute);     // any known action
 policy.IsVisible(registeredSubject);   // visible at all
 ```
 
-The tag provider may be left out when no rule selects tags.
+Each definition serves one graph. All policies compiled from it use the same root instance. The tag provider may be left out when no rule selects tags.
 
 `IsAllowed(new MemberDescription(parent, name, tags, segment), action)` answers the question for a member that the registry does not hold yet, such as a dynamic property that its first write adds, without adding it: a permission check should never change the graph. The description gives what the policy would otherwise read of the member, its name for `Members`, its tags and its path segment; types and paths come from the subject that would hold it. The answer is the one about the added member as long as the name, tags and segment are what the registry and the tag and path provider give that member, so derive them in one place and test them against the added member.
 
@@ -155,7 +157,7 @@ Give a principal `AuthorizationPolicy.DenyAll` when the definition cannot be cre
 
 ## Performance and threading
 
-A definition and a compiled policy are immutable and safe to share across threads. Every answer rests on the parents and attachment of one instant of the graph, also while subjects move, and an answer during which the registry kept changing, anywhere in the graph, fails closed. Tags, member segments and which `[InlinePaths]` spellings resolve are read live rather than as of that instant, the one exception described under [Threading](design/authorization.md#threading). The common questions allocate nothing, path rules over a chain of single parents included; the exceptions and the measured allocations are in the [design](design/authorization.md#performance). Path rules are the expensive selector: a deny rule with only `Paths` makes every member an allow matched enumerate its subject's paths to prove the deny does not apply. Give a path deny rule another selector (a type, a member glob or a tag) when you can, and put path rules into the roles that need them rather than into a reusable base role. Callers that evaluate many members of one subject, such as a tree browser, should keep their own per-call memo of `IsVisible(subject)`. `IMemberTagProvider.GetTags` is called on every evaluation of a rule with tags, possibly concurrently, so it should return cached arrays; it must never return a default array, for which evaluation throws `InvalidOperationException` naming the provider.
+A definition and a compiled policy are immutable and safe to share across threads. Path and visibility checks read parent links and current registrations at one registry structure version. If the registry changes throughout all attempts, no paths are available for matching and the subject is hidden. Tags, member segments and which `[InlinePaths]` spellings resolve are read live rather than as of that instant, the one exception described under [Threading](design/authorization.md#threading). The common questions allocate nothing, path rules over a chain of single parents included; the exceptions and the measured allocations are in the [design](design/authorization.md#performance). Path rules are the expensive selector: a deny rule with only `Paths` makes every member an allow matched enumerate its subject's paths to prove the deny does not apply. Give a path deny rule another selector (a type, a member glob or a tag) when you can, and put path rules into the roles that need them rather than into a reusable base role. Callers that evaluate many members of one subject, such as a tree browser, should keep their own per-call memo of `IsVisible(subject)`. `IMemberTagProvider.GetTags` is called on every evaluation of a rule with tags, possibly concurrently, so it should return cached arrays; it must never return a default array, for which evaluation throws `InvalidOperationException` naming the provider.
 
 ## JSON
 
