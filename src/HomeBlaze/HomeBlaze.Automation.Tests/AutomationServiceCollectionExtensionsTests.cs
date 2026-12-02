@@ -26,7 +26,9 @@ public class AutomationServiceCollectionExtensionsTests
     {
         // Arrange
         var services = CreateServices();
-        services.AddHomeBlazeAuthorization(new DefaultPathProvider('/'));
+        // No RootManager is registered, so the service gets no root, as it would before the graph is loaded.
+        services.AddSingleton(serviceProvider => new AuthorizationService(
+            serviceProvider.GetRequiredService<IInterceptorSubjectContext>(), new DefaultPathProvider('/'), () => null));
 
         // Act
         services.AddHomeBlazeAutomation();
