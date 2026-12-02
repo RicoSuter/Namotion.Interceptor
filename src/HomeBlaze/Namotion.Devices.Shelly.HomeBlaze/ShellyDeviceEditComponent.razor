@@ -20,11 +20,30 @@
                   Class="mt-4" />
 
     <MudTextField @bind-Value="_password"
+                  @bind-Value:after="OnFieldChanged"
                   Label="Password (optional)"
                   InputType="InputType.Password"
+                  UserAttributes="_passwordAttributes"
+                  HelperText="@PasswordHelperText"
+                  Disabled="@IsPasswordRemoved"
                   Immediate="true"
-                  OnKeyUp="OnFieldChanged"
                   Class="mt-4" />
+
+    @if (IsPasswordKept)
+    {
+        <MudSwitch T="bool"
+                   @bind-Value="_removePassword"
+                   @bind-Value:after="OnFieldChanged"
+                   Label="Remove the stored password"
+                   Color="Color.Primary"
+                   Class="mt-2" />
+    }
+
+    <MudText Typo="Typo.caption" Class="d-block mt-2">
+        Only needed when authentication is enabled on the device. The username is always admin. Enable authentication on
+        the device first, then save the same password here, and keep a copy of it, because HomeBlaze does not show it
+        again. A password that the device does not require shows as an error.
+    </MudText>
 
     <MudNumericField @bind-Value="_pollingIntervalSeconds"
                      Label="Polling Interval (seconds)"
@@ -92,19 +111,38 @@
     private string _name = string.Empty;
     private string? _hostAddress;
     private string? _password;
+    private bool _removePassword;
     private int _pollingIntervalSeconds = 15;
     private int _retryIntervalSeconds = 30;
 
     private string _originalName = string.Empty;
     private string? _originalHostAddress;
-    private string? _originalPassword;
     private int _originalPollingIntervalSeconds = 15;
     private int _originalRetryIntervalSeconds = 30;
+
+    // Keeps the browser from autofilling another stored password.
+    private readonly Dictionary<string, object?> _passwordAttributes = new() { ["autocomplete"] = "new-password" };
+
+    private bool HasStoredPassword => !string.IsNullOrEmpty(DeviceSubject?.Password);
+
+    // The stored password is kept only for the host it was stored with, so that it is never used for another host.
+    private bool IsPasswordKept => HasStoredPassword && _hostAddress == DeviceSubject?.HostAddress;
+
+    private bool IsPasswordRemoved => IsPasswordKept && _removePassword;
+
+    private string PasswordHelperText => (IsPasswordKept, HasStoredPassword) switch
+    {
+        _ when IsPasswordRemoved => "Saving removes the current password",
+        (true, _) => "Leave empty to keep the current password",
+        (false, true) => "Enter the password again: the host address has changed, so saving removes the current password",
+        _ => "Leave empty when the device has no password"
+    };
 
     public bool IsValid => !string.IsNullOrWhiteSpace(_hostAddress);
     public bool IsDirty => _name != _originalName ||
                            _hostAddress != _originalHostAddress ||
-                           _password != _originalPassword ||
+                           !string.IsNullOrEmpty(_password) ||
+                           IsPasswordRemoved ||
                            _pollingIntervalSeconds != _originalPollingIntervalSeconds ||
                            _retryIntervalSeconds != _originalRetryIntervalSeconds;
 
@@ -117,13 +155,11 @@
         {
             _name = DeviceSubject.Name;
             _hostAddress = DeviceSubject.HostAddress;
-            _password = DeviceSubject.Password;
             _pollingIntervalSeconds = (int)DeviceSubject.PollingInterval.TotalSeconds;
             _retryIntervalSeconds = (int)DeviceSubject.RetryInterval.TotalSeconds;
 
             _originalName = _name;
             _originalHostAddress = _hostAddress;
-            _originalPassword = _password;
             _originalPollingIntervalSeconds = _pollingIntervalSeconds;
             _originalRetryIntervalSeconds = _retryIntervalSeconds;
 
@@ -151,16 +187,30 @@
     {
         if (DeviceSubject != null && IsValid)
         {
-            DeviceSubject.Name = _name;
-            DeviceSubject.HostAddress = _hostAddress;
+            // Read before the password is removed, which changes IsPasswordRemoved.
+            var password = IsPasswordRemoved ? null : _password;
 
-            DeviceSubject.Password = _password;
+            DeviceSubject.Name = _name;
+
+            if (!IsPasswordKept || _removePassword)
+            {
+                DeviceSubject.Password = null;
+            }
+
+            DeviceSubject.HostAddress = _hostAddress;
+            if (!string.IsNullOrEmpty(password))
+            {
+                DeviceSubject.Password = password;
+            }
+
+            _password = null;
+            _removePassword = false;
+
             DeviceSubject.PollingInterval = TimeSpan.FromSeconds(_pollingIntervalSeconds);
             DeviceSubject.RetryInterval = TimeSpan.FromSeconds(_retryIntervalSeconds);
 
             _originalName = _name;
             _originalHostAddress = _hostAddress;
-            _originalPassword = _password;
             _originalPollingIntervalSeconds = _pollingIntervalSeconds;
             _originalRetryIntervalSeconds = _retryIntervalSeconds;
 

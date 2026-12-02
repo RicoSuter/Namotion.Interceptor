@@ -4,6 +4,7 @@ using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Common;
 using HomeBlaze.Abstractions.Devices.Covers;
 using HomeBlaze.Abstractions.Sensors;
+using Namotion.Devices.Shelly.Authentication;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Registry.Attributes;
 
@@ -120,10 +121,10 @@ public partial class ShellyCover :
     public bool Close_IsEnabled => _device.IsConnected && ShutterState is not (RollerShutterState.Closed or RollerShutterState.Closing);
 
     // Disabled only while the cover is known to stand still, so a state that is not known yet or lags behind the
-    // motor never blocks stopping it.
+    // motor never blocks stopping it. The device also executes it while it only limits requests.
     [Derived]
     [PropertyAttribute("Stop", KnownAttributes.IsEnabled)]
-    public bool Stop_IsEnabled => _device.IsConnected &&
+    public bool Stop_IsEnabled => (_device.IsConnected || _device.IsThrottled) &&
         (IsMoving == true || ShutterState is not (RollerShutterState.Open or RollerShutterState.Closed or RollerShutterState.PartiallyOpen));
 
     public ShellyCover(ShellyDevice device, int index)
@@ -148,25 +149,19 @@ public partial class ShellyCover :
     [Operation(Title = "Open", Icon = "KeyboardArrowUp", Position = 1)]
     public async Task OpenAsync(CancellationToken cancellationToken)
     {
-        using var client = _device.CreateHttpClient();
-        using var response = await client.GetAsync($"http://{_device.HostAddress}/rpc/Cover.Open?id={Index}", cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await _device.SendCommandAsync($"cover:{Index}", $"/rpc/Cover.Open?id={Index}", ShellyRequestKind.Command, cancellationToken);
     }
 
     [Operation(Title = "Close", Icon = "KeyboardArrowDown", Position = 2)]
     public async Task CloseAsync(CancellationToken cancellationToken)
     {
-        using var client = _device.CreateHttpClient();
-        using var response = await client.GetAsync($"http://{_device.HostAddress}/rpc/Cover.Close?id={Index}", cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await _device.SendCommandAsync($"cover:{Index}", $"/rpc/Cover.Close?id={Index}", ShellyRequestKind.Command, cancellationToken);
     }
 
     [Operation(Title = "Stop", Icon = "Stop", Position = 3)]
     public async Task StopAsync(CancellationToken cancellationToken)
     {
-        using var client = _device.CreateHttpClient();
-        using var response = await client.GetAsync($"http://{_device.HostAddress}/rpc/Cover.Stop?id={Index}", cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await _device.SendCommandAsync($"cover:{Index}", $"/rpc/Cover.Stop?id={Index}", ShellyRequestKind.Stop, cancellationToken);
     }
 
     [Operation]
@@ -176,8 +171,6 @@ public partial class ShellyCover :
     {
         // Shelly API expects 0=closed, 100=open; HomeBlaze Position is 0=open, 1=closed
         var apiPosition = (int)((1m - Math.Clamp(position, 0m, 1m)) * 100);
-        using var client = _device.CreateHttpClient();
-        using var response = await client.GetAsync($"http://{_device.HostAddress}/rpc/Cover.GoToPosition?id={Index}&pos={apiPosition}", cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await _device.SendCommandAsync($"cover:{Index}", $"/rpc/Cover.GoToPosition?id={Index}&pos={apiPosition}", ShellyRequestKind.Command, cancellationToken);
     }
 }
