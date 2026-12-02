@@ -317,6 +317,7 @@ public sealed class AgentMcpListenerTests : IAsyncLifetime
         // Stricter than any sign-in of a host: the fallback policy of the main host refuses every request.
         builder.Services.AddAuthorization(options =>
             options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAssertion(_ => false).Build());
+        AddAuthorizationWithoutGraph(builder.Services);
         builder.Services.AddHomeBlazeAgents();
         await using var app = builder.Build();
         app.UseAuthentication();
