@@ -16,6 +16,15 @@ internal sealed class SubjectTypes(IEnumerable<Assembly> assemblies)
     public bool Contains(Type type) =>
         type.IsInterface ? _interfaces.Contains(GetDefinition(type)) : type.IsAssignableTo(typeof(IInterceptorSubject));
 
+    /// <summary>
+    /// Gets whether the type is a subject, or holds subjects, such as an array, a collection, a dictionary or a tuple of
+    /// subjects.
+    /// </summary>
+    public bool ContainsAny(Type type) =>
+        Contains(type) ||
+        (type.GetElementType() is { } elementType && ContainsAny(elementType)) ||
+        type.GetGenericArguments().Any(ContainsAny);
+
     /// <summary>Gets the definition of a generic type, else the type.</summary>
     public static Type GetDefinition(Type type) =>
         type is { IsGenericType: true, IsGenericTypeDefinition: false } ? type.GetGenericTypeDefinition() : type;

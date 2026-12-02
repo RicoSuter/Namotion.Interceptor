@@ -27,10 +27,18 @@ public partial class SampleSubject : ISampleState
 
     public partial Dictionary<string, SampleSubject> Items { get; set; }
 
+    public partial ISampleState? State { get; set; }
+
+    public partial ISampleState[] States { get; set; }
+
+    public partial Dictionary<string, ISampleState> StatesByName { get; set; }
+
     public SampleSubject()
     {
         Children = [];
         Items = [];
+        States = [];
+        StatesByName = [];
     }
 
     public string Describe() => $"{Name}: {Level}";
@@ -71,6 +79,9 @@ internal static class ComponentReadSamples
             }
 
             builder.AddContent(7, child is null ? null : Permissions.Read(child, static s => s.Name, "missing"));
+            builder.AddContent(8, Permissions.Read(subject, static s => s.State, null)?.GetHashCode());
+            builder.AddContent(9, Permissions.ReadSubjects(subject, static s => s.States).Count());
+            builder.AddContent(10, Permissions.ReadSubjects(subject, static s => s.StatesByName).Count());
             _ = subject?.Name;
         }
     }
@@ -173,6 +184,57 @@ internal static class ComponentReadSamples
     {
         protected override void BuildRenderTree(RenderTreeBuilder builder) =>
             builder.AddContent(0, Permissions.Read(Subject, static s => s.Name, Subject!.Child?.Name));
+    }
+
+    internal sealed class CollectionOfAnInterface : SampleComponent
+    {
+        protected override void BuildRenderTree(RenderTreeBuilder builder) =>
+            builder.AddContent(0, Permissions.Read(Subject, static s => s.States, []).Length);
+    }
+
+    internal sealed class DictionaryOfAnInterface : SampleComponent
+    {
+        protected override void BuildRenderTree(RenderTreeBuilder builder)
+        {
+            if (Permissions.TryRead(Subject, static s => s.StatesByName, out var states))
+            {
+                builder.AddContent(0, states.Count);
+            }
+        }
+    }
+
+    // The source text of a getter is passed by hand only to show that the guard catches it.
+#pragma warning disable S3236
+    internal sealed class GetterTextOfAnotherProperty : SampleComponent
+    {
+        protected override void BuildRenderTree(RenderTreeBuilder builder) =>
+            builder.AddContent(0, Permissions.Read(Subject, static s => s.Name, null, "s => s.Level"));
+    }
+
+    internal sealed class MethodGroupGetter : SampleComponent
+    {
+        protected override void BuildRenderTree(RenderTreeBuilder builder) =>
+            builder.AddContent(0, Permissions.Read(Subject, GetName, null, "s => s.Name"));
+
+        private static string? GetName(SampleSubject subject) => subject.Name;
+    }
+
+    internal sealed class MethodGroupGetterAlsoCalled : SampleComponent
+    {
+        protected override void BuildRenderTree(RenderTreeBuilder builder)
+        {
+            builder.AddContent(0, Permissions.Read(Subject, GetLevel, null, "s => s.Level"));
+            builder.AddContent(1, GetLevel(Subject!));
+        }
+
+        private static int? GetLevel(SampleSubject subject) => subject.Level;
+    }
+#pragma warning restore S3236
+
+    internal sealed class ChainedGetter : SampleComponent
+    {
+        protected override void BuildRenderTree(RenderTreeBuilder builder) =>
+            builder.AddContent(0, Permissions.Read(Subject, static s => s.Child!.Name, null));
     }
 
     internal sealed class GetterInvoked : SampleComponent

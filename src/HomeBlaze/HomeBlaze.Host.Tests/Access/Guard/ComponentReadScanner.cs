@@ -16,7 +16,9 @@ internal readonly record struct UncheckedRead(Type Reader, Type SubjectType, str
 /// <summary>
 /// Finds the unchecked reads of a component: those of its own methods and of its base classes, and, followed from there,
 /// those of the methods it calls and of the components it renders. A lambda that the component only passes as the getter of
-/// a read method of the permissions, such as <c>static device => device.Title</c>, reads checked.
+/// a read method of the permissions, such as <c>static device => device.Title</c>, reads checked when it reads only the
+/// property that the constant source text passed with it names, and when <c>Read</c> or <c>TryRead</c> do not get a value
+/// that holds subjects, such as a collection of them.
 /// </summary>
 /// <param name="assemblies">The assemblies whose code is followed.</param>
 /// <param name="subjectTypes">The types whose members are members of subjects.</param>

@@ -26,8 +26,11 @@ namespace HomeBlaze.Host.Tests.Access.Guard;
 /// a subject, which needs the type of <c>x</c>, and a read can be written in many forms, such as a pattern, while the
 /// compiled code has one call of the getter with its type for all of them, also in lambdas, async methods, base classes,
 /// helper classes and child components. <see cref="MethodReadScan"/> then follows the value to its use. A getter lambda
-/// counts as checked when the widget only passes it as the getter of a read method of the permissions, which checks the
-/// property before it runs the getter and accepts only a lambda that reads one property of its parameter.
+/// counts as checked when the widget only passes it as the getter of a read method of the permissions, the lambda only
+/// reads the property that the constant source text passed with it names, and <c>Read</c> or <c>TryRead</c> do not get a
+/// value that holds subjects, such as a collection typed as a subject interface. The read method checks the property that
+/// the text names before it runs the getter; at runtime it enforces only the form of the text, so that the lambda reads
+/// the property its text names is checked here.
 /// </para>
 /// <para>
 /// Every component registered as a widget is scanned. The project file references the libraries by their names, so a new
