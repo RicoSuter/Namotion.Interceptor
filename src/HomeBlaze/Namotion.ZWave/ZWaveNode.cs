@@ -1,0 +1,72 @@
+using System.Collections.Immutable;
+using Namotion.ZWave.Network;
+
+namespace Namotion.ZWave;
+
+/// <summary>
+/// A node of the network. The object stays the same while the node is in the network, so subscriptions on it stay valid;
+/// its properties read immutable snapshots that the controller replaces on its dispatch loop.
+/// </summary>
+public sealed class ZWaveNode
+{
+    private volatile NodeState _state;
+
+    internal ZWaveNode(ZWaveNetwork network, byte id, ZWaveProtocolInfo protocolInfo, ZWaveNodeStatus status)
+    {
+        Network = network;
+        Id = id;
+        _state = new NodeState(protocolInfo, status, [new ZWaveEndpoint(this, 0)]);
+        Warnings = new WarningLimiter(network.Options.TimeProvider, WarningLimiter.OneMinute);
+        SendQueue = new NodeSendQueue(network, this);
+    }
+
+    /// <summary>The node ID, 1 to 232.</summary>
+    public byte Id { get; }
+
+    public ZWaveProtocolInfo ProtocolInfo => _state.ProtocolInfo;
+
+    public ZWaveNodeStatus Status => _state.Status;
+
+    /// <summary>The root device at index 0, then the Multi Channel endpoints in ascending index order.</summary>
+    public ImmutableArray<ZWaveEndpoint> Endpoints => _state.Endpoints;
+
+    /// <summary>
+    /// The node sent a command: a report, a notification, a Get or a command that was not decoded, once per command of a
+    /// frame, also the reports that answer <see cref="ZWaveEndpoint.GetAsync{TReport}"/>. Raised on the dispatch loop in the
+    /// order the commands arrived, before <see cref="ZWaveController.CommandReceived"/>; a handler that throws is logged and
+    /// the next handlers still run. A handler must not block, as it delays every other state change and event.
+    /// </summary>
+    public event EventHandler<ZWaveCommandReceivedEventArgs>? CommandReceived;
+
+    /// <summary>
+    /// Sends No Operation once and returns whether the node acknowledged it. The ping does not wait in the node's queue: it
+    /// is written at once, also while the node is asleep, a command waits for the node's wake-up or a Get waits for its
+    /// report. A node that does not acknowledge becomes <see cref="ZWaveNodeStatus.Dead"/>, or
+    /// <see cref="ZWaveNodeStatus.Asleep"/> when it can sleep, unless it sent a frame meanwhile. When a listening node
+    /// becomes dead, the commands queued for it fail as presumed dead.
+    /// </summary>
+    /// <exception cref="ZWaveTimeoutException">The controller did not acknowledge, answer or report the transmission in time.</exception>
+    /// <exception cref="ZWaveControllerException">The controller rejected the request.</exception>
+    /// <exception cref="ZWaveConnectionException">The connection failed.</exception>
+    /// <exception cref="ObjectDisposedException">The controller was disposed.</exception>
+    /// <exception cref="OperationCanceledException">The <paramref name="cancellationToken"/> was canceled.</exception>
+    public Task<bool> PingAsync(CancellationToken cancellationToken = default) => SendQueue.PingAsync(cancellationToken);
+
+    internal ZWaveNetwork Network { get; }
+
+    /// <summary>The node's requests, written one at a time in their order.</summary>
+    internal NodeSendQueue SendQueue { get; }
+
+    /// <summary>Limits the Warnings about this node, such as retries and unknown commands, to one per minute.</summary>
+    internal WarningLimiter Warnings { get; }
+
+    /// <summary>The current snapshot; replaced only on the dispatch loop.</summary>
+    internal NodeState State
+    {
+        get => _state;
+        set => _state = value;
+    }
+
+    /// <summary>Raises <see cref="CommandReceived"/>; called on the dispatch loop.</summary>
+    internal void OnCommandReceived(ZWaveCommandReceivedEventArgs args) => EventInvoker.Raise(CommandReceived, this, args, Network.Logger);
+}

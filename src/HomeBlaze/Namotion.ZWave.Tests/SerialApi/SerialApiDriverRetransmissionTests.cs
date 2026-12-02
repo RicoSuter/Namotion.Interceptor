@@ -61,7 +61,7 @@ public class SerialApiDriverRetransmissionTests
         Assert.Equal(TimeSpan.FromMilliseconds(4400), thirdAcknowledgementTimer.StartedAt);
         var failure = Assert.IsType<ZWaveConnectionException>(exception);
         Assert.Contains("stopped responding", failure.Message);
-        Assert.Same(failure, await Record.ExceptionAsync(() => driver.Completion.WaitAsync(TestTimeouts.Default)));
+        Assert.Same(await Record.ExceptionAsync(() => driver.Completion.WaitAsync(TestTimeouts.Default)), failure.InnerException);
         Assert.Equal(3, stick.ReceivedDataFrames.Count);
     }
 

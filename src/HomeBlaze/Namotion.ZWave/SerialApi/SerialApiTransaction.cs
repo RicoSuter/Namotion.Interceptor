@@ -2,42 +2,95 @@ namespace Namotion.ZWave.SerialApi;
 
 /// <summary>
 /// A request queued in the driver. Canceling its token completes it at once; the driver skips it when it is still queued.
-/// While it is in flight, the send loop starts its attempts and the read loop completes their acknowledgement and the response.
+/// While it is in flight, the send loop starts its attempts and the read loop completes their acknowledgement, the response
+/// and the callback.
 /// </summary>
 internal sealed class SerialApiTransaction
 {
+    private static readonly Task NeverCompleted = new TaskCompletionSource().Task;
+
     private readonly TaskCompletionSource<DataFrame> _result = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly TaskCompletionSource<DataFrame>? _response;
+    private readonly TaskCompletionSource<DataFrame>? _callback;
+    private readonly TaskCompletionSource? _cancellationRequested;
     private readonly CancellationTokenRegistration _cancellationRegistration;
     private volatile Attempt? _acknowledgement;
 
     // Set by the read loop when any attempt got an ACK, NAK or CAN, also one that came after its attempt timed out.
     private volatile bool _answered;
 
-    // Written only by the read loop, which handles the ACK and the response in their order on the line; the send loop
-    // reads it after a retransmission delay.
+    // Written only by the read loop, which handles the ACK, the response and the callback in their order on the line; the
+    // send loop reads it after a retransmission delay.
     private volatile bool _acknowledged;
 
-    public SerialApiTransaction(byte function, byte[] frame, bool expectsResponse, CancellationToken cancellationToken)
+    /// <exception cref="ArgumentOutOfRangeException">The payload, with the callback ID if the request has one, does not fit into a frame.</exception>
+    public SerialApiTransaction(byte function, ReadOnlyMemory<byte> payload, bool expectsResponse, SerialApiCallback? callback, CancellationToken cancellationToken)
     {
         Function = function;
-        Frame = frame;
+        Callback = callback;
+
+        // Encoded here, so that a payload that does not fit fails the caller before anything is queued.
+        Frame = FrameEncoder.Encode(FrameType.Request, function, payload.Span, reservedBytes: callback?.UsesCallbackId == true ? 1 : 0);
+
         if (expectsResponse)
         {
             _response = new TaskCompletionSource<DataFrame>(TaskCreationOptions.RunContinuationsAsynchronously);
         }
 
+        if (callback is not null)
+        {
+            _callback = new TaskCompletionSource<DataFrame>(TaskCreationOptions.RunContinuationsAsynchronously);
+            if (callback.AbortsSendData && cancellationToken.CanBeCanceled)
+            {
+                _cancellationRequested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            }
+        }
+
         if (cancellationToken.CanBeCanceled)
         {
             _cancellationRegistration = cancellationToken.Register(
-                static (state, token) => ((SerialApiTransaction)state!)._result.TrySetCanceled(token),
+                static (state, token) =>
+                {
+                    var transaction = (SerialApiTransaction)state!;
+                    transaction._result.TrySetCanceled(token);
+                    transaction._cancellationRequested?.TrySetResult();
+                },
                 this);
         }
     }
 
     public byte Function { get; }
 
+    /// <summary>
+    /// Whether the send loop takes the transaction before the queued ones that are not immediate, such as a reply a device
+    /// waits for; the transaction in flight is never preempted.
+    /// </summary>
+    public bool IsImmediate { get; init; }
+
+    /// <summary>
+    /// The encoded request frame. For a request with a callback ID, it holds the ID once <see cref="AssignCallbackId"/> ran.
+    /// </summary>
     public byte[] Frame { get; }
+
+    /// <summary>
+    /// The callback the request expects after its response, or <c>null</c> for a request without one.
+    /// </summary>
+    public SerialApiCallback? Callback { get; }
+
+    /// <summary>
+    /// The callback ID of the request, 0 when it has none. Set by the send loop before the first write.
+    /// </summary>
+    public byte CallbackId { get; private set; }
+
+    /// <summary>
+    /// The callback frame, or <c>null</c> for a request without a callback.
+    /// </summary>
+    public Task<DataFrame>? CallbackResult => _callback?.Task;
+
+    /// <summary>
+    /// Completes when the caller cancels a request whose callback aborts SendData; never completes otherwise.
+    /// </summary>
+    public Task CancellationRequested => _cancellationRequested?.Task ?? NeverCompleted;
 
     /// <summary>
     /// The caller's result.
@@ -126,13 +179,31 @@ internal sealed class SerialApiTransaction
         _acknowledged && response.Function == Function && _response?.TrySetResult(response) == true;
 
     /// <summary>
-    /// Ends the current attempt and the response wait with an exception. The send loop may await neither of them,
-    /// such as an attempt that already timed out, so the exception is marked as observed.
+    /// Assigns the callback ID and writes it into the frame as the last payload byte. Called by the send loop before the
+    /// first write.
+    /// </summary>
+    public void AssignCallbackId(byte callbackId)
+    {
+        CallbackId = callbackId;
+        Frame[^2] = callbackId;
+        Frame[^1] = FrameEncoder.ComputeChecksum(Frame.AsSpan(1, Frame.Length - 2));
+    }
+
+    /// <summary>
+    /// Completes the callback when it matches this request and follows its ACK. Called by the read loop.
+    /// </summary>
+    public bool TryCallback(DataFrame frame) =>
+        _acknowledged && Callback is { } callback && callback.Matches(frame, CallbackId) && _callback!.TrySetResult(frame);
+
+    /// <summary>
+    /// Ends the current attempt, the response wait and the callback wait with an exception. The send loop may await none
+    /// of them, such as an attempt that already timed out, so the exception is marked as observed.
     /// </summary>
     public void FailExchange(Exception exception)
     {
         FailObserved(_acknowledgement, exception);
         FailObserved(_response, exception);
+        FailObserved(_callback, exception);
     }
 
     private static void FailObserved<T>(TaskCompletionSource<T>? source, Exception exception)

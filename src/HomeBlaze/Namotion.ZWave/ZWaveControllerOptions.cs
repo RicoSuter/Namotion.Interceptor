@@ -11,6 +11,11 @@ public sealed record ZWaveControllerOptions
     // The longest timeout Task.Delay and Task.WaitAsync accept.
     private static readonly TimeSpan MaximumTimeout = TimeSpan.FromMilliseconds(uint.MaxValue - 1);
 
+    // The ranges zwave-js enforces for these timeouts.
+    private static readonly TimeSpan MinimumCallbackTimeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan MinimumSendDataAbortTimeout = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan SendDataAbortMargin = TimeSpan.FromSeconds(5);
+
     /// <summary>
     /// How long to wait for the controller to acknowledge a frame, and for a write to complete; a write that takes longer
     /// fails the connection. Default: 1600 ms.
@@ -34,6 +39,43 @@ public sealed record ZWaveControllerOptions
     public int MaximumSendAttempts { get; init; } = 3;
 
     /// <summary>
+    /// How long to wait for the callback of a request after its response, such as the transmit report of SendData; at
+    /// least 10 s. Default: 30 s. A slow 500-series controller may need up to 65 s.
+    /// </summary>
+    public TimeSpan CallbackTimeout { get; init; } = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// How long after its response a SendData waits for its callback before SendDataAbort is written; the callback is still
+    /// awaited until <see cref="CallbackTimeout"/>. At least 5 s and at most <see cref="CallbackTimeout"/> - 5 s.
+    /// Default: 20 s.
+    /// </summary>
+    public TimeSpan SendDataAbortTimeout { get; init; } = TimeSpan.FromSeconds(20);
+
+    /// <summary>
+    /// How long a Get waits for the node's report after the node acknowledged the Get. Default: 1 s.
+    /// </summary>
+    public TimeSpan ReportTimeout { get; init; } = TimeSpan.FromSeconds(1);
+
+    /// <summary>
+    /// How often a command is sent to a node that does not acknowledge it, 1 to 5. Pings are sent once. Default: 3.
+    /// </summary>
+    public int SendDataAttempts { get; init; } = 3;
+
+    /// <summary>
+    /// How long the queue of a node that can sleep must be idle after the node woke up before Wake Up No More Information
+    /// sends it back to sleep. Default: 250 ms.
+    /// </summary>
+    public TimeSpan SendToSleepDelay { get; init; } = TimeSpan.FromMilliseconds(250);
+
+    /// <summary>
+    /// The nodes the controller sends frames to on its own, such as Supervision answers; null for all nodes. Reports of
+    /// other nodes are still raised, and explicit calls such as <see cref="ZWaveEndpoint.SendAsync"/> are not restricted.
+    /// <see cref="ZWaveController.ConnectAsync"/> takes a snapshot of the set, so changing it afterwards has no effect.
+    /// Default: null.
+    /// </summary>
+    public IReadOnlySet<byte>? ActiveNodeIds { get; init; }
+
+    /// <summary>
     /// The time provider of every timeout and delay.
     /// </summary>
     public TimeProvider TimeProvider { get; init; } = TimeProvider.System;
@@ -45,6 +87,15 @@ public sealed record ZWaveControllerOptions
         ValidateTimeout(FrameDeliveryTimeout);
         ArgumentOutOfRangeException.ThrowIfLessThan(MaximumSendAttempts, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(MaximumSendAttempts, 10);
+        ValidateTimeout(CallbackTimeout);
+        ValidateTimeout(SendDataAbortTimeout);
+        ValidateTimeout(ReportTimeout);
+        ValidateTimeout(SendToSleepDelay);
+        ArgumentOutOfRangeException.ThrowIfLessThan(CallbackTimeout, MinimumCallbackTimeout);
+        ArgumentOutOfRangeException.ThrowIfLessThan(SendDataAbortTimeout, MinimumSendDataAbortTimeout);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(SendDataAbortTimeout, CallbackTimeout - SendDataAbortMargin);
+        ArgumentOutOfRangeException.ThrowIfLessThan(SendDataAttempts, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(SendDataAttempts, 5);
         ArgumentNullException.ThrowIfNull(TimeProvider);
     }
 

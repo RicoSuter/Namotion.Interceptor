@@ -1,0 +1,97 @@
+using Namotion.ZWave.CommandClasses;
+using Namotion.ZWave.Network;
+
+namespace Namotion.ZWave;
+
+/// <summary>
+/// The root device (index 0) or a Multi Channel endpoint of a node. The object stays the same while the node is in the
+/// network; its command class sets are replaced, never changed.
+/// </summary>
+public sealed class ZWaveEndpoint
+{
+    private volatile EndpointState _state = EndpointState.Empty;
+
+    internal ZWaveEndpoint(ZWaveNode node, byte index)
+    {
+        Node = node;
+        Index = index;
+    }
+
+    public ZWaveNode Node { get; }
+
+    /// <summary>The endpoint index: 0 for the root device, 1 to 127 for a Multi Channel endpoint.</summary>
+    public byte Index { get; }
+
+    /// <summary>
+    /// The command classes the endpoint supports, with the version the node reported; 0 until the version was queried.
+    /// </summary>
+    public IReadOnlyDictionary<ZWaveCommandClassId, byte> SupportedCommandClasses => _state.Supported;
+
+    /// <summary>The command classes the endpoint controls, with the version the node reported; 0 until queried.</summary>
+    public IReadOnlyDictionary<ZWaveCommandClassId, byte> ControlledCommandClasses => _state.Controlled;
+
+    /// <summary>Whether the endpoint supports the command class.</summary>
+    public bool Supports(ZWaveCommandClassId commandClass) => _state.Supported.ContainsKey(commandClass);
+
+    /// <summary>
+    /// Sends a command to the endpoint in the version the endpoint reported for its command class (version 1 until the
+    /// interview queried it) and completes when the node acknowledged it. The commands of one node are written in the
+    /// order they were sent; a node that does not acknowledge gets up to <see cref="ZWaveControllerOptions.SendDataAttempts"/>
+    /// attempts. A command to a node that can sleep waits while the node is asleep, and when the node does not acknowledge
+    /// it, the node is asleep and the command waits for its next wake-up without counting the attempt; only
+    /// <paramref name="cancellationToken"/> bounds that wait. Canceling a command that is still queued removes it; once
+    /// written, the controller finishes it.
+    /// </summary>
+    /// <exception cref="ArgumentNullException"><paramref name="command"/> is <c>null</c>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The command needs a later command class version than the endpoint supports, or a value does not fit its field; thrown before anything is queued.</exception>
+    /// <exception cref="InvalidOperationException">The command's parameters are inconsistent, see <see cref="IZWaveCommand.EncodePayload"/>; thrown before anything is queued.</exception>
+    /// <exception cref="ZWaveTransmitException">The node acknowledged no attempt, or the controller reported another transmission failure for the last attempt; or a listening node acknowledged no attempt of an earlier command or ping, so it is presumed dead and this one was not sent.</exception>
+    /// <exception cref="ZWaveTimeoutException">The controller did not acknowledge, answer or report the transmission in time.</exception>
+    /// <exception cref="ZWaveControllerException">The controller rejected the request.</exception>
+    /// <exception cref="ZWaveConnectionException">The connection failed.</exception>
+    /// <exception cref="ObjectDisposedException">The controller was disposed.</exception>
+    /// <exception cref="OperationCanceledException">The <paramref name="cancellationToken"/> was canceled.</exception>
+    public Task SendAsync(IZWaveCommand command, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        return Node.SendQueue.SendAsync(CommandEncoding.Encode(this, command), cancellationToken);
+    }
+
+    /// <summary>
+    /// Sends a Get like <see cref="SendAsync"/> and returns the endpoint's report: the next <typeparamref name="TReport"/>
+    /// from this node and endpoint that <paramref name="predicate"/> accepts, within
+    /// <see cref="ZWaveControllerOptions.ReportTimeout"/> after the node acknowledged the Get. The node's next command is
+    /// written only after the report or the timeout. The report is raised as <see cref="ZWaveNode.CommandReceived"/> too. A Get
+    /// to a node that is asleep waits for its wake-up like <see cref="SendAsync"/>. The Get waits for its report from when it is
+    /// queued for writing to the controller, also during the retry delay of a jammed transmission, so that a report before the
+    /// transmit report counts; a report the node sends on its own meanwhile answers it too.
+    /// </summary>
+    /// <remarks>Pass a <paramref name="predicate"/> when several reports can match, such as reports of different sensor types. The predicate runs on the dispatch loop, so it must not block; when it throws, the Get fails with its exception, also when the transmission fails afterwards.</remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="request"/> is <c>null</c>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The Get needs a later command class version than the endpoint supports, or a value does not fit its field; thrown before anything is queued.</exception>
+    /// <exception cref="InvalidOperationException">The Get's parameters are inconsistent, see <see cref="IZWaveCommand.EncodePayload"/>; thrown before anything is queued.</exception>
+    /// <exception cref="ZWaveTimeoutException">No matching report arrived in time, or the controller did not acknowledge, answer or report the transmission in time.</exception>
+    /// <exception cref="ZWaveTransmitException">The node acknowledged no attempt, or the controller reported another transmission failure for the last attempt; or a listening node acknowledged no attempt of an earlier command or ping, so it is presumed dead and this one was not sent.</exception>
+    /// <exception cref="ZWaveControllerException">The controller rejected the request.</exception>
+    /// <exception cref="ZWaveConnectionException">The connection failed.</exception>
+    /// <exception cref="ObjectDisposedException">The controller was disposed.</exception>
+    /// <exception cref="OperationCanceledException">The <paramref name="cancellationToken"/> was canceled.</exception>
+    public Task<TReport> GetAsync<TReport>(IZWaveCommand request, Func<TReport, bool>? predicate = null, CancellationToken cancellationToken = default)
+        where TReport : class, IZWaveCommand<TReport>
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return GetCoreAsync<TReport>(Node.SendQueue.GetAsync(this, request, predicate, returnsNullOnTimeout: false, cancellationToken));
+    }
+
+    // Without returnsNullOnTimeout the queue completes a Get with its report or fails it.
+    private static async Task<TReport> GetCoreAsync<TReport>(Task<IZWaveCommand?> get)
+        where TReport : class, IZWaveCommand<TReport> =>
+        (TReport)(await get.ConfigureAwait(false))!;
+
+    /// <summary>The current snapshot; replaced only on the dispatch loop.</summary>
+    internal EndpointState State
+    {
+        get => _state;
+        set => _state = value;
+    }
+}

@@ -51,6 +51,13 @@ internal sealed class FakeZWaveStick : IZWaveTransport
     /// </summary>
     public bool ThrowsOnDispose { get; init; }
 
+    /// <summary>
+    /// Answers each acknowledged request frame: the returned frames are sent to the host in order after the ACK, in place
+    /// of the fixed response of the function. Returning null falls back to the fixed response. Called under the stick's
+    /// lock, so it must not call members of the stick that take it.
+    /// </summary>
+    public Func<DataFrame, IReadOnlyList<byte[]>?>? RequestHandler { get; set; }
+
     public bool IsDisposed => _stream?.IsDisposed == true;
 
     /// <summary>
@@ -78,7 +85,8 @@ internal sealed class FakeZWaveStick : IZWaveTransport
 
     /// <summary>
     /// Creates a stick that answers the startup requests like a 500-series static controller
-    /// with home ID 0xC0FFEE01, own node ID 1 and the nodes 1, 2 and 5.
+    /// with home ID 0xC0FFEE01, own node ID 1 and the nodes 1, 2 and 5, which GetNodeProtocolInfo all reports as
+    /// listening binary switches.
     /// </summary>
     public static FakeZWaveStick CreateWithController()
     {
@@ -92,6 +100,7 @@ internal sealed class FakeZWaveStick : IZWaveTransport
         nodeBitmask[0] = 0b0001_0011;
         stick.SetResponse(FunctionId.GetSerialApiInitData, [0x05, 0x08, 29, .. nodeBitmask, 0x05, 0x00]);
         stick.SetResponse(FunctionId.GetControllerCapabilities, 0x1C);
+        stick.SetResponse(FunctionId.GetNodeProtocolInfo, 0xD3, 0x9C, 0x01, 0x04, 0x10, 0x01);
         return stick;
     }
 
@@ -162,44 +171,55 @@ internal sealed class FakeZWaveStick : IZWaveTransport
     internal void OnHostWrite(ReadOnlySpan<byte> bytes)
     {
         var replies = new List<byte[]>();
+
+        // The replies are pushed under the lock, so that a test that sees a received frame also knows its ACK and response
+        // are on the line before anything the test sends itself, such as a callback.
         lock (_lock)
         {
             _parser.Append(bytes);
             while (_parser.TryRead(out var frame))
             {
                 _receivedFrames.Add(frame);
-                if (frame.Kind != FrameKind.Data || frame.Data.Type != FrameType.Request)
+                if (frame.Kind == FrameKind.Data && frame.Data.Type == FrameType.Request)
                 {
-                    continue;
-                }
-
-                if (_acknowledgements.TryDequeue(out var header))
-                {
-                    replies.Add([header]);
-                    if (header != FrameHeader.Ack)
-                    {
-                        continue;
-                    }
-                }
-                else if (AcknowledgesFrames)
-                {
-                    replies.Add([FrameHeader.Ack]);
-                }
-                else
-                {
-                    continue;
-                }
-
-                if (_responses.TryGetValue(frame.Data.Function, out var payload))
-                {
-                    replies.Add(FrameEncoder.Encode(FrameType.Response, frame.Data.Function, payload));
+                    AddReplies(frame.Data, replies);
                 }
             }
+
+            foreach (var reply in replies)
+            {
+                GetStream().Push(reply);
+            }
+        }
+    }
+
+    // Called under the lock.
+    private void AddReplies(DataFrame request, List<byte[]> replies)
+    {
+        if (_acknowledgements.TryDequeue(out var header))
+        {
+            replies.Add([header]);
+            if (header != FrameHeader.Ack)
+            {
+                return;
+            }
+        }
+        else if (AcknowledgesFrames)
+        {
+            replies.Add([FrameHeader.Ack]);
+        }
+        else
+        {
+            return;
         }
 
-        foreach (var reply in replies)
+        if (RequestHandler?.Invoke(request) is { } handled)
         {
-            GetStream().Push(reply);
+            replies.AddRange(handled);
+        }
+        else if (_responses.TryGetValue(request.Function, out var payload))
+        {
+            replies.Add(FrameEncoder.Encode(FrameType.Response, request.Function, payload));
         }
     }
 

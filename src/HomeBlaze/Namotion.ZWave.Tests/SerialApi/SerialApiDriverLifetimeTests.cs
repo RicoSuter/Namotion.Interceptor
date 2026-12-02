@@ -127,6 +127,53 @@ public class SerialApiDriverLifetimeTests
     }
 
     [Fact]
+    public async Task WhenTheConnectionCloses_ThenEveryRequestFailsWithItsOwnExceptionAroundTheConnectionFailure()
+    {
+        // Arrange
+        var stick = new FakeZWaveStick { AcknowledgesFrames = false };
+        await using var driver = await stick.StartDriverAsync();
+        var requests = Enumerable.Range(0, 3).Select(_ => driver.SendRequestAsync(FunctionId.GetControllerId, default, CancellationToken.None)).ToArray();
+        await AsyncTestHelpers.WaitUntilAsync(() => stick.ReceivedDataFrames.Count == 1);
+
+        // Act
+        stick.Disconnect();
+        var failure = await Record.ExceptionAsync(() => driver.Completion.WaitAsync(TestTimeouts.Default));
+        var later = await Record.ExceptionAsync(() => driver.SendRequestAsync(FunctionId.GetControllerId, default, CancellationToken.None).WaitAsync(TestTimeouts.Default));
+        var exceptions = new List<Exception?> { later };
+        foreach (var request in requests)
+        {
+            exceptions.Add(await Record.ExceptionAsync(() => request.WaitAsync(TestTimeouts.Default)));
+        }
+
+        // Assert
+        Assert.IsType<ZWaveConnectionException>(failure);
+        Assert.All(exceptions, exception => Assert.Same(failure, Assert.IsType<ZWaveConnectionException>(exception).InnerException));
+        Assert.Equal(exceptions.Count, exceptions.Distinct(ReferenceEqualityComparer.Instance).Count());
+    }
+
+    [Fact]
+    public async Task WhenDisposed_ThenEveryPendingRequestFailsWithItsOwnException()
+    {
+        // Arrange
+        var stick = new FakeZWaveStick { AcknowledgesFrames = false };
+        var driver = await stick.StartDriverAsync();
+        var requests = Enumerable.Range(0, 3).Select(_ => driver.SendRequestAsync(FunctionId.GetControllerId, default, CancellationToken.None)).ToArray();
+        await AsyncTestHelpers.WaitUntilAsync(() => stick.ReceivedDataFrames.Count == 1);
+
+        // Act
+        await DisposeAsTask(driver).WaitAsync(TestTimeouts.Default);
+        var exceptions = new List<Exception?>();
+        foreach (var request in requests)
+        {
+            exceptions.Add(await Record.ExceptionAsync(() => request.WaitAsync(TestTimeouts.Default)));
+        }
+
+        // Assert
+        Assert.All(exceptions, exception => Assert.IsType<ObjectDisposedException>(exception));
+        Assert.Equal(exceptions.Count, exceptions.Distinct(ReferenceEqualityComparer.Instance).Count());
+    }
+
+    [Fact]
     public async Task WhenTheConnectionClosesBeforeARetransmission_ThenThePendingRequestFailsWithoutWaitingForTheDelay()
     {
         // Arrange

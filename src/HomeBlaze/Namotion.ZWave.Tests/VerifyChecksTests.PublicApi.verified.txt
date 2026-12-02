@@ -12472,6 +12472,12 @@ namespace Namotion.ZWave.Transport
 }
 namespace Namotion.ZWave
 {
+    public sealed class ZWaveCommandReceivedEventArgs : System.EventArgs
+    {
+        public ZWaveCommandReceivedEventArgs(Namotion.ZWave.ZWaveNode node, Namotion.ZWave.CommandClasses.ZWaveReceivedCommand received) { }
+        public Namotion.ZWave.ZWaveNode Node { get; }
+        public Namotion.ZWave.CommandClasses.ZWaveReceivedCommand Received { get; }
+    }
     public sealed class ZWaveConnectionException : Namotion.ZWave.ZWaveException
     {
         public ZWaveConnectionException() { }
@@ -12486,11 +12492,13 @@ namespace Namotion.ZWave
         public Namotion.ZWave.ZWaveLibraryType LibraryType { get; }
         public string LibraryVersion { get; }
         public ushort ManufacturerId { get; }
-        public System.Collections.Immutable.ImmutableArray<byte> NodeIds { get; }
+        public System.Collections.Generic.IReadOnlyDictionary<byte, Namotion.ZWave.ZWaveNode> Nodes { get; }
         public byte OwnNodeId { get; }
         public ushort ProductId { get; }
         public ushort ProductType { get; }
         public string SerialApiVersion { get; }
+        public event System.EventHandler<Namotion.ZWave.ZWaveCommandReceivedEventArgs>? CommandReceived;
+        public event System.EventHandler<Namotion.ZWave.ZWaveNodeStatusChangedEventArgs>? NodeStatusChanged;
         public System.Threading.Tasks.ValueTask DisposeAsync() { }
         public static System.Threading.Tasks.Task<Namotion.ZWave.ZWaveController> ConnectAsync(Namotion.ZWave.Transport.IZWaveTransport transport, Namotion.ZWave.ZWaveControllerOptions? options = null, Microsoft.Extensions.Logging.ILoggerFactory? loggerFactory = null, System.Threading.CancellationToken cancellationToken = default) { }
     }
@@ -12515,10 +12523,27 @@ namespace Namotion.ZWave
     {
         public ZWaveControllerOptions() { }
         public System.TimeSpan AcknowledgementTimeout { get; init; }
+        public System.Collections.Generic.IReadOnlySet<byte>? ActiveNodeIds { get; init; }
+        public System.TimeSpan CallbackTimeout { get; init; }
         public System.TimeSpan FrameDeliveryTimeout { get; init; }
         public int MaximumSendAttempts { get; init; }
+        public System.TimeSpan ReportTimeout { get; init; }
         public System.TimeSpan ResponseTimeout { get; init; }
+        public System.TimeSpan SendDataAbortTimeout { get; init; }
+        public int SendDataAttempts { get; init; }
+        public System.TimeSpan SendToSleepDelay { get; init; }
         public System.TimeProvider TimeProvider { get; init; }
+    }
+    public sealed class ZWaveEndpoint
+    {
+        public System.Collections.Generic.IReadOnlyDictionary<Namotion.ZWave.CommandClasses.ZWaveCommandClassId, byte> ControlledCommandClasses { get; }
+        public byte Index { get; }
+        public Namotion.ZWave.ZWaveNode Node { get; }
+        public System.Collections.Generic.IReadOnlyDictionary<Namotion.ZWave.CommandClasses.ZWaveCommandClassId, byte> SupportedCommandClasses { get; }
+        public System.Threading.Tasks.Task<TReport> GetAsync<TReport>(Namotion.ZWave.CommandClasses.IZWaveCommand request, System.Func<TReport, bool>? predicate = null, System.Threading.CancellationToken cancellationToken = default)
+            where TReport :  class, Namotion.ZWave.CommandClasses.IZWaveCommand<TReport> { }
+        public System.Threading.Tasks.Task SendAsync(Namotion.ZWave.CommandClasses.IZWaveCommand command, System.Threading.CancellationToken cancellationToken = default) { }
+        public bool Supports(Namotion.ZWave.CommandClasses.ZWaveCommandClassId commandClass) { }
     }
     public class ZWaveException : System.Exception
     {
@@ -12541,10 +12566,62 @@ namespace Namotion.ZWave
         AvRemote = 10,
         AvDevice = 11,
     }
+    public sealed class ZWaveNode
+    {
+        public System.Collections.Immutable.ImmutableArray<Namotion.ZWave.ZWaveEndpoint> Endpoints { get; }
+        public byte Id { get; }
+        public Namotion.ZWave.ZWaveProtocolInfo ProtocolInfo { get; }
+        public Namotion.ZWave.ZWaveNodeStatus Status { get; }
+        public event System.EventHandler<Namotion.ZWave.ZWaveCommandReceivedEventArgs>? CommandReceived;
+        public System.Threading.Tasks.Task<bool> PingAsync(System.Threading.CancellationToken cancellationToken = default) { }
+    }
+    public enum ZWaveNodeStatus
+    {
+        Unknown = 0,
+        Alive = 1,
+        Dead = 2,
+        Asleep = 3,
+        Awake = 4,
+    }
+    public sealed class ZWaveNodeStatusChangedEventArgs : System.EventArgs
+    {
+        public ZWaveNodeStatusChangedEventArgs(Namotion.ZWave.ZWaveNode node, Namotion.ZWave.ZWaveNodeStatus previousStatus, Namotion.ZWave.ZWaveNodeStatus status) { }
+        public Namotion.ZWave.ZWaveNode Node { get; }
+        public Namotion.ZWave.ZWaveNodeStatus PreviousStatus { get; }
+        public Namotion.ZWave.ZWaveNodeStatus Status { get; }
+    }
+    public sealed class ZWaveProtocolInfo : System.IEquatable<Namotion.ZWave.ZWaveProtocolInfo>
+    {
+        public ZWaveProtocolInfo(bool IsListening, bool IsFrequentListening, bool IsRouting, byte ProtocolVersion, bool SupportsSecurity, bool SupportsBeaming, bool IsController, byte BasicDeviceClass, byte GenericDeviceClass, byte SpecificDeviceClass) { }
+        public byte BasicDeviceClass { get; init; }
+        public bool CanSleep { get; }
+        public byte GenericDeviceClass { get; init; }
+        public bool IsController { get; init; }
+        public bool IsFrequentListening { get; init; }
+        public bool IsListening { get; init; }
+        public bool IsRouting { get; init; }
+        public byte ProtocolVersion { get; init; }
+        public byte SpecificDeviceClass { get; init; }
+        public bool SupportsBeaming { get; init; }
+        public bool SupportsSecurity { get; init; }
+    }
     public sealed class ZWaveTimeoutException : Namotion.ZWave.ZWaveException
     {
         public ZWaveTimeoutException() { }
         public ZWaveTimeoutException(string message) { }
         public ZWaveTimeoutException(string message, System.Exception innerException) { }
+    }
+    public sealed class ZWaveTransmitException : Namotion.ZWave.ZWaveException
+    {
+        public ZWaveTransmitException(Namotion.ZWave.ZWaveTransmitStatus transmitStatus, string message) { }
+        public Namotion.ZWave.ZWaveTransmitStatus TransmitStatus { get; }
+    }
+    public enum ZWaveTransmitStatus : byte
+    {
+        Ok = 0,
+        NoAck = 1,
+        Fail = 2,
+        NotIdle = 3,
+        NoRoute = 4,
     }
 }

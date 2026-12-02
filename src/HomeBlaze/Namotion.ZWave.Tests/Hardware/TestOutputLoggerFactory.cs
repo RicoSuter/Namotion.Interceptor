@@ -1,12 +1,14 @@
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
 using Xunit.Abstractions;
 
 namespace Namotion.ZWave.Tests.Hardware;
 
 /// <summary>
-/// Writes every log entry, including the Trace entries with the raw serial bytes, to the test output.
+/// Writes every log entry from Debug up to the test output, with the home ID redacted. Trace entries are left out, as their
+/// raw serial bytes include the home ID.
 /// </summary>
-internal sealed class TestOutputLoggerFactory(ITestOutputHelper output) : ILoggerFactory
+internal sealed partial class TestOutputLoggerFactory(ITestOutputHelper output) : ILoggerFactory
 {
     public ILogger CreateLogger(string categoryName) => new TestOutputLogger(output, categoryName);
 
@@ -18,17 +20,26 @@ internal sealed class TestOutputLoggerFactory(ITestOutputHelper output) : ILogge
     {
     }
 
+    [GeneratedRegex("home ID 0x[0-9A-Fa-f]+", RegexOptions.IgnoreCase)]
+    private static partial Regex HomeIdPattern();
+
     private sealed class TestOutputLogger(ITestOutputHelper output, string categoryName) : ILogger
     {
         public IDisposable? BeginScope<TState>(TState state)
             where TState : notnull => null;
 
-        public bool IsEnabled(LogLevel logLevel) => true;
+        public bool IsEnabled(LogLevel logLevel) => logLevel >= LogLevel.Debug;
 
         public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
         {
+            if (!IsEnabled(logLevel))
+            {
+                return;
+            }
+
             var category = categoryName[(categoryName.LastIndexOf('.') + 1)..];
-            output.WriteLine($"{logLevel,-11} {category}: {formatter(state, exception)}{(exception is null ? "" : $" {exception}")}");
+            var message = HomeIdPattern().Replace(formatter(state, exception), "home ID (redacted)");
+            output.WriteLine($"{logLevel,-11} {category}: {message}{(exception is null ? "" : $" {exception}")}");
         }
     }
 }

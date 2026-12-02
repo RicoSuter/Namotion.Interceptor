@@ -1,7 +1,7 @@
 namespace Namotion.ZWave;
 
 /// <summary>
-/// The controller did not acknowledge or answer a request in time.
+/// The controller did not acknowledge or answer a request in time, or a node did not report in time.
 /// </summary>
 public sealed class ZWaveTimeoutException : ZWaveException
 {

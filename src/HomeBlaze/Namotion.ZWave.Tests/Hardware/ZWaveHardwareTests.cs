@@ -12,16 +12,23 @@ public class ZWaveHardwareTests(ITestOutputHelper output)
         // Arrange
         var port = Environment.GetEnvironmentVariable(ZWaveHardwareFactAttribute.PortVariable)!;
 
+        // No active nodes, so that the controller sends nothing to the devices on its own: the test only reads.
+        var options = new ZWaveControllerOptions { ActiveNodeIds = new HashSet<byte>() };
+
         // Act
-        await using var controller = await ZWaveController.ConnectAsync(new SerialTransport(port), loggerFactory: new TestOutputLoggerFactory(output));
+        await using var controller = await ZWaveController.ConnectAsync(new SerialTransport(port), options, new TestOutputLoggerFactory(output));
 
         // Assert
         output.WriteLine($"Library: {controller.LibraryVersion} ({controller.LibraryType})");
         output.WriteLine($"Serial API: {controller.SerialApiVersion}, manufacturer 0x{controller.ManufacturerId:X4}, product type 0x{controller.ProductType:X4}, product 0x{controller.ProductId:X4}");
-        output.WriteLine($"Home ID: 0x{controller.HomeId:X8}, own node ID: {controller.OwnNodeId}, capabilities: {controller.Capabilities}");
-        output.WriteLine($"Nodes: {string.Join(", ", controller.NodeIds)}");
+        // The home ID identifies the maintainer's network, so the shared output never shows it.
+        output.WriteLine($"Home ID: {(controller.HomeId == 0 ? "not set" : "set (redacted)")}, own node ID: {controller.OwnNodeId}, capabilities: {controller.Capabilities}");
+        foreach (var node in controller.Nodes.Values.OrderBy(node => node.Id))
+        {
+            output.WriteLine($"Node {node.Id}: generic class 0x{node.ProtocolInfo.GenericDeviceClass:X2}, listening {node.ProtocolInfo.IsListening}, status {node.Status}");
+        }
 
         Assert.NotEqual(0u, controller.HomeId);
-        Assert.Contains(controller.OwnNodeId, controller.NodeIds);
+        Assert.Contains(controller.OwnNodeId, controller.Nodes.Keys);
     }
 }

@@ -1,7 +1,7 @@
-using System.Collections.Immutable;
-using System.Runtime.InteropServices;
+using System.Collections.Frozen;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Namotion.ZWave.Network;
 using Namotion.ZWave.SerialApi;
 using Namotion.ZWave.Transport;
 
@@ -14,30 +14,27 @@ namespace Namotion.ZWave;
 /// </summary>
 public sealed class ZWaveController : IAsyncDisposable
 {
-    private readonly SerialApiDriver _driver;
-    private readonly ILogger _logger;
     private readonly SerialApiCapabilities _serialApiCapabilities;
-    private readonly Task _dispatchLoop;
+    private readonly ZWaveNetwork _network;
+    private readonly ILogger _logger;
 
     private ZWaveController(
         SerialApiDriver driver,
+        ZWaveControllerOptions options,
         ILogger logger,
         (string LibraryVersion, ZWaveLibraryType LibraryType) version,
         (uint HomeId, byte OwnNodeId) id,
         SerialApiCapabilities serialApiCapabilities,
-        byte[] nodeIds,
         ZWaveControllerCapabilities capabilities)
     {
-        _driver = driver;
         _logger = logger;
         _serialApiCapabilities = serialApiCapabilities;
         LibraryVersion = version.LibraryVersion;
         LibraryType = version.LibraryType;
         HomeId = id.HomeId;
         OwnNodeId = id.OwnNodeId;
-        NodeIds = ImmutableCollectionsMarshal.AsImmutableArray(nodeIds);
         Capabilities = capabilities;
-        _dispatchLoop = Task.Run(DispatchLoopAsync);
+        _network = new ZWaveNetwork(this, driver, options, logger, id.OwnNodeId);
     }
 
     /// <summary>The version of the Z-Wave protocol library, such as "Z-Wave 4.05".</summary>
@@ -62,16 +59,35 @@ public sealed class ZWaveController : IAsyncDisposable
 
     public ZWaveControllerCapabilities Capabilities { get; }
 
-    /// <summary>The IDs of the nodes in the network, including the controller, in ascending order.</summary>
-    public ImmutableArray<byte> NodeIds { get; }
+    /// <summary>
+    /// The nodes of the network, including the controller's own node, by node ID. A node object stays the same for the
+    /// lifetime of the connection.
+    /// </summary>
+    public IReadOnlyDictionary<byte, ZWaveNode> Nodes => _network.Nodes;
+
+    /// <summary>
+    /// A node's status changed. Raised on the dispatch loop, one event at a time; a handler that throws is logged and the
+    /// next handlers still run. A handler must not block, as it delays every other state change and event.
+    /// </summary>
+    public event EventHandler<ZWaveNodeStatusChangedEventArgs>? NodeStatusChanged;
+
+    /// <summary>
+    /// A node sent a command, as <see cref="ZWaveNode.CommandReceived"/> describes; raised right after the node's event.
+    /// Raised on the dispatch loop, one event at a time; a handler that throws is logged and the next handlers still run. A
+    /// handler must not block, as it delays every other state change and event.
+    /// </summary>
+    public event EventHandler<ZWaveCommandReceivedEventArgs>? CommandReceived;
 
     /// <summary>
     /// Completes when the controller is disposed, and faults with <see cref="ZWaveConnectionException"/> when the connection fails.
+    /// Each request the failure ends fails with its own <see cref="ZWaveConnectionException"/> with this failure as its inner
+    /// exception.
     /// </summary>
-    public Task Completion => _driver.Completion;
+    public Task Completion => _network.Driver.Completion;
 
     /// <summary>
-    /// Opens the transport and reads the controller's version, identity, capabilities and node list.
+    /// Opens the transport and reads the controller's version, identity, capabilities, node list and the protocol info of
+    /// every node, which the controller answers from its memory without sending anything to the nodes.
     /// </summary>
     /// <exception cref="ArgumentNullException">The <paramref name="transport"/> or the time provider of the options is <c>null</c>.</exception>
     /// <exception cref="ArgumentOutOfRangeException">A timeout or the attempt count of the options is out of range.</exception>
@@ -90,11 +106,17 @@ public sealed class ZWaveController : IAsyncDisposable
         ArgumentNullException.ThrowIfNull(transport);
         options ??= new ZWaveControllerOptions();
         options.Validate();
+        if (options.ActiveNodeIds is { } activeNodeIds and not FrozenSet<byte>)
+        {
+            // A snapshot, so that a caller that changes its set afterwards cannot change it under the dispatch loop.
+            options = options with { ActiveNodeIds = activeNodeIds.ToFrozenSet() };
+        }
         // Before the transport is opened, so that a factory that throws, such as one disposed at shutdown, leaves no stream open.
         var (driverLogger, logger) = CreateLoggers(transport, loggerFactory ?? NullLoggerFactory.Instance);
 
         var stream = await OpenAsync(transport, cancellationToken).ConfigureAwait(false);
         var driver = new SerialApiDriver(stream, options, driverLogger);
+        ZWaveController? controller = null;
         try
         {
             driver.Start();
@@ -105,17 +127,21 @@ public sealed class ZWaveController : IAsyncDisposable
             var nodeIds = StartupResponses.ParseNodeIds(await RequestAsync(FunctionId.GetSerialApiInitData).ConfigureAwait(false));
             var capabilities = StartupResponses.ParseControllerCapabilities(await RequestAsync(FunctionId.GetControllerCapabilities).ConfigureAwait(false));
 
+            controller = new ZWaveController(driver, options, logger, version, id, serialApiCapabilities, capabilities);
+            await controller._network.InitializeNodesAsync(nodeIds, cancellationToken).ConfigureAwait(false);
+
             logger.TryLog(
                 LogLevel.Information,
                 null,
                 "Connected to Z-Wave controller {LibraryVersion} with home ID 0x{HomeId:X8}, node ID {OwnNodeId} and {NodeCount} nodes.",
-                version.LibraryVersion, id.HomeId, id.OwnNodeId, nodeIds.Length);
+                version.LibraryVersion, id.HomeId, id.OwnNodeId, controller.Nodes.Count);
 
-            return new ZWaveController(driver, logger, version, id, serialApiCapabilities, nodeIds, capabilities);
+            return controller;
         }
         catch
         {
-            await driver.DisposeAsync().ConfigureAwait(false);
+            // Disposing the controller disposes the driver too.
+            await (controller?.DisposeAsync() ?? driver.DisposeAsync()).ConfigureAwait(false);
             throw;
         }
 
@@ -149,35 +175,18 @@ public sealed class ZWaveController : IAsyncDisposable
         }
     }
 
-    public async ValueTask DisposeAsync()
-    {
-        await _driver.DisposeAsync().ConfigureAwait(false);
-        await _dispatchLoop.ConfigureAwait(false);
-    }
+    /// <summary>The nodes, the dispatch loop and the sending of this connection.</summary>
+    internal ZWaveNetwork Network => _network;
 
-    private async Task DispatchLoopAsync()
-    {
-        await foreach (var frame in _driver.UnsolicitedFrames.ReadAllAsync().ConfigureAwait(false))
-        {
-            try
-            {
-                Dispatch(frame);
-            }
-            catch (Exception exception)
-            {
-                LogDispatchFailure(exception, frame);
-            }
-        }
-    }
+    /// <summary>Raises <see cref="NodeStatusChanged"/>; called on the dispatch loop.</summary>
+    internal void OnNodeStatusChanged(ZWaveNodeStatusChangedEventArgs args) => EventInvoker.Raise(NodeStatusChanged, this, args, _logger);
 
-    private void Dispatch(DataFrame frame)
-    {
-        if (_logger.IsEnabled(LogLevel.Debug))
-        {
-            _logger.LogDebug("Received function 0x{Function:X2} with {Length} bytes.", frame.Function, frame.Payload.Length);
-        }
-    }
+    /// <summary>Raises <see cref="CommandReceived"/>; called on the dispatch loop.</summary>
+    internal void OnCommandReceived(ZWaveCommandReceivedEventArgs args) => EventInvoker.Raise(CommandReceived, this, args, _logger);
 
-    private void LogDispatchFailure(Exception exception, DataFrame frame) =>
-        _logger.TryLog(LogLevel.Warning, exception, "Handling function 0x{Function:X2} failed.", frame.Function);
+    /// <summary>
+    /// Closes the transport and stops the dispatch loop once it ran the frames and work items received before. Every call
+    /// returns once the connection is closed.
+    /// </summary>
+    public ValueTask DisposeAsync() => _network.DisposeAsync();
 }
