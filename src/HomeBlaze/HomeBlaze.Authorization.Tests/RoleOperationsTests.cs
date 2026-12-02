@@ -39,7 +39,7 @@ public sealed class RoleOperationsTests : IDisposable
             new ConfigurableSubjectSerializer(typeProvider, _serializerServices),
             _context,
             new SubjectPathResolver(_context, () => null));
-        _service = new AuthorizationService(_context, new DefaultPathProvider('/'));
+        _service = new AuthorizationService(_context, new DefaultPathProvider('/'), () => _writer);
         _authorization = new Authorization
         {
             Roles = new Dictionary<string, Role>(StringComparer.Ordinal)

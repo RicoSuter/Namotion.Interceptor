@@ -110,7 +110,7 @@ public class PathPatternChecksTests
         };
 
         // Act
-        var warning = PathPatternChecks.GetDenyWarning("/Kitchen/Broken/Plain", [root.TryGetRegisteredSubject()!], new DefaultPathProvider('/'));
+        var warning = PathPatternChecks.GetDenyWarning("/Kitchen/Broken/Plain", root.TryGetRegisteredSubject()!, new DefaultPathProvider('/'));
 
         // Assert
         Assert.Null(warning);
@@ -119,8 +119,9 @@ public class PathPatternChecksTests
     private static DenyPatternGraph CreateGraph()
     {
         var context = TestContext.Create();
-        var service = new AuthorizationService(context, new DefaultPathProvider('/'));
-        var root = new TestRoot(context)
+        TestRoot? root = null;
+        var service = new AuthorizationService(context, new DefaultPathProvider('/'), () => root);
+        root = new TestRoot(context)
         {
             Children = new Dictionary<string, IInterceptorSubject> { ["Devices"] = new TagTestSubject { Child = new TagTestSubject() } }
         };

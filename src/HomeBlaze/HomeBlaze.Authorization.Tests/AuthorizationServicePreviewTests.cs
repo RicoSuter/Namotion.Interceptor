@@ -18,7 +18,7 @@ public sealed class AuthorizationServicePreviewTests : IDisposable
     public AuthorizationServicePreviewTests()
     {
         _context = TestContext.Create();
-        _service = new AuthorizationService(_context, new DefaultPathProvider('/'));
+        _service = new AuthorizationService(_context, new DefaultPathProvider('/'), () => _root);
         _root = new TestRoot(_context);
         _subject = new TagTestSubject(_context).TryGetRegisteredSubject()!;
     }
@@ -350,6 +350,48 @@ public sealed class AuthorizationServicePreviewTests : IDisposable
         // Assert
         Assert.Null(_service.GetPathPatternWarning("/Folder/A/Kitchen"));
         Assert.NotNull(_service.GetPathPatternWarning("/Folder/B/Kitchen"));
+    }
+
+    [Fact]
+    public void WhenTheRootIsNotLoaded_ThenPatternsAreValidatedButHaveNoWarningAndThePreviewDeniesAll()
+    {
+        // Arrange
+        var context = TestContext.Create();
+        var holder = new TestRoot(context) { Children = new Dictionary<string, IInterceptorSubject> { ["Kitchen"] = new TagTestSubject() } };
+        using var service = new AuthorizationService(context, new DefaultPathProvider('/'), () => null);
+
+        // Act
+        var validError = service.ValidatePathPattern("/Kitchen");
+        var invalidError = service.ValidatePathPattern("Kitchen");
+        var warning = service.GetPathPatternWarning("/Kitchen");
+        var preview = service.PreviewPolicy(new AuthorizationRole { Name = "custom", Allow = [ReadPlain()] });
+
+        // Assert
+        Assert.Null(validError);
+        Assert.Equal("Path pattern 'Kitchen' must start with the path separator '/'.", invalidError);
+        Assert.Null(warning);
+        Assert.Same(AuthorizationPolicy.DenyAll, preview.Policy);
+        Assert.Equal(AuthorizationService.GraphNotLoadedError, preview.Error);
+        GC.KeepAlive(holder);
+    }
+
+    [Fact]
+    public void WhenTheRootIsReplaced_ThenTheWarningIsResolvedBelowTheNewRoot()
+    {
+        // Arrange
+        var context = TestContext.Create();
+        IInterceptorSubject root = new TestRoot(context) { Children = new Dictionary<string, IInterceptorSubject> { ["Kitchen"] = new TagTestSubject() } };
+        var other = new TestRoot(context);
+        using var service = new AuthorizationService(context, new DefaultPathProvider('/'), () => Volatile.Read(ref root));
+        var warningBefore = service.GetPathPatternWarning("/Kitchen");
+
+        // Act
+        Volatile.Write(ref root, other);
+        var warningAfter = service.GetPathPatternWarning("/Kitchen");
+
+        // Assert
+        Assert.NotNull(warningBefore);
+        Assert.Null(warningAfter);
     }
 
     private void AddAuthorization(params (string Name, Role Role)[] roles)
