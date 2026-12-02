@@ -19,7 +19,7 @@ public class HomeBlazeMcpToolAnnotationTests
         // Arrange
         var (room, _) = HomeBlazeMcpToolProviderTests.CreateTestSetup();
         var configuration = HomeBlazeMcpConfigurationFactory.Create(
-            HomeBlazeMcpConfigurationFactoryTests.CreateServices(), () => room, TestAccessPolicies.Everything);
+            HomeBlazeMcpConfigurationFactoryTests.CreateServices(), () => room, TestAccessPolicies.Everything(room));
 
         var builder = WebApplication.CreateSlimBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");

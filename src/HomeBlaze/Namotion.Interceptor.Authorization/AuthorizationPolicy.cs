@@ -14,13 +14,12 @@ namespace Namotion.Interceptor.Authorization;
 /// </summary>
 public sealed class AuthorizationPolicy
 {
-    private static readonly TypeNameCache TypeNames = new();
-
     private readonly CompiledRule[] _allow;
     private readonly CompiledRule[] _deny;
     private readonly FrozenDictionary<string, ulong> _actionBits;
     private readonly IMemberTagProvider _tagProvider;
     private readonly PathProviderBase _pathProvider;
+    private readonly IInterceptorSubject? _root;
 
     internal AuthorizationPolicy(
         ImmutableArray<AuthorizationRole> roles,
@@ -28,7 +27,8 @@ public sealed class AuthorizationPolicy
         CompiledRule[] deny,
         FrozenDictionary<string, ulong> actionBits,
         IMemberTagProvider tagProvider,
-        PathProviderBase pathProvider)
+        PathProviderBase pathProvider,
+        IInterceptorSubject? root)
     {
         Roles = roles;
         _allow = allow;
@@ -36,6 +36,7 @@ public sealed class AuthorizationPolicy
         _actionBits = actionBits;
         _tagProvider = tagProvider;
         _pathProvider = pathProvider;
+        _root = root;
     }
 
     /// <summary>A policy that denies every action; the policy of a principal whose roles failed to compile.</summary>
@@ -117,8 +118,7 @@ public sealed class AuthorizationPolicy
         // The version validates only reads of the registry that holds this instance. An instance that the context's
         // registry does not hold is detached, is being attached, or belongs to another graph's registry; no walk over
         // it could be validated, so it is hidden.
-        var registry = TryGetHoldingRegistry(subject);
-        if (registry is null)
+        if (!AuthorizationGraph.TryCreate(subject, _root, out var graph))
         {
             return new VisibilityDecision(isVisible: false, hasReadableMember: false, deniedProperty: null);
         }
@@ -127,11 +127,11 @@ public sealed class AuthorizationPolicy
         try
         {
             // The member checks, the walk and its link checks run in one attempt, so the answer rests on one instant.
-            var read = new ConsistentRead(registry);
+            var read = graph.BeginRead();
             while (read.TryBegin())
             {
                 state.Clear();
-                var decision = ExplainOnce(subject, state);
+                var decision = graph.IsCurrent(subject) ? ExplainOnce(subject, state, graph) : default;
                 if (read.TryEnd())
                 {
                     return decision;
@@ -146,15 +146,15 @@ public sealed class AuthorizationPolicy
         }
     }
 
-    private VisibilityDecision ExplainOnce(RegisteredSubject subject, EvaluationState state)
+    private VisibilityDecision ExplainOnce(RegisteredSubject subject, EvaluationState state, AuthorizationGraph graph)
     {
-        if (!HasReadableMember(subject, state, out var subjectPaths))
+        if (!HasReadableMember(subject, state, graph, out var subjectPaths))
         {
             return new VisibilityDecision(isVisible: false, hasReadableMember: false, deniedProperty: null);
         }
 
         RegisteredSubjectProperty? deniedProperty = null;
-        var isReachable = IsReachable(subject, state, subjectPaths, ref deniedProperty);
+        var isReachable = IsReachable(subject, state, graph, subjectPaths, ref deniedProperty);
         return new VisibilityDecision(isReachable, hasReadableMember: true, isReachable ? null : deniedProperty);
     }
 
@@ -236,12 +236,7 @@ public sealed class AuthorizationPolicy
             return false;
         }
 
-        if (rule.Types is not null && !TypeNames.IsAssignableToAny(context.Parent.Subject.GetType(), rule.Types))
-        {
-            return false;
-        }
-
-        return true;
+        return rule.MatchesType(context.Parent.Subject);
     }
 
     // A deny rule fails closed: when some path of the subject could not be written, it may be the one the rule names,
@@ -348,32 +343,22 @@ public sealed class AuthorizationPolicy
     {
         if (context.SharedState is { } sharedState)
         {
-            return sharedState.GetPaths(subject, _pathProvider, Limits.MaxPaths, out context.ReleasablePathsStart);
-        }
-
-        // The answer for a root or a detached subject rests on one subject's parents and attachment, which hold together
-        // at the first read (the attachment only goes from true to false), so nothing needs to be checked again.
-        var parents = subject.Parents;
-        var isAttached = subject.IsAttached;
-        if (!isAttached || parents.Length == 0)
-        {
-            return isAttached ? PathList.Root : PathList.Unknown;
+            return sharedState.GetPaths(subject, _pathProvider, Limits.MaxPaths, context.Graph, out context.ReleasablePathsStart);
         }
 
         // Only the registry that holds this instance validates reads of its paths; without one the paths are unknown.
-        var registry = TryGetHoldingRegistry(subject);
-        if (registry is null)
+        if (!AuthorizationGraph.TryCreate(subject, _root, out var graph))
         {
             return PathList.Unknown;
         }
 
         // The paths live in the state, so the context keeps it until the question is answered.
         var state = context.RentedState ??= EvaluationState.Rent();
-        var read = new ConsistentRead(registry);
+        var read = graph.BeginRead();
         while (read.TryBegin())
         {
             state.Clear();
-            var paths = state.BuildPaths(subject, _pathProvider, Limits.MaxPaths);
+            var paths = state.BuildPaths(subject, _pathProvider, Limits.MaxPaths, graph);
             if (read.TryEnd())
             {
                 return paths;
@@ -383,17 +368,10 @@ public sealed class AuthorizationPolicy
         return PathList.Unknown;
     }
 
-    // The registry of the subject's context when it holds this instance; null otherwise.
-    private static ISubjectRegistry? TryGetHoldingRegistry(RegisteredSubject subject)
-    {
-        var registry = subject.Subject.Context.TryGetService<ISubjectRegistry>();
-        return registry is not null && ReferenceEquals(registry.TryGetRegisteredSubject(subject.Subject), subject) ? registry : null;
-    }
-
     // Also hands out the subject's paths when a rule needed them, for the walk to derive its owners' paths from; none otherwise.
-    private bool HasReadableMember(RegisteredSubject subject, EvaluationState state, out PathList subjectPaths)
+    private bool HasReadableMember(RegisteredSubject subject, EvaluationState state, AuthorizationGraph graph, out PathList subjectPaths)
     {
-        var context = new MatchContext { SharedState = state, ReleasablePathsStart = -1 };
+        var context = new MatchContext { SharedState = state, Graph = graph, ReleasablePathsStart = -1 };
         foreach (var member in subject.Properties)
         {
             context.SetMember(member);
@@ -412,13 +390,13 @@ public sealed class AuthorizationPolicy
     // deniedProperty is the first unreadable link found in depth-first order, or stays null when every chain returns to
     // a subject already walked or passes a subject that is no longer attached. Iterative, so a deep graph cannot
     // overflow the stack; a cursor with untried parents waits in pending, which a single-parent chain never needs.
-    private bool IsReachable(RegisteredSubject subject, EvaluationState state, PathList subjectPaths, ref RegisteredSubjectProperty? deniedProperty)
+    private bool IsReachable(RegisteredSubject subject, EvaluationState state, AuthorizationGraph graph, PathList subjectPaths, ref RegisteredSubjectProperty? deniedProperty)
     {
         HashSet<RegisteredSubject>? visited = null;
         List<ParentCursor>? pending = null;
-        var hasCursor = TryEnter(subject, 0, ref visited, out var cursor, out var isRoot);
+        var hasCursor = TryEnter(graph, subject, 0, ref visited, out var cursor, out var isRoot);
         var cursorPaths = subjectPaths;
-        var context = new MatchContext { SharedState = state, ReleasablePathsStart = -1 };
+        var context = new MatchContext { SharedState = state, Graph = graph, ReleasablePathsStart = -1 };
         while (!isRoot)
         {
             if (!hasCursor)
@@ -448,29 +426,27 @@ public sealed class AuthorizationPolicy
                 continue;
             }
 
-            hasCursor = TryEnter(parent.Property.Parent, cursor.Depth + 1, ref visited, out cursor, out isRoot);
+            hasCursor = TryEnter(graph, parent.Property.Parent, cursor.Depth + 1, ref visited, out cursor, out isRoot);
         }
 
         return true;
     }
 
-    // Enters a subject: isRoot when it is an attached subject without parents; no cursor when it is no longer attached
-    // or was already explored.
+    // Only a parentless trusted root completes the walk. A stale registration or a cycle ends this branch.
     private static bool TryEnter(
-        RegisteredSubject subject, int depth, ref HashSet<RegisteredSubject>? visited, out ParentCursor cursor, out bool isRoot)
+        AuthorizationGraph graph, RegisteredSubject subject, int depth, ref HashSet<RegisteredSubject>? visited, out ParentCursor cursor, out bool isRoot)
     {
         cursor = default;
         isRoot = false;
         var parents = subject.Parents;
-        var isAttached = subject.IsAttached;
-        if (!isAttached)
+        if (!graph.IsCurrent(subject))
         {
             return false;
         }
 
         if (parents.Length == 0)
         {
-            isRoot = true;
+            isRoot = graph.IsTrustedRoot(subject.Subject);
             return false;
         }
 
@@ -517,7 +493,6 @@ public sealed class AuthorizationPolicy
     }
 
     private readonly record struct ParentCursor(ImmutableArray<SubjectPropertyParent> Parents, int Next, int Depth);
-
     // The facts one question derives, each at most once and only when a rule needs it.
     private struct MatchContext
     {
@@ -538,6 +513,7 @@ public sealed class AuthorizationPolicy
         // When set, the question is part of a subject evaluation, which validates the reads of all its questions at once
         // instead of each enumeration on its own.
         public EvaluationState? SharedState;
+        public AuthorizationGraph Graph;
 
         // The state a question on its own rented for its paths, which point into it until the question is answered.
         public EvaluationState? RentedState;

@@ -65,7 +65,7 @@ public sealed class HomeBlazeMarkdownToolTests : IDisposable
     {
         // Arrange
         var (root, storage, services) = await CreateGraphAsync();
-        var tools = CreateTools(services, root, accessPolicy: TestAccessPolicies.Create(BuiltInRoles.ReaderName));
+        var tools = CreateTools(services, root, accessPolicy: TestAccessPolicies.Create(BuiltInRoles.ReaderName, root));
         object input = toolName == "edit_markdown"
             ? new { path = NotesPath, old_text = "cold", new_text = "too warm" }
             : new { path = NotesPath, content = "# Rewritten" };
@@ -185,7 +185,7 @@ public sealed class HomeBlazeMarkdownToolTests : IDisposable
         // Arrange
         var (root, _, services) = await CreateGraphAsync();
         var agentTools = CreateTools(services, root);
-        var externalTools = new McpToolFactory(root, HomeBlazeMcpConfigurationFactory.Create(services, () => root, TestAccessPolicies.Everything))
+        var externalTools = new McpToolFactory(root, HomeBlazeMcpConfigurationFactory.Create(services, () => root, TestAccessPolicies.Everything(root)))
             .CreateTools().ToDictionary(tool => tool.Name);
 
         // Act
@@ -281,7 +281,7 @@ public sealed class HomeBlazeMarkdownToolTests : IDisposable
     private static Dictionary<string, McpToolInfo> CreateTools(
         IServiceProvider services, AgentTestRoot root, IMcpAccessPolicy? accessPolicy = null)
     {
-        var configuration = HomeBlazeMcpConfigurationFactory.Create(services, () => root, accessPolicy ?? TestAccessPolicies.Operator);
+        var configuration = HomeBlazeMcpConfigurationFactory.Create(services, () => root, accessPolicy ?? TestAccessPolicies.Operator(root));
         return new McpToolFactory(root, configuration).CreateTools().ToDictionary(tool => tool.Name);
     }
 

@@ -18,19 +18,22 @@ public sealed class AuthorizationDefinition
     private readonly FrozenDictionary<string, ulong> _actionBits;
     private readonly IMemberTagProvider _tagProvider;
     private readonly PathProviderBase _pathProvider;
+    private readonly IInterceptorSubject _root;
 
     private AuthorizationDefinition(
         FrozenDictionary<string, CompiledRole> rolesByName,
         CompiledRule[] systemDeny,
         FrozenDictionary<string, ulong> actionBits,
         IMemberTagProvider tagProvider,
-        PathProviderBase pathProvider)
+        PathProviderBase pathProvider,
+        IInterceptorSubject root)
     {
         _rolesByName = rolesByName;
         _systemDeny = systemDeny;
         _actionBits = actionBits;
         _tagProvider = tagProvider;
         _pathProvider = pathProvider;
+        _root = root;
     }
 
     /// <summary>
@@ -42,6 +45,7 @@ public sealed class AuthorizationDefinition
     /// <param name="systemDenyRules">Deny rules of the application that no role can override.</param>
     /// <param name="knownActions">Every action a rule may name; <see cref="PermissionAction.Read"/> and <see cref="PermissionAction.Write"/> are always known. At most 64.</param>
     /// <param name="pathProvider">Defines path syntax and builds the paths that patterns are matched against.</param>
+    /// <param name="root">The root subject of the application graph. Absolute paths start at this instance while it is registered and parentless.</param>
     /// <param name="tagProvider">Supplies the tags of members; required when a rule selects tags.</param>
     /// <exception cref="AuthorizationException">
     /// A role is null, has no name, has a name with leading or trailing whitespace or a control or format character, or
@@ -55,12 +59,14 @@ public sealed class AuthorizationDefinition
         IReadOnlyCollection<PermissionRule> systemDenyRules,
         IReadOnlyCollection<PermissionAction> knownActions,
         PathProviderBase pathProvider,
+        IInterceptorSubject root,
         IMemberTagProvider? tagProvider = null)
     {
         ArgumentNullException.ThrowIfNull(roles);
         ArgumentNullException.ThrowIfNull(systemDenyRules);
         ArgumentNullException.ThrowIfNull(knownActions);
         ArgumentNullException.ThrowIfNull(pathProvider);
+        ArgumentNullException.ThrowIfNull(root);
 
         var rolesByName = RoleClosure.Index(OrEmpty(roles));
         var actionBits = PolicyCompiler.BuildActionBits(OrEmpty(knownActions));
@@ -79,7 +85,8 @@ public sealed class AuthorizationDefinition
             systemDeny,
             actionBits,
             tagProvider ?? EmptyTagProvider.Instance,
-            pathProvider);
+            pathProvider,
+            root);
     }
 
     /// <summary>Builds the policy of a principal holding <paramref name="roleNames"/>, with the roles they include and the system deny rules.</summary>
@@ -118,7 +125,7 @@ public sealed class AuthorizationDefinition
 
         deny.AddRange(_systemDeny);
         return new AuthorizationPolicy(
-            ImmutableCollectionsMarshal.AsImmutableArray(roles), [.. allow], [.. deny], _actionBits, _tagProvider, _pathProvider);
+            ImmutableCollectionsMarshal.AsImmutableArray(roles), [.. allow], [.. deny], _actionBits, _tagProvider, _pathProvider, _root);
     }
 
     // A default ImmutableArray reads as empty, as the array properties of roles and rules do.

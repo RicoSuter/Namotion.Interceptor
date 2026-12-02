@@ -294,7 +294,7 @@ public class AuthorizationPolicyTests
         var role = Role("Reader", allow: [Rule(Read)]);
 
         // Act
-        var policy = AuthorizationDefinition.Create([role], [], [Execute], Policies.SlashPaths, TestTags.Default).Compile(["Reader"]);
+        var policy = AuthorizationDefinition.Create([role], [], [Execute], Policies.SlashPaths, new Models.Home(), TestTags.Default).Compile(["Reader"]);
         var canReadSsid = policy.CanRead(Member(home.Wifi!, nameof(Wifi.Ssid)));
 
         // Assert
@@ -311,7 +311,7 @@ public class AuthorizationPolicyTests
         var role = Role("Operator", allow: [Rule([actions[61]])]);
 
         // Act
-        var policy = AuthorizationDefinition.Create([role], [], actions, Policies.SlashPaths, TestTags.Default).Compile(["Operator"]);
+        var policy = AuthorizationDefinition.Create([role], [], actions, Policies.SlashPaths, new Models.Home(), TestTags.Default).Compile(["Operator"]);
         var isAllowedAction61 = policy.IsAllowed(member, actions[61]);
         var isAllowedAction60 = policy.IsAllowed(member, actions[60]);
 
@@ -328,7 +328,7 @@ public class AuthorizationPolicyTests
 
         // Act & Assert
         var exception = Assert.Throws<AuthorizationException>(
-            () => AuthorizationDefinition.Create([], [], actions, Policies.SlashPaths, TestTags.Default));
+            () => AuthorizationDefinition.Create([], [], actions, Policies.SlashPaths, new Models.Home(), TestTags.Default));
         Assert.Equal("At most 64 actions are supported.", exception.Message);
     }
 
@@ -357,7 +357,7 @@ public class AuthorizationPolicyTests
         ImmutableArray<string> tags = ["state"];
         var provider = new DelegateTagProvider(_ => throws ? throw new InvalidOperationException("tags") : tags);
         var policy = Policies.Compile(
-            [Role("Reader", allow: [Rule(Read, paths: ["/**"])], deny: [Rule(Read, tags: ["secret"])])], ["Reader"], [], provider);
+            [Role("Reader", allow: [Rule(Read, paths: ["/**"])], deny: [Rule(Read, tags: ["secret"])])], ["Reader"], [], provider, root: home);
         Assert.True(policy.CanRead(member));
         throws = true;
         Assert.Throws<InvalidOperationException>(() => explain ? policy.Explain(member, PermissionAction.Read).IsAllowed : policy.CanRead(member));

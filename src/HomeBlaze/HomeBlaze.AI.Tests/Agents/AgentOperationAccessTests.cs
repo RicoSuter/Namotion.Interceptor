@@ -309,7 +309,7 @@ public class AgentOperationAccessTests
             .AddSingleton(new SubjectTypeRegistry(typeProvider))
             .AddSingleton<ILoggerFactory>(NullLoggerFactory.Instance)
             .AddSingleton<IInterceptorSubjectContext>(context)
-            .AddHomeBlazeAuthorization(McpAuthorization.PathProvider)
+            .AddSingleton(new AuthorizationService(context, McpAuthorization.PathProvider, () => root))
             .AddSingleton<IMcpClientAccess>(new TestMcpClientAccess(BuiltInRoles.EverythingName))
             .BuildServiceProvider();
         return (root, agent, services);

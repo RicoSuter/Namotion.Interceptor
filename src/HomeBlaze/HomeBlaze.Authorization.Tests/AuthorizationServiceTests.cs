@@ -23,8 +23,8 @@ public sealed class AuthorizationServiceTests : IDisposable
     public AuthorizationServiceTests()
     {
         _context = TestContext.Create();
-        _service = new AuthorizationService(_context, new DefaultPathProvider('/'));
         _root = new TestRoot(_context);
+        _service = new AuthorizationService(_context, new DefaultPathProvider('/'), () => _root);
         _subject = new TagTestSubject(_context).TryGetRegisteredSubject()!;
     }
 
@@ -917,6 +917,7 @@ public sealed class AuthorizationServiceTests : IDisposable
         _root.Children = new Dictionary<string, IInterceptorSubject>
         {
             ["Kitchen"] = new ThrowingGetterSubject(),
+            ["Subject"] = _subject.Subject,
             ["Authorization"] = new Authorization { Roles = new Dictionary<string, Role> { ["custom"] = role } }
         };
 
@@ -928,6 +929,64 @@ public sealed class AuthorizationServiceTests : IDisposable
         Assert.True(result.Policy.CanRead(Member(nameof(TagTestSubject.Plain))));
         await StatusAssert.EqualAsync(null, () => role.Status);
         await StatusAssert.EqualAsync(null, () => role.Warning);
+    }
+
+    [Fact]
+    public async Task WhenTheRootIsNotLoaded_ThenEveryPolicyDeniesAllWithoutAnErrorStatusOfTheRoles()
+    {
+        // Arrange
+        var context = TestContext.Create();
+        var custom = new Role { Allow = [ReadPlain()] };
+        var reserved = new Role();
+        var holder = new TestRoot(context)
+        {
+            Children = new Dictionary<string, IInterceptorSubject>
+            {
+                ["Authorization"] = new Authorization
+                {
+                    Roles = new Dictionary<string, Role> { ["custom"] = custom, [BuiltInRoles.ReaderName] = reserved }
+                }
+            }
+        };
+        using var service = new AuthorizationService(context, new DefaultPathProvider('/'), () => null);
+
+        // Act
+        var builtIn = service.GetPolicy([BuiltInRoles.ReaderName]);
+        var customResult = service.GetPolicy(["custom"]);
+
+        // Assert
+        Assert.Same(AuthorizationPolicy.DenyAll, builtIn.Policy);
+        Assert.Equal(AuthorizationService.GraphNotLoadedError, builtIn.Error);
+        Assert.Same(AuthorizationPolicy.DenyAll, customResult.Policy);
+        Assert.Equal(AuthorizationService.GraphNotLoadedError, customResult.Error);
+        await StatusAssert.EqualAsync($"The name '{BuiltInRoles.ReaderName}' is reserved for a built-in role.", () => reserved.Status);
+        Assert.Null(custom.Status);
+        Assert.Empty(service.GetUnavailableRoles());
+        GC.KeepAlive(holder);
+    }
+
+    [Fact]
+    public async Task WhenTheRootIsLoadedAfterThePolicyWasRequested_ThenPoliciesChangedIsRaisedAndThePolicyCompiles()
+    {
+        // Arrange
+        var context = TestContext.Create();
+        IInterceptorSubject? root = null;
+        using var service = new AuthorizationService(context, new DefaultPathProvider('/'), () => Volatile.Read(ref root));
+        var before = service.GetPolicy([BuiltInRoles.ReaderName]);
+        var raised = 0;
+        service.PoliciesChanged += () => Interlocked.Increment(ref raised);
+
+        // Act
+        IInterceptorSubject loaded = new TestRoot();
+        Volatile.Write(ref root, loaded);
+        loaded.Context.AddFallbackContext(context);
+
+        // Assert
+        Assert.Equal(AuthorizationService.GraphNotLoadedError, before.Error);
+        await AsyncTestHelpers.WaitUntilAsync(() => Volatile.Read(ref raised) > 0, message: "PoliciesChanged should be raised.");
+        var after = service.GetPolicy([BuiltInRoles.ReaderName]);
+        Assert.Null(after.Error);
+        Assert.NotSame(AuthorizationPolicy.DenyAll, after.Policy);
     }
 
     [Fact]
@@ -954,7 +1013,7 @@ public sealed class AuthorizationServiceTests : IDisposable
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static WeakReference CreateAndDisposeService(IInterceptorSubjectContext context)
     {
-        var service = new AuthorizationService(context, new DefaultPathProvider('/'));
+        var service = new AuthorizationService(context, new DefaultPathProvider('/'), () => null);
         service.Dispose();
         return new WeakReference(service);
     }
@@ -969,12 +1028,14 @@ public sealed class AuthorizationServiceTests : IDisposable
         return authorization;
     }
 
-    // The kitchen is added together with the authorization, so that the first snapshot already sees it.
+    // The kitchen is added together with the authorization, so that the first snapshot already sees it. The subject is
+    // added below the root, outside the kitchen, because a subject outside the root matches every path deny.
     private void AddAuthorizationWithKitchen(params (string Name, Role Role)[] roles)
     {
         _root.Children = new Dictionary<string, IInterceptorSubject>
         {
             ["Kitchen"] = new TagTestSubject(),
+            ["Subject"] = _subject.Subject,
             ["Authorization"] = new Authorization { Roles = roles.ToDictionary(entry => entry.Name, entry => entry.Role) }
         };
     }

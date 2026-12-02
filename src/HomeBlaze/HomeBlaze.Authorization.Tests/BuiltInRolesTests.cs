@@ -18,7 +18,7 @@ public class BuiltInRolesTests
     public void WhenABuiltInRoleIsCompiledWithTheSystemRules_ThenItCompiles(string roleName)
     {
         // Act
-        var policy = Compile(roleName);
+        var policy = Compile(roleName, new TestRoot(TestContext.Create()));
 
         // Assert
         Assert.NotSame(AuthorizationPolicy.DenyAll, policy);
@@ -45,8 +45,8 @@ public class BuiltInRolesTests
     public void WhenTheRoleIsReader_ThenItReadsEveryMemberButSecrets()
     {
         // Arrange
-        var policy = Compile(BuiltInRoles.ReaderName);
         var subject = CreateSubject();
+        var policy = Compile(BuiltInRoles.ReaderName, subject.Subject);
         var subjectMetadata = TestMetadata.AddSubjectMetadata(subject);
 
         // Act & Assert
@@ -66,8 +66,8 @@ public class BuiltInRolesTests
     public void WhenTheRoleIsReader_ThenItReadsHistoryAndExecutesQueries()
     {
         // Arrange
-        var policy = Compile(BuiltInRoles.ReaderName);
         var subject = CreateSubject();
+        var policy = Compile(BuiltInRoles.ReaderName, subject.Subject);
 
         // Act & Assert
         Assert.True(policy.IsAllowed(subject.TryGetProperty(nameof(TagTestSubject.Temperature))!, AuthorizationActions.History));
@@ -80,8 +80,8 @@ public class BuiltInRolesTests
     public void WhenTheRoleIsReader_ThenItNeitherWritesNorExecutesOperations()
     {
         // Arrange
-        var policy = Compile(BuiltInRoles.ReaderName);
         var subject = CreateSubject();
+        var policy = Compile(BuiltInRoles.ReaderName, subject.Subject);
 
         // Act & Assert
         Assert.False(policy.CanWrite(subject.TryGetProperty(nameof(TagTestSubject.Temperature))!));
@@ -94,8 +94,8 @@ public class BuiltInRolesTests
     public void WhenTheRoleIsOperator_ThenItExecutesOperationsAndWritesEveryMemberButConfiguration()
     {
         // Arrange
-        var policy = Compile(BuiltInRoles.OperatorName);
         var subject = CreateSubject();
+        var policy = Compile(BuiltInRoles.OperatorName, subject.Subject);
         var subjectMetadata = TestMetadata.AddSubjectMetadata(subject);
         var propertyMetadata = TestMetadata.AddPropertyMetadata(subject, nameof(TagTestSubject.Temperature));
 
@@ -114,8 +114,8 @@ public class BuiltInRolesTests
     public void WhenTheRoleIsOperator_ThenTheSystemRulesDenyConfigurationWritesAndConfirmationRequiredOperations()
     {
         // Arrange
-        var policy = Compile(BuiltInRoles.OperatorName);
         var subject = CreateSubject();
+        var policy = Compile(BuiltInRoles.OperatorName, subject.Subject);
 
         // Act & Assert
         Assert.False(policy.CanWrite(subject.TryGetProperty(nameof(TagTestSubject.Host))!));
@@ -126,8 +126,9 @@ public class BuiltInRolesTests
     public void WhenTheRoleIsEverything_ThenItAllowsEveryActionButAdministerOnAPlainMember()
     {
         // Arrange
-        var policy = Compile(BuiltInRoles.EverythingName);
-        var member = CreateSubject().TryGetProperty(nameof(TagTestSubject.Plain))!;
+        var subject = CreateSubject();
+        var policy = Compile(BuiltInRoles.EverythingName, subject.Subject);
+        var member = subject.TryGetProperty(nameof(TagTestSubject.Plain))!;
 
         // Act & Assert
         foreach (var action in AuthorizationActions.All)
@@ -141,8 +142,8 @@ public class BuiltInRolesTests
     public void WhenTheRoleIsEverything_ThenTheSystemRulesDenySecretsAndConfigurationWrites()
     {
         // Arrange
-        var policy = Compile(BuiltInRoles.EverythingName);
         var subject = CreateSubject();
+        var policy = Compile(BuiltInRoles.EverythingName, subject.Subject);
         var secret = subject.TryGetProperty(nameof(TagTestSubject.Password))!;
         var configuration = subject.TryGetProperty(nameof(TagTestSubject.Host))!;
 
@@ -158,8 +159,8 @@ public class BuiltInRolesTests
     public void WhenTheRoleIsEverything_ThenTheSystemRulesDenyEverythingOnAnAgentDerivedFromTheAgentBase()
     {
         // Arrange
-        var policy = Compile(BuiltInRoles.EverythingName);
         var agent = new TestAgent(TestContext.Create()).TryGetRegisteredSubject()!;
+        var policy = Compile(BuiltInRoles.EverythingName, agent.Subject);
 
         // Act & Assert
         AssertDeniesEveryAction(policy, agent);
@@ -169,11 +170,11 @@ public class BuiltInRolesTests
     public void WhenTheRoleIsEverything_ThenTheSystemRulesDenyEverythingOnTheAuthorizationAndItsRoles()
     {
         // Arrange
-        var policy = Compile(BuiltInRoles.EverythingName);
         var context = TestContext.Create();
         var authorization = new Authorization(context);
         authorization.ReplaceRoles([new AuthorizationRole { Name = "myrole" }]);
         var role = authorization.Roles["myrole"];
+        var policy = Compile(BuiltInRoles.EverythingName, authorization);
 
         // Act & Assert
         AssertDeniesEveryAction(policy, authorization.TryGetRegisteredSubject()!);
@@ -197,11 +198,12 @@ public class BuiltInRolesTests
     private static RegisteredSubject CreateSubject() =>
         new TagTestSubject(TestContext.Create()).TryGetRegisteredSubject()!;
 
-    private static AuthorizationPolicy Compile(string roleName) =>
+    private static AuthorizationPolicy Compile(string roleName, IInterceptorSubject root) =>
         AuthorizationDefinition.Create(
             BuiltInRoles.All,
             SystemRules.For(PrincipalKind.NonHuman),
             AuthorizationActions.All,
             new DefaultPathProvider('/'),
+            root,
             new HomeBlazeMemberTagProvider()).Compile([roleName]);
 }

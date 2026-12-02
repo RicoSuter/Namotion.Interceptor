@@ -55,9 +55,9 @@ public class MetadataAuthorizationTests
     {
         // Arrange
         var rule = CreateRule(selector, value);
-        var allow = TestAccessPolicies.Create("allow", new AuthorizationRole { Name = "allow", Allow = [rule] }).Policy;
-        var deny = TestAccessPolicies.Create("deny", new AuthorizationRole { Name = "deny", Includes = [BuiltInRoles.OperatorName], Deny = [rule] }).Policy;
-        var subject = CreateThing();
+        var (subject, root) = CreateThing();
+        var allow = TestAccessPolicies.Create("allow", root, new AuthorizationRole { Name = "allow", Allow = [rule] }).Policy;
+        var deny = TestAccessPolicies.Create("deny", root, new AuthorizationRole { Name = "deny", Includes = [BuiltInRoles.OperatorName], Deny = [rule] }).Policy;
         var propertiesBefore = subject.Properties;
 
         // Act
@@ -81,7 +81,7 @@ public class MetadataAuthorizationTests
     public void WhenMetadataExists_ThenTheProvidersGiveItTheDescribedTagsAndSegment(string? propertyName)
     {
         // Arrange
-        var subject = CreateThing();
+        var (subject, _) = CreateThing();
         AddMetadata(subject);
         var member = GetMember(subject, propertyName);
 
@@ -102,15 +102,16 @@ public class MetadataAuthorizationTests
     public void WhenThePropertyCannotHaveMetadata_ThenItCannotBeWritten(string propertyName)
     {
         // Arrange
-        var subject = CreateThing();
+        var (subject, root) = CreateThing();
         AddMetadata(subject);
+        var accessPolicy = TestAccessPolicies.Everything(root);
 
         // Act
-        var canWrite = TestAccessPolicies.Everything.CanWriteMetadata(subject, propertyName);
+        var canWrite = accessPolicy.CanWriteMetadata(subject, propertyName);
 
         // Assert
         Assert.False(canWrite);
-        Assert.True(TestAccessPolicies.Everything.CanWriteMetadata(subject, PropertyName));
+        Assert.True(accessPolicy.CanWriteMetadata(subject, PropertyName));
     }
 
     [Theory]
@@ -124,10 +125,11 @@ public class MetadataAuthorizationTests
         var stale = thing.TryGetRegisteredSubject()!;
         root.Children = new Dictionary<string, IInterceptorSubject>();
         root.Children = new Dictionary<string, IInterceptorSubject> { ["Thing"] = thing };
+        var accessPolicy = TestAccessPolicies.Everything(root);
 
         // Act
-        var canWriteStale = TestAccessPolicies.Everything.CanWriteMetadata(stale, propertyName);
-        var canWriteCurrent = TestAccessPolicies.Everything.CanWriteMetadata(thing.TryGetRegisteredSubject()!, propertyName);
+        var canWriteStale = accessPolicy.CanWriteMetadata(stale, propertyName);
+        var canWriteCurrent = accessPolicy.CanWriteMetadata(thing.TryGetRegisteredSubject()!, propertyName);
 
         // Assert
         Assert.False(canWriteStale);
@@ -138,13 +140,13 @@ public class MetadataAuthorizationTests
     public void WhenTheMetadataOfASubjectDoesNotExistYet_ThenTheCheckAllocatesNothing()
     {
         // Arrange
-        var policy = TestAccessPolicies.Create("writer", new AuthorizationRole
+        var (subject, root) = CreateThing();
+        var policy = TestAccessPolicies.Create("writer", root, new AuthorizationRole
         {
             Name = "writer",
             Allow = [new PermissionRule { Tags = [MemberTags.Metadata], Actions = [PermissionAction.Write] }],
             Deny = [new PermissionRule { Members = ["Other"], Actions = [PermissionAction.Write] }]
         }).Policy;
-        var subject = CreateThing();
         var canWrite = policy.CanWriteMetadata(subject, null);
 
         // Act
@@ -167,7 +169,7 @@ public class MetadataAuthorizationTests
     public void WhenTheAccessPolicyDoesNotDecideAboutMetadata_ThenItCannotBeWritten(bool hasMetadata)
     {
         // Arrange
-        var subject = CreateThing();
+        var (subject, _) = CreateThing();
         if (hasMetadata)
         {
             AddMetadata(subject);
@@ -212,11 +214,11 @@ public class MetadataAuthorizationTests
     private static RegisteredSubjectProperty GetMember(RegisteredSubject subject, string? propertyName) =>
         subject.TryGetProperty(MetadataValues.GetMemberName(propertyName))!;
 
-    private static RegisteredSubject CreateThing()
+    private static (RegisteredSubject Thing, AgentTestRoot Root) CreateThing()
     {
         var thing = new TestThing { Name = "Pump" };
-        _ = new AgentTestRoot(CreateContext()) { Children = new Dictionary<string, IInterceptorSubject> { ["Thing"] = thing } };
-        return thing.TryGetRegisteredSubject()!;
+        var root = new AgentTestRoot(CreateContext()) { Children = new Dictionary<string, IInterceptorSubject> { ["Thing"] = thing } };
+        return (thing.TryGetRegisteredSubject()!, root);
     }
 
     private static IInterceptorSubjectContext CreateContext() =>

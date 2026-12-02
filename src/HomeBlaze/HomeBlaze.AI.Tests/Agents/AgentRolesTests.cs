@@ -578,7 +578,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
             Includes = [BuiltInRoles.ReaderName],
             Deny = [new PermissionRule { Members = [nameof(TestThing.Child)], Actions = [PermissionAction.Read] }]
         };
-        var tools = CreateClientTools(graph, TestAccessPolicies.Create(role.Name, role));
+        var tools = CreateClientTools(graph, TestAccessPolicies.Create(role.Name, graph.Root, role));
 
         // Act
         var browse = JsonSerializer.Serialize(await tools["get_property"].Handler(
@@ -608,7 +608,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
                 new PermissionRule { Tags = [MemberTags.Query], Actions = [PermissionAction.Read, AuthorizationActions.Execute] }
             ]
         };
-        var tools = CreateClientTools(graph, TestAccessPolicies.Create(role.Name, role));
+        var tools = CreateClientTools(graph, TestAccessPolicies.Create(role.Name, graph.Root, role));
 
         // Act
         var evaluated = await ReadEvaluatedContentAsync(tools, includeSourcePaths: false);
@@ -693,7 +693,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
             Includes = [BuiltInRoles.OperatorName],
             Deny = hidesMap ? [new PermissionRule { Paths = ["/Storage/Notes.md/busy/**"], Actions = [PermissionAction.Read] }] : []
         };
-        var tools = CreateClientTools(graph, TestAccessPolicies.Create(role.Name, role));
+        var tools = CreateClientTools(graph, TestAccessPolicies.Create(role.Name, graph.Root, role));
 
         // Act
         var evaluated = await ReadEvaluatedContentAsync(tools, includeSourcePaths: false);
@@ -709,7 +709,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
         var graph = await CreateGraphAsync("# Notes");
         IUserPermissions? permissions = null;
         AddMethod(graph, "Heat", MethodKind.Operation, resolved => permissions = (IUserPermissions?)resolved[0]);
-        var tools = CreateClientTools(graph, TestAccessPolicies.Create(BuiltInRoles.OperatorName));
+        var tools = CreateClientTools(graph, TestAccessPolicies.Create(BuiltInRoles.OperatorName, graph.Root));
 
         // Act
         var result = JsonSerializer.Serialize(await tools[HomeBlazeMcpToolProvider.InvokeOperationToolName].Handler(
@@ -730,7 +730,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
         var temperature = root.TryGetProperty(nameof(AgentTestRoot.Temperature))!;
         IUserPermissions? permissions = null;
         AddMethod(graph, "Check", MethodKind.Query, resolved => permissions = (IUserPermissions?)resolved[0]);
-        var tools = CreateClientTools(graph, TestAccessPolicies.Create("no-humidity", CreateNoHumidityRole()));
+        var tools = CreateClientTools(graph, TestAccessPolicies.Create("no-humidity", graph.Root, CreateNoHumidityRole()));
 
         // Act
         var result = JsonSerializer.Serialize(await tools[HomeBlazeMcpToolProvider.InvokeQueryToolName].Handler(
@@ -756,7 +756,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
         IUserPermissions? permissions = null;
         AddMethod(graph, "Check", MethodKind.Query, resolved => permissions = (IUserPermissions?)resolved[0]);
         AddMethod(graph, "Heat", MethodKind.Operation, _ => { });
-        var tools = CreateClientTools(graph, TestAccessPolicies.Create(BuiltInRoles.OperatorName));
+        var tools = CreateClientTools(graph, TestAccessPolicies.Create(BuiltInRoles.OperatorName, graph.Root));
 
         // Act
         await tools[HomeBlazeMcpToolProvider.InvokeQueryToolName].Handler(
@@ -892,7 +892,8 @@ public sealed class AgentRolesTests : IAsyncLifetime
         context.AddService(pathResolver);
         services.AddSingleton(pathResolver);
         services.AddSingleton<MarkdownContentParser>();
-        services.AddHomeBlazeAuthorization(McpAuthorization.PathProvider);
+        // Over the root of this graph, which has no RootManager to take it from.
+        services.AddSingleton(_ => new AuthorizationService(context, McpAuthorization.PathProvider, () => root));
         services.AddSingleton<IMcpClientAccess>(new TestMcpClientAccess(BuiltInRoles.ReaderName));
         var serviceProvider = services.BuildServiceProvider();
         _disposables.Add(serviceProvider);
