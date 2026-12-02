@@ -1260,7 +1260,7 @@ namespace HomeBlaze.Components.Components
         public Namotion.Interceptor.IInterceptorSubject? Subject { get; set; }
         protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
     }
-    public class HistoryLabel : Namotion.Interceptor.Blazor.TrackedComponentBase
+    public class HistoryLabel : Namotion.Interceptor.Blazor.TrackedComponentBase, System.IDisposable
     {
         public HistoryLabel() { }
         [Microsoft.AspNetCore.Components.Parameter]
@@ -1276,6 +1276,7 @@ namespace HomeBlaze.Components.Components
         [Microsoft.AspNetCore.Components.Parameter]
         public MudBlazor.Typo Typo { get; set; }
         protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+        public void Dispose() { }
         protected override void OnInitialized() { }
     }
     [HomeBlaze.Components.Abstractions.Attributes.SubjectComponent(HomeBlaze.Components.Abstractions.Attributes.SubjectComponentType.Widget, typeof(HomeBlaze.Services.Diagnostics.HostSystem))]
