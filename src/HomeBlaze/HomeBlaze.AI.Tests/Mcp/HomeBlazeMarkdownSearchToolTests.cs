@@ -472,8 +472,8 @@ public sealed class HomeBlazeMarkdownSearchToolTests : IDisposable
             Includes = [BuiltInRoles.ReaderName],
             Deny = [new PermissionRule { Paths = ["/Storage/Notes.md/ReadRawContent"], Actions = [AuthorizationActions.Execute] }]
         };
-        var accessPolicy = TestAccessPolicies.Create(role.Name, role);
         var (root, services) = await CreateGraphAsync([]);
+        var accessPolicy = TestAccessPolicies.Create(role.Name, root, role);
         var tool = CreateTools(services, root, accessPolicy)[HomeBlazeMarkdownSearchToolProvider.SearchMarkdownToolName];
 
         // Act
@@ -497,7 +497,7 @@ public sealed class HomeBlazeMarkdownSearchToolTests : IDisposable
             Deny = [new PermissionRule { Paths = ["/Storage/Docs/**"], Actions = [PermissionAction.Read] }]
         };
         var (root, services) = await CreateGraphAsync([]);
-        var tool = CreateTools(services, root, TestAccessPolicies.Create(role.Name, role))[HomeBlazeMarkdownSearchToolProvider.SearchMarkdownToolName];
+        var tool = CreateTools(services, root, TestAccessPolicies.Create(role.Name, root, role))[HomeBlazeMarkdownSearchToolProvider.SearchMarkdownToolName];
 
         // Act
         var result = await CallAsync(tool, new { query = "heat pump" });
@@ -521,7 +521,7 @@ public sealed class HomeBlazeMarkdownSearchToolTests : IDisposable
             ("Docs/Pump.json", """{ "speed": 1 }"""),
             ("Docs/Pump.metadata.json", """{ "notes": "Check the freezer gasket.", "$properties": { "FileSize": { "notes": "Grows with the freezer log." } } }""")
         ]);
-        var tool = CreateTools(services, root, TestAccessPolicies.Create(role.Name, role))[HomeBlazeMarkdownSearchToolProvider.SearchMarkdownToolName];
+        var tool = CreateTools(services, root, TestAccessPolicies.Create(role.Name, root, role))[HomeBlazeMarkdownSearchToolProvider.SearchMarkdownToolName];
 
         // Act
         var result = await CallAsync(tool, new { query = "freezer" });
@@ -541,7 +541,7 @@ public sealed class HomeBlazeMarkdownSearchToolTests : IDisposable
             Deny = [new PermissionRule { Paths = ["/Storage/Docs/*"], Tags = [MemberTags.Metadata], Actions = [PermissionAction.Read] }]
         };
         var (root, services) = await CreateGraphAsync([("Docs/.metadata.json", """{ "notes": "The folder gasket." }""")]);
-        var tool = CreateTools(services, root, TestAccessPolicies.Create(role.Name, role))[HomeBlazeMarkdownSearchToolProvider.SearchMarkdownToolName];
+        var tool = CreateTools(services, root, TestAccessPolicies.Create(role.Name, root, role))[HomeBlazeMarkdownSearchToolProvider.SearchMarkdownToolName];
 
         // Act
         var result = await CallAsync(tool, new { query = "gasket" });
@@ -573,7 +573,7 @@ public sealed class HomeBlazeMarkdownSearchToolTests : IDisposable
             Includes = [BuiltInRoles.ReaderName],
             Deny = [new PermissionRule { Paths = ["/House/Kitchen"], Actions = [PermissionAction.Read] }]
         };
-        var tools = CreateTools(services, root, TestAccessPolicies.Create(role.Name, role));
+        var tools = CreateTools(services, root, TestAccessPolicies.Create(role.Name, root, role));
 
         // Act
         var result = await CallAsync(tools[HomeBlazeMarkdownSearchToolProvider.SearchMarkdownToolName], new { query = "gasket" });
@@ -671,7 +671,7 @@ public sealed class HomeBlazeMarkdownSearchToolTests : IDisposable
             Includes = [BuiltInRoles.ReaderName],
             Deny = [new PermissionRule { Types = [nameof(FluentStorageContainer)], Members = [nameof(FluentStorageContainer.Children)], Actions = [PermissionAction.Read] }]
         };
-        var tool = CreateTools(services, root, TestAccessPolicies.Create(role.Name, role))[HomeBlazeMarkdownSearchToolProvider.SearchMarkdownToolName];
+        var tool = CreateTools(services, root, TestAccessPolicies.Create(role.Name, root, role))[HomeBlazeMarkdownSearchToolProvider.SearchMarkdownToolName];
 
         // Act
         var result = await CallAsync(tool, new { query = "freezer" });
@@ -691,7 +691,7 @@ public sealed class HomeBlazeMarkdownSearchToolTests : IDisposable
 
     // The tools of an agent, with the policy agents have today, or of the external MCP server.
     private static Dictionary<string, McpToolInfo> CreateTools(IServiceProvider services, AgentTestRoot root, bool isAgent) =>
-        CreateTools(services, root, isAgent ? TestAccessPolicies.Operator : TestAccessPolicies.Everything);
+        CreateTools(services, root, isAgent ? TestAccessPolicies.Operator(root) : TestAccessPolicies.Everything(root));
 
     private static Dictionary<string, McpToolInfo> CreateTools(IServiceProvider services, AgentTestRoot root, IMcpAccessPolicy accessPolicy)
     {
