@@ -1,18 +1,18 @@
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(SunSpecDevice))]
-@inherits PermissionsComponentBase
+@inject IUserPermissions Permissions
 @implements ISubjectComponent
 
 @if (Subject is SunSpecDevice device)
 {
     // A value the roles hide is left out or renders as missing, and a unit, device or model they hide as absent.
-    var units = Shown(device, nameof(SunSpecDevice.Units), device.Units.OrderBy(pair => pair.Key).Select(pair => pair.Value));
+    var units = Permissions.ReadSubjects(device, static device => device.Units).OrderBy(unit => unit.UnitId);
     <MudPaper Class="pa-4">
         <MudStack Spacing="2">
             <MudStack Row="true" AlignItems="AlignItems.Center">
                 <MudIcon Icon="@Icons.Material.Filled.SolarPower" Class="mr-2" />
-                <MudText Typo="Typo.h6">@(Read(device, nameof(SunSpecDevice.Title), device.Title) ?? "SunSpec Device")</MudText>
+                <MudText Typo="Typo.h6">@(Permissions.Read(device, static device => device.Title, "SunSpec Device"))</MudText>
                 <MudSpacer />
-                @if (Read<bool>(device, nameof(SunSpecDevice.IsConnected), device.IsConnected) is { } isConnected)
+                @if (Permissions.TryRead(device, static device => device.IsConnected, out var isConnected))
                 {
                     <MudChip T="string"
                              Size="Size.Small"
@@ -25,18 +25,18 @@
 
             <MudDivider />
 
-            @foreach (var logicalDevice in (units ?? []).SelectMany(unit => Shown(unit, nameof(SunSpecUnit.Devices), unit.Devices) ?? []))
+            @foreach (var logicalDevice in units.SelectMany(unit => Permissions.ReadSubjects(unit, static unit => unit.Devices)))
             {
                 <MudStack Row="true" AlignItems="AlignItems.Center">
-                    <MudText Typo="Typo.body1">@(Read(logicalDevice, nameof(SunSpecLogicalDevice.Title), logicalDevice.Title) ?? "Device")</MudText>
+                    <MudText Typo="Typo.body1">@(Permissions.Read(logicalDevice, static logicalDevice => logicalDevice.Title, "Device"))</MudText>
                     <MudSpacer />
                     <MudText Typo="Typo.h6">@(GetMainValue(logicalDevice) ?? "-")</MudText>
                 </MudStack>
             }
 
-            @if (Read(device, nameof(SunSpecDevice.StatusMessage), device.StatusMessage) is { } statusMessage)
+            @if (Permissions.Read(device, static device => device.StatusMessage, null) is { } statusMessage)
             {
-                var status = Read<ServiceStatus>(device, nameof(SunSpecDevice.Status), device.Status);
+                ServiceStatus? status = Permissions.TryRead(device, static device => device.Status, out var shownStatus) ? shownStatus : null;
                 <MudAlert Severity="@GetSeverity(status)" Dense="true">@statusMessage</MudAlert>
             }
         </MudStack>
@@ -59,14 +59,14 @@
     // The first power or battery value of a logical device, found through the capabilities of the models the viewer is shown.
     private string? GetMainValue(SunSpecLogicalDevice logicalDevice)
     {
-        foreach (var model in Shown(logicalDevice, nameof(SunSpecLogicalDevice.Models), logicalDevice.Models) ?? [])
+        foreach (var model in Permissions.ReadSubjects(logicalDevice, static logicalDevice => logicalDevice.Models))
         {
-            if (model is IPowerMeter powerMeter && Read((IInterceptorSubject)powerMeter, nameof(IPowerMeter.MeasuredPower), powerMeter.MeasuredPower) is { } power)
+            if (model is IPowerMeter powerMeter && Permissions.Read(powerMeter, static meter => meter.MeasuredPower, null) is { } power)
             {
                 return $"{power:F0} W";
             }
 
-            if (model is IBatteryState battery && Read((IInterceptorSubject)battery, nameof(IBatteryState.BatteryLevel), battery.BatteryLevel) is { } level)
+            if (model is IBatteryState battery && Permissions.Read(battery, static battery => battery.BatteryLevel, null) is { } level)
             {
                 return $"{level * 100m:F0} %";
             }

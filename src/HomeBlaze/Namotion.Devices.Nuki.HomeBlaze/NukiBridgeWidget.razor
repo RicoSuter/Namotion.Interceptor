@@ -1,18 +1,18 @@
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(NukiBridge))]
-@inherits PermissionsComponentBase
 @implements ISubjectComponent
+@inject IUserPermissions Permissions
 
 @if (Subject is NukiBridge bridge)
 {
     // A value the roles hide is left out, with the icon and the color that follow it, and a device they hide is not counted.
-    var isConnected = Read<bool>(bridge, nameof(NukiBridge.IsConnected), bridge.IsConnected);
-    var iconColor = isConnected is null ? null : Read(bridge, nameof(NukiBridge.IconColor), bridge.IconColor);
+    var isConnected = Permissions.Read(bridge, static bridge => bridge.IsConnected, (bool?)null);
+    var iconColor = isConnected is null ? null : Permissions.Read(bridge, static bridge => bridge.IconColor, null);
     <MudPaper Class="pa-4">
         <MudStack Spacing="2">
             <MudStack Row="true" AlignItems="AlignItems.Center">
                 <MudIcon Icon="@(isConnected == false ? Icons.Material.Outlined.Hub : Icons.Material.Filled.Hub)"
                          Color="@NukiWidgetColors.FromIconColor(iconColor)" Class="mr-2" />
-                <MudText Typo="Typo.h6">@(Read(bridge, nameof(NukiBridge.Title), bridge.Title) ?? "Nuki Bridge")</MudText>
+                <MudText Typo="Typo.h6">@(Permissions.Read(bridge, static bridge => bridge.Title, null) ?? "Nuki Bridge")</MudText>
                 <MudSpacer />
                 @if (isConnected is { } isBridgeConnected)
                 {
@@ -26,21 +26,21 @@
             <MudDivider />
 
             <MudStack Row="true" Spacing="4">
-                @if (CountShown(bridge, nameof(NukiBridge.Locks), bridge.Locks.Values) is { } lockCount)
+                @if (Permissions.TryReadSubjects(bridge, static bridge => bridge.Locks, out var locks))
                 {
                     <MudStack Spacing="0">
                         <MudText Typo="Typo.caption">Locks</MudText>
-                        <MudText Typo="Typo.h5">@lockCount</MudText>
+                        <MudText Typo="Typo.h5">@locks.Count()</MudText>
                     </MudStack>
                 }
-                @if (CountShown(bridge, nameof(NukiBridge.Openers), bridge.Openers.Values) is { } openerCount)
+                @if (Permissions.TryReadSubjects(bridge, static bridge => bridge.Openers, out var openers))
                 {
                     <MudStack Spacing="0">
                         <MudText Typo="Typo.caption">Openers</MudText>
-                        <MudText Typo="Typo.h5">@openerCount</MudText>
+                        <MudText Typo="Typo.h5">@openers.Count()</MudText>
                     </MudStack>
                 }
-                @if (Read(bridge, nameof(NukiBridge.SoftwareVersion), bridge.SoftwareVersion) is { } softwareVersion)
+                @if (Permissions.Read(bridge, static bridge => bridge.SoftwareVersion, null) is { } softwareVersion)
                 {
                     <MudStack Spacing="0">
                         <MudText Typo="Typo.caption">Firmware</MudText>

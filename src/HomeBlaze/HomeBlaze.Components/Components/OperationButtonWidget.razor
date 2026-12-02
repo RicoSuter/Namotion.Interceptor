@@ -1,6 +1,6 @@
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(OperationButton))]
 @implements ISubjectComponent
-@inherits PermissionsComponentBase
+@inject IUserPermissions Permissions
 @inject SubjectPathResolver PathResolver
 
 @{

@@ -1,9 +1,9 @@
 using System.Reflection;
 using System.Text.RegularExpressions;
 using HomeBlaze.Abstractions;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Automation.Blazor;
 using HomeBlaze.Components;
-using HomeBlaze.Components.Abstractions;
 using HomeBlaze.Components.Abstractions.Attributes;
 using HomeBlaze.Components.Components;
 using HomeBlaze.History.Abstractions;
@@ -16,16 +16,21 @@ using Namotion.Interceptor.Registry.Abstractions;
 namespace HomeBlaze.Host.Tests.Access.Guard;
 
 /// <summary>
-/// A widget shows a member of a subject only through <c>Read</c>, <c>Shown</c> or <c>CountShown</c> of
-/// <see cref="PermissionsComponentBase"/>, or through a helper in <see cref="CheckedHelpers"/>, so that a member the roles
-/// hide stays hidden.
+/// A widget shows a member of a subject only through <c>Permissions.Read</c>, <c>TryRead</c>, <c>ReadSubjects</c> or
+/// <c>TryReadSubjects</c> of <see cref="UserPermissionsReadExtensions"/> with a getter lambda, or through a helper in
+/// <see cref="CheckedHelpers"/>, so that a member the roles hide stays hidden.
 /// </summary>
 /// <remarks>
 /// <para>
 /// Scans the compiled code of the widgets, not their sources: the sources do not tell whether <c>x.Title</c> is a member of
 /// a subject, which needs the type of <c>x</c>, and a read can be written in many forms, such as a pattern, while the
 /// compiled code has one call of the getter with its type for all of them, also in lambdas, async methods, base classes,
-/// helper classes and child components. <see cref="MethodReadScan"/> then follows the value to its use.
+/// helper classes and child components. <see cref="MethodReadScan"/> then follows the value to its use. A getter lambda
+/// counts as checked when the widget only passes it as the getter of a read method of the permissions, the lambda only
+/// reads the property that the constant source text passed with it names, and <c>Read</c> or <c>TryRead</c> do not get a
+/// value that holds subjects, such as a collection typed as a subject interface. The read method checks the property that
+/// the text names before it runs the getter; at runtime it enforces only the form of the text, so that the lambda reads
+/// the property its text names is checked here.
 /// </para>
 /// <para>
 /// Every component registered as a widget is scanned. The project file references the libraries by their names, so a new
@@ -55,6 +60,8 @@ public partial class WidgetReadGuardTests
     private const string ContentNameReason = "Names the block in the edit and delete dialogs of the layout, which only a person who may change the page opens.";
 
     private const string EndpointReason = "The endpoint number of a component is its key in the device, which the label shows only for a component the viewer is shown.";
+
+    private const string UnitIdReason = "The unit id of a SunSpec unit is its key in Units, by which the widget orders the units the viewer is shown.";
 
     private const string RuleOrderReason = "Orders the rules that the widget shows, which it asks for only when the viewer is shown Rules.";
 
@@ -122,6 +129,7 @@ public partial class WidgetReadGuardTests
         [(typeof(GridLayoutWidget), typeof(RegisteredSubjectProperty), "GetValue()")] = ContentNameReason,
         [(typeof(HistoryChartWidget), typeof(RegisteredSubjectProperty), "GetValue()")] = ChartSeriesReason,
         [(typeof(Namotion.Devices.ZWave.HomeBlaze.ZWaveDeviceWidget), typeof(Namotion.Devices.ZWave.ZWaveComponent), nameof(Namotion.Devices.ZWave.ZWaveComponent.Endpoint))] = EndpointReason,
+        [(typeof(Namotion.Devices.SunSpec.HomeBlaze.SunSpecDeviceWidget), typeof(Namotion.Devices.SunSpec.SunSpecUnit), nameof(Namotion.Devices.SunSpec.SunSpecUnit.UnitId))] = UnitIdReason,
         [(typeof(HistoryChartWidget), typeof(IHistoryStore), nameof(IHistoryStore.CoverageRanges))] = StoreReason,
         [(typeof(HistoryChartWidget), typeof(IHistoryStore), nameof(IHistoryStore.SupportedAggregations))] = StoreReason,
     };
@@ -159,7 +167,7 @@ public partial class WidgetReadGuardTests
         // Assert
         Assert.True(
             uncheckedReads.Count == 0,
-            $"Unchecked reads, use Read, Shown or CountShown of {nameof(PermissionsComponentBase)}:{Environment.NewLine}{string.Join(Environment.NewLine, uncheckedReads)}");
+            $"Unchecked reads, use Permissions.Read, TryRead, ReadSubjects or TryReadSubjects with a getter such as 'static device => device.Title':{Environment.NewLine}{string.Join(Environment.NewLine, uncheckedReads)}");
     }
 
     [Fact]
@@ -217,7 +225,7 @@ public partial class WidgetReadGuardTests
         public static WidgetScan Run()
         {
             var assemblies = LoadAssemblies();
-            var componentsName = typeof(PermissionsComponentBase).Assembly.GetName().Name;
+            var componentsName = typeof(SubjectComponentAttribute).Assembly.GetName().Name;
             var componentAssemblies = assemblies
                 .Where(assembly => assembly.GetReferencedAssemblies().Any(reference => reference.Name == componentsName))
                 .ToHashSet();

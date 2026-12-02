@@ -1,19 +1,19 @@
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(FritzBox))]
-@inherits PermissionsComponentBase
 @implements ISubjectComponent
+@inject IUserPermissions Permissions
 
 @if (Subject is FritzBox router)
 {
     // A value the roles hide is left out or renders as missing.
-    var presentClientCount = Read<int>(router, nameof(FritzBox.PresentClientCount), router.PresentClientCount);
-    var clientCount = Read<int>(router, nameof(FritzBox.ClientCount), router.ClientCount);
+    var presentClientCount = Permissions.Read(router, static router => router.PresentClientCount, (int?)null);
+    var clientCount = Permissions.Read(router, static router => router.ClientCount, (int?)null);
     <MudPaper Class="pa-4">
         <MudStack Spacing="2">
             <MudStack Row="true" AlignItems="AlignItems.Center">
                 <MudIcon Icon="@Icons.Material.Filled.Router" Class="mr-2" />
-                <MudText Typo="Typo.h6">@(Read(router, nameof(FritzBox.Title), router.Title) ?? FritzBox.DefaultName)</MudText>
+                <MudText Typo="Typo.h6">@(Permissions.Read(router, static router => router.Title, null) ?? FritzBox.DefaultName)</MudText>
                 <MudSpacer />
-                @if (Read<bool>(router, nameof(FritzBox.IsConnected), router.IsConnected) is { } isConnected)
+                @if (Permissions.TryRead(router, static router => router.IsConnected, out var isConnected))
                 {
                     <MudChip T="string"
                              Size="Size.Small"
@@ -29,7 +29,7 @@
             <MudStack Row="true" Spacing="4">
                 <MudStack>
                     <MudText Typo="Typo.caption">Internet</MudText>
-                    <MudText Typo="Typo.h6">@(Read(router, nameof(FritzBox.IsInternetConnected), router.IsInternetConnected) switch { true => "Online", false => "Offline", _ => "—" })</MudText>
+                    <MudText Typo="Typo.h6">@(Permissions.Read(router, static router => router.IsInternetConnected, null) switch { true => "Online", false => "Offline", _ => "—" })</MudText>
                 </MudStack>
                 <MudStack>
                     <MudText Typo="Typo.caption">Clients</MudText>
@@ -37,20 +37,20 @@
                 </MudStack>
                 <MudStack>
                     <MudText Typo="Typo.caption">Download</MudText>
-                    <MudText Typo="Typo.h6">@(Read(router, nameof(FritzBox.DownloadRate), router.DownloadRate)?.ToString("F0") ?? "—") kB/s</MudText>
+                    <MudText Typo="Typo.h6">@(Permissions.Read(router, static router => router.DownloadRate, null)?.ToString("F0") ?? "—") kB/s</MudText>
                 </MudStack>
                 <MudStack>
                     <MudText Typo="Typo.caption">Upload</MudText>
-                    <MudText Typo="Typo.h6">@(Read(router, nameof(FritzBox.UploadRate), router.UploadRate)?.ToString("F0") ?? "—") kB/s</MudText>
+                    <MudText Typo="Typo.h6">@(Permissions.Read(router, static router => router.UploadRate, null)?.ToString("F0") ?? "—") kB/s</MudText>
                 </MudStack>
             </MudStack>
 
-            @if (Read(router, nameof(FritzBox.ExternalIpAddress), router.ExternalIpAddress) is { } externalIpAddress)
+            @if (Permissions.Read(router, static router => router.ExternalIpAddress, null) is { } externalIpAddress)
             {
                 <MudText Typo="Typo.caption">External IP: @externalIpAddress</MudText>
             }
 
-            @if (Read(router, nameof(FritzBox.HostAddress), router.HostAddress) is { } hostAddress && !string.IsNullOrWhiteSpace(hostAddress))
+            @if (Permissions.Read(router, static router => router.HostAddress, null) is { } hostAddress && !string.IsNullOrWhiteSpace(hostAddress))
             {
                 <MudButton Variant="Variant.Text"
                            Color="Color.Primary"

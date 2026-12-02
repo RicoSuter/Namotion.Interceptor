@@ -4,7 +4,7 @@
 
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(CanvasLayout))]
 @implements ISubjectComponent
-@inherits PermissionsComponentBase
+@inject IUserPermissions Permissions
 
 @inject IDialogService DialogService
 @inject SubjectFactory SubjectFactory

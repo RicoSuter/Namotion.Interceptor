@@ -5,7 +5,8 @@
 @using HomeBlaze.Components.Operations
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(DoorLock))]
 @implements ISubjectComponent
-@inherits PermissionsComponentBase
+@implements IDisposable
+@inject IUserPermissions Permissions
 @inject SubjectPathResolver PathResolver
 @inject ITimeZoneDisplay TimeZone
 @inject IDialogService DialogService
@@ -30,7 +31,7 @@
         var isDenied = member is not null && !Permissions.CanInvoke(member);
         var label = !string.IsNullOrEmpty(widget.Label)
             ? widget.Label
-            : Read(target, nameof(ITitleProvider.Title), (target as ITitleProvider)?.Title) is { Length: > 0 } title ? title : path ?? string.Empty;
+            : Permissions.Read(target as ITitleProvider, static titleProvider => titleProvider.Title, null) is { Length: > 0 } title ? title : path ?? string.Empty;
         var subtitle = widget.Subtitle ?? (target is null ? null : appearance.Subtitle);
         var disabled = IsEditing || _isRunning || operation is null || isDenied;
 
@@ -65,7 +66,6 @@
 
     protected override void OnInitialized()
     {
-        base.OnInitialized();
         _clickCallback = EventCallback.Factory.Create<MouseEventArgs>(this, RunAsync);
     }
 
@@ -77,8 +77,8 @@
             ? null
             : ValueReader.ResolveSubject(PathResolver, widget, path, Permissions) as IDoorLockState as IInterceptorSubject;
         // A state the viewer may not read is unknown, as a missing one is.
-        var lockState = Read(target, nameof(IDoorLockState.LockState), (target as IDoorLockState)?.LockState);
-        var doorState = Read(target, nameof(IDoorSensor.DoorState), (target as IDoorSensor)?.DoorState);
+        var lockState = Permissions.Read(target as IDoorLockState, static lockable => lockable.LockState, null);
+        var doorState = Permissions.Read(target as IDoorSensor, static sensor => sensor.DoorState, null);
         var appearance = DoorLockDisplay.Get(lockState, doorState, Permissions, valueMap, target, PathResolver, TimeZone);
         var property = target is not null && appearance.Operation is { } name ? target.TryGetRegisteredProperty(name) : null;
         var operation = property?.TryGetMethodMetadata() is { } method && property.IsMethodEnabled() ? method : null;
@@ -103,14 +103,9 @@
         }
     }
 
-    protected override void Dispose(bool disposing)
+    public void Dispose()
     {
-        if (disposing)
-        {
-            _lifetime.Cancel();
-            _lifetime.Dispose();
-        }
-
-        base.Dispose(disposing);
+        _lifetime.Cancel();
+        _lifetime.Dispose();
     }
 }

@@ -1,3 +1,4 @@
+@using HomeBlaze.Authorization.Abstractions
 @using System.Globalization
 @using HomeBlaze.Abstractions.Attributes
 @using HomeBlaze.Components
@@ -6,24 +7,24 @@
 @using HomeBlaze.Services.Display
 
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(HomeBlazeInstallation))]
-@inherits PermissionsComponentBase
+@inject IUserPermissions Permissions
 @implements ISubjectComponent
 
 @if (Subject is HomeBlazeInstallation installation)
 {
     // A value the roles hide is left out or renders as missing.
-    var version = Read(installation, nameof(HomeBlazeInstallation.Version), installation.Version);
-    var channel = Read<InstallationChannel>(installation, nameof(HomeBlazeInstallation.Channel), installation.Channel);
-    var dataVolumeUsage = Read(installation, nameof(HomeBlazeInstallation.DataVolumeUsage), installation.DataVolumeUsage);
+    var version = Permissions.Read(installation, static installation => installation.Version, null);
+    InstallationChannel? channel = Permissions.TryRead(installation, static installation => installation.Channel, out var shownChannel) ? shownChannel : null;
+    var dataVolumeUsage = Permissions.Read(installation, static installation => installation.DataVolumeUsage, null);
     <MudPaper Class="pa-4" data-testid="installation-widget">
         <MudStack Spacing="2">
             <MudStack Row="true" AlignItems="AlignItems.Center">
                 <MudIcon Icon="@Icons.Material.Filled.Info" Class="mr-2" />
                 <MudStack Spacing="0">
-                    <MudText Typo="Typo.h6">@Read(installation, nameof(HomeBlazeInstallation.Title), installation.Title)</MudText>
+                    <MudText Typo="Typo.h6">@Permissions.Read(installation, static installation => installation.Title, null)</MudText>
                     <MudText Typo="Typo.caption">@FormatBuild(installation, version)</MudText>
                 </MudStack>
-                @if (Read(installation, nameof(HomeBlazeInstallation.VersionUrl), installation.VersionUrl) is { } versionUrl)
+                @if (Permissions.Read(installation, static installation => installation.VersionUrl, null) is { } versionUrl)
                 {
                     <MudTooltip Text="Open in new tab">
                         <MudIconButton Href="@versionUrl.AbsoluteUri"
@@ -44,7 +45,7 @@
 
             <MudDivider />
 
-            @if (Read(installation, nameof(HomeBlazeInstallation.UpdateAvailable), installation.UpdateAvailable) == true)
+            @if (Permissions.Read(installation, static installation => installation.UpdateAvailable, null) == true)
             {
                 <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
                     <MudIcon Icon="@Icons.Material.Filled.Update" Color="Color.Warning" Size="Size.Small" />
@@ -56,7 +57,7 @@
                     else if (channel == InstallationChannel.Edge)
                     {
                         <MudText Typo="Typo.caption">@FormatEdgeUpdate(installation)</MudText>
-                        @if (Read(installation, nameof(HomeBlazeInstallation.CompareUrl), installation.CompareUrl) is { } compareUrl)
+                        @if (Permissions.Read(installation, static installation => installation.CompareUrl, null) is { } compareUrl)
                         {
                             <MudLink Href="@compareUrl.AbsoluteUri" Target="_blank" rel="noopener noreferrer" Typo="Typo.caption">Changes</MudLink>
                         }
@@ -64,12 +65,12 @@
                     else
                     {
                         <MudText Typo="Typo.caption">@FormatReleaseUpdate(installation)</MudText>
-                        @if (Read(installation, nameof(HomeBlazeInstallation.LatestReleaseUrl), installation.LatestReleaseUrl) is { } releaseUrl)
+                        @if (Permissions.Read(installation, static installation => installation.LatestReleaseUrl, null) is { } releaseUrl)
                         {
                             <MudLink Href="@releaseUrl.AbsoluteUri" Target="_blank" rel="noopener noreferrer" Typo="Typo.caption">Release notes</MudLink>
                         }
                     }
-                    @if (Read<bool>(installation, nameof(HomeBlazeInstallation.InstallUpdate_IsEnabled), installation.InstallUpdate_IsEnabled) == true)
+                    @if (Permissions.Read(installation, static installation => installation.InstallUpdate_IsEnabled, false))
                     {
                         <MudSpacer />
                         <OperationButtonView Property="@installation.TryGetRegisteredProperty(nameof(HomeBlazeInstallation.InstallUpdate))"
@@ -78,16 +79,16 @@
                     }
                 </MudStack>
             }
-            @if (Read<bool>(installation, nameof(HomeBlazeInstallation.IsInstallingUpdate), installation.IsInstallingUpdate) == true)
+            @if (Permissions.Read(installation, static installation => installation.IsInstallingUpdate, false))
             {
                 <MudProgressLinear Indeterminate="true" Color="Color.Warning" Rounded="true" data-testid="installation-widget-install-progress" />
             }
-            @if (Read(installation, nameof(HomeBlazeInstallation.UpdateInstallStatus), installation.UpdateInstallStatus) is { } installStatus)
+            @if (Permissions.Read(installation, static installation => installation.UpdateInstallStatus, null) is { } installStatus)
             {
-                var installState = Read<UpdateInstallState>(installation, nameof(HomeBlazeInstallation.UpdateInstallState), installation.UpdateInstallState);
+                UpdateInstallState? installState = Permissions.TryRead(installation, static installation => installation.UpdateInstallState, out var shownInstallState) ? shownInstallState : null;
                 <MudText Typo="Typo.caption" Color="@GetInstallStatusColor(installState)" data-testid="installation-widget-install-status">@installStatus</MudText>
             }
-            @if (Read(installation, nameof(HomeBlazeInstallation.UpdateCheckStatus), installation.UpdateCheckStatus) is { } updateCheckStatus)
+            @if (Permissions.Read(installation, static installation => installation.UpdateCheckStatus, null) is { } updateCheckStatus)
             {
                 <MudText Typo="Typo.caption">Update check: @updateCheckStatus</MudText>
             }
@@ -109,32 +110,32 @@
 
     private string FormatBuild(HomeBlazeInstallation installation, string? version) => Join(
         version,
-        Read(installation, nameof(HomeBlazeInstallation.Commit), installation.Commit) is { Length: >= 7 } commit ? commit[..7] : null,
-        Read(installation, nameof(HomeBlazeInstallation.BuildTime), installation.BuildTime) is { } buildTime ? $"built {FormatDate(buildTime)}" : null);
+        Permissions.Read(installation, static installation => installation.Commit, null) is { Length: >= 7 } commit ? commit[..7] : null,
+        Permissions.Read(installation, static installation => installation.BuildTime, null) is { } buildTime ? $"built {FormatDate(buildTime)}" : null);
 
     private string FormatEdgeUpdate(HomeBlazeInstallation installation)
     {
-        var commits = Read(installation, nameof(HomeBlazeInstallation.CommitsBehind), installation.CommitsBehind) switch
+        var commits = Permissions.Read(installation, static installation => installation.CommitsBehind, null) switch
         {
             null => "new commits",
             1 => "1 commit",
             { } count => $"{count} commits"
         };
-        var branch = Read(installation, nameof(HomeBlazeInstallation.Branch), installation.Branch);
+        var branch = Permissions.Read(installation, static installation => installation.Branch, null);
         return branch is null ? $"Update available: {commits}" : $"Update available: {commits} behind {branch}";
     }
 
     private string FormatReleaseUpdate(HomeBlazeInstallation installation)
     {
-        var latestVersion = Read(installation, nameof(HomeBlazeInstallation.LatestVersion), installation.LatestVersion);
-        var date = Read(installation, nameof(HomeBlazeInstallation.LatestReleaseDate), installation.LatestReleaseDate);
+        var latestVersion = Permissions.Read(installation, static installation => installation.LatestVersion, null);
+        var date = Permissions.Read(installation, static installation => installation.LatestReleaseDate, null);
         var update = latestVersion is null ? "Update available" : $"Update available: {latestVersion}";
         return date is { } value ? $"{update} ({FormatDate(value)})" : update;
     }
 
     private string FormatEnvironment(HomeBlazeInstallation installation) => Join(
-        Read(installation, nameof(HomeBlazeInstallation.EnvironmentName), installation.EnvironmentName),
-        Read<bool>(installation, nameof(HomeBlazeInstallation.IsDeveloperMode), installation.IsDeveloperMode) switch
+        Permissions.Read(installation, static installation => installation.EnvironmentName, null),
+        (Permissions.TryRead(installation, static installation => installation.IsDeveloperMode, out var isDeveloperMode) ? isDeveloperMode : (bool?)null) switch
         {
             true => "developer mode on",
             false => "developer mode off",
@@ -154,8 +155,8 @@
 
     private string FormatDataVolume(HomeBlazeInstallation installation, decimal? usage)
     {
-        if (Read(installation, nameof(HomeBlazeInstallation.DataVolumeFreeSpace), installation.DataVolumeFreeSpace) is not { } free ||
-            Read(installation, nameof(HomeBlazeInstallation.DataVolumeTotalSize), installation.DataVolumeTotalSize) is not { } total)
+        if (Permissions.Read(installation, static installation => installation.DataVolumeFreeSpace, null) is not { } free ||
+            Permissions.Read(installation, static installation => installation.DataVolumeTotalSize, null) is not { } total)
         {
             return ValueReader.MissingText;
         }

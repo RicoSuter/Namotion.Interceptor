@@ -1,31 +1,31 @@
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(NukiOpener))]
-@inherits PermissionsComponentBase
 @implements ISubjectComponent
+@inject IUserPermissions Permissions
 @inject ITimeZoneDisplay TimeZone
 
 @if (Subject is NukiOpener opener)
 {
     // A value the roles hide renders as missing, and so does the color, which follows whether it rings.
-    var isRinging = Read(opener, nameof(NukiOpener.IsRinging), opener.IsRinging) == true;
-    var iconColor = isRinging ? Read(opener, nameof(NukiOpener.IconColor), opener.IconColor) : null;
+    var isRinging = Permissions.Read(opener, static opener => opener.IsRinging, null) == true;
+    var iconColor = isRinging ? Permissions.Read(opener, static opener => opener.IconColor, null) : null;
     <MudPaper Class="pa-4">
         <MudStack Spacing="2">
             <MudStack Row="true" AlignItems="AlignItems.Center">
                 <MudIcon Icon="@(isRinging ? Icons.Material.Filled.NotificationsActive : Icons.Material.Filled.Notifications)"
                          Color="@NukiWidgetColors.FromIconColor(iconColor)" Class="mr-2" />
-                <MudText Typo="Typo.h6">@(Read(opener, nameof(NukiOpener.Title), opener.Title) ?? "Nuki Opener")</MudText>
+                <MudText Typo="Typo.h6">@(Permissions.Read(opener, static opener => opener.Title, null) ?? "Nuki Opener")</MudText>
                 <MudSpacer />
-                <MudChip T="string" Size="Size.Small" Variant="Variant.Filled">@GetStateText(Read(opener, nameof(NukiOpener.OpenerState), opener.OpenerState))</MudChip>
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Filled">@GetStateText(Permissions.Read(opener, static opener => opener.OpenerState, null))</MudChip>
             </MudStack>
 
             <MudDivider />
 
-            @if (Read(opener, nameof(NukiOpener.IsContinuousModeActive), opener.IsContinuousModeActive) == true)
+            @if (Permissions.Read(opener, static opener => opener.IsContinuousModeActive, null) == true)
             {
                 <MudChip T="string" Size="Size.Small" Color="Color.Warning">Continuous mode</MudChip>
             }
 
-            @if (Read(opener, nameof(NukiOpener.LastRingTime), opener.LastRingTime) is { } lastRingTime)
+            @if (Permissions.Read(opener, static opener => opener.LastRingTime, null) is { } lastRingTime)
             {
                 <MudText Typo="Typo.body2" Color="@(isRinging ? Color.Warning : Color.Default)">
                     @(isRinging ? "Ringing, since " : "Last ring: ")@TimeZone.Format(lastRingTime)

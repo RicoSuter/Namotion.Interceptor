@@ -15,7 +15,10 @@ internal readonly record struct UncheckedRead(Type Reader, Type SubjectType, str
 
 /// <summary>
 /// Finds the unchecked reads of a component: those of its own methods and of its base classes, and, followed from there,
-/// those of the methods it calls and of the components it renders.
+/// those of the methods it calls and of the components it renders. A lambda that the component only passes as the getter of
+/// a read method of the permissions, such as <c>static device => device.Title</c>, reads checked when it reads only the
+/// property that the constant source text passed with it names, and when <c>Read</c> or <c>TryRead</c> do not get a value
+/// that holds subjects, such as a collection of them.
 /// </summary>
 /// <param name="assemblies">The assemblies whose code is followed.</param>
 /// <param name="subjectTypes">The types whose members are members of subjects.</param>
@@ -25,37 +28,38 @@ internal sealed class ComponentReadScanner(IReadOnlySet<Assembly> assemblies, Su
     private const BindingFlags DeclaredMembers =
         BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
 
-    private readonly Dictionary<MethodBase, UncheckedRead[]> _readsByMethod = [];
+    private readonly Dictionary<MethodBase, MethodReads> _readsByMethod = [];
 
     /// <summary>Gets the unchecked reads of the component.</summary>
     public IReadOnlySet<UncheckedRead> FindUncheckedReads(Type component)
     {
-        var reads = new HashSet<UncheckedRead>();
-        var visited = new HashSet<MethodBase>();
+        var visited = new Dictionary<MethodBase, MethodReads>();
         var methods = new Queue<MethodBase>(GetMethods(component));
         while (methods.TryDequeue(out var method))
         {
-            if (!visited.Add(method))
+            if (!visited.ContainsKey(method))
             {
-                continue;
-            }
-
-            reads.UnionWith(GetReads(method));
-            foreach (var used in GetUsedMethods(method))
-            {
-                methods.Enqueue(used);
+                visited.Add(method, GetReads(method));
+                foreach (var used in GetUsedMethods(method))
+                {
+                    methods.Enqueue(used);
+                }
             }
         }
 
-        return reads;
+        var getters = visited.Values.SelectMany(reads => reads.Getters).ToHashSet();
+        getters.ExceptWith(visited.Values.SelectMany(reads => reads.OtherLambdas));
+        return visited
+            .Where(pair => !getters.Contains(pair.Key))
+            .SelectMany(pair => pair.Value.UncheckedReads.Select(read => new UncheckedRead(GetOutermostType(pair.Key.DeclaringType!), read.SubjectType, read.Member)))
+            .ToHashSet();
     }
 
-    private UncheckedRead[] GetReads(MethodBase method)
+    private MethodReads GetReads(MethodBase method)
     {
         if (!_readsByMethod.TryGetValue(method, out var reads))
         {
-            reads = [.. new MethodReadScan(method, subjectTypes).FindUncheckedReads()
-                .Select(read => new UncheckedRead(GetOutermostType(method.DeclaringType!), read.SubjectType, read.Member))];
+            reads = new MethodReadScan(method, subjectTypes).Run();
             _readsByMethod.Add(method, reads);
         }
 

@@ -167,8 +167,8 @@ These are critical conventions the implementation MUST follow:
 2. **Service extension** -- `{Name}ServiceCollectionExtensions.cs` using `AddHostedSubject` pattern
 3. **V2 UI project** -- `src/HomeBlaze/Namotion.Devices.{Name}.HomeBlaze/` with Blazor components:
    - `.csproj` (Razor SDK, references device project + `HomeBlaze.Components.Abstractions`, MudBlazor)
-   - `_Imports.razor` (standard usings: `Microsoft.AspNetCore.Components`, `MudBlazor`, device namespace, `HomeBlaze.Components.Abstractions`, `HomeBlaze.Components.Abstractions.Attributes`)
-   - Widget component (`{SubjectName}Widget.razor`) -- implements `ISubjectComponent`, compact display
+   - `_Imports.razor` (standard usings: `Microsoft.AspNetCore.Components`, `MudBlazor`, device namespace, `HomeBlaze.Authorization.Abstractions`, `HomeBlaze.Components.Abstractions`, `HomeBlaze.Components.Abstractions.Attributes`)
+   - Widget component (`{SubjectName}Widget.razor`): implements `ISubjectComponent` with a compact display. It reads each property of a subject through `@inject IUserPermissions Permissions` with `Permissions.Read(device, static device => device.Title, "...")`, `TryRead`, `ReadSubjects` or `TryReadSubjects` and needs no base class, see Permissions in `src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects.md`
    - Edit component (`{SubjectName}EditComponent.razor`) -- implements `ISubjectEditComponent`, configuration form with local state, dirty tracking, `OnInitialized` (NOT `OnParametersSet`)
    - Setup component (`{SubjectName}SetupComponent.razor`) -- only if initial discovery/registration is needed (e.g., API key pairing). Not needed for simple IP-based devices.
    - Subject discovery (`{SubjectName}Discovery.cs` in the device library) -- only if the device announces itself (mDNS, SSDP) or a vendor service lists it, as described for the Subject discovery deliverable in `.claude/commands/create-homeblaze-library.md`.

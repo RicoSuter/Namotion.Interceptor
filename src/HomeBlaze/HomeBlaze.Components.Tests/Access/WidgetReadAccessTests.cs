@@ -415,6 +415,29 @@ public sealed partial class WidgetReadAccessTests : BunitContext, IAsyncLifetime
     }
 
     [Fact]
+    public void WhenATabIsHiddenAfterTheTabLayoutRendered_ThenItRendersAgainWithoutNamingIt()
+    {
+        // Arrange
+        var layout = _graph.CreateSubject<TabLayout>();
+        var shownTab = _graph.CreateSubject<Tab>();
+        shownTab.Title = "Open tab";
+        var hiddenTab = _graph.CreateSubject<Tab>();
+        hiddenTab.Title = "Secret tab";
+        layout.Tabs = [shownTab, hiddenTab];
+        _graph.Device.Widget = layout;
+        var rendered = _graph.RenderWidget(layout);
+        Assert.Contains("Secret tab", rendered.Markup);
+
+        // Act
+        _permissions.CannotShow.Add(hiddenTab);
+        _permissions.RaiseChanged();
+
+        // Assert
+        rendered.WaitForAssertion(() => Assert.DoesNotContain("Secret tab", rendered.Markup));
+        Assert.Contains("Open tab", rendered.Markup);
+    }
+
+    [Fact]
     public void WhenAnExpansionPanelIsHidden_ThenTheExpansionPanelsDoNotNameIt()
     {
         // Arrange

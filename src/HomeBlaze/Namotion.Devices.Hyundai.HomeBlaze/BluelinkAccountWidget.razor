@@ -1,20 +1,21 @@
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(BluelinkAccount))]
-@inherits PermissionsComponentBase
+@inject IUserPermissions Permissions
 @implements ISubjectComponent
 
 @if (Subject is BluelinkAccount account)
 {
     // A value the roles hide is left out, and a vehicle they hide is not counted.
-    var status = Read<global::HomeBlaze.Abstractions.ServiceStatus>(account, nameof(BluelinkAccount.Status), account.Status);
-    var requestsToday = Read<int>(account, nameof(BluelinkAccount.RequestsToday), account.RequestsToday);
-    var dailyRequestLimit = Read<int>(account, nameof(BluelinkAccount.DailyRequestLimit), account.DailyRequestLimit);
-    var vehicles = CountShown(account, nameof(BluelinkAccount.Vehicles), account.Vehicles.Values) is { } vehicleCount ? $"{vehicleCount} vehicle(s)" : null;
-    var requests = requestsToday is { } requestCount && dailyRequestLimit is { } limit ? $"{requestCount} of {limit} requests today" : null;
+    global::HomeBlaze.Abstractions.ServiceStatus? status = Permissions.TryRead(account, static account => account.Status, out var shownStatus) ? shownStatus : null;
+    var vehicles = Permissions.TryReadSubjects(account, static account => account.Vehicles, out var shownVehicles) ? $"{shownVehicles.Count()} vehicle(s)" : null;
+    var requests = Permissions.TryRead(account, static account => account.RequestsToday, out var requestCount) &&
+        Permissions.TryRead(account, static account => account.DailyRequestLimit, out var limit)
+            ? $"{requestCount} of {limit} requests today"
+            : null;
     <MudPaper Class="pa-4">
         <MudStack Spacing="2">
             <MudStack Row="true" AlignItems="AlignItems.Center">
                 <MudIcon Icon="@Icons.Material.Filled.DirectionsCar" Class="mr-2" />
-                <MudText Typo="Typo.h6">@(Read(account, nameof(BluelinkAccount.Title), account.Title) ?? "Hyundai")</MudText>
+                <MudText Typo="Typo.h6">@(Permissions.Read(account, static account => account.Title, null) ?? "Hyundai")</MudText>
                 <MudSpacer />
                 @if (status is not null)
                 {
@@ -24,11 +25,11 @@
                 }
             </MudStack>
             <MudText Typo="Typo.body2">@vehicles@(vehicles is not null && requests is not null ? ", " : null)@requests</MudText>
-            @if (Read<bool>(account, nameof(BluelinkAccount.IsReauthenticationRequired), account.IsReauthenticationRequired) == true)
+            @if (Permissions.Read(account, static account => account.IsReauthenticationRequired, false))
             {
                 <MudAlert Severity="Severity.Warning" Dense="true">Re-authentication required: replace the credentials in the settings.</MudAlert>
             }
-            else if (Read(account, nameof(BluelinkAccount.StatusMessage), account.StatusMessage) is { } message)
+            else if (Permissions.Read(account, static account => account.StatusMessage, null) is { } message)
             {
                 <MudText Typo="Typo.caption">@message</MudText>
             }

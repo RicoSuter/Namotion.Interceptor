@@ -1,15 +1,15 @@
 @using Namotion.Interceptor
 
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(GpioSubject))]
-@inherits PermissionsComponentBase
+@inject IUserPermissions Permissions
 @implements ISubjectComponent
 
 @if (Subject is GpioSubject gpio)
 {
     // A pin or channel the roles hide is not counted, and a count of values they hide is left out.
-    var modes = Shown(gpio, nameof(GpioSubject.Pins), gpio.Pins.Values)?
-        .Select(pin => Read<GpioPinMode>(pin, nameof(GpioPin.Mode), pin.Mode))
-        .ToList();
+    var modes = Permissions.TryReadSubjects(gpio, static gpio => gpio.Pins, out var pins)
+        ? pins.Select(pin => Permissions.TryRead(pin, static pin => pin.Mode, out var mode) ? mode : (GpioPinMode?)null).ToList()
+        : null;
     <MudPaper Class="pa-4">
         <MudStack Spacing="2">
             <MudText Typo="Typo.h6">
@@ -43,7 +43,7 @@
                 </MudStack>
             }
 
-            @if (CountShown(gpio, nameof(GpioSubject.AnalogChannels), gpio.AnalogChannels.Values) is > 0 and var analogChannelCount)
+            @if (Permissions.ReadSubjects(gpio, static gpio => gpio.AnalogChannels).Count() is > 0 and var analogChannelCount)
             {
                 <MudDivider />
                 <MudStack Row="true" Spacing="4">

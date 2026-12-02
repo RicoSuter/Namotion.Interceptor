@@ -7,7 +7,7 @@
 
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(RenderExpression))]
 @implements ISubjectComponent
-@inherits PermissionsComponentBase
+@inject IUserPermissions Permissions
 @inject ITimeZoneDisplay TimeZone
 
 @if (Expression?.Error is { } error)

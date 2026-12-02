@@ -1,24 +1,24 @@
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(LuxtronikHeatPump))]
-@inherits PermissionsComponentBase
+@inject IUserPermissions Permissions
 @implements ISubjectComponent
 
 @if (Subject is LuxtronikHeatPump heatPump)
 {
     // A value the roles hide, and the values of a subject they hide, or whose reference they hide, render as unknown.
-    var operatingStatus = Shown(heatPump, nameof(LuxtronikHeatPump.OperatingStatus), heatPump.OperatingStatus);
-    var temperatures = Shown(heatPump, nameof(LuxtronikHeatPump.Temperatures), heatPump.Temperatures);
-    var outside = Shown(temperatures, nameof(LuxtronikTemperatures.Outside), temperatures?.Outside);
-    var flow = Shown(temperatures, nameof(LuxtronikTemperatures.Flow), temperatures?.Flow);
-    var hotWater = Shown(heatPump, nameof(LuxtronikHeatPump.HotWater), heatPump.HotWater);
-    var hotWaterTemperature = Shown(hotWater, nameof(LuxtronikHotWater.Temperature), hotWater?.Temperature);
-    var energy = Shown(heatPump, nameof(LuxtronikHeatPump.Energy), heatPump.Energy);
+    var operatingStatus = Permissions.Read(heatPump, static heatPump => heatPump.OperatingStatus, null);
+    var temperatures = Permissions.Read(heatPump, static heatPump => heatPump.Temperatures, null);
+    var outside = Permissions.Read(temperatures, static temperatures => temperatures.Outside, null);
+    var flow = Permissions.Read(temperatures, static temperatures => temperatures.Flow, null);
+    var hotWater = Permissions.Read(heatPump, static heatPump => heatPump.HotWater, null);
+    var hotWaterTemperature = Permissions.Read(hotWater, static hotWater => hotWater.Temperature, null);
+    var energy = Permissions.Read(heatPump, static heatPump => heatPump.Energy, null);
     <MudPaper Class="pa-4">
         <MudStack Spacing="2">
             <MudStack Row="true" AlignItems="AlignItems.Center">
                 <MudIcon Icon="@Icons.Material.Filled.HeatPump" Class="mr-2" />
-                <MudText Typo="Typo.h6">@(Read(heatPump, nameof(LuxtronikHeatPump.Title), heatPump.Title) ?? "Luxtronik Heat Pump")</MudText>
+                <MudText Typo="Typo.h6">@(Permissions.Read(heatPump, static heatPump => heatPump.Title, "Luxtronik Heat Pump"))</MudText>
                 <MudSpacer />
-                @if (Read<bool>(heatPump, nameof(LuxtronikHeatPump.IsConnected), heatPump.IsConnected) is { } isConnected)
+                @if (Permissions.TryRead(heatPump, static heatPump => heatPump.IsConnected, out var isConnected))
                 {
                     <MudChip T="string"
                              Size="Size.Small"
@@ -32,17 +32,17 @@
             <MudDivider />
 
             <MudStack Row="true" Spacing="4" Wrap="Wrap.Wrap">
-                @Value("State", GetDisplayName(Read(operatingStatus, nameof(LuxtronikOperatingStatus.OperatingState), operatingStatus?.OperatingState)))
+                @Value("State", GetDisplayName(Permissions.Read(operatingStatus, static status => status.OperatingState, null)))
                 @Value("Outside", Format(ReadTemperature(outside), "F1", "°C"))
                 @Value("Flow", Format(ReadTemperature(flow), "F1", "°C"))
                 @Value("Hot water", Format(ReadTemperature(hotWaterTemperature), "F1", "°C"))
-                @Value("Electrical", Format(Read(energy, nameof(LuxtronikEnergy.ElectricalPower), energy?.ElectricalPower), "F0", "W"))
-                @Value("Thermal", Format(Read(energy, nameof(LuxtronikEnergy.ThermalPower), energy?.ThermalPower), "F0", "W"))
+                @Value("Electrical", Format(Permissions.Read(energy, static energy => energy.ElectricalPower, null), "F0", "W"))
+                @Value("Thermal", Format(Permissions.Read(energy, static energy => energy.ThermalPower, null), "F0", "W"))
             </MudStack>
 
-            @if (Read(heatPump, nameof(LuxtronikHeatPump.StatusMessage), heatPump.StatusMessage) is { } statusMessage)
+            @if (Permissions.Read(heatPump, static heatPump => heatPump.StatusMessage, null) is { } statusMessage)
             {
-                var status = Read<ServiceStatus>(heatPump, nameof(LuxtronikHeatPump.Status), heatPump.Status);
+                ServiceStatus? status = Permissions.TryRead(heatPump, static heatPump => heatPump.Status, out var shownStatus) ? shownStatus : null;
                 <MudAlert Severity="@GetSeverity(status)" Dense="true">@statusMessage</MudAlert>
             }
         </MudStack>
@@ -54,7 +54,7 @@
     public IInterceptorSubject? Subject { get; set; }
 
     private decimal? ReadTemperature(LuxtronikTemperatureSensor? sensor) =>
-        Read(sensor, nameof(LuxtronikTemperatureSensor.Temperature), sensor?.Temperature);
+        Permissions.Read(sensor, static sensor => sensor.Temperature, null);
 
     private static string? Format(decimal? value, string format, string unit) =>
         value is null ? null : $"{value.Value.ToString(format)} {unit}";

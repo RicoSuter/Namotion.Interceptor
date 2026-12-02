@@ -2,34 +2,34 @@
 @using global::HomeBlaze.Abstractions.Devices.Locks
 
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(BluelinkVehicle))]
-@inherits PermissionsComponentBase
+@inject IUserPermissions Permissions
 @implements ISubjectComponent
 @inject ITimeZoneDisplay TimeZone
 
 @if (Subject is BluelinkVehicle vehicle)
 {
     // A value the roles hide renders as missing, and a child they hide, or whose reference they hide, as absent.
-    var charge = Shown(vehicle, nameof(BluelinkVehicle.Charge), vehicle.Charge);
-    var climate = Shown(vehicle, nameof(BluelinkVehicle.Climate), vehicle.Climate);
-    var body = Shown(vehicle, nameof(BluelinkVehicle.Body), vehicle.Body);
-    var batteryLevel = charge is null ? null : Read(charge, nameof(BluelinkChargeState.BatteryLevel), charge.BatteryLevel);
-    var chargeLimit = charge is null ? null : Read(charge, nameof(BluelinkChargeState.ChargeLimit), charge.ChargeLimit);
-    var range = charge is null ? null : Read(charge, nameof(BluelinkChargeState.Range), charge.Range);
-    var isCharging = charge is not null && Read(charge, nameof(BluelinkChargeState.IsCharging), charge.IsCharging) == true;
-    var isPluggedIn = charge is not null && Read(charge, nameof(BluelinkChargeState.IsPluggedIn), charge.IsPluggedIn) == true;
-    var power = charge is null ? null : Read(charge, nameof(BluelinkChargeState.ChargingPower), charge.ChargingPower);
-    var remaining = charge is null ? null : Read(charge, nameof(BluelinkChargeState.RemainingChargingTime), charge.RemainingChargingTime);
-    var isClimateOn = climate is not null && Read(climate, nameof(BluelinkClimateState.IsClimateOn), climate.IsClimateOn) == true;
-    var temperatureSetting = climate is null ? null : Read(climate, nameof(BluelinkClimateState.DriverTemperatureSetting), climate.DriverTemperatureSetting);
+    var charge = Permissions.Read(vehicle, static vehicle => vehicle.Charge, null);
+    var climate = Permissions.Read(vehicle, static vehicle => vehicle.Climate, null);
+    var body = Permissions.Read(vehicle, static vehicle => vehicle.Body, null);
+    var batteryLevel = Permissions.Read(charge, static charge => charge.BatteryLevel, null);
+    var chargeLimit = Permissions.Read(charge, static charge => charge.ChargeLimit, null);
+    var range = Permissions.Read(charge, static charge => charge.Range, null);
+    var isCharging = Permissions.Read(charge, static charge => charge.IsCharging, null) == true;
+    var isPluggedIn = Permissions.Read(charge, static charge => charge.IsPluggedIn, null) == true;
+    var power = Permissions.Read(charge, static charge => charge.ChargingPower, null);
+    var remaining = Permissions.Read(charge, static charge => charge.RemainingChargingTime, null);
+    var isClimateOn = Permissions.Read(climate, static climate => climate.IsClimateOn, null) == true;
+    var temperatureSetting = Permissions.Read(climate, static climate => climate.DriverTemperatureSetting, null);
     <MudPaper Class="pa-4">
         <MudStack Spacing="2">
             <MudStack Row="true" AlignItems="AlignItems.Center">
                 <MudIcon Icon="@Icons.Material.Filled.DirectionsCar" Class="mr-2" />
                 <MudStack Spacing="0">
-                    <MudText Typo="Typo.h6">@(Read(vehicle, nameof(BluelinkVehicle.Title), vehicle.Title) ?? "Hyundai")</MudText>
+                    <MudText Typo="Typo.h6">@(Permissions.Read(vehicle, static vehicle => vehicle.Title, null) ?? "Hyundai")</MudText>
                     @* Without a nickname, the title already starts with the model. *@
-                    @if (Read(vehicle, nameof(BluelinkVehicle.Model), vehicle.Model) is { } model &&
-                         Read(vehicle, nameof(BluelinkVehicle.Nickname), vehicle.Nickname) is not null)
+                    @if (Permissions.Read(vehicle, static vehicle => vehicle.Model, null) is { } model &&
+                         Permissions.Read(vehicle, static vehicle => vehicle.Nickname, null) is not null)
                     {
                         <MudText Typo="Typo.caption">@model</MudText>
                     }
@@ -75,7 +75,7 @@
             }
 
             <MudStack Row="true" Spacing="3" AlignItems="AlignItems.Center">
-                @if (body is not null && Read(body, nameof(BluelinkVehicleBody.LockState), body.LockState) is { } lockState)
+                @if (Permissions.Read(body, static body => body.LockState, null) is { } lockState)
                 {
                     <MudIcon Icon="@(lockState == DoorLockState.Locked ? Icons.Material.Filled.Lock : Icons.Material.Filled.LockOpen)"
                              Size="Size.Small" Title="@lockState.ToString()" />
@@ -84,13 +84,13 @@
                 {
                     <MudText Typo="Typo.caption">Climate on@(temperatureSetting is { } setting ? $" {setting:F1} °C" : "")</MudText>
                 }
-                @if (Read(vehicle, nameof(BluelinkVehicle.AuxiliaryBatteryLevel), vehicle.AuxiliaryBatteryLevel) is { } auxiliary)
+                @if (Permissions.Read(vehicle, static vehicle => vehicle.AuxiliaryBatteryLevel, null) is { } auxiliary)
                 {
                     <MudText Typo="Typo.caption">12 V @($"{auxiliary * 100:F0}%")</MudText>
                 }
             </MudStack>
 
-            @if (Read(vehicle, nameof(BluelinkVehicle.LastUpdated), vehicle.LastUpdated) is { } lastUpdated)
+            @if (Permissions.Read(vehicle, static vehicle => vehicle.LastUpdated, null) is { } lastUpdated)
             {
                 <MudText Typo="Typo.caption">Updated @TimeZone.Format(lastUpdated)</MudText>
             }

@@ -1,8 +1,8 @@
 using System.Reflection;
 using Bunit;
 using HomeBlaze.Authorization.Abstractions;
-using HomeBlaze.Components.Abstractions;
 using HomeBlaze.Components.Abstractions.Attributes;
+using HomeBlaze.Components.Components;
 using HomeBlaze.Components.Controls;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
@@ -11,10 +11,9 @@ using Xunit;
 namespace HomeBlaze.Components.Tests.Access;
 
 /// <summary>
-/// Every widget component of HomeBlaze.Components that derives from <see cref="PermissionsComponentBase"/> renders
-/// again when the permissions of the viewer change, and stops listening once it is disposed. The widget is rendered
-/// without a parent that renders again itself, so a new render can only come from the widget. Controls inside a widget
-/// may listen as well, so the disposed tree must leave no listener at all.
+/// Every widget component of HomeBlaze.Components, hosted by <see cref="SubjectComponent"/> as a page does, renders again
+/// when the permissions of the viewer change, and the disposed tree leaves no listener on the permissions. A widget reads
+/// through the permissions without listening itself, so the new render comes from its host.
 /// </summary>
 public sealed class PermissionsComponentTests : BunitContext, IAsyncLifetime
 {
@@ -53,10 +52,10 @@ public sealed class PermissionsComponentTests : BunitContext, IAsyncLifetime
 
     [Theory]
     [MemberData(nameof(WidgetComponentTypes))]
-    public void WhenThePermissionsChange_ThenTheWidgetRendersAgain(Type componentType)
+    public void WhenThePermissionsChange_ThenTheHostedWidgetRendersAgain(Type componentType)
     {
         // Arrange
-        var widget = RenderWidget(componentType);
+        var widget = RenderHostedWidget(componentType);
         var renderCount = widget.RenderCount;
 
         // Act
@@ -68,10 +67,10 @@ public sealed class PermissionsComponentTests : BunitContext, IAsyncLifetime
 
     [Theory]
     [MemberData(nameof(WidgetComponentTypes))]
-    public async Task WhenTheWidgetIsDisposed_ThenItNoLongerListensForChanges(Type componentType)
+    public async Task WhenTheHostedWidgetIsDisposed_ThenNothingListensForChanges(Type componentType)
     {
         // Arrange
-        RenderWidget(componentType);
+        RenderHostedWidget(componentType);
         Assert.NotEqual(0, _permissions.ChangedSubscriberCount);
 
         // Act
@@ -90,27 +89,25 @@ public sealed class PermissionsComponentTests : BunitContext, IAsyncLifetime
         await _graph.DisposeAsync();
     }
 
-    private IRenderedComponent<IComponent> RenderWidget(Type componentType)
+    private IRenderedComponent<IComponent> RenderHostedWidget(Type componentType)
     {
         var subject = _graph.CreateWidget(DiscoverWidgetComponentTypes()[componentType], WidgetTestGraph.MissingPath);
-        var host = Render<DynamicComponent>(parameters => parameters
-            .Add(component => component.Type, componentType)
-            .Add(component => component.Parameters, new Dictionary<string, object> { ["Subject"] = subject }));
+        if (subject is ValueList list && componentType == typeof(ValueRowWidget))
+        {
+            // The graph puts a row into a list, which hosts the row as a widget of its own only while the page is edited.
+            subject = list.Values.Single();
+        }
 
+        var host = _graph.RenderWidget(subject);
         return host.FindComponents<IComponent>().Single(component => component.Instance.GetType() == componentType);
     }
 
-    // The widget components that derive from the base, each with the subject type it renders.
+    // The widget components, each with the subject type it renders.
     private static Dictionary<Type, Type> DiscoverWidgetComponentTypes()
     {
         var types = new Dictionary<Type, Type>();
         foreach (var componentType in typeof(Widget).Assembly.GetTypes())
         {
-            if (!componentType.IsSubclassOf(typeof(PermissionsComponentBase)))
-            {
-                continue;
-            }
-
             foreach (var attribute in componentType.GetCustomAttributes<SubjectComponentAttribute>(inherit: false))
             {
                 if (attribute.ComponentType == SubjectComponentType.Widget)

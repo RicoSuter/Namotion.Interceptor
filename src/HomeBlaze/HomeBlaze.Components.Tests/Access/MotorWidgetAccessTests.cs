@@ -1,9 +1,12 @@
 using Bunit;
 using HomeBlaze.Authorization.Abstractions;
+using HomeBlaze.Components.Abstractions.Attributes;
 using HomeBlaze.Components.Controls;
 using HomeBlaze.Components.Tests.Models;
 using HomeBlaze.Samples;
 using HomeBlaze.Samples.Components;
+using HomeBlaze.Services;
+using HomeBlaze.Services.Components;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
@@ -28,6 +31,8 @@ public sealed class MotorWidgetAccessTests : BunitContext, IAsyncLifetime
         Services.AddSingleton(_graph.RootManager);
         Services.AddSingleton(TimeProvider.System);
         Services.AddScoped<PropertyWriter>();
+        Services.AddSingleton(new SubjectPathResolver(_graph.Context, () => null));
+        Services.AddSingleton(new SubjectComponentRegistry(new TypeProvider().AddAssembly(typeof(Motor).Assembly)));
         _motor = new Motor(_graph.Context) { TargetSpeed = 1000 };
     }
 
@@ -109,6 +114,24 @@ public sealed class MotorWidgetAccessTests : BunitContext, IAsyncLifetime
         Assert.All(hidden.FindComponents<MudIcon>(), icon => Assert.Equal(Color.Default, icon.Instance.Color));
         Assert.DoesNotContain("80", hidden.Find(".mud-paper").TextContent, StringComparison.Ordinal);
         Assert.Empty(hidden.FindAll(".mud-chip"));
+    }
+
+    [Fact]
+    public void WhenTheViewerLosesReadAccessWhileThePageShowsTheWidget_ThenTheWidgetRendersAgainWithoutTheValue()
+    {
+        // Arrange
+        var host = Render<SubjectComponent>(parameters => parameters
+            .Add(component => component.Subject, _motor)
+            .Add(component => component.Type, SubjectComponentType.Widget));
+        var widget = host.FindComponent<MotorWidgetComponent>();
+        Assert.Contains("1000", widget.Markup, StringComparison.Ordinal);
+
+        // Act
+        _permissions.CannotRead.Add(_motor.TryGetRegisteredSubject()!.TryGetProperty(nameof(Motor.TargetSpeed))!);
+        _permissions.RaiseChanged();
+
+        // Assert
+        widget.WaitForAssertion(() => Assert.DoesNotContain("1000", widget.Markup, StringComparison.Ordinal));
     }
 
     private IRenderedComponent<MotorWidgetComponent> RenderWidget(bool isEditing = true) =>

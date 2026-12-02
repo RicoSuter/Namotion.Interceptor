@@ -1,7 +1,7 @@
 @using Microsoft.Extensions.DependencyInjection
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(ValueTile))]
 @implements ISubjectComponent
-@inherits PermissionsComponentBase
+@inject IUserPermissions Permissions
 @inject SubjectPathResolver PathResolver
 @inject ITimeZoneDisplay TimeZone
 @inject IServiceProvider ServiceProvider
@@ -78,7 +78,6 @@
 
     protected override void OnInitialized()
     {
-        base.OnInitialized();
         _historyViewer = ServiceProvider.GetService<IPropertyHistoryViewer>();
         // Created once: binding the method group directly in the markup would allocate a new delegate on every render.
         _showHistoryCallback = EventCallback.Factory.Create<MouseEventArgs>(this, ShowHistoryAsync);

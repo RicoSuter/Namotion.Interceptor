@@ -1,19 +1,22 @@
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(HueBridge))]
-@inherits PermissionsComponentBase
+@inject IUserPermissions Permissions
 @implements ISubjectComponent
 
 @if (Subject is HueBridge bridge)
 {
     // A value the roles hide is left out, and a device they hide is not counted.
-    var motionSensorCount = CountShown(bridge, nameof(HueBridge.MotionSensors), bridge.MotionSensors?.Values);
-    var buttonDeviceCount = CountShown(bridge, nameof(HueBridge.ButtonDevices), bridge.ButtonDevices?.Values);
+    int? lightCount = Permissions.TryReadSubjects(bridge, static bridge => bridge.Lights, out var lights) ? lights.Count() : null;
+    int? motionSensorCount = Permissions.TryReadSubjects(bridge, static bridge => bridge.MotionSensors, out var shownMotionSensors) ? shownMotionSensors.Count() : null;
+    int? buttonDeviceCount = Permissions.TryReadSubjects(bridge, static bridge => bridge.ButtonDevices, out var buttonDevices) ? buttonDevices.Count() : null;
+    int? roomCount = Permissions.TryReadSubjects(bridge, static bridge => bridge.Rooms, out var rooms) ? rooms.Count() : null;
+    int? zoneCount = Permissions.TryReadSubjects(bridge, static bridge => bridge.Zones, out var zones) ? zones.Count() : null;
     <MudPaper Class="pa-4">
         <MudStack Spacing="2">
             <MudStack Row="true" AlignItems="AlignItems.Center">
                 <MudIcon Icon="@Icons.Material.Filled.Hub" Class="mr-2" />
                 <MudText Typo="Typo.h6">Hue Bridge</MudText>
                 <MudSpacer />
-                @if (Read<bool>(bridge, nameof(HueBridge.IsConnected), bridge.IsConnected) is { } isConnected)
+                @if (Permissions.TryRead(bridge, static bridge => bridge.IsConnected, out var isConnected))
                 {
                     <MudChip T="string"
                              Size="Size.Small"
@@ -27,13 +30,13 @@
             <MudDivider />
 
             <MudStack Row="true" Spacing="4">
-                @Count("Lights", CountShown(bridge, nameof(HueBridge.Lights), bridge.Lights?.Values))
+                @Count("Lights", lightCount)
                 @Count("Sensors", motionSensorCount is { } motionSensors ? motionSensors + (buttonDeviceCount ?? 0) : buttonDeviceCount)
-                @Count("Rooms", CountShown(bridge, nameof(HueBridge.Rooms), bridge.Rooms?.Values))
-                @Count("Zones", CountShown(bridge, nameof(HueBridge.Zones), bridge.Zones?.Values))
+                @Count("Rooms", roomCount)
+                @Count("Zones", zoneCount)
             </MudStack>
 
-            @if (Read(bridge, nameof(HueBridge.Power), bridge.Power) is { } power)
+            @if (Permissions.Read(bridge, static bridge => bridge.Power, null) is { } power)
             {
                 <MudDivider />
                 <MudStack Row="true" Spacing="4">

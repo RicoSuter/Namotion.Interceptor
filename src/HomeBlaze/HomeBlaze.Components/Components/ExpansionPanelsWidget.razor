@@ -1,7 +1,7 @@
 @using System.Runtime.CompilerServices
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(ExpansionPanels))]
 @implements ISubjectComponent
-@inherits PermissionsComponentBase
+@inject IUserPermissions Permissions
 
 @{
     // Read once per render and never kept: a reload assigns a new array.
