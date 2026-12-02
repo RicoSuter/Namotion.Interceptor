@@ -1,4 +1,5 @@
 ﻿[assembly: System.Reflection.AssemblyMetadata("RepositoryUrl", "https://github.com/RicoSuter/Namotion.Interceptor")]
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("HomeBlaze.E2E.Tests")]
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("Namotion.Devices.ZWave.Tests")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETCoreApp,Version=v10.0", FrameworkDisplayName=".NET 10.0")]
 namespace Namotion.Devices.ZWave
@@ -481,6 +482,10 @@ namespace Namotion.Devices.ZWave
         [HomeBlaze.Abstractions.Attributes.State(Position=2)]
         public decimal? Value { get; }
         public new static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
+    }
+    public static class ZWaveSerialPorts
+    {
+        public static System.Collections.Immutable.ImmutableArray<string> GetPortNames() { }
     }
     public static class ZWaveServiceCollectionExtensions
     {
