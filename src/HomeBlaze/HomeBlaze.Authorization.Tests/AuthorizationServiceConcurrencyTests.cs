@@ -15,8 +15,9 @@ public sealed class AuthorizationServiceConcurrencyTests
     public void WhenTheGraphChangesOnceWhileTheRolesAreRead_ThenTheyAreReadAgain()
     {
         // Arrange
-        var registry = new ConcurrentlyChangedRegistry(CreateAuthorization()) { FailuresLeft = 1 };
-        using var service = CreateService(registry);
+        var authorization = CreateAuthorization();
+        var registry = new ConcurrentlyChangedRegistry(authorization) { FailuresLeft = 1 };
+        using var service = CreateService(registry, authorization);
 
         // Act
         var result = service.GetPolicy(["custom"]);
@@ -30,8 +31,9 @@ public sealed class AuthorizationServiceConcurrencyTests
     public void WhenTheGraphKeepsChangingWhileTheRolesAreRead_ThenCustomRolesAreUnavailableUntilTheyCanBeRead()
     {
         // Arrange
-        var registry = new ConcurrentlyChangedRegistry(CreateAuthorization()) { FailuresLeft = int.MaxValue };
-        using var service = CreateService(registry);
+        var authorization = CreateAuthorization();
+        var registry = new ConcurrentlyChangedRegistry(authorization) { FailuresLeft = int.MaxValue };
+        using var service = CreateService(registry, authorization);
 
         // Act
         var custom = service.GetPolicy(["custom"]);
@@ -49,11 +51,11 @@ public sealed class AuthorizationServiceConcurrencyTests
     private static Authorization CreateAuthorization() =>
         new() { Roles = new Dictionary<string, Role> { ["custom"] = new() { Includes = [BuiltInRoles.ReaderName] } } };
 
-    private static AuthorizationService CreateService(ConcurrentlyChangedRegistry registry)
+    private static AuthorizationService CreateService(ConcurrentlyChangedRegistry registry, IInterceptorSubject root)
     {
         var context = InterceptorSubjectContext.Create().WithFullPropertyTracking();
         context.AddService<ISubjectRegistry>(registry);
-        return new AuthorizationService(context, new DefaultPathProvider('/'));
+        return new AuthorizationService(context, new DefaultPathProvider('/'), () => root);
     }
 
     /// <summary>
