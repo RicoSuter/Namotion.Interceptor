@@ -1,22 +1,22 @@
 @using Namotion.Interceptor
 
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(EcowittGateway))]
-@inherits PermissionsComponentBase
+@inject IUserPermissions Permissions
 @implements ISubjectComponent
 
 @if (Subject is EcowittGateway gateway)
 {
     // A value the roles hide is left out or renders as missing, and a sensor they hide, or whose reference they hide, as absent.
-    var outdoorSensor = Shown(gateway, nameof(EcowittGateway.OutdoorSensor), gateway.OutdoorSensor);
-    var rainGauge = Shown(gateway, nameof(EcowittGateway.RainGauge), gateway.RainGauge);
-    var indoorSensor = Shown(gateway, nameof(EcowittGateway.IndoorSensor), gateway.IndoorSensor);
+    var outdoorSensor = Permissions.Read(gateway, static gateway => gateway.OutdoorSensor, null);
+    var rainGauge = Permissions.Read(gateway, static gateway => gateway.RainGauge, null);
+    var indoorSensor = Permissions.Read(gateway, static gateway => gateway.IndoorSensor, null);
     <MudPaper Class="pa-4">
         <MudStack Spacing="2">
             <MudStack Row="true" AlignItems="AlignItems.Center">
                 <MudIcon Icon="@Icons.Material.Filled.Cloud" Class="mr-2" />
-                <MudText Typo="Typo.h6">@(Read(gateway, nameof(EcowittGateway.Title), gateway.Title) ?? "Ecowitt Gateway")</MudText>
+                <MudText Typo="Typo.h6">@(Permissions.Read(gateway, static gateway => gateway.Title, null) ?? "Ecowitt Gateway")</MudText>
                 <MudSpacer />
-                @if (Read<bool>(gateway, nameof(EcowittGateway.IsConnected), gateway.IsConnected) is { } isConnected)
+                @if (Permissions.TryRead(gateway, static gateway => gateway.IsConnected, out var isConnected))
                 {
                     <MudChip T="string"
                              Size="Size.Small"
@@ -32,8 +32,8 @@
             <MudStack Row="true" Spacing="4">
                 @if (outdoorSensor is not null)
                 {
-                    var temperature = Read(outdoorSensor, nameof(EcowittOutdoorSensor.Temperature), outdoorSensor.Temperature);
-                    var humidity = Read(outdoorSensor, nameof(EcowittOutdoorSensor.Humidity), outdoorSensor.Humidity);
+                    var temperature = Permissions.Read(outdoorSensor, static sensor => sensor.Temperature, null);
+                    var humidity = Permissions.Read(outdoorSensor, static sensor => sensor.Humidity, null);
                     <MudStack>
                         <MudText Typo="Typo.caption">Temperature</MudText>
                         <MudText Typo="Typo.h5">@(temperature?.ToString("F1") ?? "—") °C</MudText>
@@ -44,7 +44,7 @@
                         <MudText Typo="Typo.h5">@((humidity * 100)?.ToString("F0") ?? "—") %</MudText>
                     </MudStack>
 
-                    @if (Read(outdoorSensor, nameof(EcowittOutdoorSensor.WindSpeed), outdoorSensor.WindSpeed) is { } windSpeed)
+                    @if (Permissions.Read(outdoorSensor, static sensor => sensor.WindSpeed, null) is { } windSpeed)
                     {
                         <MudStack>
                             <MudText Typo="Typo.caption">Wind</MudText>
@@ -53,7 +53,7 @@
                     }
                 }
 
-                @if (Read(rainGauge, nameof(EcowittRainGauge.RainRate), rainGauge?.RainRate) is > 0 and var rainRate)
+                @if (Permissions.Read(rainGauge, static gauge => gauge.RainRate, null) is > 0 and var rainRate)
                 {
                     <MudStack>
                         <MudText Typo="Typo.caption">Rain</MudText>
@@ -63,7 +63,7 @@
             </MudStack>
 
             <MudStack Row="true" Spacing="4">
-                @if (CountShown(gateway, nameof(EcowittGateway.ChannelSensors), gateway.ChannelSensors) is > 0 and var channelCount)
+                @if (Permissions.ReadSubjects(gateway, static gateway => gateway.ChannelSensors).Count() is > 0 and var channelCount)
                 {
                     <MudStack>
                         <MudText Typo="Typo.caption">Channels</MudText>
@@ -73,7 +73,7 @@
 
                 @if (indoorSensor is not null)
                 {
-                    var temperature = Read(indoorSensor, nameof(EcowittIndoorSensor.Temperature), indoorSensor.Temperature);
+                    var temperature = Permissions.Read(indoorSensor, static sensor => sensor.Temperature, null);
                     <MudStack>
                         <MudText Typo="Typo.caption">Indoor</MudText>
                         <MudText Typo="Typo.h5">@(temperature?.ToString("F1") ?? "—") °C</MudText>
@@ -81,7 +81,7 @@
                 }
             </MudStack>
 
-            @if (Read(gateway, nameof(EcowittGateway.HostAddress), gateway.HostAddress) is { } hostAddress)
+            @if (Permissions.Read(gateway, static gateway => gateway.HostAddress, null) is { } hostAddress)
             {
                 <MudButton Variant="Variant.Text"
                            Color="Color.Primary"
