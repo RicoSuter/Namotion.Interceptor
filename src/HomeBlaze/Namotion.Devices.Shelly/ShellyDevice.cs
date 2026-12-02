@@ -69,6 +69,19 @@ public partial class ShellyDevice : BackgroundService,
     [State(IsDiscrete = true)]
     public partial bool IsConnected { get; internal set; }
 
+    /// <summary>
+    /// Gets a value indicating whether the WebSocket for live updates is connected and, with a password, logged in.
+    /// Without it, values only change with the next poll.
+    /// </summary>
+    [State(IsDiscrete = true)]
+    public partial bool IsWebSocketConnected { get; internal set; }
+
+    /// <summary>
+    /// Gets why the WebSocket is not connected while the device is, or <c>null</c>.
+    /// </summary>
+    [State]
+    public partial string? WebSocketStatusMessage { get; internal set; }
+
     // Tracked like the next property. Whether the device limited the last poll (429) and still executes commands.
     internal partial bool IsThrottled { get; set; }
 
@@ -179,6 +192,8 @@ public partial class ShellyDevice : BackgroundService,
         RetryInterval = TimeSpan.FromSeconds(30);
 
         IsConnected = false;
+        IsWebSocketConnected = false;
+        WebSocketStatusMessage = null;
         IsThrottled = false;
         Status = ServiceStatus.Stopped;
         StatusMessage = null;
@@ -330,6 +345,8 @@ public partial class ShellyDevice : BackgroundService,
                     await webSocketCts.CancelAsync();
                     try { await webSocketTask; } catch (OperationCanceledException) { }
                     webSocketCts.Dispose();
+                    IsWebSocketConnected = false;
+                    WebSocketStatusMessage = null;
                 }
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)

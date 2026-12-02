@@ -43,6 +43,78 @@ public sealed class ShellyWebSocketClientTests : IAsyncLifetime
     private int CountExecuted() => _server.Executed.Count(entry => entry == "Shelly.GetStatus");
 
     [Theory]
+    [InlineData(null)]
+    [InlineData(Password)]
+    public async Task WhenTheStatusIsReceived_ThenTheWebSocketIsShownAsConnected(string? password)
+    {
+        // Arrange
+        _server.Password = password;
+
+        // Act
+        Start(password);
+        await AsyncTestHelpers.WaitUntilAsync(() => _device.IsWebSocketConnected);
+
+        // Assert
+        Assert.Null(_device.WebSocketStatusMessage);
+        Assert.Equal(1, CountExecuted());
+    }
+
+    [Fact]
+    public async Task WhenTheDeviceThrottlesTheWebSocket_ThenItIsShownAsNotConnectedWithTheReason()
+    {
+        // Arrange
+        _server.Password = Password;
+        _server.ThrottleNextRequests(1);
+
+        // Act
+        Start(Password);
+        await AsyncTestHelpers.WaitUntilAsync(() => _device.WebSocketStatusMessage is not null);
+
+        // Assert
+        Assert.False(_device.IsWebSocketConnected);
+        Assert.Contains("429", _device.WebSocketStatusMessage);
+    }
+
+    [Fact]
+    public async Task WhenTheWebSocketPasswordIsRejected_ThenItIsShownAsNotConnectedWithTheReason()
+    {
+        // Arrange: without another connection attempt, only the failed one can show the reason.
+        _server.Password = Password;
+        _device.Password = "wrong";
+        var client = new ShellyWebSocketClient(_device, _logger, reconnectDelay: Timeout.InfiniteTimeSpan);
+
+        // Act
+        _runTask = client.RunAsync(_cancellation.Token);
+        await AsyncTestHelpers.WaitUntilAsync(() => _device.WebSocketStatusMessage is not null);
+
+        // Assert
+        Assert.False(_device.IsWebSocketConnected);
+        Assert.Contains("rejected the password", _device.WebSocketStatusMessage);
+        Assert.DoesNotContain("wrong", _device.WebSocketStatusMessage);
+    }
+
+    [Fact]
+    public async Task WhenTheWebSocketConnectionIsLost_ThenItIsShownAsNotConnectedUntilItIsBack()
+    {
+        // Arrange
+        Start(null);
+        await AsyncTestHelpers.WaitUntilAsync(() => _device.IsWebSocketConnected);
+
+        // Act
+        _server.IsWebSocketRefused = true;
+        _server.AbortWebSockets();
+        await AsyncTestHelpers.WaitUntilAsync(() => !_device.IsWebSocketConnected && _device.WebSocketStatusMessage is not null);
+        var message = _device.WebSocketStatusMessage;
+        _server.IsWebSocketRefused = false;
+        await AsyncTestHelpers.WaitUntilAsync(() => _device.IsWebSocketConnected);
+
+        // Assert
+        Assert.NotNull(message);
+        Assert.Null(_device.WebSocketStatusMessage);
+        Assert.Equal(2, CountExecuted());
+    }
+
+    [Theory]
     [InlineData("1.7.6")]
     [InlineData("2.0.1")]
     public async Task WhenPasswordIsCorrect_ThenStatusAndNotificationsAreReceived(string version)
@@ -129,11 +201,14 @@ public sealed class ShellyWebSocketClientTests : IAsyncLifetime
 
         // Act
         Start("wrong");
+        await AsyncTestHelpers.WaitUntilAsync(() => _device.WebSocketStatusMessage is not null);
 
         // Assert
         await Assert.ThrowsAsync<TimeoutException>(() => AsyncTestHelpers.WaitUntilAsync(
             () => _server.Requests.Any(request => request.IsWebSocketUpgrade), TimeSpan.FromMilliseconds(500)));
         Assert.Equal(1, _server.FailedAuthentications);
+        Assert.False(_device.IsWebSocketConnected);
+        Assert.Contains("rejected the password", _device.WebSocketStatusMessage);
     }
 
     [Fact]

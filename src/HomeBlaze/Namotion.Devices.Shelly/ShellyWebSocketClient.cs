@@ -34,10 +34,20 @@ internal sealed class ShellyWebSocketClient
             {
                 // While HTTP is refused, the WebSocket would only add failures or take up a challenge.
                 var authentication = _device.GetAuthentication();
-                if (authentication.HttpPause.Rejection is null && authentication.HttpPause.Remaining == TimeSpan.Zero &&
-                    authentication.WebSocketPause.TryEnter(ShellyRequestKind.Poll, out var isProbe) is null)
+                var isProbe = false;
+                var refusal = authentication.HttpPause.Rejection
+                    ?? (authentication.HttpPause.Remaining > TimeSpan.Zero
+                        ? new ShellyAuthenticationException(ShellyAuthenticationException.ThrottledMessage, HttpStatusCode.TooManyRequests)
+                        : authentication.WebSocketPause.TryEnter(ShellyRequestKind.Poll, out isProbe));
+
+                if (refusal is null)
                 {
                     await RunConnectionAsync(authentication, isProbe, buffer, cancellationToken);
+                    SetState(isConnected: false, "The device closed the WebSocket connection.");
+                }
+                else
+                {
+                    SetState(isConnected: false, refusal.Message);
                 }
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -47,10 +57,12 @@ internal sealed class ShellyWebSocketClient
             catch (ShellyAuthenticationException exception)
             {
                 _logger.LogWarning(exception, "WebSocket of {HostAddress} could not authenticate", _device.HostAddress);
+                SetState(isConnected: false, exception.Message);
             }
             catch (Exception exception)
             {
                 _logger.LogDebug(exception, "WebSocket disconnected from {HostAddress}", _device.HostAddress);
+                SetState(isConnected: false, exception.Message);
             }
 
             if (!cancellationToken.IsCancellationRequested)
@@ -147,6 +159,12 @@ internal sealed class ShellyWebSocketClient
         }
     }
 
+    private void SetState(bool isConnected, string? message)
+    {
+        _device.IsWebSocketConnected = isConnected;
+        _device.WebSocketStatusMessage = message;
+    }
+
     /// <summary>
     /// Applies a notification or the result of a request.
     /// </summary>
@@ -167,6 +185,7 @@ internal sealed class ShellyWebSocketClient
             else if (root.TryGetProperty("result", out var resultElement))
             {
                 _device.ParseStatusComponents(resultElement);
+                SetState(isConnected: true, null);
                 return (null, string.Empty);
             }
             else if (root.TryGetProperty("error", out var error) && error.ValueKind == JsonValueKind.Object &&

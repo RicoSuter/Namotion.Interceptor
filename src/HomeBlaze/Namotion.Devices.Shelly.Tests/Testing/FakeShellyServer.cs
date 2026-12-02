@@ -59,6 +59,9 @@ internal sealed class FakeShellyServer : IAsyncDisposable
 
     public bool IsUnavailable { get; set; }
 
+    /// <summary>Gets or sets a value indicating whether a new WebSocket is refused with 503.</summary>
+    public bool IsWebSocketRefused { get; set; }
+
     public string CoverState { get; set; } = "stopped";
 
     /// <summary>Gets or sets a value indicating whether /shelly reports that the device requires a password.</summary>
@@ -165,6 +168,12 @@ internal sealed class FakeShellyServer : IAsyncDisposable
                 }
 
                 _requests.Enqueue(request);
+                if (request.IsWebSocketUpgrade && IsWebSocketRefused)
+                {
+                    await stream.WriteAsync(Encoding.UTF8.GetBytes(Response("503 Service Unavailable", "")), _cancellation.Token);
+                    return;
+                }
+
                 if (request.IsWebSocketUpgrade && RedirectLocation is null)
                 {
                     await ServeWebSocketAsync(stream, request);

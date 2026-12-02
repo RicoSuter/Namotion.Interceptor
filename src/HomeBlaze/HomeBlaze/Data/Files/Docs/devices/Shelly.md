@@ -52,7 +52,7 @@ To change the password, change it on the device first and then in HomeBlaze. It 
 - **Password not required**: If a password is set but authentication is disabled on the device, the status shows an error and HomeBlaze does not poll the device, so that a password that was forgotten on the device does not look like a protected device. HomeBlaze checks this every time it connects. If authentication is disabled while the device is connected, it only shows the next time HomeBlaze connects, for example after a restart, saving the settings or a failed poll. Enable authentication on the device, or remove the password.
 - **Missing password**: The status shows that the device requires a password. Until one is set, HomeBlaze does not poll the device and only reads `/shelly`, which needs no authentication. Commands are still sent once, but the device rejects them.
 - **Too many requests (429) with a password**: The status shows an error and polling pauses for 5 seconds, doubling up to 5 minutes. A connected device stays connected, commands are still sent, and Stop stays available even when the device was not connected before, so that a moving cover can be stopped if the device accepts the command.
-- **WebSocket only**: If only the WebSocket cannot authenticate, a warning is logged and its retries pause. Polling and commands continue.
+- **WebSocket only**: If only the WebSocket cannot authenticate, `IsWebSocketConnected` is `false`, `WebSocketStatusMessage` shows why, a warning is logged and its retries pause. Polling and commands continue. A device that other clients keep sending requests without the password can delay the WebSocket for several minutes, also after they stop.
 - **Protection of the password**: HomeBlaze only answers SHA-256 digest challenges and never sends the password itself. With a password, it does not follow redirects and uses no proxy, so the redirect to HTTPS (`enhanced_security`) is not supported. HTTP is not encrypted: others on the network can still read the status and commands, and can use captured traffic to try to guess a weak password offline.
 
 ## Device State
@@ -60,6 +60,8 @@ To change the password, change it on the device first and then in HomeBlaze. It 
 | Property | Description |
 |----------|-------------|
 | `IsConnected` | Connection status |
+| `IsWebSocketConnected` | Whether the WebSocket for live updates is connected and, with a password, logged in. Without it, values only change with the next poll |
+| `WebSocketStatusMessage` | Why the WebSocket is not connected while the device is, for example a rejected password or 429 |
 | `Status` / `StatusMessage` | Service status and the last error message |
 | `LastUpdated` | Time of the last successful poll |
 | `DeviceName` | Device name configured on the device |

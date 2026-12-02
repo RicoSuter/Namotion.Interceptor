@@ -647,6 +647,21 @@ public sealed class ShellyDeviceAuthenticationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task WhenTheDeviceStops_ThenTheWebSocketIsShownAsNotConnected()
+    {
+        // Arrange
+        await _device.StartAsync(CancellationToken.None);
+        await AsyncTestHelpers.WaitUntilAsync(() => _device.IsWebSocketConnected);
+
+        // Act
+        await _device.StopAsync(CancellationToken.None);
+
+        // Assert
+        Assert.False(_device.IsWebSocketConnected);
+        Assert.Null(_device.WebSocketStatusMessage);
+    }
+
+    [Fact]
     public async Task WhenNoPasswordIsSetAndNoneIsRequired_ThenRequestsCarryNoAuthentication()
     {
         // Act
