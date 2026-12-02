@@ -22,7 +22,7 @@ public class GetPropertyHistoryAccessTests
     public async Task WhenAReaderAsksForTheHistoryOfState_ThenItIsReturned()
     {
         // Arrange
-        var graph = CreateGraph(CreatePolicy(BuiltInRoles.ReaderName));
+        var graph = CreateGraph(root => CreatePolicy(BuiltInRoles.ReaderName, root));
 
         // Act
         var json = await InvokeAsync(graph, "/Power");
@@ -43,7 +43,7 @@ public class GetPropertyHistoryAccessTests
             Includes = [BuiltInRoles.ReaderName],
             Deny = [new PermissionRule { Tags = [MemberTags.State], Actions = [AuthorizationActions.History] }]
         };
-        var graph = CreateGraph(CreatePolicy(role.Name, role));
+        var graph = CreateGraph(root => CreatePolicy(role.Name, root, role));
 
         // Act
         var json = await InvokeAsync(graph, "/Power");
@@ -59,7 +59,7 @@ public class GetPropertyHistoryAccessTests
     public async Task WhenThePathDoesNotResolve_ThenItIsNotFoundWithoutAQuery()
     {
         // Arrange
-        var graph = CreateGraph(CreatePolicy(BuiltInRoles.ReaderName));
+        var graph = CreateGraph(root => CreatePolicy(BuiltInRoles.ReaderName, root));
 
         // Act
         var json = await InvokeAsync(graph, "/Missing/Value");
@@ -73,7 +73,7 @@ public class GetPropertyHistoryAccessTests
     public async Task WhenThePropertyIsSecret_ThenTheSystemRuleHidesItWithoutAQuery()
     {
         // Arrange
-        var graph = CreateGraph(CreatePolicy(BuiltInRoles.EverythingName));
+        var graph = CreateGraph(root => CreatePolicy(BuiltInRoles.EverythingName, root));
 
         // Act
         var json = await InvokeAsync(graph, "/Password");
@@ -93,7 +93,7 @@ public class GetPropertyHistoryAccessTests
             Includes = [BuiltInRoles.ReaderName],
             Deny = [new PermissionRule { Members = [nameof(HistoryToolTestSubject.Child)], Actions = [PermissionAction.Read] }]
         };
-        var graph = CreateGraph(CreatePolicy(role.Name, role));
+        var graph = CreateGraph(root => CreatePolicy(role.Name, root, role));
 
         // Act
         var json = await InvokeAsync(graph, "/Child/Power");
@@ -117,7 +117,7 @@ public class GetPropertyHistoryAccessTests
         var configuration = new McpServerConfiguration
         {
             PathProvider = new StateAttributePathProvider(),
-            AccessPolicy = CreatePolicy(BuiltInRoles.ReaderName)
+            AccessPolicy = CreatePolicy(BuiltInRoles.ReaderName, root)
         };
         var tool = new HistoryMcpToolProvider(() => root, configuration, NullLogger<HistoryMcpToolProvider>.Instance).GetTools().Single();
 
@@ -133,7 +133,7 @@ public class GetPropertyHistoryAccessTests
     public async Task WhenTheConfigurationHasNoAccessPolicy_ThenAnUnresolvedPathIsQueried()
     {
         // Arrange
-        var graph = CreateGraph(accessPolicy: null);
+        var graph = CreateGraph(createAccessPolicy: null);
 
         // Act
         var json = await InvokeAsync(graph, "/Missing/Value");
@@ -143,7 +143,7 @@ public class GetPropertyHistoryAccessTests
         Assert.Equal(["/Missing/Value"], graph.Store.QueriedPaths);
     }
 
-    private static Graph CreateGraph(IMcpAccessPolicy? accessPolicy)
+    private static Graph CreateGraph(Func<IInterceptorSubject, IMcpAccessPolicy>? createAccessPolicy)
     {
         var context = CreateContext();
         var root = new HistoryToolTestSubject(context) { Name = "Room", Password = "s3cr3t" };
@@ -152,7 +152,7 @@ public class GetPropertyHistoryAccessTests
         var configuration = new McpServerConfiguration
         {
             PathProvider = new StateAttributePathProvider(),
-            AccessPolicy = accessPolicy
+            AccessPolicy = createAccessPolicy?.Invoke(root)
         };
 
         var provider = new HistoryMcpToolProvider(() => root, configuration, NullLogger<HistoryMcpToolProvider>.Instance);
@@ -168,13 +168,14 @@ public class GetPropertyHistoryAccessTests
                 () => new PropertyAttributeInitializer(),
                 handler => handler is PropertyAttributeInitializer);
 
-    private static AuthorizationMcpAccessPolicy CreatePolicy(string roleName, params AuthorizationRole[] customRoles)
+    private static AuthorizationMcpAccessPolicy CreatePolicy(string roleName, IInterceptorSubject root, params AuthorizationRole[] customRoles)
     {
         var policy = AuthorizationDefinition.Create(
             [.. BuiltInRoles.All, .. customRoles],
             SystemRules.Rules,
             AuthorizationActions.All,
             new StateAttributePathProvider(),
+            root,
             new HomeBlazeMemberTagProvider()).Compile([roleName]);
         return new(() => policy);
     }

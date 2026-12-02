@@ -137,14 +137,15 @@ internal static class AgentTestContext
             tokenRegistry ?? new AgentTurnTokenRegistry(),
             new FixedEndpointAddress(endpoint),
             timeProvider ?? TimeProvider.System,
-            CreateAuthorizationService(((IInterceptorSubject)root).Context));
+            CreateAuthorizationService(root));
 
-    private static AuthorizationService CreateAuthorizationService(IInterceptorSubjectContext context)
+    private static AuthorizationService CreateAuthorizationService(AgentTestRoot root)
     {
+        var context = ((IInterceptorSubject)root).Context;
         var graphContext = context.TryGetService<ISubjectRegistry>() is not null
             ? context
             : InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry();
-        return new AuthorizationService(graphContext, McpAuthorization.PathProvider);
+        return new AuthorizationService(graphContext, McpAuthorization.PathProvider, () => root);
     }
 }
 

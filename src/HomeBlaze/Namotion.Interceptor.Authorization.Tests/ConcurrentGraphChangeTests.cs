@@ -28,8 +28,8 @@ public class ConcurrentGraphChangeTests(ITestOutputHelper output)
     {
         // Arrange
         var pathProvider = new HookPathProvider();
-        var policy = Compile(pathProvider, allowPaths: null, denyPaths: [".Mother.**"]);
         var graph = MoveGraph.Create();
+        var policy = Compile(graph.R, pathProvider, allowPaths: null, denyPaths: [".Mother.**"]);
         var member = Member(graph.S, nameof(Person.Children));
         // Guard: the deny already applies before the moves, so the later denial is not a side effect of the move.
         Assert.False(policy.CanRead(member));
@@ -52,8 +52,8 @@ public class ConcurrentGraphChangeTests(ITestOutputHelper output)
         // Pub. A search that joined S's parents read before the hook (X.Father) with X's parents read after it (Pub.Mother)
         // would list the path Father.Mother.Father, which the allow matches although that path never existed.
         var pathProvider = new HookPathProvider();
-        var policy = Compile(pathProvider, allowPaths: [".Father.**"], denyPaths: null);
         var root = new Person(CreateContext());
+        var policy = Compile(root, pathProvider, allowPaths: [".Father.**"], denyPaths: null);
         var priv = new Person();
         var pub = new Person();
         var x = new Person();
@@ -90,8 +90,8 @@ public class ConcurrentGraphChangeTests(ITestOutputHelper output)
         // Arrange: the nested evaluation reads the graph after the moves; the outer one must still notice that its own
         // reads went stale.
         var pathProvider = new HookPathProvider();
-        var policy = Compile(pathProvider, allowPaths: null, denyPaths: [".Mother.**"]);
         var graph = MoveGraph.Create();
+        var policy = Compile(graph.R, pathProvider, allowPaths: null, denyPaths: [".Mother.**"]);
         var member = Member(graph.S, nameof(Person.Children));
         bool? nestedAllowed = null;
         pathProvider.SetHook(() =>
@@ -114,9 +114,9 @@ public class ConcurrentGraphChangeTests(ITestOutputHelper output)
         // Arrange: S stays under R.Mother while R.Father gains and loses S at every segment lookup, so every state has
         // the path Mother, which the allow matches and the deny does not.
         var pathProvider = new HookPathProvider();
-        var allowPolicy = Compile(pathProvider, allowPaths: [".**"], denyPaths: null);
-        var denyPolicy = Compile(pathProvider, allowPaths: null, denyPaths: [".Nothing.**"]);
         var root = new Person(CreateContext());
+        var allowPolicy = Compile(root, pathProvider, allowPaths: [".**"], denyPaths: null);
+        var denyPolicy = Compile(root, pathProvider, allowPaths: null, denyPaths: [".Nothing.**"]);
         var s = new Person();
         root.Mother = s;
         var member = Member(s, nameof(Person.Children));
@@ -139,8 +139,8 @@ public class ConcurrentGraphChangeTests(ITestOutputHelper output)
     {
         // Arrange: S moves from R.Father to R.Mother, keeping its registered instance, after the first attempt read S.
         var pathProvider = new HookPathProvider();
-        var policy = Compile(pathProvider, allowPaths: [".Mother.**"], denyPaths: null);
         var root = new Person(CreateContext());
+        var policy = Compile(root, pathProvider, allowPaths: [".Mother.**"], denyPaths: null);
         var s = new Person();
         root.Father = s;
         var member = Member(s, nameof(Person.Children));
@@ -164,8 +164,8 @@ public class ConcurrentGraphChangeTests(ITestOutputHelper output)
     {
         // Arrange: S moves from R.Father, which the deny names, to R.Mother after the first attempt read S.
         var pathProvider = new HookPathProvider();
-        var policy = Compile(pathProvider, allowPaths: null, denyPaths: [".Father.**"]);
         var root = new Person(CreateContext());
+        var policy = Compile(root, pathProvider, allowPaths: null, denyPaths: [".Father.**"]);
         var s = new Person();
         root.Father = s;
         var member = Member(s, nameof(Person.Children));
@@ -189,9 +189,9 @@ public class ConcurrentGraphChangeTests(ITestOutputHelper output)
     {
         // Arrange: every state of the move cycle has a path of S below R.Mother, so a completed evaluation is denied by
         // the deny policy and allowed by the allow policy; only an evaluation that failed closed is denied by both.
-        var denyPolicy = Compile(new HookPathProvider(DenyReaderSpinIterations), allowPaths: null, denyPaths: [".Mother.**"]);
-        var allowPolicy = Compile(new HookPathProvider(), allowPaths: [".Mother.**"], denyPaths: null);
         var graph = MoveGraph.Create();
+        var denyPolicy = Compile(graph.R, new HookPathProvider(DenyReaderSpinIterations), allowPaths: null, denyPaths: [".Mother.**"]);
+        var allowPolicy = Compile(graph.R, new HookPathProvider(), allowPaths: [".Mother.**"], denyPaths: null);
         var member = Member(graph.S, nameof(Person.Children));
         using var start = new ManualResetEventSlim();
         using var mutatorDone = new ManualResetEventSlim();
@@ -221,8 +221,8 @@ public class ConcurrentGraphChangeTests(ITestOutputHelper output)
         // Arrange: the move to state A runs when the member Father of S is matched against S's paths, which were
         // enumerated in state B, so the member checks see B (a readable member) and the walk sees A (a readable link).
         var pathProvider = new HookPathProvider();
-        var policy = CompileVisibility(pathProvider);
         var graph = VisibilityGraph.Create();
+        var policy = CompileVisibility(graph.R, pathProvider);
         var subject = Registered(graph.S);
         // Guard: S is hidden in both states and again after returning to the first, so any later readable answer is spurious.
         Assert.False(policy.IsVisible(subject));
@@ -248,8 +248,8 @@ public class ConcurrentGraphChangeTests(ITestOutputHelper output)
         // to R.Father, so S is hidden in every state; the moves run while the walk checks the link X.Father, after it read
         // S's parents and before it reads X's, so a walk that joins the two states finds R.Father.X.Father.
         var tagProvider = new HookTagProvider { IsHidden = member => member.Name == nameof(Person.Mother) };
-        var policy = CompileWithHiddenMembers(tagProvider);
         var root = new Person(CreateContext());
+        var policy = CompileWithHiddenMembers(root, tagProvider);
         var x = new Person();
         var s = new Person();
         root.Mother = x;
@@ -291,7 +291,7 @@ public class ConcurrentGraphChangeTests(ITestOutputHelper output)
         root.Mother = p;
         p.Mother = s;
         var tagProvider = new HookTagProvider { IsHidden = member => member.Parent.Subject != s };
-        var policy = CompileWithHiddenMembers(tagProvider, pathProvider, denyPaths: [".Father.Mother", ".Mother"]);
+        var policy = CompileWithHiddenMembers(root, tagProvider, pathProvider, denyPaths: [".Father.Mother", ".Mother"]);
         var subject = Registered(s);
         // The first entry is the answer in the initial state; the hook adds the answer after each move.
         var states = new List<bool> { policy.IsVisible(subject) };
@@ -316,8 +316,8 @@ public class ConcurrentGraphChangeTests(ITestOutputHelper output)
     {
         // Arrange: S moves from R.Mother to R.Father, which is unreadable, while the first attempt checks the link R.Mother.
         var tagProvider = new HookTagProvider { IsHidden = member => member.Name == nameof(Person.Father) };
-        var policy = CompileWithHiddenMembers(tagProvider);
         var root = new Person(CreateContext());
+        var policy = CompileWithHiddenMembers(root, tagProvider);
         var s = new Person();
         root.Mother = s;
         var subject = Registered(s);
@@ -341,8 +341,8 @@ public class ConcurrentGraphChangeTests(ITestOutputHelper output)
     {
         // Arrange: S stays under R.Mother, which is readable, while R.Father gains and loses S at every tag lookup.
         var tagProvider = new HookTagProvider { IsHidden = member => member.Name == nameof(Person.Father) };
-        var policy = CompileWithHiddenMembers(tagProvider);
         var root = new Person(CreateContext());
+        var policy = CompileWithHiddenMembers(root, tagProvider);
         var s = new Person();
         root.Mother = s;
         var subject = Registered(s);
@@ -362,9 +362,9 @@ public class ConcurrentGraphChangeTests(ITestOutputHelper output)
     {
         // Arrange: every state of the move cycle hides S from the visibility policy and shows it to the allow policy;
         // only an evaluation that failed closed hides it from both.
-        var visibilityPolicy = CompileVisibility(new HookPathProvider(DenyReaderSpinIterations));
-        var allowPolicy = Compile(new HookPathProvider(), allowPaths: [".**"], denyPaths: null);
         var graph = VisibilityGraph.Create();
+        var visibilityPolicy = CompileVisibility(graph.R, new HookPathProvider(DenyReaderSpinIterations));
+        var allowPolicy = Compile(graph.R, new HookPathProvider(), allowPaths: [".**"], denyPaths: null);
         var subject = Registered(graph.S);
         // Guard: the allow policy shows S in the initial state, so a hidden answer from it means a failed-closed evaluation.
         Assert.True(allowPolicy.IsVisible(subject));
@@ -399,8 +399,8 @@ public class ConcurrentGraphChangeTests(ITestOutputHelper output)
         // Arrange: S stays under R.Mother while another subject enters and leaves R.Father at every segment lookup. No
         // path of S passes R.Father, but the registry's structure version counts every change, so no attempt is accepted.
         var pathProvider = new HookPathProvider();
-        var policy = Compile(pathProvider, allowPaths: [".Mother.**"], denyPaths: null);
         var root = new Person(CreateContext());
+        var policy = Compile(root, pathProvider, allowPaths: [".Mother.**"], denyPaths: null);
         var s = new Person();
         var other = new Person();
         root.Mother = s;
@@ -419,7 +419,7 @@ public class ConcurrentGraphChangeTests(ITestOutputHelper output)
     [Fact]
     public void WhenASubjectIsEvaluatedThroughAnotherGraphsRegistry_ThenAPathAllowDoesNotApplyAndItIsHidden()
     {
-        // Arrange: S is held by two graphs; its context reaches only the first graph's registry.
+        // Arrange: S's context reaches only the first graph's registry.
         var context1 = CreateContext();
         var context2 = CreateContext();
         var root1 = new Person(context1);
@@ -430,7 +430,7 @@ public class ConcurrentGraphChangeTests(ITestOutputHelper output)
         var inR1 = context1.GetService<ISubjectRegistry>().TryGetRegisteredSubject(s)!;
         var inR2 = context2.GetService<ISubjectRegistry>().TryGetRegisteredSubject(s)!;
         Assert.NotSame(inR1, inR2);
-        var policy = Compile(DefaultPathProvider.Instance, allowPaths: [".Father.**", ".Mother.**"], denyPaths: null);
+        var policy = Compile(root1, DefaultPathProvider.Instance, allowPaths: [".Father.**", ".Mother.**"], denyPaths: null);
 
         // Act
         var canReadInR1 = policy.CanRead(inR1.TryGetProperty(nameof(Person.Children))!);
@@ -450,10 +450,10 @@ public class ConcurrentGraphChangeTests(ITestOutputHelper output)
     {
         // Arrange: the handler runs after the registry registered the subject and before its context is inherited.
         var context = CreateContext();
-        var probe = new AttachWindowProbe(Compile(DefaultPathProvider.Instance, allowPaths: [".Mother.**"], denyPaths: null));
-        context.AddService(probe);
         var root = new Person(context);
-        probe.Registry = context.GetService<ISubjectRegistry>();
+        var policy = Compile(root, DefaultPathProvider.Instance, allowPaths: [".Mother.**"], denyPaths: null);
+        var probe = new AttachWindowProbe(policy, context.GetService<ISubjectRegistry>());
+        context.AddService(probe);
         var s = new Person();
 
         // Act
@@ -462,31 +462,29 @@ public class ConcurrentGraphChangeTests(ITestOutputHelper output)
         // Assert
         Assert.True(probe.HasParentButNoRegistryInContext);
         Assert.False(probe.CanRead);
-        Assert.True(probe.Policy.CanRead(Member(s, nameof(Person.Children))));
+        Assert.True(policy.CanRead(Member(s, nameof(Person.Children))));
     }
 
     [RunsAfter(typeof(SubjectRegistry))]
     [RunsBefore(typeof(ContextInheritanceHandler))]
-    private sealed class AttachWindowProbe(AuthorizationPolicy policy) : ILifecycleHandler
+    private sealed class AttachWindowProbe(AuthorizationPolicy policy, ISubjectRegistry registry) : ILifecycleHandler
     {
-        public AuthorizationPolicy Policy { get; } = policy;
-        public ISubjectRegistry? Registry { get; set; }
         public bool HasParentButNoRegistryInContext { get; private set; }
         public bool CanRead { get; private set; } = true;
 
         public void HandleLifecycleChange(SubjectLifecycleChange change)
         {
             var registered = change.IsContextAttach && change.Property is not null
-                ? Registry?.TryGetRegisteredSubject(change.Subject)
+                ? registry.TryGetRegisteredSubject(change.Subject)
                 : null;
             if (registered is null)
             {
                 return;
             }
 
-            HasParentButNoRegistryInContext = registered.IsAttached && registered.Parents.Length == 1
+            HasParentButNoRegistryInContext = registered.Parents.Length == 1
                 && change.Subject.Context.TryGetService<ISubjectRegistry>() is null;
-            CanRead = Policy.CanRead(registered.TryGetProperty(nameof(Person.Children))!);
+            CanRead = policy.CanRead(registered.TryGetProperty(nameof(Person.Children))!);
         }
     }
 
@@ -495,8 +493,8 @@ public class ConcurrentGraphChangeTests(ITestOutputHelper output)
     {
         // Arrange
         var pathProvider = new HookPathProvider();
-        var policy = Compile(pathProvider, allowPaths: [".Mother.**"], denyPaths: null);
         var root = new Person(CreateContext());
+        var policy = Compile(root, pathProvider, allowPaths: [".Mother.**"], denyPaths: null);
         var s = new Person();
         root.Mother = s;
         var member = Member(s, nameof(Person.Children));
@@ -519,8 +517,8 @@ public class ConcurrentGraphChangeTests(ITestOutputHelper output)
         // update and C2's after it would find neither at the last index and miss the deny.
         const int fillers = 200;
         var pathProvider = new HookPathProvider(DenyReaderSpinIterations);
-        var policy = Compile(pathProvider, allowPaths: null, denyPaths: [$".Children[{fillers + 1}].**"]);
         var root = new Person(CreateContext());
+        var policy = Compile(root, pathProvider, allowPaths: null, denyPaths: [$".Children[{fillers + 1}].**"]);
         var c1 = new Person();
         var c2 = new Person();
         var x = new Person();
@@ -562,27 +560,27 @@ public class ConcurrentGraphChangeTests(ITestOutputHelper output)
         Assert.Equal(0, visibilityReaders.Sum(reader => reader.Allowed));
     }
 
-    private static AuthorizationPolicy Compile(PathProviderBase pathProvider, string[]? allowPaths, string[]? denyPaths)
+    private static AuthorizationPolicy Compile(IInterceptorSubject root, PathProviderBase pathProvider, string[]? allowPaths, string[]? denyPaths)
         => AuthorizationDefinition.Create(
             [Policies.Role(
                 "Role",
                 allow: [Policies.Rule([PermissionAction.Read], paths: allowPaths)],
                 deny: denyPaths is null ? null : [Policies.Rule([PermissionAction.Read], paths: denyPaths)])], [],
-            KnownActions, pathProvider, TestTags.Default).Compile(["Role"]);
+            KnownActions, pathProvider, root, TestTags.Default).Compile(["Role"]);
 
     // Members of S are denied below Priv.Father (state A) and the link Pub.Mother is denied (state B), so S is hidden in
     // both states for a different reason.
-    private static AuthorizationPolicy CompileVisibility(PathProviderBase pathProvider)
-        => Compile(pathProvider, allowPaths: null, denyPaths: [".Mother.Father.*", ".Father.Mother"]);
+    private static AuthorizationPolicy CompileVisibility(IInterceptorSubject root, PathProviderBase pathProvider)
+        => Compile(root, pathProvider, allowPaths: null, denyPaths: [".Mother.Father.*", ".Father.Mother"]);
 
     private static AuthorizationPolicy CompileWithHiddenMembers(
-        HookTagProvider tagProvider, PathProviderBase? pathProvider = null, string[]? denyPaths = null)
+        IInterceptorSubject root, HookTagProvider tagProvider, PathProviderBase? pathProvider = null, string[]? denyPaths = null)
         => AuthorizationDefinition.Create(
             [Policies.Role(
                 "Role",
                 allow: [Policies.Rule([PermissionAction.Read])],
                 deny: [Policies.Rule([PermissionAction.Read], paths: denyPaths, tags: [HookTagProvider.HiddenTag])])], [],
-            KnownActions, pathProvider ?? DefaultPathProvider.Instance, tagProvider).Compile(["Role"]);
+            KnownActions, pathProvider ?? DefaultPathProvider.Instance, root, tagProvider).Compile(["Role"]);
 
     // Runs the mutator's cycles, then always signals the readers, so a failing mutator cannot leave them running.
     private static void RunMutator(ManualResetEventSlim start, ManualResetEventSlim mutatorDone, StressReader[] readers, Action cycle)

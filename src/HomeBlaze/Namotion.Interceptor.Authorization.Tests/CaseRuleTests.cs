@@ -78,8 +78,8 @@ public class CaseRuleTests
         // Arrange
         var home = Create();
         var ssid = Member(home.Wifi!, nameof(Wifi.Ssid));
-        var differentCase = Compile(Role("Reader", allow: [Rule(Read, paths: ["/wifi/ssid"])]));
-        var sameCase = Compile(Role("Reader", allow: [Rule(Read, paths: ["/Wifi/Ssid"])]));
+        var differentCase = Compile(home, Role("Reader", allow: [Rule(Read, paths: ["/wifi/ssid"])]));
+        var sameCase = Compile(home, Role("Reader", allow: [Rule(Read, paths: ["/Wifi/Ssid"])]));
 
         // Act
         var differentCaseCanRead = differentCase.CanRead(ssid);

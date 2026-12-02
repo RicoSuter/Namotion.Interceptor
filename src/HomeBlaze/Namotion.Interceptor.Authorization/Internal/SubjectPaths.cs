@@ -22,9 +22,8 @@ internal static class SubjectPaths
 
     /// <summary>
     /// Gets every path of the subject: one per chain of parents from the subject up to a subject without parents, a
-    /// root, in the order the parents are listed. Every subject a chain passes above the starting subject must be
-    /// attached (<see cref="RegisteredSubject.IsAttached"/>); the starting subject is not checked, the caller checks
-    /// it. A path is its links from the root's property down to the property holding the subject, each in every
+    /// configured root, in the order the parents are listed. Each ancestor must be current in the registry used
+    /// for the walk. The caller checks the starting registration. A path is its links from the root's property down to the property holding the subject, each in every
     /// spelling the path reader resolves and in its structural spellings (see <see cref="PathLink"/>). A chain passes
     /// only properties the path provider effectively includes (see
     /// <see cref="PathProviderExtensions.IsPropertyEffectivelyIncluded"/>), as the registry's paths do, so a chain
@@ -38,6 +37,7 @@ internal static class SubjectPaths
     /// <param name="pathProvider">The path provider.</param>
     /// <param name="paths">Receives the paths that could be built, each as its links in root-to-subject order, after the paths it already holds.</param>
     /// <param name="maxPaths">The most paths to build; positive.</param>
+    /// <param name="graph">The registry and trusted root for this evaluation.</param>
     /// <param name="followedSingleParents">True when every subject above the subject had a single parent, so the result came from following them without a search and without spending the search budget.</param>
     /// <returns>
     /// True when every chain was built; false when a chain has no path the registry could build or passes a subject
@@ -46,13 +46,13 @@ internal static class SubjectPaths
     /// true.
     /// </returns>
     public static bool TryGetPaths(
-        RegisteredSubject subject, PathProviderBase pathProvider, PathStore paths, int maxPaths, out bool followedSingleParents)
+        RegisteredSubject subject, PathProviderBase pathProvider, PathStore paths, int maxPaths, AuthorizationGraph graph, out bool followedSingleParents)
     {
         Debug.Assert(maxPaths > 0, "maxPaths must be positive.");
 
         followedSingleParents = true;
         var parents = subject.Parents;
-        var builder = new ChainBuilder(pathProvider, paths, maxPaths);
+        var builder = new ChainBuilder(pathProvider, paths, maxPaths, graph);
         var frames = paths.Frames;
         frames.Clear();
         if (!TryBuildSingleParentChain(subject, parents, frames, ref builder))
@@ -88,8 +88,7 @@ internal static class SubjectPaths
             frames.Add(parent);
             current = parent.Property.Parent;
             parents = current.Parents;
-            var isAttached = current.IsAttached;
-            if (!isAttached)
+            if (!builder.Graph.IsCurrent(current))
             {
                 builder.MarkIncomplete();
                 return true;
@@ -97,7 +96,7 @@ internal static class SubjectPaths
 
             if (parents.Length == 0)
             {
-                builder.TryBuild(frames);
+                builder.TryBuildFromRoot(current, frames);
                 return true;
             }
         }
@@ -164,8 +163,7 @@ internal static class SubjectPaths
     {
         var owner = parent.Property.Parent;
         var ownerParents = owner.Parents;
-        var isAttached = owner.IsAttached;
-        if (!isAttached)
+        if (!builder.Graph.IsCurrent(owner))
         {
             builder.MarkIncomplete();
             return true;
@@ -174,7 +172,7 @@ internal static class SubjectPaths
         if (ownerParents.Length == 0)
         {
             frames.Add(parent);
-            var proceed = builder.TryBuild(frames);
+            var proceed = builder.TryBuildFromRoot(owner, frames);
             frames.RemoveAt(frames.Count - 1);
             return proceed;
         }
@@ -203,8 +201,11 @@ internal static class SubjectPaths
         private readonly int _maxPaths;
         private int _built;
 
-        public ChainBuilder(PathProviderBase pathProvider, PathStore paths, int maxPaths)
+        public AuthorizationGraph Graph { get; }
+
+        public ChainBuilder(PathProviderBase pathProvider, PathStore paths, int maxPaths, AuthorizationGraph graph)
         {
+            Graph = graph;
             _pathProvider = pathProvider;
             _separator = pathProvider.PathSeparator;
             _indexOpen = pathProvider.IndexOpen;
@@ -219,8 +220,14 @@ internal static class SubjectPaths
         public void MarkIncomplete() => IsComplete = false;
 
         /// <summary>Builds the chain in <paramref name="frames"/> (leaf-first); false when the result is settled and the search can stop.</summary>
-        public bool TryBuild(List<SubjectPropertyParent> frames)
+        public bool TryBuildFromRoot(RegisteredSubject root, List<SubjectPropertyParent> frames)
         {
+            if (!Graph.IsTrustedRoot(root.Subject))
+            {
+                MarkIncomplete();
+                return true;
+            }
+
             if (_built == _maxPaths)
             {
                 IsComplete = false;
