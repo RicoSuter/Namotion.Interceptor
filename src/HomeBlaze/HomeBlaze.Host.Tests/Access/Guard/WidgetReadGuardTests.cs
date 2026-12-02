@@ -54,6 +54,8 @@ public partial class WidgetReadGuardTests
 
     private const string ContentNameReason = "Names the block in the edit and delete dialogs of the layout, which only a person who may change the page opens.";
 
+    private const string EndpointReason = "The endpoint number of a component is its key in the device, which the label shows only for a component the viewer is shown.";
+
     private const string RuleOrderReason = "Orders the rules that the widget shows, which it asks for only when the viewer is shown Rules.";
 
     // The full names of the types whose code is not followed, some of which are internal, each with the reason.
@@ -119,6 +121,7 @@ public partial class WidgetReadGuardTests
         [(typeof(GridLayoutWidget), typeof(ITitleProvider), nameof(ITitleProvider.Title))] = ContentNameReason,
         [(typeof(GridLayoutWidget), typeof(RegisteredSubjectProperty), "GetValue()")] = ContentNameReason,
         [(typeof(HistoryChartWidget), typeof(RegisteredSubjectProperty), "GetValue()")] = ChartSeriesReason,
+        [(typeof(Namotion.Devices.ZWave.HomeBlaze.ZWaveDeviceWidget), typeof(Namotion.Devices.ZWave.ZWaveComponent), nameof(Namotion.Devices.ZWave.ZWaveComponent.Endpoint))] = EndpointReason,
         [(typeof(HistoryChartWidget), typeof(IHistoryStore), nameof(IHistoryStore.CoverageRanges))] = StoreReason,
         [(typeof(HistoryChartWidget), typeof(IHistoryStore), nameof(IHistoryStore.SupportedAggregations))] = StoreReason,
     };
