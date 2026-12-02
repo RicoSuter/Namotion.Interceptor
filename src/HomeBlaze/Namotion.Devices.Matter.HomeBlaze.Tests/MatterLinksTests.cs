@@ -17,7 +17,7 @@ public class MatterLinksTests
     }
 
     [Theory]
-    [InlineData("unix:///data/Matter/matter.sock")]
+    [InlineData("unix:///data/Matter/Server/matter.sock")]
     [InlineData("wss://matter.example.com/ws")]
     [InlineData("not a url")]
     [InlineData(null)]
