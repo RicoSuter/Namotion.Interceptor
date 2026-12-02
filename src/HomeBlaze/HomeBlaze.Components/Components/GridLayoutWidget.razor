@@ -3,7 +3,7 @@
 
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(GridLayout))]
 @implements ISubjectComponent
-@inherits PermissionsComponentBase
+@inject IUserPermissions Permissions
 
 @inject IDialogService DialogService
 @inject SubjectFactory SubjectFactory

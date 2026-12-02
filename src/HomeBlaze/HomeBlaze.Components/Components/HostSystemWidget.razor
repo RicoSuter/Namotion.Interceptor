@@ -4,27 +4,27 @@
 @using HomeBlaze.Services.Display
 
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(HostSystem))]
-@inherits PermissionsComponentBase
+@inject IUserPermissions Permissions
 @implements ISubjectComponent
 
 @if (Subject is HostSystem host)
 {
-    var cpuUsage = Read(host, nameof(HostSystem.CpuUsage), host.CpuUsage);
-    var memoryUsage = Read(host, nameof(HostSystem.MemoryUsage), host.MemoryUsage);
+    var cpuUsage = Permissions.Read(host, static host => host.CpuUsage, null);
+    var memoryUsage = Permissions.Read(host, static host => host.MemoryUsage, null);
     <MudPaper Class="pa-4" data-testid="host-system-widget">
         <MudStack Spacing="2">
             <MudStack Row="true" AlignItems="AlignItems.Center">
                 <MudIcon Icon="@Icons.Material.Filled.Computer" Class="mr-2" />
                 <MudStack Spacing="0">
-                    <MudText Typo="Typo.h6">@(Read(host, nameof(HostSystem.Title), host.Title) ?? ValueReader.MissingText)</MudText>
-                    <MudText Typo="Typo.caption">@(Read(host, nameof(HostSystem.OperatingSystemName), host.OperatingSystemName) ?? ValueReader.MissingText) (@(Read(host, nameof(HostSystem.Architecture), host.Architecture) ?? ValueReader.MissingText))</MudText>
+                    <MudText Typo="Typo.h6">@(Permissions.Read(host, static host => host.Title, null) ?? ValueReader.MissingText)</MudText>
+                    <MudText Typo="Typo.caption">@(Permissions.Read(host, static host => host.OperatingSystemName, null) ?? ValueReader.MissingText) (@(Permissions.Read(host, static host => host.Architecture, null) ?? ValueReader.MissingText))</MudText>
                 </MudStack>
                 <MudSpacer />
-                @if (Read(host, nameof(HostSystem.ContainerCpuLimit), host.ContainerCpuLimit) is { } cpuLimit)
+                @if (Permissions.Read(host, static host => host.ContainerCpuLimit, null) is { } cpuLimit)
                 {
                     <MudChip T="string" Size="Size.Small">@cpuLimit.ToString("0.##", CultureInfo.InvariantCulture) cores</MudChip>
                 }
-                @if (Read(host, nameof(HostSystem.ContainerMemoryLimit), host.ContainerMemoryLimit) is { } memoryLimit)
+                @if (Permissions.Read(host, static host => host.ContainerMemoryLimit, null) is { } memoryLimit)
                 {
                     <MudChip T="string" Size="Size.Small">@StateUnitExtensions.FormatWithUnit(memoryLimit, StateUnit.Byte) limit</MudChip>
                 }
@@ -35,16 +35,16 @@
             <MudText Typo="Typo.caption">CPU @FormatPercent(cpuUsage)</MudText>
             @UsageBar(cpuUsage)
 
-            <MudText Typo="Typo.caption">Memory @FormatMemory(Read(host, nameof(HostSystem.TotalMemory), host.TotalMemory), Read(host, nameof(HostSystem.AvailableMemory), host.AvailableMemory), memoryUsage)</MudText>
+            <MudText Typo="Typo.caption">Memory @FormatMemory(Permissions.Read(host, static host => host.TotalMemory, null), Permissions.Read(host, static host => host.AvailableMemory, null), memoryUsage)</MudText>
             @UsageBar(memoryUsage)
 
-            <MudText Typo="Typo.caption">Uptime @FormatUptime(Read(host, nameof(HostSystem.Uptime), host.Uptime))</MudText>
-            @if (Shown(host, nameof(HostSystem.Process), host.Process) is { } process)
+            <MudText Typo="Typo.caption">Uptime @FormatUptime(Permissions.Read(host, static host => host.Uptime, null))</MudText>
+            @if (Permissions.TryRead(host, static host => host.Process, out var process))
             {
                 <MudText Typo="Typo.caption">
-                    Process: CPU @FormatPercent(Read(process, nameof(HostProcess.CpuUsage), process.CpuUsage)),
-                    memory @FormatBytes(Read(process, nameof(HostProcess.WorkingSet), process.WorkingSet)),
-                    allocations @FormatRate(Read(process, nameof(HostProcess.AllocationRate), process.AllocationRate))
+                    Process: CPU @FormatPercent(Permissions.Read(process, static process => process.CpuUsage, null)),
+                    memory @FormatBytes(Permissions.Read(process, static process => process.WorkingSet, null)),
+                    allocations @FormatRate(Permissions.Read(process, static process => process.AllocationRate, null))
                 </MudText>
             }
         </MudStack>

@@ -96,7 +96,7 @@
                                 </td>
                                 <td class="automation-nowrap">@AutomationSummary.FormatMode(rule.Mode)</td>
                                 <td>
-                                    @StatusChip(Read(rule, nameof(AutomationRule.Status), rule.Status))
+                                    @StatusChip(Permissions.Read(rule, static rule => rule.Status, null))
                                 </td>
                                 <td class="automation-nowrap">@FormatLastTriggeredCell(rule)</td>
                                 <td class="automation-nowrap">@FormatRunCountCell(rule)</td>
@@ -134,7 +134,7 @@
                             <MudText Typo="Typo.caption" Color="Color.Info" Class="d-block">@dryRunHint</MudText>
                         }
                         <div class="d-flex flex-wrap align-center gap-2 mt-2">
-                            @StatusChip(Read(rule, nameof(AutomationRule.Status), rule.Status))
+                            @StatusChip(Permissions.Read(rule, static rule => rule.Status, null))
                             <MudText Typo="Typo.caption" Class="mud-text-secondary flex-grow-1">
                                 @FormatLastTriggered(rule) · @FormatRunCount(rule)
                             </MudText>
@@ -210,10 +210,10 @@
             : $"Last {FormatLastTriggeredCell(rule)}";
 
     private string FormatRunCountCell(AutomationRule rule) =>
-        Read<long>(rule, nameof(AutomationRule.RunCount), rule.RunCount ?? 0) is { } count ? count.ToString(CultureInfo.CurrentCulture) : ValueReader.MissingText;
+        Permissions.TryRead(rule, static rule => rule.RunCount, out var count) ? (count ?? 0).ToString(CultureInfo.CurrentCulture) : ValueReader.MissingText;
 
     private string FormatRunCount(AutomationRule rule) =>
-        Read<long>(rule, nameof(AutomationRule.RunCount), rule.RunCount ?? 0) switch
+        (Permissions.TryRead(rule, static rule => rule.RunCount, out var runCount) ? runCount ?? 0 : (long?)null) switch
         {
             null => $"{ValueReader.MissingText} runs",
             1 => "1 run",

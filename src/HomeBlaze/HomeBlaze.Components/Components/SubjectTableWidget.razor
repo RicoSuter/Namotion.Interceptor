@@ -1,6 +1,6 @@
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(SubjectTable))]
 @implements ISubjectComponent
-@inherits PermissionsComponentBase
+@inject IUserPermissions Permissions
 @inject SubjectPathResolver PathResolver
 @inject ITimeZoneDisplay TimeZone
 
@@ -106,7 +106,7 @@
     public bool IsEditing { get; set; }
 
     private string GetName(SubjectPropertyChild row) =>
-        SubjectTableRows.GetName(row, Read(row.Subject, nameof(ITitleProvider.Title), (row.Subject as ITitleProvider)?.Title));
+        SubjectTableRows.GetName(row, Permissions.Read(row.Subject as ITitleProvider, static titleProvider => titleProvider.Title, null));
 
     // Reused by the renders of this table, which every render fills completely before the rows read it.
     private ValueMap?[] GetMapsBuffer(int count)

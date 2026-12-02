@@ -1,10 +1,15 @@
 using Bunit;
+using HomeBlaze.Components;
+using HomeBlaze.Components.Abstractions.Attributes;
 using HomeBlaze.Components.Abstractions.TimeZones;
 using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.Authorization.Abstractions;
+using HomeBlaze.Services;
+using HomeBlaze.Services.Components;
 using HomeBlaze.Storage.Blazor.Files;
 using HomeBlaze.Storage.Files;
 using Microsoft.Extensions.DependencyInjection;
+using MudBlazor.Services;
 
 namespace HomeBlaze.Storage.Blazor.Tests;
 
@@ -129,8 +134,14 @@ public sealed class RenderExpressionAccessTests : BunitContext
     {
         // Arrange
         var graph = await PageTestGraph.CreateAsync("{{ door/IsOpen }}");
-        var rendered = Render<RenderExpressionComponent>(parameters => parameters
-            .Add(component => component.Subject, PageTestGraph.GetExpression(graph.Page)));
+        JSInterop.Mode = JSRuntimeMode.Loose;
+        Services.AddMudServices(options => options.PopoverOptions.CheckForPopoverProvider = false);
+        Services.AddSingleton(graph.Services.GetRequiredService<SubjectPathResolver>());
+        Services.AddSingleton(new SubjectComponentRegistry(new TypeProvider().AddAssembly(typeof(RenderExpressionComponent).Assembly)));
+        var host = Render<SubjectComponent>(parameters => parameters
+            .Add(component => component.Subject, PageTestGraph.GetExpression(graph.Page))
+            .Add(component => component.Type, SubjectComponentType.Widget));
+        var rendered = host.FindComponent<RenderExpressionComponent>();
         Assert.Equal("Yes", rendered.Markup.Trim());
 
         // Act
@@ -138,7 +149,7 @@ public sealed class RenderExpressionAccessTests : BunitContext
         _permissions.RaiseChanged();
 
         // Assert
-        rendered.WaitForAssertion(() => Assert.Equal(string.Empty, rendered.Markup.Trim()));
+        host.WaitForAssertion(() => Assert.Equal(string.Empty, rendered.Markup.Trim()));
     }
 
     [Fact]

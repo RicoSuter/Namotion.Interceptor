@@ -2,7 +2,7 @@
 @using HomeBlaze.Components.Controls
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(Switch))]
 @implements ISubjectComponent
-@inherits PermissionsComponentBase
+@inject IUserPermissions Permissions
 @inject SubjectPathResolver PathResolver
 @inject ITimeZoneDisplay TimeZone
 

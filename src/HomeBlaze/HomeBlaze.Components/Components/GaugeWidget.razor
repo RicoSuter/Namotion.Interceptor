@@ -1,7 +1,7 @@
 @using System.Globalization
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(Gauge))]
 @implements ISubjectComponent
-@inherits PermissionsComponentBase
+@inject IUserPermissions Permissions
 @inject SubjectPathResolver PathResolver
 @inject ITimeZoneDisplay TimeZone
 

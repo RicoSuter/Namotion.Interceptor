@@ -1,5 +1,6 @@
+@using global::HomeBlaze.Authorization.Abstractions
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(SampleDevice1))]
-@inherits PermissionsComponentBase
+@inject IUserPermissions Permissions
 @implements ISubjectComponent
 
 @if (Subject is SampleDevice1 device)
@@ -9,12 +10,12 @@
         <MudStack Spacing="2">
             <MudStack Row="true" AlignItems="AlignItems.Center">
                 <MudIcon Icon="@Icons.Material.Filled.Sensors" Class="mr-2" />
-                <MudText Typo="Typo.h6">@(Read(device, nameof(SampleDevice1.Name), device.Name) ?? "Sample Device")</MudText>
+                <MudText Typo="Typo.h6">@(Permissions.Read(device, static device => device.Name, null) ?? "Sample Device")</MudText>
             </MudStack>
 
             <MudDivider />
 
-            @if (Read<bool>(device, nameof(SampleDevice1.IsLowBattery), device.IsLowBattery) == true)
+            @if (Permissions.Read(device, static device => device.IsLowBattery, false))
             {
                 <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-2">
                     Low battery warning
@@ -22,14 +23,14 @@
             }
 
             <MudStack Row="true" Spacing="4">
-                @Value("Temperature", Read<double>(device, nameof(SampleDevice1.Temperature), device.Temperature), "°C")
-                @Value("Humidity", Read<double>(device, nameof(SampleDevice1.Humidity), device.Humidity), "%")
-                @Value("Pressure", Read<double>(device, nameof(SampleDevice1.Pressure), device.Pressure), "hPa")
+                @Value("Temperature", Permissions.TryRead(device, static device => device.Temperature, out var shownTemperature) ? shownTemperature : null, "°C")
+                @Value("Humidity", Permissions.TryRead(device, static device => device.Humidity, out var shownHumidity) ? shownHumidity : null, "%")
+                @Value("Pressure", Permissions.TryRead(device, static device => device.Pressure, out var shownPressure) ? shownPressure : null, "hPa")
             </MudStack>
 
             <MudStack Row="true" Spacing="4">
-                @Value("Heat Index", Read<double>(device, nameof(SampleDevice1.HeatIndex), device.HeatIndex), "°C")
-                @Value("Battery", Read<double>(device, nameof(SampleDevice1.BatteryLevel), device.BatteryLevel), "%")
+                @Value("Heat Index", Permissions.TryRead(device, static device => device.HeatIndex, out var shownHeatIndex) ? shownHeatIndex : null, "°C")
+                @Value("Battery", Permissions.TryRead(device, static device => device.BatteryLevel, out var shownBatteryLevel) ? shownBatteryLevel : null, "%")
             </MudStack>
         </MudStack>
     </MudPaper>
