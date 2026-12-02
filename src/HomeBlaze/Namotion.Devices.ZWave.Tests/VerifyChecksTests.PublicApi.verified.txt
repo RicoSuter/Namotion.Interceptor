@@ -207,12 +207,13 @@ namespace Namotion.Devices.ZWave
         [HomeBlaze.Abstractions.Attributes.Operation(Description="Starts interviewing the device again, for example after a firmware update. A slee" +
             "ping device is interviewed at its next wake-up.", Icon="Replay", Position=3, Title="Interview Again")]
         public System.Threading.Tasks.Task ReinterviewAsync(System.Threading.CancellationToken cancellationToken) { }
-        [HomeBlaze.Abstractions.Attributes.Operation(Description=@"Removes a device that is lost or broken. For any other device, use Start Removing Device of the hub. If this device is ever used again, reset it first. If its number is reused, pages and automations that use this device show or control the new one, so update them before you add another device.", Icon="DeleteForever", Position=5, RequiresConfirmation=true, Title="Remove Failed Device")]
+        [HomeBlaze.Abstractions.Attributes.Operation(Description=@"Removes a device that is lost or broken. For any other device, use Start Removing Device of the hub. If this device is ever used again, reset it first. If its number is reused, pages and automations that use this device show or control the new one, so update them before you add another device.", Icon="DeleteForever", Position=5, RequiresAdministration=true, RequiresConfirmation=true, Title="Remove Failed Device")]
         public System.Threading.Tasks.Task RemoveFailedDeviceAsync(System.Threading.CancellationToken cancellationToken) { }
         [HomeBlaze.Abstractions.Attributes.Operation(Description="Sets a configuration parameter of the device, as its manual describes, to a signe" +
-            "d value of 1, 2 or 4 bytes.", Icon="Tune", Position=4, RequiresConfirmation=true, Title="Set Configuration Parameter")]
+            "d value of 1, 2 or 4 bytes.", Icon="Tune", Position=4, RequiresAdministration=true, RequiresConfirmation=true, Title="Set Configuration Parameter")]
         public System.Threading.Tasks.Task SetConfigurationParameterAsync(int number, int value, int size, System.Threading.CancellationToken cancellationToken) { }
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
+        [HomeBlaze.Abstractions.Attributes.Operation(Description="Saves the name of the device and whether it is hidden.", Icon="Edit", Purpose=HomeBlaze.Abstractions.Attributes.OperationPurpose.Edit, RequiresAdministration=true, Title="Edit")]
         public System.Threading.Tasks.Task<bool> UpdateConfigurationAsync(string? name, bool isHidden, System.Threading.CancellationToken cancellationToken) { }
     }
     public sealed class ZWaveDeviceConfiguration : System.IEquatable<Namotion.Devices.ZWave.ZWaveDeviceConfiguration>
@@ -410,10 +411,10 @@ namespace Namotion.Devices.ZWave
         public System.Threading.Tasks.Task ReconnectAsync(System.Threading.CancellationToken cancellationToken) { }
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
         public override System.Threading.Tasks.Task StartAsync(System.Threading.CancellationToken cancellationToken) { }
-        [HomeBlaze.Abstractions.Attributes.Operation(Description=@"Makes the stick wait for a device to add without encryption (no S0/S2): start the inclusion on the device, as its manual describes. An empty duration waits 60 seconds, which is also the longest. While the stick waits, this stops it and starts again with the new duration.", Icon="Add", Position=2, Title="Start Pairing")]
+        [HomeBlaze.Abstractions.Attributes.Operation(Description=@"Makes the stick wait for a device to add without encryption (no S0/S2): start the inclusion on the device, as its manual describes. An empty duration waits 60 seconds, which is also the longest. While the stick waits, this stops it and starts again with the new duration.", Icon="Add", Position=2, RequiresAdministration=true, Title="Start Pairing")]
         [System.ComponentModel.Category("Pairing")]
         public System.Threading.Tasks.Task StartPairingAsync(System.TimeSpan? duration, System.Threading.CancellationToken cancellationToken) { }
-        [HomeBlaze.Abstractions.Attributes.Operation(Description=@"Makes the stick wait 60 seconds for a device to remove, also one of another network: start the removal on the device, as its manual describes. If its number is reused, pages and automations that use this device show or control the new one, so update them before you add another device.", Icon="Remove", Position=4, RequiresConfirmation=true, Title="Start Removing Device")]
+        [HomeBlaze.Abstractions.Attributes.Operation(Description=@"Makes the stick wait 60 seconds for a device to remove, also one of another network: start the removal on the device, as its manual describes. If its number is reused, pages and automations that use this device show or control the new one, so update them before you add another device.", Icon="Remove", Position=4, RequiresAdministration=true, RequiresConfirmation=true, Title="Start Removing Device")]
         [System.ComponentModel.Category("Pairing")]
         public System.Threading.Tasks.Task StartRemovingDeviceAsync(System.Threading.CancellationToken cancellationToken) { }
         [HomeBlaze.Abstractions.Attributes.Operation(Description="Stops waiting for a device to add. A device that was already found is still finis" +

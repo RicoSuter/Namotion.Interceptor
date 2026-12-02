@@ -2,6 +2,7 @@
 @attribute [SubjectComponent(SubjectComponentType.Edit, typeof(ZWaveHub))]
 @implements ISubjectEditComponent
 @inject ISnackbar Snackbar
+@inject IUserPermissions Permissions
 
 @if (IsCreating || Hub is null)
 {
@@ -41,7 +42,8 @@ else
                             {
                                 // Before the values of the row, so that an edit of values that are deleted from here on is not saved.
                                 var version = Hub.GetDeviceConfigurationVersion(nodeId);
-                                var device = Hub.Devices.GetValueOrDefault(nodeId);
+                                // A device the roles hide renders as one without a subject.
+                                var device = Hub.Devices.GetValueOrDefault(nodeId) is { } candidate && Permissions.CanShow(candidate) ? candidate : null;
                                 var configuration = GetConfiguration(Hub, nodeId);
                                 // The node list is known only while the stick of the configured network is connected.
                                 var isNotInNetwork = Hub.IsConnected && !Hub.IsHomeIdMismatch && !Hub.NetworkNodeIds.Contains(nodeId);
