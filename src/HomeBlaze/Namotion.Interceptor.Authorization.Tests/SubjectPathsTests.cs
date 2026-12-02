@@ -68,7 +68,7 @@ public class SubjectPathsTests
     }
 
     [Fact]
-    public void WhenSubjectIsATrustedRoot_ThenNoPathIsWrittenAndTheSetIsComplete()
+    public void WhenSubjectIsTheConfiguredRoot_ThenNoPathIsWrittenAndTheSetIsComplete()
     {
         // Arrange
         var root = new Person(CreateContext());
