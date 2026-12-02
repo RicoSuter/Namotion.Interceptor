@@ -5,6 +5,7 @@ using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Common;
 using HomeBlaze.Abstractions.Devices;
 using HomeBlaze.Abstractions.Sensors;
+using Namotion.Devices.Shelly.Authentication;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Registry.Attributes;
 
@@ -95,17 +96,13 @@ public partial class ShellySwitch :
     [Operation(Title = "Turn On", Icon = "PowerSettingsNew", Position = 1)]
     public async Task TurnOnAsync(CancellationToken cancellationToken)
     {
-        using var client = _device.CreateHttpClient();
-        using var response = await client.GetAsync($"http://{_device.HostAddress}/rpc/Switch.Set?id={Index}&on=true", cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await _device.SendCommandAsync($"switch:{Index}", $"/rpc/Switch.Set?id={Index}&on=true", ShellyRequestKind.Command, cancellationToken);
     }
 
     [Operation(Title = "Turn Off", Icon = "PowerOff", Position = 2)]
     public async Task TurnOffAsync(CancellationToken cancellationToken)
     {
-        using var client = _device.CreateHttpClient();
-        using var response = await client.GetAsync($"http://{_device.HostAddress}/rpc/Switch.Set?id={Index}&on=false", cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await _device.SendCommandAsync($"switch:{Index}", $"/rpc/Switch.Set?id={Index}&on=false", ShellyRequestKind.Command, cancellationToken);
     }
 
     internal void PublishSwitchEvent()

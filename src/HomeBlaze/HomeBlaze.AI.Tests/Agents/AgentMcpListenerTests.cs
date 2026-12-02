@@ -15,6 +15,7 @@ using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using Namotion.Interceptor.Mcp;
+using Namotion.Interceptor.Testing;
 using Xunit;
 
 namespace HomeBlaze.AI.Tests.Agents;
@@ -408,14 +409,17 @@ public sealed class AgentMcpListenerTests : IAsyncLifetime
         await listener.StartAsync(CancellationToken.None);
         var endpoint = listener.GetAgentEndpoint()!;
 
+        // Connected before the disposal, because another process can listen on the port as soon as it is free.
+        using var client = new TcpClient();
+        await client.ConnectAsync(endpoint.Host, endpoint.Port);
+
         // Act
         var exception = Record.Exception(serviceProvider.Dispose);
 
         // Assert
         Assert.Null(exception);
         Assert.Null(listener.GetAgentEndpoint());
-        using var client = new TcpClient();
-        await Assert.ThrowsAsync<SocketException>(() => client.ConnectAsync(endpoint.Host, endpoint.Port));
+        Assert.True(await IsClosedAsync(client));
     }
 
     [Fact]
@@ -429,6 +433,19 @@ public sealed class AgentMcpListenerTests : IAsyncLifetime
 
         // Assert
         Assert.Null(endpointAddress.GetAgentEndpoint());
+    }
+
+    private static async Task<bool> IsClosedAsync(TcpClient client)
+    {
+        try
+        {
+            return await client.GetStream().ReadAsync(new byte[1]).AsTask().WaitAsync(TestTimeouts.Default) == 0;
+        }
+        catch (IOException)
+        {
+            // The connection was reset.
+            return true;
+        }
     }
 
     private sealed class RecordingLoggerProvider : ILoggerProvider
