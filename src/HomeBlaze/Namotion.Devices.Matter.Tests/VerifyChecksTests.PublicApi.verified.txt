@@ -68,7 +68,7 @@ namespace Namotion.Devices.Matter
     public class MatterController : Microsoft.Extensions.Hosting.BackgroundService, HomeBlaze.Abstractions.Devices.IHubDevice, HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.IMonitoredService, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Networking.IConnectionState, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
     {
         public const int DefaultRetryIntervalSeconds = 30;
-        public const string DefaultServerUrl = "unix:///data/Matter/matter.sock";
+        public const string DefaultServerUrl = "unix:///data/Matter/Server/matter.sock";
         public MatterController(Microsoft.Extensions.Logging.ILogger<Namotion.Devices.Matter.MatterController> logger) { }
         [HomeBlaze.Abstractions.Attributes.State(Position=402)]
         public bool? AreWifiCredentialsSet { get; }

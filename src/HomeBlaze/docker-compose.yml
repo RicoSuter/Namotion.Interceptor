@@ -70,8 +70,7 @@ services:
 
   matter-server:
     # Opt-in Matter controller backend for the Matter controller subject: docker compose --profile matter up -d
-    # Create its storage folder first, owned by the server's user, or compose creates it owned by root and the server
-    # can neither store nor listen: mkdir -p data/Matter && sudo chown 1000:1000 data/Matter
+    # Create its storage folder first, owned by the server's user: sudo install -d -m 700 -o 1000 -g 1000 data/Matter/Server
     image: ghcr.io/matter-js/matterjs-server:1.6.1@sha256:5591f9f65926ca4b13b34cfd9c9888cb9d9ee9f147fe0b04c8e025cbeeee0eb7
     profiles: [matter]
     restart: unless-stopped
@@ -80,7 +79,10 @@ services:
     tmpfs:
       - /tmp
     volumes:
-      - ./data/Matter:/data  # fabric, nodes and credentials; homeblaze reaches the socket as /data/Matter/matter.sock
+      - type: bind  # fabric, nodes and credentials; homeblaze reaches the socket as /data/Matter/Server/matter.sock
+        source: ./data/Matter/Server
+        target: /data
+        bind: { create_host_path: false }  # keep: a missing folder fails the start; without this key compose creates it owned by root
       # - /run/dbus:/run/dbus:ro  # Bluetooth commissioning, with BLUETOOTH_ADAPTER below
     environment:
       LISTEN_ADDRESS: /data/matter.sock  # a Unix socket only, no network port; the image's health check reads this variable

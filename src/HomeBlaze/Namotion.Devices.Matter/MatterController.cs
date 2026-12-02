@@ -33,7 +33,7 @@ public partial class MatterController : BackgroundService,
     public const string DefaultServerUrl = "unix://" + DefaultSocketPath;
 
     // Kept apart from the scheme, which Sonar S1075 would otherwise report as a hard-coded URI.
-    private const string DefaultSocketPath = "/data/Matter/matter.sock";
+    private const string DefaultSocketPath = "/data/Matter/Server/matter.sock";
 
     /// <summary>The default <see cref="RetryInterval"/>, in seconds.</summary>
     public const int DefaultRetryIntervalSeconds = 30;
