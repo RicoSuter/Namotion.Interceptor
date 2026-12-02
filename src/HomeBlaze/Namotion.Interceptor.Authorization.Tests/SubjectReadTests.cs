@@ -257,11 +257,23 @@ public class SubjectReadTests
 
         // Act: on a small stack, so a walk that recurses per ancestor crashes the test host
         var canRead = false;
-        var thread = new Thread(() => canRead = policy.IsVisible(bottom), maxStackSize: 256 * 1024);
+        Exception? error = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                canRead = policy.IsVisible(bottom);
+            }
+            catch (Exception exception)
+            {
+                error = exception;
+            }
+        }, maxStackSize: 256 * 1024);
         thread.Start();
         thread.Join();
 
         // Assert
+        Assert.Null(error);
         Assert.True(canRead);
     }
 

@@ -5,6 +5,7 @@ using Namotion.Interceptor.Authorization.Tests.Models;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Registry.Paths;
+using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking.Lifecycle;
 using Xunit.Abstractions;
 using static Namotion.Interceptor.Authorization.Tests.TestGraph;
@@ -614,7 +615,7 @@ public class ConcurrentGraphChangeTests(ITestOutputHelper output)
         private readonly Func<bool>? _isComplete;
         private readonly ManualResetEventSlim _start;
         private readonly ManualResetEventSlim _mutatorDone;
-        private readonly Thread _thread;
+        private readonly Task _run;
 
         public StressReader(Func<bool> isAllowed, ManualResetEventSlim start, ManualResetEventSlim mutatorDone, Func<bool>? isComplete = null)
         {
@@ -622,8 +623,7 @@ public class ConcurrentGraphChangeTests(ITestOutputHelper output)
             _isComplete = isComplete;
             _start = start;
             _mutatorDone = mutatorDone;
-            _thread = new Thread(Run) { IsBackground = true };
-            _thread.Start();
+            _run = DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(Run, "stress reader");
         }
 
         public int Evaluations { get; private set; }
@@ -641,7 +641,7 @@ public class ConcurrentGraphChangeTests(ITestOutputHelper output)
 
         public Exception? Exception { get; private set; }
 
-        public void Join() => _thread.Join();
+        public void Join() => Assert.True(_run.Wait(TestTimeouts.Default), "A stress reader did not finish.");
 
         private void Run()
         {

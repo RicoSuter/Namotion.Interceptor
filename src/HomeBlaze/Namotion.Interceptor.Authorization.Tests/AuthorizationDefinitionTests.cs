@@ -274,6 +274,23 @@ public class AuthorizationDefinitionTests
         Assert.True(policy.CanRead(Member(home.Wifi!, nameof(Wifi.Password))));
     }
 
+    [Fact]
+    public void WhenTheRolesKnownActionsAndRoleNamesAreDefaultArrays_ThenTheyAreEmpty()
+    {
+        // Arrange
+        var member = Member(Create().Wifi!, nameof(Wifi.Ssid));
+
+        // Act
+        var policy = AuthorizationDefinition
+            .Create(default(ImmutableArray<AuthorizationRole>), [], default(ImmutableArray<PermissionAction>), SlashPaths)
+            .Compile(default(ImmutableArray<string>));
+
+        // Assert
+        Assert.Empty(policy.Roles);
+        Assert.False(policy.CanRead(member));
+        Assert.Throws<ArgumentException>(() => policy.IsAllowed(member, Execute));
+    }
+
     private static AuthorizationDefinition Define(AuthorizationRole[] roles)
         => AuthorizationDefinition.Create(roles, [], KnownActions, SlashPaths, TestTags.Default);
 }

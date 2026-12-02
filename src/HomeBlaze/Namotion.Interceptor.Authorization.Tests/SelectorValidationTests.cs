@@ -66,6 +66,21 @@ public class SelectorValidationTests
     }
 
     [Theory]
+    [InlineData("execute ")]
+    [InlineData(" execute")]
+    [InlineData("exe\u200Bcute")]
+    public void WhenAKnownActionHasOuterWhitespaceOrAnInvisibleCharacter_ThenCreateThrows(string name)
+    {
+        // Arrange
+        PermissionAction[] knownActions = [new(name)];
+
+        // Act & Assert
+        var exception = Assert.Throws<AuthorizationException>(() => AuthorizationDefinition.Create([], [], knownActions, SlashPaths));
+        Assert.Contains($"'{name}'", exception.Message);
+        Assert.Contains("whitespace or an invisible", exception.Message);
+    }
+
+    [Theory]
     [InlineData("Base ")]
     [InlineData(" Base")]
     [InlineData("Ba\u200Bse")]
