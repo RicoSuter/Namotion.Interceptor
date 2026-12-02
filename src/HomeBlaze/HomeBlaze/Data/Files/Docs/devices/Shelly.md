@@ -40,15 +40,16 @@ The Discover page of the create dialog finds Shelly devices of the second genera
 
 The password is optional and only needed when authentication is enabled on the device. The username is always `admin`. Firmware 1.0.2 or later is required, because older firmware would accept the polls but reject the commands.
 
-To protect a device without losing control of it, start with one that is not critical:
+To protect a device, start with one that is not critical:
 
-1. Save the password in HomeBlaze, and keep a copy of it in a safe place, such as a password manager. The form never shows a stored password: an empty field keeps it, and a changed host address removes it unless you enter it again. If you only change `hostAddress` in the configuration file, the password is kept and used for the new address.
-2. Enable authentication on the device with the same password. HomeBlaze uses the password as soon as the device asks for it.
-3. Check that the device stays connected, that the status also updates right after a change on the device (WebSocket) and that its commands work.
+1. Enable authentication on the device and keep a copy of the password in a safe place, such as a password manager. Until the next step, HomeBlaze shows that the device requires a password and cannot control it.
+2. Save the same password in HomeBlaze. The form never shows a stored password: an empty field keeps it, and a changed host address removes it unless you enter it again. If you only change `hostAddress` in the configuration file, the password is kept and used for the new address.
+3. Check that the device is connected, that the status also updates right after a change on the device (WebSocket) and that its commands work.
 
 To change the password, change it on the device first and then in HomeBlaze. It applies when it is saved, without a restart. In between, commands can fail.
 
-- **Wrong password**: The status shows that the device rejected the password. HomeBlaze tries it again after about 30 seconds and then about every 5 minutes, because firmware 2.0.0 and later delays requests after repeated failures. In between, commands fail without being sent. A poll or a stop tries the password again, but no command that could start a movement does. Saving the settings lets the next poll or stop try it at once. If authentication was disabled on the device, HomeBlaze usually notices it after `RetryInterval`, otherwise when it tries again.
+- **Wrong password**: The status shows that the device rejected the password. HomeBlaze tries it again after about 30 seconds and then about every 5 minutes, because firmware 2.0.0 and later delays requests after repeated failures. In between, commands fail without being sent. A poll or a stop tries the password again, but no command that could start a movement does. Saving the settings lets the next poll or stop try it at once.
+- **Password not required**: If a password is set but authentication is disabled on the device, the status shows an error and HomeBlaze does not poll the device, so that a password that was forgotten on the device does not look like a protected device. HomeBlaze checks this every time it connects. If authentication is disabled while the device is connected, it only shows the next time HomeBlaze connects, for example after a restart, saving the settings or a failed poll. Enable authentication on the device, or remove the password.
 - **Missing password**: The status shows that the device requires a password. Until one is set, HomeBlaze does not poll the device and only reads `/shelly`, which needs no authentication. Commands are still sent once, but the device rejects them.
 - **Too many requests (429) with a password**: The status shows an error and polling pauses for 5 seconds, doubling up to 5 minutes. A connected device stays connected, commands are still sent, and Stop stays available even when the device was not connected before, so that a moving cover can be stopped if the device accepts the command.
 - **WebSocket only**: If only the WebSocket cannot authenticate, a warning is logged and its retries pause. Polling and commands continue.

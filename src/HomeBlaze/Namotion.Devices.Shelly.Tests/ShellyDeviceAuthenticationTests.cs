@@ -205,23 +205,19 @@ public sealed class ShellyDeviceAuthenticationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task WhenAuthenticationIsEnabledAfterPasswordIsSaved_ThenPollingContinuesWithoutInterruption()
+    public async Task WhenPasswordIsSetButTheDeviceRequiresNone_ThenStatusSaysSoAndItIsNotPolled()
     {
-        // Arrange
+        // Arrange: a password that was forgotten on the device would look like a protected device.
         _device.Password = Password;
-        await _device.StartAsync(CancellationToken.None);
-        await AsyncTestHelpers.WaitUntilAsync(() => _device is { IsConnected: true, Switches.Length: 1 });
-        Assert.DoesNotContain(_server.Requests, request => request.Authorization is not null);
 
         // Act
-        _server.Password = Password;
-        await AsyncTestHelpers.WaitUntilAsync(() =>
-            _server.Requests.Count(request => request.Authorization is not null) > 5);
+        await _device.StartAsync(CancellationToken.None);
+        await WaitForErrorAsync("authentication is disabled on the device");
+        await AsyncTestHelpers.WaitUntilAsync(() => _server.Requests.Count(request => request.Target == "/shelly") > 2);
 
         // Assert
-        Assert.True(_device.IsConnected);
-        Assert.Equal(0, _server.FailedAuthentications);
-        Assert.Empty(_logger.Warnings);
+        Assert.False(_device.IsConnected);
+        Assert.All(_server.Requests, request => Assert.Equal("/shelly", request.Target));
     }
 
     [Fact]
@@ -496,28 +492,6 @@ public sealed class ShellyDeviceAuthenticationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task WhenAuthenticationIsSwitchedOnAndOffBetweenReads_ThenDeviceIsOnlyConnectedWhenItWorks()
-    {
-        // Arrange: the device information is only read when the device connects, and always says that it needs no password.
-        _device.Password = "wrong";
-        await _device.StartAsync(CancellationToken.None);
-        await AsyncTestHelpers.WaitUntilAsync(() => _device is { IsConnected: true, Covers.Length: 1 });
-        _server.IsAuthenticationReported = false;
-        _server.Password = Password;
-
-        // Act
-        await WaitForErrorAsync("rejected the password");
-        var wasConnected = false;
-        ((System.ComponentModel.INotifyPropertyChanged)_device).PropertyChanged += (_, args) =>
-            wasConnected |= args.PropertyName == nameof(ShellyDevice.IsConnected) && _device.IsConnected;
-        await Assert.ThrowsAsync<TimeoutException>(() => AsyncTestHelpers.WaitUntilAsync(
-            () => wasConnected || _device.IsConnected, TimeSpan.FromMilliseconds(500), TimeSpan.FromMilliseconds(1)));
-
-        // Assert
-        Assert.InRange(_server.FailedAuthentications, 1, 2);
-    }
-
-    [Fact]
     public async Task WhenHostAndPasswordChange_ThenBothApplyTogether()
     {
         // Arrange
@@ -553,14 +527,13 @@ public sealed class ShellyDeviceAuthenticationTests : IAsyncLifetime
         await WaitForErrorAsync("rejected the password");
         var cover = new ShellyCover(_device, 0);
 
-        // Act: send Open all the time while the report changes and the probe runs.
+        // Act: send Open all the time while the report changes.
         _server.IsAuthenticationReported = false;
-        await SendOpenUntilProbeFailedAsync().WaitAsync(TestTimeouts.Default);
-        await WaitForErrorAsync("rejected the password");
+        await SendOpenUntilErrorChangedAsync().WaitAsync(TestTimeouts.Default);
 
-        async Task SendOpenUntilProbeFailedAsync()
+        async Task SendOpenUntilErrorChangedAsync()
         {
-            while (_server.FailedAuthentications < 2)
+            while (_device.StatusMessage?.Contains("authentication is disabled on the device", StringComparison.Ordinal) != true)
             {
                 await Assert.ThrowsAnyAsync<HttpRequestException>(() => cover.OpenAsync(CancellationToken.None));
                 await Task.Yield();
@@ -570,6 +543,7 @@ public sealed class ShellyDeviceAuthenticationTests : IAsyncLifetime
         // Assert
         Assert.Empty(_server.CommandRequests);
         Assert.False(_device.IsConnected);
+        Assert.Equal(1, _server.FailedAuthentications);
     }
 
     [Fact]
@@ -609,23 +583,23 @@ public sealed class ShellyDeviceAuthenticationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task WhenAuthenticationIsDisabledAfterARejection_ThenDeviceConnectsDuringThePause()
+    public async Task WhenAuthenticationIsDisabledAfterARejection_ThenStatusSaysSoAndItIsNotPolled()
     {
         // Arrange
         _server.Password = Password;
         _device.Password = "wrong";
         await _device.StartAsync(CancellationToken.None);
         await WaitForErrorAsync("rejected the password");
+        var requestCount = _server.ProtectedRequestCount;
 
         // Act
         _server.Password = null;
-        await AsyncTestHelpers.WaitUntilAsync(
-            () => _device is { IsConnected: true, Covers.Length: 1, Status: ServiceStatus.Running });
-        await _device.Covers[0].StopAsync(CancellationToken.None);
+        await WaitForErrorAsync("authentication is disabled on the device");
 
         // Assert
+        Assert.False(_device.IsConnected);
+        Assert.Equal(requestCount, _server.ProtectedRequestCount);
         Assert.Equal(1, _server.FailedAuthentications);
-        Assert.Single(_server.CommandRequests);
     }
 
     [Fact]
@@ -654,18 +628,18 @@ public sealed class ShellyDeviceAuthenticationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task WhenAuthenticationIsEnabledOnOldFirmwareWhileConnected_ThenItIsNotReportedAsAWrongPassword()
+    public async Task WhenACommandIsSentToOldFirmware_ThenItIsNotReportedAsAWrongPassword()
     {
         // Arrange
         _server.Version = "1.0.1";
+        _server.Password = Password;
         _device.Password = Password;
         await _device.StartAsync(CancellationToken.None);
-        await AsyncTestHelpers.WaitUntilAsync(() => _device is { IsConnected: true, Covers.Length: 1 });
-        var cover = _device.Covers[0];
+        await WaitForErrorAsync("1.0.2");
 
         // Act
-        _server.Password = Password;
-        var exception = await Assert.ThrowsAnyAsync<HttpRequestException>(() => cover.StopAsync(CancellationToken.None));
+        var exception = await Assert.ThrowsAnyAsync<HttpRequestException>(
+            () => new ShellyCover(_device, 0).StopAsync(CancellationToken.None));
 
         // Assert
         Assert.Contains("1.0.2", exception.Message);

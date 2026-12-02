@@ -87,6 +87,8 @@ internal sealed class FakeShellyServer : IAsyncDisposable
 
     public IReadOnlyList<FakeShellyRequest> Requests => [.. _requests];
 
+    public int ProtectedRequestCount => _requests.Count(request => request.Target != "/shelly" && !request.IsWebSocketUpgrade);
+
     public IReadOnlyList<FakeShellyRequest> CommandRequests => [.. _requests.Where(request => request.IsCommand)];
 
     public IReadOnlyList<JsonElement> WebSocketFrames => [.. _webSocketFrames];

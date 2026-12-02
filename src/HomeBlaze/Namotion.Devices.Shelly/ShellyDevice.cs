@@ -273,16 +273,15 @@ public partial class ShellyDevice : BackgroundService,
                 StatusMessage = "Connecting...";
 
                 using var client = CreateHttpClient();
-                var wasAuthenticationEnabled = DeviceInfo?.IsAuthenticationEnabled == true;
                 await FetchDeviceInfoAsync(client, authentication, stoppingToken);
                 authentication.FirmwareVersion = Version.TryParse(SoftwareVersion?.Split('-')[0], out var version) ? version : null;
 
-                // Only once for each change, so that a wrong report cannot end every pause. The password stays rejected
-                // until a poll or a stop has succeeded, so that no other command can be the first to try it.
-                if (wasAuthenticationEnabled && DeviceInfo?.IsAuthenticationEnabled == false)
+                // Otherwise a password that was forgotten on the device would look like a protected device.
+                if (authentication.HasPassword && DeviceInfo?.IsAuthenticationEnabled == false)
                 {
-                    authentication.HttpPause.RetryNow();
-                    authentication.WebSocketPause.RetryNow();
+                    await HandlePollFailureAsync(
+                        new ShellyAuthenticationException(ShellyAuthenticationException.PasswordNotRequiredMessage), stoppingToken);
+                    continue;
                 }
 
                 // Gen1 devices do not report "gen".

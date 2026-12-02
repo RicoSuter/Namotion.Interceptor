@@ -40,8 +40,9 @@
     }
 
     <MudText Typo="Typo.caption" Class="d-block mt-2">
-        Only needed when authentication is enabled on the device. The username is always admin. Save the password here
-        before you enable it on the device, and keep a copy of it, because HomeBlaze does not show it again.
+        Only needed when authentication is enabled on the device. The username is always admin. Enable authentication on
+        the device first, then save the same password here, and keep a copy of it, because HomeBlaze does not show it
+        again. A password that the device does not require shows as an error.
     </MudText>
 
     <MudNumericField @bind-Value="_pollingIntervalSeconds"

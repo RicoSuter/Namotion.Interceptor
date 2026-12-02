@@ -12,6 +12,9 @@ internal sealed class ShellyAuthenticationException(string message, HttpStatusCo
     internal const string PasswordRequiredMessage =
         "The device requires a password. Set its password in the configuration.";
 
+    internal const string PasswordNotRequiredMessage =
+        "A password is set, but authentication is disabled on the device. Enable it on the device, or remove the password.";
+
     internal const string PasswordRejectedMessage =
         "The device rejected the password. Check the password in the configuration; until it changes, it is tried again only after a pause.";
 
