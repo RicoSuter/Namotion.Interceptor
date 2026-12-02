@@ -2,32 +2,32 @@
 @using global::HomeBlaze.Abstractions.Devices.Locks
 
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(TeslaVehicle))]
-@inherits PermissionsComponentBase
 @implements ISubjectComponent
+@inject IUserPermissions Permissions
 @inject ITimeZoneDisplay TimeZone
 
 @if (Subject is TeslaVehicle vehicle)
 {
     // A value the roles hide renders as missing, and a child they hide, or whose reference they hide, as absent.
-    var charge = Shown(vehicle, nameof(TeslaVehicle.Charge), vehicle.Charge);
-    var climate = Shown(vehicle, nameof(TeslaVehicle.Climate), vehicle.Climate);
-    var body = Shown(vehicle, nameof(TeslaVehicle.Body), vehicle.Body);
-    var state = Read<TeslaVehicleState>(vehicle, nameof(TeslaVehicle.VehicleState), vehicle.VehicleState);
-    var batteryLevel = charge is null ? null : Read(charge, nameof(TeslaChargeState.BatteryLevel), charge.BatteryLevel);
-    var chargeLimit = charge is null ? null : Read(charge, nameof(TeslaChargeState.ChargeLimit), charge.ChargeLimit);
-    var isCharging = charge is not null && Read(charge, nameof(TeslaChargeState.IsCharging), charge.IsCharging) == true;
-    var range = charge is null ? null : Read(charge, nameof(TeslaChargeState.Range), charge.Range);
-    var power = charge is null ? null : Read(charge, nameof(TeslaChargeState.ChargingPower), charge.ChargingPower);
-    var remaining = charge is null ? null : Read(charge, nameof(TeslaChargeState.RemainingChargingTime), charge.RemainingChargingTime);
+    var charge = Permissions.Read(vehicle, static vehicle => vehicle.Charge, null);
+    var climate = Permissions.Read(vehicle, static vehicle => vehicle.Climate, null);
+    var body = Permissions.Read(vehicle, static vehicle => vehicle.Body, null);
+    var state = Permissions.Read(vehicle, static vehicle => vehicle.VehicleState, (TeslaVehicleState?)null);
+    var batteryLevel = Permissions.Read(charge, static charge => charge.BatteryLevel, null);
+    var chargeLimit = Permissions.Read(charge, static charge => charge.ChargeLimit, null);
+    var isCharging = Permissions.Read(charge, static charge => charge.IsCharging, null) == true;
+    var range = Permissions.Read(charge, static charge => charge.Range, null);
+    var power = Permissions.Read(charge, static charge => charge.ChargingPower, null);
+    var remaining = Permissions.Read(charge, static charge => charge.RemainingChargingTime, null);
     <MudPaper Class="pa-4">
         <MudStack Spacing="2">
             <MudStack Row="true" AlignItems="AlignItems.Center">
                 <MudIcon Icon="@Icons.Material.Filled.DirectionsCar" Class="mr-2" />
                 <MudStack Spacing="0">
-                    <MudText Typo="Typo.h6">@(Read(vehicle, nameof(TeslaVehicle.Title), vehicle.Title) ?? "Tesla")</MudText>
+                    <MudText Typo="Typo.h6">@(Permissions.Read(vehicle, static vehicle => vehicle.Title, null) ?? "Tesla")</MudText>
                     @* Without a name, the title already starts with the model. *@
-                    @if (Read(vehicle, nameof(TeslaVehicle.Model), vehicle.Model) is { } model &&
-                         (Read(vehicle, nameof(TeslaVehicle.VehicleName), vehicle.VehicleName) ?? Read(vehicle, nameof(TeslaVehicle.DisplayName), vehicle.DisplayName)) is not null)
+                    @if (Permissions.Read(vehicle, static vehicle => vehicle.Model, null) is { } model &&
+                         (Permissions.Read(vehicle, static vehicle => vehicle.VehicleName, null) ?? Permissions.Read(vehicle, static vehicle => vehicle.DisplayName, null)) is not null)
                     {
                         <MudText Typo="Typo.caption">@model</MudText>
                     }
@@ -73,22 +73,22 @@
             }
 
             <MudStack Row="true" Spacing="3" AlignItems="AlignItems.Center">
-                @if (body is not null && Read(body, nameof(TeslaVehicleBody.LockState), body.LockState) is { } lockState)
+                @if (Permissions.Read(body, static body => body.LockState, null) is { } lockState)
                 {
                     <MudIcon Icon="@(lockState == DoorLockState.Locked ? Icons.Material.Filled.Lock : Icons.Material.Filled.LockOpen)"
                              Size="Size.Small" Title="@lockState.ToString()" />
                 }
-                @if (climate is not null && Read(climate, nameof(TeslaClimateState.InsideTemperature), climate.InsideTemperature) is { } inside)
+                @if (Permissions.Read(climate, static climate => climate.InsideTemperature, null) is { } inside)
                 {
                     <MudText Typo="Typo.caption">Inside @($"{inside:F1} °C")</MudText>
                 }
-                @if (climate is not null && Read(climate, nameof(TeslaClimateState.OutsideTemperature), climate.OutsideTemperature) is { } outside)
+                @if (Permissions.Read(climate, static climate => climate.OutsideTemperature, null) is { } outside)
                 {
                     <MudText Typo="Typo.caption">Outside @($"{outside:F1} °C")</MudText>
                 }
             </MudStack>
 
-            @if (Read(vehicle, nameof(TeslaVehicle.LastUpdated), vehicle.LastUpdated) is { } lastUpdated)
+            @if (Permissions.Read(vehicle, static vehicle => vehicle.LastUpdated, null) is { } lastUpdated)
             {
                 <MudText Typo="Typo.caption">Updated @TimeZone.Format(lastUpdated)</MudText>
             }

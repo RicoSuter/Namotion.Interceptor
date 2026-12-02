@@ -9,10 +9,13 @@ using Namotion.Interceptor;
 namespace Namotion.Devices.Sonos.HomeBlaze;
 
 /// <summary>
-/// A widget that runs operations of Sonos subjects for the viewer and renders again when what the viewer may do changes.
+/// A widget that runs operations of Sonos subjects for the viewer.
 /// </summary>
-public abstract class SonosWidgetBase : PermissionsComponentBase, ISubjectComponent
+public abstract class SonosWidgetBase : ComponentBase, ISubjectComponent
 {
+    [Inject]
+    protected IUserPermissions Permissions { get; set; } = null!;
+
     [Inject]
     private IServiceProvider ServiceProvider { get; set; } = null!;
 

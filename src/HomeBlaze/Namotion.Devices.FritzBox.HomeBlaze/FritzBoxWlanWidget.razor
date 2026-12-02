@@ -1,15 +1,15 @@
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(FritzBoxWlan))]
 @implements ISubjectComponent
-@inherits PermissionsComponentBase
+@inject IUserPermissions Permissions
 @inject IServiceProvider ServiceProvider
 @inject IDialogService DialogService
 
 @if (Subject is FritzBoxWlan wlan)
 {
     // A value the roles hide renders as missing.
-    var title = Read(wlan, nameof(FritzBoxWlan.Title), wlan.Title);
-    var isWlanOn = Read(wlan, nameof(FritzBoxWlan.IsOn), wlan.IsOn);
-    var channel = Read(wlan, nameof(FritzBoxWlan.Channel), wlan.Channel);
+    var title = Permissions.Read(wlan, static wlan => wlan.Title, null);
+    var isWlanOn = Permissions.Read(wlan, static wlan => wlan.IsOn, null);
+    var channel = Permissions.Read(wlan, static wlan => wlan.Channel, null);
     <MudPaper Class="pa-4">
         <MudStack Spacing="2">
             <MudStack Row="true" AlignItems="AlignItems.Center">
@@ -43,9 +43,9 @@
             <MudDivider />
 
             <MudText Typo="Typo.body2">
-                @Read(wlan, nameof(FritzBoxWlan.Band), wlan.Band) @(channel != null ? $"channel {channel}" : string.Empty)
+                @(Permissions.Read(wlan, static wlan => wlan.Band, null)) @(channel != null ? $"channel {channel}" : string.Empty)
             </MudText>
-            <MudText Typo="Typo.body2">Clients: @(Read(wlan, nameof(FritzBoxWlan.ClientCount), wlan.ClientCount)?.ToString() ?? "—")</MudText>
+            <MudText Typo="Typo.body2">Clients: @(Permissions.Read(wlan, static wlan => wlan.ClientCount, null)?.ToString() ?? "—")</MudText>
 
             @if (_errorMessage != null)
             {
@@ -96,7 +96,7 @@
         }
         finally
         {
-            if (Read(guest, nameof(FritzBoxWlan.IsOn), guest.IsOn) != isOn)
+            if (Permissions.Read(guest, static guest => guest.IsOn, null) != isOn)
             {
                 _switchKey++;
             }

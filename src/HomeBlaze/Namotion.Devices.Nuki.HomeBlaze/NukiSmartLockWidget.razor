@@ -1,19 +1,19 @@
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(NukiSmartLock))]
-@inherits PermissionsComponentBase
 @implements ISubjectComponent
+@inject IUserPermissions Permissions
 
 @if (Subject is NukiSmartLock smartLock)
 {
     // A value the roles hide renders as missing, and so do the icon and the color, which follow the state of the lock.
-    var lockState = Read(smartLock, nameof(NukiSmartLock.LockState), smartLock.LockState);
+    var lockState = Permissions.Read(smartLock, static smartLock => smartLock.LockState, null);
     var iconColor = NukiWidgetColors.FromIconColor(
-        lockState is null ? null : Read(smartLock, nameof(NukiSmartLock.IconColor), smartLock.IconColor));
-    var isBatteryCritical = Read(smartLock, nameof(NukiSmartLock.IsBatteryLow), smartLock.IsBatteryLow) == true;
+        lockState is null ? null : Permissions.Read(smartLock, static smartLock => smartLock.IconColor, null));
+    var isBatteryCritical = Permissions.Read(smartLock, static smartLock => smartLock.IsBatteryLow, null) == true;
     <MudPaper Class="pa-4">
         <MudStack Spacing="2">
             <MudStack Row="true" AlignItems="AlignItems.Center">
                 <MudIcon Icon="@GetIcon(lockState)" Color="@iconColor" Class="mr-2" />
-                <MudText Typo="Typo.h6">@(Read(smartLock, nameof(NukiSmartLock.Title), smartLock.Title) ?? "Nuki Smart Lock")</MudText>
+                <MudText Typo="Typo.h6">@(Permissions.Read(smartLock, static smartLock => smartLock.Title, null) ?? "Nuki Smart Lock")</MudText>
                 <MudSpacer />
                 <MudChip T="string" Size="Size.Small" Variant="Variant.Filled" Color="@iconColor">
                     @(lockState?.ToString() ?? "Unknown")
@@ -25,12 +25,12 @@
             <MudStack Row="true" Spacing="4">
                 <MudStack Spacing="0">
                     <MudText Typo="Typo.caption">Door</MudText>
-                    <MudText Typo="Typo.h6">@(Read(smartLock, nameof(NukiSmartLock.DoorState), smartLock.DoorState)?.ToString() ?? "–")</MudText>
+                    <MudText Typo="Typo.h6">@(Permissions.Read(smartLock, static smartLock => smartLock.DoorState, null)?.ToString() ?? "–")</MudText>
                 </MudStack>
                 <MudStack Spacing="0">
                     <MudText Typo="Typo.caption">Battery</MudText>
                     <MudText Typo="Typo.h6" Color="@(isBatteryCritical ? Color.Error : Color.Default)">
-                        @(Read(smartLock, nameof(NukiSmartLock.BatteryLevel), smartLock.BatteryLevel) is { } level ? level.ToString("P0", System.Globalization.CultureInfo.CurrentCulture) : "–")
+                        @(Permissions.Read(smartLock, static smartLock => smartLock.BatteryLevel, null) is { } level ? level.ToString("P0", System.Globalization.CultureInfo.CurrentCulture) : "–")
                     </MudText>
                 </MudStack>
             </MudStack>
@@ -40,7 +40,7 @@
                 <MudAlert Severity="Severity.Warning" Dense="true">The batteries of the lock are at a critical level.</MudAlert>
             }
 
-            @if (Read(smartLock, nameof(NukiSmartLock.IsKeypadBatteryCritical), smartLock.IsKeypadBatteryCritical) == true)
+            @if (Permissions.Read(smartLock, static smartLock => smartLock.IsKeypadBatteryCritical, null) == true)
             {
                 <MudAlert Severity="Severity.Warning" Dense="true">The batteries of the keypad are at a critical level.</MudAlert>
             }

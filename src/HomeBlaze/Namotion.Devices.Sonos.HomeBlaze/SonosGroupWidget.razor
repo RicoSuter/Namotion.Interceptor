@@ -5,16 +5,15 @@
 {
     // A value the roles hide is left out. A room they hide, or whose name they hide, is not named, neither as a member nor
     // in the title, which joins the names of the members.
-    var roomNames = (Shown(group, nameof(SonosGroup.Members), group.Members) ?? [])
-        .Select(member => Read(member, nameof(SonosPlayer.RoomName), member.RoomName))
+    var roomNames = Permissions.ReadSubjects(group, static group => group.Members)
+        .Select(member => Permissions.Read(member, static member => member.RoomName, null))
         .Where(roomName => roomName is not null)
         .ToList();
     // Null only when the roles hide it: a speaker whose state is not known, such as an offline one, counts as not playing.
-    var isPlaying = Read(group, nameof(SonosGroup.IsPlaying), group.IsPlaying) ??
-        (Permissions.CanReadShown(group, nameof(SonosGroup.IsPlaying)) ? false : null);
-    var trackTitle = Read(group, nameof(SonosGroup.CurrentTrackTitle), group.CurrentTrackTitle);
-    var trackArtist = Read(group, nameof(SonosGroup.CurrentTrackArtist), group.CurrentTrackArtist);
-    var sourceTitle = Read(group, nameof(SonosGroup.SourceTitle), group.SourceTitle);
+    bool? isPlaying = Permissions.TryRead(group, static group => group.IsPlaying, out var reportedIsPlaying) ? reportedIsPlaying ?? false : null;
+    var trackTitle = Permissions.Read(group, static group => group.CurrentTrackTitle, null);
+    var trackArtist = Permissions.Read(group, static group => group.CurrentTrackArtist, null);
+    var sourceTitle = Permissions.Read(group, static group => group.SourceTitle, null);
     var canTogglePlayback = CanRun(group, nameof(SonosGroup.TogglePlaybackAsync));
     <MudPaper Class="pa-4">
         <MudStack Spacing="2">
@@ -37,7 +36,7 @@
 
             <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
                 <MudIconButton Icon="@GetTogglePlaybackIcon(isPlaying)"
-                               Disabled="@(Read<bool>(group, nameof(SonosGroup.TogglePlayback_IsEnabled), group.TogglePlayback_IsEnabled) == false || !canTogglePlayback)"
+                               Disabled="@(!Permissions.Read(group, static group => group.TogglePlayback_IsEnabled, true) || !canTogglePlayback)"
                                title="@(canTogglePlayback ? null : AccessDeniedTexts.Tooltip)" data-testid="sonos-toggle-playback"
                                OnClick="@(() => RunAsync(group, nameof(SonosGroup.TogglePlaybackAsync)))" />
                 @* The slider would show a hidden volume as zero. *@
@@ -45,9 +44,9 @@
                 {
                     var canSetVolume = CanRun(group, nameof(SonosGroup.SetVolumeAsync));
                     <MudSlider T="int" Min="0" Max="100" Immediate="false" Class="flex-grow-1"
-                               Disabled="@(Read<bool>(group, nameof(SonosGroup.SetVolume_IsEnabled), group.SetVolume_IsEnabled) == false || !canSetVolume)"
+                               Disabled="@(!Permissions.Read(group, static group => group.SetVolume_IsEnabled, true) || !canSetVolume)"
                                title="@(canSetVolume ? null : AccessDeniedTexts.Tooltip)" data-testid="sonos-volume"
-                               Value="@((int)((Read(group, nameof(SonosGroup.Volume), group.Volume) ?? 0m) * 100m))"
+                               Value="@((int)((Permissions.Read(group, static group => group.Volume, null) ?? 0m) * 100m))"
                                ValueChanged="@(value => RunAsync(group, nameof(SonosGroup.SetVolumeAsync), value / 100m))" />
                 }
             </MudStack>

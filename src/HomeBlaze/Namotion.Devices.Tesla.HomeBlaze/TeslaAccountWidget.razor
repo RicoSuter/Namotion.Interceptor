@@ -1,33 +1,32 @@
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(TeslaAccount))]
-@inherits PermissionsComponentBase
 @implements ISubjectComponent
+@inject IUserPermissions Permissions
 
 @if (Subject is TeslaAccount account)
 {
     // A value the roles hide is left out, and a vehicle they hide is not counted.
-    var status = Read<global::HomeBlaze.Abstractions.ServiceStatus>(account, nameof(TeslaAccount.Status), account.Status);
     <MudPaper Class="pa-4">
         <MudStack Spacing="2">
             <MudStack Row="true" AlignItems="AlignItems.Center">
                 <MudIcon Icon="@Icons.Material.Filled.DirectionsCar" Class="mr-2" />
-                <MudText Typo="Typo.h6">@(Read(account, nameof(TeslaAccount.Title), account.Title) ?? "Tesla")</MudText>
+                <MudText Typo="Typo.h6">@(Permissions.Read(account, static account => account.Title, null) ?? "Tesla")</MudText>
                 <MudSpacer />
-                @if (status is not null)
+                @if (Permissions.TryRead(account, static account => account.Status, out var status))
                 {
                     <MudChip T="string" Size="Size.Small" Variant="Variant.Filled" Color="@GetStatusColor(status)">
                         @status
                     </MudChip>
                 }
             </MudStack>
-            @if (CountShown(account, nameof(TeslaAccount.Vehicles), account.Vehicles.Values) is { } vehicleCount)
+            @if (Permissions.TryReadSubjects(account, static account => account.Vehicles, out var vehicles))
             {
-                <MudText Typo="Typo.body2">@vehicleCount vehicle(s)</MudText>
+                <MudText Typo="Typo.body2">@vehicles.Count() vehicle(s)</MudText>
             }
-            @if (Read<bool>(account, nameof(TeslaAccount.IsReauthenticationRequired), account.IsReauthenticationRequired) == true)
+            @if (Permissions.Read(account, static account => account.IsReauthenticationRequired, false))
             {
                 <MudAlert Severity="Severity.Warning" Dense="true">Re-authentication required: replace the token in the settings.</MudAlert>
             }
-            else if (Read(account, nameof(TeslaAccount.StatusMessage), account.StatusMessage) is { } message)
+            else if (Permissions.Read(account, static account => account.StatusMessage, null) is { } message)
             {
                 <MudText Typo="Typo.caption">@message</MudText>
             }
@@ -39,7 +38,7 @@
     [Parameter]
     public IInterceptorSubject? Subject { get; set; }
 
-    private static Color GetStatusColor(global::HomeBlaze.Abstractions.ServiceStatus? status) => status switch
+    private static Color GetStatusColor(global::HomeBlaze.Abstractions.ServiceStatus status) => status switch
     {
         global::HomeBlaze.Abstractions.ServiceStatus.Running => Color.Success,
         global::HomeBlaze.Abstractions.ServiceStatus.Unavailable => Color.Warning,
