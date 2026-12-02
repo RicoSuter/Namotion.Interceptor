@@ -118,6 +118,8 @@ namespace Namotion.Devices.Shelly
         public string? IpAddress { get; }
         [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true)]
         public bool IsConnected { get; }
+        [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true)]
+        public bool IsWebSocketConnected { get; }
         [HomeBlaze.Abstractions.Attributes.State]
         public bool? IsWireless { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=950)]
@@ -164,6 +166,8 @@ namespace Namotion.Devices.Shelly
         [HomeBlaze.Abstractions.Attributes.State(Position=402)]
         [System.ComponentModel.Category("Device")]
         public System.TimeSpan? Uptime { get; }
+        [HomeBlaze.Abstractions.Attributes.State]
+        public string? WebSocketStatusMessage { get; }
         public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
         public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
         public System.Threading.Tasks.Task ApplyConfigurationAsync(System.Threading.CancellationToken cancellationToken = default) { }

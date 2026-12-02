@@ -19,11 +19,32 @@ The announcements are broadcasts, so HomeBlaze in a Docker container finds switc
 |----------|------|---------|-------------|
 | `Name` | string | "" | Display name |
 | `HostAddress` | string | null | Device IP address or host name |
+| `ApiToken` | string (secret) | null | API token of the switch, see [API Token](#api-token) |
 | `AllowTurnOff` | bool | true | Safety flag to prevent relay shutdown |
 | `PollingInterval` | TimeSpan | 15 seconds | How often to poll the device |
 | `RetryInterval` | TimeSpan | 30 seconds | Delay after connection error |
 
+HomeBlaze connects to the switch directly: it uses no proxy and follows no redirects, so `HostAddress` must be an address that answers the requests itself.
+
 A connection to the device that cannot be established is detected within 10 seconds, for polling and for operations. A poll that the device does not answer within 10 seconds counts as failed, so the switch is shown as an error and reconnected instead of keeping its last values. Operations may take longer than 10 seconds once connected.
+
+After a failed poll, HomeBlaze reconnects at once if an earlier poll on the same connection succeeded. Otherwise, or when connecting fails, it waits for the retry interval or until the settings are saved.
+
+## API Token
+
+By default, anyone on the local network can read the switch and turn its relay on or off through its HTTP API. `AllowTurnOff` only keeps HomeBlaze from turning it off. To keep other devices and programs from using the API, for example on a switch that measures equipment that must stay powered, set the optional API token, which the switch then requires with every request. The switch does not issue the token, you choose it. The API has no documented user name or password. On a tested switch, setting the token also made its web interface inaccessible. The myStrom API documentation describes the token only for requests to this API, and this may vary by model and firmware, so do not rely on it to protect the web interface. Also do not rely on it to block the button on the switch or the myStrom app, which was not tested.
+
+HomeBlaze sends the token in the `Token` header of every request to the switch, except the check described below, and no such header while `ApiToken` is empty. To set a token:
+
+1. Choose a long, random token, different for each switch.
+2. Keep a copy of the token in a safe place, such as a password manager, because HomeBlaze does not show it again.
+3. Open the web interface of the switch at its IP address in a browser, or with **Open Web UI** in the settings. Check its other settings first, because you may not be able to open it again after the next step.
+4. Choose **Advanced** in its menu, keep **Enable REST API** checked, enter the token under **Token (optional)** and click **Save**. The labels may vary by firmware. The **Password** field on the start page is for the WiFi network, not the token.
+5. Enter the same token in the settings of the switch in HomeBlaze and save. It is used at once. Between steps 4 and 5, HomeBlaze cannot read the switch.
+
+If the two tokens do not match, HomeBlaze cannot access the switch. When a token is set in HomeBlaze, every connection also reads `/report` once without it. If the switch answers with a report, it does not require the token: the switch shows an error and is not polled, so that a token that was never set on the switch does not look like protection. HomeBlaze checks again after the retry interval, or at once when the settings are saved.
+
+Once the token is set, the web interface, and with it **Open Web UI**, may no longer be accessible. The myStrom API documentation does not say how to change or remove the token then. Removing it in HomeBlaze does not remove it from the switch.
 
 ## Operations
 
@@ -73,7 +94,7 @@ A connection to the device that cannot be established is detected within 10 seco
 
 ## HTTP API
 
-The switch exposes a local HTTP API on port 80:
+The switch exposes a local HTTP API on port 80, which an [API token](#api-token) can protect:
 
 | Endpoint | Purpose |
 |----------|---------|

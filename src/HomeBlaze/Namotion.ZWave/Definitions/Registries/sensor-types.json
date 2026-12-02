@@ -1,0 +1,1250 @@
+[
+  {
+    "key": 1,
+    "label": "Air temperature",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Celsius",
+        "unit": "°C"
+      },
+      {
+        "key": 1,
+        "label": "Fahrenheit",
+        "unit": "°F"
+      }
+    ]
+  },
+  {
+    "key": 2,
+    "label": "General purpose",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Percentage value",
+        "unit": "%"
+      },
+      {
+        "key": 1,
+        "label": "Dimensionless value",
+        "unit": null
+      }
+    ]
+  },
+  {
+    "key": 3,
+    "label": "Illuminance",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Percentage value",
+        "unit": "%"
+      },
+      {
+        "key": 1,
+        "label": "Lux",
+        "unit": "Lux"
+      }
+    ]
+  },
+  {
+    "key": 4,
+    "label": "Power",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Watt",
+        "unit": "W"
+      },
+      {
+        "key": 1,
+        "label": "Btu/h",
+        "unit": "Btu/h"
+      }
+    ]
+  },
+  {
+    "key": 5,
+    "label": "Humidity",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Percentage value",
+        "unit": "%"
+      },
+      {
+        "key": 1,
+        "label": "Absolute humidity",
+        "unit": "g/m³"
+      }
+    ]
+  },
+  {
+    "key": 6,
+    "label": "Velocity",
+    "scales": [
+      {
+        "key": 0,
+        "label": "m/s",
+        "unit": "m/s"
+      },
+      {
+        "key": 1,
+        "label": "Mph",
+        "unit": "Mph"
+      }
+    ]
+  },
+  {
+    "key": 7,
+    "label": "Direction",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Degrees",
+        "unit": "°"
+      }
+    ]
+  },
+  {
+    "key": 8,
+    "label": "Atmospheric pressure",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Kilopascal",
+        "unit": "kPa"
+      },
+      {
+        "key": 1,
+        "label": "Inches of Mercury",
+        "unit": "inHg"
+      }
+    ]
+  },
+  {
+    "key": 9,
+    "label": "Barometric pressure",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Kilopascal",
+        "unit": "kPa"
+      },
+      {
+        "key": 1,
+        "label": "Inches of Mercury",
+        "unit": "inHg"
+      }
+    ]
+  },
+  {
+    "key": 10,
+    "label": "Solar radiation",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Watt per square meter",
+        "unit": "W/m²"
+      }
+    ]
+  },
+  {
+    "key": 11,
+    "label": "Dew point",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Celsius",
+        "unit": "°C"
+      },
+      {
+        "key": 1,
+        "label": "Fahrenheit",
+        "unit": "°F"
+      }
+    ]
+  },
+  {
+    "key": 12,
+    "label": "Rain rate",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Millimeter/hour",
+        "unit": "mm/h"
+      },
+      {
+        "key": 1,
+        "label": "Inches per hour",
+        "unit": "in/h"
+      }
+    ]
+  },
+  {
+    "key": 13,
+    "label": "Tide level",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Meter",
+        "unit": "m"
+      },
+      {
+        "key": 1,
+        "label": "Feet",
+        "unit": "ft"
+      }
+    ]
+  },
+  {
+    "key": 14,
+    "label": "Weight",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Kilogram",
+        "unit": "kg"
+      },
+      {
+        "key": 1,
+        "label": "Pounds",
+        "unit": "lb"
+      }
+    ]
+  },
+  {
+    "key": 15,
+    "label": "Voltage",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Volt",
+        "unit": "V"
+      },
+      {
+        "key": 1,
+        "label": "Millivolt",
+        "unit": "mV"
+      }
+    ]
+  },
+  {
+    "key": 16,
+    "label": "Current",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Ampere",
+        "unit": "A"
+      },
+      {
+        "key": 1,
+        "label": "Milliampere",
+        "unit": "mA"
+      }
+    ]
+  },
+  {
+    "key": 17,
+    "label": "Carbon dioxide (CO₂) level",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Parts/million",
+        "unit": "ppm"
+      }
+    ]
+  },
+  {
+    "key": 18,
+    "label": "Air flow",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Cubic meter per hour",
+        "unit": "m³/h"
+      },
+      {
+        "key": 1,
+        "label": "Cubic feet per minute",
+        "unit": "cfm"
+      }
+    ]
+  },
+  {
+    "key": 19,
+    "label": "Tank capacity",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Liter",
+        "unit": "l"
+      },
+      {
+        "key": 1,
+        "label": "Cubic meter",
+        "unit": "m³"
+      },
+      {
+        "key": 2,
+        "label": "Gallons",
+        "unit": "gallon"
+      }
+    ]
+  },
+  {
+    "key": 20,
+    "label": "Distance",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Meter",
+        "unit": "m"
+      },
+      {
+        "key": 1,
+        "label": "Centimeter",
+        "unit": "cm"
+      },
+      {
+        "key": 2,
+        "label": "Feet",
+        "unit": "ft"
+      }
+    ]
+  },
+  {
+    "key": 21,
+    "label": "Angle position",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Percentage value",
+        "unit": "%"
+      },
+      {
+        "key": 1,
+        "label": "Degrees relative to north pole of standing eye view",
+        "unit": "°N"
+      },
+      {
+        "key": 2,
+        "label": "Degrees relative to south pole of standing eye view",
+        "unit": "°S"
+      }
+    ]
+  },
+  {
+    "key": 22,
+    "label": "Rotation",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Revolutions per minute",
+        "unit": "rpm"
+      },
+      {
+        "key": 1,
+        "label": "Hertz",
+        "unit": "Hz"
+      }
+    ]
+  },
+  {
+    "key": 23,
+    "label": "Water temperature",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Celsius",
+        "unit": "°C"
+      },
+      {
+        "key": 1,
+        "label": "Fahrenheit",
+        "unit": "°F"
+      }
+    ]
+  },
+  {
+    "key": 24,
+    "label": "Soil temperature",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Celsius",
+        "unit": "°C"
+      },
+      {
+        "key": 1,
+        "label": "Fahrenheit",
+        "unit": "°F"
+      }
+    ]
+  },
+  {
+    "key": 25,
+    "label": "Seismic Intensity",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Mercalli",
+        "unit": null
+      },
+      {
+        "key": 1,
+        "label": "European Macroseismic",
+        "unit": null
+      },
+      {
+        "key": 2,
+        "label": "Liedu",
+        "unit": null
+      },
+      {
+        "key": 3,
+        "label": "Shindo",
+        "unit": null
+      }
+    ]
+  },
+  {
+    "key": 26,
+    "label": "Seismic magnitude",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Local",
+        "unit": null
+      },
+      {
+        "key": 1,
+        "label": "Moment",
+        "unit": null
+      },
+      {
+        "key": 2,
+        "label": "Surface wave",
+        "unit": null
+      },
+      {
+        "key": 3,
+        "label": "Body wave",
+        "unit": null
+      }
+    ]
+  },
+  {
+    "key": 27,
+    "label": "Ultraviolet",
+    "scales": [
+      {
+        "key": 0,
+        "label": "UV index",
+        "unit": null
+      }
+    ]
+  },
+  {
+    "key": 28,
+    "label": "Electrical resistivity",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Ohm meter",
+        "unit": "Ωm"
+      }
+    ]
+  },
+  {
+    "key": 29,
+    "label": "Electrical conductivity",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Siemens per meter",
+        "unit": "S/m"
+      }
+    ]
+  },
+  {
+    "key": 30,
+    "label": "Loudness",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Decibel",
+        "unit": "dB"
+      },
+      {
+        "key": 1,
+        "label": "A-weighted decibels",
+        "unit": "dBA"
+      }
+    ]
+  },
+  {
+    "key": 31,
+    "label": "Moisture",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Percentage value",
+        "unit": "%"
+      },
+      {
+        "key": 1,
+        "label": "Volume water content",
+        "unit": "m³/m³"
+      },
+      {
+        "key": 2,
+        "label": "Impedance",
+        "unit": "kΩ"
+      },
+      {
+        "key": 3,
+        "label": "Water activity",
+        "unit": "aw"
+      }
+    ]
+  },
+  {
+    "key": 32,
+    "label": "Frequency",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Hertz",
+        "unit": "Hz"
+      },
+      {
+        "key": 1,
+        "label": "Kilohertz",
+        "unit": "kHz"
+      }
+    ]
+  },
+  {
+    "key": 33,
+    "label": "Time",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Second",
+        "unit": "s"
+      }
+    ]
+  },
+  {
+    "key": 34,
+    "label": "Target temperature",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Celsius",
+        "unit": "°C"
+      },
+      {
+        "key": 1,
+        "label": "Fahrenheit",
+        "unit": "°F"
+      }
+    ]
+  },
+  {
+    "key": 35,
+    "label": "Particulate Matter 2.5",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Mole per cubic meter",
+        "unit": "mol/m³"
+      },
+      {
+        "key": 1,
+        "label": "Microgram per cubic meter",
+        "unit": "µg/m³"
+      }
+    ]
+  },
+  {
+    "key": 36,
+    "label": "Formaldehyde (CH₂O) level",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Mole per cubic meter",
+        "unit": "mol/m³"
+      }
+    ]
+  },
+  {
+    "key": 37,
+    "label": "Radon concentration",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Becquerel per cubic meter",
+        "unit": "bq/m³"
+      },
+      {
+        "key": 1,
+        "label": "Picocuries per liter",
+        "unit": "pCi/l"
+      }
+    ]
+  },
+  {
+    "key": 38,
+    "label": "Methane (CH₄) density",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Mole per cubic meter",
+        "unit": "mol/m³"
+      }
+    ]
+  },
+  {
+    "key": 39,
+    "label": "Volatile Organic Compound level",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Mole per cubic meter",
+        "unit": "mol/m³"
+      },
+      {
+        "key": 1,
+        "label": "Parts/million",
+        "unit": "ppm"
+      }
+    ]
+  },
+  {
+    "key": 40,
+    "label": "Carbon monoxide (CO) level",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Mole per cubic meter",
+        "unit": "mol/m³"
+      },
+      {
+        "key": 1,
+        "label": "Parts/million",
+        "unit": "ppm"
+      }
+    ]
+  },
+  {
+    "key": 41,
+    "label": "Soil humidity",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Percentage value",
+        "unit": "%"
+      }
+    ]
+  },
+  {
+    "key": 42,
+    "label": "Soil reactivity",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Acidity",
+        "unit": "pH"
+      }
+    ]
+  },
+  {
+    "key": 43,
+    "label": "Soil salinity",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Mole per cubic meter",
+        "unit": "mol/m³"
+      }
+    ]
+  },
+  {
+    "key": 44,
+    "label": "Heart rate",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Beats per minute",
+        "unit": "bpm"
+      }
+    ]
+  },
+  {
+    "key": 45,
+    "label": "Blood pressure",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Systolic",
+        "unit": "mmHg"
+      },
+      {
+        "key": 1,
+        "label": "Diastolic",
+        "unit": "mmHg"
+      }
+    ]
+  },
+  {
+    "key": 46,
+    "label": "Muscle mass",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Kilogram",
+        "unit": "kg"
+      }
+    ]
+  },
+  {
+    "key": 47,
+    "label": "Fat mass",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Kilogram",
+        "unit": "kg"
+      }
+    ]
+  },
+  {
+    "key": 48,
+    "label": "Bone mass",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Kilogram",
+        "unit": "kg"
+      }
+    ]
+  },
+  {
+    "key": 49,
+    "label": "Total body water (TBW)",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Kilogram",
+        "unit": "kg"
+      }
+    ]
+  },
+  {
+    "key": 50,
+    "label": "Basis metabolic rate (BMR)",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Joule",
+        "unit": "J"
+      }
+    ]
+  },
+  {
+    "key": 51,
+    "label": "Body Mass Index (BMI)",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Body Mass Index",
+        "unit": null
+      }
+    ]
+  },
+  {
+    "key": 52,
+    "label": "Acceleration X-axis",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Meter per square second",
+        "unit": "m/s²"
+      }
+    ]
+  },
+  {
+    "key": 53,
+    "label": "Acceleration Y-axis",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Meter per square second",
+        "unit": "m/s²"
+      }
+    ]
+  },
+  {
+    "key": 54,
+    "label": "Acceleration Z-axis",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Meter per square second",
+        "unit": "m/s²"
+      }
+    ]
+  },
+  {
+    "key": 55,
+    "label": "Smoke density",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Percentage value",
+        "unit": "%"
+      }
+    ]
+  },
+  {
+    "key": 56,
+    "label": "Water flow",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Liter per hour",
+        "unit": "l/h"
+      }
+    ]
+  },
+  {
+    "key": 57,
+    "label": "Water pressure",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Kilopascal",
+        "unit": "kPa"
+      }
+    ]
+  },
+  {
+    "key": 58,
+    "label": "RF signal strength",
+    "scales": [
+      {
+        "key": 0,
+        "label": "RSSI",
+        "unit": "%"
+      },
+      {
+        "key": 1,
+        "label": "Power Level",
+        "unit": "dBm"
+      }
+    ]
+  },
+  {
+    "key": 59,
+    "label": "Particulate Matter 10",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Mole per cubic meter",
+        "unit": "mol/m³"
+      },
+      {
+        "key": 1,
+        "label": "Microgram per cubic meter",
+        "unit": "µg/m³"
+      }
+    ]
+  },
+  {
+    "key": 60,
+    "label": "Respiratory rate",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Breaths per minute",
+        "unit": "bpm"
+      }
+    ]
+  },
+  {
+    "key": 61,
+    "label": "Relative Modulation level",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Percentage value",
+        "unit": "%"
+      }
+    ]
+  },
+  {
+    "key": 62,
+    "label": "Boiler water temperature",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Celsius",
+        "unit": "°C"
+      },
+      {
+        "key": 1,
+        "label": "Fahrenheit",
+        "unit": "°F"
+      }
+    ]
+  },
+  {
+    "key": 63,
+    "label": "Domestic Hot Water (DHW) temperature",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Celsius",
+        "unit": "°C"
+      },
+      {
+        "key": 1,
+        "label": "Fahrenheit",
+        "unit": "°F"
+      }
+    ]
+  },
+  {
+    "key": 64,
+    "label": "Outside temperature",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Celsius",
+        "unit": "°C"
+      },
+      {
+        "key": 1,
+        "label": "Fahrenheit",
+        "unit": "°F"
+      }
+    ]
+  },
+  {
+    "key": 65,
+    "label": "Exhaust temperature",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Celsius",
+        "unit": "°C"
+      },
+      {
+        "key": 1,
+        "label": "Fahrenheit",
+        "unit": "°F"
+      }
+    ]
+  },
+  {
+    "key": 66,
+    "label": "Water Chlorine level",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Milligram per liter",
+        "unit": "mg/l"
+      }
+    ]
+  },
+  {
+    "key": 67,
+    "label": "Water acidity",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Acidity",
+        "unit": "pH"
+      }
+    ]
+  },
+  {
+    "key": 68,
+    "label": "Water Oxidation reduction potential",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Millivolt",
+        "unit": "mV"
+      }
+    ]
+  },
+  {
+    "key": 69,
+    "label": "Heart Rate LF/HF ratio",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Unitless",
+        "unit": null
+      }
+    ]
+  },
+  {
+    "key": 70,
+    "label": "Motion Direction",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Degrees",
+        "unit": "°"
+      }
+    ]
+  },
+  {
+    "key": 71,
+    "label": "Applied force on the sensor",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Newton",
+        "unit": "N"
+      }
+    ]
+  },
+  {
+    "key": 72,
+    "label": "Return Air temperature",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Celsius",
+        "unit": "°C"
+      },
+      {
+        "key": 1,
+        "label": "Fahrenheit",
+        "unit": "°F"
+      }
+    ]
+  },
+  {
+    "key": 73,
+    "label": "Supply Air temperature",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Celsius",
+        "unit": "°C"
+      },
+      {
+        "key": 1,
+        "label": "Fahrenheit",
+        "unit": "°F"
+      }
+    ]
+  },
+  {
+    "key": 74,
+    "label": "Condenser Coil temperature",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Celsius",
+        "unit": "°C"
+      },
+      {
+        "key": 1,
+        "label": "Fahrenheit",
+        "unit": "°F"
+      }
+    ]
+  },
+  {
+    "key": 75,
+    "label": "Evaporator Coil temperature",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Celsius",
+        "unit": "°C"
+      },
+      {
+        "key": 1,
+        "label": "Fahrenheit",
+        "unit": "°F"
+      }
+    ]
+  },
+  {
+    "key": 76,
+    "label": "Liquid Line temperature",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Celsius",
+        "unit": "°C"
+      },
+      {
+        "key": 1,
+        "label": "Fahrenheit",
+        "unit": "°F"
+      }
+    ]
+  },
+  {
+    "key": 77,
+    "label": "Discharge Line temperature",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Celsius",
+        "unit": "°C"
+      },
+      {
+        "key": 1,
+        "label": "Fahrenheit",
+        "unit": "°F"
+      }
+    ]
+  },
+  {
+    "key": 78,
+    "label": "Suction Pressure",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Kilopascal",
+        "unit": "kPa"
+      },
+      {
+        "key": 1,
+        "label": "Pound per square inch",
+        "unit": "psi"
+      }
+    ]
+  },
+  {
+    "key": 79,
+    "label": "Discharge Pressure",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Kilopascal",
+        "unit": "kPa"
+      },
+      {
+        "key": 1,
+        "label": "Pound per square inch",
+        "unit": "psi"
+      }
+    ]
+  },
+  {
+    "key": 80,
+    "label": "Defrost temperature",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Celsius",
+        "unit": "°C"
+      },
+      {
+        "key": 1,
+        "label": "Fahrenheit",
+        "unit": "°F"
+      }
+    ]
+  },
+  {
+    "key": 81,
+    "label": "Ozone",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Density",
+        "unit": "µg/m³"
+      }
+    ]
+  },
+  {
+    "key": 82,
+    "label": "Sulfur dioxide",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Density",
+        "unit": "µg/m³"
+      }
+    ]
+  },
+  {
+    "key": 83,
+    "label": "Nitrogen dioxide",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Density",
+        "unit": "µg/m³"
+      }
+    ]
+  },
+  {
+    "key": 84,
+    "label": "Ammonia",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Density",
+        "unit": "µg/m³"
+      }
+    ]
+  },
+  {
+    "key": 85,
+    "label": "Lead",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Density",
+        "unit": "µg/m³"
+      }
+    ]
+  },
+  {
+    "key": 86,
+    "label": "Particulate Matter 1",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Density",
+        "unit": "µg/m³"
+      }
+    ]
+  },
+  {
+    "key": 87,
+    "label": "Person counter (entering)",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Unitless",
+        "unit": null
+      }
+    ]
+  },
+  {
+    "key": 88,
+    "label": "Person counter (exiting)",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Unitless",
+        "unit": null
+      }
+    ]
+  }
+]

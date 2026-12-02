@@ -18,7 +18,7 @@ public sealed class MyStromSwitchWidgetAccessTests : WidgetAccessTestBase
     public void WhenMembersAreNotReadable_ThenTheWidgetLeavesThemOutOrShowsThemAsMissing()
     {
         // Arrange
-        var subject = Attach(new MyStromSwitch(new TestHttpClientFactory(), NullLogger<MyStromSwitch>.Instance));
+        var subject = Attach(new MyStromSwitch(NullLogger<MyStromSwitch>.Instance));
         subject.IsOn = false;
         subject.MeasuredPower = 42m;
         subject.Temperature = 21m;
@@ -36,10 +36,5 @@ public sealed class MyStromSwitchWidgetAccessTests : WidgetAccessTestBase
         Assert.Contains("Disconnected", shownMarkup, StringComparison.Ordinal);
         Assert.Equal([shownValues[0], shownValues[1], "—"], GetValues(rendered));
         Assert.DoesNotContain("onnected", rendered.Markup, StringComparison.Ordinal);
-    }
-
-    private sealed class TestHttpClientFactory : IHttpClientFactory
-    {
-        public HttpClient CreateClient(string name) => new();
     }
 }

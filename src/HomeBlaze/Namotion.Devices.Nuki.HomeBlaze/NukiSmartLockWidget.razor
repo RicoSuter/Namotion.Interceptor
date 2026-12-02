@@ -8,7 +8,7 @@
     var lockState = Read(smartLock, nameof(NukiSmartLock.LockState), smartLock.LockState);
     var iconColor = NukiWidgetColors.FromIconColor(
         lockState is null ? null : Read(smartLock, nameof(NukiSmartLock.IconColor), smartLock.IconColor));
-    var isBatteryCritical = Read(smartLock, nameof(NukiSmartLock.IsBatteryCritical), smartLock.IsBatteryCritical) == true;
+    var isBatteryCritical = Read(smartLock, nameof(NukiSmartLock.IsBatteryLow), smartLock.IsBatteryLow) == true;
     <MudPaper Class="pa-4">
         <MudStack Spacing="2">
             <MudStack Row="true" AlignItems="AlignItems.Center">
