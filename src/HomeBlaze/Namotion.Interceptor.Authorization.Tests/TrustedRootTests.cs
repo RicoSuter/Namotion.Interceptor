@@ -31,6 +31,25 @@ public class TrustedRootTests
     }
 
     [Fact]
+    public void WhenAPathFreeRuleAllowsAMemberOfAnotherRoot_ThenItsSubjectIsStillHidden()
+    {
+        // Arrange
+        var context = CreateContext();
+        var root = new Home(context);
+        var other = new Home(context);
+        var member = Member(other, nameof(Home.Wifi));
+        var policy = Compile(root, Role("Reader", allow: [Rule([PermissionAction.Read])]));
+
+        // Act
+        var decision = policy.ExplainVisibility(member.Parent);
+
+        // Assert
+        Assert.True(policy.CanRead(member));
+        Assert.True(decision.HasReadableMember);
+        Assert.False(decision.IsVisible);
+    }
+
+    [Fact]
     public void WhenATrustedRootIsRegisteredAgain_ThenOnlyItsCurrentRegistrationHasAPath()
     {
         // Arrange
