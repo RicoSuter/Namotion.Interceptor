@@ -35,7 +35,7 @@ The hub connects as soon as it is saved. On the first connect it reads the stick
 | `Host` | string? | null | Host of a network bridge, instead of a serial port |
 | `Port` | int | 0 | TCP port of the network bridge, 1 to 65535 |
 | `SetWakeUpDestination` | bool | true | The interview makes the controller the wake-up destination of sleeping devices |
-| `ConfigureLifeline` | bool | true | The interview adds the controller to a device's lifeline when it is missing |
+| `ConfigureLifeline` | bool | true | The interview adds the controller to the lifeline of a Z-Wave Plus device when it is missing |
 | `HomeId` | uint? | null | Home ID of the network the device configurations belong to; set from the stick at the first connect |
 | `DeviceConfigurations` | dictionary | empty | Per node ID: `Name` (the title instead of the model) and `IsHidden` |
 
@@ -289,7 +289,7 @@ A sleeping device is interviewed and refreshed when it wakes up, which can take 
 These are the only writes the interview makes to a device:
 
 - **Wake-up destination** (`SetWakeUpDestination`): a sleeping device sends its wake-up notification only to its wake-up destination. Without the controller as the destination, the hub never learns when the device is awake, so it cannot interview or refresh it.
-- **Lifeline** (`ConfigureLifeline`): the lifeline is association group 1, the devices a device sends its reports to. A device whose lifeline misses the controller sends no updates on its own, and the hub only learns a value when it reads it.
+- **Lifeline** (`ConfigureLifeline`): the lifeline is association group 1, the devices a device sends its reports to. A device whose lifeline misses the controller sends no updates on its own, and the hub only learns a value when it reads it. The interview changes the lifeline only on Z-Wave Plus devices, as an older device may use group 1 to control other devices.
 
 Both are on by default, as most devices need them to work with a new controller. They apply to every device of the hub; turn them off when another controller manages the devices and their settings should stay as they are. A device whose lifeline misses the controller shows a warning in its widget and its edit dialog, see [A device never updates on its own](#a-device-never-updates-on-its-own).
 
@@ -329,7 +329,7 @@ On Linux the user that runs HomeBlaze needs access to the port, usually through 
 
 ### A device never updates on its own
 
-Check `IsLifelineMissing`. When it is true, turn on the lifeline option of the hub, then run **Interview Again** in the pane of the device in the subject browser. A sleeping device only sends updates when it wakes up or detects something.
+Check `IsLifelineMissing`. When it is true, turn on the lifeline option of the hub, then run **Interview Again** in the pane of the device in the subject browser. This works only for a Z-Wave Plus device: the hub leaves group 1 of an older device unchanged. A sleeping device only sends updates when it wakes up or detects something.
 
 ### A device stays at an interview stage
 
@@ -343,6 +343,6 @@ See [Home ID](#home-id).
 
 - The hub uses the Z-Wave SDK `Namotion.ZWave`, which implements the Serial API, the interview, the node cache and the command classes.
 - After a connection failure the hub connects again after 3 seconds, doubling up to 5 minutes, and resets the delay after a successful connect. A configuration change that needs a new connection and the reconnect after an operation connect at once.
-- The time limits for adding and removing devices are not confirmed by the official specification of the stick's protocol.
+- Some time limits for adding and removing devices, such as the 60 seconds the stick waits for a device, were checked against the programming guide of 500 series sticks (INS13954). The others are not in the guide, such as the 125 seconds for removing a failed device and the waits for the stick to confirm a STOP; they follow other programs or are our own choice.
 - The device and component subjects are kept across reconnects to the same network and bound to the new connection, so pages, automations and history keep pointing at the same subjects. A stick with another home ID replaces every device and component.
 - The SDK raises its events one at a time on its dispatch loop, and all components change there, except the timed reset of the tamper sensor and of a held button, which guard their own state.
