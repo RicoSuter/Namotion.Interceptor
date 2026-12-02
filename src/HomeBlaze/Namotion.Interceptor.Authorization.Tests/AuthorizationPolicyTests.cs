@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Namotion.Interceptor.Authorization.Tests.Models;
 using Namotion.Interceptor.Registry.Paths;
 using static Namotion.Interceptor.Authorization.Tests.Policies;
@@ -342,6 +343,34 @@ public class AuthorizationPolicyTests
         // Act & Assert
         var exception = Assert.Throws<InvalidOperationException>(() => policy.CanRead(Member(home.Wifi!, nameof(Wifi.Ssid))));
         Assert.Contains(typeof(DelegateTagProvider).FullName!, exception.Message);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WhenTheTagProviderThrowsAfterPathsWereBuilt_ThenTheNextEvaluationAllocatesNothing(bool explain)
+    {
+        // Arrange: the allow rule builds the member's paths, then the deny rule asks the tag provider
+        var home = Create();
+        var member = Member(home.Wifi!, nameof(Wifi.Ssid));
+        var throws = false;
+        ImmutableArray<string> tags = ["state"];
+        var provider = new DelegateTagProvider(_ => throws ? throw new InvalidOperationException("tags") : tags);
+        var policy = Policies.Compile(
+            [Role("Reader", allow: [Rule(Read, paths: ["/**"])], deny: [Rule(Read, tags: ["secret"])])], ["Reader"], [], provider);
+        Assert.True(policy.CanRead(member));
+        throws = true;
+        Assert.Throws<InvalidOperationException>(() => explain ? policy.Explain(member, PermissionAction.Read).IsAllowed : policy.CanRead(member));
+        throws = false;
+
+        // Act
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var canRead = policy.CanRead(member);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        // Assert
+        Assert.True(canRead);
+        Assert.Equal(0, allocated);
     }
 
     [Fact]

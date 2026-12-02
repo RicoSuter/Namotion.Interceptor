@@ -50,6 +50,8 @@ using Namotion.Devices.Luxtronik;
 using Namotion.Devices.Luxtronik.HomeBlaze;
 using Namotion.Devices.Philips.Hue;
 using Namotion.Devices.Philips.Hue.HomeBlaze;
+using Namotion.Devices.ZWave;
+using Namotion.Devices.ZWave.HomeBlaze;
 using Toolbelt.Blazor.Extensions.DependencyInjection;
 
 var configurationArguments = AuthenticationServiceProviderExtensions.RemoveResetAdminSwitch(args, out var isResetAdminRequested);
@@ -185,6 +187,8 @@ typeProvider
     .AddAssembly(typeof(SonosSystemWidget).Assembly)                                        // Namotion.Devices.Sonos.HomeBlaze
     .AddAssembly(typeof(FritzBox).Assembly)                                                 // Namotion.Devices.FritzBox
     .AddAssembly(typeof(FritzBoxWidget).Assembly)                                           // Namotion.Devices.FritzBox.HomeBlaze
+    .AddAssembly(typeof(ZWaveHub).Assembly)                                                 // Namotion.Devices.ZWave
+    .AddAssembly(typeof(ZWaveHubWidget).Assembly)                                           // Namotion.Devices.ZWave.HomeBlaze
     .AddAssembly(typeof(HomeBlaze.Automation.Automation).Assembly)                          // HomeBlaze.Automation
     .AddAssembly(typeof(HomeBlaze.Automation.Blazor.AutomationPage).Assembly)               // HomeBlaze.Automation.Blazor
     .AddAssembly(typeof(ClaudeCliAgent).Assembly)                                           // HomeBlaze.AI

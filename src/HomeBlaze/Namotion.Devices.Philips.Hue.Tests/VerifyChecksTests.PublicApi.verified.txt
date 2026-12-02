@@ -24,6 +24,8 @@ namespace Namotion.Devices.Philips.Hue
         [HomeBlaze.Abstractions.Attributes.State(Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Watt)]
         [Namotion.Interceptor.Attributes.Derived]
         public decimal? CombinedPower { get; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public string? HostAddress { get; set; }
         [Namotion.Interceptor.Attributes.Derived]
         public string? IconColor { get; }
         [Namotion.Interceptor.Attributes.Derived]
@@ -67,6 +69,7 @@ namespace Namotion.Devices.Philips.Hue
         protected void RaisePropertyChanged(string propertyName) { }
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
         public static System.TimeSpan GetEffectiveInterval(System.TimeSpan configured, int defaultSeconds) { }
+        public static string? ValidateHostAddress(string? hostAddress) { }
     }
     public sealed class HueBridgeDiscovery : HomeBlaze.Abstractions.Discovery.SubjectDiscovery<Namotion.Devices.Philips.Hue.HueBridge, Namotion.Devices.Philips.Hue.HueDiscoveredBridge>
     {
@@ -75,9 +78,9 @@ namespace Namotion.Devices.Philips.Hue
         protected override System.Collections.Generic.IAsyncEnumerable<Namotion.Devices.Philips.Hue.HueDiscoveredBridge> DiscoverAsync([System.Runtime.CompilerServices.EnumeratorCancellation] System.Threading.CancellationToken cancellationToken) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class HueButton : HomeBlaze.Abstractions.Common.ILastUpdatedProvider, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Inputs.IButtonDevice, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged, System.IDisposable, System.IObservable<HomeBlaze.Abstractions.Inputs.ButtonEvent>
+    public class HueButton : HomeBlaze.Abstractions.Common.ILastUpdatedProvider, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Inputs.IButtonDevice, HomeBlaze.Abstractions.Inputs.IMultiPressButtonDevice, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged, System.IDisposable, System.IObservable<HomeBlaze.Abstractions.Inputs.ButtonEvent>
     {
-        public HueButton(string name, HueApi.Models.ButtonResource buttonResource, Namotion.Devices.Philips.Hue.HueButtonDevice buttonDevice, bool initialization) { }
+        public HueButton(string name, HueApi.Models.ButtonResource buttonResource, Namotion.Devices.Philips.Hue.HueButtonDevice buttonDevice) { }
         public System.DateTimeOffset? ButtonChangeDate { get; }
         [HomeBlaze.Abstractions.Attributes.State]
         public HomeBlaze.Abstractions.Inputs.ButtonState? ButtonState { get; }
@@ -87,6 +90,8 @@ namespace Namotion.Devices.Philips.Hue
         [HomeBlaze.Abstractions.Attributes.State]
         public System.DateTimeOffset? LastUpdated { get; }
         public Namotion.Devices.Philips.Hue.HueButtonDevice ParentDevice { get; }
+        [HomeBlaze.Abstractions.Attributes.State]
+        public int? PressCount { get; }
         public System.Guid ResourceId { get; }
         [Namotion.Interceptor.Attributes.Derived]
         public string? Title { get; }
@@ -97,7 +102,6 @@ namespace Namotion.Devices.Philips.Hue
         protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }
         protected object? InvokeMethod(string methodName, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod, params object?[] parameters) { }
         protected void RaisePropertyChanged(string propertyName) { }
-        public void RefreshButtonState() { }
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
         public System.IDisposable Subscribe(System.IObserver<HomeBlaze.Abstractions.Inputs.ButtonEvent> observer) { }
         public static HomeBlaze.Abstractions.Inputs.ButtonState GetButtonState(HueApi.Models.ButtonEvent eventType) { }
@@ -115,6 +119,8 @@ namespace Namotion.Devices.Philips.Hue
         public override string? IconColor { get; }
         [Namotion.Interceptor.Attributes.Derived]
         public override string? IconName { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public bool? IsBatteryLow { get; }
         public new static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
         public void Dispose() { }
     }
@@ -297,6 +303,8 @@ namespace Namotion.Devices.Philips.Hue
         [HomeBlaze.Abstractions.Attributes.State]
         [Namotion.Interceptor.Attributes.Derived]
         public decimal? Illuminance { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public bool? IsBatteryLow { get; }
         [HomeBlaze.Abstractions.Attributes.State]
         [Namotion.Interceptor.Attributes.Derived]
         public bool? IsPresent { get; }

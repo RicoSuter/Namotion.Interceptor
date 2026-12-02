@@ -1,0 +1,44 @@
+{
+  // Generation choices that zwave.xml cannot express. Every entry must match the XML, or the generator fails.
+
+  // Protocol frames that the controller handles itself; they never reach the application.
+  "excludedCommandClasses": [ "ZWAVE_CMD_CLASS" ],
+
+  "opaqueCommands": [
+    {
+      "commandClass": "COMMAND_CLASS_CENTRAL_SCENE",
+      "command": "CENTRAL_SCENE_SUPPORTED_REPORT",
+      "reason": "With the Identical flag the report holds one bit mask for all scenes instead of one per scene; parsed by the semantic layer."
+    },
+    {
+      "commandClass": "COMMAND_CLASS_GEOGRAPHIC_LOCATION",
+      "command": "GEOGRAPHIC_LOCATION_SET",
+      "reason": "Version 1 has the widths of version 2, but its bytes mean degrees and minutes instead of integer and fraction parts."
+    },
+    {
+      "commandClass": "COMMAND_CLASS_GEOGRAPHIC_LOCATION",
+      "command": "GEOGRAPHIC_LOCATION_REPORT",
+      "reason": "Version 1 has the widths of version 2, but its bytes mean degrees and minutes instead of integer and fraction parts."
+    },
+    {
+      "commandClass": "COMMAND_CLASS_SCHEDULE",
+      "command": "COMMAND_SCHEDULE_SET",
+      "reason": "The second byte is the user identifier in version 1 and the schedule ID block in version 2 and later."
+    },
+    {
+      "commandClass": "COMMAND_CLASS_SCHEDULE",
+      "command": "COMMAND_SCHEDULE_REPORT",
+      "reason": "The second byte is the user identifier in version 1 and the schedule ID block in version 2 and later."
+    }
+  ],
+
+  "conditionalParameters": [
+    {
+      "commandClass": "COMMAND_CLASS_NOTIFICATION",
+      "command": "NOTIFICATION_REPORT",
+      "parameter": "Sequence Number",
+      "whenParameter": "Properties1",
+      "mask": "0x80"
+    }
+  ]
+}
