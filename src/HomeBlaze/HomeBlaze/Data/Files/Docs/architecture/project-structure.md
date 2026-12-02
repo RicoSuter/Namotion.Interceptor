@@ -133,7 +133,7 @@ Storage.Abs.   Components.Abs.   Abstractions
 - `SubjectComponentType` - Component type enum (Page, Edit, Widget)
 - Navigation types (`NavigationLocation`, `AppBarAlignment`)
 - `AccessDeniedTexts` - Texts of a control the viewer may not use
-- `PermissionsComponentBase` - A component that injects the permissions of the viewer and renders again when they change
+- `PermissionsComponentBase` - A component outside a widget host that injects the permissions of the viewer and renders again when they change
 
 **Dependencies**: `HomeBlaze.Authorization.Abstractions`, `Microsoft.AspNetCore.Components`, `Namotion.Interceptor`
 

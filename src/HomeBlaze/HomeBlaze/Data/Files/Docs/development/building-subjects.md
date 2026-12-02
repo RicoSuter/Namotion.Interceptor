@@ -957,7 +957,7 @@ Storage contracts: `IStorageContainer`, `IStorageFile`, `IConfigurationWriter`, 
 
 ### HomeBlaze.Components.Abstractions
 
-UI component contracts: `ISubjectComponent`, `ISubjectEditComponent`, `[SubjectComponent]`, `SubjectComponentType`, `AccessDeniedTexts`, the texts of a control the user may not use, and `PermissionsComponentBase`, the base of a component that answers from the permissions of the user. It references `HomeBlaze.Authorization.Abstractions`, so a widget library gets `IUserPermissions` through it.
+UI component contracts: `ISubjectComponent`, `ISubjectEditComponent`, `[SubjectComponent]`, `SubjectComponentType`, `AccessDeniedTexts`, the texts of a control the user may not use, and `PermissionsComponentBase`, the base of a component outside a widget host that renders again when the permissions of the user change. It references `HomeBlaze.Authorization.Abstractions`, so a widget library gets `IUserPermissions` through it.
 
 ### HomeBlaze.Authorization.Abstractions
 
@@ -1240,20 +1240,20 @@ Widgets are compact visual representations shown in dashboards and markdown page
 
 ```razor
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(Motor))]
-@inherits PermissionsComponentBase
+@inject IUserPermissions Permissions
 @implements ISubjectComponent
 
 @if (Subject is Motor motor)
 {
     <MudPaper Class="pa-4" Elevation="2">
-        <MudText Typo="Typo.h6">@(Read(motor, nameof(Motor.Name), motor.Name) ?? "Motor")</MudText>
+        <MudText Typo="Typo.h6">@(Permissions.Read(motor, static motor => motor.Name, "Motor"))</MudText>
 
-        @if (Read<int>(motor, nameof(Motor.CurrentSpeed), motor.CurrentSpeed) is { } currentSpeed)
+        @if (Permissions.TryRead(motor, static motor => motor.CurrentSpeed, out var currentSpeed))
         {
             <MudText>Speed: @currentSpeed RPM</MudText>
         }
 
-        @if (IsEditing && Read<int>(motor, nameof(Motor.TargetSpeed), motor.TargetSpeed) is { } targetSpeed)
+        @if (IsEditing && Permissions.TryRead(motor, static motor => motor.TargetSpeed, out var targetSpeed))
         {
             <!-- Inline editing when page is in edit mode -->
             <MudSlider T="int"
@@ -1274,7 +1274,7 @@ Widgets are compact visual representations shown in dashboards and markdown page
 }
 ```
 
-`Read` shows a value only to a viewer who may read it, see [Permissions](#permissions). The sample sets the property without checking the viewer to stay short; `MotorWidgetComponent` shows the check.
+`Permissions.Read` and `TryRead` show a value only to a viewer who may read it, see [Permissions](#permissions). The sample sets the property without checking the viewer to stay short; `MotorWidgetComponent` shows the check.
 
 ### IsEditing Cascading Parameter
 
@@ -1318,18 +1318,18 @@ Three cases ask for a few lines:
 
 ### Permissions
 
-The person who views a page may not be allowed to do everything a widget offers. `IUserPermissions` from the package `HomeBlaze.Authorization.Abstractions`, injected per circuit, answers what they may do with a registered member: `CanRead`, `CanWrite` and `CanInvoke`. `HoldsAllRoles` answers a rule that depends on roles rather than on members, such as who may chat with an agent: whether the user holds every one of the roles, counting the roles they include, and a full administrator does. It raises `Changed` when the answers may have changed, such as after a role change. Without sign-in configured, the user may do nothing and holds no role. A widget derives from `PermissionsComponentBase` from `HomeBlaze.Components.Abstractions`, which injects `Permissions` and renders the widget again on `Changed`; a widget that overrides `OnInitialized` or `Dispose(bool)` calls the base.
+The person who views a page may not be allowed to do everything a widget offers. `IUserPermissions` from the package `HomeBlaze.Authorization.Abstractions`, injected per circuit, answers what they may do with a registered member: `CanRead`, `CanWrite` and `CanInvoke`. `HoldsAllRoles` answers a rule that depends on roles rather than on members, such as who may chat with an agent: whether the user holds every one of the roles, counting the roles they include, and a full administrator does. It raises `Changed` when the answers may have changed, such as after a role change. Without sign-in configured, the user may do nothing and holds no role. A widget injects it with `@inject IUserPermissions Permissions` and needs no base class: `SubjectComponent`, which hosts every widget, renders it again on `Changed`. A component outside a widget host, such as a menu, derives from `PermissionsComponentBase` from `HomeBlaze.Components.Abstractions` to render again on `Changed`.
 
-A widget shows every member of a subject only when the viewer may read it, through the methods of the base. They give null for what the roles hide, and without a subject:
+A widget shows every member of a subject only when the viewer may read it, through the read methods of `IUserPermissions` in `UserPermissionsReadExtensions`. Without a subject, they answer as for a hidden property:
 
 | Method | Gives |
 |--------|-------|
-| `Read(subject, nameof(Device.Power), subject.Power)` | The value, or null when the roles hide the property or its subject. Name the type of a property that cannot be null, such as `Read<bool>(device, nameof(Device.IsConnected), device.IsConnected)` |
-| `Shown(subject, nameof(Device.Charge), subject.Charge)` | The child subject, or null when the roles hide it or the property that holds it |
-| `Shown(subject, nameof(Device.Pins), subject.Pins.Values)` | The child subjects that the roles do not hide, or null when they hide the property that holds them |
-| `CountShown(subject, nameof(Device.Pins), subject.Pins.Values)` | The number of these child subjects, or null when the roles hide the property that holds them |
+| `Permissions.Read(device, static device => device.Title, "Device")` | The value, or the fallback when the roles hide the property, its subject, or a subject that is the value |
+| `Permissions.TryRead(device, static device => device.IsConnected, out var isConnected)` | False when the roles hide the value, so that a hidden value differs from a null one |
+| `Permissions.ReadSubjects(device, static device => device.Pins)` | The child subjects of a collection or dictionary that the roles do not hide, empty when they hide the property |
+| `Permissions.TryReadSubjects(device, static device => device.Pins, out var pins)` | False when the roles hide the property, so that a hidden collection differs from an empty one |
 
-Pass the property of the same subject directly to the method, as above, not a variable or a computed value. A test follows the values in the compiled code of every widget of HomeBlaze and fails on a read that reaches anything else (`WidgetReadGuardTests`). A value must never look like another one because it is hidden:
+The getter is a lambda that reads one property of its parameter, such as `static device => device.Title`. The name of the property comes from its source text, so any other getter, such as a chain, a method call or a captured variable, throws an `ArgumentException`. The getter runs only after the check. A single subject that is the value is also checked for being shown; a collection of subjects goes through `ReadSubjects`, which checks each one. A test scans the compiled code of every widget of HomeBlaze and fails on a read of a subject outside such a getter (`WidgetReadGuardTests`). A value must never look like another one because it is hidden:
 
 - **A value that can be missing** renders as missing, such as with a dash, when the roles hide it. Anything else is left out, such as the chip of a connection state, a count or a progress bar, which would otherwise show false or zero.
 - **What follows from a value** follows the checked value as well: icons, colors, texts, conditions and tooltips. The icon of an unknown lock state, for example, is neither a locked nor an unlocked lock.
@@ -1340,7 +1340,7 @@ Pass the property of the same subject directly to the method, as above, not a va
 A widget runs an operation of its subject through `TryInvokeAsync` of `UserPermissionsExtensions` from the same package, which checks `CanInvoke` right before the method starts, never by calling the method itself. Disable a control the user may not use with the tooltip `AccessDeniedTexts.Tooltip` from `HomeBlaze.Components.Abstractions`, and show a refusal titled `AccessDeniedTexts.Title` when the roles changed after the control rendered:
 
 ```razor
-@inherits PermissionsComponentBase
+@inject IUserPermissions Permissions
 @inject IServiceProvider ServiceProvider
 @inject IDialogService DialogService
 
