@@ -11,16 +11,14 @@ The Matter integration controls Matter devices on Wi-Fi, Ethernet and Thread. It
 
 ### Matter server
 
-The `matter` profile of the [compose file](../administration/installation.md) runs matterjs-server with host networking, which Matter needs for IPv6 link-local addresses and mDNS. `data/Matter` holds one folder per service of the Matter controller, and `data/Matter/Server` is the server's: its fabric, nodes and credentials. The server runs as user 1000, so create its folder with that owner first, otherwise compose creates it owned by root and the server can neither store data nor listen:
+The `matter` profile of the [compose file](../administration/installation.md) runs matterjs-server with host networking, which Matter needs for IPv6 link-local addresses and mDNS. The server runs as user 1000 and keeps its fabric, nodes and credentials in `data/Matter/Server`. Create the folder with that owner first; compose does not start the server without it:
 
 ```bash
 sudo install -d -m 700 -o 1000 -g 1000 data/Matter/Server
 docker compose --profile matter up -d
 ```
 
-The command creates the folder with mode 700, or sets that owner and mode on an existing folder. It does not change the owner of files that are already in the folder. Missing parent folders (`data`, `data/Matter`) are created owned by root, so the server can write only its own folder.
-
-The server listens only on the Unix socket `data/Matter/Server/matter.sock`, which HomeBlaze sees as `/data/Matter/Server/matter.sock` through its own `data` mount, so no port is opened on the network. Back up `data/Matter/Server` with the rest of the data folder: it holds the fabric's keys, and without them every device has to be commissioned again.
+The server listens only on the Unix socket `data/Matter/Server/matter.sock`, which HomeBlaze sees as `/data/Matter/Server/matter.sock` through its own `data` mount, so no port is opened on the network. Back up `data/Matter/Server` with the rest of the data folder: it holds the fabric's keys, and without them every device has to be commissioned again. Restore it with `sudo cp -a`, so the files keep their owner.
 
 ### Controller
 
@@ -112,11 +110,12 @@ A `MatterButton` publishes a `ButtonEvent` for each press (`Down`), long press (
 
 ## Security
 
-matterjs-server has no authentication: whoever reaches its socket or port controls every device of the fabric. The compose profile therefore opens no port. If you run the server with a `ws://` URL, keep that port on a trusted network. Wi-Fi passwords and Thread datasets are stored by the server, never by HomeBlaze.
+matterjs-server has no authentication: whoever reaches its socket or port controls every device of the fabric. The compose profile therefore opens no port. If you run the server with a `ws://` URL, keep that port on a trusted network. Wi-Fi passwords and Thread datasets are stored by the server, never by HomeBlaze. The mode 700 of `data/Matter/Server` keeps other local users out, but a host user with uid 1000 can read the fabric's keys and use the socket.
 
 ## Troubleshooting
 
-- **Status `Error` with a message about the socket**: the `matter` profile is not running, or `data/Matter/Server` is missing or not owned by user 1000, so the server could not create the socket. Run the `install` command of the setup, which also fixes the owner of an existing folder, and check `docker compose --profile matter logs matter-server`. Files the server cannot write, for example because they were created by another user, still need their owner changed.
+- **"bind source path does not exist" when starting the profile**: `data/Matter/Server` is missing; create it with the setup command.
+- **Status `Error` with a message about the socket**: the `matter` profile is not running, or `data/Matter/Server` is not owned by user 1000. Run the setup command again, which fixes the folder's owner but doesn't change the owner of files already in the folder. Check `docker compose --profile matter logs matter-server`.
 - **"The Matter server has schema version ..."**: the server is older than matterjs-server 1.6; update the image.
 - **Device not found during commissioning**: the device is not in pairing mode, or IPv6 or mDNS does not reach it. The server must run with host networking on the same network as the device.
 - **A bridged device shows no values**: the bridge reports it unreachable; check the device in the bridge's own app.
@@ -155,11 +154,10 @@ Nodes, devices and clusters are keyed by their Matter IDs in the protocol's type
 
 ### One storage folder per subject
 
-The Matter controller keeps its services' data under one folder, `data/Matter`, with one folder per service; the server's data is in `data/Matter/Server`.
+The server's data is in `data/Matter/Server`, one folder per container of the Matter controller.
 
-- Why: there is room for further services of the controller, such as a Thread border router. Each service gets only its own folder, so the server, which runs as user 1000 with host networking, cannot rename or replace the files of a sibling service; `data/Matter` itself belongs to root.
-- Alternatives: (A) `data/Matter` for the server, with sibling services in folders like `data/Thread` beside it, which spreads one subject over several top-level folders; (B) other services nested inside the server's folder, which would give the server control over their files.
-- The controller is a single instance per installation, so there is one folder. If several controllers are ever allowed, `data/Matter/<name>/...` would be the extension.
+- Why: one folder per subject, with room for more containers such as a Thread border router; each container mounts only its own folder, so it cannot reach a sibling's files.
+- Alternatives: (A) `data/Matter` for the server, with sibling containers in folders like `data/Thread` beside it, which spreads one subject over several top-level folders; (B) nested folders, which would put the other containers' files inside the server's mount.
 
 ### No discovery and no setup component
 

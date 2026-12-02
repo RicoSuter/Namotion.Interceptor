@@ -53,6 +53,7 @@ While the setting is empty, a new data folder is not filled with the starting se
 |---------|---------|---------|
 | `seq` | Seq log server, receives logs and traces | http://localhost:5341 |
 | `updater` | Installs updates from the UI, see [Updater](#updater) | none |
+| `matter` | Matter server for the Matter controller, see [Matter](../devices/Matter.md#matter-server) | none, a Unix socket in the data folder |
 
 Seq reads a secret from a `.env` file next to the compose file. Create it once before the first start of the profile:
 
