@@ -22,7 +22,7 @@ internal static class TestAuthorization
     /// </summary>
     public static AuthorizationService CreateService(TestGraph graph, params AuthorizationRole[] roles)
     {
-        var service = new AuthorizationService(graph.Context, new DefaultPathProvider('/'));
+        var service = new AuthorizationService(graph.Context, new DefaultPathProvider('/'), () => graph.Root);
         if (roles.Length > 0)
         {
             AddRoles(graph, roles);

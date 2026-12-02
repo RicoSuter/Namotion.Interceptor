@@ -14,8 +14,7 @@ namespace HomeBlaze.Automation.Blazor.Tests.Testing;
 internal static class TestAutomations
 {
     /// <summary>The built-in roles of HomeBlaze over an empty graph, which every automation of the tests uses.</summary>
-    public static AuthorizationService Authorization { get; } =
-        new(InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry(), new DefaultPathProvider('/'));
+    public static AuthorizationService Authorization { get; } = CreateAuthorizationService();
 
     /// <summary>Creates an automation with the role <c>everything</c>, which <paramref name="configure"/> may change.</summary>
     public static Automation Create(Action<Automation>? configure = null)
@@ -35,4 +34,12 @@ internal static class TestAutomations
 
     /// <summary>The expressions of a rule with the key <c>rule</c> of a new automation.</summary>
     public static RuleExpressions Expressions(bool allowsEvent = false) => new(Create(), "rule", allowsEvent);
+
+    // An Authorization subject without custom roles is the root of the empty graph.
+    private static AuthorizationService CreateAuthorizationService()
+    {
+        var context = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry();
+        var root = new global::HomeBlaze.Authorization.Authorization(context);
+        return new AuthorizationService(context, new DefaultPathProvider('/'), () => root);
+    }
 }
