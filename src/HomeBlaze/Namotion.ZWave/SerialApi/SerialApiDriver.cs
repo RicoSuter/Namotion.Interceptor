@@ -42,6 +42,12 @@ internal sealed class SerialApiDriver : IAsyncDisposable
     public Task Completion => _lifetime.Completion;
 
     /// <summary>
+    /// Gets the connection failure, or <c>null</c> while there is none. It is set before any request fails with it, while
+    /// <see cref="Completion"/> only faults afterwards.
+    /// </summary>
+    public ZWaveConnectionException? Failure => _lifetime.Failure;
+
+    /// <summary>
     /// The request frames the controller sent on its own, in their order: ApplicationCommandHandler, its bridge variant and
     /// ApplicationUpdate, also when such a frame is the callback of the transaction in flight, and the callbacks of
     /// AddNodeToNetwork and RemoveNodeFromNetwork. Any other request frame that no transaction expects is logged at Debug

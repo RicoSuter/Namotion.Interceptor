@@ -262,10 +262,14 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
     /// A new exception for a request that fails because the network stopped: a <see cref="ZWaveConnectionException"/>
     /// around the connection failure of <see cref="ZWaveController.Completion"/>, or an <see cref="ObjectDisposedException"/>.
     /// </summary>
-    public Exception CreateStoppedException() =>
-        Driver.Completion.Exception?.InnerException is { } failure
+    public Exception CreateStoppedException()
+    {
+        // Not from the driver's Completion: the driver fails its requests before Completion faults, so code that reacts to a
+        // failed request would otherwise report a lost connection as a disposal.
+        return Driver.Failure is { } failure
             ? new ZWaveConnectionException(failure.Message, failure)
             : new ObjectDisposedException(nameof(ZWaveController));
+    }
 
     private ZWaveNodeStatus GetInitialStatus(byte nodeId, ZWaveProtocolInfo protocolInfo)
     {
