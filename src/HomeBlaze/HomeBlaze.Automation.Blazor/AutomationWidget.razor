@@ -1,6 +1,6 @@
 @using global::HomeBlaze.Authorization.Abstractions
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(Automation))]
-@inherits PermissionsComponentBase
+@inject IUserPermissions Permissions
 @implements ISubjectComponent
 @inject SubjectPathResolver PathResolver
 @inject ITimeZoneDisplay TimeZone
@@ -10,9 +10,9 @@
 {
     // A value the roles hide is left out, and a rule they hide is neither counted nor part of the headline.
     var path = PathResolver.GetPath(automation, PathStyle.Canonical);
-    var title = Read(automation, nameof(Automation.Title), automation.Title) ?? "Automation";
-    var status = Read<ServiceStatus>(automation, nameof(Automation.Status), automation.Status);
-    var statusMessage = Read(automation, nameof(Automation.StatusMessage), automation.StatusMessage);
+    var title = Permissions.Read(automation, static automation => automation.Title, null) ?? "Automation";
+    ServiceStatus? status = Permissions.TryRead(automation, static automation => automation.Status, out var shownStatus) ? shownStatus : null;
+    var statusMessage = Permissions.Read(automation, static automation => automation.StatusMessage, null);
     var headline = AutomationSummary.GetHeadline(status, statusMessage, GetRuleStatuses(automation));
     <MudPaper Class="pa-3" data-testid="automation-widget">
         <MudStack Spacing="1">
@@ -47,9 +47,10 @@
     // Null when the roles hide what would be described.
     private string? DescribeState(Automation automation)
     {
-        if (Read(automation, nameof(Automation.States), automation.States) is { Length: 0 })
+        if (Permissions.Read(automation, static automation => automation.States, null) is { Length: 0 })
         {
-            return CountShown(automation, nameof(Automation.Rules), automation.Rules.Values) switch
+            int? ruleCount = Permissions.TryReadSubjects(automation, static automation => automation.Rules, out var rules) ? rules.Count() : null;
+            return ruleCount switch
             {
                 null => "No states",
                 1 => "No states, 1 rule",
@@ -57,12 +58,12 @@
             };
         }
 
-        if (Read(automation, nameof(Automation.CurrentState), automation.CurrentState) is not { } state)
+        if (Permissions.Read(automation, static automation => automation.CurrentState, null) is not { } state)
         {
             return Permissions.CanReadShown(automation, nameof(Automation.CurrentState)) ? "No current state" : null;
         }
 
-        return Read(automation, nameof(Automation.StateEnteredAt), automation.StateEnteredAt) is { } since
+        return Permissions.Read(automation, static automation => automation.StateEnteredAt, null) is { } since
             ? $"{state} since {AutomationTime.Format(TimeZone, since, TimeProvider.GetUtcNow())}"
             : state;
     }
@@ -72,7 +73,7 @@
             ? automation.GetRulesInOrder()
                 .Where(pair => Permissions.CanShow(pair.Value))
                 .Select(pair => (
-                    Read(pair.Value, nameof(AutomationRule.Name), pair.Value.Name) ?? pair.Key,
-                    Read(pair.Value, nameof(AutomationRule.Status), pair.Value.Status)))
+                    Permissions.Read(pair.Value, static rule => rule.Name, null) ?? pair.Key,
+                    Permissions.Read(pair.Value, static rule => rule.Status, null)))
             : [];
 }

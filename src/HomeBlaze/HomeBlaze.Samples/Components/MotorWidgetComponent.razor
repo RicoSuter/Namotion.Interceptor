@@ -1,3 +1,4 @@
+@using HomeBlaze.Authorization.Abstractions
 @using HomeBlaze.Components.Abstractions
 @using HomeBlaze.Components.Abstractions.Attributes
 @using HomeBlaze.Components.Controls
@@ -6,24 +7,24 @@
 @using Namotion.Interceptor.Registry.Abstractions
 
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(Motor))]
-@inherits PermissionsComponentBase
+@inject IUserPermissions Permissions
 @implements ISubjectComponent
 @inject PropertyWriter Writer
 
 @if (Subject is Motor motor)
 {
     // A value the roles hide is left out, with the bar, the colors and the alerts that follow it, or renders as missing.
-    var status = Read<MotorStatus>(motor, nameof(Motor.Status), motor.Status);
-    var currentSpeed = Read<int>(motor, nameof(Motor.CurrentSpeed), motor.CurrentSpeed);
-    var targetSpeed = Read<int>(motor, nameof(Motor.TargetSpeed), motor.TargetSpeed);
-    var temperature = Read(motor, nameof(Motor.Temperature), motor.Temperature);
-    var isAtTargetSpeed = Read<bool>(motor, nameof(Motor.IsAtTargetSpeed), motor.IsAtTargetSpeed);
+    MotorStatus? status = Permissions.TryRead(motor, static motor => motor.Status, out var shownStatus) ? shownStatus : null;
+    int? currentSpeed = Permissions.TryRead(motor, static motor => motor.CurrentSpeed, out var shownCurrentSpeed) ? shownCurrentSpeed : null;
+    int? targetSpeed = Permissions.TryRead(motor, static motor => motor.TargetSpeed, out var shownTargetSpeed) ? shownTargetSpeed : null;
+    var temperature = Permissions.Read(motor, static motor => motor.Temperature, null);
+    bool? isAtTargetSpeed = Permissions.TryRead(motor, static motor => motor.IsAtTargetSpeed, out var shownIsAtTargetSpeed) ? shownIsAtTargetSpeed : null;
     <MudPaper Class="pa-4" Elevation="2" Style="min-width: 280px;">
         <div class="d-flex align-center mb-3">
             <MudIcon Icon="@Icons.Material.Filled.Settings"
                      Color="@GetStatusColor(status)"
                      Class="mr-2" />
-            <MudText Typo="Typo.h6">@(Read(motor, nameof(Motor.Name), motor.Name) ?? "Motor")</MudText>
+            <MudText Typo="Typo.h6">@(Permissions.Read(motor, static motor => motor.Name, null) ?? "Motor")</MudText>
             <MudSpacer />
             @if (status is not null)
             {
@@ -88,7 +89,7 @@
         else if (isAtTargetSpeed == false && status == MotorStatus.Running)
         {
             <MudAlert Severity="Severity.Info" Dense="true" Class="mt-2">
-                Adjusting...@(Read<int>(motor, nameof(Motor.SpeedDelta), motor.SpeedDelta) is { } speedDelta ? $" ({speedDelta} RPM delta)" : "")
+                Adjusting...@(Permissions.TryRead(motor, static motor => motor.SpeedDelta, out var speedDelta) ? $" ({speedDelta} RPM delta)" : "")
             </MudAlert>
         }
     </MudPaper>

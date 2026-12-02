@@ -1,21 +1,22 @@
+@using global::HomeBlaze.Authorization.Abstractions
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(SampleDevice2))]
-@inherits PermissionsComponentBase
+@inject IUserPermissions Permissions
 @implements ISubjectComponent
 
 @if (Subject is SampleDevice2 device)
 {
     // A value the roles hide is left out or renders as missing.
-    var lightLevel = Read<double>(device, nameof(SampleDevice2.LightLevel), device.LightLevel);
+    double? lightLevel = Permissions.TryRead(device, static device => device.LightLevel, out var shownLightLevel) ? shownLightLevel : null;
     <MudPaper Class="pa-4">
         <MudStack Spacing="2">
             <MudStack Row="true" AlignItems="AlignItems.Center">
                 <MudIcon Icon="@Icons.Material.Filled.LightMode" Class="mr-2" />
-                <MudText Typo="Typo.h6">@(Read(device, nameof(SampleDevice2.Name), device.Name) ?? "Sample Device 2")</MudText>
+                <MudText Typo="Typo.h6">@(Permissions.Read(device, static device => device.Name, null) ?? "Sample Device 2")</MudText>
             </MudStack>
 
             <MudDivider />
 
-            @if (Read<bool>(device, nameof(SampleDevice2.IsDark), device.IsDark) == true)
+            @if (Permissions.Read(device, static device => device.IsDark, false))
             {
                 <MudAlert Severity="Severity.Info" Dense="true" Class="mb-2">
                     Low light level detected
