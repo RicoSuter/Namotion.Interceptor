@@ -4,7 +4,6 @@ using HomeBlaze.Abstractions;
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Automation.Blazor;
 using HomeBlaze.Components;
-using HomeBlaze.Components.Abstractions;
 using HomeBlaze.Components.Abstractions.Attributes;
 using HomeBlaze.Components.Components;
 using HomeBlaze.History.Abstractions;
@@ -18,8 +17,7 @@ namespace HomeBlaze.Host.Tests.Access.Guard;
 
 /// <summary>
 /// A widget shows a member of a subject only through <c>Permissions.Read</c>, <c>TryRead</c>, <c>ReadSubjects</c> or
-/// <c>TryReadSubjects</c> of <see cref="UserPermissionsReadExtensions"/> with a getter lambda, through <c>Read</c>,
-/// <c>Shown</c> or <c>CountShown</c> of <see cref="PermissionsComponentBase"/>, or through a helper in
+/// <c>TryReadSubjects</c> of <see cref="UserPermissionsReadExtensions"/> with a getter lambda, or through a helper in
 /// <see cref="CheckedHelpers"/>, so that a member the roles hide stays hidden.
 /// </summary>
 /// <remarks>
@@ -59,6 +57,8 @@ public partial class WidgetReadGuardTests
     private const string ContentNameReason = "Names the block in the edit and delete dialogs of the layout, which only a person who may change the page opens.";
 
     private const string EndpointReason = "The endpoint number of a component is its key in the device, which the label shows only for a component the viewer is shown.";
+
+    private const string UnitIdReason = "The unit id of a SunSpec unit is its key in Units, by which the widget orders the units the viewer is shown.";
 
     private const string RuleOrderReason = "Orders the rules that the widget shows, which it asks for only when the viewer is shown Rules.";
 
@@ -126,6 +126,7 @@ public partial class WidgetReadGuardTests
         [(typeof(GridLayoutWidget), typeof(RegisteredSubjectProperty), "GetValue()")] = ContentNameReason,
         [(typeof(HistoryChartWidget), typeof(RegisteredSubjectProperty), "GetValue()")] = ChartSeriesReason,
         [(typeof(Namotion.Devices.ZWave.HomeBlaze.ZWaveDeviceWidget), typeof(Namotion.Devices.ZWave.ZWaveComponent), nameof(Namotion.Devices.ZWave.ZWaveComponent.Endpoint))] = EndpointReason,
+        [(typeof(Namotion.Devices.SunSpec.HomeBlaze.SunSpecDeviceWidget), typeof(Namotion.Devices.SunSpec.SunSpecUnit), nameof(Namotion.Devices.SunSpec.SunSpecUnit.UnitId))] = UnitIdReason,
         [(typeof(HistoryChartWidget), typeof(IHistoryStore), nameof(IHistoryStore.CoverageRanges))] = StoreReason,
         [(typeof(HistoryChartWidget), typeof(IHistoryStore), nameof(IHistoryStore.SupportedAggregations))] = StoreReason,
     };
@@ -221,7 +222,7 @@ public partial class WidgetReadGuardTests
         public static WidgetScan Run()
         {
             var assemblies = LoadAssemblies();
-            var componentsName = typeof(PermissionsComponentBase).Assembly.GetName().Name;
+            var componentsName = typeof(SubjectComponentAttribute).Assembly.GetName().Name;
             var componentAssemblies = assemblies
                 .Where(assembly => assembly.GetReferencedAssemblies().Any(reference => reference.Name == componentsName))
                 .ToHashSet();

@@ -2,15 +2,14 @@ using System.Reflection;
 using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
 using HomeBlaze.Authorization.Abstractions;
-using HomeBlaze.Components.Abstractions;
 using Namotion.Interceptor.Registry.Abstractions;
 
 namespace HomeBlaze.Host.Tests.Access.Guard;
 
 /// <summary>
 /// Finds the unchecked reads of one method, and how it uses the lambdas it creates. Runs its compiled code over every branch
-/// on an evaluation stack that holds, in place of data, where each value comes from, which reads it was made from and which
-/// lambdas it is a delegate of, until nothing new arrives anywhere.
+/// on an evaluation stack that holds, in place of data, which reads each value was made from and which lambdas it is a
+/// delegate of, until nothing new arrives anywhere.
 /// </summary>
 internal sealed class MethodReadScan(MethodBase method, SubjectTypes subjectTypes)
 {
@@ -82,7 +81,7 @@ internal sealed class MethodReadScan(MethodBase method, SubjectTypes subjectType
             return;
         }
 
-        Execute(offset, instruction, stack);
+        Execute(instruction, stack);
 
         foreach (var target in instruction.Targets)
         {
@@ -95,12 +94,12 @@ internal sealed class MethodReadScan(MethodBase method, SubjectTypes subjectType
         }
     }
 
-    private void Execute(int offset, MethodInstruction instruction, Stack<StackValue> stack)
+    private void Execute(MethodInstruction instruction, Stack<StackValue> stack)
     {
         var opCode = instruction.OpCode;
         if (opCode.FlowControl == FlowControl.Call && instruction.Operand is MethodBase called)
         {
-            Call(offset, called, opCode == OpCodes.Newobj, stack);
+            Call(called, opCode == OpCodes.Newobj, stack);
         }
         else if (opCode == OpCodes.Ret)
         {
@@ -131,12 +130,11 @@ internal sealed class MethodReadScan(MethodBase method, SubjectTypes subjectType
             // that goes on is the same delegate, also when it comes from the field.
             stack.Pop();
         }
-        else if (opCode == OpCodes.Ldfld || opCode == OpCodes.Ldflda)
+        else if (instruction.IsConversion || opCode == OpCodes.Ldfld || opCode == OpCodes.Ldflda)
         {
-            var owner = stack.Pop();
-            stack.Push(owner with { Origin = $"{owner.Origin}.{((FieldInfo)instruction.Operand!).Name}", Text = null });
+            // A conversion or a field of a value is made from the same reads, so the value stays in its place.
         }
-        else if (!instruction.IsConversion && !instruction.IsLeave)
+        else if (!instruction.IsLeave)
         {
             ExecuteOther(instruction, stack);
         }
@@ -153,15 +151,10 @@ internal sealed class MethodReadScan(MethodBase method, SubjectTypes subjectType
             return;
         }
 
-        stack.Push(instruction.Operand switch
-        {
-            string text => StackValue.Unknown with { Text = text },
-            int variable => StackValue.Unknown with { Origin = $"{(instruction.OpCode.Name!.Contains("arg", StringComparison.Ordinal) ? "argument" : "local")} {variable}" },
-            _ => Combine(values)
-        });
+        stack.Push(Combine(values));
     }
 
-    private void Call(int offset, MethodBase called, bool isNew, Stack<StackValue> stack)
+    private void Call(MethodBase called, bool isNew, Stack<StackValue> stack)
     {
         var arguments = Pop(stack, called.GetParameters().Length + (called.IsStatic || isNew ? 0 : 1));
         var hasResult = isNew || (called is MethodInfo { ReturnType: var returnType } && returnType != typeof(void));
@@ -169,8 +162,7 @@ internal sealed class MethodReadScan(MethodBase method, SubjectTypes subjectType
 
         if (hasResult)
         {
-            // A property gives the same subject each time, the result of any other call is only known to be itself.
-            stack.Push(result with { Origin = IsGetter(called) ? $"{arguments[0].Origin}.{called.Name}" : $"call {offset}" });
+            stack.Push(result);
         }
         else
         {
@@ -180,12 +172,6 @@ internal sealed class MethodReadScan(MethodBase method, SubjectTypes subjectType
 
     private StackValue GetResult(MethodBase called, bool isNew, StackValue[] arguments)
     {
-        if (IsHelper(called))
-        {
-            UseInHelper(called, arguments);
-            return StackValue.Unknown;
-        }
-
         if (IsReadMethod(called))
         {
             UseInReadMethod(arguments);
@@ -203,7 +189,7 @@ internal sealed class MethodReadScan(MethodBase method, SubjectTypes subjectType
         {
             Use(arguments);
             var member = IsGetter(called) ? called.Name[GetterPrefix.Length..] : called.Name + "()";
-            return StackValue.Unknown with { Reads = [new PendingRead(called.DeclaringType!, member, arguments[0].Origin)] };
+            return StackValue.Unknown with { Reads = [(SubjectTypes.GetDefinition(called.DeclaringType!), member)] };
         }
 
         if (called.DeclaringType!.Namespace?.StartsWith("System", StringComparison.Ordinal) == true)
@@ -245,20 +231,6 @@ internal sealed class MethodReadScan(MethodBase method, SubjectTypes subjectType
         Use(arguments.Where((_, index) => index != 2));
     }
 
-    private static bool IsHelper(MethodBase called) =>
-        called.DeclaringType == typeof(PermissionsComponentBase) && called.Name is "Read" or "Shown" or "CountShown";
-
-    // The arguments are the component, the subject, the name of the property and its value. Read does not check whether the
-    // viewer is shown a subject that is the value.
-    private void UseInHelper(MethodBase called, StackValue[] arguments)
-    {
-        var isSubjectRead = called.Name == "Read" && subjectTypes.ContainsAny(called.GetGenericArguments()[0]);
-        Use(arguments[..3]);
-        _otherLambdas.UnionWith(arguments[3].Lambdas);
-        Use(arguments[3].Reads.Where(read =>
-            isSubjectRead || read.Member != arguments[2].Text || read.SubjectOrigin.Length == 0 || read.SubjectOrigin != arguments[1].Origin));
-    }
-
     // A lambda that a value is made from is used other than as a getter, such as to be invoked, stored or passed on.
     private void Use(IEnumerable<StackValue> values)
     {
@@ -269,13 +241,12 @@ internal sealed class MethodReadScan(MethodBase method, SubjectTypes subjectType
         }
     }
 
-    private void Use(IEnumerable<PendingRead> reads) =>
-        _uncheckedReads.UnionWith(reads.Select(read => (SubjectTypes.GetDefinition(read.SubjectType), read.Member)));
+    private void Use(IEnumerable<(Type SubjectType, string Member)> reads) => _uncheckedReads.UnionWith(reads);
 
     private StackValue Combine(StackValue[] values)
     {
         _otherLambdas.UnionWith(values.SelectMany(value => value.Lambdas));
-        return StackValue.Combine(values, string.Empty);
+        return StackValue.Combine(values);
     }
 
     private static StackValue[] Pop(Stack<StackValue> stack, int count)
@@ -293,29 +264,19 @@ internal sealed class MethodReadScan(MethodBase method, SubjectTypes subjectType
     private static int CountValues(StackBehaviour behavior) =>
         behavior is StackBehaviour.Pop0 or StackBehaviour.Push0 ? 0 : behavior.ToString().Split('_').Length;
 
-    /// <summary>A read whose value has not been used yet, with the origin of the subject.</summary>
-    private readonly record struct PendingRead(Type SubjectType, string Member, string SubjectOrigin);
-
     /// <summary>
-    /// A value on the evaluation stack: where it comes from, so that two values are known to be the same subject, or empty
-    /// when that is not known; the text when it is a constant; the reads it was made from; and the lambdas whose delegate it
-    /// may be.
+    /// A value on the evaluation stack: the reads it was made from, each with the subject class or interface, whose value has
+    /// not been used yet, and the lambdas whose delegate it may be.
     /// </summary>
-    private sealed record StackValue(string Origin, string? Text, HashSet<PendingRead> Reads, HashSet<MethodBase> Lambdas)
+    private sealed record StackValue(HashSet<(Type SubjectType, string Member)> Reads, HashSet<MethodBase> Lambdas)
     {
-        public static StackValue Unknown { get; } = new(string.Empty, null, [], []);
+        public static StackValue Unknown { get; } = new([], []);
 
-        public static StackValue Combine(StackValue[] values, string origin) =>
-            new(origin, null, [.. values.SelectMany(value => value.Reads)], []);
+        public static StackValue Combine(StackValue[] values) => new([.. values.SelectMany(value => value.Reads)], []);
 
-        public StackValue Merge(StackValue other) => new(
-            Origin == other.Origin ? Origin : string.Empty,
-            Text == other.Text ? Text : null,
-            [.. Reads, .. other.Reads],
-            [.. Lambdas, .. other.Lambdas]);
+        public StackValue Merge(StackValue other) => new([.. Reads, .. other.Reads], [.. Lambdas, .. other.Lambdas]);
 
-        public bool IsSameAs(StackValue other) =>
-            Origin == other.Origin && Text == other.Text && Reads.SetEquals(other.Reads) && Lambdas.SetEquals(other.Lambdas);
+        public bool IsSameAs(StackValue other) => Reads.SetEquals(other.Reads) && Lambdas.SetEquals(other.Lambdas);
     }
 }
 

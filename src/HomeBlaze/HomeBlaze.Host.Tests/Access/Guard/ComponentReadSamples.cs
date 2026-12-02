@@ -1,5 +1,4 @@
 using HomeBlaze.Authorization.Abstractions;
-using HomeBlaze.Components.Abstractions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
 using Namotion.Interceptor;
@@ -40,38 +39,16 @@ public partial class SampleSubject : ISampleState
 /// <summary>Components that read a <see cref="SampleSubject"/>, for the tests of <see cref="ComponentReadScanner"/>.</summary>
 internal static class ComponentReadSamples
 {
-    internal abstract class SampleComponent : PermissionsComponentBase
+    internal abstract class SampleComponent : ComponentBase
     {
         [Parameter]
         public SampleSubject? Subject { get; set; }
+
+        [Inject]
+        protected IUserPermissions Permissions { get; set; } = null!;
     }
 
     internal sealed class CheckedReads : SampleComponent
-    {
-        protected override void BuildRenderTree(RenderTreeBuilder builder)
-        {
-            if (Subject is not { } subject)
-            {
-                return;
-            }
-
-            var child = Shown(subject, nameof(SampleSubject.Child), subject.Child);
-            builder.AddContent(0, Read(subject, nameof(SampleSubject.Name), subject.Name) ?? "missing");
-            builder.AddContent(1, Read<bool>(subject, nameof(SampleSubject.IsOn), subject.IsOn) == true ? "on" : null);
-            builder.AddContent(2, Read(child, nameof(SampleSubject.Level), child?.Level));
-            builder.AddContent(3, child is null ? null : Read(child, nameof(SampleSubject.Name), child.Name));
-            builder.AddContent(4, CountShown(Subject, nameof(SampleSubject.Children), Subject?.Children));
-            builder.AddContent(5, subject is ISampleState state ? Read((IInterceptorSubject)state, nameof(ISampleState.Level), state.Level) : null);
-            foreach (var item in Shown(subject, nameof(SampleSubject.Children), subject.Children.OrderBy(value => value.GetHashCode())) ?? [])
-            {
-                builder.AddContent(6, (RenderFragment)(content => content.AddContent(0, Read(item, nameof(SampleSubject.Name), item.Name))));
-            }
-
-            _ = subject.Name;
-        }
-    }
-
-    internal sealed class CheckedPermissionReads : SampleComponent
     {
         protected override void BuildRenderTree(RenderTreeBuilder builder)
         {
@@ -92,6 +69,9 @@ internal static class ComponentReadSamples
             {
                 builder.AddContent(6, children.Concat(items).Count());
             }
+
+            builder.AddContent(7, child is null ? null : Permissions.Read(child, static s => s.Name, "missing"));
+            _ = subject?.Name;
         }
     }
 
@@ -172,31 +152,21 @@ internal static class ComponentReadSamples
         protected override void BuildRenderTree(RenderTreeBuilder builder) => builder.AddContent(0, Subject!.Describe());
     }
 
-    internal sealed class CheckOfAnotherProperty : SampleComponent
-    {
-        protected override void BuildRenderTree(RenderTreeBuilder builder) =>
-            builder.AddContent(0, Read(Subject, nameof(SampleSubject.Level), Subject!.Name));
-    }
-
-    internal sealed class CheckOfAnotherSubject : SampleComponent
-    {
-        protected override void BuildRenderTree(RenderTreeBuilder builder)
-        {
-            var child = Shown(Subject, nameof(SampleSubject.Child), Subject!.Child);
-            builder.AddContent(0, Read(Subject, nameof(SampleSubject.Name), child?.Name));
-        }
-    }
-
     internal sealed class ValueOfAnUncheckedChild : SampleComponent
     {
         protected override void BuildRenderTree(RenderTreeBuilder builder) =>
-            builder.AddContent(0, Read(Subject!.Child, nameof(SampleSubject.Name), Subject.Child?.Name));
+            builder.AddContent(0, Permissions.Read(Subject!.Child, static s => s.Name, null));
     }
 
-    internal sealed class ChildInRead : SampleComponent
+    internal sealed class ValueOfAShownChild : SampleComponent
     {
-        protected override void BuildRenderTree(RenderTreeBuilder builder) =>
-            builder.AddComponentParameter(0, nameof(Subject), Read(Subject, nameof(SampleSubject.Child), Subject!.Child));
+        protected override void BuildRenderTree(RenderTreeBuilder builder)
+        {
+            foreach (var item in Permissions.ReadSubjects(Subject, static s => s.Children))
+            {
+                builder.AddContent(0, item.Name);
+            }
+        }
     }
 
     internal sealed class ValueInTheFallback : SampleComponent

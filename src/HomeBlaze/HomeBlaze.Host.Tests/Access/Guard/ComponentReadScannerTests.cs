@@ -18,10 +18,8 @@ public class ComponentReadScannerTests
         { typeof(ValueOfAnInterface), typeof(ISampleState), nameof(ISampleState.Level) },
         { typeof(ValueOfARegisteredProperty), typeof(RegisteredSubjectProperty), "GetValue()" },
         { typeof(MethodOfTheSubject), typeof(SampleSubject), "Describe()" },
-        { typeof(CheckOfAnotherProperty), typeof(SampleSubject), nameof(SampleSubject.Name) },
-        { typeof(CheckOfAnotherSubject), typeof(SampleSubject), nameof(SampleSubject.Name) },
         { typeof(ValueOfAnUncheckedChild), typeof(SampleSubject), nameof(SampleSubject.Child) },
-        { typeof(ChildInRead), typeof(SampleSubject), nameof(SampleSubject.Child) },
+        { typeof(ValueOfAShownChild), typeof(SampleSubject), nameof(SampleSubject.Name) },
         { typeof(ValueInTheFallback), typeof(SampleSubject), nameof(SampleSubject.Child) },
         { typeof(GetterInvoked), typeof(SampleSubject), nameof(SampleSubject.Name) },
         { typeof(GetterPassedToAnotherMethod), typeof(SampleSubject), nameof(SampleSubject.Name) },
@@ -32,13 +30,11 @@ public class ComponentReadScannerTests
         { typeof(ValueInABaseClass), typeof(SampleSubject), nameof(SampleSubject.Name) },
     };
 
-    [Theory]
-    [InlineData(typeof(CheckedReads))]
-    [InlineData(typeof(CheckedPermissionReads))]
-    public void WhenEveryReadIsChecked_ThenNoneIsFound(Type component)
+    [Fact]
+    public void WhenEveryReadIsChecked_ThenNoneIsFound()
     {
         // Act
-        var reads = Scan(component);
+        var reads = Scan(typeof(CheckedReads));
 
         // Assert
         Assert.Empty(reads);
