@@ -33,6 +33,11 @@ internal static class PolicyCompiler
                 throw new AuthorizationException("A known action has no name.");
             }
 
+            if (SelectorText.IsInvalid(action.Name))
+            {
+                throw new AuthorizationException($"Known action '{action.Name}' has leading or trailing whitespace or an invisible character.");
+            }
+
             if (bits.ContainsKey(action.Name))
             {
                 continue;

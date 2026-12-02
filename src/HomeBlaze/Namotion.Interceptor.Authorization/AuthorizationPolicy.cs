@@ -100,10 +100,16 @@ public sealed class AuthorizationPolicy
         var bit = GetBit(action);
         var context = new MatchContext();
         context.SetMember(member);
-        var allowed = FindMatch(_allow, bit, isDeny: false, ref context);
-        var denied = FindMatch(_deny, bit, isDeny: true, ref context);
-        context.ReturnRentedState();
-        return new PermissionDecision(allowed, denied);
+        try
+        {
+            var allowed = FindMatch(_allow, bit, isDeny: false, ref context);
+            var denied = FindMatch(_deny, bit, isDeny: true, ref context);
+            return new PermissionDecision(allowed, denied);
+        }
+        finally
+        {
+            context.ReturnRentedState();
+        }
     }
 
     /// <summary>Answers <see cref="IsVisible(RegisteredSubject)"/> and, when the subject is hidden, says why.</summary>
@@ -184,9 +190,14 @@ public sealed class AuthorizationPolicy
     // Answers a question that is not part of a subject evaluation.
     private bool IsAllowedAlone(ulong bit, ref MatchContext context)
     {
-        var allowed = IsAllowed(bit, ref context);
-        context.ReturnRentedState();
-        return allowed;
+        try
+        {
+            return IsAllowed(bit, ref context);
+        }
+        finally
+        {
+            context.ReturnRentedState();
+        }
     }
 
     private CompiledRule? FindMatch(CompiledRule[] rules, ulong bit, bool isDeny, ref MatchContext context)

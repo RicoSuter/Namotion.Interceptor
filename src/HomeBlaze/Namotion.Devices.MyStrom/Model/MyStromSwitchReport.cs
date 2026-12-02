@@ -10,6 +10,8 @@ internal class MyStromSwitchReport
     [JsonPropertyName("Ws")]
     public decimal Ws { get; set; }
 
+    // Required, so that an error answered with a success status does not read as a relay that is off.
+    [JsonRequired]
     [JsonPropertyName("relay")]
     public bool IsRelayOn { get; set; }
 

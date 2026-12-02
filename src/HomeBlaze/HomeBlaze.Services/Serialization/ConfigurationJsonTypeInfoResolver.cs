@@ -14,8 +14,8 @@ namespace HomeBlaze.Services.Serialization;
 /// <summary>
 /// JSON type info resolver that:
 /// - Sets up polymorphism for IConfigurable with $type discriminator
-/// - Filters properties to only [Configuration] for IConfigurable types
-/// - Allows all properties for plain value objects
+/// - Writes only the properties marked [Configuration], on IConfigurable types and on plain value objects alike, so a
+///   property of a value object without the attribute is not written
 /// - Writes a [JsonExtensionData] property, which holds the keys a type read without a property of its own, back unfiltered
 /// - Reads a key that names a property without [Configuration] into the [JsonExtensionData] property of an IConfigurable
 ///   type that has one, instead of reading it without effect
