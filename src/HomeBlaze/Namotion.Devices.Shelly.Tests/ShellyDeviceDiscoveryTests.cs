@@ -2,6 +2,7 @@ using System.Net;
 using HomeBlaze.Abstractions.Discovery;
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Devices.Shelly.Model;
+using Namotion.Devices.Shelly.Tests.Testing;
 using Xunit;
 
 namespace Namotion.Devices.Shelly.Tests;
@@ -390,10 +391,5 @@ public class ShellyDeviceDiscoveryTests
             ServiceTypes.Add(serviceType);
             return Task.FromResult<IReadOnlyList<MulticastDnsServiceInstance>>(instances);
         }
-    }
-
-    private sealed class TestHttpClientFactory : IHttpClientFactory
-    {
-        public HttpClient CreateClient(string name) => new();
     }
 }
