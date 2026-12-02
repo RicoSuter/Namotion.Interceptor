@@ -26,13 +26,14 @@ public class HomeBlazeMcpConfigurationFactoryTests
         // Arrange
         var (room, _) = HomeBlazeMcpToolProviderTests.CreateTestSetup(isReadOnly: true);
         var services = CreateServices(services => services.AddHomeBlazeMcpToolProvider(_ => new StubToolProvider()));
+        var accessPolicy = TestAccessPolicies.Everything(room);
 
         // Act
-        var configuration = HomeBlazeMcpConfigurationFactory.Create(services, () => room, isReadOnly: false, TestAccessPolicies.Everything(room));
+        var configuration = HomeBlazeMcpConfigurationFactory.Create(services, () => room, isReadOnly: false, accessPolicy);
         var toolNames = new McpToolFactory(room, configuration).CreateTools().Select(tool => tool.Name).ToArray();
 
         // Assert
-        Assert.Same(TestAccessPolicies.Everything, configuration.AccessPolicy);
+        Assert.Same(accessPolicy, configuration.AccessPolicy);
         Assert.Contains("invoke_query", toolNames);
         Assert.Contains("invoke_operation", toolNames);
         Assert.Contains("stub_tool", toolNames);
@@ -203,7 +204,7 @@ public class HomeBlazeMcpConfigurationFactoryTests
         // Arrange
         var (room, _) = HomeBlazeMcpToolProviderTests.CreateTestSetup(isReadOnly: false);
         var configuration = HomeBlazeMcpConfigurationFactory.Create(
-            CreateServices(), () => room, isReadOnly: true, allowsAll ? AllowAllMcpAccessPolicy.Instance : TestAccessPolicies.Everything);
+            CreateServices(), () => room, isReadOnly: true, allowsAll ? AllowAllMcpAccessPolicy.Instance : TestAccessPolicies.Everything(room));
         var tools = new McpToolFactory(room, configuration).CreateTools().ToDictionary(tool => tool.Name);
 
         // Act
@@ -234,8 +235,8 @@ public class HomeBlazeMcpConfigurationFactoryTests
         var property = subject.TryGetProperty(nameof(TestThing.Temperature))!;
 
         // Act
-        var readOnly = HomeBlazeMcpConfigurationFactory.Create(CreateServices(), () => room, isReadOnly: true, TestAccessPolicies.Everything);
-        var readWrite = HomeBlazeMcpConfigurationFactory.Create(CreateServices(), () => room, isReadOnly: false, TestAccessPolicies.Everything);
+        var readOnly = HomeBlazeMcpConfigurationFactory.Create(CreateServices(), () => room, isReadOnly: true, TestAccessPolicies.Everything(room));
+        var readWrite = HomeBlazeMcpConfigurationFactory.Create(CreateServices(), () => room, isReadOnly: false, TestAccessPolicies.Everything(room));
 
         // Assert
         Assert.Equal(isAllowed, readOnly.IsAllowed(property, action));
