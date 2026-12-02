@@ -365,7 +365,7 @@ public sealed class AuthorizationServicePreviewTests : IDisposable
         var validError = service.ValidatePathPattern("/Kitchen");
         var invalidError = service.ValidatePathPattern("Kitchen");
         var warning = service.GetPathPatternWarning("/Kitchen");
-        var preview = service.PreviewPolicy(new AuthorizationRole { Name = "custom", Allow = [ReadPlain()] });
+        var preview = service.PreviewPolicy(new AuthorizationRole { Name = "custom", Allow = [ReadPlain()] }, PrincipalKind.NonHuman);
 
         // Assert
         Assert.Null(validError);

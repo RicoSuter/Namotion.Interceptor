@@ -15,7 +15,7 @@ public sealed class DenyRuleMatcherTests : IDisposable
     public DenyRuleMatcherTests()
     {
         var context = TestContext.Create();
-        _service = new AuthorizationService(context, new DefaultPathProvider('/'));
+        _service = new AuthorizationService(context, new DefaultPathProvider('/'), () => _root);
         _root = new TestRoot(context)
         {
             Children = new Dictionary<string, IInterceptorSubject> { ["Kitchen"] = new TagTestSubject() }
@@ -78,7 +78,7 @@ public sealed class DenyRuleMatcherTests : IDisposable
         var subject = (TagTestSubject)_root.Children["Kitchen"];
         var member = subject.TryGetRegisteredSubject()!.TryGetProperty(nameof(TagTestSubject.Plain))!;
         _root.Children = new Dictionary<string, IInterceptorSubject>();
-        var matcher = DenyRuleMatcher.Create(new PermissionRule { Paths = ["/Garden/**"], Actions = [PermissionAction.Read] }, new DefaultPathProvider('/'))!;
+        var matcher = DenyRuleMatcher.Create(new PermissionRule { Paths = ["/Garden/**"], Actions = [PermissionAction.Read] }, new DefaultPathProvider('/'), _root)!;
 
         // Act
         var matches = matcher.Matches(member);

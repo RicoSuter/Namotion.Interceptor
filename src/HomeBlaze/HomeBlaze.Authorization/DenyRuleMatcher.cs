@@ -58,6 +58,18 @@ public sealed class DenyRuleMatcher
     }
 
     /// <summary>
+    /// Creates the matcher of <paramref name="rule"/> with the path provider and the root of the graph that
+    /// <paramref name="authorizationService"/> compiles policies with, or null when the rule does not compile or the root
+    /// is not loaded.
+    /// </summary>
+    public static DenyRuleMatcher? Create(PermissionRule rule, AuthorizationService authorizationService)
+    {
+        ArgumentNullException.ThrowIfNull(authorizationService);
+
+        return authorizationService.Root is { } root ? Create(rule, authorizationService.PathProvider, root) : null;
+    }
+
+    /// <summary>
     /// Whether the rule matches <paramref name="member"/> for an action that applies to it, see
     /// <see cref="AuthorizationActions.AppliesTo"/>.
     /// </summary>

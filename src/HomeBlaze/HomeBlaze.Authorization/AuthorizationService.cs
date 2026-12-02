@@ -213,15 +213,9 @@ public sealed class AuthorizationService : IDisposable
     }
 
     /// <summary>
-    /// Creates the matcher of a deny rule, see <see cref="DenyRuleMatcher.Create"/>, with the path provider and the root of
-    /// the graph that policies are compiled with, or null when the rule does not compile or the root is not loaded.
+    /// The root of the graph that policies are compiled with, or null while it is not loaded.
     /// </summary>
-    public DenyRuleMatcher? CreateDenyRuleMatcher(PermissionRule rule)
-    {
-        ArgumentNullException.ThrowIfNull(rule);
-
-        return _rootProvider() is { } root ? DenyRuleMatcher.Create(rule, _pathProvider, root) : null;
-    }
+    internal IInterceptorSubject? Root => _rootProvider();
 
     /// <summary>
     /// The provider that path patterns in rules are parsed with and matched against, so that a user interface can show

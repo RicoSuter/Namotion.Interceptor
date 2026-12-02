@@ -294,7 +294,7 @@
         for (var index = 0; index < role.Deny.Length; index++)
         {
             var rule = role.Deny[index];
-            if (DenyRuleMatcher.Create(rule, AuthorizationService.PathProvider) is not { } matcher)
+            if (DenyRuleMatcher.Create(rule, AuthorizationService) is not { } matcher)
             {
                 continue;
             }

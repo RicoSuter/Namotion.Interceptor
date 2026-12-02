@@ -288,8 +288,9 @@ internal sealed class PermissionDecisions : IUserPermissions
 
         var parents = subject.Parents;
 
-        // Read after the parents, as the policy does: the registry clears it before it removes the last parent.
-        if (!subject.IsAttached || !CanAdministerAnyMember(subject))
+        // A registration that is no longer the subject's own is stale, as after the user left the graph; its parents are
+        // read first, as the policy reads them, so that the check sees them removed by then.
+        if (!ReferenceEquals(subject.Subject.TryGetRegisteredSubject(), subject) || !CanAdministerAnyMember(subject))
         {
             return false;
         }
