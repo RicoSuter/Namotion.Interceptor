@@ -346,10 +346,10 @@ public class WakeUpQueueTests
         // Act
         simulator.WakeUp(21);
 
-        // Assert
-        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[21].Endpoints[0].Supports(ZWaveCommandClassId.WakeUp));
+        // Assert: the command class is added before the status changes, so both are awaited.
+        await AsyncTestHelpers.WaitUntilAsync(() =>
+            controller.Nodes[21].Endpoints[0].Supports(ZWaveCommandClassId.WakeUp) && controller.Nodes[21].Status == ZWaveNodeStatus.Awake);
         Assert.Equal(1, controller.Nodes[21].Endpoints[0].SupportedCommandClasses[ZWaveCommandClassId.WakeUp]);
-        Assert.Equal(ZWaveNodeStatus.Awake, controller.Nodes[21].Status);
     }
 
     [Fact]
