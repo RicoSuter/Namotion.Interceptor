@@ -696,7 +696,9 @@ public sealed class ShellyDeviceAuthenticationTests : IAsyncLifetime
 
         // Assert
         await AsyncTestHelpers.WaitUntilAsync(() => !_device.IsWebSocketConnected);
-        Assert.Equal(0, _server.WebSocketCount);
+
+        // The fake device notices the closed connection on its own thread.
+        await AsyncTestHelpers.WaitUntilAsync(() => _server.WebSocketCount == 0);
     }
 
     [Fact]
