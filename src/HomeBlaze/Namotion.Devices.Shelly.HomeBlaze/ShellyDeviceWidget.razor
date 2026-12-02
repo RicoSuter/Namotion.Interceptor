@@ -1,7 +1,7 @@
 @using Namotion.Interceptor
 
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(ShellyDevice))]
-@inherits PermissionsComponentBase
+@inject IUserPermissions Permissions
 @implements ISubjectComponent
 
 @if (Subject is ShellyDevice device)
@@ -11,9 +11,9 @@
         <MudStack Spacing="2">
             <MudStack Row="true" AlignItems="AlignItems.Center">
                 <MudIcon Icon="@Icons.Material.Filled.Hub" Class="mr-2" />
-                <MudText Typo="Typo.h6">@(Read(device, nameof(ShellyDevice.Title), device.Title) ?? "Shelly Device")</MudText>
+                <MudText Typo="Typo.h6">@(Permissions.Read(device, static device => device.Title, null) ?? "Shelly Device")</MudText>
                 <MudSpacer />
-                @if (Read<bool>(device, nameof(ShellyDevice.IsConnected), device.IsConnected) is { } isConnected)
+                @if (Permissions.TryRead(device, static device => device.IsConnected, out var isConnected))
                 {
                     <MudChip T="string"
                              Size="Size.Small"
@@ -27,7 +27,7 @@
             <MudDivider />
 
             <MudStack Row="true" Spacing="4">
-                @if (CountShown(device, nameof(ShellyDevice.Switches), device.Switches) is > 0 and var switchCount)
+                @if (Permissions.ReadSubjects(device, static device => device.Switches).Count() is > 0 and var switchCount)
                 {
                     <MudStack>
                         <MudText Typo="Typo.caption">Switches</MudText>
@@ -35,7 +35,7 @@
                     </MudStack>
                 }
 
-                @if (CountShown(device, nameof(ShellyDevice.Covers), device.Covers) is > 0 and var coverCount)
+                @if (Permissions.ReadSubjects(device, static device => device.Covers).Count() is > 0 and var coverCount)
                 {
                     <MudStack>
                         <MudText Typo="Typo.caption">Covers</MudText>
@@ -43,16 +43,16 @@
                     </MudStack>
                 }
 
-                @if (Shown(device, nameof(ShellyDevice.EnergyMeter), device.EnergyMeter) is { } energyMeter)
+                @if (Permissions.Read(device, static device => device.EnergyMeter, null) is { } energyMeter)
                 {
-                    var power = Read(energyMeter, nameof(ShellyEnergyMeter.MeasuredPower), energyMeter.MeasuredPower);
+                    var power = Permissions.Read(energyMeter, static meter => meter.MeasuredPower, null);
                     <MudStack>
                         <MudText Typo="Typo.caption">Power</MudText>
                         <MudText Typo="Typo.h5">@(power?.ToString("F0") ?? "—") W</MudText>
                     </MudStack>
                 }
 
-                @if (CountShown(device, nameof(ShellyDevice.Inputs), device.Inputs) is > 0 and var inputCount)
+                @if (Permissions.ReadSubjects(device, static device => device.Inputs).Count() is > 0 and var inputCount)
                 {
                     <MudStack>
                         <MudText Typo="Typo.caption">Inputs</MudText>
@@ -61,7 +61,7 @@
                 }
             </MudStack>
 
-            @if (Read(device, nameof(ShellyDevice.HostAddress), device.HostAddress) is { } hostAddress)
+            @if (Permissions.Read(device, static device => device.HostAddress, null) is { } hostAddress)
             {
                 <MudButton Variant="Variant.Text"
                            Color="Color.Primary"

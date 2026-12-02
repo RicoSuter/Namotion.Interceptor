@@ -1,18 +1,18 @@
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(PushoverService))]
-@inherits PermissionsComponentBase
+@inject IUserPermissions Permissions
 @implements ISubjectComponent
 
 @if (Subject is PushoverService service)
 {
     // A value the roles hide is left out, and a target they hide is neither named nor counted.
-    var targets = Shown(service, nameof(PushoverService.Targets), service.Targets.Values)?.ToList();
+    var targets = Permissions.TryReadSubjects(service, static service => service.Targets, out var shownTargets) ? shownTargets.ToList() : null;
     <MudPaper Class="pa-4">
         <MudStack Spacing="2">
             <MudStack Row="true" AlignItems="AlignItems.Center">
                 <MudIcon Icon="@Icons.Material.Filled.NotificationsActive" Class="mr-2" />
-                <MudText Typo="Typo.h6">@(Read(service, nameof(PushoverService.Title), service.Title) ?? "Pushover")</MudText>
+                <MudText Typo="Typo.h6">@(Permissions.Read(service, static service => service.Title, "Pushover"))</MudText>
                 <MudSpacer />
-                @if (Read<ServiceStatus>(service, nameof(PushoverService.Status), service.Status) is { } status)
+                @if (Permissions.TryRead(service, static service => service.Status, out var status))
                 {
                     <MudChip T="string"
                              Size="Size.Small"
@@ -23,7 +23,7 @@
                 }
             </MudStack>
 
-            @if (Read(service, nameof(PushoverService.StatusMessage), service.StatusMessage) is { Length: > 0 } statusMessage)
+            @if (Permissions.Read(service, static service => service.StatusMessage, null) is { Length: > 0 } statusMessage)
             {
                 <MudText Typo="Typo.caption">@statusMessage</MudText>
             }
@@ -32,10 +32,10 @@
 
             @foreach (var target in targets ?? [])
             {
-                var targetStatus = Read<ServiceStatus>(target, nameof(PushoverTarget.Status), target.Status);
+                ServiceStatus? targetStatus = Permissions.TryRead(target, static target => target.Status, out var shownStatus) ? shownStatus : null;
                 <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
                     <MudIcon Icon="@Icons.Material.Filled.Person" Size="Size.Small" Color="@GetStatusColor(targetStatus)" />
-                    <MudText>@(Read(target, nameof(PushoverTarget.Title), target.Title) ?? "Target")</MudText>
+                    <MudText>@(Permissions.Read(target, static target => target.Title, "Target"))</MudText>
                 </MudStack>
             }
 
