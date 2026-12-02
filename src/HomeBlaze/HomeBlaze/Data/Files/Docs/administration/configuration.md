@@ -81,7 +81,7 @@ The file is plaintext, created with permissions that let only the user HomeBlaze
 
 `AutomationState/` holds one checkpoint file per automation with its current state and last runs, described in [Automations: The checkpoint](automation.md#the-checkpoint).
 
-`Matter/` holds the data of the Matter server's container, `Matter/Server`, described in [Matter](../devices/Matter.md#matter-server).
+`Matter/` holds the data of the Matter server's container in `Matter/Server`, including the fabric's keys, described in [Matter](../devices/Matter.md#matter-server).
 
 `OpcUa/` holds the certificate stores of the OPC UA client and server subjects, `OpcUa/Client/Pki` and `OpcUa/Server/Pki`, described in [OPC UA](opc-ua.md#certificates).
 

@@ -18,7 +18,9 @@ sudo install -d -m 700 -o 1000 -g 1000 data/Matter/Server
 docker compose --profile matter up -d
 ```
 
-The server listens only on the Unix socket `data/Matter/Server/matter.sock`, which HomeBlaze sees as `/data/Matter/Server/matter.sock` through its own `data` mount, so no port is opened on the network. Back up `data/Matter/Server` with the rest of the data folder: it holds the fabric's keys, and without them every device has to be commissioned again. Restore it with `sudo cp -a`, so the files keep their owner.
+With the `updater` profile on, start it as described in [Optional services](../administration/installation.md#optional-services).
+
+The server listens only on the Unix socket `data/Matter/Server/matter.sock`, which HomeBlaze sees as `/data/Matter/Server/matter.sock` through its own `data` mount, so no port is opened on the network. Back up `data/Matter/Server` with the rest of the [data folder](../administration/installation.md#data-folder): it holds the fabric's keys, and without them every device has to be commissioned again.
 
 ### Controller
 
@@ -115,7 +117,7 @@ matterjs-server has no authentication: whoever reaches its socket or port contro
 ## Troubleshooting
 
 - **"bind source path does not exist" when starting the profile**: `data/Matter/Server` is missing; create it with the setup command.
-- **Status `Error` with a message about the socket**: the `matter` profile is not running, or `data/Matter/Server` is not owned by user 1000. Run the setup command again, which fixes the folder's owner but doesn't change the owner of files already in the folder. Check `docker compose --profile matter logs matter-server`.
+- **Status `Error` with a message about the socket**: the `matter` profile is not running, or `data/Matter/Server` is not owned by user 1000. Fix the owner with `sudo chown -R 1000:1000 data/Matter/Server`. Check `docker compose --profile matter logs matter-server`.
 - **"The Matter server has schema version ..."**: the server is older than matterjs-server 1.6; update the image.
 - **Device not found during commissioning**: the device is not in pairing mode, or IPv6 or mDNS does not reach it. The server must run with host networking on the same network as the device.
 - **A bridged device shows no values**: the bridge reports it unreachable; check the device in the bridge's own app.
@@ -154,7 +156,7 @@ Nodes, devices and clusters are keyed by their Matter IDs in the protocol's type
 
 ### One storage folder per subject
 
-The server's data is in `data/Matter/Server`, one folder per container of the Matter controller.
+Each container of the Matter controller keeps its data in its own folder under `data/Matter`; the server's is `data/Matter/Server`.
 
 - Why: one folder per subject, with room for more containers such as a Thread border router; each container mounts only its own folder, so it cannot reach a sibling's files.
 - Alternatives: (A) `data/Matter` for the server, with sibling containers in folders like `data/Thread` beside it, which spreads one subject over several top-level folders; (B) nested folders, which would put the other containers' files inside the server's mount.
