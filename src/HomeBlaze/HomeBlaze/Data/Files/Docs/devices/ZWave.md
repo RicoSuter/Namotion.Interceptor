@@ -129,7 +129,7 @@ Once the stick assigned a number to the device, the hub deletes the saved name, 
 
 **Battery devices** stay awake only for a short time after they were added. If such a device falls asleep too early, its `InterviewMessage` says so: wake it, usually by pressing its button, and the interview continues.
 
-**Start Pairing** and **Start Removing Device** require administration, so only a full administrator starts them, and agents and `/mcp` clients can't. Automations can't start a removal, because it needs a confirmation.
+**Start Pairing** and **Start Removing Device** require administration, so only a full administrator starts them, and agents, automations and `/mcp` clients can't.
 
 ### Removing a Device
 
