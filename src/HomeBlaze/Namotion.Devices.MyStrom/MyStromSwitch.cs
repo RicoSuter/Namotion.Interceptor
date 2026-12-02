@@ -246,6 +246,7 @@ public partial class MyStromSwitch : BackgroundService,
                 {
                     connectTimeout.CancelAfter(PollRequestTimeout);
                     await FetchInformationAsync(client, connectTimeout.Token);
+                    await EnsureApiTokenIsRequiredAsync(client, connectTimeout.Token);
                 }
 
                 Status = ServiceStatus.Running;
@@ -351,14 +352,44 @@ public partial class MyStromSwitch : BackgroundService,
     /// Sends a request to the switch, with the API token when one is set.
     /// </summary>
     /// <exception cref="HttpRequestException">The request failed or the switch did not answer it with success.</exception>
-    private async Task<HttpResponseMessage> GetAsync(HttpClient client, string pathAndQuery, CancellationToken cancellationToken)
+    /// <summary>
+    /// When an API token is set, reads /report without it and fails when the switch answers with a report.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">An API token is set, but the switch does not require one.</exception>
+    private async Task EnsureApiTokenIsRequiredAsync(HttpClient client, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(ApiToken))
+        {
+            return;
+        }
+
+        // How a switch rejects a missing token is not documented, so only a readable report counts as not required.
+        try
+        {
+            using var response = await GetAsync(client, "/report", cancellationToken, sendsApiToken: false);
+            if (await response.Content.ReadFromJsonAsync<MyStromSwitchReport>(cancellationToken) is null)
+            {
+                return;
+            }
+        }
+        catch (Exception exception) when (exception is HttpRequestException { StatusCode: not null } or JsonException)
+        {
+            return;
+        }
+
+        throw new InvalidOperationException(
+            "An API token is set, but the switch does not require one. Set it on the switch, or remove it here.");
+    }
+
+    private async Task<HttpResponseMessage> GetAsync(
+        HttpClient client, string pathAndQuery, CancellationToken cancellationToken, bool sendsApiToken = true)
     {
         // Never log the request: its text contains the token.
         using var request = new HttpRequestMessage(HttpMethod.Get, $"http://{HostAddress}{pathAndQuery}");
 
         // Read after the host address: the settings remove the token before they change the host address, so that the
         // token of the previous host is never sent to the new one.
-        var apiToken = ApiToken?.Trim();
+        var apiToken = sendsApiToken ? ApiToken?.Trim() : null;
         var hasApiToken = !string.IsNullOrEmpty(apiToken);
         if (hasApiToken)
         {

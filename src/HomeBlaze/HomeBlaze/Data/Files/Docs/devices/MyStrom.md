@@ -37,12 +37,12 @@ By default, anyone on the local network can read the switch and turn its relay o
 HomeBlaze sends the token in the `Token` header of every request to the switch, and no such header while `ApiToken` is empty. To set a token:
 
 1. Choose a long, random token, different for each switch.
-2. Enter it in the settings of the switch in HomeBlaze and save. It is used at once.
-3. Keep a copy of the token in a safe place, such as a password manager, because HomeBlaze does not show it again.
-4. Open the web interface of the switch at its IP address in a browser, or with **Open Web UI** in the settings. Check its other settings first, because you may not be able to open it again after the next step.
-5. Choose **Advanced** in its menu, keep **Enable REST API** checked, enter the same token under **Token (optional)** and click **Save**. The labels may vary by firmware. The **Password** field on the start page is for the WiFi network, not the token.
+2. Keep a copy of the token in a safe place, such as a password manager, because HomeBlaze does not show it again.
+3. Open the web interface of the switch at its IP address in a browser, or with **Open Web UI** in the settings. Check its other settings first, because you may not be able to open it again after the next step.
+4. Choose **Advanced** in its menu, keep **Enable REST API** checked, enter the token under **Token (optional)** and click **Save**. The labels may vary by firmware. The **Password** field on the start page is for the WiFi network, not the token.
+5. Enter the same token in the settings of the switch in HomeBlaze and save. It is used at once. Between steps 4 and 5, HomeBlaze cannot read the switch.
 
-If the two tokens do not match, HomeBlaze cannot access the switch.
+If the two tokens do not match, HomeBlaze cannot access the switch. When a token is set in HomeBlaze, every connection also reads `/report` once without it. If the switch answers with a report, it does not require the token: the switch shows an error and is not polled, so that a token that was never set on the switch does not look like protection. HomeBlaze checks again after the retry interval, or at once when the settings are saved.
 
 Once the token is set, the web interface, and with it **Open Web UI**, may no longer be accessible. The myStrom API documentation does not say how to change or remove the token then. Removing it in HomeBlaze does not remove it from the switch.
 
