@@ -759,6 +759,9 @@ public sealed class AuthorizationServiceTests : IDisposable
         Assert.Same(AuthorizationPolicy.DenyAll, customResult.Policy);
         Assert.Equal(AuthorizationService.GraphNotLoadedError, customResult.Error);
         await StatusAssert.EqualAsync($"The name '{BuiltInRoles.ReaderName}' is reserved for a built-in role.", () => reserved.Status);
+        // Writes the statuses of every role from the current snapshot before returning.
+        service.SetPrincipalRoles(new object(), ["custom"]);
+        Assert.Equal(1, custom.UsedByAgents);
         Assert.Null(custom.Status);
         Assert.Empty(service.GetUnavailableRoles());
         GC.KeepAlive(holder);

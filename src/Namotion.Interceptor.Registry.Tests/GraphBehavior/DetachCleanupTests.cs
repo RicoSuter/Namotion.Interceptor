@@ -360,6 +360,41 @@ public class DetachCleanupTests
     }
 
     [Fact]
+    public void WhenSubjectsAreUnregisteredAndRegisteredAgain_ThenEveryParentOfARegisteredSubjectBelongsToARegisteredSubject()
+    {
+        // Arrange: root -> Mother (a) -> Mother (b) -> Children[0] (c), and c also held by root.Father
+        var context = InterceptorSubjectContext
+            .Create()
+            .WithRegistry();
+
+        var registry = context.GetService<ISubjectRegistry>();
+        var c = new Person { FirstName = "C" };
+        var b = new Person { FirstName = "B", Children = [c] };
+        var a = new Person { FirstName = "A", Mother = b };
+        var root = new Person(context) { FirstName = "Root", Mother = a, Father = c };
+        var oldA = a.TryGetRegisteredSubject()!;
+        var aContext = ((IInterceptorSubject)a).Context;
+        var rootContext = ((IInterceptorSubject)root).Context;
+
+        // Act: a is unregistered and registered again through its context, b is detached, and c keeps its other parent
+        aContext.RemoveFallbackContext(rootContext);
+        aContext.AddFallbackContext(rootContext);
+        a.Mother = null;
+
+        // Assert
+        Assert.NotSame(oldA, a.TryGetRegisteredSubject());
+        foreach (var registered in registry.KnownSubjects.Values)
+        {
+            foreach (var parent in registered.Parents)
+            {
+                Assert.Same(parent.Property.Parent, registry.TryGetRegisteredSubject(parent.Property.Parent.Subject));
+            }
+        }
+
+        Assert.Same(root, Assert.Single(c.TryGetRegisteredSubject()!.Parents).Property.Parent.Subject);
+    }
+
+    [Fact]
     public void WhenSubjectDetaches_ThenRegistrySnapshotCachesDoNotRetainIt()
     {
         // Arrange

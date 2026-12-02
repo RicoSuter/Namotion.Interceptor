@@ -80,7 +80,7 @@ public sealed class AuthorizationPolicy
         return IsAllowed(member, PolicyCompiler.ReadBit);
     }
 
-    /// <summary>Whether at least one member of the subject is readable and the subject is reachable from a root through readable subject-holding properties.</summary>
+    /// <summary>Whether at least one member of the subject is readable and the subject is reachable from the configured root through readable subject-holding properties.</summary>
     public bool IsVisible(RegisteredSubject subject) => ExplainVisibility(subject).IsVisible;
 
     /// <summary>Whether the member may be written.</summary>
@@ -115,9 +115,9 @@ public sealed class AuthorizationPolicy
     {
         ArgumentNullException.ThrowIfNull(subject);
 
-        // The version validates only reads of the registry that holds this instance. An instance that the context's
-        // registry does not hold is detached, is being attached, or belongs to another graph's registry; no walk over
-        // it could be validated, so it is hidden.
+        // The version validates only reads of the registry in the subject's context, and only from an instance it holds.
+        // Without that registry, and in an attempt where it does not hold the instance (detached, being attached, or
+        // registered by another graph's registry), no walk could be validated, so the subject is hidden.
         if (!AuthorizationGraph.TryCreate(subject, _root, out var graph))
         {
             return new VisibilityDecision(isVisible: false, hasReadableMember: false, deniedProperty: null);
@@ -346,7 +346,8 @@ public sealed class AuthorizationPolicy
             return sharedState.GetPaths(subject, _pathProvider, Limits.MaxPaths, context.Graph, out context.ReleasablePathsStart);
         }
 
-        // Only the registry that holds this instance validates reads of its paths; without one the paths are unknown.
+        // Only the registry in the subject's context validates reads of its paths, and only from an instance it holds.
+        // Otherwise the paths are unknown.
         if (!AuthorizationGraph.TryCreate(subject, _root, out var graph))
         {
             return PathList.Unknown;
@@ -358,7 +359,7 @@ public sealed class AuthorizationPolicy
         while (read.TryBegin())
         {
             state.Clear();
-            var paths = state.BuildPaths(subject, _pathProvider, Limits.MaxPaths, graph);
+            var paths = graph.IsCurrent(subject) ? state.BuildPaths(subject, _pathProvider, Limits.MaxPaths, graph) : PathList.Unknown;
             if (read.TryEnd())
             {
                 return paths;
@@ -386,10 +387,11 @@ public sealed class AuthorizationPolicy
         return false;
     }
 
-    // True when some chain of readable subject-holding properties of attached subjects leads to a root. Otherwise
-    // deniedProperty is the first unreadable link found in depth-first order, or stays null when every chain returns to
-    // a subject already walked or passes a subject that is no longer attached. Iterative, so a deep graph cannot
-    // overflow the stack; a cursor with untried parents waits in pending, which a single-parent chain never needs.
+    // True when some chain of readable subject-holding properties leads to the configured root. Otherwise deniedProperty
+    // is the first unreadable link found in depth-first order, or stays null when every chain returns to a subject
+    // already walked or ends at a subject without parents other than the configured root. The subject must be current
+    // in the attempt. Iterative, so a deep graph cannot overflow the stack; a cursor with untried parents waits in
+    // pending, which a single-parent chain never needs.
     private bool IsReachable(RegisteredSubject subject, EvaluationState state, AuthorizationGraph graph, PathList subjectPaths, ref RegisteredSubjectProperty? deniedProperty)
     {
         HashSet<RegisteredSubject>? visited = null;
@@ -432,21 +434,17 @@ public sealed class AuthorizationPolicy
         return true;
     }
 
-    // Only a parentless trusted root completes the walk. A stale registration or a cycle ends this branch.
+    // Only the configured root without parents completes the walk; another subject without parents or a cycle ends
+    // this branch.
     private static bool TryEnter(
         AuthorizationGraph graph, RegisteredSubject subject, int depth, ref HashSet<RegisteredSubject>? visited, out ParentCursor cursor, out bool isRoot)
     {
         cursor = default;
         isRoot = false;
         var parents = subject.Parents;
-        if (!graph.IsCurrent(subject))
-        {
-            return false;
-        }
-
         if (parents.Length == 0)
         {
-            isRoot = graph.IsTrustedRoot(subject.Subject);
+            isRoot = graph.IsConfiguredRoot(subject.Subject);
             return false;
         }
 
@@ -493,6 +491,7 @@ public sealed class AuthorizationPolicy
     }
 
     private readonly record struct ParentCursor(ImmutableArray<SubjectPropertyParent> Parents, int Next, int Depth);
+
     // The facts one question derives, each at most once and only when a rule needs it.
     private struct MatchContext
     {
