@@ -16,10 +16,10 @@ public class SubjectPathsTests
         // Arrange
         var context = CreateContext();
         var grandfather = new Person(context);
-        _ = new Person(context) { Father = new Person(context) { Father = grandfather } };
+        var root = new Person(context) { Father = new Person(context) { Father = grandfather } };
 
         // Act
-        var complete = TryGetPaths(Registered(grandfather), DefaultPathProvider.Instance, MaxPaths, out var paths);
+        var complete = TryGetPaths(root, Registered(grandfather), DefaultPathProvider.Instance, MaxPaths, out var paths);
 
         // Assert
         Assert.True(complete);
@@ -36,7 +36,7 @@ public class SubjectPathsTests
         root.Children = [shared];
 
         // Act
-        var complete = TryGetPaths(Registered(shared), DefaultPathProvider.Instance, MaxPaths, out var paths);
+        var complete = TryGetPaths(root, Registered(shared), DefaultPathProvider.Instance, MaxPaths, out var paths);
 
         // Assert
         Assert.True(complete);
@@ -55,7 +55,7 @@ public class SubjectPathsTests
         root.Children = [middle];
 
         // Act
-        var complete = TryGetPaths(Registered(leaf), DefaultPathProvider.Instance, MaxPaths, out var paths);
+        var complete = TryGetPaths(root, Registered(leaf), DefaultPathProvider.Instance, MaxPaths, out var paths);
 
         // Assert
         Assert.True(complete);
@@ -68,13 +68,13 @@ public class SubjectPathsTests
     }
 
     [Fact]
-    public void WhenSubjectHasNoParents_ThenNoPathIsWrittenAndTheSetIsComplete()
+    public void WhenSubjectIsATrustedRoot_ThenNoPathIsWrittenAndTheSetIsComplete()
     {
         // Arrange
         var root = new Person(CreateContext());
 
         // Act
-        var complete = TryGetPaths(Registered(root), DefaultPathProvider.Instance, MaxPaths, out var paths);
+        var complete = TryGetPaths(root, Registered(root), DefaultPathProvider.Instance, MaxPaths, out var paths);
 
         // Assert
         Assert.True(complete);
@@ -93,7 +93,7 @@ public class SubjectPathsTests
         root.Children = [middle];
 
         // Act
-        var complete = TryGetPaths(Registered(leaf), new ExcludingPathProvider(nameof(Person.Mother)), MaxPaths, out var paths);
+        var complete = TryGetPaths(root, Registered(leaf), new ExcludingPathProvider(nameof(Person.Mother)), MaxPaths, out var paths);
 
         // Assert
         Assert.False(complete);
@@ -108,10 +108,10 @@ public class SubjectPathsTests
         var first = new Person(context);
         var second = new Person(context) { Father = first };
         first.Father = second;
-        _ = new Person(context) { Mother = first };
+        var root = new Person(context) { Mother = first };
 
         // Act
-        var complete = TryGetPaths(Registered(first), DefaultPathProvider.Instance, MaxPaths, out var paths);
+        var complete = TryGetPaths(root, Registered(first), DefaultPathProvider.Instance, MaxPaths, out var paths);
 
         // Assert
         Assert.True(complete);
@@ -128,7 +128,7 @@ public class SubjectPathsTests
         root.Children = [shared];
 
         // Act
-        var complete = TryGetPaths(Registered(shared), DefaultPathProvider.Instance, maxPaths: 2, out var paths);
+        var complete = TryGetPaths(root, Registered(shared), DefaultPathProvider.Instance, maxPaths: 2, out var paths);
 
         // Assert
         Assert.False(complete);
@@ -145,7 +145,7 @@ public class SubjectPathsTests
         root.Children = [shared];
 
         // Act
-        var complete = TryGetPaths(Registered(shared), DefaultPathProvider.Instance, maxPaths: 3, out var paths);
+        var complete = TryGetPaths(root, Registered(shared), DefaultPathProvider.Instance, maxPaths: 3, out var paths);
 
         // Assert
         Assert.True(complete);
@@ -157,6 +157,7 @@ public class SubjectPathsTests
     {
         // Arrange
         var context = CreateContext();
+        var root = new TestItem(context);
         var items = Enumerable.Range(0, 8).Select(_ => new TestItem(context) { Value = "v" }).ToArray();
         for (var i = 0; i < items.Length; i++)
         {
@@ -167,9 +168,8 @@ public class SubjectPathsTests
                 .ToDictionary(entry => entry.index.ToString(), entry => entry.item);
         }
 
-
         // Act
-        var complete = TryGetPaths(Registered(items[0]), DefaultPathProvider.Instance, MaxPaths, out var paths);
+        var complete = TryGetPaths(root, Registered(items[0]), DefaultPathProvider.Instance, MaxPaths, out var paths);
 
         // Assert
         Assert.False(complete);
@@ -187,14 +187,14 @@ public class SubjectPathsTests
             Name = "kitchen",
             Children = new Dictionary<string, TestInlineContainer> { ["Light"] = light }
         };
-        _ = new TestInlineContainer(context)
+        var root = new TestInlineContainer(context)
         {
             Name = "root",
             Children = new Dictionary<string, TestInlineContainer> { ["Kitchen"] = kitchen }
         };
 
         // Act
-        var complete = TryGetPaths(Registered(light), DefaultPathProvider.Instance, MaxPaths, out var paths);
+        var complete = TryGetPaths(root, Registered(light), DefaultPathProvider.Instance, MaxPaths, out var paths);
 
         // Assert
         Assert.True(complete);
@@ -207,14 +207,14 @@ public class SubjectPathsTests
         // Arrange
         var context = CreateContext();
         var child = new TestInlineContainer(context) { Name = "child" };
-        _ = new TestInlineContainer(context)
+        var root = new TestInlineContainer(context)
         {
             Name = "root",
             Children = new Dictionary<string, TestInlineContainer> { ["Name"] = child }
         };
 
         // Act
-        var complete = TryGetPaths(Registered(child), DefaultPathProvider.Instance, MaxPaths, out var paths);
+        var complete = TryGetPaths(root, Registered(child), DefaultPathProvider.Instance, MaxPaths, out var paths);
 
         // Assert
         Assert.True(complete);
@@ -234,7 +234,7 @@ public class SubjectPathsTests
             Label = "label",
             Children = new Dictionary<string, TestShadowedInlineContainer> { ["a.b"] = child }
         };
-        _ = new TestShadowedInlineContainer(context)
+        var root = new TestShadowedInlineContainer(context)
         {
             Name = "root",
             Label = "label",
@@ -242,7 +242,7 @@ public class SubjectPathsTests
         };
 
         // Act
-        var complete = TryGetPaths(Registered(child), pathProvider, MaxPaths, out var paths);
+        var complete = TryGetPaths(root, Registered(child), pathProvider, MaxPaths, out var paths);
 
         // Assert
         Assert.False(complete);
@@ -262,7 +262,7 @@ public class SubjectPathsTests
         var root = new Person(context) { Father = new Person(context) { Mother = grandfather } };
 
         // Act
-        var isComplete = TryGetPaths(Registered(grandfather), DefaultPathProvider.Instance, MaxPaths, out var paths);
+        var isComplete = TryGetPaths(root, Registered(grandfather), DefaultPathProvider.Instance, MaxPaths, out var paths);
 
         // Assert
         AssertLinksMatchRegistry(root, grandfather, DefaultPathProvider.Instance, isComplete, paths, [[new PathLink("Father", null), new PathLink("Mother", null)]]);
@@ -277,7 +277,7 @@ public class SubjectPathsTests
         var root = new TestItem(context) { Children = new Dictionary<string, TestItem> { ["Entry"] = child } };
 
         // Act
-        var isComplete = TryGetPaths(Registered(child), DefaultPathProvider.Instance, MaxPaths, out var paths);
+        var isComplete = TryGetPaths(root, Registered(child), DefaultPathProvider.Instance, MaxPaths, out var paths);
 
         // Assert
         AssertLinksMatchRegistry(root, child, DefaultPathProvider.Instance, isComplete, paths, [[new PathLink("Children", "Entry")]], unofferedSpellings: ["Entry"]);
@@ -292,7 +292,7 @@ public class SubjectPathsTests
         var root = new Person(context) { Children = [new Person(context), child] };
 
         // Act
-        var isComplete = TryGetPaths(Registered(child), DefaultPathProvider.Instance, MaxPaths, out var paths);
+        var isComplete = TryGetPaths(root, Registered(child), DefaultPathProvider.Instance, MaxPaths, out var paths);
 
         // Assert
         AssertLinksMatchRegistry(root, child, DefaultPathProvider.Instance, isComplete, paths, [[new PathLink("Children", "1")]], unofferedSpellings: ["1"]);
@@ -313,7 +313,7 @@ public class SubjectPathsTests
         };
 
         // Act
-        var isComplete = TryGetPaths(Registered(light), DefaultPathProvider.Instance, MaxPaths, out var paths);
+        var isComplete = TryGetPaths(root, Registered(light), DefaultPathProvider.Instance, MaxPaths, out var paths);
 
         // Assert
         AssertLinksMatchRegistry(root, light, DefaultPathProvider.Instance, isComplete, paths, [[new PathLink("Children", "Kitchen", "Kitchen", "Children", "Kitchen"), new PathLink("Children", "Light", "Light", "Children", "Light")]]);
@@ -328,7 +328,7 @@ public class SubjectPathsTests
         var root = new TestInlineContainer(context) { Children = new Dictionary<string, TestInlineContainer> { ["Name"] = child } };
 
         // Act
-        var isComplete = TryGetPaths(Registered(child), DefaultPathProvider.Instance, MaxPaths, out var paths);
+        var isComplete = TryGetPaths(root, Registered(child), DefaultPathProvider.Instance, MaxPaths, out var paths);
 
         // Assert
         AssertLinksMatchRegistry(root, child, DefaultPathProvider.Instance, isComplete, paths, [[new PathLink("Children", "Name", null, "Children", "Name")]], unofferedSpellings: ["Name"]);
@@ -351,7 +351,7 @@ public class SubjectPathsTests
         string[] unofferedSpellings = isReadBare || key.Length == 0 ? [] : [key];
 
         // Act
-        var isComplete = TryGetPaths(Registered(child), DefaultPathProvider.Instance, MaxPaths, out var paths);
+        var isComplete = TryGetPaths(root, Registered(child), DefaultPathProvider.Instance, MaxPaths, out var paths);
 
         // Assert
         AssertLinksMatchRegistry(root, child, DefaultPathProvider.Instance, isComplete, paths, [[new PathLink("Children", key, isReadBare ? key : null, "Children", isReadBare ? key : null)]], unofferedSpellings);
@@ -370,7 +370,7 @@ public class SubjectPathsTests
         var pathProvider = new AttributeBasedPathProvider("test");
 
         // Act
-        var isComplete = TryGetPaths(Registered(child), pathProvider, MaxPaths, out var paths);
+        var isComplete = TryGetPaths(root, Registered(child), pathProvider, MaxPaths, out var paths);
 
         // Assert
         AssertLinksMatchRegistry(root, child, pathProvider, isComplete, paths, [[new PathLink(null, "CNC01", "CNC01", "Children", "CNC01")]], unofferedSpellings: ["Children[CNC01]"]);
@@ -386,7 +386,7 @@ public class SubjectPathsTests
         Member(home, nameof(Home.Wifi)).AddAttribute("Garage", typeof(string), _ => "x", null);
 
         // Act
-        var isComplete = TryGetPaths(Registered(garage), Policies.SlashPaths, MaxPaths, out var paths);
+        var isComplete = TryGetPaths(home, Registered(garage), Policies.SlashPaths, MaxPaths, out var paths);
 
         // Assert
         AssertLinksMatchRegistry(home, garage, Policies.SlashPaths, isComplete, paths, [[new PathLink("Areas", "Garage", null, "Areas", "Garage")]], unofferedSpellings: ["Garage"]);
@@ -402,7 +402,7 @@ public class SubjectPathsTests
         Member(home, nameof(Home.Wifi)).AddAttribute("Areas", typeof(string), _ => "x", null);
 
         // Act
-        var isComplete = TryGetPaths(Registered(garage), Policies.SlashPaths, MaxPaths, out var paths);
+        var isComplete = TryGetPaths(home, Registered(garage), Policies.SlashPaths, MaxPaths, out var paths);
 
         // Assert
         AssertLinksMatchRegistry(home, garage, Policies.SlashPaths, isComplete, paths, [[new PathLink(null, "Garage", "Garage", "Areas", "Garage")]], unofferedSpellings: ["Areas[Garage]"]);
@@ -418,7 +418,7 @@ public class SubjectPathsTests
         home.Areas = new Dictionary<string, Room> { ["Kitchen"] = new Room { Neighbor = bedroom } };
 
         // Act
-        var isComplete = TryGetPaths(Registered(lamp), Policies.SlashPaths, MaxPaths, out var paths);
+        var isComplete = TryGetPaths(home, Registered(lamp), Policies.SlashPaths, MaxPaths, out var paths);
 
         // Assert
         AssertLinksMatchRegistry(home, lamp, Policies.SlashPaths, isComplete, paths, [[new PathLink("Areas", "Kitchen", "Kitchen", "Areas", "Kitchen"), new PathLink("Neighbor", null), new PathLink("Lights", "Lamp")]]);
@@ -434,7 +434,7 @@ public class SubjectPathsTests
         sensor.Temperature_Probe = probe;
 
         // Act
-        var isComplete = TryGetPaths(Registered(probe), Policies.SlashPaths, MaxPaths, out var paths);
+        var isComplete = TryGetPaths(home, Registered(probe), Policies.SlashPaths, MaxPaths, out var paths);
 
         // Assert
         AssertLinksMatchRegistry(home, probe, Policies.SlashPaths, isComplete, paths, [[new PathLink("Rooms", "Kitchen"), new PathLink("Sensor", null), new PathLink("Probe", null)]]);
@@ -456,7 +456,7 @@ public class SubjectPathsTests
         var defaultProviderPath = probeParent.Property.TryGetPath(DefaultPathProvider.Instance, rootSubject: null, probeParent.Index);
 
         // Act
-        var complete = TryGetPaths(registeredProbe, pathProvider, MaxPaths, out var paths);
+        var complete = TryGetPaths(home, registeredProbe, pathProvider, MaxPaths, out var paths);
 
         // Assert
         Assert.False(complete);
@@ -478,7 +478,7 @@ public class SubjectPathsTests
         var lightParent = registeredLight.Parents[0];
 
         // Act
-        var complete = TryGetPaths(registeredLight, pathProvider, MaxPaths, out var paths);
+        var complete = TryGetPaths(root, registeredLight, pathProvider, MaxPaths, out var paths);
 
         // Assert
         Assert.False(complete);
@@ -487,10 +487,11 @@ public class SubjectPathsTests
         Assert.Null(pathProvider.TryGetSubjectFromPath(Registered(root), "Child"));
     }
 
-    private static bool TryGetPaths(RegisteredSubject subject, PathProviderBase pathProvider, int maxPaths, out List<PathLink[]> paths)
+    private static bool TryGetPaths(IInterceptorSubject root, RegisteredSubject subject, PathProviderBase pathProvider, int maxPaths, out List<PathLink[]> paths)
     {
         var store = new PathStore();
-        var isComplete = SubjectPaths.TryGetPaths(subject, pathProvider, store, maxPaths, out _);
+        var graph = new AuthorizationGraph(root.Context.GetService<ISubjectRegistry>(), root);
+        var isComplete = SubjectPaths.TryGetPaths(subject, pathProvider, store, maxPaths, graph, out _);
         paths = Enumerable.Range(0, store.Count).Select(index => store[index].ToArray()).ToList();
         return isComplete;
     }

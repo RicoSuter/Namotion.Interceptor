@@ -19,8 +19,8 @@ public class IncompletePathTests
         var kitchen = home.Rooms["Kitchen"];
         var ceiling = Member(kitchen.Lights["Ceiling"], nameof(Light.Brightness));
         var lamp = Member(home.Rooms["Bedroom"].Lights["Lamp"], nameof(Light.Brightness));
-        var deny = Compile(Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["/Rooms[Kitchen]/**"])]));
-        var allow = Compile(Role("Reader", allow: [Rule(Read, paths: ["/Rooms[Kitchen]/**"])]));
+        var deny = Compile(home, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["/Rooms[Kitchen]/**"])]));
+        var allow = Compile(home, Role("Reader", allow: [Rule(Read, paths: ["/Rooms[Kitchen]/**"])]));
 
         // Act
         var denyCanReadCeiling = deny.CanRead(ceiling);
@@ -43,8 +43,8 @@ public class IncompletePathTests
         home.Spare = spare;
         var brightness = Member(spare, nameof(Light.Brightness));
         var ssid = Member(home.Wifi!, nameof(Wifi.Ssid));
-        var deny = CompileExcludingSpare(Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["/Rooms[Bedroom]/**"])]));
-        var allow = CompileExcludingSpare(Role("Reader", allow: [Rule(Read, paths: ["/**"])]));
+        var deny = CompileExcludingSpare(home, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["/Rooms[Bedroom]/**"])]));
+        var allow = CompileExcludingSpare(home, Role("Reader", allow: [Rule(Read, paths: ["/**"])]));
 
         // Act
         var denyCanReadBrightness = deny.CanRead(brightness);
@@ -68,7 +68,8 @@ public class IncompletePathTests
     {
         // Arrange: each stacked diamond doubles the paths of the leaf, so 6 give exactly 64 and 7 give 128.
         var context = CreateContext();
-        var current = new Person(context);
+        var root = new Person(context);
+        var current = root;
         for (var i = 0; i < diamonds; i++)
         {
             var next = new Person(context);
@@ -78,8 +79,8 @@ public class IncompletePathTests
         }
 
         var member = Member(current, nameof(Person.Children));
-        var deny = Compile(Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["/Nope/**"])]));
-        var allow = Compile(Role("Reader", allow: [Rule(Read, paths: ["/**"])]));
+        var deny = Compile(root, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["/Nope/**"])]));
+        var allow = Compile(root, Role("Reader", allow: [Rule(Read, paths: ["/**"])]));
 
         // Act
         var denyCanRead = deny.CanRead(member);
@@ -97,8 +98,8 @@ public class IncompletePathTests
         var home = Create();
         var wifi = home.Wifi!;
         var password = Member(wifi, nameof(Wifi.Password));
-        var deny = Compile(Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["/Wifi/**"])]));
-        var allow = Compile(Role("Reader", allow: [Rule(Read, paths: ["/**"])]));
+        var deny = Compile(home, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["/Wifi/**"])]));
+        var allow = Compile(home, Role("Reader", allow: [Rule(Read, paths: ["/**"])]));
 
         // Act
         var denyCanReadBefore = deny.CanRead(password);
@@ -132,7 +133,7 @@ public class IncompletePathTests
         var ceilingBrightness = Member(kitchen.Lights["Ceiling"], nameof(Light.Brightness));
         var deskBrightness = Member(desk, nameof(Light.Brightness));
         var registeredAnnex = Registered(annex);
-        var policy = Compile(Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["/Rooms[Kitchen]/**"])]));
+        var policy = Compile(home, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["/Rooms[Kitchen]/**"])]));
 
         bool? ceilingReadable = null;
         bool? deskReadable = null;
@@ -167,7 +168,7 @@ public class IncompletePathTests
         // Arrange
         var home = Create();
         var kitchen = Registered(home.Rooms["Kitchen"]);
-        var policy = Compile(Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, members: ["Rooms"])]));
+        var policy = Compile(home, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, members: ["Rooms"])]));
 
         // Act
         var canReadBefore = policy.IsVisible(kitchen);
@@ -181,13 +182,13 @@ public class IncompletePathTests
     }
 
     [Fact]
-    public void WhenASubjectWithoutParentsIsRegistered_ThenItIsARootAndDenyRulesForOtherPathsDoNotApply()
+    public void WhenAParentlessSubjectBelongsToAnotherGraph_ThenItsPathsAreUnknown()
     {
         // Arrange
         var home = Create();
         var unattached = new Wifi(CreateContext());
-        var deny = Compile(Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["/Wifi/**"])]));
-        var allow = Compile(Role("Reader", allow: [Rule(Read, paths: ["/*"])]));
+        var deny = Compile([Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["/Wifi/**"])])], ["Reader"], systemDeny: [], root: home);
+        var allow = Compile([Role("Reader", allow: [Rule(Read, paths: ["/*"])])], ["Reader"], systemDeny: [], root: home);
 
         // Act
         var denyCanReadRooms = deny.CanRead(Member(home, nameof(Home.Rooms)));
@@ -198,10 +199,10 @@ public class IncompletePathTests
 
         // Assert
         Assert.True(denyCanReadRooms);
-        Assert.True(denyCanReadUnattachedSsid);
+        Assert.False(denyCanReadUnattachedSsid);
         Assert.True(allowCanReadRooms);
-        Assert.True(allowCanReadUnattachedSsid);
-        Assert.True(denyCanReadUnattachedSubject);
+        Assert.False(allowCanReadUnattachedSsid);
+        Assert.False(denyCanReadUnattachedSubject);
     }
 
     [Fact]
@@ -212,7 +213,7 @@ public class IncompletePathTests
         var first = new Room(context);
         var second = new Room(context) { Neighbor = first };
         first.Neighbor = second;
-        var policy = Compile(Role("Reader", allow: [Rule(Read)]));
+        var policy = Compile(first, Role("Reader", allow: [Rule(Read)]));
 
         // Act
         var decision = policy.ExplainVisibility(Registered(first));
@@ -230,8 +231,8 @@ public class IncompletePathTests
         var second = new Room(context) { Neighbor = first };
         first.Neighbor = second;
         var lights = Member(first, nameof(Room.Lights));
-        var deny = Compile(Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["/**"])]));
-        var allow = Compile(Role("Reader", allow: [Rule(Read, paths: ["/**"])]));
+        var deny = Compile(first, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["/**"])]));
+        var allow = Compile(first, Role("Reader", allow: [Rule(Read, paths: ["/**"])]));
 
         // Act
         var denyCanReadLights = deny.CanRead(lights);
@@ -253,7 +254,7 @@ public class IncompletePathTests
         kitchen.Opposite = bedroom;
         bedroom.Neighbor = kitchen;
         bedroom.Opposite = kitchen;
-        var policy = Compile(Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, members: ["Rooms"])]));
+        var policy = Compile(home, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, members: ["Rooms"])]));
 
         // Act
         var decision = policy.ExplainVisibility(Registered(kitchen));
@@ -277,7 +278,7 @@ public class IncompletePathTests
         bedroom.Opposite = kitchen;
         office.Neighbor = kitchen;
         office.Opposite = bedroom;
-        var policy = Compile(Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, members: ["Rooms"])]));
+        var policy = Compile(home, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, members: ["Rooms"])]));
 
         // Act
         var decision = policy.ExplainVisibility(Registered(kitchen));
@@ -303,6 +304,6 @@ public class IncompletePathTests
         }
     }
 
-    private static AuthorizationPolicy CompileExcludingSpare(AuthorizationRole role)
-        => AuthorizationDefinition.Create([role], [], KnownActions, new ExcludingPathProvider(nameof(Home.Spare), '/'), TestTags.Default).Compile([role.Name]);
+    private static AuthorizationPolicy CompileExcludingSpare(Home home, AuthorizationRole role)
+        => AuthorizationDefinition.Create([role], [], KnownActions, new ExcludingPathProvider(nameof(Home.Spare), '/'), home, TestTags.Default).Compile([role.Name]);
 }
