@@ -12,7 +12,7 @@ namespace Namotion.Interceptor.Authorization;
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record AuthorizationRole
 {
-    /// <summary>Gets the name, unique among the roles of a policy, compared ordinally. <see cref="AuthorizationPolicy.SystemRoleName"/> is reserved.</summary>
+    /// <summary>Gets the name, unique among the roles of a policy, compared ordinally.</summary>
     public required string Name { get; init; }
 
     /// <summary>Gets the names of the included roles.</summary>
