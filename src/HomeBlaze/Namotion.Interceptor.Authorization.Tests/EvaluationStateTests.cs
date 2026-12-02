@@ -1,6 +1,7 @@
 using System.Reflection;
 using Namotion.Interceptor.Authorization.Internal;
 using Namotion.Interceptor.Authorization.Tests.Models;
+using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Registry.Paths;
 using static Namotion.Interceptor.Authorization.Tests.TestGraph;
 
@@ -13,7 +14,8 @@ public class EvaluationStateTests
     {
         // Arrange
         var context = CreateContext();
-        var current = new Person(context);
+        var root = new Person(context);
+        var current = root;
         for (var i = 0; i < 30; i++)
         {
             var next = new Person(context);
@@ -30,8 +32,9 @@ public class EvaluationStateTests
             current = next;
         }
 
+        var graph = new AuthorizationGraph(context.GetService<ISubjectRegistry>(), root);
         var state = EvaluationState.Rent();
-        var paths = state.BuildPaths(Registered(current), DefaultPathProvider.Instance, maxPaths: 64);
+        var paths = state.BuildPaths(Registered(current), DefaultPathProvider.Instance, maxPaths: 64, graph);
         Assert.Equal(64, paths.Count);
         Assert.True(state.Paths.IsLargerThan(EvaluationState.MaxCachedCapacity, EvaluationState.MaxCachedLinks));
         state.Clear();
@@ -51,8 +54,9 @@ public class EvaluationStateTests
         var root = new Person(context);
         var leaf = new Person();
         root.Father = leaf;
+        var graph = new AuthorizationGraph(context.GetService<ISubjectRegistry>(), root);
         var state = EvaluationState.Rent();
-        var paths = state.BuildPaths(Registered(leaf), DefaultPathProvider.Instance, maxPaths: 64);
+        var paths = state.BuildPaths(Registered(leaf), DefaultPathProvider.Instance, maxPaths: 64, graph);
         var hasBuiltPathsBeforeReturn = HasBuiltPathsSinceRent(state);
         Assert.Equal(1, paths.Count);
 

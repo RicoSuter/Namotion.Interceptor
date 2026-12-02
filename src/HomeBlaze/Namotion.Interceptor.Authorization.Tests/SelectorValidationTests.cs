@@ -75,7 +75,7 @@ public class SelectorValidationTests
         PermissionAction[] knownActions = [new(name)];
 
         // Act & Assert
-        var exception = Assert.Throws<AuthorizationException>(() => AuthorizationDefinition.Create([], [], knownActions, SlashPaths));
+        var exception = Assert.Throws<AuthorizationException>(() => AuthorizationDefinition.Create([], [], knownActions, SlashPaths, new Models.Home()));
         Assert.Contains($"'{name}'", exception.Message);
         Assert.Contains("whitespace or an invisible", exception.Message);
     }

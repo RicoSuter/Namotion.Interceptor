@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using Namotion.Interceptor;
 using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Registry.Paths;
@@ -15,17 +14,19 @@ internal static class PathPatternChecks
     // names a subject that has no member of its own and matches nothing, which the policy cannot tell without the graph.
     // The graph can change while it is read, as in AuthorizationService.BuildSnapshot, and resolving a pattern calls the
     // getters on its path, which can throw. The warning is advisory, so it is then left out rather than failing the policy.
-    public static string? GetWarning(
-        AuthorizationRole role,
-        IReadOnlyDictionary<IInterceptorSubject, RegisteredSubject> knownSubjects,
-        PathProviderBase pathProvider,
-        ref List<RegisteredSubject>? roots)
+    public static string? GetWarning(AuthorizationRole role, RegisteredSubject root, PathProviderBase pathProvider)
     {
+        // Paths start at the root only while it has no parents, see AuthorizationDefinition.Create.
+        if (root.Parents.Length > 0)
+        {
+            return null;
+        }
+
         List<string>? entryPatterns = null;
         try
         {
-            AddEntryPatterns(role.Allow, knownSubjects, pathProvider, ref roots, ref entryPatterns);
-            AddEntryPatterns(role.Deny, knownSubjects, pathProvider, ref roots, ref entryPatterns);
+            AddEntryPatterns(role.Allow, root, pathProvider, ref entryPatterns);
+            AddEntryPatterns(role.Deny, root, pathProvider, ref entryPatterns);
         }
         catch (Exception)
         {
@@ -44,9 +45,8 @@ internal static class PathPatternChecks
 
     private static void AddEntryPatterns(
         ImmutableArray<PermissionRule> rules,
-        IReadOnlyDictionary<IInterceptorSubject, RegisteredSubject> knownSubjects,
+        RegisteredSubject root,
         PathProviderBase pathProvider,
-        ref List<RegisteredSubject>? roots,
         ref List<string>? entryPatterns)
     {
         foreach (var rule in rules)
@@ -63,8 +63,7 @@ internal static class PathPatternChecks
                     continue;
                 }
 
-                roots ??= GetRoots(knownSubjects);
-                if (NamesEntry(pattern, roots, pathProvider))
+                if (NamesEntry(pattern, root, pathProvider))
                 {
                     (entryPatterns ??= []).Add(pattern);
                 }
@@ -72,30 +71,8 @@ internal static class PathPatternChecks
         }
     }
 
-    // Parents before IsAttached, see RegisteredSubject.IsAttached.
-    private static List<RegisteredSubject> GetRoots(IReadOnlyDictionary<IInterceptorSubject, RegisteredSubject> knownSubjects) =>
-        knownSubjects.Values.Where(static subject => subject.Parents.Length == 0 && subject.IsAttached).ToList();
-
-    // A pattern matches the member paths below every root, so it names an entry when it resolves to an entry holding a
-    // subject below one root and to a member below none.
-    private static bool NamesEntry(string pattern, List<RegisteredSubject> roots, PathProviderBase pathProvider)
-    {
-        var namesEntry = false;
-        foreach (var root in roots)
-        {
-            if (pathProvider.TryGetPropertyFromPath(root, pattern) is not { } resolved)
-            {
-                continue;
-            }
-
-            if (resolved.Index is null)
-            {
-                return false;
-            }
-
-            namesEntry |= pathProvider.TryGetSubjectFromPath(root, pattern) is not null;
-        }
-
-        return namesEntry;
-    }
+    // A pattern names an entry when it resolves to an entry holding a subject rather than to a member.
+    private static bool NamesEntry(string pattern, RegisteredSubject root, PathProviderBase pathProvider) =>
+        pathProvider.TryGetPropertyFromPath(root, pattern) is { Index: not null } &&
+        pathProvider.TryGetSubjectFromPath(root, pattern) is not null;
 }

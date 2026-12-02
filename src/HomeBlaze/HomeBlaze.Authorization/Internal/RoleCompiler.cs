@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Namotion.Interceptor;
 using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Registry.Paths;
 
@@ -14,10 +15,10 @@ internal sealed class RoleCompiler
 
     private readonly Lazy<AuthorizationDefinition> _definition;
 
-    public RoleCompiler(ImmutableArray<AuthorizationRole> roles, PathProviderBase pathProvider)
+    public RoleCompiler(ImmutableArray<AuthorizationRole> roles, PathProviderBase pathProvider, IInterceptorSubject root)
     {
         _definition = new Lazy<AuthorizationDefinition>(() =>
-            AuthorizationDefinition.Create(roles, SystemRules.Rules, AuthorizationActions.All, pathProvider, TagProvider));
+            AuthorizationDefinition.Create(roles, SystemRules.Rules, AuthorizationActions.All, pathProvider, root, TagProvider));
     }
 
     /// <summary>Compiles the policy of a principal holding <paramref name="roleNames"/>, or denies everything with the reason.</summary>

@@ -57,7 +57,7 @@ internal sealed class EvaluationState
     /// <see cref="ReleasePaths"/> from <paramref name="releasableStart"/> once it no longer needs them; -1 when
     /// nothing was built that may be released.
     /// </summary>
-    public PathList GetPaths(RegisteredSubject subject, PathProviderBase pathProvider, int maxPaths, out int releasableStart)
+    public PathList GetPaths(RegisteredSubject subject, PathProviderBase pathProvider, int maxPaths, AuthorizationGraph graph, out int releasableStart)
     {
         releasableStart = -1;
         if (_hasBuiltPaths && _builtPaths.TryGetValue(subject, out var paths))
@@ -66,7 +66,7 @@ internal sealed class EvaluationState
         }
 
         var start = Paths.Count;
-        paths = BuildPaths(subject, pathProvider, maxPaths);
+        paths = BuildPaths(subject, pathProvider, maxPaths, graph);
         if (paths.IsSingleChain)
         {
             _builtPaths.Add(subject, paths);
@@ -84,19 +84,22 @@ internal sealed class EvaluationState
     /// subject unknown paths, also when it lost its parents. Incomplete when not every path could be built or the
     /// subject has parents but no path was found. The caller validates the attempt with the registry's structure version.
     /// </summary>
-    public PathList BuildPaths(RegisteredSubject subject, PathProviderBase pathProvider, int maxPaths)
+    public PathList BuildPaths(RegisteredSubject subject, PathProviderBase pathProvider, int maxPaths, AuthorizationGraph graph)
     {
-        var parents = subject.Parents;
-        var isAttached = subject.IsAttached;
-        if (!isAttached || parents.Length == 0)
+        if (!graph.IsCurrent(subject))
         {
-            return isAttached ? PathList.Root : PathList.Unknown;
+            return PathList.Unknown;
+        }
+
+        if (subject.Parents.IsEmpty)
+        {
+            return graph.IsTrustedRoot(subject.Subject) ? PathList.Root : PathList.Unknown;
         }
 
         _hasBuiltPaths = true;
         _hasBuiltPathsSinceRent = true;
         var first = Paths.Count;
-        var isComplete = SubjectPaths.TryGetPaths(subject, pathProvider, Paths, maxPaths, out var followedSingleParents) && Paths.Count > first;
+        var isComplete = SubjectPaths.TryGetPaths(subject, pathProvider, Paths, maxPaths, graph, out var followedSingleParents) && Paths.Count > first;
         var count = Paths.Count - first;
         return new PathList(Paths, first, count, droppedLinks: 0, isComplete, isSingleChain: isComplete && followedSingleParents && count == 1);
     }
