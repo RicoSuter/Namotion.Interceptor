@@ -7,8 +7,8 @@ namespace Namotion.Interceptor.Authorization;
 /// visible, and otherwise why.
 /// </summary>
 /// <remarks>
-/// The answer holds for one instant of the graph. When the parents or attachment of a subject the evaluation read,
-/// on the members' paths or on the way to a root, kept changing during every attempt, the answer fails closed:
+/// The answer holds for one instant of the graph. When the registry changed during every attempt, also in a part of
+/// the graph the evaluation did not read, the answer fails closed:
 /// <see cref="IsVisible"/> and <see cref="HasReadableMember"/> are false and <see cref="DeniedProperty"/> is null,
 /// whatever the rules say. An instance that the registry of its context does not hold, such as a detached one, answers
 /// the same way.

@@ -90,7 +90,7 @@ The policy enumerates every path of a member's subject, at most 64, and an allow
 
 A path deny that fails closed this way still needs its other selectors to match, so giving it one, such as a type or a tag, keeps it from denying members it was not written for.
 
-Pass the graph's root subject to `AuthorizationDefinition.Create`. A path starts at that exact instance while it is registered and has no parents. Its own members have one-segment paths. An ordinary child that loses its last parent during a detach cannot become a new root. If the configured root acquires a parent, no path can end at it until it is parentless again. Rules without `Paths` still apply to its members when checked directly.
+Pass the graph's root subject to `AuthorizationDefinition.Create`. A path starts at that exact instance while it is registered and has no parents. Its own members have one-segment paths. An ordinary child that loses its last parent during a detach cannot become a new root. If the configured root acquires a parent, no path can end at it until it is parentless again. A subject that does not reach the configured root is never visible, and its members have no listed path: an allow rule with `Paths` does not match them, a deny rule with `Paths` matches them as long as its other selectors do, and rules without `Paths` apply to them as to any member.
 
 ### Known limits
 
