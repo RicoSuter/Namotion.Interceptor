@@ -34,6 +34,7 @@ public sealed class ZWaveController : IAsyncDisposable
     /// <summary>The version of the Z-Wave protocol library, such as "Z-Wave 4.05".</summary>
     public string LibraryVersion { get; }
 
+    /// <summary>The kind of Z-Wave protocol library the controller runs, such as a static controller.</summary>
     public ZWaveLibraryType LibraryType { get; }
 
     /// <summary>The ID of the controller's network.</summary>
@@ -45,10 +46,13 @@ public sealed class ZWaveController : IAsyncDisposable
     /// <summary>The version of the controller's Serial API application, such as "1.2".</summary>
     public string SerialApiVersion => _serialApiCapabilities.Version;
 
+    /// <summary>The manufacturer ID of the controller, from its Serial API capabilities.</summary>
     public ushort ManufacturerId => _serialApiCapabilities.ManufacturerId;
 
+    /// <summary>The product type of the controller, from its Serial API capabilities.</summary>
     public ushort ProductType => _serialApiCapabilities.ProductType;
 
+    /// <summary>The product ID of the controller, from its Serial API capabilities.</summary>
     public ushort ProductId => _serialApiCapabilities.ProductId;
 
     public ZWaveControllerCapabilities Capabilities { get; }

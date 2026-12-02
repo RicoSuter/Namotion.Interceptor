@@ -6,8 +6,7 @@ namespace Namotion.ZWave.Network;
 
 /// <summary>
 /// The static part of Wake Up on the root: the interval capabilities (version 2), the interval and its destination, and,
-/// with <see cref="ZWaveControllerOptions.SetWakeUpDestination"/>, the controller as the destination, the only Set of the
-/// interview.
+/// with <see cref="ZWaveControllerOptions.SetWakeUpDestination"/>, the controller as the destination.
 /// </summary>
 internal static class WakeUpInterview
 {

@@ -54,7 +54,8 @@ public abstract class ZWaveNetworkOperation
     /// <see cref="Step"/>, <see cref="Deadline"/>, <see cref="NodeId"/> or <see cref="IsDeviceFound"/> changed. Raised on the
     /// dispatch loop after the change, so it can already have changed again, and no longer raised once the connection ended;
     /// <see cref="Completion"/> then still completes. A handler that throws is logged and the next handlers still run. A
-    /// handler must not block, as it delays every other state change and event.
+    /// handler must not block, as it delays every other state change and event. Changes before a handler subscribed, such as
+    /// those of the start, are not raised again, so read the properties after subscribing.
     /// </summary>
     public event EventHandler<EventArgs>? Changed;
 

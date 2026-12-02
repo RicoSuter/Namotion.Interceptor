@@ -51,10 +51,10 @@ internal static class NetworkOperationLimits
     /// <summary>The callback of RemoveFailedNode. Unconfirmed: another implementation uses it for a similar removal.</summary>
     public static readonly TimeSpan FailedNodeRemoval = TimeSpan.FromSeconds(125);
 
-    /// <summary>The wait for the caller's work on the assigned ID before its node is published. Our choice.</summary>
+    /// <summary>The wait for the caller's work on the assigned ID before its node is published. Unconfirmed: our choice.</summary>
     public static readonly TimeSpan NodeIdAssignedCallback = TimeSpan.FromSeconds(10);
 
-    /// <summary>How long the interviews of other nodes wait for the first interview of an added node. Approved.</summary>
+    /// <summary>How long the interviews of other nodes wait for the first interview of an added node. Unconfirmed: our choice.</summary>
     public static readonly TimeSpan InterviewPriority = TimeSpan.FromMinutes(2);
 
     // The parts of the limit of PROTOCOL_DONE. Confirmed (4.4.1.3.3).
