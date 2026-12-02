@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text.RegularExpressions;
 using HomeBlaze.Abstractions;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Automation.Blazor;
 using HomeBlaze.Components;
 using HomeBlaze.Components.Abstractions;
@@ -16,16 +17,19 @@ using Namotion.Interceptor.Registry.Abstractions;
 namespace HomeBlaze.Host.Tests.Access.Guard;
 
 /// <summary>
-/// A widget shows a member of a subject only through <c>Read</c>, <c>Shown</c> or <c>CountShown</c> of
-/// <see cref="PermissionsComponentBase"/>, or through a helper in <see cref="CheckedHelpers"/>, so that a member the roles
-/// hide stays hidden.
+/// A widget shows a member of a subject only through <c>Permissions.Read</c>, <c>TryRead</c>, <c>ReadSubjects</c> or
+/// <c>TryReadSubjects</c> of <see cref="UserPermissionsReadExtensions"/> with a getter lambda, through <c>Read</c>,
+/// <c>Shown</c> or <c>CountShown</c> of <see cref="PermissionsComponentBase"/>, or through a helper in
+/// <see cref="CheckedHelpers"/>, so that a member the roles hide stays hidden.
 /// </summary>
 /// <remarks>
 /// <para>
 /// Scans the compiled code of the widgets, not their sources: the sources do not tell whether <c>x.Title</c> is a member of
 /// a subject, which needs the type of <c>x</c>, and a read can be written in many forms, such as a pattern, while the
 /// compiled code has one call of the getter with its type for all of them, also in lambdas, async methods, base classes,
-/// helper classes and child components. <see cref="MethodReadScan"/> then follows the value to its use.
+/// helper classes and child components. <see cref="MethodReadScan"/> then follows the value to its use. A getter lambda
+/// counts as checked when the widget only passes it as the getter of a read method of the permissions, which checks the
+/// property before it runs the getter and accepts only a lambda that reads one property of its parameter.
 /// </para>
 /// <para>
 /// Every component registered as a widget is scanned. The project file references the libraries by their names, so a new
@@ -159,7 +163,7 @@ public partial class WidgetReadGuardTests
         // Assert
         Assert.True(
             uncheckedReads.Count == 0,
-            $"Unchecked reads, use Read, Shown or CountShown of {nameof(PermissionsComponentBase)}:{Environment.NewLine}{string.Join(Environment.NewLine, uncheckedReads)}");
+            $"Unchecked reads, use Permissions.Read, TryRead, ReadSubjects or TryReadSubjects with a getter such as 'static device => device.Title':{Environment.NewLine}{string.Join(Environment.NewLine, uncheckedReads)}");
     }
 
     [Fact]

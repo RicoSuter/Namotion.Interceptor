@@ -22,16 +22,23 @@ public class ComponentReadScannerTests
         { typeof(CheckOfAnotherSubject), typeof(SampleSubject), nameof(SampleSubject.Name) },
         { typeof(ValueOfAnUncheckedChild), typeof(SampleSubject), nameof(SampleSubject.Child) },
         { typeof(ChildInRead), typeof(SampleSubject), nameof(SampleSubject.Child) },
+        { typeof(ValueInTheFallback), typeof(SampleSubject), nameof(SampleSubject.Child) },
+        { typeof(GetterInvoked), typeof(SampleSubject), nameof(SampleSubject.Name) },
+        { typeof(GetterPassedToAnotherMethod), typeof(SampleSubject), nameof(SampleSubject.Name) },
+        { typeof(GetterAlsoInvoked), typeof(SampleSubject), nameof(SampleSubject.Level) },
+        { typeof(CapturingLambdaInvoked), typeof(SampleSubject), nameof(SampleSubject.Name) },
         { typeof(ValueInAHelperClass), typeof(SampleSubject), nameof(SampleSubject.Name) },
         { typeof(ValueInAChildComponent), typeof(SampleSubject), nameof(SampleSubject.Name) },
         { typeof(ValueInABaseClass), typeof(SampleSubject), nameof(SampleSubject.Name) },
     };
 
-    [Fact]
-    public void WhenEveryReadIsChecked_ThenNoneIsFound()
+    [Theory]
+    [InlineData(typeof(CheckedReads))]
+    [InlineData(typeof(CheckedPermissionReads))]
+    public void WhenEveryReadIsChecked_ThenNoneIsFound(Type component)
     {
         // Act
-        var reads = Scan(typeof(CheckedReads));
+        var reads = Scan(component);
 
         // Assert
         Assert.Empty(reads);

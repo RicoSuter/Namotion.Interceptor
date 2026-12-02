@@ -26,9 +26,12 @@ public partial class SampleSubject : ISampleState
 
     public partial SampleSubject[] Children { get; set; }
 
+    public partial Dictionary<string, SampleSubject> Items { get; set; }
+
     public SampleSubject()
     {
         Children = [];
+        Items = [];
     }
 
     public string Describe() => $"{Name}: {Level}";
@@ -65,6 +68,30 @@ internal static class ComponentReadSamples
             }
 
             _ = subject.Name;
+        }
+    }
+
+    internal sealed class CheckedPermissionReads : SampleComponent
+    {
+        protected override void BuildRenderTree(RenderTreeBuilder builder)
+        {
+            var subject = Subject;
+            var child = Permissions.Read(subject, static s => s.Child, null);
+            builder.AddContent(0, Permissions.Read(subject, static s => s.Name, "missing"));
+            builder.AddContent(1, Permissions.Read(child, static s => s.Level, null));
+            builder.AddContent(2, Permissions.TryRead(subject, static s => s.IsOn, out var isOn) && isOn ? "on" : null);
+            builder.AddContent(3, Permissions.Read((ISampleState?)subject, static state => state.Level, null));
+            builder.AddContent(4, Permissions.ReadSubjects(subject, static s => s.Children).Count());
+            foreach (var item in Permissions.ReadSubjects(subject, static s => s.Items))
+            {
+                builder.AddContent(5, (RenderFragment)(content => content.AddContent(0, Permissions.Read(item, s => s.Name, null))));
+            }
+
+            if (Permissions.TryReadSubjects(subject, static s => s.Children, out var children) &&
+                Permissions.TryReadSubjects(subject, static s => s.Items, out var items))
+            {
+                builder.AddContent(6, children.Concat(items).Count());
+            }
         }
     }
 
@@ -170,6 +197,48 @@ internal static class ComponentReadSamples
     {
         protected override void BuildRenderTree(RenderTreeBuilder builder) =>
             builder.AddComponentParameter(0, nameof(Subject), Read(Subject, nameof(SampleSubject.Child), Subject!.Child));
+    }
+
+    internal sealed class ValueInTheFallback : SampleComponent
+    {
+        protected override void BuildRenderTree(RenderTreeBuilder builder) =>
+            builder.AddContent(0, Permissions.Read(Subject, static s => s.Name, Subject!.Child?.Name));
+    }
+
+    internal sealed class GetterInvoked : SampleComponent
+    {
+        protected override void BuildRenderTree(RenderTreeBuilder builder)
+        {
+            Func<SampleSubject, string?> getter = s => s.Name;
+            builder.AddContent(0, getter(Subject!));
+        }
+    }
+
+    internal sealed class GetterPassedToAnotherMethod : SampleComponent
+    {
+        protected override void BuildRenderTree(RenderTreeBuilder builder) => builder.AddContent(0, Get(Subject!, static s => s.Name));
+
+        private static string? Get(SampleSubject subject, Func<SampleSubject, string?> getter) => getter(subject);
+    }
+
+    internal sealed class GetterAlsoInvoked : SampleComponent
+    {
+        protected override void BuildRenderTree(RenderTreeBuilder builder)
+        {
+            Func<SampleSubject, int?> getter = static s => s.Level;
+            builder.AddContent(0, Permissions.Read(Subject, getter, null));
+            builder.AddContent(1, getter(Subject!));
+        }
+    }
+
+    internal sealed class CapturingLambdaInvoked : SampleComponent
+    {
+        protected override void BuildRenderTree(RenderTreeBuilder builder)
+        {
+            var subject = Subject!;
+            Func<string?> name = () => subject.Name;
+            builder.AddContent(0, name());
+        }
     }
 
     internal sealed class ValueInAHelperClass : SampleComponent
