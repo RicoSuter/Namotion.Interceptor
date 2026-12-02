@@ -67,6 +67,9 @@ internal sealed class FakeShellyServer : IAsyncDisposable
     /// <summary>Gets or sets a value indicating whether /shelly reports that the device requires a password.</summary>
     public bool IsAuthenticationReported { get; set; } = true;
 
+    /// <summary>Gets or sets a value indicating whether /shelly leaves out auth_en, as firmware that does not report it.</summary>
+    public bool IsAuthenticationFieldOmitted { get; set; }
+
     /// <summary>Gets or sets the challenge of a request whose authentication failed.</summary>
     public string? ChallengeHeaderAfterFailure { get; set; }
 
@@ -222,7 +225,7 @@ internal sealed class FakeShellyServer : IAsyncDisposable
         if (request.Target == "/shelly" && !IsDeviceInfoRedirected)
         {
             return Response("200 OK", $$"""
-                { "id": "{{Realm}}", "mac": "001122334455", "gen": 2, "ver": "{{Version}}", "auth_en": {{(Password is null || !IsAuthenticationReported ? "false" : "true")}} }
+                { "id": "{{Realm}}", "mac": "001122334455", "gen": 2, "ver": "{{Version}}", {{(IsAuthenticationFieldOmitted ? "\"ok\": true" : "\"auth_en\": " + (Password is null || !IsAuthenticationReported ? "false" : "true"))}} }
                 """);
         }
 

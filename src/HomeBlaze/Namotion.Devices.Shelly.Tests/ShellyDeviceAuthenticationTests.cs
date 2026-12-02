@@ -662,6 +662,44 @@ public sealed class ShellyDeviceAuthenticationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task WhenFirmwareDoesNotReportAuthentication_ThenAPasswordIsProvenBeforeTheDeviceIsShownConnected()
+    {
+        // Arrange
+        _server.Password = Password;
+        _server.IsAuthenticationFieldOmitted = true;
+        _device.Password = "wrong";
+        var wasConnected = false;
+        ((System.ComponentModel.INotifyPropertyChanged)_device).PropertyChanged += (_, args) =>
+            wasConnected |= args.PropertyName == nameof(ShellyDevice.IsConnected) && _device.IsConnected;
+
+        // Act
+        await _device.StartAsync(CancellationToken.None);
+        await WaitForErrorAsync("rejected the password");
+
+        // Assert
+        Assert.False(wasConnected);
+    }
+
+    [Fact]
+    public async Task WhenAPollFails_ThenTheWebSocketStopsBeforeTheDeviceWaitsToRetry()
+    {
+        // Arrange
+        _server.Password = Password;
+        _device.Password = Password;
+        await _device.StartAsync(CancellationToken.None);
+        await AsyncTestHelpers.WaitUntilAsync(() => _device is { IsConnected: true, IsWebSocketConnected: true });
+        _device.RetryInterval = TimeSpan.FromMinutes(10);
+
+        // Act
+        _server.IsUnavailable = true;
+        await AsyncTestHelpers.WaitUntilAsync(() => !_device.IsConnected);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => !_device.IsWebSocketConnected);
+        Assert.Equal(0, _server.WebSocketCount);
+    }
+
+    [Fact]
     public async Task WhenNoPasswordIsSetAndNoneIsRequired_ThenRequestsCarryNoAuthentication()
     {
         // Act

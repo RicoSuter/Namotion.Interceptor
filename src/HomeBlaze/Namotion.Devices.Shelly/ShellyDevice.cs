@@ -232,8 +232,9 @@ public partial class ShellyDevice : BackgroundService,
     /// </summary>
     /// <param name="component">The component, such as <c>cover:0</c>.</param>
     /// <param name="pathAndQuery">The path and query of the request.</param>
-    /// <param name="kind">A <see cref="ShellyRequestKind.Command"/> that was rejected with a challenge is not sent again
-    /// after a newer one, so that it cannot start a cover that was stopped meanwhile.</param>
+    /// <param name="kind">With a password, a <see cref="ShellyRequestKind.Command"/> is not sent, also not again after a
+    /// challenge, once a newer command for the same component was started, so that it cannot start a cover that was
+    /// stopped meanwhile.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     internal async Task SendCommandAsync(string component, string pathAndQuery, ShellyRequestKind kind, CancellationToken cancellationToken)
     {
@@ -315,8 +316,9 @@ public partial class ShellyDevice : BackgroundService,
                     continue;
                 }
 
-                // /shelly needs no password, so only a poll shows whether the password works.
-                if (DeviceInfo.IsAuthenticationEnabled == true || authentication.HttpPause.Rejection is not null)
+                // /shelly needs no password, so only a poll shows whether a password works, also when the device does not
+                // report whether it requires one.
+                if (authentication.HasPassword || DeviceInfo.IsAuthenticationEnabled == true)
                 {
                     if (connectedAuthentication != authentication)
                         IsConnected = false;
@@ -336,9 +338,10 @@ public partial class ShellyDevice : BackgroundService,
                 var webSocketCts = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
                 var webSocketTask = webSocketClient.RunAsync(webSocketCts.Token);
 
+                bool isPollFailed;
                 try
                 {
-                    await RunPollingLoopAsync(client, stoppingToken);
+                    isPollFailed = await RunPollingLoopAsync(client, stoppingToken);
                 }
                 finally
                 {
@@ -348,6 +351,10 @@ public partial class ShellyDevice : BackgroundService,
                     IsWebSocketConnected = false;
                     WebSocketStatusMessage = null;
                 }
+
+                // After the WebSocket stopped, so that it does not keep updating a device that is shown as disconnected.
+                if (isPollFailed)
+                    await WaitAfterPollFailureAsync(stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -372,9 +379,10 @@ public partial class ShellyDevice : BackgroundService,
     }
 
     /// <summary>
-    /// Polls until a poll fails (after waiting <see cref="RetryInterval"/>), the configuration changes, or the service stops.
+    /// Polls until a poll fails, the configuration changes, or the service stops. After a 429, it waits and polls again.
     /// </summary>
-    private async Task RunPollingLoopAsync(HttpClient client, CancellationToken stoppingToken)
+    /// <returns><c>true</c> when a poll failed and the caller must wait before it connects again.</returns>
+    private async Task<bool> RunPollingLoopAsync(HttpClient client, CancellationToken stoppingToken)
     {
         while (!stoppingToken.IsCancellationRequested)
         {
@@ -395,10 +403,14 @@ public partial class ShellyDevice : BackgroundService,
             }
             catch (Exception exception)
             {
-                if (await HandlePollFailureAsync(exception, stoppingToken) || !IsThrottled)
-                    return;
+                ReportPollFailure(exception);
+                if (!IsThrottled)
+                    return true;
 
                 // Reconnecting the WebSocket would ask the device for yet another challenge.
+                if (await WaitAfterPollFailureAsync(stoppingToken))
+                    return false;
+
                 continue;
             }
 
@@ -407,8 +419,10 @@ public partial class ShellyDevice : BackgroundService,
                 : PollingInterval;
 
             if (await WaitForConfigurationChangeAsync(pollingInterval, stoppingToken))
-                return;
+                return false;
         }
+
+        return false;
     }
 
     /// <summary>
@@ -434,8 +448,13 @@ public partial class ShellyDevice : BackgroundService,
         }
     }
 
-    /// <returns><c>true</c> when the configuration changed during the wait.</returns>
-    private async Task<bool> HandlePollFailureAsync(Exception exception, CancellationToken stoppingToken)
+    private async Task HandlePollFailureAsync(Exception exception, CancellationToken stoppingToken)
+    {
+        ReportPollFailure(exception);
+        await WaitAfterPollFailureAsync(stoppingToken);
+    }
+
+    private void ReportPollFailure(Exception exception)
     {
         _logger.LogWarning(exception, "Shelly device {HostAddress} poll failed", HostAddress);
 
@@ -447,10 +466,14 @@ public partial class ShellyDevice : BackgroundService,
 
         Status = ServiceStatus.Error;
         StatusMessage = exception.Message;
+    }
 
+    /// <returns><c>true</c> when the configuration changed during the wait.</returns>
+    private Task<bool> WaitAfterPollFailureAsync(CancellationToken stoppingToken)
+    {
         // Reconnecting at once would loop without pause when /shelly answers but RPC calls fail (e.g. authentication).
-        // A pause for a rejected password is not waited for, so that a device without authentication connects again.
-        return await WaitForConfigurationChangeAsync(IsThrottled ? pause.Remaining : RetryInterval, stoppingToken);
+        var delay = IsThrottled ? GetAuthentication().HttpPause.Remaining : RetryInterval;
+        return WaitForConfigurationChangeAsync(delay, stoppingToken);
     }
 
     /// <returns><c>true</c> when the configuration changed within <paramref name="timeout"/>.</returns>
