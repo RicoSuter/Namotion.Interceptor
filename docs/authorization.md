@@ -83,7 +83,7 @@ The policy enumerates every path of a member's subject, at most 64, and an allow
 - a path passes a property the path provider excludes, or an attribute of an excluded property, through which the registry builds and resolves no path either;
 - a path passes an `[InlinePaths]` key that resolves neither bare nor in the explicit form, or an `[InlinePaths]` property without an index whose own segment another property shadows, for which the registry builds no path either;
 - a chain ends at a parentless subject other than the configured root, or no chain reaches the configured root;
-- the registry no longer holds the registration of the subject or of an ancestor on a chain;
+- the registry no longer holds the registration of the subject;
 - the registry changed during every attempt to list the paths as of one instant, anywhere in the graph, in which case no path is listed at all;
 - more than 64 paths exist; or
 - the parents are too densely connected for the search budget of 64 parent links per allowed path.

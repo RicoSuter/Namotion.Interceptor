@@ -21,11 +21,11 @@ internal static class SubjectPaths
         => pathProvider.TryGetPropertySegment(property, out var segment) ? segment : property.BrowseName;
 
     /// <summary>
-    /// Gets every path of the subject: one per chain of parents from the subject up to a subject without parents, a
-    /// configured root, in the order the parents are listed. Each ancestor must be current in the registry used
-    /// for the walk. The caller checks the starting registration. A path is its links from the root's property down to the property holding the subject, each in every
-    /// spelling the path reader resolves and in its structural spellings (see <see cref="PathLink"/>). A chain passes
-    /// only properties the path provider effectively includes (see
+    /// Gets every path of the subject: one per chain of parents from the subject up to the configured root, in the order
+    /// the parents are listed. The subject must be current in the attempt (see <see cref="AuthorizationGraph"/>). A
+    /// path is its links from the root's property down to the property holding the subject, each in every spelling the
+    /// path reader resolves and in its structural spellings (see <see cref="PathLink"/>). A chain passes only
+    /// properties the path provider effectively includes (see
     /// <see cref="PathProviderExtensions.IsPropertyEffectivelyIncluded"/>), as the registry's paths do, so a chain
     /// through an excluded property, or through an attribute of one, has no path. When the chain of first parents ends
     /// at a subject without parents and has a path, the first path is the one the registry's
@@ -40,10 +40,10 @@ internal static class SubjectPaths
     /// <param name="graph">The registry and configured root of the evaluation.</param>
     /// <param name="followedSingleParents">True when every subject above the subject had a single parent, so the result came from following them without a search and without spending the search budget.</param>
     /// <returns>
-    /// True when every chain was built; false when a chain has no path the registry could build or passes a subject
-    /// that is no longer attached, more than <paramref name="maxPaths"/> chains exist, or the search took more than 64
-    /// parent links per allowed path before every chain was found. A subject without parents has no paths and returns
-    /// true.
+    /// True when every chain was built; false when a chain has no path the registry could build or ends at a subject
+    /// without parents other than the configured root, more than <paramref name="maxPaths"/> chains exist, or the
+    /// search took more than 64 parent links per allowed path before every chain was found. A subject without parents
+    /// has no paths and returns true.
     /// </returns>
     public static bool TryGetPaths(
         RegisteredSubject subject, PathProviderBase pathProvider, PathStore paths, int maxPaths, AuthorizationGraph graph, out bool followedSingleParents)
@@ -88,12 +88,6 @@ internal static class SubjectPaths
             frames.Add(parent);
             current = parent.Property.Parent;
             parents = current.Parents;
-            if (!builder.Graph.IsCurrent(current))
-            {
-                builder.MarkIncomplete();
-                return true;
-            }
-
             if (parents.Length == 0)
             {
                 builder.TryBuildFromRoot(current, frames);
@@ -163,12 +157,6 @@ internal static class SubjectPaths
     {
         var owner = parent.Property.Parent;
         var ownerParents = owner.Parents;
-        if (!builder.Graph.IsCurrent(owner))
-        {
-            builder.MarkIncomplete();
-            return true;
-        }
-
         if (ownerParents.Length == 0)
         {
             frames.Add(parent);

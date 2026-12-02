@@ -80,17 +80,14 @@ internal sealed class EvaluationState
     }
 
     /// <summary>
-    /// Builds the paths of the subject from the registry's live parents: a root has the single empty path, a detached
-    /// subject unknown paths, also when it lost its parents. Incomplete when not every path could be built or the
-    /// subject has parents but no path was found. The caller validates the attempt with the registry's structure version.
+    /// Builds the paths of the subject from the registry's live parents: the configured root has the single empty path,
+    /// any other subject without parents unknown paths. Incomplete when not every path could be built or the subject
+    /// has parents but no path was found. The subject must be current in the attempt: the registration the evaluation
+    /// starts from, which the caller checks, or one reached through its parents (see <see cref="AuthorizationGraph"/>).
+    /// The caller validates the attempt with the registry's structure version.
     /// </summary>
     public PathList BuildPaths(RegisteredSubject subject, PathProviderBase pathProvider, int maxPaths, AuthorizationGraph graph)
     {
-        if (!graph.IsCurrent(subject))
-        {
-            return PathList.Unknown;
-        }
-
         if (subject.Parents.IsEmpty)
         {
             return graph.IsConfiguredRoot(subject.Subject) ? PathList.Root : PathList.Unknown;
