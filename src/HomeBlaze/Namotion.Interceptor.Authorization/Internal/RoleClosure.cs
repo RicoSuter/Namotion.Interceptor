@@ -3,7 +3,7 @@ namespace Namotion.Interceptor.Authorization.Internal;
 /// <summary>Resolves role names to the roles they name and every role those include, each once, included roles first.</summary>
 internal static class RoleClosure
 {
-    /// <summary>Indexes the roles by name ordinally, after checking that every role has a valid, unique and unreserved name.</summary>
+    /// <summary>Indexes the roles by name ordinally, after checking that every role has a valid and unique name.</summary>
     public static Dictionary<string, AuthorizationRole> Index(IReadOnlyCollection<AuthorizationRole> roles)
     {
         var rolesByName = new Dictionary<string, AuthorizationRole>(StringComparer.Ordinal);
@@ -22,11 +22,6 @@ internal static class RoleClosure
             if (SelectorText.IsInvalid(role.Name))
             {
                 throw new AuthorizationException($"Role name '{role.Name}' has leading or trailing whitespace or an invisible character.");
-            }
-
-            if (string.Equals(role.Name, AuthorizationPolicy.SystemRoleName, StringComparison.Ordinal))
-            {
-                throw new AuthorizationException($"Role name '{AuthorizationPolicy.SystemRoleName}' is reserved.");
             }
 
             if (!rolesByName.TryAdd(role.Name, role))

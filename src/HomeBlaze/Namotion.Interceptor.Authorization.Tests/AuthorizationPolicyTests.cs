@@ -250,6 +250,32 @@ public class AuthorizationPolicyTests
     }
 
     [Fact]
+    public void WhenARoleNamedSystemAllows_ThenTheSystemDenyRulesStillDeny()
+    {
+        // Arrange
+        var home = Create();
+        var system = Role("system", allow: [Rule(Read), Rule(Read, tags: ["secret"])]);
+
+        // Act
+        var policy = Compile([system], ["system"], systemDeny: [Rule(Read, tags: ["secret"])]);
+
+        // Assert
+        Assert.False(policy.CanRead(Member(home.Wifi!, nameof(Wifi.Password))));
+        Assert.True(policy.CanRead(Member(home.Wifi!, nameof(Wifi.Ssid))));
+    }
+
+    [Fact]
+    public void WhenASystemDenyRuleHasAnInvalidPath_ThenCompileThrowsNamingTheSystemRules()
+    {
+        // Act
+        var exception = Assert.Throws<AuthorizationException>(
+            () => Compile([Role("Reader")], ["Reader"], systemDeny: [Rule(Read, paths: ["/"])]));
+
+        // Assert
+        Assert.StartsWith("Path pattern '/' of the system rules matches no member", exception.Message);
+    }
+
+    [Fact]
     public void WhenActionIsNotKnownToThePolicy_ThenIsAllowedThrows()
     {
         // Arrange
