@@ -27,7 +27,7 @@ public static class AuthorizationServiceCollectionExtensions
 
         services.TryAddSingleton(serviceProvider =>
         {
-            // Deferred so that constructing the service does not construct RootManager, and resolved once because the
+            // Resolved on first use, by the background update that the constructor queues, and only once, because the
             // provider is called on every policy request.
             var rootManager = new Lazy<RootManager>(serviceProvider.GetRequiredService<RootManager>);
             return new AuthorizationService(

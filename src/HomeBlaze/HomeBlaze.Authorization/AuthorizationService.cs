@@ -18,8 +18,8 @@ namespace HomeBlaze.Authorization;
 /// <see cref="Role.UsedByAgents"/> current.
 /// </summary>
 /// <remarks>
-/// Thread-safe. A policy, once returned, never changes: a change of an <see cref="Authorization"/> or a <see cref="Role"/>
-/// gives the next call a newly compiled one. Statuses are updated in the background after such a change.
+/// Thread-safe. A policy, once returned, never changes: a change of an <see cref="Authorization"/>, a <see cref="Role"/>
+/// or the root gives the next call a newly compiled one. Statuses are updated in the background after such a change.
 /// </remarks>
 public sealed class AuthorizationService : IDisposable
 {
@@ -63,10 +63,11 @@ public sealed class AuthorizationService : IDisposable
     /// </param>
     /// <param name="rootProvider">
     /// Gets the root subject of the graph, at which path patterns start, or <c>null</c> while it is not loaded; every
-    /// policy then denies everything. Called on every <see cref="GetPolicy(IReadOnlyCollection{string}, PrincipalKind)"/>
-    /// and must be thread-safe. When it returns another instance, the roles are compiled again and
-    /// <see cref="PoliciesChanged"/> is raised; the change is noticed on the next call, or when a subject enters or leaves
-    /// the graph of <paramref name="context"/> without a parent, as a root does.
+    /// policy then denies everything. It is called on every request for policies or roles and by the background update of
+    /// the statuses, so it must be thread-safe, must not block and must not call back into this service. When it returns
+    /// another instance, the roles are compiled again and <see cref="PoliciesChanged"/> is raised. The change is noticed
+    /// on the next request, or when a subject enters or leaves the graph of <paramref name="context"/> without a parent,
+    /// so the provider must return a new root before that root enters the graph.
     /// </param>
     /// <param name="logger">Logs a failed background update of the statuses.</param>
     public AuthorizationService(
@@ -321,8 +322,9 @@ public sealed class AuthorizationService : IDisposable
             return;
         }
 
-        // Cleared first, so that a change during the rebuild schedules another one.
-        Volatile.Write(ref _isRefreshScheduled, 0);
+        // Cleared first, so that a change during the rebuild schedules another one. A full fence, so that the reads of the
+        // rebuild cannot move before it and miss a change whose ScheduleRefresh still saw the flag set.
+        Interlocked.Exchange(ref _isRefreshScheduled, 0);
         try
         {
             GetSnapshot();
