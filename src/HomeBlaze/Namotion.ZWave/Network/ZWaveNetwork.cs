@@ -13,6 +13,7 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
     private readonly ZWaveController _controller;
     private readonly DispatchLoop _dispatchLoop;
     private volatile FrozenDictionary<byte, ZWaveNode> _nodes = FrozenDictionary<byte, ZWaveNode>.Empty;
+    private volatile NodeCacheWriter? _nodeCacheWriter;
 
     public ZWaveNetwork(ZWaveController controller, SerialApiDriver driver, ZWaveControllerOptions options, ILogger logger, byte ownNodeId)
     {
@@ -30,6 +31,8 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
 
     public SerialApiDriver Driver { get; }
 
+    public ZWaveController Controller => _controller;
+
     public ZWaveControllerOptions Options { get; }
 
     public byte OwnNodeId { get; }
@@ -38,6 +41,9 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
 
     /// <summary>The nodes by node ID. Set once during the connect; the node objects are never replaced.</summary>
     public IReadOnlyDictionary<byte, ZWaveNode> Nodes => _nodes;
+
+    /// <summary>Whether <see cref="Nodes"/> was set; read on the dispatch loop, where it is set.</summary>
+    public bool AreNodesInitialized { get; private set; }
 
     /// <summary>
     /// Canceled when the network stopped: on disposal or when the connection failed. Once it is canceled,
@@ -72,7 +78,11 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
 
         // On the dispatch loop, so that every frame it handles afterwards sees the nodes.
         var frozenNodes = nodes.ToFrozenDictionary();
-        await InvokeAsync(() => _nodes = frozenNodes).ConfigureAwait(false);
+        await InvokeAsync(() =>
+        {
+            _nodes = frozenNodes;
+            AreNodesInitialized = true;
+        }).ConfigureAwait(false);
         foreach (var node in frozenNodes.Values)
         {
             node.SendQueue.Start();
@@ -162,11 +172,47 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
             return;
         }
 
-        node.State = node.State with { Status = status };
+        var state = node.State;
+        node.State = state with
+        {
+            Status = status,
+            DeadSequence = status == ZWaveNodeStatus.Dead ? state.DeadSequence + 1 : state.DeadSequence
+        };
         node.SendQueue.OnStatusChanged(status);
         Logger.TryLog(LogLevel.Information, null, "Node {NodeId} is {Status}.", node.Id, status);
         _controller.OnNodeStatusChanged(new ZWaveNodeStatusChangedEventArgs(node, previous, status));
     }
+
+    /// <summary>
+    /// On the dispatch loop: saves the node cache with the current state of the nodes, after a cached fact changed, such
+    /// as an interview stage, a command class version or a capability report, once no further change came for
+    /// <see cref="NodeCacheWriter.SaveDelay"/>, or without the delay when <paramref name="isImmediate"/> is set; does nothing
+    /// without a cache.
+    /// </summary>
+    public void RequestNodeCacheSave(bool isImmediate = false) => _nodeCacheWriter?.RequestSave(isImmediate);
+
+    /// <summary>
+    /// Replaces the endpoint's state with the result of <paramref name="update"/> on the dispatch loop and saves the node
+    /// cache, for an interview result.
+    /// </summary>
+    /// <exception cref="ObjectDisposedException">The network was disposed.</exception>
+    /// <exception cref="ZWaveConnectionException">The connection failed.</exception>
+    public Task UpdateEndpointAsync(ZWaveEndpoint endpoint, Func<EndpointState, EndpointState> update) =>
+        InvokeAsync(() =>
+        {
+            endpoint.State = update(endpoint.State);
+            RequestNodeCacheSave();
+        });
+
+    /// <summary>
+    /// After <see cref="InitializeNodesAsync"/> and before the interview: loads <see cref="ZWaveControllerOptions.NodeCache"/>
+    /// and restores the nodes it knows, see <see cref="NodeCacheLoader.OpenAsync"/>; does nothing without a cache.
+    /// </summary>
+    /// <exception cref="ObjectDisposedException">The network was disposed.</exception>
+    /// <exception cref="ZWaveConnectionException">The connection failed.</exception>
+    /// <exception cref="OperationCanceledException">The <paramref name="cancellationToken"/> was canceled.</exception>
+    public async Task OpenNodeCacheAsync(uint homeId, CancellationToken cancellationToken) =>
+        _nodeCacheWriter = await NodeCacheLoader.OpenAsync(this, homeId, cancellationToken).ConfigureAwait(false);
 
     /// <summary>
     /// Runs a work item on the dispatch loop, after the work items queued before it and after every frame the driver read
@@ -207,7 +253,8 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
 
     /// <summary>
     /// Disposes the driver, then waits until the dispatch loop ran the frames and work items queued before and every send
-    /// queue failed its requests. Every call returns once the network stopped.
+    /// queue failed its requests, then saves the node cache with the final state. Every call returns once the network
+    /// stopped and the last save completed or failed, or <see cref="ZWaveControllerOptions.NodeCacheSaveTimeout"/> passed.
     /// </summary>
     public async ValueTask DisposeAsync()
     {
@@ -222,5 +269,11 @@ internal sealed class ZWaveNetwork : IAsyncDisposable
 
         await Task.WhenAll(nodes.Select(node => node.SendQueue.Completion)).ConfigureAwait(false);
         _dispatchLoop.Dispose();
+
+        // Last, so that the saved state is final.
+        if (_nodeCacheWriter is { } writer)
+        {
+            await writer.CompleteAsync().ConfigureAwait(false);
+        }
     }
 }

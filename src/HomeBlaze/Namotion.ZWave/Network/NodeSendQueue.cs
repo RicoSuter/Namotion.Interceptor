@@ -66,13 +66,13 @@ internal sealed class NodeSendQueue
         EnqueueAsync(new PendingRequest(command, CommandEncoding.DefaultTransmitOptions, _network.Options.SendDataAttempts, cancellationToken));
 
     /// <summary>
-    /// Sends No Operation with ACK only and one attempt, and returns whether the node acknowledged it. Sent outside the
-    /// queue, so that it never waits behind a request that waits for the wake-up or a report; its status change is still
-    /// applied on the dispatch loop.
+    /// Sends No Operation with <paramref name="transmitOptions"/> and one attempt, and returns whether the node
+    /// acknowledged it. Sent outside the queue, so that it never waits behind a request that waits for the wake-up or a
+    /// report; its status change is still applied on the dispatch loop.
     /// </summary>
-    public async Task<bool> PingAsync(CancellationToken cancellationToken)
+    public async Task<bool> PingAsync(byte transmitOptions, CancellationToken cancellationToken)
     {
-        var ping = new PendingRequest(Ping, CommandEncoding.PingTransmitOptions, 1, cancellationToken) { WaitsForWakeUp = false };
+        var ping = new PendingRequest(Ping, transmitOptions, 1, cancellationToken) { WaitsForWakeUp = false };
         await SendAndCompleteAsync(ping).ConfigureAwait(false);
         try
         {
@@ -126,6 +126,37 @@ internal sealed class NodeSendQueue
         if (status == ZWaveNodeStatus.Awake)
         {
             _requests.Writer.TryWrite(Nudge);
+        }
+    }
+
+    /// <summary>
+    /// On the dispatch loop: the node is no longer kept awake (<see cref="NodeState.KeepAwakeCount"/> is 0), so an idle
+    /// queue checks again whether to send it to sleep.
+    /// </summary>
+    public void OnKeepAwakeReleased() => _requests.Writer.TryWrite(Nudge);
+
+    /// <summary>
+    /// Completes once the node is not <see cref="ZWaveNodeStatus.Asleep"/>, at once when it is not.
+    /// </summary>
+    /// <exception cref="OperationCanceledException">The <paramref name="cancellationToken"/> was canceled.</exception>
+    /// <exception cref="ZWaveConnectionException">The connection failed.</exception>
+    /// <exception cref="ObjectDisposedException">The network was disposed.</exception>
+    public async Task WaitUntilNotAsleepAsync(CancellationToken cancellationToken)
+    {
+        var wakeUp = _wakeUp.Task;
+        if (wakeUp.IsCompleted)
+        {
+            return;
+        }
+
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _stopping);
+        try
+        {
+            await wakeUp.WaitAsync(linked.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw _network.CreateStoppedException();
         }
     }
 
@@ -208,10 +239,11 @@ internal sealed class NodeSendQueue
         return await next.ConfigureAwait(false);
     }
 
-    // One snapshot per decision. The wake-up interval is not read yet, so a node that only wakes up manually (interval 0)
-    // is sent to sleep too.
+    // One snapshot of the root and the node per decision, the root first: a reinterview empties the root before it publishes
+    // the node state that holds the previous wake-up interval, and an emptied root does not support Wake Up.
     private bool ShouldSendToSleep()
     {
+        var root = _node.Endpoints[0].State;
         var state = _node.State;
         if (!state.ProtocolInfo.CanSleep || state.Status != ZWaveNodeStatus.Awake || state.KeepAwakeCount != 0 || !_network.IsActive(_node))
         {
@@ -219,13 +251,19 @@ internal sealed class NodeSendQueue
         }
 
         // As in zwave-js, only a node that supports Wake Up understands Wake Up No More Information.
-        if (state.Endpoints[0].Supports(ZWaveCommandClassId.WakeUp))
+        if (!root.Supported.ContainsKey(ZWaveCommandClassId.WakeUp))
         {
-            return true;
+            _logger.TryLog(LogLevel.Debug, null, "Node {NodeId} does not support Wake Up, so it is not sent back to sleep.", _node.Id);
+            return false;
         }
 
-        _logger.TryLog(LogLevel.Debug, null, "Node {NodeId} does not support Wake Up, so it is not sent back to sleep.", _node.Id);
-        return false;
+        if (state.HasManualWakeUpOnly(root))
+        {
+            _logger.TryLog(LogLevel.Debug, null, "Node {NodeId} wakes up manually only, so it is not sent back to sleep.", _node.Id);
+            return false;
+        }
+
+        return true;
     }
 
     // One attempt; the node is asleep afterwards whatever the result, as zwave-js does, since it sleeps on its own after its

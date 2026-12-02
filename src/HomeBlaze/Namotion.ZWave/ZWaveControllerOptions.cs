@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using Namotion.ZWave.NodeCache;
 
 namespace Namotion.ZWave;
 
@@ -68,12 +69,48 @@ public sealed record ZWaveControllerOptions
     public TimeSpan SendToSleepDelay { get; init; } = TimeSpan.FromMilliseconds(250);
 
     /// <summary>
-    /// The nodes the controller sends frames to on its own, such as Supervision answers; null for all nodes. Reports of
-    /// other nodes are still raised, and explicit calls such as <see cref="ZWaveEndpoint.SendAsync"/> are not restricted.
+    /// How often a node's interview is attempted before it is given up until the next connection, 1 to 10. Default: 5.
+    /// </summary>
+    public int InterviewAttempts { get; init; } = 5;
+
+    /// <summary>
+    /// Whether the interview sets the wake-up destination of a sleeping node to the controller when it is another node,
+    /// with Wake Up Interval Set and the node's current interval, only to the nodes of <see cref="ActiveNodeIds"/>.
+    /// Default: true.
+    /// </summary>
+    public bool SetWakeUpDestination { get; init; } = true;
+
+    /// <summary>
+    /// Whether the interview adds the controller to the lifeline (association group 1) of a Z-Wave Plus node that misses
+    /// it, with Association Set or Multi Channel Association Set, only to the nodes of <see cref="ActiveNodeIds"/>. It
+    /// never removes a member, and leaves a full group unchanged. A node that does not keep the controller gets the Set
+    /// again in every connection. Default: true.
+    /// </summary>
+    public bool ConfigureLifeline { get; init; } = true;
+
+    /// <summary>
+    /// The nodes the controller sends frames to on its own, such as Supervision answers and the interview; null for all
+    /// nodes. Reports of other nodes are still raised, and explicit calls such as <see cref="ZWaveEndpoint.SendAsync"/> are
+    /// not restricted.
     /// <see cref="ZWaveController.ConnectAsync"/> takes a snapshot of the set, so changing it afterwards has no effect.
     /// Default: null.
     /// </summary>
     public IReadOnlySet<byte>? ActiveNodeIds { get; init; }
+
+    /// <summary>
+    /// Where the static facts of the network are kept between connections, or null to interview every node on every
+    /// connection. <see cref="ZWaveController.ConnectAsync"/> loads them, the interview saves them once its stages and
+    /// results paused for 2 s and at once when a node is complete, one save at a time, and
+    /// <see cref="ZWaveController.DisposeAsync"/> waits for the last save up to
+    /// <see cref="NodeCacheSaveTimeout"/>. Default: null.
+    /// </summary>
+    public IZWaveNodeCache? NodeCache { get; init; }
+
+    /// <summary>
+    /// How long <see cref="ZWaveController.DisposeAsync"/> waits for the saves of the <see cref="NodeCache"/>; then it
+    /// cancels the token of the save in progress and returns with a Warning. Default: 10 s.
+    /// </summary>
+    public TimeSpan NodeCacheSaveTimeout { get; init; } = TimeSpan.FromSeconds(10);
 
     /// <summary>
     /// The time provider of every timeout and delay.
@@ -91,11 +128,14 @@ public sealed record ZWaveControllerOptions
         ValidateTimeout(SendDataAbortTimeout);
         ValidateTimeout(ReportTimeout);
         ValidateTimeout(SendToSleepDelay);
+        ValidateTimeout(NodeCacheSaveTimeout);
         ArgumentOutOfRangeException.ThrowIfLessThan(CallbackTimeout, MinimumCallbackTimeout);
         ArgumentOutOfRangeException.ThrowIfLessThan(SendDataAbortTimeout, MinimumSendDataAbortTimeout);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(SendDataAbortTimeout, CallbackTimeout - SendDataAbortMargin);
         ArgumentOutOfRangeException.ThrowIfLessThan(SendDataAttempts, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(SendDataAttempts, 5);
+        ArgumentOutOfRangeException.ThrowIfLessThan(InterviewAttempts, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(InterviewAttempts, 10);
         ArgumentNullException.ThrowIfNull(TimeProvider);
     }
 

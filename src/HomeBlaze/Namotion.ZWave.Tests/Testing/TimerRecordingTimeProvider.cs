@@ -13,6 +13,7 @@ internal sealed class TimerRecordingTimeProvider : TimeProvider
     private readonly DateTimeOffset _start;
     private readonly Lock _lock = new();
     private readonly List<RecordedTimer> _timers = [];
+    private (TimeSpan DueTime, Exception Exception)? _failure;
 
     public TimerRecordingTimeProvider()
     {
@@ -45,6 +46,15 @@ internal sealed class TimerRecordingTimeProvider : TimeProvider
 
     public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
     {
+        lock (_lock)
+        {
+            if (_failure is { } failure && failure.DueTime == dueTime)
+            {
+                _failure = null;
+                throw failure.Exception;
+            }
+        }
+
         // Recorded after the timer exists, so that advancing the clock once the record is seen always reaches it.
         var timer = _time.CreateTimer(callback, state, dueTime, period);
         lock (_lock)
@@ -56,6 +66,18 @@ internal sealed class TimerRecordingTimeProvider : TimeProvider
     }
 
     public void Advance(TimeSpan delta) => _time.Advance(delta);
+
+    /// <summary>
+    /// Makes the next creation of a timer with the given due time throw <paramref name="exception"/>, as an unexpected
+    /// fault of the code that creates it.
+    /// </summary>
+    public void FailNextTimer(TimeSpan dueTime, Exception exception)
+    {
+        lock (_lock)
+        {
+            _failure = (dueTime, exception);
+        }
+    }
 
     /// <summary>
     /// Waits until the <paramref name="occurrence"/>th timer (counted from 1) with the given due time was created.

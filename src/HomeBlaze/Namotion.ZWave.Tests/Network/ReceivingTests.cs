@@ -55,10 +55,14 @@ public class ReceivingTests
         var simulator = new SimulatedController(SimulatedNodes.MultiChannelSwitch(30));
         await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
         var node = controller.Nodes[30];
-        await controller.Network.InvokeAsync(() => node.Endpoints[0].State = EndpointState.Create(
-            [new(ZWaveCommandClassId.MultiChannel, new CommandClassState(4, IsSupported: true, IsControlled: false, IsInterviewed: false))]))
-            .WaitAsync(TestTimeouts.Default);
         var endpoint = new ZWaveEndpoint(node, 2);
+        await controller.Network.InvokeAsync(() =>
+            {
+                node.Endpoints[0].State = EndpointState.Create(
+                    [new(ZWaveCommandClassId.MultiChannel, new CommandClassState(4, IsSupported: true, IsControlled: false, IsInterviewed: false))]);
+                node.State = node.State with { Endpoints = [node.Endpoints[0], endpoint] };
+            })
+            .WaitAsync(TestTimeouts.Default);
         ZWaveReceivedCommand? raised = null;
         node.CommandReceived += (_, args) => raised = args.Received;
 
@@ -462,6 +466,27 @@ public class ReceivingTests
         // Assert
         Assert.Single(logger.Entries, entry => entry.Level == LogLevel.Warning && entry.Message.EndsWith("which is not in the network.", StringComparison.Ordinal));
         Assert.Equal(0, Volatile.Read(ref raised));
+    }
+
+    [Fact]
+    public async Task WhenANodeSendsACommandBeforeTheNodesAreInitialized_ThenItIsLoggedAtDebugOnly()
+    {
+        // Arrange
+        var logger = new RecordingLogger();
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+        var handleRequest = simulator.Stick.RequestHandler!;
+        var command = new SwitchBinaryReport { CurrentValue = SwitchBinaryCurrentValue.On }.Encode(1);
+        // Before the answer to the protocol info of node 20, so that the dispatch loop handles it before it knows the nodes.
+        simulator.Stick.RequestHandler = request => request.Function == FunctionId.GetNodeProtocolInfo && request.Payload[0] == 20
+            ? [FrameEncoder.Encode(FrameType.Request, FunctionId.ApplicationCommandHandler, [0x00, 20, (byte)command.Length, .. command]), .. handleRequest(request)!]
+            : handleRequest(request);
+
+        // Act
+        await using var controller = await simulator.ConnectAsync(loggerFactory: new RecordingLoggerFactory(logger)).WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Contains(logger.Entries, entry => entry.Level == LogLevel.Debug && entry.Message.EndsWith("which is not in the network.", StringComparison.Ordinal));
+        Assert.DoesNotContain(logger.Entries, entry => entry.Level == LogLevel.Warning && entry.Message.EndsWith("which is not in the network.", StringComparison.Ordinal));
     }
 
     [Fact]

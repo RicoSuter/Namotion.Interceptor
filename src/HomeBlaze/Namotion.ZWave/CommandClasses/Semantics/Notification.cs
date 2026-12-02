@@ -46,13 +46,13 @@ public sealed partial record NotificationReport
 
 public sealed partial record NotificationSupportedReport
 {
-    /// <summary>Gets the supported notification types.</summary>
+    /// <summary>Gets the supported notification types; bits beyond type 255 are left out.</summary>
     public ImmutableArray<NotificationType> GetSupportedNotificationTypes()
-        => [.. ZWaveBitMask.GetSetBits(BitMask.Span, 0).Select(type => (NotificationType)type)];
+        => [.. ZWaveBitMask.GetSetBits(BitMask.Span, 0).Where(type => type <= byte.MaxValue).Select(type => (NotificationType)type)];
 }
 
 public sealed partial record NotificationEventSupportedReport
 {
-    /// <summary>Gets the supported events of the notification type.</summary>
-    public ImmutableArray<byte> GetSupportedEvents() => [.. ZWaveBitMask.GetSetBits(BitMask.Span, 0).Select(notificationEvent => (byte)notificationEvent)];
+    /// <summary>Gets the supported events of the notification type; bits beyond event 255 are left out.</summary>
+    public ImmutableArray<byte> GetSupportedEvents() => [.. ZWaveBitMask.GetSetBits(BitMask.Span, 0).Where(notificationEvent => notificationEvent <= byte.MaxValue).Select(notificationEvent => (byte)notificationEvent)];
 }

@@ -233,11 +233,35 @@ public class SemanticTests
         var sensors = Decode<SensorMultilevelSupportedSensorReport>(0x31, 0x02, 0x11);
         var notifications = Decode<NotificationSupportedReport>(0x71, 0x08, 0x01, 0x62);
         var meter = Decode<MeterSupportedReport>(0x32, 0x04, 0x01, 0x85, 0x01, 0x03);
+        var binarySensors = Decode<SensorBinarySupportedSensorReport>(0x30, 0x04, 0x05, 0x01);
+        var alarms = Decode<SensorAlarmSupportedReport>(0x9C, 0x04, 0x01, 0x05);
 
         // Assert
         Assert.Equal<SensorMultilevelSensorType>([SensorMultilevelSensorType.Temperature, SensorMultilevelSensorType.RelativeHumidity], sensors.GetSupportedSensorTypes());
         Assert.Equal<NotificationType>([NotificationType.Smoke, NotificationType.Water, NotificationType.AccessControl], notifications.GetSupportedNotificationTypes());
         Assert.Equal<int>([0, 2, 7, 8], meter.GetSupportedScales());
+        Assert.Equal<byte>([2, 8], binarySensors.GetSupportedSensorTypes());
+        Assert.Equal<byte>([0, 2], alarms.GetSupportedSensorTypes());
+    }
+
+    [Fact]
+    public void WhenASupportedBitMaskIsLongerThanTheTypesAByteCanHold_ThenTheTypesAboveByteMaxValueAreLeftOut()
+    {
+        // Arrange
+        var mask = Enumerable.Repeat((byte)0xFF, 40).ToArray();
+
+        // Act
+        var sensors = Decode<SensorMultilevelSupportedSensorReport>([0x31, 0x02, .. mask]).GetSupportedSensorTypes();
+        var binarySensors = Decode<SensorBinarySupportedSensorReport>([0x30, 0x04, .. mask]).GetSupportedSensorTypes();
+        var alarms = Decode<SensorAlarmSupportedReport>([0x9C, 0x04, 40, .. mask]).GetSupportedSensorTypes();
+
+        // Assert
+        Assert.Equal(255, sensors.Length);
+        Assert.Equal(sensors.Length, sensors.Distinct().Count());
+        Assert.Equal(255, binarySensors.Length);
+        Assert.Equal(binarySensors.Length, binarySensors.Distinct().Count());
+        Assert.Equal(256, alarms.Length);
+        Assert.Equal(alarms.Length, alarms.Distinct().Count());
     }
 
     [Fact]
