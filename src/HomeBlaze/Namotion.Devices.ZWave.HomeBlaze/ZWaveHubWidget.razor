@@ -1,14 +1,14 @@
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(ZWaveHub))]
-@inherits PermissionsComponentBase
 @implements ISubjectComponent
+@inject IUserPermissions Permissions
 
 <MudPaper Class="pa-4" data-testid="zwave-hub-widget">
     <MudStack Spacing="2">
         <MudStack Row="true" AlignItems="AlignItems.Center">
             <MudIcon Icon="@Icons.Material.Filled.Hub" Class="mr-2" />
-            <MudText Typo="Typo.h6">@(Read(Hub, nameof(ZWaveHub.Title), Hub?.Title) ?? "Z-Wave hub")</MudText>
+            <MudText Typo="Typo.h6">@(Permissions.Read(Hub, static hub => hub.Title, null) ?? "Z-Wave hub")</MudText>
             <MudSpacer />
-            @if (Read<bool>(Hub, nameof(ZWaveHub.IsConnected), Hub?.IsConnected) is { } isConnected)
+            @if (Permissions.TryRead(Hub, static hub => hub.IsConnected, out var isConnected))
             {
                 <MudChip T="string" Size="Size.Small" Variant="Variant.Filled"
                          Color="@(isConnected ? Color.Success : Color.Error)">
@@ -23,29 +23,29 @@
             <MudDivider />
             <MudText Typo="Typo.overline">Devices</MudText>
             <MudStack Row="true" Spacing="4" Wrap="Wrap.Wrap">
-                <ZWaveFigure Label="Alive" Text="@FormatCount(Read<int>(hub, nameof(ZWaveHub.AliveDeviceCount), hub.AliveDeviceCount))" />
-                <ZWaveFigure Label="Awake" Text="@FormatCount(Read<int>(hub, nameof(ZWaveHub.AwakeDeviceCount), hub.AwakeDeviceCount))" />
-                <ZWaveFigure Label="Asleep" Text="@FormatCount(Read<int>(hub, nameof(ZWaveHub.AsleepDeviceCount), hub.AsleepDeviceCount))" />
-                <ZWaveFigure Label="Dead" Text="@FormatCount(Read<int>(hub, nameof(ZWaveHub.DeadDeviceCount), hub.DeadDeviceCount))" />
-                @if (Read<int>(hub, nameof(ZWaveHub.UnknownStatusDeviceCount), hub.UnknownStatusDeviceCount) is > 0 and var unknownCount)
+                <ZWaveFigure Label="Alive" Text="@FormatCount(Permissions.Read(hub, static hub => hub.AliveDeviceCount, (int?)null))" />
+                <ZWaveFigure Label="Awake" Text="@FormatCount(Permissions.Read(hub, static hub => hub.AwakeDeviceCount, (int?)null))" />
+                <ZWaveFigure Label="Asleep" Text="@FormatCount(Permissions.Read(hub, static hub => hub.AsleepDeviceCount, (int?)null))" />
+                <ZWaveFigure Label="Dead" Text="@FormatCount(Permissions.Read(hub, static hub => hub.DeadDeviceCount, (int?)null))" />
+                @if (Permissions.Read(hub, static hub => hub.UnknownStatusDeviceCount, 0) is > 0 and var unknownCount)
                 {
                     <ZWaveFigure Label="Unknown" Text="@unknownCount.ToString(CultureInfo.CurrentCulture)" />
                 }
             </MudStack>
             <MudText Typo="Typo.overline">Interview</MudText>
             <MudStack Row="true" Spacing="4" Wrap="Wrap.Wrap">
-                <ZWaveFigure Label="Complete" Text="@FormatCount(Read<int>(hub, nameof(ZWaveHub.CompleteInterviewCount), hub.CompleteInterviewCount))" />
-                <ZWaveFigure Label="In progress" Text="@FormatCount(Read<int>(hub, nameof(ZWaveHub.InterviewInProgressCount), hub.InterviewInProgressCount))" />
-                <ZWaveFigure Label="Given up" Text="@FormatCount(Read<int>(hub, nameof(ZWaveHub.GivenUpInterviewCount), hub.GivenUpInterviewCount))" />
+                <ZWaveFigure Label="Complete" Text="@FormatCount(Permissions.Read(hub, static hub => hub.CompleteInterviewCount, (int?)null))" />
+                <ZWaveFigure Label="In progress" Text="@FormatCount(Permissions.Read(hub, static hub => hub.InterviewInProgressCount, (int?)null))" />
+                <ZWaveFigure Label="Given up" Text="@FormatCount(Permissions.Read(hub, static hub => hub.GivenUpInterviewCount, (int?)null))" />
             </MudStack>
 
-            @if (Read(hub, nameof(ZWaveHub.StatusMessage), hub.StatusMessage) is { } statusMessage)
+            @if (Permissions.Read(hub, static hub => hub.StatusMessage, null) is { } statusMessage)
             {
-                var status = Read<global::HomeBlaze.Abstractions.ServiceStatus>(hub, nameof(ZWaveHub.Status), hub.Status);
-                <MudAlert Severity="@(status == global::HomeBlaze.Abstractions.ServiceStatus.Error ? Severity.Error : Severity.Warning)" Dense="true">@statusMessage</MudAlert>
+                var isError = Permissions.TryRead(hub, static hub => hub.Status, out var status) && status == global::HomeBlaze.Abstractions.ServiceStatus.Error;
+                <MudAlert Severity="@(isError ? Severity.Error : Severity.Warning)" Dense="true">@statusMessage</MudAlert>
             }
 
-            @if (Read<int>(hub, nameof(ZWaveHub.LifelineMissingDeviceCount), hub.LifelineMissingDeviceCount) is > 0 and var lifelineMissingCount)
+            @if (Permissions.Read(hub, static hub => hub.LifelineMissingDeviceCount, 0) is > 0 and var lifelineMissingCount)
             {
                 <MudAlert Severity="Severity.Warning" Dense="true">
                     @(lifelineMissingCount == 1

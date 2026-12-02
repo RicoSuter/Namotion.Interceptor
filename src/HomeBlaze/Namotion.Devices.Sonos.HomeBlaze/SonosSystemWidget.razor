@@ -1,24 +1,24 @@
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(SonosSystem))]
-@inherits PermissionsComponentBase
 @implements ISubjectComponent
+@inject IUserPermissions Permissions
 
 @if (Subject is SonosSystem system)
 {
     // A value the roles hide is left out, and a room they hide is neither listed nor counted.
-    var players = Shown(system, nameof(SonosSystem.Players), system.Players.Values)?.ToList();
+    var players = Permissions.TryReadSubjects(system, static system => system.Players, out var shownPlayers) ? shownPlayers.ToList() : null;
     <MudPaper Class="pa-4">
         <MudStack Spacing="2">
             <MudStack Row="true" AlignItems="AlignItems.Center">
                 <MudIcon Icon="@Icons.Material.Filled.LibraryMusic" Class="mr-2" />
                 <MudText Typo="Typo.h6">Sonos</MudText>
                 <MudSpacer />
-                @if (Read<bool>(system, nameof(SonosSystem.IsConnected), system.IsConnected) is { } isConnected)
+                @if (Permissions.TryRead(system, static system => system.IsConnected, out var isConnected))
                 {
                     <MudChip T="string" Size="Size.Small" Variant="Variant.Filled" Color="@(isConnected ? Color.Success : Color.Error)">
                         @(isConnected ? "Connected" : "Disconnected")
                     </MudChip>
                 }
-                @if (Read<bool>(system, nameof(SonosSystem.AreEventsActive), system.AreEventsActive) is { } areEventsActive)
+                @if (Permissions.TryRead(system, static system => system.AreEventsActive, out var areEventsActive))
                 {
                     <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@(areEventsActive ? Color.Success : Color.Warning)">
                         @(areEventsActive ? "Events: live" : "Events: polling only")
@@ -36,27 +36,27 @@
                         <MudText Typo="Typo.h5">@players.Count</MudText>
                     </MudStack>
                 }
-                @if (CountShown(system, nameof(SonosSystem.Groups), system.Groups.Values) is { } groupCount)
+                @if (Permissions.TryReadSubjects(system, static system => system.Groups, out var groups))
                 {
                     <MudStack>
                         <MudText Typo="Typo.caption">Groups</MudText>
-                        <MudText Typo="Typo.h5">@groupCount</MudText>
+                        <MudText Typo="Typo.h5">@groups.Count()</MudText>
                     </MudStack>
                 }
             </MudStack>
 
             @foreach (var player in players ?? [])
             {
-                var isPlaying = Read(player, nameof(SonosPlayer.IsPlaying), player.IsPlaying) == true;
-                var isDisconnected = Read<bool>(player, nameof(SonosPlayer.IsConnected), player.IsConnected) == false;
+                var isPlaying = Permissions.Read(player, static player => player.IsPlaying, null) == true;
+                var isDisconnected = !Permissions.Read(player, static player => player.IsConnected, true);
                 var title = SonosTrackText.GetTitle(
-                    Read(player, nameof(SonosPlayer.CurrentTrackTitle), player.CurrentTrackTitle),
-                    Read(player, nameof(SonosPlayer.SourceTitle), player.SourceTitle));
+                    Permissions.Read(player, static player => player.CurrentTrackTitle, null),
+                    Permissions.Read(player, static player => player.SourceTitle, null));
                 <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
                     <MudIcon Size="Size.Small"
                              Icon="@(isPlaying ? Icons.Material.Filled.PlayCircle : Icons.Material.Filled.Speaker)"
                              Color="@(isDisconnected ? Color.Error : Color.Default)" />
-                    <MudText Typo="Typo.body2">@(Read(player, nameof(SonosPlayer.RoomName), player.RoomName) ?? "Room")</MudText>
+                    <MudText Typo="Typo.body2">@(Permissions.Read(player, static player => player.RoomName, "Room"))</MudText>
                     @if (isPlaying && title is not null)
                     {
                         <MudText Typo="Typo.caption" Class="mud-text-secondary">@title</MudText>

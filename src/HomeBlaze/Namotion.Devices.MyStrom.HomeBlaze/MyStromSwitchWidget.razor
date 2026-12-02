@@ -1,20 +1,21 @@
 @using Namotion.Interceptor
+@using global::HomeBlaze.Authorization.Abstractions
 
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(MyStromSwitch))]
-@inherits PermissionsComponentBase
 @implements ISubjectComponent
+@inject IUserPermissions Permissions
 
 @if (Subject is MyStromSwitch relay)
 {
     // A value the roles hide is left out or renders as missing.
-    var isOn = Read(relay, nameof(MyStromSwitch.IsOn), relay.IsOn);
+    var isOn = Permissions.Read(relay, static relay => relay.IsOn, null);
     <MudPaper Class="pa-4">
         <MudStack Spacing="2">
             <MudStack Row="true" AlignItems="AlignItems.Center">
                 <MudIcon Icon="@Icons.Material.Filled.Power" Class="mr-2" />
-                <MudText Typo="Typo.h6">@(Read(relay, nameof(MyStromSwitch.Title), relay.Title) ?? "myStrom Switch")</MudText>
+                <MudText Typo="Typo.h6">@(Permissions.Read(relay, static relay => relay.Title, null) ?? "myStrom Switch")</MudText>
                 <MudSpacer />
-                @if (Read<bool>(relay, nameof(MyStromSwitch.IsConnected), relay.IsConnected) is { } isConnected)
+                @if (Permissions.TryRead(relay, static relay => relay.IsConnected, out var isConnected))
                 {
                     <MudChip T="string"
                              Size="Size.Small"
@@ -30,12 +31,12 @@
             <MudStack Row="true" Spacing="4">
                 <MudStack>
                     <MudText Typo="Typo.caption">Power</MudText>
-                    <MudText Typo="Typo.h5">@(Read(relay, nameof(MyStromSwitch.MeasuredPower), relay.MeasuredPower)?.ToString("F1") ?? "—") W</MudText>
+                    <MudText Typo="Typo.h5">@(Permissions.Read(relay, static relay => relay.MeasuredPower, null)?.ToString("F1") ?? "—") W</MudText>
                 </MudStack>
 
                 <MudStack>
                     <MudText Typo="Typo.caption">Temperature</MudText>
-                    <MudText Typo="Typo.h5">@(Read(relay, nameof(MyStromSwitch.Temperature), relay.Temperature)?.ToString("F1") ?? "—") °C</MudText>
+                    <MudText Typo="Typo.h5">@(Permissions.Read(relay, static relay => relay.Temperature, null)?.ToString("F1") ?? "—") °C</MudText>
                 </MudStack>
 
                 <MudStack>

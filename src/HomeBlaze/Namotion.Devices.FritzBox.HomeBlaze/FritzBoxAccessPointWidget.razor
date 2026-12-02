@@ -1,6 +1,6 @@
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(FritzBoxAccessPoint))]
-@inherits PermissionsComponentBase
 @implements ISubjectComponent
+@inject IUserPermissions Permissions
 
 @if (Subject is FritzBoxAccessPoint accessPoint)
 {
@@ -9,9 +9,9 @@
         <MudStack Spacing="2">
             <MudStack Row="true" AlignItems="AlignItems.Center">
                 <MudIcon Icon="@Icons.Material.Filled.Router" Class="mr-2" />
-                <MudText Typo="Typo.h6">@(Read(accessPoint, nameof(FritzBoxAccessPoint.Title), accessPoint.Title) ?? "Access point")</MudText>
+                <MudText Typo="Typo.h6">@(Permissions.Read(accessPoint, static accessPoint => accessPoint.Title, null) ?? "Access point")</MudText>
                 <MudSpacer />
-                @if (Read<bool>(accessPoint, nameof(FritzBoxAccessPoint.IsConnected), accessPoint.IsConnected) is { } isConnected)
+                @if (Permissions.TryRead(accessPoint, static accessPoint => accessPoint.IsConnected, out var isConnected))
                 {
                     <MudChip T="string"
                              Size="Size.Small"
@@ -24,15 +24,15 @@
 
             <MudDivider />
 
-            @if (Read(accessPoint, nameof(FritzBoxAccessPoint.Model), accessPoint.Model) is { } model)
+            @if (Permissions.Read(accessPoint, static accessPoint => accessPoint.Model, null) is { } model)
             {
                 <MudText Typo="Typo.body2">@model</MudText>
             }
-            @if (Read(accessPoint, nameof(FritzBoxAccessPoint.UplinkType), accessPoint.UplinkType) is { } uplinkType)
+            @if (Permissions.Read(accessPoint, static accessPoint => accessPoint.UplinkType, null) is { } uplinkType)
             {
-                <MudText Typo="Typo.body2">Uplink: @uplinkType @(Read(accessPoint, nameof(FritzBoxAccessPoint.UplinkSpeed), accessPoint.UplinkSpeed) is { } uplinkSpeed ? $"{uplinkSpeed:F0} Mbit/s" : null)</MudText>
+                <MudText Typo="Typo.body2">Uplink: @uplinkType @(Permissions.Read(accessPoint, static accessPoint => accessPoint.UplinkSpeed, null) is { } uplinkSpeed ? $"{uplinkSpeed:F0} Mbit/s" : null)</MudText>
             }
-            @if (Read<int>(accessPoint, nameof(FritzBoxAccessPoint.ClientCount), accessPoint.ClientCount) is { } clientCount)
+            @if (Permissions.TryRead(accessPoint, static accessPoint => accessPoint.ClientCount, out var clientCount))
             {
                 <MudText Typo="Typo.body2">Connected clients: @clientCount</MudText>
             }
