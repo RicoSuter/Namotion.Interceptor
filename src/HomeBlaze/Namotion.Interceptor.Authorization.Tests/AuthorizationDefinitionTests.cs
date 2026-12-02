@@ -142,7 +142,7 @@ public class AuthorizationDefinitionTests
     {
         // Act & Assert
         var exception = Assert.Throws<AuthorizationException>(
-            () => AuthorizationDefinition.Create([Role("Reader")], [Rule([], tags: ["secret"])], KnownActions, SlashPaths, TestTags.Default));
+            () => AuthorizationDefinition.Create([Role("Reader")], [Rule([], tags: ["secret"])], KnownActions, SlashPaths, new Models.Home(), TestTags.Default));
         Assert.Equal("A rule of the system rules has no actions.", exception.Message);
     }
 
@@ -209,6 +209,7 @@ public class AuthorizationDefinitionTests
             [Rule(Read, tags: ["secret"])],
             KnownActions,
             SlashPaths,
+            home,
             TestTags.Default);
 
         // Act
@@ -226,7 +227,7 @@ public class AuthorizationDefinitionTests
     {
         // Arrange
         var home = Create();
-        var definition = AuthorizationDefinition.Create([Role("Reader", allow: [Rule(Read, members: ["Ssid"])])], [], KnownActions, SlashPaths);
+        var definition = AuthorizationDefinition.Create([Role("Reader", allow: [Rule(Read, members: ["Ssid"])])], [], KnownActions, SlashPaths, home);
 
         // Act
         var policy = definition.Compile(["Reader"]);
@@ -241,7 +242,7 @@ public class AuthorizationDefinitionTests
     {
         // Arrange
         AuthorizationRole[] roles = [Role("Reader", deny: [Rule(Read, tags: ["secret"])]), Role("Writer", allow: [Rule([PermissionAction.Write])])];
-        var definition = AuthorizationDefinition.Create(roles, [], KnownActions, SlashPaths);
+        var definition = AuthorizationDefinition.Create(roles, [], KnownActions, SlashPaths, new Models.Home());
 
         // Act & Assert
         var exception = Assert.Throws<AuthorizationException>(() => definition.Compile(["Reader"]));
@@ -254,7 +255,7 @@ public class AuthorizationDefinitionTests
     {
         // Act & Assert
         var exception = Assert.Throws<AuthorizationException>(
-            () => AuthorizationDefinition.Create([], [Rule(Read, tags: ["secret"])], KnownActions, SlashPaths));
+            () => AuthorizationDefinition.Create([], [Rule(Read, tags: ["secret"])], KnownActions, SlashPaths, new Models.Home()));
         Assert.Equal("A rule of the system rules selects tags, but no tag provider is given.", exception.Message);
     }
 
@@ -263,7 +264,7 @@ public class AuthorizationDefinitionTests
     {
         // Arrange
         var home = Create();
-        var definition = AuthorizationDefinition.Create([Role("Reader", allow: [Rule(Read)])], default(ImmutableArray<PermissionRule>), KnownActions, SlashPaths);
+        var definition = AuthorizationDefinition.Create([Role("Reader", allow: [Rule(Read)])], default(ImmutableArray<PermissionRule>), KnownActions, SlashPaths, home);
 
         // Act
         var policy = definition.Compile(["Reader"]);
@@ -280,7 +281,7 @@ public class AuthorizationDefinitionTests
 
         // Act
         var policy = AuthorizationDefinition
-            .Create(default(ImmutableArray<AuthorizationRole>), [], default(ImmutableArray<PermissionAction>), SlashPaths)
+            .Create(default(ImmutableArray<AuthorizationRole>), [], default(ImmutableArray<PermissionAction>), SlashPaths, new Models.Home())
             .Compile(default(ImmutableArray<string>));
 
         // Assert
@@ -290,5 +291,5 @@ public class AuthorizationDefinitionTests
     }
 
     private static AuthorizationDefinition Define(AuthorizationRole[] roles)
-        => AuthorizationDefinition.Create(roles, [], KnownActions, SlashPaths, TestTags.Default);
+        => AuthorizationDefinition.Create(roles, [], KnownActions, SlashPaths, new Models.Home(), TestTags.Default);
 }

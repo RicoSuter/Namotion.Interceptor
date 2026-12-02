@@ -176,7 +176,7 @@ public class PathPatternTests
         var path = brightness.TryGetPath(DefaultPathProvider.Instance, null)!;
         var policy = AuthorizationDefinition.Create(
             [Policies.Role("Reader", allow: [Policies.Rule([PermissionAction.Read], paths: ["." + path])])], [],
-            Policies.KnownActions, DefaultPathProvider.Instance, TestTags.Default).Compile(["Reader"]);
+            Policies.KnownActions, DefaultPathProvider.Instance, home, TestTags.Default).Compile(["Reader"]);
 
         // Act
         var result = policy.CanRead(brightness);
@@ -199,7 +199,7 @@ public class PathPatternTests
         var livingRoom = new Room { Lights = new Dictionary<string, Light> { ["Ceiling"] = new Light() } };
         home.Rooms = new Dictionary<string, Room>(home.Rooms) { ["Living room, left"] = livingRoom };
         var isOn = TestGraph.Member(livingRoom.Lights["Ceiling"], nameof(Light.IsOn));
-        var policy = Policies.Compile(Policies.Role("Reader", allow: [Policies.Rule([PermissionAction.Read], paths: [pattern])]));
+        var policy = Policies.Compile(home, Policies.Role("Reader", allow: [Policies.Rule([PermissionAction.Read], paths: [pattern])]));
 
         // Act
         var result = policy.CanRead(isOn);

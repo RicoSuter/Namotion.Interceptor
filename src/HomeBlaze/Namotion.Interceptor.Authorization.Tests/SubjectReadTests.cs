@@ -17,7 +17,7 @@ public class SubjectReadTests
     {
         // Arrange
         var home = Create();
-        var policy = Compile(Role("Reader", allow: [Rule(Read, tags: ["subjects"])]));
+        var policy = Compile(home, Role("Reader", allow: [Rule(Read, tags: ["subjects"])]));
 
         // Act
         var decision = policy.ExplainVisibility(Registered(home.Wifi!));
@@ -33,7 +33,7 @@ public class SubjectReadTests
     {
         // Arrange
         var home = Create();
-        var policy = Compile(Role("Reader", allow: [Rule(Read, tags: ["state"]), Rule(Read, tags: ["subjects"])]));
+        var policy = Compile(home, Role("Reader", allow: [Rule(Read, tags: ["state"]), Rule(Read, tags: ["subjects"])]));
 
         // Act
         var canReadKitchenCeilingSubject = policy.IsVisible(Registered(home.Rooms["Kitchen"].Lights["Ceiling"]));
@@ -52,7 +52,7 @@ public class SubjectReadTests
         var role = Role("Reader",
             allow: [Rule(Read, tags: ["state"]), Rule(Read, tags: ["subjects"])],
             deny: [Rule(Read, members: ["Rooms"])]);
-        var policy = Compile(role);
+        var policy = Compile(home, role);
 
         // Act
         var decision = policy.ExplainVisibility(Registered(home.Rooms["Kitchen"].Lights["Ceiling"]));
@@ -73,7 +73,7 @@ public class SubjectReadTests
         var role = Role("Reader",
             allow: [Rule(Read, tags: ["state"]), Rule(Read, tags: ["subjects"])],
             deny: [Rule(Read, members: ["Rooms"])]);
-        var policy = Compile(role);
+        var policy = Compile(home, role);
 
         // Act
         var canReadCeiling = policy.IsVisible(Registered(ceiling));
@@ -96,7 +96,7 @@ public class SubjectReadTests
         var role = Role("Reader",
             allow: [Rule(Read, tags: ["state"]), Rule(Read, tags: ["subjects"])],
             deny: [Rule(Read, members: ["Rooms"])]);
-        var policy = Compile(role);
+        var policy = Compile(home, role);
 
         // Act
         var decision = policy.ExplainVisibility(Registered(home.Rooms["Kitchen"]));
@@ -118,7 +118,7 @@ public class SubjectReadTests
             ring[index].Father = ring[(index + 1) % ringSize];
         }
 
-        var policy = Compile(Role("Reader", allow: [Rule(Read)]));
+        var policy = Compile(ring[0], Role("Reader", allow: [Rule(Read)]));
 
         // Act
         var decision = policy.ExplainVisibility(Registered(ring[20]));
@@ -142,7 +142,7 @@ public class SubjectReadTests
         branchA.Father = joined;
         branchB.Father = joined;
         joined.Father = subject;
-        var policy = Compile(Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, members: ["Mother"])]));
+        var policy = Compile(root, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, members: ["Mother"])]));
 
         // Act
         var decision = policy.ExplainVisibility(Registered(subject));
@@ -166,7 +166,7 @@ public class SubjectReadTests
         branchA.Mother = joined;
         branchB.Mother = joined;
         joined.Father = subject;
-        var policy = Compile(Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, members: ["Mother"])]));
+        var policy = Compile(root, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, members: ["Mother"])]));
 
         // Act
         var decision = policy.ExplainVisibility(Registered(subject));
@@ -185,7 +185,7 @@ public class SubjectReadTests
         var role = Role("Reader",
             allow: [Rule(Read)],
             deny: [Rule(Read, paths: ["/Rooms[Bedroom]/**"])]);
-        var policy = Compile(role);
+        var policy = Compile(home, role);
 
         // Act
         var canReadBedroomSubject = policy.IsVisible(Registered(home.Rooms["Bedroom"]));
@@ -204,7 +204,7 @@ public class SubjectReadTests
         // Arrange
         var home = Create();
         var kitchen = home.Rooms["Kitchen"];
-        var policy = Compile(Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["/Rooms[Kitchen]/Sensor"])]));
+        var policy = Compile(home, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["/Rooms[Kitchen]/Sensor"])]));
 
         // Act
         var decision = policy.ExplainVisibility(Registered(kitchen.Sensor!));
@@ -225,8 +225,8 @@ public class SubjectReadTests
         var sensor = home.Rooms["Kitchen"].Sensor!;
         var probe = new Light();
         sensor.Temperature_Probe = probe;
-        var open = Compile(Role("Reader", allow: [Rule(Read)]));
-        var hidden = Compile(Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["/Rooms[Kitchen]/Sensor/Probe"])]));
+        var open = Compile(home, Role("Reader", allow: [Rule(Read)]));
+        var hidden = Compile(home, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["/Rooms[Kitchen]/Sensor/Probe"])]));
 
         // Act
         var decision = hidden.ExplainVisibility(Registered(probe));
@@ -252,7 +252,7 @@ public class SubjectReadTests
             current = next;
         }
 
-        var policy = Compile(Role("Reader", allow: [Rule(Read)]));
+        var policy = Compile(root, Role("Reader", allow: [Rule(Read)]));
         var bottom = Registered(current);
 
         // Act: on a small stack, so a walk that recurses per ancestor crashes the test host
@@ -292,7 +292,7 @@ public class SubjectReadTests
         root.Mother = secondParent;
         firstParent.Mother = subject;
         secondParent.Father = subject;
-        var policy = Compile(Role("Reader",
+        var policy = Compile(root, Role("Reader",
             allow: [Rule(Read)],
             deny: [Rule(Read, paths: ["/Father/Father"]), Rule(Read, paths: ["/Mother/Father"])]));
 
@@ -312,7 +312,7 @@ public class SubjectReadTests
         var root = CreateBranchingGraph("BudgetSpentAboveTheOwner", out _);
         var owner = root.Father!;
         var subject = owner.Father!;
-        var policy = Compile(Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["/Mother/**"])]));
+        var policy = Compile(root, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["/Mother/**"])]));
 
         // Act
         var decision = policy.ExplainVisibility(Registered(subject));
@@ -331,8 +331,8 @@ public class SubjectReadTests
         var root = CreateBranchingGraph("BudgetSpentAboveTheOwner", out _);
         var owner = root.Father!;
         var member = Member(owner, nameof(Person.Children));
-        var deny = Compile(Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["/Nope/**"])]));
-        var allow = Compile(Role("Reader", allow: [Rule(Read, paths: ["/Father/**"])]));
+        var deny = Compile(root, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["/Nope/**"])]));
+        var allow = Compile(root, Role("Reader", allow: [Rule(Read, paths: ["/Father/**"])]));
 
         // Act
         var denyCanRead = deny.CanRead(member);
@@ -351,7 +351,7 @@ public class SubjectReadTests
         var root = CreateBranchingGraph("BudgetSpentAboveTheSubject", out _);
         var owner = root.Father!.Father!;
         var subject = owner.Father!;
-        var policy = Compile(Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, members: ["Father"], paths: ["/Nope/**"])]));
+        var policy = Compile(root, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, members: ["Father"], paths: ["/Nope/**"])]));
 
         // Act
         var decision = policy.ExplainVisibility(Registered(subject));
@@ -375,7 +375,7 @@ public class SubjectReadTests
             current = next;
         }
 
-        var policy = Compile(Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["/Mother/**"])]));
+        var policy = Compile(root, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["/Mother/**"])]));
         var bottom = Registered(current);
 
         // Act: on a small stack, as a deep walk must not recurse; without reusing the paths along the chain, building them per link allocates gigabytes here
@@ -413,21 +413,21 @@ public class SubjectReadTests
         var subjects = GetSubjects(Registered(root)).Except(filler.Select(Registered)).ToList();
         var policies = new[]
         {
-            Compile(Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["/Father/Mother/**"])])),
-            Compile(Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["/**/Children[0]/Father"])])),
-            Compile(Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, members: ["Father"], paths: ["/Mother/**"])])),
-            Compile(Role("Reader", allow: [Rule(Read, paths: ["/Father/**"]), Rule(Read, paths: ["/Mother/Father/**"])])),
-            Compile(Role("Reader", allow: [Rule(Read, paths: ["/**"])], deny: [Rule(Read, paths: ["/*/Father/Father/**"])])),
-            Compile(Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["/Mother/Children/**"]), Rule(Read, paths: ["/Children[1]/Mother"])])),
-            Compile(Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["/Father/*"])])),
-            Compile(Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, members: ["Mother"], paths: ["/**"])]))
+            Compile(root, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["/Father/Mother/**"])])),
+            Compile(root, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["/**/Children[0]/Father"])])),
+            Compile(root, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, members: ["Father"], paths: ["/Mother/**"])])),
+            Compile(root, Role("Reader", allow: [Rule(Read, paths: ["/Father/**"]), Rule(Read, paths: ["/Mother/Father/**"])])),
+            Compile(root, Role("Reader", allow: [Rule(Read, paths: ["/**"])], deny: [Rule(Read, paths: ["/*/Father/Father/**"])])),
+            Compile(root, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["/Mother/Children/**"]), Rule(Read, paths: ["/Children[1]/Mother"])])),
+            Compile(root, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["/Father/*"])])),
+            Compile(root, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, members: ["Mother"], paths: ["/**"])]))
         };
 
         // Act
         var decisions = policies.SelectMany(policy => subjects.Select(subject => policy.ExplainVisibility(subject))).ToList();
 
         // Assert
-        var expected = policies.SelectMany(policy => subjects.Select(subject => ExplainFromMembers(policy, subject))).ToList();
+        var expected = policies.SelectMany(policy => subjects.Select(subject => ExplainFromMembers(policy, subject, root))).ToList();
         Assert.Equal(expected, decisions);
         Assert.Contains(decisions, decision => decision.IsVisible);
         Assert.Contains(decisions, decision => decision.DeniedProperty is not null);
@@ -554,7 +554,7 @@ public class SubjectReadTests
 
     // The visibility from its definition, through member checks that each find the paths on their own: a readable
     // member and a chain of readable links to the root, the first unreadable link in depth-first order otherwise.
-    private static VisibilityDecision ExplainFromMembers(AuthorizationPolicy policy, RegisteredSubject subject)
+    private static VisibilityDecision ExplainFromMembers(AuthorizationPolicy policy, RegisteredSubject subject, IInterceptorSubject root)
     {
         if (!subject.Properties.Any(policy.CanRead))
         {
@@ -562,16 +562,16 @@ public class SubjectReadTests
         }
 
         RegisteredSubjectProperty? deniedProperty = null;
-        var isReachable = IsReachableFromMembers(policy, subject, [], ref deniedProperty);
+        var isReachable = IsReachableFromMembers(policy, subject, root, [], ref deniedProperty);
         return new VisibilityDecision(isReachable, hasReadableMember: true, isReachable ? null : deniedProperty);
     }
 
     private static bool IsReachableFromMembers(
-        AuthorizationPolicy policy, RegisteredSubject subject, HashSet<RegisteredSubject> explored, ref RegisteredSubjectProperty? deniedProperty)
+        AuthorizationPolicy policy, RegisteredSubject subject, IInterceptorSubject root, HashSet<RegisteredSubject> explored, ref RegisteredSubjectProperty? deniedProperty)
     {
         if (subject.Parents.Length == 0)
         {
-            return true;
+            return ReferenceEquals(subject.Subject, root);
         }
 
         if (!explored.Add(subject))
@@ -585,7 +585,7 @@ public class SubjectReadTests
             {
                 deniedProperty ??= parent.Property;
             }
-            else if (IsReachableFromMembers(policy, parent.Property.Parent, explored, ref deniedProperty))
+            else if (IsReachableFromMembers(policy, parent.Property.Parent, root, explored, ref deniedProperty))
             {
                 return true;
             }
