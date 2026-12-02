@@ -93,7 +93,7 @@ internal sealed class EvaluationState
 
         if (subject.Parents.IsEmpty)
         {
-            return graph.IsTrustedRoot(subject.Subject) ? PathList.Root : PathList.Unknown;
+            return graph.IsConfiguredRoot(subject.Subject) ? PathList.Root : PathList.Unknown;
         }
 
         _hasBuiltPaths = true;

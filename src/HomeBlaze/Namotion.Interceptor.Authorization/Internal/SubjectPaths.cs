@@ -37,7 +37,7 @@ internal static class SubjectPaths
     /// <param name="pathProvider">The path provider.</param>
     /// <param name="paths">Receives the paths that could be built, each as its links in root-to-subject order, after the paths it already holds.</param>
     /// <param name="maxPaths">The most paths to build; positive.</param>
-    /// <param name="graph">The registry and trusted root for this evaluation.</param>
+    /// <param name="graph">The registry and configured root of the evaluation.</param>
     /// <param name="followedSingleParents">True when every subject above the subject had a single parent, so the result came from following them without a search and without spending the search budget.</param>
     /// <returns>
     /// True when every chain was built; false when a chain has no path the registry could build or passes a subject
@@ -222,7 +222,7 @@ internal static class SubjectPaths
         /// <summary>Builds the chain in <paramref name="frames"/> (leaf-first); false when the result is settled and the search can stop.</summary>
         public bool TryBuildFromRoot(RegisteredSubject root, List<SubjectPropertyParent> frames)
         {
-            if (!Graph.IsTrustedRoot(root.Subject))
+            if (!Graph.IsConfiguredRoot(root.Subject))
             {
                 MarkIncomplete();
                 return true;

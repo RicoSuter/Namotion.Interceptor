@@ -7,7 +7,7 @@ using static Namotion.Interceptor.Authorization.Tests.TestGraph;
 
 namespace Namotion.Interceptor.Authorization.Tests;
 
-public class TrustedRootTests
+public class ConfiguredRootTests
 {
     [Fact]
     public void WhenTwoSubjectsAreParentlessInOneRegistry_ThenOnlyTheConfiguredRootHasAnAbsolutePath()
@@ -50,7 +50,7 @@ public class TrustedRootTests
     }
 
     [Fact]
-    public void WhenATrustedRootIsRegisteredAgain_ThenOnlyItsCurrentRegistrationHasAPath()
+    public void WhenTheConfiguredRootIsRegisteredAgain_ThenOnlyItsCurrentRegistrationHasAPath()
     {
         // Arrange
         var context = CreateContext();

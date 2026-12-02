@@ -80,7 +80,7 @@ public sealed class AuthorizationPolicy
         return IsAllowed(member, PolicyCompiler.ReadBit);
     }
 
-    /// <summary>Whether at least one member of the subject is readable and the subject is reachable from a root through readable subject-holding properties.</summary>
+    /// <summary>Whether at least one member of the subject is readable and the subject is reachable from the configured root through readable subject-holding properties.</summary>
     public bool IsVisible(RegisteredSubject subject) => ExplainVisibility(subject).IsVisible;
 
     /// <summary>Whether the member may be written.</summary>
@@ -432,7 +432,7 @@ public sealed class AuthorizationPolicy
         return true;
     }
 
-    // Only a parentless trusted root completes the walk. A stale registration or a cycle ends this branch.
+    // Only the parentless configured root completes the walk. A stale registration or a cycle ends this branch.
     private static bool TryEnter(
         AuthorizationGraph graph, RegisteredSubject subject, int depth, ref HashSet<RegisteredSubject>? visited, out ParentCursor cursor, out bool isRoot)
     {
@@ -446,7 +446,7 @@ public sealed class AuthorizationPolicy
 
         if (parents.Length == 0)
         {
-            isRoot = graph.IsTrustedRoot(subject.Subject);
+            isRoot = graph.IsConfiguredRoot(subject.Subject);
             return false;
         }
 
@@ -493,6 +493,7 @@ public sealed class AuthorizationPolicy
     }
 
     private readonly record struct ParentCursor(ImmutableArray<SubjectPropertyParent> Parents, int Next, int Depth);
+
     // The facts one question derives, each at most once and only when a rule needs it.
     private struct MatchContext
     {

@@ -37,13 +37,13 @@ What is left is allowed. `IsAllowed` computes `any allow matches && no deny matc
 - Naming several roles for a principal is the same as one role that includes them all.
 - No matching allow means denied.
 
-A **subject** is visible (`IsVisible(RegisteredSubject)`) when at least one of its members is readable and some chain of parents leads from it to a trusted root supplied by the application (see [Subjects with several paths](#subjects-with-several-paths)) on which every subject-holding property is readable. A deny with `read` on a subject-holding property, such as `.Home.Cameras`, therefore hides the subjects it holds and every branch beneath them from browsing, while their members stay readable when asked for directly; `.Home.Cameras.**` denies the members as well. The link is the property itself: a pattern naming one entry of a collection or dictionary, such as `.Home.Rooms[Kitchen]`, names no member and fails compilation (see [Path patterns](#path-patterns)), so hiding one entry takes `.Home.Rooms[Kitchen].**`, which denies the entry's members and hides the entry with them.
+A **subject** is visible (`IsVisible(RegisteredSubject)`) when at least one of its members is readable and some chain of parents leads from it to the configured root supplied by the application (see [Subjects with several paths](#subjects-with-several-paths)) on which every subject-holding property is readable. A deny with `read` on a subject-holding property, such as `.Home.Cameras`, therefore hides the subjects it holds and every branch beneath them from browsing, while their members stay readable when asked for directly; `.Home.Cameras.**` denies the members as well. The link is the property itself: a pattern naming one entry of a collection or dictionary, such as `.Home.Rooms[Kitchen]`, names no member and fails compilation (see [Path patterns](#path-patterns)), so hiding one entry takes `.Home.Rooms[Kitchen].**`, which denies the entry's members and hides the entry with them.
 
 ## Path patterns
 
 Patterns are parsed with the registry's path parser of the `PathProviderBase` given to `AuthorizationDefinition.Create`, so a segment means what it means to that provider, quoted keys included. The examples use the registry's default provider, whose separator is `.`; a provider with another separator, such as `/`, works the same way with its own separator. Only `*` and `**` are wildcards.
 
-A pattern applies from the trusted root and starts with the separator, as in `.Home.Kitchen.Temperature`; a pattern without it, such as `Home.Kitchen.Temperature`, fails compilation. The registry's `TryGetPath` writes a path without the leading separator, so the separator followed by the path of a member usually compiles as a pattern for that member. Exceptions include a segment or key with leading or trailing whitespace or a control or format character, which fails compilation, and a key containing `*`, which is read as a glob. The path of a subject held by a collection or dictionary ends in an index, names no member and fails compilation too.
+A pattern applies from the configured root and starts with the separator, as in `.Home.Kitchen.Temperature`; a pattern without it, such as `Home.Kitchen.Temperature`, fails compilation. The registry's `TryGetPath` writes a path without the leading separator, so the separator followed by the path of a member usually compiles as a pattern for that member. Exceptions include a segment or key with leading or trailing whitespace or a control or format character, which fails compilation, and a key containing `*`, which is read as a glob. The path of a subject held by a collection or dictionary ends in an index, names no member and fails compilation too.
 
 A pattern matches **member paths**, and only whole ones, like a file glob. A member's path is the path of its subject followed by the separator and the member's segment: `Home.Kitchen.Temperature` is the member `Temperature` of the subject at `Home.Kitchen`, and `Volume` a member of the root. The pattern of a subject's path, `.Home.Kitchen`, therefore names the member `Kitchen` of `Home`, the property holding the kitchen, and none of the kitchen's own members.
 
@@ -62,7 +62,7 @@ A member's segment is:
 | `.Home.Kitchen.Light*` | `LightA`, `Lights`, ...; `*` inside a segment is a glob over the segment text |
 | `.Line.Machines[*].**` | every member of every item of the collection or dictionary and below; the glob covers the index text, so `Machines[CNC*]` works |
 | `.Line.Machines.**` | the same, and the member `Machines` itself: a pattern segment without an index matches a path segment with or without one |
-| `.*` | every member of the trusted root |
+| `.*` | every member of the configured root |
 | `.**` | every member of every subject that has a path, members the provider excludes included, through their `BrowseName`; unlike no `Paths`, an allow with it does not match a member of a subject none of whose paths can be listed, see [Subjects with several paths](#subjects-with-several-paths) |
 
 A member has no index and a member path has at least one segment, so a pattern whose last segment has an index, such as `.Line.Machines[CNC1]`, and the separator alone, `.`, would match no member; they fail compilation, so that a deny cannot silently match nothing. A rule for a branch ends in `.**`: a deny on `.Line.Machines[CNC1].**` covers the machine's members and everything below, and `.Line.Machines[CNC1].*` only the machine's own members.
@@ -82,7 +82,7 @@ The policy enumerates every path of a member's subject, at most 64, and an allow
 
 - a path passes a property the path provider excludes, or an attribute of an excluded property, through which the registry builds and resolves no path either;
 - a path passes an `[InlinePaths]` key that resolves neither bare nor in the explicit form, or an `[InlinePaths]` property without an index whose own segment another property shadows, for which the registry builds no path either;
-- a chain ends at a parentless subject other than the configured root, or no chain reaches a trusted root;
+- a chain ends at a parentless subject other than the configured root, or no chain reaches the configured root;
 - the registry no longer holds the registration of the subject or of an ancestor on a chain;
 - the registry changed during every attempt to list the paths as of one instant, anywhere in the graph, in which case no path is listed at all;
 - more than 64 paths exist; or
@@ -124,7 +124,7 @@ var roles = new[]
 
 PermissionRule[] systemDeny = [new() { Tags = ["secret"], Actions = [PermissionAction.Read, PermissionAction.Write] }];
 
-// Rebuild when the roles or the trusted root change.
+// Rebuild when the roles or the configured root change.
 var definition = AuthorizationDefinition.Create(
     roles, systemDeny,
     knownActions: [PermissionAction.Read, PermissionAction.Write, execute],
