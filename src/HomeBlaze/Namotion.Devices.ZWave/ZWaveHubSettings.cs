@@ -57,6 +57,7 @@ internal sealed record ZWaveHubSettings(
             : null,
         SetWakeUpDestination = SetWakeUpDestination,
         ConfigureLifeline = ConfigureLifeline,
+        StopNetworkManagementOnConnect = true,
         NodeCache = nodeCache,
         TimeProvider = timeProvider
     };

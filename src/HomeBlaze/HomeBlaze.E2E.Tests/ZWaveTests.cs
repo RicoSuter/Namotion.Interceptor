@@ -329,6 +329,41 @@ public partial class ZWaveTests
         Assert.Equal("Second tab", configurations.GetProperty("21").GetProperty("name").GetString());
     }
 
+    [Fact]
+    public async Task WhenANumberIsReusedWhileItsRowIsEdited_ThenOnlyTheOtherRowIsSavedAndAMessageSaysSo()
+    {
+        // Arrange
+        await using var stored = await _fixture.AddStoredSubjectAsync<ZWaveHub>(hub =>
+        {
+            hub.PortName = MissingPort;
+            hub.HomeId = 0xC0FFEE01;
+        });
+        stored.Subject.ConnectedHomeId = 0xC0FFEE01;
+        stored.Subject.NetworkNodeIds = [20, 24];
+        var page = await _fixture.CreatePageAsync();
+        var dialog = await OpenEditDialogAsync(page, stored.Name, 2);
+        await OpenTabAsync(dialog, "Devices", DevicesTab);
+        var name = dialog.GetByLabel("Name of node 24", new() { Exact = true });
+        await name.FillAsync("Old");
+
+        // The circuit handles its events in their order, so once it changed the tabs, the row has its version.
+        await dialog.GetByRole(AriaRole.Tab, new() { Name = "Hub", Exact = true }).ClickAsync();
+        await Assertions.Expect(dialog.Locator($"[data-testid='{DevicesTab}']")).ToBeHiddenAsync(new() { Timeout = Timeout });
+        await OpenTabAsync(dialog, "Devices", DevicesTab);
+
+        // Act: what the hub does when the stick assigns the number to a new device. Another edit keeps the version.
+        Assert.True(stored.Subject.TryDeleteDeviceConfiguration(0xC0FFEE01, 24));
+        await name.FillAsync("Old device");
+        await dialog.GetByLabel("Name of node 20", new() { Exact = true }).FillAsync("Plug");
+        await dialog.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
+
+        // Assert
+        await Assertions.Expect(page.Locator(".mud-snackbar-content-message").Filter(new() { HasText = "another device got the number since the row was edited: 24" })).ToBeVisibleAsync(new() { Timeout = Timeout });
+        var configuration = await WaitForDeviceConfigurationAsync(stored.FilePath, "20");
+        Assert.Equal("Plug", configuration.GetProperty("deviceConfigurations").GetProperty("20").GetProperty("name").GetString());
+        Assert.False(configuration.GetProperty("deviceConfigurations").TryGetProperty("24", out _));
+    }
+
     // Waits until the file of a hub has a configuration of the node, and returns the configuration of the hub.
     private async Task<JsonElement> WaitForDeviceConfigurationAsync(string path, string nodeId)
     {

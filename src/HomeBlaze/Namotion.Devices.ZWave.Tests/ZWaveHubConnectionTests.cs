@@ -330,7 +330,7 @@ public class ZWaveHubConnectionTests
         var device = hub.Devices[20];
 
         // Act
-        await hub.MergeDeviceConfigurationsAsync(new Dictionary<int, ZWaveDeviceConfiguration?> { [21] = null }, CancellationToken.None).WaitAsync(TestTimeouts.Default);
+        await hub.MergeDeviceConfigurationsAsync(new Dictionary<int, ZWaveDeviceConfigurationChange> { [21] = new(null, 0) }, CancellationToken.None).WaitAsync(TestTimeouts.Default);
         await hub.ApplyConfigurationAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
 
         // Assert

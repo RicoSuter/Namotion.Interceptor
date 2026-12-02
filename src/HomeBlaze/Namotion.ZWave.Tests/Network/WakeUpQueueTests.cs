@@ -21,7 +21,7 @@ public class WakeUpQueueTests
         // Act
         var battery = endpoint.GetAsync<BatteryReport>(new BatteryGet());
         var interval = endpoint.GetAsync<WakeUpIntervalReport>(new WakeUpIntervalGet());
-        await AsyncTestHelpers.WaitUntilAsync(() => logger.Entries.Any(entry => entry.Message == "Node 21 is asleep; its next command waits for its wake-up."));
+        await WaitUntilARequestWaitsForTheWakeUpAsync(logger);
         var writtenWhileAsleep = simulator.Stick.ReceivedDataFrames.Count(frame => frame.Function == FunctionId.SendData);
         simulator.WakeUp(21);
         var batteryReport = await battery.WaitAsync(TestTimeouts.Default);
@@ -37,9 +37,11 @@ public class WakeUpQueueTests
     public async Task WhenTheQueueIsEmptyAfterTheWakeUp_ThenWakeUpNoMoreInformationIsSentAfter250MillisecondsAndTheNodeIsAsleep()
     {
         // Arrange
+        var logger = new RecordingLogger();
         var simulator = new SimulatedController(SimulatedNodes.SleepingSensor(21));
-        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        await using var controller = await simulator.ConnectAsync(loggerFactory: new RecordingLoggerFactory(logger)).WaitAsync(TestTimeouts.Default);
         var battery = controller.Nodes[21].Endpoints[0].GetAsync<BatteryReport>(new BatteryGet());
+        await WaitUntilARequestWaitsForTheWakeUpAsync(logger);
 
         // Act
         simulator.WakeUp(21);
@@ -59,12 +61,11 @@ public class WakeUpQueueTests
     public async Task WhenARequestArrivesWithinTheSendToSleepDelay_ThenItIsWrittenAndTheDelayStartsAgain()
     {
         // Arrange
+        var logger = new RecordingLogger();
         var simulator = new SimulatedController(SimulatedNodes.SleepingSensor(21));
-        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        await using var controller = await simulator.ConnectAsync(loggerFactory: new RecordingLoggerFactory(logger)).WaitAsync(TestTimeouts.Default);
         var endpoint = controller.Nodes[21].Endpoints[0];
-        simulator.WakeUp(21);
-        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[21].Status == ZWaveNodeStatus.Awake);
-        await simulator.Time.WaitForTimerAsync(SendToSleepDelay);
+        await WakeUpAndWaitForTheDelayAsync(simulator, endpoint, logger);
 
         // Act
         simulator.Time.Advance(SendToSleepDelay - TimeSpan.FromMilliseconds(1));
@@ -78,7 +79,7 @@ public class WakeUpQueueTests
 
         // Assert
         Assert.Equal(ZWaveNodeStatus.Awake, statusBeforeSecondDelay);
-        Assert.Equal(new[] { typeof(BatteryGet), typeof(WakeUpNoMoreInformation) }, simulator.Nodes[21].Received.Select(item => item.Command.GetType()));
+        Assert.Equal(new[] { typeof(WakeUpIntervalGet), typeof(BatteryGet), typeof(WakeUpNoMoreInformation) }, simulator.Nodes[21].Received.Select(item => item.Command.GetType()));
     }
 
     [Fact]
@@ -166,6 +167,7 @@ public class WakeUpQueueTests
     public async Task WhenAPlainReportCrossesAnAcknowledgedWakeUpNoMoreInformation_ThenTheNodeIsAsleep()
     {
         // Arrange
+        var logger = new RecordingLogger();
         var simulator = new SimulatedController(SimulatedNodes.SleepingSensor(21));
         var handler = simulator.Stick.RequestHandler!;
         // The sensor's last report reaches the host after the controller accepted Wake Up No More Information.
@@ -176,10 +178,8 @@ public class WakeUpQueueTests
                 ? [frames[0], FrameEncoder.Encode(FrameType.Request, FunctionId.ApplicationCommandHandler, [0x00, 21, 0x03, (byte)ZWaveCommandClassId.Battery, BatteryReport.CommandId, 80]), .. frames.Skip(1)]
                 : frames;
         };
-        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
-        simulator.WakeUp(21);
-        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[21].Status == ZWaveNodeStatus.Awake);
-        await simulator.Time.WaitForTimerAsync(SendToSleepDelay);
+        await using var controller = await simulator.ConnectAsync(loggerFactory: new RecordingLoggerFactory(logger)).WaitAsync(TestTimeouts.Default);
+        await WakeUpAndWaitForTheDelayAsync(simulator, controller.Nodes[21].Endpoints[0], logger);
 
         // Act
         simulator.Time.Advance(SendToSleepDelay);
@@ -193,6 +193,7 @@ public class WakeUpQueueTests
     public async Task WhenAWakeUpNotificationCrossesWakeUpNoMoreInformation_ThenTheNodeStaysAwakeAndIsSentToSleepAgain()
     {
         // Arrange
+        var logger = new RecordingLogger();
         var node = SimulatedNodes.SleepingSensor(21);
         var simulator = new SimulatedController(node);
         var handler = simulator.Stick.RequestHandler!;
@@ -209,10 +210,8 @@ public class WakeUpQueueTests
             node.IsAwake = true;
             return [frames[0], FrameEncoder.Encode(FrameType.Request, FunctionId.ApplicationCommandHandler, [0x00, 21, 0x02, (byte)ZWaveCommandClassId.WakeUp, WakeUpNotification.CommandId]), .. frames.Skip(1)];
         };
-        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
-        simulator.WakeUp(21);
-        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[21].Status == ZWaveNodeStatus.Awake);
-        await simulator.Time.WaitForTimerAsync(SendToSleepDelay);
+        await using var controller = await simulator.ConnectAsync(loggerFactory: new RecordingLoggerFactory(logger)).WaitAsync(TestTimeouts.Default);
+        await WakeUpAndWaitForTheDelayAsync(simulator, controller.Nodes[21].Endpoints[0], logger);
 
         // Act
         simulator.Time.Advance(SendToSleepDelay);
@@ -230,21 +229,26 @@ public class WakeUpQueueTests
     public async Task WhenTheCallerCancelsWhileTheNodeIsAsleep_ThenTheRequestIsNeverWritten()
     {
         // Arrange
+        var logger = new RecordingLogger();
         var simulator = new SimulatedController(SimulatedNodes.SleepingSensor(21));
-        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        await using var controller = await simulator.ConnectAsync(loggerFactory: new RecordingLoggerFactory(logger)).WaitAsync(TestTimeouts.Default);
+        var endpoint = controller.Nodes[21].Endpoints[0];
         using var cancellation = new CancellationTokenSource();
-        var battery = controller.Nodes[21].Endpoints[0].GetAsync<BatteryReport>(new BatteryGet(), cancellationToken: cancellation.Token);
+        var battery = endpoint.GetAsync<BatteryReport>(new BatteryGet(), cancellationToken: cancellation.Token);
+        var interval = endpoint.GetAsync<WakeUpIntervalReport>(new WakeUpIntervalGet());
+        await WaitUntilARequestWaitsForTheWakeUpAsync(logger);
 
         // Act
         await cancellation.CancelAsync();
         simulator.WakeUp(21);
+        await interval.WaitAsync(TestTimeouts.Default);
         await simulator.Time.WaitForTimerAsync(SendToSleepDelay);
         simulator.Time.Advance(SendToSleepDelay);
         await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[21].Status == ZWaveNodeStatus.Asleep);
 
         // Assert
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => battery.WaitAsync(TestTimeouts.Default));
-        Assert.IsType<WakeUpNoMoreInformation>(Assert.Single(simulator.Nodes[21].Received).Command);
+        Assert.Equal(new[] { typeof(WakeUpIntervalGet), typeof(WakeUpNoMoreInformation) }, simulator.Nodes[21].Received.Select(item => item.Command.GetType()));
     }
 
     [Fact]
@@ -319,7 +323,7 @@ public class WakeUpQueueTests
         await using var controller = await simulator.ConnectAsync(loggerFactory: new RecordingLoggerFactory(logger)).WaitAsync(TestTimeouts.Default);
         var node = controller.Nodes[21];
         var battery = node.Endpoints[0].GetAsync<BatteryReport>(new BatteryGet());
-        await AsyncTestHelpers.WaitUntilAsync(() => logger.Entries.Any(entry => entry.Message == "Node 21 is asleep; its next command waits for its wake-up."));
+        await WaitUntilARequestWaitsForTheWakeUpAsync(logger);
 
         // Act
         var alive = await node.PingAsync().WaitAsync(TestTimeouts.Default);
@@ -385,6 +389,38 @@ public class WakeUpQueueTests
         Assert.Equal(ZWaveCommandClassId.NoOperation, Assert.Single(simulator.Nodes[30].Received).Command.CommandClass);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhenAWakeUpSignalShowsThatAnAwakeNodeSupportsWakeUp_ThenItIsSentToSleep(bool isNodeInformation)
+    {
+        // Arrange: the ping makes the node awake before anything says that it supports Wake Up.
+        var logger = new RecordingLogger();
+        var simulator = new SimulatedController(SimulatedNodes.SleepingSensor(21));
+        simulator.Nodes[21].IsAwake = true;
+        await using var controller = await simulator.ConnectAsync(loggerFactory: new RecordingLoggerFactory(logger)).WaitAsync(TestTimeouts.Default);
+        var node = controller.Nodes[21];
+        await node.PingAsync().WaitAsync(TestTimeouts.Default);
+        await AsyncTestHelpers.WaitUntilAsync(() => logger.Entries.Any(entry => entry.Message == "Node 21 does not support Wake Up, so it is not sent back to sleep."));
+
+        // Act
+        if (isNodeInformation)
+        {
+            simulator.Stick.SendFrame(FrameType.Request, FunctionId.ApplicationUpdate, [ApplicationUpdateType.NodeInfoReceived, 21, .. simulator.Nodes[21].NodeInformation]);
+        }
+        else
+        {
+            simulator.WakeUp(21);
+        }
+
+        await simulator.Time.WaitForTimerAsync(SendToSleepDelay);
+        simulator.Time.Advance(SendToSleepDelay);
+        await AsyncTestHelpers.WaitUntilAsync(() => node.Status == ZWaveNodeStatus.Asleep);
+
+        // Assert
+        Assert.IsType<WakeUpNoMoreInformation>(simulator.Nodes[21].Received[^1].Command);
+    }
+
     [Fact]
     public async Task WhenTheNodeIsKeptAwake_ThenNoWakeUpNoMoreInformationIsSent()
     {
@@ -402,6 +438,22 @@ public class WakeUpQueueTests
         // Assert
         Assert.DoesNotContain(simulator.Time.Timers, timer => timer.DueTime == SendToSleepDelay);
         Assert.Empty(simulator.Nodes[21].Received);
+    }
+
+    // A wake-up that finds the queue idle can start two send-to-sleep delays: the queue sees the new status and starts one,
+    // which the nudge of the same wake-up then ends. While a request waits, the queue takes the nudge before it is idle
+    // again, so only one starts and advancing the clock once always reaches it.
+    private static Task WaitUntilARequestWaitsForTheWakeUpAsync(RecordingLogger logger) =>
+        AsyncTestHelpers.WaitUntilAsync(() => logger.Entries.Any(entry => entry.Message == "Node 21 is asleep; its next command waits for its wake-up."));
+
+    // Wakes node 21 up for one request and returns once the only send-to-sleep delay started.
+    private static async Task WakeUpAndWaitForTheDelayAsync(SimulatedController simulator, ZWaveEndpoint endpoint, RecordingLogger logger)
+    {
+        var interval = endpoint.GetAsync<WakeUpIntervalReport>(new WakeUpIntervalGet());
+        await WaitUntilARequestWaitsForTheWakeUpAsync(logger);
+        simulator.WakeUp(21);
+        await interval.WaitAsync(TestTimeouts.Default);
+        await simulator.Time.WaitForTimerAsync(SendToSleepDelay);
     }
 
     private static bool IsNoMoreInformation(DataFrame frame) =>

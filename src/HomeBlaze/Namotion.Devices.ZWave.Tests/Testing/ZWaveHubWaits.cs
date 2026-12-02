@@ -22,6 +22,13 @@ internal static class ZWaveHubWaits
         return found!;
     }
 
+    /// <summary>
+    /// Waits until a device can be added or removed. The connection first: the reason is derived from several properties,
+    /// and the one of a reconnect is written before the connection ends.
+    /// </summary>
+    public static Task WaitForReadyAsync(ZWaveHub hub) =>
+        AsyncTestHelpers.WaitUntilAsync(() => hub.IsConnected && hub.OperationBlockedReason is null, () => hub.OperationBlockedReason);
+
     /// <summary>Waits until the hub is connected and the switch of the node's endpoint has a value, and returns the switch.</summary>
     public static Task<ZWaveSwitch> WaitForSwitchAsync(ZWaveHub hub, int nodeId, int endpoint) =>
         WaitForAsync(hub, nodeId, device => device.Switches.GetValueOrDefault(endpoint) is { IsOn: not null } component ? component : null);

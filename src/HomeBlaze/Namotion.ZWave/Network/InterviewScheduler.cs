@@ -6,8 +6,8 @@ namespace Namotion.ZWave.Network;
 /// <summary>
 /// Interviews the active nodes: the listening and frequently listening nodes one at a time in node ID order, and each
 /// sleeping node at once, its interview waiting for the node's wake-up. A node whose interview stopped because it was dead
-/// is interviewed again once it is alive, and a reinterview replaces the node's run. Stops on disposal and when the network
-/// stops.
+/// is interviewed again once it is alive, and a reinterview replaces the node's run. A node added later is interviewed at
+/// once. Stops on disposal and when the network stops.
 /// </summary>
 internal sealed class InterviewScheduler : IAsyncDisposable
 {
@@ -23,7 +23,7 @@ internal sealed class InterviewScheduler : IAsyncDisposable
     private readonly Lock _lock = new();
     private readonly Dictionary<byte, InterviewRun> _runs = [];
     private readonly Dictionary<byte, List<TaskCompletionSource<ZWaveInterviewOutcome>>> _waiters = [];
-    private readonly List<Task> _sleeping = [];
+    private readonly List<Task> _direct = [];
     private bool _isStopped;
     private Task _marking = Task.CompletedTask;
 
@@ -60,9 +60,31 @@ internal sealed class InterviewScheduler : IAsyncDisposable
     }
 
     /// <summary>
+    /// On the dispatch loop: starts the first interview of an added node at once, beside the listening nodes. The node is
+    /// kept awake when this returns, until its first attempt keeps it awake itself or a reinterview replaces this one.
+    /// Does nothing once the scheduler stopped or when <see cref="Start"/> already scheduled the node.
+    /// </summary>
+    public void Add(ZWaveNode node)
+    {
+        lock (_lock)
+        {
+            if (_isStopped || _runs.ContainsKey(node.Id))
+            {
+                return;
+            }
+
+            Schedule(new InterviewRun(node, null, isReinterview: false, _stoppingToken) { KeepAwake = NodeKeepAwake.Acquire(_network, node) });
+        }
+
+        // The run changes its progress only in later work items.
+        SetProgress(node, InterviewProgress.Scheduled);
+    }
+
+    /// <summary>
     /// Interviews the active node again from the start, see <see cref="ZWaveNode.ReinterviewAsync"/>: its queued or running
-    /// run is canceled, and the new run discards the node's facts once that run ended. A reinterview that has not discarded
-    /// the facts yet is joined instead. The task completes when the node's outcome becomes
+    /// run is canceled, and the new run discards the node's facts once that run ended and the <see cref="InterviewGate"/>
+    /// is open. A reinterview that has not discarded the facts yet is joined instead. The task completes when the node's
+    /// outcome becomes
     /// <see cref="ZWaveInterviewOutcome.Complete"/> or <see cref="ZWaveInterviewOutcome.GivenUp"/>, and faults when the
     /// scheduler stops first.
     /// </summary>
@@ -127,15 +149,17 @@ internal sealed class InterviewScheduler : IAsyncDisposable
         }
     }
 
-    // Under the lock. A sleeping node's run starts at once: it runs until its first await, which queues the work item that
-    // keeps the node awake, so a wake-up that arrives later cannot send the node back to sleep before its interview holds it.
+    // Under the lock. A sleeping node's run starts at once: unless the interview gate is closed, it runs until its first
+    // await, which queues the work item that keeps the node awake, so a wake-up that arrives later cannot send the node back
+    // to sleep before its interview holds it. The run of an added node also starts at once: a listening node it would queue
+    // behind waits for its interview.
     private void Schedule(InterviewRun run)
     {
         _runs[run.Node.Id] = run;
-        if (run.Node.ProtocolInfo.CanSleep)
+        if (run.Node.ProtocolInfo.CanSleep || run.Node.IsAdded)
         {
-            _sleeping.RemoveAll(task => task.IsCompleted);
-            _sleeping.Add(ExecuteAsync(run));
+            _direct.RemoveAll(task => task.IsCompleted);
+            _direct.Add(ExecuteAsync(run));
         }
         else
         {
@@ -189,11 +213,17 @@ internal sealed class InterviewScheduler : IAsyncDisposable
             run.Token.ThrowIfCancellationRequested();
             if (run.IsReinterview)
             {
+                // Before the facts are discarded, so that the node's endpoints can be used while the interview has to wait.
+                await _network.Management.InterviewGate.WaitAsync(run.Node, run.Token).ConfigureAwait(false);
                 await _network.InvokeAsync(() => Begin(run)).ConfigureAwait(false);
             }
 
-            var result = await new NodeInterview(_network, _controller, run.Node).RunAsync(run.Token).ConfigureAwait(false);
+            var result = await InterviewAsync(run).ConfigureAwait(false);
             await _network.InvokeAsync(() => OnInterviewEnded(run, result)).ConfigureAwait(false);
+            if (result == InterviewResult.Complete)
+            {
+                await RetryReturnRouteAsync(run).ConfigureAwait(false);
+            }
         }
         catch (Exception exception) when (run.Token.IsCancellationRequested || _network.IsStoppedException(exception))
         {
@@ -213,7 +243,46 @@ internal sealed class InterviewScheduler : IAsyncDisposable
             }
 
             run.CompleteEnded();
+
+            // Released already unless the run ended before its interview.
+            await (run.KeepAwake?.DisposeAsync() ?? ValueTask.CompletedTask).ConfigureAwait(false);
         }
+    }
+
+    private async Task<InterviewResult> InterviewAsync(InterviewRun run)
+    {
+        var interview = new NodeInterview(_network, _controller, run.Node);
+        if (!run.IsFirstOfAddedNode)
+        {
+            return await interview.RunAsync(previousKeepAwake: null, run.Token).ConfigureAwait(false);
+        }
+
+        var keepAwake = run.KeepAwake ?? await NodeKeepAwake.AcquireAsync(_network, run.Node).ConfigureAwait(false);
+        await using (keepAwake.ConfigureAwait(false))
+        {
+            // Before the first request of the interview. Set first, so that a reinterview that replaces this run doesn't lose
+            // the second try.
+            run.Node.IsReturnRouteMissing = true;
+            run.Node.IsReturnRouteMissing = !await SucReturnRoute.SetAsync(_network, run.Node.Id, run.Token).ConfigureAwait(false);
+            return await interview.RunAsync(keepAwake, run.Token).ConfigureAwait(false);
+        }
+    }
+
+    // Once, as the node just answered: a node can miss the first try right after it was added. Only for a listening node, as
+    // any other one may be asleep again. Waits for the gate, as it's an automatic request like those of an interview.
+    private async Task RetryReturnRouteAsync(InterviewRun run)
+    {
+        var node = run.Node;
+        if (!node.IsReturnRouteMissing || !node.ProtocolInfo.IsListening)
+        {
+            return;
+        }
+
+        await _network.Management.InterviewGate.WaitAsync(node, run.Token).ConfigureAwait(false);
+        await SucReturnRoute.SetAsync(_network, node.Id, run.Token).ConfigureAwait(false);
+
+        // Only now, so that a reinterview that replaces this run doesn't lose the second try.
+        node.IsReturnRouteMissing = false;
     }
 
     // On the dispatch loop, once the node's previous run ended, so that no earlier result is applied afterwards. The progress
@@ -339,16 +408,16 @@ internal sealed class InterviewScheduler : IAsyncDisposable
         _listening.Writer.TryComplete();
         await _stopping.CancelAsync().ConfigureAwait(false);
         await _listeningLoop.ConfigureAwait(false);
-        Task[] sleeping;
+        Task[] direct;
         Task marking;
         lock (_lock)
         {
             _isStopped = true;
-            sleeping = [.. _sleeping];
+            direct = [.. _direct];
             marking = _marking;
         }
 
-        await Task.WhenAll(sleeping).ConfigureAwait(false);
+        await Task.WhenAll(direct).ConfigureAwait(false);
         await marking.ConfigureAwait(false);
         await _stoppingRegistration.DisposeAsync().ConfigureAwait(false);
         _stopping.Dispose();

@@ -13,7 +13,7 @@ Connects to a Z-Wave network through a USB stick on this machine or through a st
 - A stick behind a network bridge that forwards the serial port over TCP, such as ser2net.
 - Devices without security. S0 and S2 encryption are not supported yet, so the command classes that a securely included device only accepts encrypted cannot be used.
 
-Inclusion and exclusion are not supported yet. Add a device with the stick's own button or with another controller, then use **Reconnect** on the hub (replugging the stick or restarting HomeBlaze also works): the hub reads the network when it connects, then shows the new device and interviews it. Saving the hub without a change does not connect again.
+The hub adds and removes devices itself, see [Adding and Removing Devices](#adding-and-removing-devices). A device can also be added with the stick's own button or with another program. Then use **Reconnect** on the hub (replugging the stick or restarting HomeBlaze also works): the hub reads the network when it connects, then shows the new device and interviews it. Saving the hub without a change does not connect again.
 
 ## Setup
 
@@ -35,13 +35,13 @@ The hub connects as soon as it is saved. On the first connect it reads the stick
 | `Host` | string? | null | Host of a network bridge, instead of a serial port |
 | `Port` | int | 0 | TCP port of the network bridge, 1 to 65535 |
 | `SetWakeUpDestination` | bool | true | The interview makes the controller the wake-up destination of sleeping devices |
-| `ConfigureLifeline` | bool | true | The interview adds the controller to a device's lifeline when it is missing |
+| `ConfigureLifeline` | bool | true | The interview adds the controller to the lifeline of a Z-Wave Plus device when it is missing |
 | `HomeId` | uint? | null | Home ID of the network the device configurations belong to; set from the stick at the first connect |
 | `DeviceConfigurations` | dictionary | empty | Per node ID: `Name` (the title instead of the model) and `IsHidden` |
 
 Set either `PortName` or `Host` and `Port`, not both. Without a connection the hub shows an error that says what to set.
 
-A changed `Name` applies at once. A changed connection, option, home ID or `IsHidden` makes the hub connect again at once.
+A changed `Name` applies at once. A changed connection, option, home ID or `IsHidden` makes the hub connect again at once, or once the running operation ended while a device is added or removed.
 
 ### JSON Configuration
 
@@ -67,7 +67,7 @@ The **Devices** tab of the hub's edit dialog lists every node of the network wit
 
 A hidden device gets no subject, and the hub sends its node nothing, not even during the interview. A node that left the network loses its subject at the next connect; its entry in `DeviceConfigurations` stays until it is removed in the hub's edit dialog, which shows it as "not in the network" while the hub is connected to the stick of the configured network. The **Devices** tab shows the nodes of the last connection.
 
-Saving the hub's edit dialog changes only what was edited there: the connection as a whole, each of the two options and each row of the **Devices** tab. What was saved meanwhile in the edit dialog of a device or in another browser tab is kept, such as the name of another row. An edited row replaces the whole entry of its device, the name and the hidden flag. A row edited back to its current values is not changed. While the stick belongs to another network, the edit dialog of a device shows no name and refuses to save one, as the entries belong to the configured network.
+Saving the hub's edit dialog changes only what was edited there: the connection as a whole, each of the two options and each row of the **Devices** tab. What was saved meanwhile in the edit dialog of a device or in another browser tab is kept, such as the name of another row. An edited row replaces the whole entry of its device, the name and the hidden flag. A row edited back to its current values is not changed. If the saved data of an edited row's number was deleted meanwhile, because its device was removed or a new device got the number, that row is not saved and a message says so; all other rows are saved. While the stick belongs to another network, the edit dialog of a device shows no name and refuses to save one, as the entries belong to the configured network.
 
 ## Home ID
 
@@ -83,10 +83,14 @@ The hub shows the home ID masked, with only its last byte, so that a screenshot 
 | `Manufacturer`, `Model`, `ProductCode` | The stick, from its identity and the device database |
 | `SoftwareVersion`, `LibraryVersion` | The Serial API version and the Z-Wave library version of the stick |
 | `MaskedHomeId`, `IsHomeIdMismatch` | The masked home ID of the stick, and whether it differs from `HomeId` |
-| `NetworkNodeIds` | The node IDs of the network at the last connect, also of hidden devices, without the controller |
+| `NetworkNodeIds` | The node IDs of the network at the last connect and of the devices added since, also of hidden devices, without the controller |
 | `AliveDeviceCount`, `AwakeDeviceCount`, `AsleepDeviceCount`, `DeadDeviceCount`, `UnknownStatusDeviceCount` | The devices by status |
 | `CompleteInterviewCount`, `InterviewInProgressCount`, `GivenUpInterviewCount` | The interview progress |
 | `LifelineMissingDeviceCount` | The devices whose lifeline misses the controller, so that they send no updates on their own |
+| `IsPairing` | Whether the stick waits for a device to add, null while that is not known: not connected, or the stick did not confirm STOP |
+| `CurrentOperation`, `OperationStep`, `OperationDeadline` | What the hub does with its devices, its step, and when the stick stops waiting for a device |
+| `LastOperationResult`, `LastOperationTime` | The result of the last operation and when it ended. They are kept when the hub reconnects, but not when HomeBlaze restarts |
+| `OperationBlockedReason` | Why no device can be added or removed now |
 
 The hub widget shows the connection, the counts and the warnings.
 
@@ -94,7 +98,72 @@ The hub widget shows the connection, the counts and the warnings.
 
 | Operation | Description |
 |-----------|-------------|
-| Reconnect | Closes the connection and connects again at once, also during the wait before a reconnect, which reads the node list of the stick again; the devices that stay keep their subjects |
+| Reconnect | Closes the connection and connects again at once, also during the wait before a reconnect, which reads the node list of the stick again; the devices that stay keep their subjects. Not possible while a device is added or removed |
+| Start Pairing | Waits for a device to add, for at most 60 seconds, or starts again while it waits, see [Adding a Device](#adding-a-device) |
+| Stop Pairing | Stops waiting, also when **Start Pairing** is about to start again. A device that was already found is still finished |
+| Start Removing Device | Asks for confirmation, then waits 60 seconds for a device to remove, see [Removing a Device](#removing-a-device) |
+| Stop Removing Device | Stops waiting. A device that was already found is still finished |
+
+## Adding and Removing Devices
+
+The operations are in the panes of the hub and the device, where `CurrentOperation`, `OperationStep`, `OperationDeadline` and `LastOperationResult` show what happens. Only one runs at a time, and `OperationBlockedReason` says why none can start: the hub is not connected, the stick belongs to another network than the configured one or none is configured, the stick did not confirm STOP or does not support it, it may still remove a failed device, or another operation or the reconnect after it is not complete. A start also fails if the stick's device list differs from the one the hub knows, for example because it was changed with another program; use **Reconnect** first. Commands to other devices keep working meanwhile, but interviews and the reading of current values wait.
+
+### Adding a Device
+
+1. Keep the device close to the stick, and if it was part of another network before, remove it first with **Start Removing Device**, which also works for devices of other networks.
+2. Run **Start Pairing** of the hub. The field for the duration can stay empty. The stick then waits 60 seconds, which is also the longest time. If starting takes long, it waits a little shorter, and `OperationDeadline` shows the real end.
+3. Start the inclusion on the device, as its manual describes.
+
+**To get more time,** run **Start Pairing** again. The hub then stops the stick and starts pairing again with the new duration, so for a moment the stick waits for no device. If the stick isn't ready yet, the hub waits for that first. If several calls do this at the same time, only the last one counts. Pairing doesn't start again, and the call says so, if:
+
+- a device was found. The stick still finishes with it.
+- **Stop Pairing** was used or another operation was started in the meantime.
+- stopping the stick takes longer than 10 seconds. It is still being stopped, so try again later.
+- the result of the stopped pairing is unclear, or the hub closed the connection in the meantime, for example to apply a setting.
+
+A running **Start Pairing** blocks the other operations of its pane. Until it returns, use **Stop Pairing** in another browser tab, or through an automation or agent.
+
+**The device is added without encryption.** S0 and S2 are not supported, and some devices, such as locks, may not offer all functions without it. To encrypt it later, the device must be removed and added again with a program that supports encryption.
+
+Once the stick assigned a number to the device, the hub deletes the saved name, hidden setting and interview data of an earlier device with this number, and they are not restored if the device can't be added after all. The new device appears at once without a reconnect, and its interview goes before those of the other devices, for at most 2 minutes. If the stick manages the routes of the network, the hub also sets the device's route to the stick. If that fails, it tries once more after the interview, but only for a device that always listens, such as a plug, and only until the next reconnect.
+
+**Battery devices** stay awake only for a short time after they were added. If such a device falls asleep too early, its `InterviewMessage` says so: wake it, usually by pressing its button, and the interview continues.
+
+Automations and agents that are allowed to use the hub's operations can start pairing. They can't start a removal, because it needs a confirmation.
+
+### Removing a Device
+
+1. Update the pages and automations that use the device, as its number can be reused, see [Known Limitations](#known-limitations).
+2. Run **Start Removing Device** of the hub and confirm it. The stick waits 60 seconds. If starting takes long, it waits a little shorter.
+3. Start the exclusion on the device, as its manual describes.
+
+**The hub reconnects after every removal attempt**, also when nothing was removed, so every device is briefly shown as disconnected. If the device was removed, the hub deletes its subject, name, hidden setting and interview data.
+
+### Removing a Failed Device
+
+For a device that is lost or broken, use **Remove Failed Device** of the device. It is available for dead and sleeping devices. For every other device, use **Start Removing Device**. A hidden device must be shown first.
+
+The hub pings the device once and asks the stick whether it is on its list of failed devices. It is not removed when it answers or is not on the list. The removal can take about 2 minutes, during which commands to other devices wait. The hub reconnects afterwards, unless the device answered, it isn't on the list or the stick refused to start the removal.
+
+**If the result is unclear,** for example because the connection was lost, the stick may still be removing the device. So the hub starts no other operation for about 2 minutes. If the device is still shown after that, or HomeBlaze tells you to reconnect first when you start adding or removing, use **Reconnect**. If the stick removed the device, it is then gone. Its name and hidden setting are kept, as an unclear result deletes nothing.
+
+**Reset a removed device before you ever use it again.** Only the stick forgot it. The device itself still has its old number, which a new device may have by then.
+
+### Results
+
+| Result | What happens |
+|--------|--------------|
+| The device was added | It appears at once |
+| The device is already in the network | Nothing changes, and the hub doesn't reconnect. If the device doesn't work, use **Interview Again** |
+| The device was removed | The hub deletes its saved data and reconnects |
+| A device was reset, but is not in this network or its number still is | It belonged to another network. Nothing is deleted. If it is not in this network, it can be added now |
+| No device was found | Nothing is deleted |
+| The failed device was not removed | It answered or the stick could not remove it. Nothing is deleted |
+| The result is unclear | For example, the connection was lost or the stick's device list doesn't match what it reported. Nothing is deleted because of it, and the hub reconnects and shows the devices the stick lists |
+
+The hub tells the stick to stop waiting for a device at the end of each operation, when the hub stops and each time it connects. If the stick doesn't confirm this, devices keep working, but none can be added or removed until a later connection confirms it: use **Reconnect**.
+
+Saved data is only deleted while the stick belongs to the configured network, or none is configured. If the deletion can't be saved within 10 seconds, the deleted name and hidden setting are still no longer used, but they can come back after a restart of HomeBlaze if no later save of the hub succeeds. The log has a warning, and the result says so too if this was known in time.
 
 ## Devices
 
@@ -110,6 +179,7 @@ Each node of the network except the controller and the hidden ones is a `ZWaveDe
 | `IsConnected` | True for Alive, Awake and Asleep while the stick is connected |
 | `InterviewStage`, `InterviewOutcome` | How far the interview is, and whether it is complete, waiting for the device or given up |
 | `IsLifelineMissing` | Whether the device's lifeline misses the controller, null when unknown |
+| `InterviewMessage` | How to continue the setup of a device that was just added and fell asleep |
 | `LastUpdated` | The time of the last command the device sent |
 
 ### Operations
@@ -123,6 +193,8 @@ Each node of the network except the controller and the hidden ones is a `ZWaveDe
 
 A configuration value is signed: 1 byte holds -128 to 127, 2 bytes -32768 to 32767 and 4 bytes -2147483648 to 2147483647. A manual that lists an unsigned value above that range, such as 200 for 1 byte, means the same bytes, which are entered minus 256 for 1 byte (200 becomes -56), minus 65536 for 2 bytes and minus 4294967296 for 4 bytes. A value that does not fit its size is refused before anything is sent.
 
+**Remove Failed Device** removes a device that is lost or broken after a confirmation, see [Removing a Failed Device](#removing-a-failed-device).
+
 The operations are in the pane of the device in the subject browser, and are available while the stick is connected. The edit dialog of a device has three tabs:
 
 - **General**: the name and the hidden flag.
@@ -133,7 +205,7 @@ A request to a sleeping device waits for its next wake-up, at most 10 minutes, a
 
 ### Removed Devices
 
-The hub removes the device of a node that is hidden or left the network, and every device when the stick belongs to another network. A removed device can no longer be used, as its node ID may name another node now: its requests, also those of its components, and saving its name or hidden flag fail with an error such as "Device 20 is no longer part of the hub.", and nothing is sent. An edit dialog that is still open for it disables **Set**; close it and open the dialog of the device that has the node ID now.
+The hub removes the device of a node that is hidden or left the network, and every device when the stick belongs to another network. This only happens while the hub reconnects. A removed device can no longer be used, as its node ID may name another node now: its requests, also those of its components, and saving its name or hidden flag fail with an error such as "Device 20 is no longer part of the hub.", and nothing is sent. An edit dialog that is still open for it disables **Set**; close it and open the dialog of the device that has the node ID now.
 
 ## Components
 
@@ -217,7 +289,7 @@ A sleeping device is interviewed and refreshed when it wakes up, which can take 
 These are the only writes the interview makes to a device:
 
 - **Wake-up destination** (`SetWakeUpDestination`): a sleeping device sends its wake-up notification only to its wake-up destination. Without the controller as the destination, the hub never learns when the device is awake, so it cannot interview or refresh it.
-- **Lifeline** (`ConfigureLifeline`): the lifeline is association group 1, the devices a device sends its reports to. A device whose lifeline misses the controller sends no updates on its own, and the hub only learns a value when it reads it.
+- **Lifeline** (`ConfigureLifeline`): the lifeline is association group 1, the devices a device sends its reports to. A device whose lifeline misses the controller sends no updates on its own, and the hub only learns a value when it reads it. The interview changes the lifeline only on Z-Wave Plus devices, as an older device may use group 1 to control other devices.
 
 Both are on by default, as most devices need them to work with a new controller. They apply to every device of the hub; turn them off when another controller manages the devices and their settings should stay as they are. A device whose lifeline misses the controller shows a warning in its widget and its edit dialog, see [A device never updates on its own](#a-device-never-updates-on-its-own).
 
@@ -225,10 +297,25 @@ Both are on by default, as most devices need them to work with a new controller.
 
 These features are not supported yet and may follow later:
 
-- **Adding and removing devices**, also a device that failed, see [Supported Devices](#supported-devices) for how to add one.
 - **Replacing a failed device** with a new one that takes over its node ID. Add the new device on its own instead. It gets its own node ID, so set its name again and update what points to the old device, such as pages and automations.
 - **Rebuilding routes** (healing the network), for example after devices were moved. The hub sends its commands with automatic routing, so the stick tries other routes when it cannot reach a device on the known one.
 - **S0 and S2 encryption**, see [Supported Devices](#supported-devices).
+
+Adding and removing devices also has these limits:
+
+- **Reused numbers:** pages and automations use the number of a device. If the stick gives it to another device, those for the old device show or control the new one, even though the hub deleted the saved data. Update or remove them before you add another device.
+- **A device that was added another way**, for example with the stick's button, can get the old name, hidden setting or interview data of a reused number.
+- **A crash or a failed save at the wrong moment** can leave the old data for a new device. For example, device 24 was removed with another program, a new device gets number 24, and HomeBlaze stops before the deletion is saved. Rename the device, show it in the hub's edit dialog or run **Interview Again**.
+- **Adding a device that is already in the network** changes nothing. The stick reports its existing number, and HomeBlaze says so. If the stick ever gave a different device a number that is still on its own list, HomeBlaze would treat it as the old one.
+- **Changes made outside HomeBlaze** while it is connected block adding and removing until **Reconnect**.
+- **While a failed device is being removed,** other commands can wait for up to 125 seconds.
+- **If the interview data can't be saved,** old data for a reused number can also come back after a reconnect. **Interview Again** fixes it.
+- **If the stick doesn't report a new device's number,** the result of adding is unclear, and nothing is deleted. After the reconnect, the device can get the old name, hidden setting or interview data that was saved for its number. This can also happen if the connection ends exactly while a number is being assigned. Rename the device, show it in the hub's edit dialog or run **Interview Again**.
+- **After an unclear removal of a failed device,** adding and removing are blocked for about 2 minutes, as the stick may still be removing it. A restart of HomeBlaze forgets this, so then wait 2 minutes yourself before you add a device.
+- **Other controllers** are not supported. If one was added by mistake, remove it again.
+- **The stick's list of failed devices has only 5 entries,** so a device that isn't on it may still be dead. **Remove Failed Device** pings the device first, which can put it on the list.
+- **A removed failed device** must be reset before it is used again.
+- **The stick decides** whether a failed device can be removed. It is not known whether it puts sleeping devices on its list of failed devices. If it doesn't, they probably can't be removed this way.
 
 ## Troubleshooting
 
@@ -242,7 +329,7 @@ On Linux the user that runs HomeBlaze needs access to the port, usually through 
 
 ### A device never updates on its own
 
-Check `IsLifelineMissing`. When it is true, turn on the lifeline option of the hub, then run **Interview Again** in the pane of the device in the subject browser. A sleeping device only sends updates when it wakes up or detects something.
+Check `IsLifelineMissing`. When it is true, turn on the lifeline option of the hub, then run **Interview Again** in the pane of the device in the subject browser. This works only for a Z-Wave Plus device: the hub leaves group 1 of an older device unchanged. A sleeping device only sends updates when it wakes up or detects something.
 
 ### A device stays at an interview stage
 
@@ -255,6 +342,7 @@ See [Home ID](#home-id).
 ## Implementation Details
 
 - The hub uses the Z-Wave SDK `Namotion.ZWave`, which implements the Serial API, the interview, the node cache and the command classes.
-- After a connection failure the hub connects again after 3 seconds, doubling up to 5 minutes, and resets the delay after a successful connect. A configuration change that needs a new connection connects at once.
+- After a connection failure the hub connects again after 3 seconds, doubling up to 5 minutes, and resets the delay after a successful connect. A configuration change that needs a new connection and the reconnect after an operation connect at once.
+- Some time limits for adding and removing devices, such as the 60 seconds the stick waits for a device, were checked against the programming guide of 500 series sticks (INS13954). The others are not in the guide, such as the 125 seconds for removing a failed device and the waits for the stick to confirm a STOP; they follow other programs or are our own choice.
 - The device and component subjects are kept across reconnects to the same network and bound to the new connection, so pages, automations and history keep pointing at the same subjects. A stick with another home ID replaces every device and component.
 - The SDK raises its events one at a time on its dispatch loop, and all components change there, except the timed reset of the tamper sensor and of a held button, which guard their own state.

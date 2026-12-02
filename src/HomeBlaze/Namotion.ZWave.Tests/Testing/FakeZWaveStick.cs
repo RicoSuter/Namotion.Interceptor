@@ -52,6 +52,12 @@ internal sealed class FakeZWaveStick : IZWaveTransport
     public bool ThrowsOnDispose { get; init; }
 
     /// <summary>
+    /// Chooses how a request frame is acknowledged, when no acknowledgement is queued; null for the default of
+    /// <see cref="AcknowledgesFrames"/>. Called under the stick's lock, so it must not call members of the stick that take it.
+    /// </summary>
+    public Func<DataFrame, FakeAcknowledgement?>? AcknowledgementHandler { get; set; }
+
+    /// <summary>
     /// Answers each acknowledged request frame: the returned frames are sent to the host in order after the ACK, in place
     /// of the fixed response of the function. Returning null falls back to the fixed response. Called under the stick's
     /// lock, so it must not call members of the stick that take it.
@@ -204,13 +210,13 @@ internal sealed class FakeZWaveStick : IZWaveTransport
                 return;
             }
         }
-        else if (AcknowledgesFrames)
-        {
-            replies.Add([FrameHeader.Ack]);
-        }
         else
         {
-            return;
+            var acknowledgement = AcknowledgementHandler?.Invoke(request) ?? (AcknowledgesFrames ? FakeAcknowledgement.Ack : FakeAcknowledgement.NotReceived);
+            if (!TryAcknowledge(acknowledgement, replies))
+            {
+                return;
+            }
         }
 
         if (RequestHandler?.Invoke(request) is { } handled)
@@ -223,6 +229,38 @@ internal sealed class FakeZWaveStick : IZWaveTransport
         }
     }
 
+    // Returns whether the stick executes the request.
+    private static bool TryAcknowledge(FakeAcknowledgement acknowledgement, List<byte[]> replies)
+    {
+        switch (acknowledgement)
+        {
+            case FakeAcknowledgement.Ack:
+                replies.Add([FrameHeader.Ack]);
+                return true;
+            case FakeAcknowledgement.Nak:
+                replies.Add([FrameHeader.Nak]);
+                return false;
+            default:
+                return acknowledgement == FakeAcknowledgement.Lost;
+        }
+    }
+
     private FakeSerialStream GetStream() =>
         _stream ?? throw new InvalidOperationException("The fake stick has not been opened.");
+}
+
+/// <summary>How the fake stick acknowledges a request frame.</summary>
+internal enum FakeAcknowledgement
+{
+    /// <summary>It sends the ACK and executes the request.</summary>
+    Ack,
+
+    /// <summary>It sends a NAK and does not execute the request.</summary>
+    Nak,
+
+    /// <summary>It executes the request, but its ACK gets lost on the line.</summary>
+    Lost,
+
+    /// <summary>It does not receive the request, so it neither answers nor executes it.</summary>
+    NotReceived
 }

@@ -44,13 +44,14 @@ public class ZWaveControllerTests
     public static TheoryData<string> InvalidOptionCases => new(InvalidOptions.Keys);
 
     [Fact]
-    public async Task WhenConnected_ThenTheStartupInformationIsRead()
+    public async Task WhenConnected_ThenTheStartupInformationIsReadAndLoggedWithoutTheHomeId()
     {
         // Arrange
         var stick = FakeZWaveStick.CreateWithController();
+        var logger = new RecordingLogger();
 
         // Act
-        await using var controller = await ZWaveController.ConnectAsync(stick).WaitAsync(TestTimeouts.Default);
+        await using var controller = await ZWaveController.ConnectAsync(stick, loggerFactory: new RecordingLoggerFactory(logger)).WaitAsync(TestTimeouts.Default);
 
         // Assert
         Assert.Equal("Z-Wave 4.05", controller.LibraryVersion);
@@ -65,6 +66,7 @@ public class ZWaveControllerTests
             ZWaveControllerCapabilities.SisPresent | ZWaveControllerCapabilities.WasRealPrimary | ZWaveControllerCapabilities.Suc,
             controller.Capabilities);
         Assert.Equal(new byte[] { 1, 2, 5 }, controller.Nodes.Keys.Order());
+        Assert.Contains(logger.Entries, entry => entry is { Level: LogLevel.Information, Message: "Connected to Z-Wave controller Z-Wave 4.05 with node ID 1 and 3 nodes." });
     }
 
     [Fact]

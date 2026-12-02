@@ -10,6 +10,9 @@ internal static class SimulatedNodes
     /// <summary>Protocol info of a listening routing binary switch (generic 0x10, specific 0x01), protocol version 3.</summary>
     public static readonly byte[] ListeningSwitchProtocolInfo = [0xD3, 0x9C, 0x01, 0x04, 0x10, 0x01];
 
+    /// <summary>Protocol info of a binary switch that listens every 1000 ms (FLiRS).</summary>
+    public static readonly byte[] FrequentListeningSwitchProtocolInfo = [0x53, 0xDC, 0x01, 0x04, 0x10, 0x01];
+
     /// <summary>Protocol info of a sleeping multilevel sensor (generic 0x21, specific 0x01).</summary>
     public static readonly byte[] SleepingSensorProtocolInfo = [0x53, 0x9C, 0x00, 0x04, 0x21, 0x01];
 
@@ -17,10 +20,10 @@ internal static class SimulatedNodes
     /// A plug: Binary Switch v1, Manufacturer Specific v2 (the identity of the Aeotec Z-Stick Gen5, which the device
     /// database knows as ZW090), Version v2. The switch is off and turns on with a Set.
     /// </summary>
-    public static SimulatedNode BinarySwitch(byte nodeId)
+    public static SimulatedNode BinarySwitch(byte nodeId, byte[]? protocolInfo = null)
     {
         var isOn = false;
-        return new SimulatedNode(nodeId, ListeningSwitchProtocolInfo, ZWaveCommandClassId.SwitchBinary, ZWaveCommandClassId.ManufacturerSpecific, ZWaveCommandClassId.Version)
+        return new SimulatedNode(nodeId, protocolInfo ?? ListeningSwitchProtocolInfo, ZWaveCommandClassId.SwitchBinary, ZWaveCommandClassId.ManufacturerSpecific, ZWaveCommandClassId.Version)
             .On<SwitchBinaryGet>(_ => new SwitchBinaryReport { CurrentValue = isOn ? SwitchBinaryCurrentValue.On : SwitchBinaryCurrentValue.Off })
             .On<SwitchBinarySet>(set =>
             {

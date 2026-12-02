@@ -12,30 +12,32 @@ internal static class NodeCacheLoader
     /// <summary>
     /// Loads the snapshot of <see cref="ZWaveControllerOptions.NodeCache"/>, restores each node whose protocol info equals
     /// the controller's, looks up the device description of each restored node at the
-    /// <see cref="ZWaveInterviewStage.DeviceDatabase"/> stage or later, and returns the writer of the connection; null
-    /// without a cache. A cache that fails to load is ignored with a Warning: a broken one
+    /// <see cref="ZWaveInterviewStage.DeviceDatabase"/> stage or later, and returns the writer of the connection, null
+    /// without a cache, and whether the snapshot has an entry of a node that is not in the network. A cache that fails to load is ignored with a Warning: a broken one
     /// (<see cref="InvalidDataException"/>) is replaced by the next save, while after any other failure, such as a file that
     /// is locked for a moment, nothing is saved in this connection, so a good cache is not overwritten.
     /// </summary>
     /// <exception cref="ObjectDisposedException">The network was disposed.</exception>
     /// <exception cref="ZWaveConnectionException">The connection failed.</exception>
     /// <exception cref="OperationCanceledException">The <paramref name="cancellationToken"/> was canceled.</exception>
-    public static async Task<NodeCacheWriter?> OpenAsync(ZWaveNetwork network, uint homeId, CancellationToken cancellationToken)
+    public static async Task<(NodeCacheWriter? Writer, bool HasRemovedNodes)> OpenAsync(ZWaveNetwork network, uint homeId, CancellationToken cancellationToken)
     {
         if (network.Options.NodeCache is not { } cache)
         {
-            return null;
+            return (null, false);
         }
 
+        var hasRemovedNodes = false;
         var (snapshot, canSave) = await TryLoadAsync(network.Logger, cache, homeId, cancellationToken).ConfigureAwait(false);
         if (snapshot is not null)
         {
             var restored = new List<ZWaveNode>();
+            hasRemovedNodes = snapshot.Nodes.Any(node => node is not null && !network.Nodes.ContainsKey(node.NodeId));
             await network.InvokeAsync(() => Restore(network, snapshot, restored)).ConfigureAwait(false);
             await ApplyDeviceDescriptionsAsync(network, restored).ConfigureAwait(false);
         }
 
-        return canSave ? new NodeCacheWriter(network, cache, homeId) : null;
+        return (canSave ? new NodeCacheWriter(network, cache, homeId) : null, hasRemovedNodes);
     }
 
     private static async Task<(ZWaveNetworkSnapshot? Snapshot, bool CanSave)> TryLoadAsync(ILogger logger, IZWaveNodeCache cache, uint homeId, CancellationToken cancellationToken)

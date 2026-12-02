@@ -81,11 +81,14 @@ public partial class ZWaveDevice
     }
 
     // Every request starts here and uses only the node returned, also for its read-back, so it fails with the controller
-    // it started on instead of continuing on the next one. The hub removes devices only while it has no controller, so a
-    // controller read before the device was found in the hub belongs to the device's network and includes its node. Read
-    // the other way around, the hub could remove the device and connect to another network in between, where the node ID
-    // names another node.
-    private ZWaveNode GetNode()
+    // it started on instead of continuing on the next one. The hub removes devices only while it has no controller, and
+    // adds one to a connection only once its node is in the controller's Nodes, so a controller read before the device was
+    // found in the hub belongs to the device's network and includes its node. Within one controller, an ID always means the
+    // same node, so it doesn't matter when the node is looked up. Read the other way around, the hub could remove the
+    // device and connect to another network, or to a network where the node ID was reused, in between.
+    private ZWaveNode GetNode() => GetControllerAndNode().Node;
+
+    private (ZWaveController Controller, ZWaveNode Node) GetControllerAndNode()
     {
         var controller = _hub.Controller;
         ThrowIfNotInHub();
@@ -95,7 +98,7 @@ public partial class ZWaveDevice
         }
 
         return controller.Nodes.TryGetValue((byte)NodeId, out var node)
-            ? node
+            ? (controller, node)
             : throw new InvalidOperationException($"Node {NodeId} is not in the network.");
     }
 

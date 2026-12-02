@@ -13,6 +13,7 @@ internal sealed class TimerRecordingTimeProvider : TimeProvider
     private readonly DateTimeOffset _start;
     private readonly Lock _lock = new();
     private readonly List<RecordedTimer> _timers = [];
+    private readonly HashSet<ActiveTimer> _activeTimers = [];
     private (TimeSpan DueTime, Exception Exception)? _failure;
 
     public TimerRecordingTimeProvider()
@@ -56,13 +57,25 @@ internal sealed class TimerRecordingTimeProvider : TimeProvider
         }
 
         // Recorded after the timer exists, so that advancing the clock once the record is seen always reaches it.
-        var timer = _time.CreateTimer(callback, state, dueTime, period);
+        var timer = new ActiveTimer(this, dueTime, _time.CreateTimer(callback, state, dueTime, period));
         lock (_lock)
         {
             _timers.Add(new RecordedTimer(Elapsed, dueTime));
+            _activeTimers.Add(timer);
         }
 
         return timer;
+    }
+
+    /// <summary>
+    /// Counts the timers with the given due time that were not disposed.
+    /// </summary>
+    public int CountActiveTimers(TimeSpan dueTime)
+    {
+        lock (_lock)
+        {
+            return _activeTimers.Count(timer => timer.DueTime == dueTime);
+        }
     }
 
     public void Advance(TimeSpan delta) => _time.Advance(delta);
@@ -88,6 +101,33 @@ internal sealed class TimerRecordingTimeProvider : TimeProvider
             () => Find(dueTime, occurrence) is not null,
             () => $"No timer #{occurrence} of {dueTime.TotalMilliseconds} ms; timers: {string.Join(", ", Timers)}");
         return Find(dueTime, occurrence)!.Value;
+    }
+
+    private void Remove(ActiveTimer timer)
+    {
+        lock (_lock)
+        {
+            _activeTimers.Remove(timer);
+        }
+    }
+
+    private sealed class ActiveTimer(TimerRecordingTimeProvider time, TimeSpan dueTime, ITimer timer) : ITimer
+    {
+        public TimeSpan DueTime { get; } = dueTime;
+
+        public bool Change(TimeSpan dueTime, TimeSpan period) => timer.Change(dueTime, period);
+
+        public void Dispose()
+        {
+            time.Remove(this);
+            timer.Dispose();
+        }
+
+        public ValueTask DisposeAsync()
+        {
+            time.Remove(this);
+            return timer.DisposeAsync();
+        }
     }
 
     private RecordedTimer? Find(TimeSpan dueTime, int occurrence) =>

@@ -7,6 +7,12 @@ namespace Namotion.Devices.ZWave;
 
 public partial class ZWaveHub
 {
+    /// <summary>How long a reconnect waits until a deletion is saved.</summary>
+    internal static readonly TimeSpan ConfigurationSaveTimeout = TimeSpan.FromSeconds(10);
+
+    // Held for every change of DeviceConfigurations by the hub, only for the change in memory, so it can't wait for a slow
+    // save. An observer of a property that is changed under it runs under it as well. Nothing is awaited under it, and
+    // _dispatchLock is never taken under it, as a handler that holds _dispatchLock may take this one.
     private readonly Lock _attemptLock = new();
 
     // Not disposed: a SemaphoreSlim only needs disposal once its wait handle was used, and this one is only awaited, so a
@@ -21,12 +27,16 @@ public partial class ZWaveHub
     private ZWaveHubSettings? _attemptSettings;
     private CancellationTokenSource? _attemptCancellation;
 
+    // Guarded by _attemptLock: how often the configuration of a node ID was deleted because the ID means another device or
+    // none since then; 0 for an ID that is not in it.
+    private readonly Dictionary<int, long> _configurationVersions = [];
+
     private volatile bool _isDisposed;
 
     /// <summary>
     /// Applies the configuration: a changed name applies at once; a changed connection, SDK option, home ID or hidden
-    /// device ends the current connection attempt, also its backoff wait, and connects again at once. Returns without
-    /// waiting for the reconnect.
+    /// device ends the current connection attempt, also its backoff wait, and connects again at once, or once a running
+    /// operation that adds or removes a device ended. Returns without waiting for the reconnect.
     /// </summary>
     public Task ApplyConfigurationAsync(CancellationToken cancellationToken)
     {
@@ -34,10 +44,9 @@ public partial class ZWaveHub
         {
             // Under the lock, so that a home ID being adopted is either not read yet or read with its attempt settings.
             var settings = ZWaveHubSettings.From(this);
-            if (_attemptCancellation is { } attemptCancellation && settings != _attemptSettings)
+            if (_attemptCancellation is not null && settings != _attemptSettings && !Operations.TryRememberReconnect())
             {
-                // Asynchronously, so that the background service does not continue (and open the port) on this thread.
-                _ = attemptCancellation.CancelAsync();
+                CancelAttempt();
             }
         }
 
@@ -50,17 +59,27 @@ public partial class ZWaveHub
     /// and components of the nodes that stay are kept. Returns without waiting for the reconnect; does nothing while the hub
     /// is not running.
     /// </summary>
-    [Operation(Title = "Reconnect", Description = "Closes the connection to the stick and connects again at once, which reads the node list again, for example after including a device with another tool.", Icon = "Sync", Position = 1)]
+    /// <exception cref="InvalidOperationException">A device is added or removed.</exception>
+    [Operation(Title = "Reconnect", Description = "Closes the connection to the stick and connects again at once, which reads the node list again, for example after a device was added with another tool.", Icon = "Sync", Position = 1)]
     public Task ReconnectAsync(CancellationToken cancellationToken)
     {
         lock (_attemptLock)
         {
-            // Asynchronously, so that the background service does not continue (and open the port) on this thread.
-            _ = _attemptCancellation?.CancelAsync();
+            Operations.ThrowIfRunning();
+            CancelAttempt();
         }
 
         return Task.CompletedTask;
     }
+
+    /// <summary>Under the attempt lock: gets whether no attempt runs or it is being canceled, so that its connection ends.</summary>
+    internal bool IsAttemptEnding => _attemptCancellation is not { IsCancellationRequested: false };
+
+    /// <summary>
+    /// Under the attempt lock: ends the current attempt, also its backoff wait, so that the hub connects again at once.
+    /// Asynchronously, so that the background service does not continue (and open the port) on this thread.
+    /// </summary>
+    internal void CancelAttempt() => _ = _attemptCancellation?.CancelAsync();
 
     /// <summary>Starts the background service, which connects and reconnects to the stick until it is stopped.</summary>
     /// <exception cref="ObjectDisposedException">The hub is disposed.</exception>
@@ -78,6 +97,7 @@ public partial class ZWaveHub
     {
         _isDisposed = true;
         base.Dispose();
+        Operations.Dispose();
         if (ExecuteTask is { IsCompleted: false } executeTask)
         {
             executeTask.ContinueWith(static (_, state) => ((ZWaveHub)state!).DisposeDevices(), this, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
@@ -119,7 +139,17 @@ public partial class ZWaveHub
             }
 
             device.ThrowIfNotInHub();
-            DeviceConfigurations = Merge(DeviceConfigurations, [KeyValuePair.Create<int, ZWaveDeviceConfiguration?>(device.NodeId, configuration)]);
+            lock (_attemptLock)
+            {
+                // In one step with the change, as the hub can remove the device and delete its configuration after the check.
+                if (device.ConfigurationVersion != GetDeviceConfigurationVersion(device.NodeId))
+                {
+                    throw new InvalidOperationException($"Device {device.NodeId} is no longer part of the hub.");
+                }
+
+                DeviceConfigurations = Merge(DeviceConfigurations, [KeyValuePair.Create<int, ZWaveDeviceConfiguration?>(device.NodeId, configuration)]);
+            }
+
             isWritten = await TryWriteConfigurationAsync(cancellationToken);
         }
         finally
@@ -132,17 +162,94 @@ public partial class ZWaveHub
     }
 
     /// <summary>
+    /// Gets the version of a node ID's configuration. It changes each time the hub deletes this configuration because the
+    /// node ID means another device or none since then, but not when the configuration itself is changed.
+    /// </summary>
+    public long GetDeviceConfigurationVersion(int nodeId)
+    {
+        lock (_attemptLock)
+        {
+            return _configurationVersions.GetValueOrDefault(nodeId);
+        }
+    }
+
+    /// <summary>
     /// Applies changes onto the current device configurations: each change replaces the configuration of its node ID, and a
     /// null or empty one removes it; the configurations of the other node IDs stay as they are, also when a device saved
-    /// its own meanwhile. Waits for a device configuration that is being written, and neither writes nor applies the
-    /// configuration, which the caller does, as the hub's edit form does when it is saved.
+    /// its own meanwhile. A change with another version than the current one is not applied, as it was made for another
+    /// device. Waits for a device configuration that is being written, and neither writes nor applies the configuration,
+    /// which the caller does, as the hub's edit form does when it is saved.
     /// </summary>
-    public async Task MergeDeviceConfigurationsAsync(IReadOnlyDictionary<int, ZWaveDeviceConfiguration?> changes, CancellationToken cancellationToken)
+    /// <returns>The node IDs whose changes were not applied, in ascending order.</returns>
+    public async Task<IReadOnlyList<int>> MergeDeviceConfigurationsAsync(IReadOnlyDictionary<int, ZWaveDeviceConfigurationChange> changes, CancellationToken cancellationToken)
     {
         await _configurationLock.WaitAsync(cancellationToken);
         try
         {
-            DeviceConfigurations = Merge(DeviceConfigurations, changes);
+            lock (_attemptLock)
+            {
+                var current = changes.ToLookup(change => change.Value.Version == GetDeviceConfigurationVersion(change.Key));
+                DeviceConfigurations = Merge(DeviceConfigurations, current[true].Select(change => KeyValuePair.Create(change.Key, change.Value.Configuration)));
+                return [.. current[false].Select(change => change.Key).Order()];
+            }
+        }
+        finally
+        {
+            _configurationLock.Release();
+        }
+    }
+
+    /// <summary>
+    /// Under the attempt lock: deletes the name and hidden setting of a node ID in memory, without a reconnect, so that
+    /// neither they nor a change of them that started before apply to the next device with the ID. Returns whether they
+    /// were deleted. This is only allowed when the home ID of the operation is still the stick's, or the last stick's when
+    /// disconnected, and the configured one is the same or empty.
+    /// </summary>
+    internal bool TryDeleteDeviceConfiguration(uint homeId, int nodeId)
+    {
+        if (ConnectedHomeId != homeId || (HomeId is not null && HomeId != homeId))
+        {
+            return false;
+        }
+
+        _configurationVersions[nodeId] = _configurationVersions.GetValueOrDefault(nodeId) + 1;
+
+        // The attempt settings first, as an observer of the configurations may apply the configuration on this thread.
+        _attemptSettings = _attemptSettings is { } attemptSettings
+            ? attemptSettings with { HiddenNodeIds = attemptSettings.HiddenNodeIds.RemoveAll(hiddenNodeId => hiddenNodeId == nodeId) }
+            : null;
+        TryRun(() => DeviceConfigurations = Merge(DeviceConfigurations, [KeyValuePair.Create<int, ZWaveDeviceConfiguration?>(nodeId, null)]));
+        return !DeviceConfigurations.ContainsKey(nodeId);
+    }
+
+    /// <summary>
+    /// Saves the configuration after a deletion, off this thread. Returns whether it was saved within
+    /// <see cref="ConfigurationSaveTimeout"/>, and otherwise logs a Warning. A slow save goes on, and is never canceled.
+    /// </summary>
+    internal async Task<bool> SaveDeletionAsync(int nodeId)
+    {
+        try
+        {
+            if (await Task.Run(SaveConfigurationAsync, CancellationToken.None).WaitAsync(ConfigurationSaveTimeout, TimeProvider, CancellationToken.None))
+            {
+                return true;
+            }
+        }
+        catch (TimeoutException)
+        {
+            // Logged like a failure, as it's not known whether the save succeeds later.
+        }
+
+        TryRun(() => _logger.LogWarning("Saving the deleted name and hidden setting of node {NodeId} failed or takes too long, so they can come back for a new device after a restart.", nodeId));
+        return false;
+    }
+
+    private async Task<bool> SaveConfigurationAsync()
+    {
+        await _configurationLock.WaitAsync(CancellationToken.None);
+        try
+        {
+            return await TryWriteConfigurationAsync(CancellationToken.None);
         }
         finally
         {
@@ -233,7 +340,7 @@ public partial class ZWaveHub
         }
         catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
-            _logger.LogWarning(exception, "Writing the configuration of the Z-Wave hub failed.");
+            TryRun(() => _logger.LogWarning(exception, "Writing the configuration of the Z-Wave hub failed."));
             return false;
         }
     }

@@ -33,6 +33,7 @@ public partial class ZWaveHub : BackgroundService, IConfigurable, IMonitoredServ
     {
         _logger = logger;
         _loggerFactory = loggerFactory;
+        Operations = new ZWaveHubOperations(this, _attemptLock);
 
         PortName = null;
         Host = null;
@@ -53,6 +54,18 @@ public partial class ZWaveHub : BackgroundService, IConfigurable, IMonitoredServ
         LibraryVersion = null;
         NetworkNodeIds = [];
         Devices = [];
+
+        IsPairing = null;
+        CurrentOperation = ZWaveHubOperationKind.None;
+        OperationStep = null;
+        OperationDeadline = null;
+        LastOperationResult = null;
+        LastOperationTime = null;
+        OperationController = null;
+        NetworkManagementState = null;
+        IsReconnectPending = false;
+        IsRestartingPairing = false;
+        MayStillRemoveDevice = false;
     }
 
     /// <summary>Gets or sets the serial port of the stick; on Linux a <c>/dev/serial/by-id/...</c> path, which survives replugging.</summary>
@@ -99,7 +112,7 @@ public partial class ZWaveHub : BackgroundService, IConfigurable, IMonitoredServ
     [State]
     public partial Dictionary<int, ZWaveDevice> Devices { get; internal set; }
 
-    /// <summary>Gets the node IDs of the network at the last connect, without the controller's own node, also of hidden devices.</summary>
+    /// <summary>Gets the node IDs of the network at the last connect and of the devices added since, without the controller's own node, also of hidden devices.</summary>
     [State(Position = 400)]
     [Category("Network")]
     public partial int[] NetworkNodeIds { get; internal set; }
@@ -181,7 +194,35 @@ public partial class ZWaveHub : BackgroundService, IConfigurable, IMonitoredServ
 
     internal ZWaveController? Controller => Volatile.Read(ref _controller);
 
+    /// <summary>
+    /// Runs a step that can throw only because of an observer or the logger, so that the steps after it run as well. The
+    /// exception is logged if the logger works.
+    /// </summary>
+    internal void TryRun(Action step)
+    {
+        try
+        {
+            step();
+        }
+        catch (Exception exception)
+        {
+            TryLog(exception);
+        }
+    }
+
     internal ZWaveDeviceConfiguration? GetDeviceConfiguration(int nodeId) => IsHomeIdMismatch ? null : DeviceConfigurations.GetValueOrDefault(nodeId);
+
+    private void TryLog(Exception exception)
+    {
+        try
+        {
+            _logger.LogWarning(exception, "An observer or the logger of the Z-Wave hub failed.");
+        }
+        catch (Exception)
+        {
+            // The logger itself failed; there is nowhere left to report the exception to.
+        }
+    }
 
     private string GetConnectionLabel()
     {

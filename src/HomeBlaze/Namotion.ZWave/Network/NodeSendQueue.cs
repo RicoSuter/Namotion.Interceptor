@@ -107,8 +107,8 @@ internal sealed class NodeSendQueue
     public void CompleteWaiter(ZWaveReceivedCommand received) => _waiter?.TryComplete(received);
 
     /// <summary>
-    /// On the dispatch loop: the node's status changed. Requests wait while it is asleep; once it is awake, an idle pump
-    /// checks whether to send it back to sleep.
+    /// On the dispatch loop: the node's status changed, or an awake node sent another wake-up signal. Requests wait while it
+    /// is asleep; once it is awake, an idle pump checks whether to send it back to sleep.
     /// </summary>
     public void OnStatusChanged(ZWaveNodeStatus status)
     {

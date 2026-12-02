@@ -111,6 +111,10 @@ namespace Namotion.Devices.ZWave
         public string? IconColor { get; }
         [Namotion.Interceptor.Attributes.Derived]
         public string IconName { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=414)]
+        [Namotion.Interceptor.Attributes.Derived]
+        [System.ComponentModel.Category("Network")]
+        public string? InterviewMessage { get; }
         [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Position=412)]
         [System.ComponentModel.Category("Network")]
         public Namotion.ZWave.ZWaveInterviewOutcome? InterviewOutcome { get; }
@@ -155,6 +159,9 @@ namespace Namotion.Devices.ZWave
         [Namotion.Interceptor.Attributes.Derived]
         [Namotion.Interceptor.Registry.Attributes.PropertyAttribute("Reinterview", "IsEnabled")]
         public bool Reinterview_IsEnabled { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        [Namotion.Interceptor.Registry.Attributes.PropertyAttribute("RemoveFailedDevice", "IsEnabled")]
+        public bool RemoveFailedDevice_IsEnabled { get; }
         [HomeBlaze.Abstractions.Attributes.State]
         public System.Collections.Generic.Dictionary<int, Namotion.Devices.ZWave.ZWaveRollerShutter> RollerShutters { get; }
         [HomeBlaze.Abstractions.Attributes.State]
@@ -200,6 +207,8 @@ namespace Namotion.Devices.ZWave
         [HomeBlaze.Abstractions.Attributes.Operation(Description="Starts interviewing the device again, for example after a firmware update. A slee" +
             "ping device is interviewed at its next wake-up.", Icon="Replay", Position=3, Title="Interview Again")]
         public System.Threading.Tasks.Task ReinterviewAsync(System.Threading.CancellationToken cancellationToken) { }
+        [HomeBlaze.Abstractions.Attributes.Operation(Description=@"Removes a device that is lost or broken. For any other device, use Start Removing Device of the hub. If this device is ever used again, reset it first. If its number is reused, pages and automations that use this device show or control the new one, so update them before you add another device.", Icon="DeleteForever", Position=5, RequiresConfirmation=true, Title="Remove Failed Device")]
+        public System.Threading.Tasks.Task RemoveFailedDeviceAsync(System.Threading.CancellationToken cancellationToken) { }
         [HomeBlaze.Abstractions.Attributes.Operation(Description="Sets a configuration parameter of the device, as its manual describes, to a signe" +
             "d value of 1, 2 or 4 bytes.", Icon="Tune", Position=4, RequiresConfirmation=true, Title="Set Configuration Parameter")]
         public System.Threading.Tasks.Task SetConfigurationParameterAsync(int number, int value, int size, System.Threading.CancellationToken cancellationToken) { }
@@ -213,6 +222,12 @@ namespace Namotion.Devices.ZWave
         public bool IsHidden { get; init; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public string? Name { get; init; }
+    }
+    public sealed class ZWaveDeviceConfigurationChange : System.IEquatable<Namotion.Devices.ZWave.ZWaveDeviceConfigurationChange>
+    {
+        public ZWaveDeviceConfigurationChange(Namotion.Devices.ZWave.ZWaveDeviceConfiguration? Configuration, long Version) { }
+        public Namotion.Devices.ZWave.ZWaveDeviceConfiguration? Configuration { get; init; }
+        public long Version { get; init; }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
     public class ZWaveDimmer : Namotion.Devices.ZWave.ZWaveComponent, HomeBlaze.Abstractions.Devices.ISwitchController, HomeBlaze.Abstractions.Devices.ISwitchDevice, HomeBlaze.Abstractions.Devices.ISwitchState, HomeBlaze.Abstractions.Devices.Light.IBrightnessController, HomeBlaze.Abstractions.Devices.Light.IBrightnessState, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject
@@ -253,7 +268,7 @@ namespace Namotion.Devices.ZWave
     [System.ComponentModel.Category("Hardware")]
     [System.ComponentModel.Description("Z-Wave network of a USB stick or a network bridge, with a subject for each device")]
     [System.ComponentModel.DisplayName("Z-Wave hub")]
-    public class ZWaveHub : Microsoft.Extensions.Hosting.BackgroundService, HomeBlaze.Abstractions.Common.ISoftwareState, HomeBlaze.Abstractions.Devices.IDeviceInfo, HomeBlaze.Abstractions.Devices.IHubDevice, HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.IMonitoredService, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Networking.IConnectionState, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    public class ZWaveHub : Microsoft.Extensions.Hosting.BackgroundService, HomeBlaze.Abstractions.Common.ISoftwareState, HomeBlaze.Abstractions.Devices.IDeviceInfo, HomeBlaze.Abstractions.Devices.IHubDevice, HomeBlaze.Abstractions.Devices.IPairingController, HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.IMonitoredService, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Networking.IConnectionState, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
     {
         public ZWaveHub(Microsoft.Extensions.Logging.ILogger<Namotion.Devices.ZWave.ZWaveHub> logger, Microsoft.Extensions.Logging.ILoggerFactory loggerFactory) { }
         [HomeBlaze.Abstractions.Attributes.State(Position=420)]
@@ -275,6 +290,9 @@ namespace Namotion.Devices.ZWave
         public int CompleteInterviewCount { get; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public bool ConfigureLifeline { get; set; }
+        [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Position=191)]
+        [System.ComponentModel.Category("Pairing")]
+        public Namotion.Devices.ZWave.ZWaveHubOperationKind CurrentOperation { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=423)]
         [Namotion.Interceptor.Attributes.Derived]
         [System.ComponentModel.Category("Devices")]
@@ -306,6 +324,15 @@ namespace Namotion.Devices.ZWave
         [Namotion.Interceptor.Attributes.Derived]
         [System.ComponentModel.Category("Network")]
         public bool IsHomeIdMismatch { get; }
+        [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Position=190)]
+        [System.ComponentModel.Category("Pairing")]
+        public bool? IsPairing { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=194)]
+        [System.ComponentModel.Category("Pairing")]
+        public string? LastOperationResult { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=195)]
+        [System.ComponentModel.Category("Pairing")]
+        public System.DateTimeOffset? LastOperationTime { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=403)]
         [System.ComponentModel.Category("Network")]
         public string? LibraryVersion { get; }
@@ -324,6 +351,16 @@ namespace Namotion.Devices.ZWave
         [HomeBlaze.Abstractions.Attributes.State(Position=400)]
         [System.ComponentModel.Category("Network")]
         public int[] NetworkNodeIds { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=196)]
+        [Namotion.Interceptor.Attributes.Derived]
+        [System.ComponentModel.Category("Pairing")]
+        public string? OperationBlockedReason { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=193)]
+        [System.ComponentModel.Category("Pairing")]
+        public System.DateTimeOffset? OperationDeadline { get; }
+        [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Position=192)]
+        [System.ComponentModel.Category("Pairing")]
+        public Namotion.ZWave.ZWaveNetworkOperationStep? OperationStep { get; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public int Port { get; set; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
@@ -335,10 +372,22 @@ namespace Namotion.Devices.ZWave
         public bool SetWakeUpDestination { get; set; }
         [HomeBlaze.Abstractions.Attributes.State]
         public string? SoftwareVersion { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        [Namotion.Interceptor.Registry.Attributes.PropertyAttribute("StartPairing", "IsEnabled")]
+        public bool StartPairing_IsEnabled { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        [Namotion.Interceptor.Registry.Attributes.PropertyAttribute("StartRemovingDevice", "IsEnabled")]
+        public bool StartRemovingDevice_IsEnabled { get; }
         [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true)]
         public HomeBlaze.Abstractions.ServiceStatus Status { get; }
         [HomeBlaze.Abstractions.Attributes.State]
         public string? StatusMessage { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        [Namotion.Interceptor.Registry.Attributes.PropertyAttribute("StopPairing", "IsEnabled")]
+        public bool StopPairing_IsEnabled { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        [Namotion.Interceptor.Registry.Attributes.PropertyAttribute("StopRemovingDevice", "IsEnabled")]
+        public bool StopRemovingDevice_IsEnabled { get; }
         [Namotion.Interceptor.Attributes.Derived]
         public string? Title { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=424)]
@@ -350,16 +399,38 @@ namespace Namotion.Devices.ZWave
         public System.Threading.Tasks.Task ApplyConfigurationAsync(System.Threading.CancellationToken cancellationToken) { }
         public override void Dispose() { }
         protected override System.Threading.Tasks.Task ExecuteAsync(System.Threading.CancellationToken stoppingToken) { }
+        public long GetDeviceConfigurationVersion(int nodeId) { }
         protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }
         protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }
         protected object? InvokeMethod(string methodName, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod, params object?[] parameters) { }
-        public System.Threading.Tasks.Task MergeDeviceConfigurationsAsync(System.Collections.Generic.IReadOnlyDictionary<int, Namotion.Devices.ZWave.ZWaveDeviceConfiguration?> changes, System.Threading.CancellationToken cancellationToken) { }
+        public System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<int>> MergeDeviceConfigurationsAsync(System.Collections.Generic.IReadOnlyDictionary<int, Namotion.Devices.ZWave.ZWaveDeviceConfigurationChange> changes, System.Threading.CancellationToken cancellationToken) { }
         protected void RaisePropertyChanged(string propertyName) { }
         [HomeBlaze.Abstractions.Attributes.Operation(Description="Closes the connection to the stick and connects again at once, which reads the no" +
-            "de list again, for example after including a device with another tool.", Icon="Sync", Position=1, Title="Reconnect")]
+            "de list again, for example after a device was added with another tool.", Icon="Sync", Position=1, Title="Reconnect")]
         public System.Threading.Tasks.Task ReconnectAsync(System.Threading.CancellationToken cancellationToken) { }
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
         public override System.Threading.Tasks.Task StartAsync(System.Threading.CancellationToken cancellationToken) { }
+        [HomeBlaze.Abstractions.Attributes.Operation(Description=@"Makes the stick wait for a device to add without encryption (no S0/S2): start the inclusion on the device, as its manual describes. An empty duration waits 60 seconds, which is also the longest. While the stick waits, this stops it and starts again with the new duration.", Icon="Add", Position=2, Title="Start Pairing")]
+        [System.ComponentModel.Category("Pairing")]
+        public System.Threading.Tasks.Task StartPairingAsync(System.TimeSpan? duration, System.Threading.CancellationToken cancellationToken) { }
+        [HomeBlaze.Abstractions.Attributes.Operation(Description=@"Makes the stick wait 60 seconds for a device to remove, also one of another network: start the removal on the device, as its manual describes. If its number is reused, pages and automations that use this device show or control the new one, so update them before you add another device.", Icon="Remove", Position=4, RequiresConfirmation=true, Title="Start Removing Device")]
+        [System.ComponentModel.Category("Pairing")]
+        public System.Threading.Tasks.Task StartRemovingDeviceAsync(System.Threading.CancellationToken cancellationToken) { }
+        [HomeBlaze.Abstractions.Attributes.Operation(Description="Stops waiting for a device to add. A device that was already found is still finis" +
+            "hed.", Icon="Stop", Position=3, Title="Stop Pairing")]
+        [System.ComponentModel.Category("Pairing")]
+        public System.Threading.Tasks.Task StopPairingAsync(System.Threading.CancellationToken cancellationToken) { }
+        [HomeBlaze.Abstractions.Attributes.Operation(Description="Stops waiting for a device to remove. A device that was already found is still fi" +
+            "nished.", Icon="Stop", Position=5, Title="Stop Removing Device")]
+        [System.ComponentModel.Category("Pairing")]
+        public System.Threading.Tasks.Task StopRemovingDeviceAsync(System.Threading.CancellationToken cancellationToken) { }
+    }
+    public enum ZWaveHubOperationKind
+    {
+        None = 0,
+        AddingDevice = 1,
+        RemovingDevice = 2,
+        RemovingFailedDevice = 3,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
     public class ZWaveHumiditySensor : Namotion.Devices.ZWave.ZWaveComponent, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Sensors.IHumiditySensor, Namotion.Interceptor.IInterceptorSubject

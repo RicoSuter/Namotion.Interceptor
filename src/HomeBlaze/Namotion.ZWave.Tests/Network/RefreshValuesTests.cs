@@ -8,7 +8,6 @@ namespace Namotion.ZWave.Tests.Network;
 
 public class RefreshValuesTests
 {
-    private static readonly TimeSpan SendToSleepDelay = TimeSpan.FromMilliseconds(250);
     private static readonly TimeSpan ReportTimeout = TimeSpan.FromSeconds(1);
 
     [Fact]
@@ -40,9 +39,7 @@ public class RefreshValuesTests
         controller.StartInterview();
         simulator.WakeUp(21);
         await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[21].State.IsDynamicRefreshDone);
-        await simulator.Time.WaitForTimerAsync(SendToSleepDelay);
-        simulator.Time.Advance(SendToSleepDelay);
-        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[21].Status == ZWaveNodeStatus.Asleep);
+        await simulator.AdvanceUntilAsleepAsync(controller.Nodes[21]);
         var batteryGetsBefore = simulator.Nodes[21].Received.Count(item => item.Command is BatteryGet);
 
         // Act
@@ -51,9 +48,7 @@ public class RefreshValuesTests
         var isCompleteWhileAsleep = refresh.IsCompleted;
         simulator.WakeUp(21);
         await refresh.WaitAsync(TestTimeouts.Default);
-        await simulator.Time.WaitForTimerAsync(SendToSleepDelay, occurrence: 2);
-        simulator.Time.Advance(SendToSleepDelay);
-        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[21].Status == ZWaveNodeStatus.Asleep);
+        await simulator.AdvanceUntilAsleepAsync(controller.Nodes[21]);
 
         // Assert
         Assert.False(isCompleteWhileAsleep);

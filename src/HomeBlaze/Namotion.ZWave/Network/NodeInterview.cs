@@ -32,17 +32,24 @@ internal sealed class NodeInterview(ZWaveNetwork network, ZWaveController contro
 
     /// <summary>
     /// Runs attempts until the interview is complete, an attempt failed while the node was dead or <see cref="ZWaveControllerOptions.InterviewAttempts"/>
-    /// attempts failed. The handle that keeps the node awake is queued on the dispatch loop before this method first yields.
+    /// attempts failed. Each attempt and the reading of the current values waits for the <see cref="InterviewGate"/>, which
+    /// costs no attempt.
     /// </summary>
+    /// <param name="previousKeepAwake">
+    /// Keeps the node awake until the first attempt does that itself, also while the gate is closed, or null.
+    /// </param>
+    /// <param name="cancellationToken">The cancellation token.</param>
     /// <exception cref="OperationCanceledException">The <paramref name="cancellationToken"/> was canceled.</exception>
     /// <exception cref="ObjectDisposedException">The network was disposed.</exception>
     /// <exception cref="ZWaveConnectionException">The connection failed.</exception>
-    public async Task<InterviewResult> RunAsync(CancellationToken cancellationToken)
+    public async Task<InterviewResult> RunAsync(NodeKeepAwake? previousKeepAwake, CancellationToken cancellationToken)
     {
         var attempts = network.Options.InterviewAttempts;
         var attempt = 0;
         while (true)
         {
+            // While it waits, only the previous handle keeps the node awake.
+            await network.Management.InterviewGate.WaitAsync(node, cancellationToken).ConfigureAwait(false);
             attempt++;
             var before = node.State;
             try
@@ -52,9 +59,17 @@ internal sealed class NodeInterview(ZWaveNetwork network, ZWaveController contro
                 var keepAwake = await NodeKeepAwake.AcquireAsync(network, node).ConfigureAwait(false);
                 await using (keepAwake.ConfigureAwait(false))
                 {
-                    await RunAttemptAsync(attempt >= attempts, cancellationToken).ConfigureAwait(false);
-                    return InterviewResult.Complete;
+                    // Only now, so that the node is not sent to sleep in between; later attempts find it released.
+                    await (previousKeepAwake?.DisposeAsync() ?? ValueTask.CompletedTask).ConfigureAwait(false);
+                    if (await RunAttemptAsync(attempt >= attempts, cancellationToken).ConfigureAwait(false))
+                    {
+                        return InterviewResult.Complete;
+                    }
                 }
+
+                // Only the current values are left, which wait for the gate, so the attempt did not fail.
+                attempt--;
+                continue;
             }
             catch (Exception exception) when (IsAttemptFailure(exception) && !cancellationToken.IsCancellationRequested)
             {
@@ -80,8 +95,8 @@ internal sealed class NodeInterview(ZWaveNetwork network, ZWaveController contro
 
     // Each stage is skipped once it is complete, so a later attempt resumes after the last completed one. A failure throws.
     // The current values are read last, still while the node is kept awake, and their failure does not fail the attempt
-    // unless the node was dead.
-    private async Task RunAttemptAsync(bool isLastAttempt, CancellationToken cancellationToken)
+    // unless the node was dead. Returns false when they are still to be read, as the gate closed during the attempt.
+    private async Task<bool> RunAttemptAsync(bool isLastAttempt, CancellationToken cancellationToken)
     {
         if (node.InterviewStage < ZWaveInterviewStage.NodeInfo)
         {
@@ -114,6 +129,11 @@ internal sealed class NodeInterview(ZWaveNetwork network, ZWaveController contro
 
         if (!node.State.IsDynamicRefreshDone)
         {
+            if (!network.Management.InterviewGate.IsOpenFor(node))
+            {
+                return false;
+            }
+
             var before = node.State;
             await new DynamicRefresh(network, node).RunAsync(cancellationToken).ConfigureAwait(false);
 
@@ -126,6 +146,8 @@ internal sealed class NodeInterview(ZWaveNetwork network, ZWaveController contro
 
             await network.InvokeAsync(() => node.State = node.State with { IsDynamicRefreshDone = true }).ConfigureAwait(false);
         }
+
+        return true;
     }
 
     // A node that cannot sleep and is not known to be alive is pinged first, as zwave-js does; a failed ping makes it dead,

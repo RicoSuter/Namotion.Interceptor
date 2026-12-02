@@ -16,6 +16,7 @@ internal sealed class InterviewRun
         Node = node;
         Previous = previous?.Ended ?? Task.CompletedTask;
         IsReinterview = isReinterview;
+        IsFirstOfAddedNode = node.IsAdded && previous is null;
         _cancellation = CancellationTokenSource.CreateLinkedTokenSource(stopping);
         Token = _cancellation.Token;
     }
@@ -25,8 +26,17 @@ internal sealed class InterviewRun
     /// <summary>Completes when the node's run before this one ended; never faults.</summary>
     public Task Previous { get; }
 
+    /// <summary>Whether the run is the first one of an added node, which also sets its SUC return route.</summary>
+    public bool IsFirstOfAddedNode { get; }
+
     /// <summary>Whether the run discards the node's interview facts before it interviews it from the start.</summary>
     public bool IsReinterview { get; }
+
+    /// <summary>
+    /// What keeps an added node awake from its publication until its first interview attempt does, or null for any other
+    /// run. Released by the run.
+    /// </summary>
+    public NodeKeepAwake? KeepAwake { get; init; }
 
     /// <summary>Canceled when the scheduler stops or a reinterview replaces the run.</summary>
     public CancellationToken Token { get; }

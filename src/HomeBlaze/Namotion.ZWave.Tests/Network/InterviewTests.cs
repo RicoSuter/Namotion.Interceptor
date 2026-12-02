@@ -9,8 +9,6 @@ namespace Namotion.ZWave.Tests.Network;
 
 public class InterviewTests
 {
-    private static readonly TimeSpan SendToSleepDelay = TimeSpan.FromMilliseconds(250);
-
     [Fact]
     public async Task WhenAListeningNodeIsInterviewed_ThenItIsPingedAskedForItsNodeInformationAndCompletesEveryStage()
     {
@@ -218,9 +216,7 @@ public class InterviewTests
         // Act
         simulator.WakeUp(21);
         await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[21].InterviewStage == ZWaveInterviewStage.Complete);
-        await simulator.Time.WaitForTimerAsync(SendToSleepDelay);
-        simulator.Time.Advance(SendToSleepDelay);
-        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[21].Status == ZWaveNodeStatus.Asleep);
+        await simulator.AdvanceUntilAsleepAsync(controller.Nodes[21]);
 
         // Assert
         Assert.Equal(0, framesBeforeWakeUp);

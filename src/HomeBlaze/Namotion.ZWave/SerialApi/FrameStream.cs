@@ -3,8 +3,8 @@ using Microsoft.Extensions.Logging;
 namespace Namotion.ZWave.SerialApi;
 
 /// <summary>
-/// Reads frames from and writes frames to the controller's byte stream. One reader at a time; writes are serialized.
-/// Does not own the stream.
+/// Reads frames from and writes frames to the controller's byte stream, and counts the written data frames that are not
+/// answered yet. One reader at a time; writes are serialized. Does not own the stream.
 /// </summary>
 internal sealed class FrameStream : IDisposable
 {
@@ -13,12 +13,13 @@ internal sealed class FrameStream : IDisposable
 
     private readonly Stream _stream;
     private readonly ILogger _logger;
-    private readonly TimeSpan _writeTimeout;
+    private readonly TimeSpan _acknowledgementTimeout;
     private readonly TimeSpan _frameDeliveryTimeout;
     private readonly TimeProvider _timeProvider;
     private readonly FrameParser _parser = new();
     private readonly byte[] _buffer = new byte[256];
     private readonly SemaphoreSlim _writeLock = new(1, 1);
+    private readonly UnansweredFrames _unanswered = new();
 
     // A read that outlived a frame delivery timeout; the next read continues with it. Used by the reader only.
     private Task<int>? _pendingRead;
@@ -29,7 +30,7 @@ internal sealed class FrameStream : IDisposable
     public FrameStream(Stream stream, ZWaveControllerOptions options, ILogger logger)
     {
         _stream = stream;
-        _writeTimeout = options.AcknowledgementTimeout;
+        _acknowledgementTimeout = options.AcknowledgementTimeout;
         _frameDeliveryTimeout = options.FrameDeliveryTimeout;
         _timeProvider = options.TimeProvider;
         _logger = logger;
@@ -164,6 +165,12 @@ internal sealed class FrameStream : IDisposable
                 _logger.TryLog(LogLevel.Trace, null, "Sending {Bytes}.", Convert.ToHexString(frame.Span));
             }
 
+            // Before the write, as the answer can come before it returns.
+            if (frame.Span[0] == FrameHeader.StartOfFrame)
+            {
+                _unanswered.Add();
+            }
+
             // A stalled network bridge or a hung USB device never completes a write, which would block the driver for good.
             var write = WriteAndFlushAsync(frame, cancellationToken);
             await (write.IsCompleted ? write : WaitForWriteAsync(write, cancellationToken)).ConfigureAwait(false);
@@ -182,13 +189,23 @@ internal sealed class FrameStream : IDisposable
         }
     }
 
+    /// <inheritdoc cref="UnansweredFrames.TakeAnswer"/>
+    public void TakeAnswer() => _unanswered.TakeAnswer();
+
+    /// <summary>
+    /// Waits like <see cref="UnansweredFrames.WaitAsync"/>, for at most
+    /// <see cref="ZWaveControllerOptions.AcknowledgementTimeout"/>, until every data frame was answered.
+    /// </summary>
+    public Task WaitForAnswersAsync(CancellationToken cancellationToken) =>
+        _unanswered.WaitAsync(_acknowledgementTimeout, _timeProvider, cancellationToken);
+
     public void Dispose() => _writeLock.Dispose();
 
     private async Task WaitForWriteAsync(Task write, CancellationToken cancellationToken)
     {
         try
         {
-            await write.WaitAsync(_writeTimeout, _timeProvider, cancellationToken).ConfigureAwait(false);
+            await write.WaitAsync(_acknowledgementTimeout, _timeProvider, cancellationToken).ConfigureAwait(false);
         }
         catch (TimeoutException) when (write.IsCompletedSuccessfully)
         {

@@ -83,8 +83,17 @@ public class SendingTests
         await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
         var endpoint = controller.Nodes[9].Endpoints[0];
 
+        // The first attempt waits until all commands are queued, so that the node can't be dead before.
+        var allQueued = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        simulator.Stick.AcknowledgementHandler = _ =>
+        {
+            allQueued.Task.Wait(TestTimeouts.Default);
+            return null;
+        };
+
         // Act
         var queued = Enumerable.Range(0, 3).Select(_ => endpoint.SendAsync(new SwitchBinarySet { TargetValue = SwitchBinaryTargetValue.On })).ToArray();
+        allQueued.SetResult();
         var exceptions = new List<Exception?>();
         foreach (var send in queued)
         {
