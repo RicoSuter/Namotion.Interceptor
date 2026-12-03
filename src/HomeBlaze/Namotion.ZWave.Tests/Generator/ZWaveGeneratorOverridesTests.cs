@@ -56,7 +56,7 @@ public class ZWaveGeneratorOverridesTests
     [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [], "conditionalParameters": [], "valueReportExcludedCommandClasses": [ null ], "valueReportKeys": [] }""")]
     [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [], "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [ { "commandClass": "A", "command": "B", "keys": [ null ] } ] }""")]
     [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [], "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [ { "commandClass": "A", "command": "B", "keys": [] } ] }""")]
-    public void WhenTheJsonHasAMissingOrNullListOrEntry_ThenParsingFails(string json)
+    public void WhenTheJsonHasAMissingOrNullListOrEntryOrEmptyKeys_ThenParsingFails(string json)
     {
         // Act & Assert
         Assert.Throws<InvalidDataException>(() => ZWaveGeneratorOverrides.Parse(json));

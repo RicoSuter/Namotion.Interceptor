@@ -38,15 +38,14 @@ internal static class ValueReportWriter
         writer.Summary("The zwave.xml labels of the enum values that value reports give as text.");
         writer.Line("internal static partial class ZWaveEnumLabels");
         writer.Open();
-        var isFirst = true;
-        foreach (var labels in enums)
+        for (var index = 0; index < enums.Count; index++)
         {
-            if (!isFirst)
+            var labels = enums[index];
+            if (index > 0)
             {
                 writer.Line();
             }
 
-            isFirst = false;
             writer.Summary($"Gets the label of a {labels.EnumName} value, or null for a value without one.");
             writer.Line($"public static string? Get({labels.EnumName}? value) => value switch");
             writer.Open();
@@ -90,5 +89,5 @@ internal static class ValueReportWriter
     private static string GetUnit(ReportValuePlan value, ValueReportPlan plan) => value.Kind == ReportValueKind.Decimal && plan.HasUnitTable ? UnitLocal : "null";
 
     private static string GetScale(ReportValuePlan value)
-        => value.Kind == ReportValueKind.Decimal && value.ScaleExpression is { } scale ? $"(int?){scale}" : "null";
+        => value.ScaleExpression is { } scale ? $"(int?){scale}" : "null";
 }

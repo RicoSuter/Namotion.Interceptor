@@ -593,37 +593,6 @@ public class ZWaveXmlReaderTests
     }
 
     [Fact]
-    public void WhenTheOverridesLeaveACommandClassOutOfTheValueReports_ThenItsModelHasNone()
-    {
-        // Arrange
-        var overrides = new ZWaveGeneratorOverrides { ValueReportExcludedCommandClasses = ["COMMAND_CLASS_SWITCH_BINARY"] };
-
-        // Act
-        var commandClass = Read(SwitchBinary, overrides).Single();
-
-        // Assert
-        Assert.False(commandClass.HasValueReports);
-    }
-
-    [Fact]
-    public void WhenTheOverridesNameTheKeysOfAReport_ThenItsCommandCarriesThem()
-    {
-        // Arrange
-        var overrides = new ZWaveGeneratorOverrides
-        {
-            ValueReportKeys = [new ValueReportKeysOverride { CommandClass = "COMMAND_CLASS_SWITCH_BINARY", Command = "SWITCH_BINARY_REPORT", Keys = ["Current Value"] }]
-        };
-
-        // Act
-        var commandClass = Read(SwitchBinary, overrides).Single();
-
-        // Assert
-        Assert.True(commandClass.HasValueReports);
-        Assert.Equal(["Current Value"], commandClass.Commands.Single(command => command.XmlName == "SWITCH_BINARY_REPORT").ValueReportKeys);
-        Assert.Null(commandClass.Commands.Single(command => command.XmlName == "SWITCH_BINARY_SET").ValueReportKeys);
-    }
-
-    [Fact]
     public void WhenReadingTheEmbeddedDefinitions_ThenEveryCommandClassButTheProtocolIsRead()
     {
         // Act

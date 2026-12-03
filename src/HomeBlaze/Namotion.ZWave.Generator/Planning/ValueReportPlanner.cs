@@ -16,6 +16,7 @@ internal static class ValueReportPlanner
 
     // zwave.xml names placeholder values ("ReservedA", "not supported1", "Not to be used"), which get no text, like an unknown value.
     private static readonly string[] PlaceholderLabelPrefixes = ["Reserved", "not supported", "Not to be used"];
+
     private static readonly char[] Digits = "0123456789".ToCharArray();
 
     private sealed record DecimalMembers(MemberPlan Precision, MemberPlan? Scale, MemberPlan? Size);
@@ -122,7 +123,11 @@ internal static class ValueReportPlanner
         var label = GetLabel(member);
         if (decimals.TryGetValue(member, out var decimalMembers))
         {
-            return CreateDecimal(label, member, isKey, decimalMembers, unitTable);
+            return new ReportValuePlan(label, ReportValueKind.Decimal, member, isKey)
+            {
+                Precision = decimalMembers.Precision,
+                ScaleExpression = unitTable?.ScaleExpression ?? decimalMembers.Scale?.Name
+            };
         }
 
         if (member.Parameter is not (IntegerParameter or StructByteParameter) || LeftOutLabels.Contains(label, StringComparer.OrdinalIgnoreCase))
@@ -130,17 +135,11 @@ internal static class ValueReportPlanner
             return null;
         }
 
-        return new ReportValuePlan(label, member.Field?.Kind == FieldKind.Flag ? ReportValueKind.Flag : ReportValueKind.Number, member, isKey)
+        return new ReportValuePlan(label, member.Field is { Kind: FieldKind.Flag } ? ReportValueKind.Flag : ReportValueKind.Number, member, isKey)
         {
             Labels = member.HasEnum ? labels[member.TypeName] : null
         };
     }
-
-    private static ReportValuePlan CreateDecimal(string label, MemberPlan member, bool isKey, DecimalMembers decimalMembers, ValueUnitTable? unitTable) => new(label, ReportValueKind.Decimal, member, isKey)
-    {
-        Precision = decimalMembers.Precision,
-        ScaleExpression = unitTable?.ScaleExpression ?? decimalMembers.Scale?.Name
-    };
 
     private static bool IsScaleOrPrecision(MemberPlan member, Dictionary<MemberPlan, DecimalMembers> decimals, ValueUnitTable? unitTable)
         => decimals.Values.Any(value => value.Precision == member || value.Scale == member || value.Size == member)
@@ -166,14 +165,14 @@ internal static class ValueReportPlanner
     {
         var structByte = FindSizeByte(scope, bytes);
         if (structByte is null
-            || FindSingleField(scope, structByte, IsPrecision, "precision") is not { } precision
+            || FindSingleField(scope, structByte, field => IsBitsEndingIn(field, "Precision"), "precision") is not { } precision
             || scope.FindMember(structByte.Key, precision.Mask) is not { } precisionMember)
         {
             return null;
         }
 
         var scale = FindSingleField(scope, structByte, IsScale, "scale");
-        var size = bytes.Size is RestSize ? structByte.Fields.First(IsSize) : null;
+        var size = bytes.Size is RestSize ? structByte.Fields.First(field => IsBitsEndingIn(field, "Size")) : null;
         return new DecimalMembers(
             precisionMember,
             scale is null ? null : scope.FindMember(structByte.Key, scale.Mask),
@@ -199,16 +198,12 @@ internal static class ValueReportPlanner
         }
 
         var previous = scope.Parameters.TakeWhile(parameter => !ReferenceEquals(parameter, bytes)).LastOrDefault();
-        return bytes.Size is RestSize && previous is StructByteParameter structByte && structByte.Fields.Any(IsSize) ? structByte : null;
+        return bytes.Size is RestSize && previous is StructByteParameter structByte && structByte.Fields.Any(field => IsBitsEndingIn(field, "Size")) ? structByte : null;
     }
 
-    // "Precision", "Precision 1", "Flow Precision".
-    private static bool IsPrecision(FieldModel field)
-        => field.Kind == FieldKind.Bits && ZWaveNames.ToPascalCase(field.XmlName).TrimEnd(Digits).EndsWith("Precision", StringComparison.Ordinal);
-
-    // "Size", "Size 1", "Flow Size".
-    private static bool IsSize(FieldModel field)
-        => field.Kind == FieldKind.Bits && ZWaveNames.ToPascalCase(field.XmlName).TrimEnd(Digits).EndsWith("Size", StringComparison.Ordinal);
+    // "Precision", "Precision 1", "Flow Precision"; "Size", "Size 1", "Flow Size".
+    private static bool IsBitsEndingIn(FieldModel field, string suffix)
+        => field.Kind == FieldKind.Bits && ZWaveNames.ToPascalCase(field.XmlName).TrimEnd(Digits).EndsWith(suffix, StringComparison.Ordinal);
 
     // "Scale", "Scale 2", "Flow Scale", "Scale bits 10"; an enum in Humidity Control Setpoint.
     private static bool IsScale(FieldModel field)
