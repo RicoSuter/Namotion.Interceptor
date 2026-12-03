@@ -182,7 +182,7 @@ public sealed class ZWaveNode
     public Task RefreshValuesAsync(CancellationToken cancellationToken = default)
     {
         ThrowIfNotActive();
-        return new DynamicRefresh(Network, this).RunKeepingAwakeAsync(cancellationToken);
+        return new DynamicRefresh(Network, this, readsMissingSupportedReports: true).RunKeepingAwakeAsync(cancellationToken);
     }
 
     internal ZWaveNetwork Network { get; }

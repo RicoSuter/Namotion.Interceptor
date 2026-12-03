@@ -12,7 +12,13 @@ namespace Namotion.ZWave.Network;
 /// values, where the endpoint's version has them (see <see cref="ValueReportGets"/>). The reports reach consumers as
 /// <see cref="ZWaveNode.CommandReceived"/> like any other; a missing report is ignored.
 /// </summary>
-internal sealed class DynamicRefresh(ZWaveNetwork network, ZWaveNode node)
+/// <param name="network">The network.</param>
+/// <param name="node">The node.</param>
+/// <param name="readsMissingSupportedReports">
+/// Whether a supported report of setpoints or color components that the capability reports lack is read; false for the
+/// refresh of an interview that asked for it already.
+/// </param>
+internal sealed class DynamicRefresh(ZWaveNetwork network, ZWaveNode node, bool readsMissingSupportedReports)
 {
     /// <summary>
     /// Reads the values. A transmission failure ends the refresh with a Warning instead of throwing.
@@ -66,7 +72,7 @@ internal sealed class DynamicRefresh(ZWaveNetwork network, ZWaveNode node)
                 {
                     await refresh.ConfigureAwait(false);
                 }
-                else if (KeyedValueReads.Has(commandClass) || !ValueReportGets.Get(commandClass).IsEmpty)
+                else if (HasValueReads(state, commandClass))
                 {
                     (withoutTypedRefresh ??= []).Add((endpoint, state, commandClass));
                 }
@@ -82,6 +88,10 @@ internal sealed class DynamicRefresh(ZWaveNetwork network, ZWaveNode node)
             }
         }
     }
+
+    private bool HasValueReads(EndpointState state, ZWaveCommandClassId commandClass) => KeyedValueReads.Has(commandClass)
+        ? readsMissingSupportedReports || !KeyedValueReads.IsSupportedReportMissing(state, commandClass)
+        : !ValueReportGets.Get(commandClass).IsEmpty;
 
     // Null for a command class without a typed refresh.
     private static Task? RefreshTypedAsync(ZWaveEndpoint endpoint, EndpointState state, ZWaveCommandClassId commandClass, CancellationToken cancellationToken) => commandClass switch

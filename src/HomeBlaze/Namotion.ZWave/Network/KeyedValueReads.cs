@@ -161,7 +161,8 @@ internal static class KeyedValueReads
         return (TSupported)reports[0];
     }
 
-    private static bool IsSupportedReportMissing(EndpointState state, ZWaveCommandClassId commandClass) =>
+    /// <summary>Gets whether the command class is interviewed but the capability reports lack its supported report.</summary>
+    public static bool IsSupportedReportMissing(EndpointState state, ZWaveCommandClassId commandClass) =>
         state.CommandClasses.TryGetValue(commandClass, out var commandClassState) &&
         commandClassState is { IsSupported: true, IsInterviewed: true } &&
         !state.CapabilityReports.Any(report => report.CommandClass == commandClass);
