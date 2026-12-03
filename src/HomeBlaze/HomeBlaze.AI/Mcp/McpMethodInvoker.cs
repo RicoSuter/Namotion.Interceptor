@@ -102,7 +102,7 @@ internal sealed class McpMethodInvoker
     {
         var isQuery = method.Kind == MethodKind.Query;
         var readCheck = isQuery ? _pageReadAccess?.CreateCheck(_rootSubjectProvider()) : null;
-        using (PropertyReadAccess.Enter(readCheck, isQuery && _configuration.ValueFilters.Count > 0 ? _configuration.ApplyValueFilters : null))
+        using (PropertyReadAccess.Enter(readCheck, isQuery && _configuration.ValueTransformations.Count > 0 ? _configuration.ApplyValueTransformations : null))
         {
             return await method.InvokeAsync(arguments, _serviceProvider, cancellationToken);
         }
@@ -111,11 +111,11 @@ internal sealed class McpMethodInvoker
     /// <summary>
     /// Invokes the method and returns <c>{ success, result }</c>, or <c>{ error }</c> when the call is refused, an argument
     /// does not fit or the method fails. A method the access policy does not allow to read is not found; one it does not
-    /// allow to execute is refused. A query runs with the policy's read check and the value filters of the configuration
-    /// as <see cref="PropertyReadAccess"/>, so a page expression over a property that does not resolve through the
-    /// readable resolution of the tools, because it or a property on its path is not readable or a subject on its path is
-    /// hidden, renders empty, and one over a readable property renders the value the tools return. An operation runs
-    /// without either.
+    /// allow to execute is refused. A query runs with the policy's read check and the value transformations of the
+    /// configuration as <see cref="PropertyReadAccess"/>, so a page expression over a property that does not resolve
+    /// through the readable resolution of the tools, because it or a property on its path is not readable or a subject on
+    /// its path is hidden, renders empty, and one over a readable property renders the value the tools return. An
+    /// operation runs without either.
     /// </summary>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled during the call.</exception>
     /// <param name="subject">The subject that has the method.</param>
