@@ -102,6 +102,32 @@ public class ZWaveHubConnectionTests
     }
 
     [Fact]
+    public async Task WhenAThermostatIsReadAndTheStickReconnects_ThenItsModeEntryIsKeptAndReadAgain()
+    {
+        // Arrange
+        var simulator = new SimulatedController(TestNodes.Thermostat(23));
+        var hub = ZWaveTestHost.CreateHub(simulator);
+        await using var running = await ZWaveTestHost.StartAsync(hub);
+        // An entry is added before its value is applied, so the wait is for the value.
+        var value = await WaitForAsync(hub, 23, device => device.Values.GetValueOrDefault("0-Thermostat Mode") is { Text: not null } entry ? entry : null);
+        var device = hub.Devices[23];
+        var textBeforeReconnect = value.Text;
+
+        // Act
+        simulator.Stick.Disconnect();
+        await AsyncTestHelpers.WaitUntilAsync(() => !hub.IsConnected);
+        simulator.Nodes[23].On<ThermostatModeGet>(_ => new ThermostatModeReport { Mode = ThermostatModeMode.Cool });
+        await simulator.Time.WaitForTimerAsync(ZWaveHub.InitialReconnectDelay);
+        simulator.Time.Advance(ZWaveHub.InitialReconnectDelay);
+        await AsyncTestHelpers.WaitUntilAsync(() => hub.IsConnected && value is { Value: 2m, Text: "Cool" }, () => $"{value.Value} {value.Text}");
+
+        // Assert
+        Assert.Equal("Heat", textBeforeReconnect);
+        Assert.Same(device, hub.Devices[23]);
+        Assert.Same(value, device.Values["0-Thermostat Mode"]);
+    }
+
+    [Fact]
     public async Task WhenTheHubRestartsWithItsNodeCache_ThenTheDeviceIsRestoredWithoutAnInterview()
     {
         // Arrange
