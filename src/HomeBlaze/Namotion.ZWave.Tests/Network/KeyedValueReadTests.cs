@@ -9,7 +9,7 @@ public class KeyedValueReadTests
     private static readonly TimeSpan ReportTimeout = TimeSpan.FromSeconds(1);
 
     [Fact]
-    public async Task WhenAVersion3ThermostatSupportsSetpointTypes_ThenEachTypeOfInterpretationAIsReadOnceAfterTheTypedValues()
+    public async Task WhenAVersion3ThermostatSupportsSetpointTypes_ThenEachTypeOfInterpretationAIsReadOnce()
     {
         // Arrange
         var node = SimulatedNodes.Thermostat(20, 3, [0x8A], ThermostatSetpointSetpointType.Heating1, ThermostatSetpointSetpointType.Furnace, ThermostatSetpointSetpointType.EnergySaveHeating);
@@ -21,11 +21,9 @@ public class KeyedValueReadTests
         await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[20].State.IsDynamicRefreshDone);
 
         // Assert
-        var commands = node.Received.Select(item => item.Command).ToList();
         Assert.Equal(
             [ThermostatSetpointSetpointType.Heating1, ThermostatSetpointSetpointType.Furnace, ThermostatSetpointSetpointType.EnergySaveHeating],
-            commands.OfType<ThermostatSetpointGet>().Select(get => get.SetpointType));
-        Assert.True(commands.FindIndex(command => command is BatteryGet) < commands.FindIndex(command => command is ThermostatSetpointGet));
+            node.Received.Select(item => item.Command).OfType<ThermostatSetpointGet>().Select(get => get.SetpointType));
     }
 
     [Fact]

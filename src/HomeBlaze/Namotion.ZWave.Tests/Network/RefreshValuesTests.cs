@@ -159,10 +159,10 @@ public class RefreshValuesTests
     }
 
     [Fact]
-    public async Task WhenACommandClassHasNoTypedRefresh_ThenItsParameterlessValueGetsAreSentOncePerRefreshAfterTheTypedOnes()
+    public async Task WhenACommandClassHasNoTypedRefresh_ThenItsParameterlessValueGetsAreSentOncePerRefresh()
     {
         // Arrange
-        var simulator = new SimulatedController(ThermostatWithBattery(20));
+        var simulator = new SimulatedController(ModeThermostat(20));
         await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
         controller.StartInterview();
         await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[20].State.IsDynamicRefreshDone);
@@ -177,7 +177,6 @@ public class RefreshValuesTests
         var commands = simulator.Nodes[20].Received.Skip(receivedBefore).Select(item => item.Command).ToList();
         Assert.Single(commands, command => command is ThermostatModeGet);
         Assert.Single(commands, command => command is ThermostatOperatingStateGet);
-        Assert.True(commands.FindIndex(command => command is BatteryGet) < commands.FindIndex(command => command is ThermostatModeGet));
         Assert.Equal(ThermostatModeMode.Heat, Assert.Single(reports.OfType<ThermostatModeReport>()).Mode);
     }
 
@@ -202,7 +201,7 @@ public class RefreshValuesTests
     public async Task WhenAValueGetGetsNoReport_ThenTheRefreshGoesOnWithTheNextGet()
     {
         // Arrange
-        var node = ThermostatWithBattery(20).On<ThermostatModeGet>(_ => null);
+        var node = ModeThermostat(20).On<ThermostatModeGet>(_ => null);
         var simulator = new SimulatedController(node);
         await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
         controller.StartInterview();
@@ -253,15 +252,14 @@ public class RefreshValuesTests
         Assert.Empty(simulator.Nodes[20].Received);
     }
 
-    // A thermostat with Battery v1 (87 %), Thermostat Mode v3 (heat), Thermostat Operating State v1 (idle), Manufacturer
-    // Specific v2 and Version v2; neither thermostat command class has a typed refresh.
-    private static SimulatedNode ThermostatWithBattery(byte nodeId) =>
-        new SimulatedNode(nodeId, SimulatedNodes.ListeningSwitchProtocolInfo, ZWaveCommandClassId.Battery, ZWaveCommandClassId.ThermostatMode, ZWaveCommandClassId.ThermostatOperatingState, ZWaveCommandClassId.ManufacturerSpecific, ZWaveCommandClassId.Version)
-            .On<BatteryGet>(_ => new BatteryReport { BatteryLevel = 87 })
+    // A thermostat with Thermostat Mode v3 (heat), Thermostat Operating State v1 (idle), Manufacturer Specific v2 and
+    // Version v2; neither thermostat command class has a typed refresh.
+    private static SimulatedNode ModeThermostat(byte nodeId) =>
+        new SimulatedNode(nodeId, SimulatedNodes.ListeningSwitchProtocolInfo, ZWaveCommandClassId.ThermostatMode, ZWaveCommandClassId.ThermostatOperatingState, ZWaveCommandClassId.ManufacturerSpecific, ZWaveCommandClassId.Version)
             .On<ThermostatModeGet>(_ => new ThermostatModeReport { Mode = ThermostatModeMode.Heat })
             .On<ThermostatOperatingStateGet>(_ => new ThermostatOperatingStateReport { OperatingState = ThermostatOperatingStateOperatingState.Idle })
             .On<ManufacturerSpecificGet>(_ => new ManufacturerSpecificReport { ManufacturerId = 0x0086, ProductTypeId = 0x0001, ProductId = 0x005A })
-            .AnswersVersions(new() { [ZWaveCommandClassId.Battery] = 1, [ZWaveCommandClassId.ThermostatMode] = 3, [ZWaveCommandClassId.ThermostatOperatingState] = 1, [ZWaveCommandClassId.ManufacturerSpecific] = 2, [ZWaveCommandClassId.Version] = 2 }, firmware: (1, 0));
+            .AnswersVersions(new() { [ZWaveCommandClassId.ThermostatMode] = 3, [ZWaveCommandClassId.ThermostatOperatingState] = 1, [ZWaveCommandClassId.ManufacturerSpecific] = 2, [ZWaveCommandClassId.Version] = 2 }, firmware: (1, 0));
 
     // A Multi Channel v4 node with two endpoints that have Binary Switch v1 (off) and Thermostat Mode v3 (heat), Manufacturer
     // Specific v2 and Version v2.

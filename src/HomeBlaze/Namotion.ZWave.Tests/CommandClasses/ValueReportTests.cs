@@ -11,6 +11,7 @@ public class ValueReportTests
 
     [Theory]
     [InlineData(0x22, "°C", 0)]
+    [InlineData(0x2A, "°F", 1)]
     [InlineData(0x3A, null, 3)]
     public void WhenAThermostatSetpointIsReported_ThenItsTypeIsTheKeyAndItsValueADecimalWithItsScaleAndTheUnitOfAKnownScale(byte properties, string? unit, int scale)
     {

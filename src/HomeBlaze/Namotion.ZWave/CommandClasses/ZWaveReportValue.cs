@@ -11,7 +11,7 @@ public readonly record struct ZWaveReportValue
     /// <summary>Gets the label of the field in zwave.xml, such as "Setpoint Type".</summary>
     public required string Label { get; init; }
 
-    /// <summary>Gets the number: an integer, 1 or 0 for a flag, or a decimal; null when the report lacks the field or a decimal's size is not 1 to 4 bytes.</summary>
+    /// <summary>Gets the number: an integer, 1 or 0 for a flag, or a decimal; null when the report lacks the field or a decimal's block is shorter than its size or not 1 to 4 bytes.</summary>
     public decimal? Number { get; init; }
 
     /// <summary>Gets the label of a named value in zwave.xml, such as "Heating 1"; null for a number without a name.</summary>
