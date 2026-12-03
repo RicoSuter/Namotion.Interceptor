@@ -38,6 +38,9 @@ public partial class MatterController : BackgroundService,
     /// <summary>The default <see cref="RetryInterval"/>, in seconds.</summary>
     public const int DefaultRetryIntervalSeconds = 30;
 
+    // The longest wait that SemaphoreSlim.WaitAsync accepts, about 24.8 days.
+    private static readonly TimeSpan MaxRetryInterval = TimeSpan.FromMilliseconds(int.MaxValue);
+
     private readonly ILogger<MatterController> _logger;
     private readonly MatterEventApplier _applier;
     private readonly Lock _connectionLock = new();
@@ -267,7 +270,24 @@ public partial class MatterController : BackgroundService,
     }
 
     /// <inheritdoc />
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    protected override Task ExecuteAsync(CancellationToken stoppingToken) => RunConnectionsAsync(stoppingToken);
+
+    /// <summary>Connects and reconnects until stopping. An unexpected error ends it, but is logged and shown.</summary>
+    private async Task RunConnectionsAsync(CancellationToken stoppingToken)
+    {
+        try
+        {
+            await RunConnectionLoopAsync(stoppingToken);
+        }
+        catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
+        {
+            _logger.LogError(exception, "The Matter controller stopped connecting because of an unexpected error.");
+            Status = ServiceStatus.Error;
+            StatusMessage = $"The Matter controller stopped connecting because of an unexpected error ({exception.GetType().Name}). Restart HomeBlaze.";
+        }
+    }
+
+    private async Task RunConnectionLoopAsync(CancellationToken stoppingToken)
     {
         while (!stoppingToken.IsCancellationRequested)
         {
@@ -384,5 +404,13 @@ public partial class MatterController : BackgroundService,
         return new InvalidOperationException(MatterCommissioning.GetFailureMessage(exception), exception);
     }
 
-    private TimeSpan GetEffectiveRetryInterval() => RetryInterval > TimeSpan.Zero ? RetryInterval : TimeSpan.FromSeconds(DefaultRetryIntervalSeconds);
+    private TimeSpan GetEffectiveRetryInterval()
+    {
+        if (RetryInterval <= TimeSpan.Zero)
+        {
+            return TimeSpan.FromSeconds(DefaultRetryIntervalSeconds);
+        }
+
+        return RetryInterval < MaxRetryInterval ? RetryInterval : MaxRetryInterval;
+    }
 }

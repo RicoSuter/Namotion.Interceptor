@@ -29,7 +29,7 @@ Create a **Matter controller** (group Integrations). There is one per installati
 | Property | Type | Default | Description |
 |----------|------|---------|-------------|
 | `ServerUrl` | string | `unix:///data/Matter/Server/matter.sock` | The server's socket by its absolute path (`unix:///path`) or WebSocket URL (`ws://host:5580/ws`) |
-| `RetryInterval` | TimeSpan | 30 s | Wait before connecting again after a failed or lost connection; zero or less uses the default |
+| `RetryInterval` | TimeSpan | 30 s | Wait before connecting again after a failed or lost connection; zero or less uses the default, and at most about 24.8 days is waited |
 
 ```json
 {
