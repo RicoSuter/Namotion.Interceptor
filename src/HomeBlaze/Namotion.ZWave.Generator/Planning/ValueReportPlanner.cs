@@ -127,6 +127,7 @@ internal static class ValueReportPlanner
             return new ReportValuePlan(label, ReportValueKind.Decimal, member, isKey)
             {
                 Precision = decimalMembers.Precision,
+                Size = decimalMembers.Size,
                 ScaleExpression = unitTable?.ScaleExpression ?? decimalMembers.Scale?.Name
             };
         }

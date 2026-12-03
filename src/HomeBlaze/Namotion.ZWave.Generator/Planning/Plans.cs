@@ -84,6 +84,9 @@ internal sealed record ReportValuePlan(string Name, ReportValueKind Kind, Member
     /// <summary>Gets the precision of a decimal, or null for other kinds.</summary>
     public MemberPlan? Precision { get; init; }
 
+    /// <summary>Gets the size field of a decimal whose value block takes the rest of the report, or null.</summary>
+    public MemberPlan? Size { get; init; }
+
     /// <summary>Gets the C# expression of the scale of a decimal, or null when it has none.</summary>
     public string? ScaleExpression { get; init; }
 }

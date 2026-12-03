@@ -166,7 +166,7 @@ public sealed partial record HrvStatusReport : IZWaveCommand<HrvStatusReport>, I
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
         new("Status Parameter", (byte)StatusParameter, ZWaveEnumLabels.Get(StatusParameter), null, true, null),
-        new("Value", ZWaveReportValues.DecodeNumber(Value, Precision), null, null, false, (int?)Scale),
+        new("Value", ZWaveReportValues.DecodeNumber(Value, Precision, Size), null, null, false, (int?)Scale),
     ];
 
     /// <summary>

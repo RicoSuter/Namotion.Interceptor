@@ -16,4 +16,11 @@ internal static class ZWaveReportValues
     /// <summary>Decodes a decimal, or returns null when the report lacks it or its size is not 1 to 4 bytes.</summary>
     public static decimal? DecodeNumber(ReadOnlyMemory<byte>? value, byte? precision)
         => value is { } bytes && precision is { } digits ? ZWaveNumber.Decode(bytes.Span, digits) : null;
+
+    /// <summary>
+    /// Decodes a decimal from the first <paramref name="size"/> bytes of a value block that takes the rest of the report, or
+    /// returns null when the report lacks it, the block is shorter, or the size is not 1 to 4 bytes.
+    /// </summary>
+    public static decimal? DecodeNumber(ReadOnlyMemory<byte>? value, byte? precision, byte? size)
+        => value is { } bytes && size is { } length && length <= bytes.Length ? DecodeNumber(bytes[..length], precision) : null;
 }

@@ -144,10 +144,10 @@ public class ValueReportTests
 
     [Theory]
     [InlineData(new byte[] { 0x22, 0x00, 0xD7 }, 21.5)]
-    [InlineData(new byte[] { 0x21, 0x00, 0xD7 }, 21.5)]
-    [InlineData(new byte[] { 0x40, 0xFF, 0x38 }, -2.00)]
+    [InlineData(new byte[] { 0x21, 0xD7, 0x00 }, -4.1)]
+    [InlineData(new byte[] { 0x42, 0xFF, 0x38 }, -2.00)]
     [InlineData(new byte[] { 0x04, 0x00, 0x00, 0x01, 0x00 }, 256)]
-    public void WhenAnHrvStatusIsReported_ThenItsValueIsADecimalOfTheRestOfThePayloadWithItsScale(byte[] payload, double number)
+    public void WhenAnHrvStatusIsReported_ThenItsValueIsADecimalOfItsSizeWithItsScale(byte[] payload, double number)
     {
         // Act
         var report = Decode([0x37, 0x02, 0x01, .. payload]);
@@ -163,8 +163,8 @@ public class ValueReportTests
 
     [Theory]
     [InlineData(new byte[] { 0x3A })]
-    [InlineData(new byte[] { 0x3A, 0x00, 0x00, 0x00, 0x00, 0xD7 })]
-    public void WhenAnHrvStatusValueHasNot1To4Bytes_ThenItHasNoNumberButKeepsItsScale(byte[] payload)
+    [InlineData(new byte[] { 0x3D, 0x00, 0x00, 0x00, 0x00, 0xD7 })]
+    public void WhenAnHrvStatusValueIsShorterThanItsSizeOrNot1To4Bytes_ThenItHasNoNumberButKeepsItsScale(byte[] payload)
     {
         // Act
         var value = Decode([0x37, 0x02, 0x00, .. payload]).GetValues()[1];

@@ -63,7 +63,7 @@ public class ValueReportPlannerTests
     }
 
     [Fact]
-    public void WhenAValueBlockTakesTheRestOfTheReport_ThenItIsADecimalAndItsSizeFieldIsNoValue()
+    public void WhenAValueBlockTakesTheRestOfTheReport_ThenItIsADecimalSlicedToItsSizeFieldWhichIsNoValue()
     {
         // Act
         var plan = GetValueReport("HrvStatusReport");
@@ -72,6 +72,7 @@ public class ValueReportPlannerTests
         // Assert
         Assert.Equal(["Status Parameter", "Value"], plan.Values.Select(candidate => candidate.Name));
         Assert.Equal("Precision", value.Precision!.Name);
+        Assert.Equal("Size", value.Size!.Name);
         Assert.Equal("Scale", value.ScaleExpression);
     }
 

@@ -78,6 +78,7 @@ internal static class ValueReportWriter
         return value.Kind switch
         {
             ReportValueKind.Flag => $"ZWaveReportValues.Number({member.Name})",
+            ReportValueKind.Decimal when value.Size is { } size => $"ZWaveReportValues.DecodeNumber({member.Name}, {value.Precision!.Name}, {size.Name})",
             ReportValueKind.Decimal => $"ZWaveReportValues.DecodeNumber({member.Name}, {value.Precision!.Name})",
             _ when member.IsInteger => member.Name,
             _ => $"({(member.IsNullable ? "byte?" : "byte")}){member.Name}"
