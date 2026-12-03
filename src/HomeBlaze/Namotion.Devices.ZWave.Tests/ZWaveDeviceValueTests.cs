@@ -98,6 +98,24 @@ public class ZWaveDeviceValueTests
     }
 
     [Fact]
+    public void WhenAColorSwitchReportArrives_ThenTheEntryIsNamedAndLabeledAfterTheColorComponent()
+    {
+        // Arrange
+        var device = CreateReconciled(Facts.Node(Facts.Endpoint(0, 0x11, 0x01, (ZWaveCommandClassId.SwitchColor, 3))));
+        var report = Assert.IsType<SwitchColorReport>(ZWaveCommandDecoder.Decode([0x33, 0x04, 0x02, 0xFF, 0x80, 0x00]));
+
+        // Act
+        device.ApplyCommand(Received(report), Timestamp);
+
+        // Assert
+        var value = device.Values["0-SwitchColor-Red-CurrentValue"];
+        Assert.Equal("Color Switch Red Current Value", value.Label);
+        Assert.Equal(255m, value.Value);
+        Assert.Equal(128m, device.Values["0-SwitchColor-Red-TargetValue"].Value);
+        Assert.DoesNotContain("0-SwitchColor-Red-Duration", device.Values.Keys);
+    }
+
+    [Fact]
     public void WhenATypedReportArrives_ThenItUpdatesItsTypedComponentAndNoValue()
     {
         // Arrange
