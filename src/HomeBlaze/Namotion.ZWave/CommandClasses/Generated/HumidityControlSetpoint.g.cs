@@ -77,15 +77,15 @@ public enum HumidityControlSetpointSetpointType : byte
     /// <summary>
     /// Humidifier
     /// </summary>
-    Humidifier = 0x00,
+    Humidifier = 0x01,
     /// <summary>
     /// Dehumidifier
     /// </summary>
-    Dehumidifier = 0x01,
+    Dehumidifier = 0x02,
     /// <summary>
     /// Auto
     /// </summary>
-    Auto = 0x02,
+    Auto = 0x03,
 }
 
 /// <summary>

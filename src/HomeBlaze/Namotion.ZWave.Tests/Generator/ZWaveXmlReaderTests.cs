@@ -239,6 +239,44 @@ public class ZWaveXmlReaderTests
     }
 
     [Fact]
+    public void WhenTheValuesOfAnEnumFieldHaveKeys_ThenEachHasItsKeyAndTheValuesBeforeAreReserved()
+    {
+        // Arrange
+        const string xml = """
+            <cmd_class key="0x64" version="1" name="COMMAND_CLASS_HUMIDITY_CONTROL_SETPOINT"><cmd key="0x02" name="HUMIDITY_CONTROL_SETPOINT_GET">
+              <param key="0x00" name="Properties1" type="STRUCT_BYTE">
+                <fieldenum key="0x00" fieldname="Setpoint Type" fieldmask="0x0F"><fieldenum key="0x01" value="Humidifier" /><fieldenum key="0x02" value="Dehumidifier" /></fieldenum>
+                <bitfield key="0x01" fieldname="Reserved" fieldmask="0xF0" shifter="4" />
+              </param>
+            </cmd></cmd_class>
+            """;
+
+        // Act
+        var parameter = Assert.IsType<StructByteParameter>(Read(xml).Single().Commands.Single().Parameters.Single());
+
+        // Assert
+        Assert.Equal(["Reserved", "Humidifier", "Dehumidifier"], parameter.Fields[0].EnumValues);
+    }
+
+    [Fact]
+    public void WhenTheKeysOfAnEnumFieldDescend_ThenReadingFails()
+    {
+        // Arrange
+        const string xml = """
+            <cmd_class key="0x64" version="1" name="COMMAND_CLASS_HUMIDITY_CONTROL_SETPOINT"><cmd key="0x02" name="HUMIDITY_CONTROL_SETPOINT_GET">
+              <param key="0x00" name="Properties1" type="STRUCT_BYTE">
+                <fieldenum key="0x00" fieldname="Setpoint Type" fieldmask="0x0F"><fieldenum key="0x02" value="Dehumidifier" /><fieldenum key="0x01" value="Humidifier" /></fieldenum>
+                <bitfield key="0x01" fieldname="Reserved" fieldmask="0xF0" shifter="4" />
+              </param>
+            </cmd></cmd_class>
+            """;
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidDataException>(() => Read(xml));
+        Assert.Equal("Field 'Setpoint Type' has the value key 0x01 after a higher one.", exception.Message);
+    }
+
+    [Fact]
     public void WhenAFieldIsAddedOrWidenedInALaterVersion_ThenItKeepsItsVersionAndMasks()
     {
         // Arrange

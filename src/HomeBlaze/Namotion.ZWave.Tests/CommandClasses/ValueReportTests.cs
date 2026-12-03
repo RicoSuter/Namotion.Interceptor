@@ -136,6 +136,20 @@ public class ValueReportTests
         Assert.Equal<ZWaveReportValue>([new ZWaveReportValue { Id = "Indicator0Value", Name = "Indicator 0 Value", Number = 99m }], report.GetValues());
     }
 
+    [Fact]
+    public void WhenAHumidityControlSetpointIsReported_ThenItsTypeHasTheValueOfItsKeyInTheDefinitions()
+    {
+        // Act
+        var report = Decode(0x64, 0x03, 0x01, 0x01, 0x2D);
+
+        // Assert
+        Assert.Equal<ZWaveReportValue>(
+        [
+            new ZWaveReportValue { Id = "SetpointType", Name = "Setpoint Type", Number = 1m, Text = "Humidifier", TextId = "Humidifier", IsKey = true },
+            new ZWaveReportValue { Id = "Value", Name = "Value", Number = 45m, Scale = 0 }
+        ], report.GetValues());
+    }
+
     [Theory]
     [InlineData(new byte[] { 0x22, 0x00, 0xD7 }, 21.5)]
     [InlineData(new byte[] { 0x21, 0xD7, 0x00 }, -4.1)]
