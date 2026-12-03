@@ -21,6 +21,9 @@ public sealed class ZWaveHubStorageTests : IDisposable
 {
     private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("zwave-storage-tests-");
 
+    // The log of the storage of the current run, which tells when it saved the hub's file.
+    private RecordingLogger<FluentStorageContainer> _storageLog = new();
+
     private string HubPath => Path.Combine(_directory.FullName, "Root", "Hub.json");
 
     public void Dispose() => _directory.Delete(recursive: true);
@@ -55,8 +58,9 @@ public sealed class ZWaveHubStorageTests : IDisposable
             simulator.FinishAdd(24);
             await WaitForSwitchAsync(hub, 24, 0);
             Assert.Equal("ZW090 (24)", hub.Devices[24].Title);
-            await AsyncTestHelpers.WaitUntilAsync(() => ReadConfiguredNodeIds().SequenceEqual(["20"]));
+            await WaitForHubSavedAsync();
         });
+        Assert.Equal(["20"], ReadConfiguredNodeIds());
         Assert.Single(added.Nodes[24].Received, item => item.Command is ManufacturerSpecificGet);
         Assert.Equal([20, 24], ReadCachedNodeIds());
 
@@ -98,6 +102,7 @@ public sealed class ZWaveHubStorageTests : IDisposable
         var services = new ServiceCollection();
         services.AddSingleton(typeof(ILogger<>), typeof(NullLogger<>));
         services.AddSingleton<ILoggerFactory>(NullLoggerFactory.Instance);
+        _storageLog = new RecordingLogger<FluentStorageContainer>();
         var context = SubjectContextFactory.Create(services);
         context.WithService<IDataDirectoryProvider>(() => new DataDirectory(_directory.FullName));
         services.AddSingleton(typeProvider);
@@ -109,7 +114,7 @@ public sealed class ZWaveHubStorageTests : IDisposable
         services.AddSingleton(provider => new SubjectPathResolver(context, () => provider.GetRequiredService<RootManager>().Root));
         await using var serviceProvider = services.BuildServiceProvider();
         context.AddService<ISubjectPathResolver>(serviceProvider.GetRequiredService<SubjectPathResolver>());
-        using var storage = new FluentStorageContainer(typeRegistry, serviceProvider.GetRequiredService<ConfigurableSubjectSerializer>(), serviceProvider)
+        using var storage = new FluentStorageContainer(typeRegistry, serviceProvider.GetRequiredService<ConfigurableSubjectSerializer>(), serviceProvider, _storageLog)
         {
             ConnectionString = Path.GetDirectoryName(HubPath)!,
             EnableFileWatching = false
@@ -124,6 +129,11 @@ public sealed class ZWaveHubStorageTests : IDisposable
         await WaitForReadyAsync(hub);
         await action(hub, simulator);
     }
+
+    // The hub saves a deleted configuration in the background. The file is read only once that save is done: the storage
+    // writes it with an exclusive lock, so a read meanwhile fails, and a read that holds the file makes the save fail.
+    private Task WaitForHubSavedAsync() =>
+        AsyncTestHelpers.WaitUntilAsync(() => _storageLog.Entries.Any(entry => entry.Message == "Saved subject to storage: Hub.json"));
 
     private string[] ReadConfiguredNodeIds()
     {
