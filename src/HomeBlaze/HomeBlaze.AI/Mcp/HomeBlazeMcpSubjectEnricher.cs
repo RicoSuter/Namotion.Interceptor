@@ -118,7 +118,7 @@ internal class HomeBlazeMcpSubjectEnricher : IMcpSubjectEnricher
             metadata["$interfaces"] = interfaces;
         }
 
-        var methods = subject.GetAllMethods(ExclusionTarget.Agents)
+        var methods = ToolMethods.Get(subject)
             .Where(method => (!_isReadOnly || method.Kind == MethodKind.Query) && IsReadable(subject, method))
             .Select(method => method.PropertyName)
             .ToArray();

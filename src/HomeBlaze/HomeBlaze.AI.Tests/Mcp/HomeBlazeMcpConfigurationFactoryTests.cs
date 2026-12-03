@@ -306,29 +306,29 @@ public class HomeBlazeMcpConfigurationFactoryTests
     }
 
     [Fact]
-    public void WhenATypeIsExcludedFromAgents_ThenItIsInTheExcludedTypes()
+    public void WhenATypeIsNotBrowsable_ThenItIsInTheExcludedTypes()
     {
         // Arrange
         var (room, _) = HomeBlazeMcpToolProviderTests.CreateTestSetup(isReadOnly: false);
         var typeProvider = new TypeProvider();
-        typeProvider.AddTypes([typeof(AgentExcludedThing), typeof(UserInterfaceExcludedThing)]);
+        typeProvider.AddTypes([typeof(NonBrowsableThing), typeof(BrowsableThing)]);
         var services = CreateServices(services => services.AddSingleton(new SubjectTypeRegistry(typeProvider)));
 
         // Act
         var configuration = HomeBlazeMcpConfigurationFactory.Create(services, () => room, isReadOnly: false, TestAccessPolicies.Everything(room));
 
         // Assert
-        Assert.Contains(typeof(AgentExcludedThing), configuration.ExcludeTypes);
-        Assert.DoesNotContain(typeof(UserInterfaceExcludedThing), configuration.ExcludeTypes);
+        Assert.Contains(typeof(NonBrowsableThing), configuration.ExcludeTypes);
+        Assert.DoesNotContain(typeof(BrowsableThing), configuration.ExcludeTypes);
     }
 
     [Fact]
-    public async Task WhenASubjectIsExcludedFromAgents_ThenItsMethodsAreStillCalledByItsPath()
+    public async Task WhenASubjectIsNotBrowsable_ThenItsMethodsAreStillCalledByItsPath()
     {
         // Arrange
         var (room, _) = HomeBlazeMcpToolProviderTests.CreateTestSetup(isReadOnly: false);
-        var excluded = new AgentExcludedThing();
-        room.TryGetRegisteredSubject()!.AddProperty<AgentExcludedThing>("Excluded", _ => excluded);
+        var excluded = new NonBrowsableThing();
+        room.TryGetRegisteredSubject()!.AddProperty<NonBrowsableThing>("Excluded", _ => excluded);
         excluded.TryGetRegisteredSubject()!.AddProperty<MethodMetadata>("Ping", _ => new MethodMetadata(_ => "pong")
         {
             Kind = MethodKind.Query,
@@ -336,7 +336,7 @@ public class HomeBlazeMcpConfigurationFactoryTests
             ResultType = typeof(string)
         });
         var typeProvider = new TypeProvider();
-        typeProvider.AddTypes([typeof(AgentExcludedThing)]);
+        typeProvider.AddTypes([typeof(NonBrowsableThing)]);
         var services = CreateServices(services => services.AddSingleton(new SubjectTypeRegistry(typeProvider)));
         var configuration = HomeBlazeMcpConfigurationFactory.Create(services, () => room, isReadOnly: false, TestAccessPolicies.Everything(room));
         var invokeQuery = new McpToolFactory(room, configuration).CreateTools().First(tool => tool.Name == "invoke_query");

@@ -15,7 +15,7 @@ namespace HomeBlaze.AI.Mcp;
 
 /// <summary>
 /// Resolves the subject of an MCP tool and calls a query or operation method of it: checks the method kind, the
-/// confirmation it requires, the access policy and the operation filter, converts the arguments, invokes the
+/// confirmation or user interface it requires, the access policy and the operation filter, converts the arguments, invokes the
 /// method and turns the outcome into the tool result. invoke_query, invoke_operation and the Markdown tools share it, so it
 /// is where the read check of page expressions is set for the queries of every client, agents and external clients alike.
 /// </summary>
@@ -169,25 +169,29 @@ internal sealed class McpMethodInvoker
         }
     }
 
-    // A method excluded from agents or hidden by the access policy is reported as not found, not as excluded or hidden.
+    // A method hidden by the access policy is reported as not found, not as hidden.
     private (RegisteredSubjectProperty Property, MethodMetadata Method)? TryGetReadableMethod(RegisteredSubject subject, string methodName)
     {
         var property = subject.TryGetProperty(methodName);
         return property?.TryGetMethodMetadata() is { } method &&
-            !method.IsExcludedFrom(ExclusionTarget.Agents) &&
             _configuration.IsAllowed(property, McpAccessActions.Read)
                 ? (property, method)
                 : null;
     }
 
-    // The arguments are empty when they could not be read. Confirmation comes before execute, which the system rules deny
-    // on every such method, so the client is told the actual reason.
+    // The arguments are empty when they could not be read. Confirmation and a user interface come before execute, which
+    // the system rules deny on every method requiring confirmation, so the client is told the actual reason.
     private string? GetCallError(
         RegisteredSubject subject, RegisteredSubjectProperty methodProperty, string methodName, MethodMetadata method, object?[] arguments)
     {
         if (method.RequiresConfirmation)
         {
             return $"'{methodName}' requires confirmation by a person and cannot be called through MCP; run it from the HomeBlaze UI.";
+        }
+
+        if (method.RequiresUserInterface)
+        {
+            return $"'{methodName}' can only be completed by a person in the HomeBlaze UI and cannot be called through MCP.";
         }
 
         if (!_configuration.IsAllowed(methodProperty, AuthorizationActions.Execute.Name))
@@ -208,11 +212,11 @@ internal sealed class McpMethodInvoker
         $"{(kind == MethodKind.Query ? "Query" : "Operation")} '{methodName}' is not permitted. The access policy does not allow it.";
 
     /// <summary>
-    /// Gets the methods of the subject that are offered to agents and that the access policy of the configuration allows
-    /// to read, ordered by position.
+    /// Gets the methods of the subject that the tools offer, see <see cref="ToolMethods.Get"/>, and that the access policy
+    /// of the configuration allows to read, ordered by position.
     /// </summary>
     public IEnumerable<MethodMetadata> GetReadableMethods(RegisteredSubject subject) =>
-        subject.GetAllMethods(ExclusionTarget.Agents).Where(method =>
+        ToolMethods.Get(subject).Where(method =>
             subject.TryGetProperty(method.PropertyName) is { } property && _configuration.IsAllowed(property, McpAccessActions.Read));
 
     private string DescribeWrongKind(string methodName, MethodKind kind) => kind switch

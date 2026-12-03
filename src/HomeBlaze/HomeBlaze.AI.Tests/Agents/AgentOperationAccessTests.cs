@@ -202,10 +202,10 @@ public class AgentOperationAccessTests
     public async Task WhenAnAgentSetsTheMetadataOfASubjectHiddenFromAgents_ThenItIsRefusedAsAMissingOne(string path)
     {
         // Arrange
-        var (root, _, services) = CreateGraph(typeof(AgentExcludedThing));
+        var (root, _, services) = CreateGraph(typeof(NonBrowsableThing));
         var storage = CreateStorage(services);
         root.Children = new Dictionary<string, IInterceptorSubject> { ["Storage"] = storage };
-        var hidden = new AgentExcludedThing();
+        var hidden = new NonBrowsableThing();
         storage.Children = new Dictionary<string, IInterceptorSubject> { ["Hidden"] = hidden };
         var inner = new AgentTestRoot();
         hidden.TryGetRegisteredSubject()!.AddProperty("Inner", typeof(AgentTestRoot), _ => inner, null);
@@ -226,10 +226,10 @@ public class AgentOperationAccessTests
     public async Task WhenAnAgentSetsNoJsonObjectAsTheMetadataOfASubjectHiddenFromAgents_ThenItIsRefusedAsForAMissingOne(string path)
     {
         // Arrange
-        var (root, _, services) = CreateGraph(typeof(AgentExcludedThing));
+        var (root, _, services) = CreateGraph(typeof(NonBrowsableThing));
         var storage = CreateStorage(services);
         root.Children = new Dictionary<string, IInterceptorSubject> { ["Storage"] = storage };
-        storage.Children = new Dictionary<string, IInterceptorSubject> { ["Hidden"] = new AgentExcludedThing() };
+        storage.Children = new Dictionary<string, IInterceptorSubject> { ["Hidden"] = new NonBrowsableThing() };
         var invokeOperation = CreateTools(services, root, isAgent: true)["invoke_operation"];
 
         // Act

@@ -60,7 +60,7 @@ internal static class HomeBlazeMcpConfigurationFactory
         };
 
         var excludeTypes = typeRegistry.RegisteredTypes
-            .Where(type => ExcludeFromAttribute.IsExcluded(type, ExclusionTarget.Agents))
+            .Where(type => !BrowsableExtensions.IsBrowsable(type))
             .ToArray();
 
         var configuration = new McpServerConfiguration

@@ -884,7 +884,7 @@ public partial class FluentStorageContainer :
     /// The path is null or leads to no subject, the values are no JSON object, or the write is refused; the message says why.
     /// </exception>
     [Operation(Title = "Set Metadata", Description = StorageMetadataMethods.SetMetadataDescription, Position = 3)]
-    [ExcludeFrom(ExclusionTarget.UserInterface)]
+    [Browsable(false)]
     public Task SetMetadataAsync(string path, string? property, JsonElement values, CancellationToken cancellationToken)
         => StorageMetadataMethods.RunAsync(() => MetadataStore.SetMetadataAsync(path, property, values, cancellationToken));
 
@@ -897,7 +897,7 @@ public partial class FluentStorageContainer :
     /// takes it; none when <paramref name="path"/> is given and <see cref="MetadataSearch.ResolvePath"/> resolves it to no subject.
     /// </returns>
     [Query(Title = "Search Metadata", Description = StorageMetadataMethods.SearchMetadataDescription, Position = 6)]
-    [ExcludeFrom(ExclusionTarget.UserInterface)]
+    [Browsable(false)]
     public MetadataSearchMatch[] SearchMetadata(string? tag, string? key, string? value, string? path)
     {
         var start = path is null ? this : MetadataSearch.ResolvePath(this, path);
@@ -906,7 +906,7 @@ public partial class FluentStorageContainer :
 
     /// <summary>Gets the names of the children of this storage in the order in which they are shown, for agents.</summary>
     [Query(Title = "Get Order", Description = StorageMetadataMethods.GetOrderDescription, Position = 4)]
-    [ExcludeFrom(ExclusionTarget.UserInterface)]
+    [Browsable(false)]
     public string[] GetOrder() => ChildOrdering.GetShownNames(this);
 
     /// <summary>
@@ -915,14 +915,14 @@ public partial class FluentStorageContainer :
     /// </summary>
     /// <exception cref="ArgumentException">A name is refused, or the write is refused; the message says why.</exception>
     [Operation(Title = "Set Order", Description = StorageMetadataMethods.SetOrderDescription, Position = 5)]
-    [ExcludeFrom(ExclusionTarget.UserInterface)]
+    [Browsable(false)]
     public Task SetOrderAsync(string[] names, CancellationToken cancellationToken)
         => StorageMetadataMethods.RunAsync(() => MetadataStoreExtensions.SetOrderAsync(this, names, cancellationToken));
 
     /// <summary>
     /// Opens the create subject dialog to add new subjects to this storage.
     /// </summary>
-    [Operation(Title = "Create", Icon = "Add", Position = 1)]
+    [Operation(Title = "Create", Icon = "Add", Position = 1, RequiresUserInterface = true)]
     public Task CreateAsync([FromServices] ISubjectSetupService subjectSetupService, CancellationToken cancellationToken)
         => subjectSetupService.CreateSubjectsAndAddToStorageAsync(this, cancellationToken);
 
@@ -1136,7 +1136,7 @@ public partial class FluentStorageContainer :
             registered.TryGetProperty(DeleteOperationName) is not null ||
             !MetadataStore.Applier.TryFindStoredSubject(registered, out var stored) ||
             !ReferenceEquals(stored, registered) ||
-            registered.GetDeleteOperation(ExclusionTarget.None) is not null)
+            registered.GetDeleteOperation(browsableOnly: false) is not null)
         {
             return;
         }

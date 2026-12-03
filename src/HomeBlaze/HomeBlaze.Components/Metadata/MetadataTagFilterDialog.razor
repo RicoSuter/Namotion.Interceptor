@@ -1,4 +1,3 @@
-@using HomeBlaze.Abstractions.Attributes
 @using HomeBlaze.Services.Metadata
 @inject MetadataLinkResolver LinkResolver
 @inject RootManager RootManager
@@ -40,7 +39,7 @@
             return;
 
         // Once per dialog, as the search walks the whole tree.
-        foreach (var match in MetadataSearch.Search(root, tag: Tag, isExcluded: static subject => subject.IsExcludedFrom(ExclusionTarget.UserInterface)))
+        foreach (var match in MetadataSearch.Search(root, tag: Tag, isExcluded: static subject => !subject.IsBrowsable()))
         {
             // A subject detached since the search, and a property that the browser does not show, are not listed.
             var subject = MetadataSearch.ResolvePath(root, match.Path);
