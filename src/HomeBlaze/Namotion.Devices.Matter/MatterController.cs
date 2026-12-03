@@ -360,9 +360,10 @@ public partial class MatterController : BackgroundService,
     /// <summary>Logs a failed or lost connection and reports it as the error status.</summary>
     private void ReportConnectionFailure(Exception exception)
     {
-        // A closed, shut down or unreachable server is an outage, logged without a stack trace.
-        _logger.LogWarning(exception is WebSocketException ? null : exception, "The connection to the Matter server {Outcome}: {Message}",
-            IsConnected ? "was lost" : "failed", exception.Message);
+        // A closed, shut down or unreachable server is an outage, logged without a stack trace but with its cause.
+        var cause = exception.GetBaseException();
+        _logger.LogWarning(exception is WebSocketException ? null : exception, "The connection to the Matter server {Outcome}: {Message}{Cause}",
+            IsConnected ? "was lost" : "failed", exception.Message, ReferenceEquals(cause, exception) ? "" : $" ({cause.Message})");
         Status = ServiceStatus.Error;
         StatusMessage = exception.Message;
     }

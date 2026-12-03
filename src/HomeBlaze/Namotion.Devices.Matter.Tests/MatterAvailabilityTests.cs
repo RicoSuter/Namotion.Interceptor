@@ -188,9 +188,10 @@ public class MatterAvailabilityTests
         }
 
         // Assert
-        var expected = $"The socket {socketPath} does not exist. Start the Matter server (compose profile `matter`).";
+        var expected = $"The socket {socketPath} does not exist. Start the Matter server (compose profile \"matter\").";
         Assert.Equal(expected, statusMessage);
-        Assert.Contains(expected, Assert.Single(logger.Entries, entry => entry.Level >= LogLevel.Warning).Message, StringComparison.Ordinal);
+        var warning = Assert.Single(logger.Entries, entry => entry.Level >= LogLevel.Warning).Message;
+        Assert.StartsWith($"The connection to the Matter server failed: {expected} (", warning, StringComparison.Ordinal);
     }
 
     [Fact]
