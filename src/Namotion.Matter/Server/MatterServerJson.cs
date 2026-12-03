@@ -9,8 +9,6 @@ namespace Namotion.Matter.Server;
 internal static class MatterServerJson
 {
     public static MatterServerInfo ReadServerInfo(JsonElement element) => new(
-        element.GetProperty("fabric_id").GetUInt64(),
-        element.GetProperty("compressed_fabric_id").GetUInt64(),
         element.GetProperty("schema_version").GetInt32(),
         element.GetProperty("min_supported_schema_version").GetInt32(),
         element.GetProperty("sdk_version").GetString() ?? "",
@@ -72,9 +70,6 @@ internal static class MatterServerJson
         return new MatterNode(
             clonedNode.GetProperty("node_id").GetUInt64(),
             clonedNode.GetProperty("available").GetBoolean(),
-            clonedNode.TryGetProperty("is_bridge", out var isBridge) && isBridge.GetBoolean(),
-            ReadOptionalTimestamp(clonedNode, "date_commissioned"),
-            ReadOptionalTimestamp(clonedNode, "last_interview"),
             attributes,
             endpointParents);
     }
@@ -133,12 +128,6 @@ internal static class MatterServerJson
 
     public static int? ReadOptionalInt32(JsonElement element, string propertyName) =>
         element.TryGetProperty(propertyName, out var value) && value.ValueKind == JsonValueKind.Number ? value.GetInt32() : null;
-
-    private static DateTimeOffset? ReadOptionalTimestamp(JsonElement element, string propertyName) =>
-        element.TryGetProperty(propertyName, out var value) && value.ValueKind == JsonValueKind.String &&
-        DateTimeOffset.TryParse(value.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var timestamp)
-            ? timestamp
-            : null;
 
     /// <summary>Writes a request message.</summary>
     public static ReadOnlyMemory<byte> WriteRequest(string messageId, string command, Action<Utf8JsonWriter>? writeArguments)

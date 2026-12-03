@@ -150,13 +150,10 @@ namespace Namotion.Matter
     }
     public sealed class MatterNode : System.IEquatable<Namotion.Matter.MatterNode>
     {
-        public MatterNode(ulong NodeId, bool Available, bool IsBridge, System.DateTimeOffset? DateCommissioned, System.DateTimeOffset? LastInterview, System.Collections.Generic.IReadOnlyDictionary<Namotion.Matter.AttributePath, Namotion.Matter.MatterValue> Attributes, System.Collections.Generic.IReadOnlyDictionary<ushort, ushort> EndpointParents) { }
+        public MatterNode(ulong NodeId, bool Available, System.Collections.Generic.IReadOnlyDictionary<Namotion.Matter.AttributePath, Namotion.Matter.MatterValue> Attributes, System.Collections.Generic.IReadOnlyDictionary<ushort, ushort> EndpointParents) { }
         public System.Collections.Generic.IReadOnlyDictionary<Namotion.Matter.AttributePath, Namotion.Matter.MatterValue> Attributes { get; init; }
         public bool Available { get; init; }
-        public System.DateTimeOffset? DateCommissioned { get; init; }
         public System.Collections.Generic.IReadOnlyDictionary<ushort, ushort> EndpointParents { get; init; }
-        public bool IsBridge { get; init; }
-        public System.DateTimeOffset? LastInterview { get; init; }
         public ulong NodeId { get; init; }
     }
     public sealed class MatterNodeAddedEvent : Namotion.Matter.MatterControllerEvent, System.IEquatable<Namotion.Matter.MatterNodeAddedEvent>
@@ -202,10 +199,8 @@ namespace Namotion.Matter
     }
     public sealed class MatterServerInfo : System.IEquatable<Namotion.Matter.MatterServerInfo>
     {
-        public MatterServerInfo(ulong FabricId, ulong CompressedFabricId, int SchemaVersion, int MinSupportedSchemaVersion, string SdkVersion, bool WifiCredentialsSet, bool ThreadCredentialsSet, bool BluetoothEnabled) { }
+        public MatterServerInfo(int SchemaVersion, int MinSupportedSchemaVersion, string SdkVersion, bool WifiCredentialsSet, bool ThreadCredentialsSet, bool BluetoothEnabled) { }
         public bool BluetoothEnabled { get; init; }
-        public ulong CompressedFabricId { get; init; }
-        public ulong FabricId { get; init; }
         public int MinSupportedSchemaVersion { get; init; }
         public int SchemaVersion { get; init; }
         public string SdkVersion { get; init; }

@@ -64,8 +64,6 @@ public class MatterServerControllerEventTests
         var node = Assert.Single(session.Nodes);
         Assert.Equal(TestNodeId, node.NodeId);
         Assert.True(node.Available);
-        Assert.True(node.IsBridge);
-        Assert.Equal(new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero), node.DateCommissioned);
         Assert.Equal("Test Vendor", node.Attributes[new AttributePath(0, 40, 1)].GetString());
         foreach (var deviceType in node.Attributes[new AttributePath(1, 29, 0)].EnumerateList())
         {
