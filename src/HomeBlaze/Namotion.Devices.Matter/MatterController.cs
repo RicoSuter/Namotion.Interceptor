@@ -311,6 +311,8 @@ public partial class MatterController : BackgroundService,
         {
             if (!TryGetServerUrl(ServerUrl, out var serverUrl, out var serverUrlError))
             {
+                // Logged once: the wait ends only with a configuration change or stopping.
+                _logger.LogWarning("'{ServerUrl}' is not a valid server URL. {Reason}", ServerUrl, serverUrlError);
                 Status = ServiceStatus.Error;
                 StatusMessage = $"'{ServerUrl}' is not a valid server URL. {serverUrlError}";
                 await WaitAsync(Timeout.InfiniteTimeSpan, stoppingToken);

@@ -47,8 +47,10 @@ internal sealed class MatterEventApplier(MatterController controller, ILogger lo
         }
         catch (WebSocketException exception) when (serverUrl.Scheme == "unix" && IsMissingSocket(exception))
         {
-            // The socket client only reports that it could not connect.
-            throw new WebSocketException($"The socket {serverUrl.LocalPath} does not exist. Start the Matter server (compose profile \"matter\").", exception);
+            // The socket client only reports that it could not connect. The new message says why, so its socket error
+            // is logged only for debugging and not carried as the cause of the connection error.
+            logger.LogDebug(exception, "The Matter server socket {Path} does not exist.", serverUrl.LocalPath);
+            throw new WebSocketException($"The socket {serverUrl.LocalPath} does not exist. Start the Matter server (compose profile \"matter\").");
         }
     }
 
