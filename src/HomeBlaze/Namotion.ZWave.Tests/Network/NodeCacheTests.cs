@@ -627,7 +627,7 @@ public class NodeCacheTests
     }
 
     [Fact]
-    public async Task WhenTheCacheLacksTheSupportedReportOfThermostatSetpoint_ThenTheNodeStaysCompleteAndTheRefreshReadsItThenTheSetpointsAndSavesIt()
+    public async Task WhenTheCacheLacksTheSupportedReportOfThermostatSetpoint_ThenTheNodeStaysCompleteAndOnlyTheFirstRefreshReadsItBeforeTheSetpointsAndSavesIt()
     {
         // Arrange
         var cache = new MemoryNodeCache();
@@ -645,9 +645,11 @@ public class NodeCacheTests
         await AsyncTestHelpers.WaitUntilAsync(() => second.Time.CountActiveTimers(TimeSpan.FromSeconds(2)) == 1);
         second.Time.Advance(TimeSpan.FromSeconds(2));
         await AsyncTestHelpers.WaitUntilAsync(() => cache.SaveCount == saveCount + 1);
+        var receivedBeforeRefresh = thermostat.Received.Count;
+        await reconnected.Nodes[20].RefreshValuesAsync().WaitAsync(TestTimeouts.Default);
 
         // Assert
-        var commands = thermostat.Received.Select(item => item.Command).ToList();
+        var commands = thermostat.Received.Take(receivedBeforeRefresh).Select(item => item.Command).ToList();
         Assert.Equal(ZWaveInterviewStage.Complete, stageAtConnect);
         Assert.Equal(ZWaveInterviewStage.Complete, reconnected.Nodes[20].InterviewStage);
         Assert.Single(commands, command => command is ThermostatSetpointSupportedGet);
@@ -657,31 +659,11 @@ public class NodeCacheTests
             commands.OfType<ThermostatSetpointGet>().Select(get => get.SetpointType));
         Assert.Single(reconnected.Nodes[20].Endpoints[0].CapabilityReports.OfType<ThermostatSetpointSupportedReport>());
         Assert.Contains(cache.Saved!.Nodes.Single().Endpoints[0].CapabilityReports, report => report.StartsWith("4305", StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public async Task WhenARefreshReadTheMissingSupportedReport_ThenTheNextRefreshReadsOnlyTheSetpoints()
-    {
-        // Arrange
-        var cache = new MemoryNodeCache();
-        await InterviewAsync(cache, CreateThermostat(20));
-        cache.Replace(snapshot => WithoutThermostatSetpointSupportedReport(snapshot, 20));
-        var thermostat = CreateThermostat(20);
-        var second = new SimulatedController(thermostat);
-        await using var reconnected = await second.ConnectAsync(new ZWaveControllerOptions { NodeCache = cache }).WaitAsync(TestTimeouts.Default);
-        reconnected.StartInterview();
-        await AsyncTestHelpers.WaitUntilAsync(() => reconnected.Nodes[20].State.IsDynamicRefreshDone);
-        var receivedBefore = thermostat.Received.Count;
-
-        // Act
-        await reconnected.Nodes[20].RefreshValuesAsync().WaitAsync(TestTimeouts.Default);
-
-        // Assert
-        var commands = thermostat.Received.Skip(receivedBefore).Select(item => item.Command).ToList();
-        Assert.DoesNotContain(commands, command => command is ThermostatSetpointSupportedGet);
+        var refreshCommands = thermostat.Received.Skip(receivedBeforeRefresh).Select(item => item.Command).ToList();
+        Assert.DoesNotContain(refreshCommands, command => command is ThermostatSetpointSupportedGet);
         Assert.Equal(
             [ThermostatSetpointSetpointType.Heating1, ThermostatSetpointSetpointType.Cooling1],
-            commands.OfType<ThermostatSetpointGet>().Select(get => get.SetpointType));
+            refreshCommands.OfType<ThermostatSetpointGet>().Select(get => get.SetpointType));
     }
 
     [Fact]
