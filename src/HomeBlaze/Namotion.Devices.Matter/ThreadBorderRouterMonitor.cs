@@ -74,7 +74,15 @@ internal sealed class ThreadBorderRouterMonitor(MatterController controller, ILo
             await WaitAsync(url is null && session.ThreadBorderRouterUrl is null ? Timeout.InfiniteTimeSpan : CheckInterval, stoppingToken);
         }
 
-        controller.ClearThreadBorderRouter();
+        try
+        {
+            controller.ClearThreadBorderRouter();
+        }
+        catch (Exception exception)
+        {
+            // Stopping must not fail because of a subscriber.
+            ReportUnexpected(exception);
+        }
     }
 
     private async Task RunCheckAsync(MatterSession session, string url, CancellationToken stoppingToken)
@@ -199,9 +207,18 @@ internal sealed class ThreadBorderRouterMonitor(MatterController controller, ILo
         LogProblem(problem);
     }
 
-    /// <summary>Logs an unexpected error with its type only, because its message could quote the dataset.</summary>
+    /// <summary>Logs an unexpected error with its type only, because its message could quote the dataset. It never throws.</summary>
     private void ReportUnexpected(Exception exception)
-        => LogProblem($"The Thread border router could not be checked ({exception.GetType().Name}).");
+    {
+        try
+        {
+            LogProblem($"The Thread border router could not be checked ({exception.GetType().Name}).");
+        }
+        catch (Exception)
+        {
+            // A failing logger must not end the loop or the stop; the next check reports again.
+        }
+    }
 
     /// <summary>Logs a new problem once, not on every check; a check without one forgets it.</summary>
     private void LogProblem(string? problem)

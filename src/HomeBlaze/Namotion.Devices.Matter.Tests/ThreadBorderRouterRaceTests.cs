@@ -327,6 +327,31 @@ public class ThreadBorderRouterRaceTests
     }
 
     [Fact]
+    public async Task WhenClearingTheStatusAtStopMakesASubscriberThrow_ThenTheStopSucceedsAndTheErrorIsReported()
+    {
+        // Arrange
+        await using var router = await FakeThreadBorderRouter.StartAsync();
+        router.Dataset = FakeThreadBorderRouter.CreateDataset("Existing");
+        router.State = "leader";
+        await using var session = await ThreadBorderRouterTestSession.StartAsync(router.Url);
+        await AsyncTestHelpers.WaitUntilAsync(() => session.Controller.ThreadState == ThreadBorderRouterState.Leader);
+        session.Controller.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName == nameof(MatterController.ThreadState) && session.Controller.ThreadState is null)
+            {
+                throw new NotSupportedException("subscriber");
+            }
+        };
+
+        // Act
+        await session.Controller.StopAsync(CancellationToken.None);
+
+        // Assert
+        Assert.False(session.Controller.ExecuteTask!.IsFaulted);
+        Assert.Single(session.Logger.Entries, entry => entry.Text.Contains("could not be checked (NotSupportedException)", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task WhenShowingAResultAndItsProblemMakesASubscriberThrow_ThenTheChecksGoOnAndReportItOnce()
     {
         // Arrange: the firmware request fails, and a subscriber throws for the first two problems, the one of the result and
