@@ -4,7 +4,7 @@ using Namotion.Interceptor;
 
 namespace Namotion.Devices.Matter.HomeBlaze;
 
-/// <summary>Builds the links of the Matter components.</summary>
+/// <summary>Builds the links of the Matter components and checks the server URL.</summary>
 internal static class MatterLinks
 {
     /// <summary>
@@ -16,6 +16,19 @@ internal static class MatterLinks
         => Uri.TryCreate(serverUrl, UriKind.Absolute, out var url) && url.Scheme == "ws"
             ? new UriBuilder(Uri.UriSchemeHttp, url.Host, url.Port) { Query = "url=" + Uri.EscapeDataString(url.AbsoluteUri) }.Uri.AbsoluteUri
             : null;
+
+    /// <summary>Gets why a server URL cannot be used, or null when it can: a socket needs an absolute path without a host.</summary>
+    public static string? GetServerUrlError(string? serverUrl)
+    {
+        if (!Uri.TryCreate(serverUrl, UriKind.Absolute, out var url) || url.Scheme is not ("unix" or "ws" or "wss"))
+        {
+            return "Enter a unix://, ws:// or wss:// URL.";
+        }
+
+        return url.Scheme == "unix" && (url.Host.Length > 0 || !url.AbsolutePath.StartsWith('/'))
+            ? "Enter the socket as an absolute path: unix:///path/to/socket."
+            : null;
+    }
 
     /// <summary>Gets the subject browser at a subject, or null while the subject has no path.</summary>
     public static string? GetBrowserUrl(IInterceptorSubject subject)
