@@ -4,10 +4,7 @@ using Namotion.ZWave.CommandClasses;
 namespace Namotion.ZWave.Network;
 
 /// <summary>
-/// The value reports whose Get names a key: the setpoint types of Thermostat Setpoint and Humidity Control Setpoint and
-/// the color components of Color Switch. The interview reads the keys the endpoint supports, and the refresh sends one
-/// Get per key, after reading the supported report when the endpoint lacks it; without the supported report, nothing is
-/// read.
+/// The value reports whose Get names a key: Thermostat Setpoint, Humidity Control Setpoint and Color Switch.
 /// </summary>
 internal static class KeyedValueReads
 {
@@ -38,11 +35,9 @@ internal static class KeyedValueReads
     };
 
     /// <summary>
-    /// Sends one Get per key of the supported report; null for a command class without keyed value reports. When the
-    /// command class of <paramref name="state"/> is interviewed but its capability reports lack the supported report, such
-    /// as those of a node cached before it was read, it is read first, as the interview does, and stored with a node cache
-    /// save; without an answer nothing is stored or read, and the next refresh asks again. Before the command class is
-    /// interviewed, nothing is read.
+    /// Sends one Get per key of the supported report, which is read first and stored when it is missing (see
+    /// <see cref="IsSupportedReportMissing"/>); without it nothing is read. Null for a command class without keyed value
+    /// reports.
     /// </summary>
     /// <exception cref="InvalidOperationException">A reinterview set the endpoint aside.</exception>
     /// <exception cref="ZWaveTransmitException">The node did not acknowledge a request.</exception>
@@ -161,7 +156,8 @@ internal static class KeyedValueReads
         return (TSupported)reports[0];
     }
 
-    private static bool IsSupportedReportMissing(EndpointState state, ZWaveCommandClassId commandClass) =>
+    /// <summary>Gets whether the command class is interviewed but the capability reports lack its supported report.</summary>
+    public static bool IsSupportedReportMissing(EndpointState state, ZWaveCommandClassId commandClass) =>
         state.CommandClasses.TryGetValue(commandClass, out var commandClassState) &&
         commandClassState is { IsSupported: true, IsInterviewed: true } &&
         !state.CapabilityReports.Any(report => report.CommandClass == commandClass);

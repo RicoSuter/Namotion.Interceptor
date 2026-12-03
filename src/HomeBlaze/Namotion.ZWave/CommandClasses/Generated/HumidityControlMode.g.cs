@@ -160,7 +160,7 @@ public sealed partial record HumidityControlModeReport : IZWaveCommand<HumidityC
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "Mode", Label = "Mode", Number = (byte)Mode, Text = ZWaveEnumLabels.Get(Mode), TextId = ZWaveEnumLabels.GetId(Mode) },
+        new() { Id = "Mode", Label = "Mode", Number = (byte)Mode, Text = ZWaveEnumLabels.Get(Mode)?.Label, TextId = ZWaveEnumLabels.Get(Mode)?.Id },
     ];
 }
 
@@ -261,26 +261,14 @@ public sealed partial record HumidityControlModeSupportedReport : IZWaveCommand<
 internal static partial class ZWaveEnumLabels
 {
     /// <summary>
-    /// Gets the label of a HumidityControlModeMode value, or null for a value without one.
+    /// Gets the label and member name of a HumidityControlModeMode value, or null for a value without a label.
     /// </summary>
-    public static string? Get(HumidityControlModeMode? value) => value switch
+    public static (string Label, string Id)? Get(HumidityControlModeMode? value) => value switch
     {
-        HumidityControlModeMode.Off => "Off",
-        HumidityControlModeMode.Humidify => "Humidify",
-        HumidityControlModeMode.Dehumidify => "Dehumidify",
-        HumidityControlModeMode.Auto => "Auto",
-        _ => null
-    };
-
-    /// <summary>
-    /// Gets the member name of a HumidityControlModeMode value that has a label, or null.
-    /// </summary>
-    public static string? GetId(HumidityControlModeMode? value) => value switch
-    {
-        HumidityControlModeMode.Off => "Off",
-        HumidityControlModeMode.Humidify => "Humidify",
-        HumidityControlModeMode.Dehumidify => "Dehumidify",
-        HumidityControlModeMode.Auto => "Auto",
+        HumidityControlModeMode.Off => ("Off", "Off"),
+        HumidityControlModeMode.Humidify => ("Humidify", "Humidify"),
+        HumidityControlModeMode.Dehumidify => ("Dehumidify", "Dehumidify"),
+        HumidityControlModeMode.Auto => ("Auto", "Auto"),
         _ => null
     };
 }

@@ -194,7 +194,7 @@ public sealed partial record BarrierOperatorReport : IZWaveCommand<BarrierOperat
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "State", Label = "State", Number = (byte)State, Text = ZWaveEnumLabels.Get(State), TextId = ZWaveEnumLabels.GetId(State) },
+        new() { Id = "State", Label = "State", Number = (byte)State, Text = ZWaveEnumLabels.Get(State)?.Label, TextId = ZWaveEnumLabels.Get(State)?.Id },
     ];
 }
 
@@ -446,7 +446,7 @@ public sealed partial record BarrierOperatorEventSignalingReport : IZWaveCommand
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
         new() { Id = "SubsystemType", Label = "Subsystem Type", Number = SubsystemType, IsKey = true },
-        new() { Id = "SubsystemState", Label = "Subsystem State", Number = (byte)SubsystemState, Text = ZWaveEnumLabels.Get(SubsystemState), TextId = ZWaveEnumLabels.GetId(SubsystemState) },
+        new() { Id = "SubsystemState", Label = "Subsystem State", Number = (byte)SubsystemState, Text = ZWaveEnumLabels.Get(SubsystemState)?.Label, TextId = ZWaveEnumLabels.Get(SubsystemState)?.Id },
     ];
 }
 
@@ -456,48 +456,25 @@ public sealed partial record BarrierOperatorEventSignalingReport : IZWaveCommand
 internal static partial class ZWaveEnumLabels
 {
     /// <summary>
-    /// Gets the label of a BarrierOperatorState value, or null for a value without one.
+    /// Gets the label and member name of a BarrierOperatorState value, or null for a value without a label.
     /// </summary>
-    public static string? Get(BarrierOperatorState? value) => value switch
+    public static (string Label, string Id)? Get(BarrierOperatorState? value) => value switch
     {
-        BarrierOperatorState.Closed => "Closed",
-        BarrierOperatorState.Closing => "Closing",
-        BarrierOperatorState.Stopped => "Stopped",
-        BarrierOperatorState.Opening => "Opening",
-        BarrierOperatorState.Open => "Open",
+        BarrierOperatorState.Closed => ("Closed", "Closed"),
+        BarrierOperatorState.Closing => ("Closing", "Closing"),
+        BarrierOperatorState.Stopped => ("Stopped", "Stopped"),
+        BarrierOperatorState.Opening => ("Opening", "Opening"),
+        BarrierOperatorState.Open => ("Open", "Open"),
         _ => null
     };
 
     /// <summary>
-    /// Gets the member name of a BarrierOperatorState value that has a label, or null.
+    /// Gets the label and member name of a BarrierOperatorSubsystemState value, or null for a value without a label.
     /// </summary>
-    public static string? GetId(BarrierOperatorState? value) => value switch
+    public static (string Label, string Id)? Get(BarrierOperatorSubsystemState? value) => value switch
     {
-        BarrierOperatorState.Closed => "Closed",
-        BarrierOperatorState.Closing => "Closing",
-        BarrierOperatorState.Stopped => "Stopped",
-        BarrierOperatorState.Opening => "Opening",
-        BarrierOperatorState.Open => "Open",
-        _ => null
-    };
-
-    /// <summary>
-    /// Gets the label of a BarrierOperatorSubsystemState value, or null for a value without one.
-    /// </summary>
-    public static string? Get(BarrierOperatorSubsystemState? value) => value switch
-    {
-        BarrierOperatorSubsystemState.Off => "OFF",
-        BarrierOperatorSubsystemState.On => "ON",
-        _ => null
-    };
-
-    /// <summary>
-    /// Gets the member name of a BarrierOperatorSubsystemState value that has a label, or null.
-    /// </summary>
-    public static string? GetId(BarrierOperatorSubsystemState? value) => value switch
-    {
-        BarrierOperatorSubsystemState.Off => "Off",
-        BarrierOperatorSubsystemState.On => "On",
+        BarrierOperatorSubsystemState.Off => ("OFF", "Off"),
+        BarrierOperatorSubsystemState.On => ("ON", "On"),
         _ => null
     };
 }

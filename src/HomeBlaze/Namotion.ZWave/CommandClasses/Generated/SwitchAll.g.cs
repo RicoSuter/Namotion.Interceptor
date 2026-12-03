@@ -160,7 +160,7 @@ public sealed partial record SwitchAllReport : IZWaveCommand<SwitchAllReport>, I
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "Mode", Label = "Mode", Number = (byte)Mode, Text = ZWaveEnumLabels.Get(Mode), TextId = ZWaveEnumLabels.GetId(Mode) },
+        new() { Id = "Mode", Label = "Mode", Number = (byte)Mode, Text = ZWaveEnumLabels.Get(Mode)?.Label, TextId = ZWaveEnumLabels.Get(Mode)?.Id },
     ];
 }
 
@@ -234,26 +234,14 @@ public sealed partial record SwitchAllOff : IZWaveCommand<SwitchAllOff>
 internal static partial class ZWaveEnumLabels
 {
     /// <summary>
-    /// Gets the label of a SwitchAllMode value, or null for a value without one.
+    /// Gets the label and member name of a SwitchAllMode value, or null for a value without a label.
     /// </summary>
-    public static string? Get(SwitchAllMode? value) => value switch
+    public static (string Label, string Id)? Get(SwitchAllMode? value) => value switch
     {
-        SwitchAllMode.ExcludedFromTheAllOnAllOffFunctionality => "excluded from the all on/all off functionality",
-        SwitchAllMode.ExcludedFromTheAllOnFunctionalityButNotAllOff => "excluded from the all on functionality but not all off",
-        SwitchAllMode.ExcludedFromTheAllOffFunctionalityButNotAllOn => "excluded from the all off functionality but not all on",
-        SwitchAllMode.IncludedInTheAllOnAllOffFunctionality => "included in the all on/all off functionality",
-        _ => null
-    };
-
-    /// <summary>
-    /// Gets the member name of a SwitchAllMode value that has a label, or null.
-    /// </summary>
-    public static string? GetId(SwitchAllMode? value) => value switch
-    {
-        SwitchAllMode.ExcludedFromTheAllOnAllOffFunctionality => "ExcludedFromTheAllOnAllOffFunctionality",
-        SwitchAllMode.ExcludedFromTheAllOnFunctionalityButNotAllOff => "ExcludedFromTheAllOnFunctionalityButNotAllOff",
-        SwitchAllMode.ExcludedFromTheAllOffFunctionalityButNotAllOn => "ExcludedFromTheAllOffFunctionalityButNotAllOn",
-        SwitchAllMode.IncludedInTheAllOnAllOffFunctionality => "IncludedInTheAllOnAllOffFunctionality",
+        SwitchAllMode.ExcludedFromTheAllOnAllOffFunctionality => ("excluded from the all on/all off functionality", "ExcludedFromTheAllOnAllOffFunctionality"),
+        SwitchAllMode.ExcludedFromTheAllOnFunctionalityButNotAllOff => ("excluded from the all on functionality but not all off", "ExcludedFromTheAllOnFunctionalityButNotAllOff"),
+        SwitchAllMode.ExcludedFromTheAllOffFunctionalityButNotAllOn => ("excluded from the all off functionality but not all on", "ExcludedFromTheAllOffFunctionalityButNotAllOn"),
+        SwitchAllMode.IncludedInTheAllOnAllOffFunctionality => ("included in the all on/all off functionality", "IncludedInTheAllOnAllOffFunctionality"),
         _ => null
     };
 }

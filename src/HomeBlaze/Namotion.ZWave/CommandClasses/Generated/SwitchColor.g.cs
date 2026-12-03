@@ -258,7 +258,7 @@ public sealed partial record SwitchColorReport : IZWaveCommand<SwitchColorReport
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "ColorComponentId", Label = "Color Component ID", Number = (byte)ColorComponentId, Text = ZWaveEnumLabels.Get(ColorComponentId), TextId = ZWaveEnumLabels.GetId(ColorComponentId), IsKey = true },
+        new() { Id = "ColorComponentId", Label = "Color Component ID", Number = (byte)ColorComponentId, Text = ZWaveEnumLabels.Get(ColorComponentId)?.Label, TextId = ZWaveEnumLabels.Get(ColorComponentId)?.Id, IsKey = true },
         new() { Id = "CurrentValue", Label = "Current Value", Number = CurrentValue },
         new() { Id = "TargetValue", Label = "Target Value", Number = TargetValue },
     ];
@@ -524,36 +524,19 @@ public sealed partial record SwitchColorStopLevelChange : IZWaveCommand<SwitchCo
 internal static partial class ZWaveEnumLabels
 {
     /// <summary>
-    /// Gets the label of a SwitchColorColorComponentId value, or null for a value without one.
+    /// Gets the label and member name of a SwitchColorColorComponentId value, or null for a value without a label.
     /// </summary>
-    public static string? Get(SwitchColorColorComponentId? value) => value switch
+    public static (string Label, string Id)? Get(SwitchColorColorComponentId? value) => value switch
     {
-        SwitchColorColorComponentId.WarmWhite => "Warm White",
-        SwitchColorColorComponentId.ColdWhite => "Cold White",
-        SwitchColorColorComponentId.Red => "Red",
-        SwitchColorColorComponentId.Green => "Green",
-        SwitchColorColorComponentId.Blue => "Blue",
-        SwitchColorColorComponentId.Amber => "Amber",
-        SwitchColorColorComponentId.Cyan => "Cyan",
-        SwitchColorColorComponentId.Purple => "Purple",
-        SwitchColorColorComponentId.Index => "Index",
-        _ => null
-    };
-
-    /// <summary>
-    /// Gets the member name of a SwitchColorColorComponentId value that has a label, or null.
-    /// </summary>
-    public static string? GetId(SwitchColorColorComponentId? value) => value switch
-    {
-        SwitchColorColorComponentId.WarmWhite => "WarmWhite",
-        SwitchColorColorComponentId.ColdWhite => "ColdWhite",
-        SwitchColorColorComponentId.Red => "Red",
-        SwitchColorColorComponentId.Green => "Green",
-        SwitchColorColorComponentId.Blue => "Blue",
-        SwitchColorColorComponentId.Amber => "Amber",
-        SwitchColorColorComponentId.Cyan => "Cyan",
-        SwitchColorColorComponentId.Purple => "Purple",
-        SwitchColorColorComponentId.Index => "Index",
+        SwitchColorColorComponentId.WarmWhite => ("Warm White", "WarmWhite"),
+        SwitchColorColorComponentId.ColdWhite => ("Cold White", "ColdWhite"),
+        SwitchColorColorComponentId.Red => ("Red", "Red"),
+        SwitchColorColorComponentId.Green => ("Green", "Green"),
+        SwitchColorColorComponentId.Blue => ("Blue", "Blue"),
+        SwitchColorColorComponentId.Amber => ("Amber", "Amber"),
+        SwitchColorColorComponentId.Cyan => ("Cyan", "Cyan"),
+        SwitchColorColorComponentId.Purple => ("Purple", "Purple"),
+        SwitchColorColorComponentId.Index => ("Index", "Index"),
         _ => null
     };
 }

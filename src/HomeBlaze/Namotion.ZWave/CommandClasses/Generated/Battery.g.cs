@@ -188,7 +188,7 @@ public sealed partial record BatteryReport : IZWaveCommand<BatteryReport>, IZWav
         new() { Id = "Overheating", Label = "Overheating", Number = ZWaveReportValues.Number(Overheating) },
         new() { Id = "BackupBattery", Label = "Backup battery", Number = ZWaveReportValues.Number(BackupBattery) },
         new() { Id = "Rechargeable", Label = "Rechargeable", Number = ZWaveReportValues.Number(Rechargeable) },
-        new() { Id = "ChargingStatus", Label = "Charging Status", Number = (byte?)ChargingStatus, Text = ZWaveEnumLabels.Get(ChargingStatus), TextId = ZWaveEnumLabels.GetId(ChargingStatus) },
+        new() { Id = "ChargingStatus", Label = "Charging Status", Number = (byte?)ChargingStatus, Text = ZWaveEnumLabels.Get(ChargingStatus)?.Label, TextId = ZWaveEnumLabels.Get(ChargingStatus)?.Id },
         new() { Id = "Disconnected", Label = "Disconnected", Number = ZWaveReportValues.Number(Disconnected) },
         new() { Id = "LowTemperatureStatus", Label = "Low Temperature Status", Number = ZWaveReportValues.Number(LowTemperatureStatus) },
     ];
@@ -332,24 +332,13 @@ public sealed partial record BatteryHealthReport : IZWaveCommand<BatteryHealthRe
 internal static partial class ZWaveEnumLabels
 {
     /// <summary>
-    /// Gets the label of a BatteryChargingStatus value, or null for a value without one.
+    /// Gets the label and member name of a BatteryChargingStatus value, or null for a value without a label.
     /// </summary>
-    public static string? Get(BatteryChargingStatus? value) => value switch
+    public static (string Label, string Id)? Get(BatteryChargingStatus? value) => value switch
     {
-        BatteryChargingStatus.Discharging => "Discharging",
-        BatteryChargingStatus.Charging => "Charging",
-        BatteryChargingStatus.Maintaining => "Maintaining",
-        _ => null
-    };
-
-    /// <summary>
-    /// Gets the member name of a BatteryChargingStatus value that has a label, or null.
-    /// </summary>
-    public static string? GetId(BatteryChargingStatus? value) => value switch
-    {
-        BatteryChargingStatus.Discharging => "Discharging",
-        BatteryChargingStatus.Charging => "Charging",
-        BatteryChargingStatus.Maintaining => "Maintaining",
+        BatteryChargingStatus.Discharging => ("Discharging", "Discharging"),
+        BatteryChargingStatus.Charging => ("Charging", "Charging"),
+        BatteryChargingStatus.Maintaining => ("Maintaining", "Maintaining"),
         _ => null
     };
 }

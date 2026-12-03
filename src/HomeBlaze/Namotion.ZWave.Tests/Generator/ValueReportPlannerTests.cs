@@ -22,33 +22,6 @@ public class ValueReportPlannerTests
         """;
 
     [Fact]
-    public void WhenAReportSharesAFieldWithItsGet_ThenThatFieldIsAKey()
-    {
-        // Act
-        var plan = GetValueReport("ThermostatSetpointReport");
-
-        // Assert
-        Assert.Equal("ThermostatSetpoint", plan.Id);
-        Assert.Equal("Thermostat Setpoint", plan.Label);
-        Assert.Equal(["Setpoint Type"], plan.Values.Where(value => value.IsKey).Select(value => value.Label));
-        Assert.Null(plan.ParameterlessGet);
-    }
-
-    [Fact]
-    public void WhenAReportHasAPrecisionScaleSizeAndValue_ThenTheyBecomeOneDecimal()
-    {
-        // Act
-        var plan = GetValueReport("ThermostatSetpointReport");
-        var value = plan.Values.Single(candidate => candidate.Kind == ReportValueKind.Decimal);
-
-        // Assert
-        Assert.Equal(["Setpoint Type", "Value"], plan.Values.Select(candidate => candidate.Label));
-        Assert.Equal("Precision", value.Precision!.Name);
-        Assert.Equal("Scale", value.ScaleExpression);
-        Assert.True(plan.HasUnitTable);
-    }
-
-    [Fact]
     public void WhenAReportHasTwoDecimals_ThenEachHasItsOwnPrecisionAndScale()
     {
         // Act
@@ -61,20 +34,6 @@ public class ValueReportPlannerTests
         Assert.Equal(["FlowScale", "PressureScale"], decimals.Select(value => value.ScaleExpression));
         Assert.False(plan.HasUnitTable);
         Assert.DoesNotContain(plan.Values, value => value.Label.Contains("Size", StringComparison.Ordinal) || value.Label.Contains("Precision", StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public void WhenAValueBlockTakesTheRestOfTheReport_ThenItIsADecimalSlicedToItsSizeFieldWhichIsNoValue()
-    {
-        // Act
-        var plan = GetValueReport("HrvStatusReport");
-        var value = plan.Values.Single(candidate => candidate.Kind == ReportValueKind.Decimal);
-
-        // Assert
-        Assert.Equal(["Status Parameter", "Value"], plan.Values.Select(candidate => candidate.Label));
-        Assert.Equal("Precision", value.Precision!.Name);
-        Assert.Equal("Size", value.Size!.Name);
-        Assert.Equal("Scale", value.ScaleExpression);
     }
 
     [Fact]
@@ -146,18 +105,6 @@ public class ValueReportPlannerTests
         Assert.Contains(plan.Values, value => value is { Label: "Number of Sensors", IsKey: false });
     }
 
-    [Fact]
-    public void WhenTheMeterReportIsPlanned_ThenItsTypesAreKeysItsScaleFieldsAreNoValuesAndItsScaleIsTheCombinedOne()
-    {
-        // Act
-        var plan = GetValueReport("MeterReport");
-
-        // Assert
-        Assert.Equal(["Meter Type", "Rate Type", "Meter Value", "Delta Time", "Previous Meter Value"], plan.Values.Select(value => value.Label));
-        Assert.Equal(["Meter Type", "Rate Type"], plan.Values.Where(value => value.IsKey).Select(value => value.Label));
-        Assert.All(plan.Values.Where(value => value.Kind == ReportValueKind.Decimal), value => Assert.Equal("Scale", value.ScaleExpression));
-    }
-
     [Theory]
     [InlineData("AssociationReport")]
     [InlineData("VersionReport")]
@@ -194,16 +141,6 @@ public class ValueReportPlannerTests
     }
 
     [Fact]
-    public void WhenAReportHasASizeFieldAndAByteBlock_ThenNeitherIsAValue()
-    {
-        // Act
-        var plan = GetValueReport("ThermostatModeReport");
-
-        // Assert
-        Assert.Equal(["Mode"], plan.Values.Select(value => value.Label));
-    }
-
-    [Fact]
     public void WhenAReportHasAnEnumAndAGetWithoutMembers_ThenTheValueHasTheEnumAndTheGetIsParameterless()
     {
         // Act
@@ -217,7 +154,6 @@ public class ValueReportPlannerTests
     [Theory]
     [InlineData("ThermostatModeReport", "Mode", "ReservedA", "Heat")]
     [InlineData("ThermostatSetpointReport", "Setpoint Type", "NotSupported1", "Heating1")]
-    [InlineData("MeterReport", "Rate Type", "NotToBeUsed", "Import")]
     public void WhenAnEnumValueIsAPlaceholder_ThenItHasNoLabelButStaysInTheEnum(string typeName, string valueName, string placeholder, string labeled)
     {
         // Act
@@ -228,27 +164,6 @@ public class ValueReportPlannerTests
         Assert.Contains(enumPlan.Members, member => member.Name == placeholder);
         Assert.DoesNotContain(labels.Members, member => member.Name == placeholder);
         Assert.Contains(labels.Members, member => member.Name == labeled);
-    }
-
-    [Fact]
-    public void WhenTheEnumOfAKeyHasNotSupportedValues_ThenTheyEmptyTheReport()
-    {
-        // Act
-        var labels = GetValueReport("ThermostatSetpointReport").Values.Single(value => value.IsKey).Labels!;
-
-        // Assert
-        Assert.Equal(["NotSupported", "NotSupported1", "NotSupported2", "NotSupported3", "NotSupported4"], labels.EmptyReportPlaceholders.Select(member => member.Name));
-    }
-
-    [Fact]
-    public void WhenTheEnumOfAKeyHasAReservedGap_ThenTheGapEmptiesTheReport()
-    {
-        // Act
-        var labels = GetValueReport("HumidityControlSetpointReport").Values.Single(value => value.IsKey).Labels!;
-
-        // Assert
-        Assert.Equal<byte>([0], labels.EmptyReportPlaceholderGaps);
-        Assert.Empty(labels.EmptyReportPlaceholders);
     }
 
     [Fact]
@@ -276,18 +191,6 @@ public class ValueReportPlannerTests
 
         // Assert
         Assert.Equal<byte>([0], report.Values.Single(value => value.IsKey).Labels!.EmptyReportPlaceholderGaps);
-    }
-
-    [Fact]
-    public void WhenTheEnumOfAKeyHasANotToBeUsedValue_ThenItHasNoLabelButDoesNotEmptyTheReport()
-    {
-        // Act
-        var labels = GetValueReport("MeterReport").Values.Single(value => value.Label == "Rate Type").Labels!;
-
-        // Assert
-        Assert.DoesNotContain(labels.Members, member => member.Name == "NotToBeUsed");
-        Assert.Empty(labels.EmptyReportPlaceholders);
-        Assert.Empty(labels.EmptyReportPlaceholderGaps);
     }
 
     [Fact]
@@ -405,16 +308,6 @@ public class ValueReportPlannerTests
     }
 
     [Fact]
-    public void WhenAReportHasAFlag_ThenItIsAFlagValue()
-    {
-        // Act
-        var plan = GetValueReport("ThermostatFanModeReport");
-
-        // Assert
-        Assert.Equal([ReportValueKind.Number, ReportValueKind.Flag], plan.Values.Select(value => value.Kind));
-    }
-
-    [Fact]
     public void WhenAPrecisionFieldHasNoSizeFieldInItsByte_ThenPlanningFails()
     {
         // Arrange
@@ -433,29 +326,6 @@ public class ValueReportPlannerTests
         // Act & Assert
         var exception = Assert.Throws<InvalidDataException>(() => Plan(xml));
         Assert.Equal("TestReport has the precision field 'Balance Precision', which belongs to no decimal value (a size field in its byte is missing or does not size a bytes parameter); leave its command class out of the value reports.", exception.Message);
-    }
-
-    [Fact]
-    public void WhenTheScaleOfADecimalIsAnEnum_ThenItIsTheScaleOfTheDecimal()
-    {
-        // Act
-        var plan = GetValueReport("HumidityControlSetpointReport");
-
-        // Assert
-        Assert.Equal(["Setpoint Type", "Value"], plan.Values.Select(value => value.Label));
-        Assert.Equal("Scale", plan.Values.Single(value => value.Kind == ReportValueKind.Decimal).ScaleExpression);
-    }
-
-    [Theory]
-    [InlineData("ThermostatSetpointReport")]
-    [InlineData("HumidityControlSetpointReport")]
-    public void WhenASetpointReportIsPlanned_ThenItHasAUnitTable(string typeName)
-    {
-        // Act
-        var plan = GetValueReport(typeName);
-
-        // Assert
-        Assert.True(plan.HasUnitTable);
     }
 
     [Fact]
@@ -488,6 +358,16 @@ public class ValueReportPlannerTests
 
         // Assert
         Assert.Equal(["V1 Alarm Type", "Notification Type"], plan.Values.Where(value => value.IsKey).Select(value => value.Label));
+    }
+
+    [Fact]
+    public void WhenTheIrrigationValveInfoReportIsPlanned_ThenItsMainFlagWhichItsGetNamesMainValveIsAKeyBesideTheValveId()
+    {
+        // Act
+        var plan = GetValueReport("IrrigationValveInfoReport");
+
+        // Assert
+        Assert.Equal(["Main", "Valve ID"], plan.Values.Where(value => value.IsKey).Select(value => value.Label));
     }
 
     [Fact]

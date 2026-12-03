@@ -150,7 +150,7 @@ public sealed partial record EnergyProductionReport : IZWaveCommand<EnergyProduc
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "ParameterNumber", Label = "Parameter Number", Number = (byte)ParameterNumber, Text = ZWaveEnumLabels.Get(ParameterNumber), TextId = ZWaveEnumLabels.GetId(ParameterNumber), IsKey = true },
+        new() { Id = "ParameterNumber", Label = "Parameter Number", Number = (byte)ParameterNumber, Text = ZWaveEnumLabels.Get(ParameterNumber)?.Label, TextId = ZWaveEnumLabels.Get(ParameterNumber)?.Id, IsKey = true },
         new() { Id = "Value", Label = "Value", Number = ZWaveReportValues.DecodeNumber(Value, Precision), Scale = (int?)Scale },
     ];
 
@@ -182,26 +182,14 @@ public sealed partial record EnergyProductionReport : IZWaveCommand<EnergyProduc
 internal static partial class ZWaveEnumLabels
 {
     /// <summary>
-    /// Gets the label of a EnergyProductionParameterNumber value, or null for a value without one.
+    /// Gets the label and member name of a EnergyProductionParameterNumber value, or null for a value without a label.
     /// </summary>
-    public static string? Get(EnergyProductionParameterNumber? value) => value switch
+    public static (string Label, string Id)? Get(EnergyProductionParameterNumber? value) => value switch
     {
-        EnergyProductionParameterNumber.InstantEnergyProduction => "Instant energy production",
-        EnergyProductionParameterNumber.TotalEnergyProduction => "Total energy production",
-        EnergyProductionParameterNumber.EnergyProductionToday => "Energy production today",
-        EnergyProductionParameterNumber.TotalProductionTime => "Total production time",
-        _ => null
-    };
-
-    /// <summary>
-    /// Gets the member name of a EnergyProductionParameterNumber value that has a label, or null.
-    /// </summary>
-    public static string? GetId(EnergyProductionParameterNumber? value) => value switch
-    {
-        EnergyProductionParameterNumber.InstantEnergyProduction => "InstantEnergyProduction",
-        EnergyProductionParameterNumber.TotalEnergyProduction => "TotalEnergyProduction",
-        EnergyProductionParameterNumber.EnergyProductionToday => "EnergyProductionToday",
-        EnergyProductionParameterNumber.TotalProductionTime => "TotalProductionTime",
+        EnergyProductionParameterNumber.InstantEnergyProduction => ("Instant energy production", "InstantEnergyProduction"),
+        EnergyProductionParameterNumber.TotalEnergyProduction => ("Total energy production", "TotalEnergyProduction"),
+        EnergyProductionParameterNumber.EnergyProductionToday => ("Energy production today", "EnergyProductionToday"),
+        EnergyProductionParameterNumber.TotalProductionTime => ("Total production time", "TotalProductionTime"),
         _ => null
     };
 }

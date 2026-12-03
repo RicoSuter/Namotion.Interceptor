@@ -187,7 +187,7 @@ public sealed partial record HrvControlModeReport : IZWaveCommand<HrvControlMode
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "Mode", Label = "Mode", Number = (byte)Mode, Text = ZWaveEnumLabels.Get(Mode), TextId = ZWaveEnumLabels.GetId(Mode) },
+        new() { Id = "Mode", Label = "Mode", Number = (byte)Mode, Text = ZWaveEnumLabels.Get(Mode)?.Label, TextId = ZWaveEnumLabels.Get(Mode)?.Id },
     ];
 }
 
@@ -562,28 +562,15 @@ public sealed partial record HrvControlModeSupportedReport : IZWaveCommand<HrvCo
 internal static partial class ZWaveEnumLabels
 {
     /// <summary>
-    /// Gets the label of a HrvControlMode value, or null for a value without one.
+    /// Gets the label and member name of a HrvControlMode value, or null for a value without a label.
     /// </summary>
-    public static string? Get(HrvControlMode? value) => value switch
+    public static (string Label, string Id)? Get(HrvControlMode? value) => value switch
     {
-        HrvControlMode.Off => "Off",
-        HrvControlMode.DemandAutomatic => "Demand Automatic",
-        HrvControlMode.Schedule => "Schedule",
-        HrvControlMode.EnergySavingsMode => "Energy Savings Mode",
-        HrvControlMode.Manual => "Manual",
-        _ => null
-    };
-
-    /// <summary>
-    /// Gets the member name of a HrvControlMode value that has a label, or null.
-    /// </summary>
-    public static string? GetId(HrvControlMode? value) => value switch
-    {
-        HrvControlMode.Off => "Off",
-        HrvControlMode.DemandAutomatic => "DemandAutomatic",
-        HrvControlMode.Schedule => "Schedule",
-        HrvControlMode.EnergySavingsMode => "EnergySavingsMode",
-        HrvControlMode.Manual => "Manual",
+        HrvControlMode.Off => ("Off", "Off"),
+        HrvControlMode.DemandAutomatic => ("Demand Automatic", "DemandAutomatic"),
+        HrvControlMode.Schedule => ("Schedule", "Schedule"),
+        HrvControlMode.EnergySavingsMode => ("Energy Savings Mode", "EnergySavingsMode"),
+        HrvControlMode.Manual => ("Manual", "Manual"),
         _ => null
     };
 }

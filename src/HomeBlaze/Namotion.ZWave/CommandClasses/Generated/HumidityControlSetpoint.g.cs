@@ -301,7 +301,7 @@ public sealed partial record HumidityControlSetpointReport : IZWaveCommand<Humid
         var unit = ScaleDefinition?.Unit;
         return
         [
-            new() { Id = "SetpointType", Label = "Setpoint Type", Number = (byte)SetpointType, Text = ZWaveEnumLabels.Get(SetpointType), TextId = ZWaveEnumLabels.GetId(SetpointType), IsKey = true },
+            new() { Id = "SetpointType", Label = "Setpoint Type", Number = (byte)SetpointType, Text = ZWaveEnumLabels.Get(SetpointType)?.Label, TextId = ZWaveEnumLabels.Get(SetpointType)?.Id, IsKey = true },
             new() { Id = "Value", Label = "Value", Number = ZWaveReportValues.DecodeNumber(Value, Precision), Unit = unit, Scale = (int?)Scale },
         ];
     }
@@ -672,24 +672,13 @@ public sealed partial record HumidityControlSetpointCapabilitiesReport : IZWaveC
 internal static partial class ZWaveEnumLabels
 {
     /// <summary>
-    /// Gets the label of a HumidityControlSetpointSetpointType value, or null for a value without one.
+    /// Gets the label and member name of a HumidityControlSetpointSetpointType value, or null for a value without a label.
     /// </summary>
-    public static string? Get(HumidityControlSetpointSetpointType? value) => value switch
+    public static (string Label, string Id)? Get(HumidityControlSetpointSetpointType? value) => value switch
     {
-        HumidityControlSetpointSetpointType.Humidifier => "Humidifier",
-        HumidityControlSetpointSetpointType.Dehumidifier => "Dehumidifier",
-        HumidityControlSetpointSetpointType.Auto => "Auto",
-        _ => null
-    };
-
-    /// <summary>
-    /// Gets the member name of a HumidityControlSetpointSetpointType value that has a label, or null.
-    /// </summary>
-    public static string? GetId(HumidityControlSetpointSetpointType? value) => value switch
-    {
-        HumidityControlSetpointSetpointType.Humidifier => "Humidifier",
-        HumidityControlSetpointSetpointType.Dehumidifier => "Dehumidifier",
-        HumidityControlSetpointSetpointType.Auto => "Auto",
+        HumidityControlSetpointSetpointType.Humidifier => ("Humidifier", "Humidifier"),
+        HumidityControlSetpointSetpointType.Dehumidifier => ("Dehumidifier", "Dehumidifier"),
+        HumidityControlSetpointSetpointType.Auto => ("Auto", "Auto"),
         _ => null
     };
 }

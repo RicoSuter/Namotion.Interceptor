@@ -206,7 +206,7 @@ public sealed partial record ThermostatHeatingModeReport : IZWaveCommand<Thermos
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "Mode", Label = "Mode", Number = (byte)Mode, Text = ZWaveEnumLabels.Get(Mode), TextId = ZWaveEnumLabels.GetId(Mode) },
+        new() { Id = "Mode", Label = "Mode", Number = (byte)Mode, Text = ZWaveEnumLabels.Get(Mode)?.Label, TextId = ZWaveEnumLabels.Get(Mode)?.Id },
     ];
 }
 
@@ -525,7 +525,7 @@ public sealed partial record ThermostatHeatingRelayStatusReport : IZWaveCommand<
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "RelayStatus", Label = "Relay Status", Number = (byte)RelayStatus, Text = ZWaveEnumLabels.Get(RelayStatus), TextId = ZWaveEnumLabels.GetId(RelayStatus) },
+        new() { Id = "RelayStatus", Label = "Relay Status", Number = (byte)RelayStatus, Text = ZWaveEnumLabels.Get(RelayStatus)?.Label, TextId = ZWaveEnumLabels.Get(RelayStatus)?.Id },
     ];
 }
 
@@ -657,7 +657,7 @@ public sealed partial record ThermostatHeatingStatusReport : IZWaveCommand<Therm
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "Status", Label = "Status", Number = (byte)Status, Text = ZWaveEnumLabels.Get(Status), TextId = ZWaveEnumLabels.GetId(Status) },
+        new() { Id = "Status", Label = "Status", Number = (byte)Status, Text = ZWaveEnumLabels.Get(Status)?.Label, TextId = ZWaveEnumLabels.Get(Status)?.Id },
     ];
 }
 
@@ -719,74 +719,38 @@ public sealed partial record ThermostatHeatingTimedOffSet : IZWaveCommand<Thermo
 internal static partial class ZWaveEnumLabels
 {
     /// <summary>
-    /// Gets the label of a ThermostatHeatingMode value, or null for a value without one.
+    /// Gets the label and member name of a ThermostatHeatingMode value, or null for a value without a label.
     /// </summary>
-    public static string? Get(ThermostatHeatingMode? value) => value switch
+    public static (string Label, string Id)? Get(ThermostatHeatingMode? value) => value switch
     {
-        ThermostatHeatingMode.Off => "Off",
-        ThermostatHeatingMode.OffTimed => "Off timed",
-        ThermostatHeatingMode.Off3Hours => "Off 3 hours",
-        ThermostatHeatingMode.AntiFreeze => "Anti freeze",
-        ThermostatHeatingMode.Manual => "Manual",
-        ThermostatHeatingMode.TemporaryManual => "Temporary Manual",
-        ThermostatHeatingMode.Automatic => "Automatic",
-        ThermostatHeatingMode.ManualTimed => "Manual timed",
+        ThermostatHeatingMode.Off => ("Off", "Off"),
+        ThermostatHeatingMode.OffTimed => ("Off timed", "OffTimed"),
+        ThermostatHeatingMode.Off3Hours => ("Off 3 hours", "Off3Hours"),
+        ThermostatHeatingMode.AntiFreeze => ("Anti freeze", "AntiFreeze"),
+        ThermostatHeatingMode.Manual => ("Manual", "Manual"),
+        ThermostatHeatingMode.TemporaryManual => ("Temporary Manual", "TemporaryManual"),
+        ThermostatHeatingMode.Automatic => ("Automatic", "Automatic"),
+        ThermostatHeatingMode.ManualTimed => ("Manual timed", "ManualTimed"),
         _ => null
     };
 
     /// <summary>
-    /// Gets the member name of a ThermostatHeatingMode value that has a label, or null.
+    /// Gets the label and member name of a ThermostatHeatingRelayStatus value, or null for a value without a label.
     /// </summary>
-    public static string? GetId(ThermostatHeatingMode? value) => value switch
+    public static (string Label, string Id)? Get(ThermostatHeatingRelayStatus? value) => value switch
     {
-        ThermostatHeatingMode.Off => "Off",
-        ThermostatHeatingMode.OffTimed => "OffTimed",
-        ThermostatHeatingMode.Off3Hours => "Off3Hours",
-        ThermostatHeatingMode.AntiFreeze => "AntiFreeze",
-        ThermostatHeatingMode.Manual => "Manual",
-        ThermostatHeatingMode.TemporaryManual => "TemporaryManual",
-        ThermostatHeatingMode.Automatic => "Automatic",
-        ThermostatHeatingMode.ManualTimed => "ManualTimed",
+        ThermostatHeatingRelayStatus.Off => ("off", "Off"),
+        ThermostatHeatingRelayStatus.On => ("on", "On"),
         _ => null
     };
 
     /// <summary>
-    /// Gets the label of a ThermostatHeatingRelayStatus value, or null for a value without one.
+    /// Gets the label and member name of a ThermostatHeatingStatus value, or null for a value without a label.
     /// </summary>
-    public static string? Get(ThermostatHeatingRelayStatus? value) => value switch
+    public static (string Label, string Id)? Get(ThermostatHeatingStatus? value) => value switch
     {
-        ThermostatHeatingRelayStatus.Off => "off",
-        ThermostatHeatingRelayStatus.On => "on",
-        _ => null
-    };
-
-    /// <summary>
-    /// Gets the member name of a ThermostatHeatingRelayStatus value that has a label, or null.
-    /// </summary>
-    public static string? GetId(ThermostatHeatingRelayStatus? value) => value switch
-    {
-        ThermostatHeatingRelayStatus.Off => "Off",
-        ThermostatHeatingRelayStatus.On => "On",
-        _ => null
-    };
-
-    /// <summary>
-    /// Gets the label of a ThermostatHeatingStatus value, or null for a value without one.
-    /// </summary>
-    public static string? Get(ThermostatHeatingStatus? value) => value switch
-    {
-        ThermostatHeatingStatus.Heating => "Heating",
-        ThermostatHeatingStatus.Cooling => "Cooling",
-        _ => null
-    };
-
-    /// <summary>
-    /// Gets the member name of a ThermostatHeatingStatus value that has a label, or null.
-    /// </summary>
-    public static string? GetId(ThermostatHeatingStatus? value) => value switch
-    {
-        ThermostatHeatingStatus.Heating => "Heating",
-        ThermostatHeatingStatus.Cooling => "Cooling",
+        ThermostatHeatingStatus.Heating => ("Heating", "Heating"),
+        ThermostatHeatingStatus.Cooling => ("Cooling", "Cooling"),
         _ => null
     };
 }

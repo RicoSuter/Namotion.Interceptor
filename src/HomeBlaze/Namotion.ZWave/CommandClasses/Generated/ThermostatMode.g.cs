@@ -269,7 +269,7 @@ public sealed partial record ThermostatModeReport : IZWaveCommand<ThermostatMode
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "Mode", Label = "Mode", Number = (byte)Mode, Text = ZWaveEnumLabels.Get(Mode), TextId = ZWaveEnumLabels.GetId(Mode) },
+        new() { Id = "Mode", Label = "Mode", Number = (byte)Mode, Text = ZWaveEnumLabels.Get(Mode)?.Label, TextId = ZWaveEnumLabels.Get(Mode)?.Id },
     ];
 
     /// <summary>
@@ -387,50 +387,26 @@ public sealed partial record ThermostatModeSupportedReport : IZWaveCommand<Therm
 internal static partial class ZWaveEnumLabels
 {
     /// <summary>
-    /// Gets the label of a ThermostatModeMode value, or null for a value without one.
+    /// Gets the label and member name of a ThermostatModeMode value, or null for a value without a label.
     /// </summary>
-    public static string? Get(ThermostatModeMode? value) => value switch
+    public static (string Label, string Id)? Get(ThermostatModeMode? value) => value switch
     {
-        ThermostatModeMode.Off => "Off",
-        ThermostatModeMode.Heat => "Heat",
-        ThermostatModeMode.Cool => "Cool",
-        ThermostatModeMode.Auto => "Auto",
-        ThermostatModeMode.AuxiliaryHeat => "Auxiliary Heat",
-        ThermostatModeMode.Resume => "Resume",
-        ThermostatModeMode.FanOnly => "Fan Only",
-        ThermostatModeMode.Furnace => "Furnace",
-        ThermostatModeMode.DryAir => "Dry Air",
-        ThermostatModeMode.MoistAir => "Moist Air",
-        ThermostatModeMode.AutoChangeover => "Auto Changeover",
-        ThermostatModeMode.EnergySaveHeat => "Energy Save Heat",
-        ThermostatModeMode.EnergySaveCool => "Energy Save Cool",
-        ThermostatModeMode.Away => "AWAY",
-        ThermostatModeMode.FullPower => "FULL POWER",
-        ThermostatModeMode.ManufacturerSpecifc => "MANUFACTURER SPECIFC",
-        _ => null
-    };
-
-    /// <summary>
-    /// Gets the member name of a ThermostatModeMode value that has a label, or null.
-    /// </summary>
-    public static string? GetId(ThermostatModeMode? value) => value switch
-    {
-        ThermostatModeMode.Off => "Off",
-        ThermostatModeMode.Heat => "Heat",
-        ThermostatModeMode.Cool => "Cool",
-        ThermostatModeMode.Auto => "Auto",
-        ThermostatModeMode.AuxiliaryHeat => "AuxiliaryHeat",
-        ThermostatModeMode.Resume => "Resume",
-        ThermostatModeMode.FanOnly => "FanOnly",
-        ThermostatModeMode.Furnace => "Furnace",
-        ThermostatModeMode.DryAir => "DryAir",
-        ThermostatModeMode.MoistAir => "MoistAir",
-        ThermostatModeMode.AutoChangeover => "AutoChangeover",
-        ThermostatModeMode.EnergySaveHeat => "EnergySaveHeat",
-        ThermostatModeMode.EnergySaveCool => "EnergySaveCool",
-        ThermostatModeMode.Away => "Away",
-        ThermostatModeMode.FullPower => "FullPower",
-        ThermostatModeMode.ManufacturerSpecifc => "ManufacturerSpecifc",
+        ThermostatModeMode.Off => ("Off", "Off"),
+        ThermostatModeMode.Heat => ("Heat", "Heat"),
+        ThermostatModeMode.Cool => ("Cool", "Cool"),
+        ThermostatModeMode.Auto => ("Auto", "Auto"),
+        ThermostatModeMode.AuxiliaryHeat => ("Auxiliary Heat", "AuxiliaryHeat"),
+        ThermostatModeMode.Resume => ("Resume", "Resume"),
+        ThermostatModeMode.FanOnly => ("Fan Only", "FanOnly"),
+        ThermostatModeMode.Furnace => ("Furnace", "Furnace"),
+        ThermostatModeMode.DryAir => ("Dry Air", "DryAir"),
+        ThermostatModeMode.MoistAir => ("Moist Air", "MoistAir"),
+        ThermostatModeMode.AutoChangeover => ("Auto Changeover", "AutoChangeover"),
+        ThermostatModeMode.EnergySaveHeat => ("Energy Save Heat", "EnergySaveHeat"),
+        ThermostatModeMode.EnergySaveCool => ("Energy Save Cool", "EnergySaveCool"),
+        ThermostatModeMode.Away => ("AWAY", "Away"),
+        ThermostatModeMode.FullPower => ("FULL POWER", "FullPower"),
+        ThermostatModeMode.ManufacturerSpecifc => ("MANUFACTURER SPECIFC", "ManufacturerSpecifc"),
         _ => null
     };
 }

@@ -136,7 +136,7 @@ public sealed partial record ThermostatFanStateReport : IZWaveCommand<Thermostat
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "FanOperatingState", Label = "Fan Operating State", Number = (byte)FanOperatingState, Text = ZWaveEnumLabels.Get(FanOperatingState), TextId = ZWaveEnumLabels.GetId(FanOperatingState) },
+        new() { Id = "FanOperatingState", Label = "Fan Operating State", Number = (byte)FanOperatingState, Text = ZWaveEnumLabels.Get(FanOperatingState)?.Label, TextId = ZWaveEnumLabels.Get(FanOperatingState)?.Id },
     ];
 }
 
@@ -146,36 +146,19 @@ public sealed partial record ThermostatFanStateReport : IZWaveCommand<Thermostat
 internal static partial class ZWaveEnumLabels
 {
     /// <summary>
-    /// Gets the label of a ThermostatFanStateFanOperatingState value, or null for a value without one.
+    /// Gets the label and member name of a ThermostatFanStateFanOperatingState value, or null for a value without a label.
     /// </summary>
-    public static string? Get(ThermostatFanStateFanOperatingState? value) => value switch
+    public static (string Label, string Id)? Get(ThermostatFanStateFanOperatingState? value) => value switch
     {
-        ThermostatFanStateFanOperatingState.Idle => "Idle",
-        ThermostatFanStateFanOperatingState.Running => "Running",
-        ThermostatFanStateFanOperatingState.RunningHigh => "Running High",
-        ThermostatFanStateFanOperatingState.RunningMedium => "Running Medium",
-        ThermostatFanStateFanOperatingState.Circulation => "Circulation",
-        ThermostatFanStateFanOperatingState.HumidityCirculation => "Humidity Circulation",
-        ThermostatFanStateFanOperatingState.RightLeftCirculation => "Right-Left Circulation",
-        ThermostatFanStateFanOperatingState.UpDownCirculation => "Up-Down Circulation",
-        ThermostatFanStateFanOperatingState.QuietCirculation => "Quiet Circulation",
-        _ => null
-    };
-
-    /// <summary>
-    /// Gets the member name of a ThermostatFanStateFanOperatingState value that has a label, or null.
-    /// </summary>
-    public static string? GetId(ThermostatFanStateFanOperatingState? value) => value switch
-    {
-        ThermostatFanStateFanOperatingState.Idle => "Idle",
-        ThermostatFanStateFanOperatingState.Running => "Running",
-        ThermostatFanStateFanOperatingState.RunningHigh => "RunningHigh",
-        ThermostatFanStateFanOperatingState.RunningMedium => "RunningMedium",
-        ThermostatFanStateFanOperatingState.Circulation => "Circulation",
-        ThermostatFanStateFanOperatingState.HumidityCirculation => "HumidityCirculation",
-        ThermostatFanStateFanOperatingState.RightLeftCirculation => "RightLeftCirculation",
-        ThermostatFanStateFanOperatingState.UpDownCirculation => "UpDownCirculation",
-        ThermostatFanStateFanOperatingState.QuietCirculation => "QuietCirculation",
+        ThermostatFanStateFanOperatingState.Idle => ("Idle", "Idle"),
+        ThermostatFanStateFanOperatingState.Running => ("Running", "Running"),
+        ThermostatFanStateFanOperatingState.RunningHigh => ("Running High", "RunningHigh"),
+        ThermostatFanStateFanOperatingState.RunningMedium => ("Running Medium", "RunningMedium"),
+        ThermostatFanStateFanOperatingState.Circulation => ("Circulation", "Circulation"),
+        ThermostatFanStateFanOperatingState.HumidityCirculation => ("Humidity Circulation", "HumidityCirculation"),
+        ThermostatFanStateFanOperatingState.RightLeftCirculation => ("Right-Left Circulation", "RightLeftCirculation"),
+        ThermostatFanStateFanOperatingState.UpDownCirculation => ("Up-Down Circulation", "UpDownCirculation"),
+        ThermostatFanStateFanOperatingState.QuietCirculation => ("Quiet Circulation", "QuietCirculation"),
         _ => null
     };
 }

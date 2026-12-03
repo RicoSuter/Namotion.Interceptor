@@ -220,7 +220,7 @@ public sealed partial record ThermostatFanModeReport : IZWaveCommand<ThermostatF
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "FanMode", Label = "Fan Mode", Number = (byte)FanMode, Text = ZWaveEnumLabels.Get(FanMode), TextId = ZWaveEnumLabels.GetId(FanMode) },
+        new() { Id = "FanMode", Label = "Fan Mode", Number = (byte)FanMode, Text = ZWaveEnumLabels.Get(FanMode)?.Label, TextId = ZWaveEnumLabels.Get(FanMode)?.Id },
         new() { Id = "Off", Label = "Off", Number = ZWaveReportValues.Number(Off) },
     ];
 }
@@ -322,42 +322,22 @@ public sealed partial record ThermostatFanModeSupportedReport : IZWaveCommand<Th
 internal static partial class ZWaveEnumLabels
 {
     /// <summary>
-    /// Gets the label of a ThermostatFanModeFanMode value, or null for a value without one.
+    /// Gets the label and member name of a ThermostatFanModeFanMode value, or null for a value without a label.
     /// </summary>
-    public static string? Get(ThermostatFanModeFanMode? value) => value switch
+    public static (string Label, string Id)? Get(ThermostatFanModeFanMode? value) => value switch
     {
-        ThermostatFanModeFanMode.AutoLow => "Auto Low",
-        ThermostatFanModeFanMode.Low => "Low",
-        ThermostatFanModeFanMode.AutoHigh => "Auto High",
-        ThermostatFanModeFanMode.High => "High",
-        ThermostatFanModeFanMode.AutoMedium => "Auto Medium",
-        ThermostatFanModeFanMode.Medium => "Medium",
-        ThermostatFanModeFanMode.Circulation => "Circulation",
-        ThermostatFanModeFanMode.Humidity => "Humidity",
-        ThermostatFanModeFanMode.LeftRight => "Left Right",
-        ThermostatFanModeFanMode.UpDown => "Up Down",
-        ThermostatFanModeFanMode.Quiet => "Quiet",
-        ThermostatFanModeFanMode.ExternalCirculation => "External Circulation",
-        _ => null
-    };
-
-    /// <summary>
-    /// Gets the member name of a ThermostatFanModeFanMode value that has a label, or null.
-    /// </summary>
-    public static string? GetId(ThermostatFanModeFanMode? value) => value switch
-    {
-        ThermostatFanModeFanMode.AutoLow => "AutoLow",
-        ThermostatFanModeFanMode.Low => "Low",
-        ThermostatFanModeFanMode.AutoHigh => "AutoHigh",
-        ThermostatFanModeFanMode.High => "High",
-        ThermostatFanModeFanMode.AutoMedium => "AutoMedium",
-        ThermostatFanModeFanMode.Medium => "Medium",
-        ThermostatFanModeFanMode.Circulation => "Circulation",
-        ThermostatFanModeFanMode.Humidity => "Humidity",
-        ThermostatFanModeFanMode.LeftRight => "LeftRight",
-        ThermostatFanModeFanMode.UpDown => "UpDown",
-        ThermostatFanModeFanMode.Quiet => "Quiet",
-        ThermostatFanModeFanMode.ExternalCirculation => "ExternalCirculation",
+        ThermostatFanModeFanMode.AutoLow => ("Auto Low", "AutoLow"),
+        ThermostatFanModeFanMode.Low => ("Low", "Low"),
+        ThermostatFanModeFanMode.AutoHigh => ("Auto High", "AutoHigh"),
+        ThermostatFanModeFanMode.High => ("High", "High"),
+        ThermostatFanModeFanMode.AutoMedium => ("Auto Medium", "AutoMedium"),
+        ThermostatFanModeFanMode.Medium => ("Medium", "Medium"),
+        ThermostatFanModeFanMode.Circulation => ("Circulation", "Circulation"),
+        ThermostatFanModeFanMode.Humidity => ("Humidity", "Humidity"),
+        ThermostatFanModeFanMode.LeftRight => ("Left Right", "LeftRight"),
+        ThermostatFanModeFanMode.UpDown => ("Up Down", "UpDown"),
+        ThermostatFanModeFanMode.Quiet => ("Quiet", "Quiet"),
+        ThermostatFanModeFanMode.ExternalCirculation => ("External Circulation", "ExternalCirculation"),
         _ => null
     };
 }

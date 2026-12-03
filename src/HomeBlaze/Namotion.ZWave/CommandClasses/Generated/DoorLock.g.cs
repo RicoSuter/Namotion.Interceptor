@@ -344,13 +344,13 @@ public sealed partial record DoorLockOperationReport : IZWaveCommand<DoorLockOpe
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "CurrentDoorLockMode", Label = "Current Door Lock Mode", Number = (byte)CurrentDoorLockMode, Text = ZWaveEnumLabels.Get(CurrentDoorLockMode), TextId = ZWaveEnumLabels.GetId(CurrentDoorLockMode) },
+        new() { Id = "CurrentDoorLockMode", Label = "Current Door Lock Mode", Number = (byte)CurrentDoorLockMode, Text = ZWaveEnumLabels.Get(CurrentDoorLockMode)?.Label, TextId = ZWaveEnumLabels.Get(CurrentDoorLockMode)?.Id },
         new() { Id = "InsideDoorHandlesMode", Label = "Inside Door Handles Mode", Number = InsideDoorHandlesMode },
         new() { Id = "OutsideDoorHandlesMode", Label = "Outside Door Handles Mode", Number = OutsideDoorHandlesMode },
         new() { Id = "DoorCondition", Label = "Door Condition", Number = DoorCondition },
         new() { Id = "RemainingLockTimeMinutes", Label = "Remaining Lock Time Minutes", Number = RemainingLockTimeMinutes },
         new() { Id = "RemainingLockTimeSeconds", Label = "Remaining Lock Time Seconds", Number = RemainingLockTimeSeconds },
-        new() { Id = "TargetDoorLockMode", Label = "Target Door Lock Mode", Number = (byte?)TargetDoorLockMode, Text = ZWaveEnumLabels.Get(TargetDoorLockMode), TextId = ZWaveEnumLabels.GetId(TargetDoorLockMode) },
+        new() { Id = "TargetDoorLockMode", Label = "Target Door Lock Mode", Number = (byte?)TargetDoorLockMode, Text = ZWaveEnumLabels.Get(TargetDoorLockMode)?.Label, TextId = ZWaveEnumLabels.Get(TargetDoorLockMode)?.Id },
     ];
 }
 
@@ -803,66 +803,34 @@ public sealed partial record DoorLockCapabilitiesReport : IZWaveCommand<DoorLock
 internal static partial class ZWaveEnumLabels
 {
     /// <summary>
-    /// Gets the label of a DoorLockCurrentDoorLockMode value, or null for a value without one.
+    /// Gets the label and member name of a DoorLockCurrentDoorLockMode value, or null for a value without a label.
     /// </summary>
-    public static string? Get(DoorLockCurrentDoorLockMode? value) => value switch
+    public static (string Label, string Id)? Get(DoorLockCurrentDoorLockMode? value) => value switch
     {
-        DoorLockCurrentDoorLockMode.DoorUnsecured => "Door Unsecured",
-        DoorLockCurrentDoorLockMode.DoorUnsecuredWithTimeout => "Door Unsecured with timeout",
-        DoorLockCurrentDoorLockMode.DoorUnsecuredForInsideDoorHandles => "Door Unsecured for inside Door Handles",
-        DoorLockCurrentDoorLockMode.DoorUnsecuredForInsideDoorHandlesWithTimeout => "Door Unsecured for inside Door Handles with timeout",
-        DoorLockCurrentDoorLockMode.DoorUnsecuredForOutsideDoorHandles => "Door Unsecured for outside Door Handles",
-        DoorLockCurrentDoorLockMode.DoorUnsecuredForOutsideDoorHandlesWithTimeout => "Door Unsecured for outside Door Handles with timeout",
-        DoorLockCurrentDoorLockMode.DoorModeUnknown => "Door Mode Unknown",
-        DoorLockCurrentDoorLockMode.DoorSecured => "Door Secured",
+        DoorLockCurrentDoorLockMode.DoorUnsecured => ("Door Unsecured", "DoorUnsecured"),
+        DoorLockCurrentDoorLockMode.DoorUnsecuredWithTimeout => ("Door Unsecured with timeout", "DoorUnsecuredWithTimeout"),
+        DoorLockCurrentDoorLockMode.DoorUnsecuredForInsideDoorHandles => ("Door Unsecured for inside Door Handles", "DoorUnsecuredForInsideDoorHandles"),
+        DoorLockCurrentDoorLockMode.DoorUnsecuredForInsideDoorHandlesWithTimeout => ("Door Unsecured for inside Door Handles with timeout", "DoorUnsecuredForInsideDoorHandlesWithTimeout"),
+        DoorLockCurrentDoorLockMode.DoorUnsecuredForOutsideDoorHandles => ("Door Unsecured for outside Door Handles", "DoorUnsecuredForOutsideDoorHandles"),
+        DoorLockCurrentDoorLockMode.DoorUnsecuredForOutsideDoorHandlesWithTimeout => ("Door Unsecured for outside Door Handles with timeout", "DoorUnsecuredForOutsideDoorHandlesWithTimeout"),
+        DoorLockCurrentDoorLockMode.DoorModeUnknown => ("Door Mode Unknown", "DoorModeUnknown"),
+        DoorLockCurrentDoorLockMode.DoorSecured => ("Door Secured", "DoorSecured"),
         _ => null
     };
 
     /// <summary>
-    /// Gets the member name of a DoorLockCurrentDoorLockMode value that has a label, or null.
+    /// Gets the label and member name of a DoorLockTargetDoorLockMode value, or null for a value without a label.
     /// </summary>
-    public static string? GetId(DoorLockCurrentDoorLockMode? value) => value switch
+    public static (string Label, string Id)? Get(DoorLockTargetDoorLockMode? value) => value switch
     {
-        DoorLockCurrentDoorLockMode.DoorUnsecured => "DoorUnsecured",
-        DoorLockCurrentDoorLockMode.DoorUnsecuredWithTimeout => "DoorUnsecuredWithTimeout",
-        DoorLockCurrentDoorLockMode.DoorUnsecuredForInsideDoorHandles => "DoorUnsecuredForInsideDoorHandles",
-        DoorLockCurrentDoorLockMode.DoorUnsecuredForInsideDoorHandlesWithTimeout => "DoorUnsecuredForInsideDoorHandlesWithTimeout",
-        DoorLockCurrentDoorLockMode.DoorUnsecuredForOutsideDoorHandles => "DoorUnsecuredForOutsideDoorHandles",
-        DoorLockCurrentDoorLockMode.DoorUnsecuredForOutsideDoorHandlesWithTimeout => "DoorUnsecuredForOutsideDoorHandlesWithTimeout",
-        DoorLockCurrentDoorLockMode.DoorModeUnknown => "DoorModeUnknown",
-        DoorLockCurrentDoorLockMode.DoorSecured => "DoorSecured",
-        _ => null
-    };
-
-    /// <summary>
-    /// Gets the label of a DoorLockTargetDoorLockMode value, or null for a value without one.
-    /// </summary>
-    public static string? Get(DoorLockTargetDoorLockMode? value) => value switch
-    {
-        DoorLockTargetDoorLockMode.DoorUnsecured => "Door Unsecured",
-        DoorLockTargetDoorLockMode.DoorUnsecuredWithTimeout => "Door Unsecured with timeout",
-        DoorLockTargetDoorLockMode.DoorUnsecuredForInsideDoorHandles => "Door Unsecured for inside Door Handles",
-        DoorLockTargetDoorLockMode.DoorUnsecuredForInsideDoorHandlesWithTimeout => "Door Unsecured for inside Door Handles with timeout",
-        DoorLockTargetDoorLockMode.DoorUnsecuredForOutsideDoorHandles => "Door Unsecured for outside Door Handles",
-        DoorLockTargetDoorLockMode.DoorUnsecuredForOutsideDoorHandlesWithTimeout => "Door Unsecured for outside Door Handles with timeout",
-        DoorLockTargetDoorLockMode.DoorModeUnknown => "Door Mode Unknown",
-        DoorLockTargetDoorLockMode.DoorSecured => "Door Secured",
-        _ => null
-    };
-
-    /// <summary>
-    /// Gets the member name of a DoorLockTargetDoorLockMode value that has a label, or null.
-    /// </summary>
-    public static string? GetId(DoorLockTargetDoorLockMode? value) => value switch
-    {
-        DoorLockTargetDoorLockMode.DoorUnsecured => "DoorUnsecured",
-        DoorLockTargetDoorLockMode.DoorUnsecuredWithTimeout => "DoorUnsecuredWithTimeout",
-        DoorLockTargetDoorLockMode.DoorUnsecuredForInsideDoorHandles => "DoorUnsecuredForInsideDoorHandles",
-        DoorLockTargetDoorLockMode.DoorUnsecuredForInsideDoorHandlesWithTimeout => "DoorUnsecuredForInsideDoorHandlesWithTimeout",
-        DoorLockTargetDoorLockMode.DoorUnsecuredForOutsideDoorHandles => "DoorUnsecuredForOutsideDoorHandles",
-        DoorLockTargetDoorLockMode.DoorUnsecuredForOutsideDoorHandlesWithTimeout => "DoorUnsecuredForOutsideDoorHandlesWithTimeout",
-        DoorLockTargetDoorLockMode.DoorModeUnknown => "DoorModeUnknown",
-        DoorLockTargetDoorLockMode.DoorSecured => "DoorSecured",
+        DoorLockTargetDoorLockMode.DoorUnsecured => ("Door Unsecured", "DoorUnsecured"),
+        DoorLockTargetDoorLockMode.DoorUnsecuredWithTimeout => ("Door Unsecured with timeout", "DoorUnsecuredWithTimeout"),
+        DoorLockTargetDoorLockMode.DoorUnsecuredForInsideDoorHandles => ("Door Unsecured for inside Door Handles", "DoorUnsecuredForInsideDoorHandles"),
+        DoorLockTargetDoorLockMode.DoorUnsecuredForInsideDoorHandlesWithTimeout => ("Door Unsecured for inside Door Handles with timeout", "DoorUnsecuredForInsideDoorHandlesWithTimeout"),
+        DoorLockTargetDoorLockMode.DoorUnsecuredForOutsideDoorHandles => ("Door Unsecured for outside Door Handles", "DoorUnsecuredForOutsideDoorHandles"),
+        DoorLockTargetDoorLockMode.DoorUnsecuredForOutsideDoorHandlesWithTimeout => ("Door Unsecured for outside Door Handles with timeout", "DoorUnsecuredForOutsideDoorHandlesWithTimeout"),
+        DoorLockTargetDoorLockMode.DoorModeUnknown => ("Door Mode Unknown", "DoorModeUnknown"),
+        DoorLockTargetDoorLockMode.DoorSecured => ("Door Secured", "DoorSecured"),
         _ => null
     };
 }

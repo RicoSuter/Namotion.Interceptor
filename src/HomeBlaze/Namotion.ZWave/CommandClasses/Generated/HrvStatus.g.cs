@@ -168,7 +168,7 @@ public sealed partial record HrvStatusReport : IZWaveCommand<HrvStatusReport>, I
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "StatusParameter", Label = "Status Parameter", Number = (byte)StatusParameter, Text = ZWaveEnumLabels.Get(StatusParameter), TextId = ZWaveEnumLabels.GetId(StatusParameter), IsKey = true },
+        new() { Id = "StatusParameter", Label = "Status Parameter", Number = (byte)StatusParameter, Text = ZWaveEnumLabels.Get(StatusParameter)?.Label, TextId = ZWaveEnumLabels.Get(StatusParameter)?.Id, IsKey = true },
         new() { Id = "Value", Label = "Value", Number = ZWaveReportValues.DecodeNumber(Value, Precision, Size), Scale = (int?)Scale },
     ];
 
@@ -293,32 +293,17 @@ public sealed partial record HrvStatusSupportedReport : IZWaveCommand<HrvStatusS
 internal static partial class ZWaveEnumLabels
 {
     /// <summary>
-    /// Gets the label of a HrvStatusStatusParameter value, or null for a value without one.
+    /// Gets the label and member name of a HrvStatusStatusParameter value, or null for a value without a label.
     /// </summary>
-    public static string? Get(HrvStatusStatusParameter? value) => value switch
+    public static (string Label, string Id)? Get(HrvStatusStatusParameter? value) => value switch
     {
-        HrvStatusStatusParameter.OutdoorAirTemperature => "Outdoor Air temperature",
-        HrvStatusStatusParameter.SupplyAirTemperature => "Supply Air temperature",
-        HrvStatusStatusParameter.ExhaustAirTemperature => "Exhaust Air temperature",
-        HrvStatusStatusParameter.DischargeAirTemperature => "Discharge Air temperature",
-        HrvStatusStatusParameter.RoomTemperature => "Room temperature",
-        HrvStatusStatusParameter.RelativeHumidityInRoom => "Relative Humidity in room",
-        HrvStatusStatusParameter.RemainingFilterLife => "Remaining filter life",
-        _ => null
-    };
-
-    /// <summary>
-    /// Gets the member name of a HrvStatusStatusParameter value that has a label, or null.
-    /// </summary>
-    public static string? GetId(HrvStatusStatusParameter? value) => value switch
-    {
-        HrvStatusStatusParameter.OutdoorAirTemperature => "OutdoorAirTemperature",
-        HrvStatusStatusParameter.SupplyAirTemperature => "SupplyAirTemperature",
-        HrvStatusStatusParameter.ExhaustAirTemperature => "ExhaustAirTemperature",
-        HrvStatusStatusParameter.DischargeAirTemperature => "DischargeAirTemperature",
-        HrvStatusStatusParameter.RoomTemperature => "RoomTemperature",
-        HrvStatusStatusParameter.RelativeHumidityInRoom => "RelativeHumidityInRoom",
-        HrvStatusStatusParameter.RemainingFilterLife => "RemainingFilterLife",
+        HrvStatusStatusParameter.OutdoorAirTemperature => ("Outdoor Air temperature", "OutdoorAirTemperature"),
+        HrvStatusStatusParameter.SupplyAirTemperature => ("Supply Air temperature", "SupplyAirTemperature"),
+        HrvStatusStatusParameter.ExhaustAirTemperature => ("Exhaust Air temperature", "ExhaustAirTemperature"),
+        HrvStatusStatusParameter.DischargeAirTemperature => ("Discharge Air temperature", "DischargeAirTemperature"),
+        HrvStatusStatusParameter.RoomTemperature => ("Room temperature", "RoomTemperature"),
+        HrvStatusStatusParameter.RelativeHumidityInRoom => ("Relative Humidity in room", "RelativeHumidityInRoom"),
+        HrvStatusStatusParameter.RemainingFilterLife => ("Remaining filter life", "RemainingFilterLife"),
         _ => null
     };
 }

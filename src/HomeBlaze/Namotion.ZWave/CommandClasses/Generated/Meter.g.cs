@@ -302,8 +302,8 @@ public sealed partial record MeterReport : IZWaveCommand<MeterReport>, IZWaveVal
         var unit = ScaleDefinition?.Unit;
         return
         [
-            new() { Id = "MeterType", Label = "Meter Type", Number = (byte)MeterType, Text = ZWaveEnumLabels.Get(MeterType), TextId = ZWaveEnumLabels.GetId(MeterType), IsKey = true },
-            new() { Id = "RateType", Label = "Rate Type", Number = (byte)RateType, Text = ZWaveEnumLabels.Get(RateType), TextId = ZWaveEnumLabels.GetId(RateType), IsKey = true },
+            new() { Id = "MeterType", Label = "Meter Type", Number = (byte)MeterType, Text = ZWaveEnumLabels.Get(MeterType)?.Label, TextId = ZWaveEnumLabels.Get(MeterType)?.Id, IsKey = true },
+            new() { Id = "RateType", Label = "Rate Type", Number = (byte)RateType, Text = ZWaveEnumLabels.Get(RateType)?.Label, TextId = ZWaveEnumLabels.Get(RateType)?.Id, IsKey = true },
             new() { Id = "MeterValue", Label = "Meter Value", Number = ZWaveReportValues.DecodeNumber(MeterValue, Precision), Unit = unit, Scale = (int?)Scale },
             new() { Id = "DeltaTime", Label = "Delta Time", Number = DeltaTime },
             new() { Id = "PreviousMeterValue", Label = "Previous Meter Value", Number = ZWaveReportValues.DecodeNumber(PreviousMeterValue, Precision), Unit = unit, Scale = (int?)Scale },
@@ -630,48 +630,25 @@ public sealed partial record MeterReset : IZWaveCommand<MeterReset>
 internal static partial class ZWaveEnumLabels
 {
     /// <summary>
-    /// Gets the label of a MeterReportRateType value, or null for a value without one.
+    /// Gets the label and member name of a MeterReportRateType value, or null for a value without a label.
     /// </summary>
-    public static string? Get(MeterReportRateType? value) => value switch
+    public static (string Label, string Id)? Get(MeterReportRateType? value) => value switch
     {
-        MeterReportRateType.Import => "Import",
-        MeterReportRateType.Export => "Export",
+        MeterReportRateType.Import => ("Import", "Import"),
+        MeterReportRateType.Export => ("Export", "Export"),
         _ => null
     };
 
     /// <summary>
-    /// Gets the member name of a MeterReportRateType value that has a label, or null.
+    /// Gets the label and member name of a MeterType value, or null for a value without a label.
     /// </summary>
-    public static string? GetId(MeterReportRateType? value) => value switch
+    public static (string Label, string Id)? Get(MeterType? value) => value switch
     {
-        MeterReportRateType.Import => "Import",
-        MeterReportRateType.Export => "Export",
-        _ => null
-    };
-
-    /// <summary>
-    /// Gets the label of a MeterType value, or null for a value without one.
-    /// </summary>
-    public static string? Get(MeterType? value) => value switch
-    {
-        MeterType.ElectricMeter => "Electric meter",
-        MeterType.GasMeter => "Gas meter",
-        MeterType.WaterMeter => "Water meter",
-        MeterType.HeatingMeter => "Heating meter",
-        MeterType.CoolingMeter => "Cooling meter",
-        _ => null
-    };
-
-    /// <summary>
-    /// Gets the member name of a MeterType value that has a label, or null.
-    /// </summary>
-    public static string? GetId(MeterType? value) => value switch
-    {
-        MeterType.ElectricMeter => "ElectricMeter",
-        MeterType.GasMeter => "GasMeter",
-        MeterType.WaterMeter => "WaterMeter",
-        MeterType.HeatingMeter => "HeatingMeter",
-        MeterType.CoolingMeter => "CoolingMeter",
+        MeterType.ElectricMeter => ("Electric meter", "ElectricMeter"),
+        MeterType.GasMeter => ("Gas meter", "GasMeter"),
+        MeterType.WaterMeter => ("Water meter", "WaterMeter"),
+        MeterType.HeatingMeter => ("Heating meter", "HeatingMeter"),
+        MeterType.CoolingMeter => ("Cooling meter", "CoolingMeter"),
         _ => null
     };
 }
