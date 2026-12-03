@@ -19,7 +19,7 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
         // Arrange
         var role = Graph.GetRole("kitchen");
         role.Includes = [BuiltInRoles.ReaderName];
-        role.Allow = [new PermissionRule { Members = ["TurnOn"], Tags = ["state"], Actions = [PermissionAction.Read, new PermissionAction("run")] }];
+        role.Allow = [new PermissionRule { Paths = ["**/TurnOn"], Tags = ["state"], Actions = [PermissionAction.Read, new PermissionAction("run")] }];
 
         // Act
         var component = RenderEditor(role);
@@ -27,7 +27,7 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
         // Assert
         var removeButtons = component.FindAll(".mud-chip .mud-chip-close-button");
         Assert.Equal(
-            ["Remove reader", "Remove TurnOn", "Remove state", "Remove run"],
+            ["Remove reader", "Remove **/TurnOn", "Remove state", "Remove run"],
             removeButtons.Select(button => button.GetAttribute("aria-label")));
         Assert.All(removeButtons, button => Assert.Null(button.GetAttribute("tabindex")));
     }
@@ -37,24 +37,24 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
     {
         // Arrange
         var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Members = ["TurnOn", "TurnOff"], Actions = [PermissionAction.Read] }];
+        role.Allow = [new PermissionRule { Paths = ["**/TurnOn", "**/TurnOff"], Actions = [PermissionAction.Read] }];
         var component = RenderEditor(role);
 
         // Act
-        await component.Find($"[data-testid='{Card}'] button[aria-label='Remove TurnOn']").ClickAsync(new MouseEventArgs());
+        await component.Find($"[data-testid='{Card}'] button[aria-label='Remove **/TurnOn']").ClickAsync(new MouseEventArgs());
 
         // Assert
-        Assert.Equal(["TurnOff"], component.Instance.GetEditedRole().Allow[0].Members.ToArray());
+        Assert.Equal(["**/TurnOff"], component.Instance.GetEditedRole().Allow[0].Paths.ToArray());
     }
 
     [Theory]
-    [InlineData("rule-members")]
+    [InlineData("rule-paths")]
     [InlineData("rule-types")]
     public async Task WhenBackspaceIsPressedInTheEmptyField_ThenTheLastChipIsRemoved(string input)
     {
         // Arrange
         var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Types = ["TestRoot", "Role"], Members = ["TurnOn", "TurnOff"], Actions = [PermissionAction.Read] }];
+        role.Allow = [new PermissionRule { Types = ["TestRoot", "Role"], Paths = ["**/TurnOn", "**/TurnOff"], Actions = [PermissionAction.Read] }];
         var component = RenderEditor(role);
 
         // Act
@@ -62,17 +62,17 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
 
         // Assert
         var rule = component.Instance.GetEditedRole().Allow[0];
-        Assert.Equal(input == "rule-members" ? ["TurnOn"] : ["TestRoot"], input == "rule-members" ? rule.Members.ToArray() : rule.Types.ToArray());
+        Assert.Equal(input == "rule-paths" ? ["**/TurnOn"] : ["TestRoot"], input == "rule-paths" ? rule.Paths.ToArray() : rule.Types.ToArray());
     }
 
     [Theory]
-    [InlineData("rule-members")]
+    [InlineData("rule-paths")]
     [InlineData("rule-types")]
     public async Task WhenBackspaceIsPressedInAFieldWithText_ThenNoChipIsRemoved(string input)
     {
         // Arrange
         var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Types = ["TestRoot"], Members = ["TurnOn"], Actions = [PermissionAction.Read] }];
+        role.Allow = [new PermissionRule { Types = ["TestRoot"], Paths = ["**/TurnOn"], Actions = [PermissionAction.Read] }];
         var component = RenderEditor(role);
         await FindInput(component, input).InputAsync(new ChangeEventArgs { Value = "Te" });
 
@@ -82,17 +82,17 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
         // Assert
         var rule = component.Instance.GetEditedRole().Allow[0];
         Assert.Equal(["TestRoot"], rule.Types.ToArray());
-        Assert.Equal(["TurnOn"], rule.Members.ToArray());
+        Assert.Equal(["**/TurnOn"], rule.Paths.ToArray());
     }
 
     [Theory]
-    [InlineData("rule-members")]
+    [InlineData("rule-paths")]
     [InlineData("rule-types")]
     public async Task WhenBackspaceIsHeldDownInTheEmptyField_ThenOnlyTheLastChipIsRemoved(string input)
     {
         // Arrange
         var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Types = ["TestRoot", "Role", "TestDevice"], Members = ["TurnOn", "TurnOff", "Toggle"], Actions = [PermissionAction.Read] }];
+        role.Allow = [new PermissionRule { Types = ["TestRoot", "Role", "TestDevice"], Paths = ["**/TurnOn", "**/TurnOff", "**/Toggle"], Actions = [PermissionAction.Read] }];
         var component = RenderEditor(role);
 
         // Act
@@ -102,17 +102,17 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
 
         // Assert
         var rule = component.Instance.GetEditedRole().Allow[0];
-        Assert.Equal(input == "rule-members" ? ["TurnOn", "TurnOff"] : ["TestRoot", "Role"], input == "rule-members" ? rule.Members.ToArray() : rule.Types.ToArray());
+        Assert.Equal(input == "rule-paths" ? ["**/TurnOn", "**/TurnOff"] : ["TestRoot", "Role"], input == "rule-paths" ? rule.Paths.ToArray() : rule.Types.ToArray());
     }
 
     [Theory]
-    [InlineData("rule-members")]
+    [InlineData("rule-paths")]
     [InlineData("rule-types")]
     public async Task WhenTheRemoveButtonOfTheLastChipIsPressed_ThenTheFieldGetsTheFocus(string input)
     {
         // Arrange
         var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Types = ["TestRoot", "Role"], Members = ["TurnOn", "TurnOff"], Actions = [PermissionAction.Read] }];
+        role.Allow = [new PermissionRule { Types = ["TestRoot", "Role"], Paths = ["**/TurnOn", "**/TurnOff"], Actions = [PermissionAction.Read] }];
         var component = RenderEditor(role);
 
         // Act
@@ -128,14 +128,14 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
     {
         // Arrange
         var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Members = ["TurnOn", "TurnOff"], Actions = [PermissionAction.Read] }];
+        role.Allow = [new PermissionRule { Paths = ["**/TurnOn", "**/TurnOff"], Actions = [PermissionAction.Read] }];
         var component = RenderEditor(role);
 
         // Act
-        await RemoveChipAsync(component, Card, "rule-members", 0);
+        await RemoveChipAsync(component, Card, "rule-paths", 0);
 
         // Assert
-        Assert.Equal(["TurnOff"], component.Instance.GetEditedRole().Allow[0].Members.ToArray());
+        Assert.Equal(["**/TurnOff"], component.Instance.GetEditedRole().Allow[0].Paths.ToArray());
         Assert.Empty(JSInterop.Invocations["Blazor._internal.domWrapper.focus"]);
     }
 

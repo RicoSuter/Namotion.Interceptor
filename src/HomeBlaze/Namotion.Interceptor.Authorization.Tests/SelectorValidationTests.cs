@@ -6,19 +6,19 @@ namespace Namotion.Interceptor.Authorization.Tests;
 public class SelectorValidationTests
 {
     [Theory]
-    [InlineData("Password ")]
-    [InlineData(" Password")]
-    [InlineData("Pass\u200Bword")]
-    [InlineData("Pass\u0007word")]
-    public void WhenAMemberSelectorHasOuterWhitespaceOrAnInvisibleCharacter_ThenCompileThrows(string value)
+    [InlineData("**/Password ")]
+    [InlineData(" **/Password")]
+    [InlineData("**/Pass\u200Bword")]
+    [InlineData("**/Pass\u0007word")]
+    [InlineData("\u200BWifi/**")]
+    public void WhenAPathSelectorHasOuterWhitespaceOrAnInvisibleCharacter_ThenCompileThrows(string value)
     {
         // Arrange
-        var role = Role("Reader", deny: [Rule([PermissionAction.Read], members: [value])]);
+        var role = Role("Reader", deny: [Rule([PermissionAction.Read], paths: [value])]);
 
         // Act & Assert
         var exception = Assert.Throws<AuthorizationException>(() => Compile(role));
-        Assert.Contains("'Reader'", exception.Message);
-        Assert.Contains("member", exception.Message);
+        Assert.Equal($"A rule of role 'Reader' has the path '{value}' with leading or trailing whitespace or an invisible character.", exception.Message);
     }
 
     [Theory]
@@ -96,21 +96,9 @@ public class SelectorValidationTests
         Assert.Contains("'Agent'", exception.Message);
     }
 
-    [Fact]
-    public void WhenAPathPatternContainsAnInvisibleCharacter_ThenCompileThrows()
-    {
-        // Arrange
-        var role = Role("Reader", deny: [Rule([PermissionAction.Read], paths: ["/\u200BWifi/**"])]);
-
-        // Act & Assert
-        var exception = Assert.Throws<AuthorizationException>(() => Compile(role));
-        Assert.Contains("'Reader'", exception.Message);
-        Assert.Contains("invisible", exception.Message);
-    }
-
     [Theory]
-    [InlineData("member", "Pass*")]
-    [InlineData("member", "*word")]
+    [InlineData("path", "**/Pass*")]
+    [InlineData("path", "**/*word")]
     [InlineData("type", "Namotion.Interceptor.Authorization.Tests.Models.*")]
     [InlineData("type", "Namotion.Interceptor.Authorization.Tests.Models.Light")]
     [InlineData("type", "Namotion.Interceptor.Authorization.Tests.Outer+Nested")]
@@ -118,17 +106,16 @@ public class SelectorValidationTests
     [InlineData("tag", "secret-data")]
     [InlineData("tag", "area:kitchen")]
     [InlineData("tag", "gr\u00FC\u00DFe")]
-    [InlineData("member", "Pa\u00DFwort")]
-    [InlineData("path", "/Rooms[Kitchen]/**")]
-    [InlineData("path", "/Rooms['it''s']/*")]
-    [InlineData("path", "/Rooms['']/**")]
-    [InlineData("path", "/Zimmer[K\u00FCche]/Sensor")]
+    [InlineData("path", "**/Pa\u00DFwort")]
+    [InlineData("path", "Rooms[Kitchen]/**")]
+    [InlineData("path", "Rooms['it''s']/*")]
+    [InlineData("path", "Rooms['']/**")]
+    [InlineData("path", "Zimmer[K\u00FCche]/Sensor")]
     public void WhenASelectorIsLegitimate_ThenCompileSucceeds(string kind, string value)
     {
         // Arrange
         var rule = kind switch
         {
-            "member" => Rule([PermissionAction.Read], members: [value]),
             "type" => Rule([PermissionAction.Read], types: [value]),
             "tag" => Rule([PermissionAction.Read], tags: [value]),
             _ => Rule([PermissionAction.Read], paths: [value])

@@ -74,7 +74,7 @@ public class RulePathProviderTests
         {
             Name = "NoUnit",
             Includes = [BuiltInRoles.OperatorName],
-            Deny = deniesUnit ? [new PermissionRule { Paths = ["/Thing/Temperature@Unit"], Actions = [PermissionAction.Read] }] : []
+            Deny = deniesUnit ? [new PermissionRule { Paths = ["Thing/Temperature@Unit"], Actions = [PermissionAction.Read] }] : []
         };
         var configuration = new McpServerConfiguration
         {

@@ -62,7 +62,7 @@ public class HomeBlazeMcpSubjectEnricherTests
         {
             Name = "NoTitle",
             Includes = [BuiltInRoles.OperatorName],
-            Deny = deniesTitle ? [new PermissionRule { Members = [nameof(TitledTestDevice.Title)], Actions = [PermissionAction.Read] }] : []
+            Deny = deniesTitle ? [new PermissionRule { Paths = ["**/" + nameof(TitledTestDevice.Title)], Actions = [PermissionAction.Read] }] : []
         };
         var enricher = new HomeBlazeMcpSubjectEnricher([], CreateConfiguration(TestAccessPolicies.Create(role.Name, device, role)), isReadOnly: false);
 
@@ -376,7 +376,7 @@ public class HomeBlazeMcpSubjectEnricherTests
         {
             Name = "NoSecret",
             Includes = [BuiltInRoles.OperatorName],
-            Deny = [new PermissionRule { Members = [nameof(TestHolder.Secret)], Actions = [PermissionAction.Read] }]
+            Deny = [new PermissionRule { Paths = ["**/" + nameof(TestHolder.Secret)], Actions = [PermissionAction.Read] }]
         };
         return TestAccessPolicies.Create(role.Name, root, role);
     }

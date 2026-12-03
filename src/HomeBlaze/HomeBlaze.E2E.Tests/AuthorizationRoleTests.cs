@@ -30,7 +30,7 @@ public class AuthorizationRoleTests
     private const string RenamedRoleName = "state-watcher";
     private const string TypeName = "IConfigurable";
     private const string FolderPath = "/Agents";
-    private const string FolderPattern = "/Agents/**";
+    private const string FolderPattern = "Agents/**";
 
     private readonly PlaywrightFixture _fixture;
     private readonly ITestOutputHelper _output;
@@ -353,7 +353,7 @@ public class AuthorizationRoleTests
 
     private static string DescribeRules(IReadOnlyList<PermissionRule>? rules) =>
         "[" + string.Join(", ", (rules ?? []).Select(rule =>
-            $"paths=[{string.Join(",", rule.Paths)}] types=[{string.Join(",", rule.Types)}] members=[{string.Join(",", rule.Members)}] " +
+            $"paths=[{string.Join(",", rule.Paths)}] types=[{string.Join(",", rule.Types)}] " +
             $"tags=[{string.Join(",", rule.Tags)}] actions=[{string.Join(",", rule.Actions)}]")) + "]";
 
     // The server writes the file in place, so a read can see it held or partly written; the poll tries again. A failure

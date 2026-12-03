@@ -25,13 +25,12 @@ internal static class Policies
         => AuthorizationDefinition.Create(roles, systemDeny, KnownActions, SlashPaths, root ?? new Models.Home(), tags ?? TestTags.Default).Compile(roleNames);
 
     public static PermissionRule Rule(
-        PermissionAction[] actions, string[]? paths = null, string[]? types = null, string[]? members = null, string[]? tags = null)
+        PermissionAction[] actions, string[]? paths = null, string[]? types = null, string[]? tags = null)
         => new()
         {
             Actions = [.. actions],
             Paths = paths is null ? [] : [.. paths],
             Types = types is null ? [] : [.. types],
-            Members = members is null ? [] : [.. members],
             Tags = tags is null ? [] : [.. tags]
         };
 

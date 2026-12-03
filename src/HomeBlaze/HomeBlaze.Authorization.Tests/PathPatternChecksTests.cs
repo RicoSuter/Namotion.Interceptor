@@ -25,7 +25,7 @@ public class PathPatternChecksTests
         var role = new AuthorizationRole
         {
             Name = "Custom",
-            Deny = [new PermissionRule { Paths = ["/Kitchen"], Actions = [PermissionAction.Read] }]
+            Deny = [new PermissionRule { Paths = ["Kitchen"], Actions = [PermissionAction.Read] }]
         };
 
         // Act
@@ -42,11 +42,11 @@ public class PathPatternChecksTests
         using var graph = CreateGraph();
 
         // Act
-        var warning = graph.Service.GetDenyPatternWarning("/Devices/Child");
+        var warning = graph.Service.GetDenyPatternWarning("Devices/Child");
 
         // Assert
         Assert.Equal(
-            "Path pattern '/Devices/Child' matches only that member, not what is below it: the members of the subjects it holds keep their access when reached by their own paths. Use '/Devices/Child/**' to deny everything below it as well.",
+            "Path pattern 'Devices/Child' matches only that member, not what is below it: the members of the subjects it holds keep their access when reached by their own paths. Use 'Devices/Child/**' to deny everything below it as well.",
             warning);
     }
 
@@ -57,21 +57,21 @@ public class PathPatternChecksTests
         using var graph = CreateGraph();
 
         // Act
-        var warning = graph.Service.GetDenyPatternWarning("/Devices/Child/Child");
+        var warning = graph.Service.GetDenyPatternWarning("Devices/Child/Child");
 
         // Assert
-        Assert.Contains("'/Devices/Child/Child/**'", warning);
+        Assert.Contains("'Devices/Child/Child/**'", warning);
     }
 
     [Theory]
-    [InlineData("/Devices/Child/**")] // a trailing wildcard
-    [InlineData("/Devices/*/Child")] // an interior wildcard, matching several members
-    [InlineData("/Devices/**/Child")] // an interior wildcard of any depth
-    [InlineData("/Devices/Plain")] // a value, below which is nothing
-    [InlineData("/Devices/Start")] // a method
-    [InlineData("/Devices")] // an entry, which the path pattern warning covers
-    [InlineData("/Devices/Missing")] // nothing
-    [InlineData("Devices/Child")] // invalid
+    [InlineData("Devices/Child/**")] // a trailing wildcard
+    [InlineData("Devices/*/Child")] // an interior wildcard, matching several members
+    [InlineData("Devices/**/Child")] // an interior wildcard of any depth
+    [InlineData("Devices/Plain")] // a value, below which is nothing
+    [InlineData("Devices/Start")] // a method
+    [InlineData("Devices")] // an entry, which the path pattern warning covers
+    [InlineData("Devices/Missing")] // nothing
+    [InlineData("/Devices/Child")] // invalid, as it starts with the separator
     public void WhenADenyPatternLeavesNothingBelowItOut_ThenItHasNoWarning(string pattern)
     {
         // Arrange
@@ -89,11 +89,11 @@ public class PathPatternChecksTests
     {
         // Arrange
         using var graph = CreateGraph();
-        Assert.NotNull(graph.Service.GetDenyPatternWarning("/Devices/Child"));
+        Assert.NotNull(graph.Service.GetDenyPatternWarning("Devices/Child"));
 
         // Act
         graph.Root.Children = new Dictionary<string, IInterceptorSubject>();
-        var warning = graph.Service.GetDenyPatternWarning("/Devices/Child");
+        var warning = graph.Service.GetDenyPatternWarning("Devices/Child");
 
         // Assert
         Assert.Null(warning);
@@ -110,7 +110,7 @@ public class PathPatternChecksTests
         };
 
         // Act
-        var warning = PathPatternChecks.GetDenyWarning("/Kitchen/Broken/Plain", root.TryGetRegisteredSubject()!, new DefaultPathProvider('/'));
+        var warning = PathPatternChecks.GetDenyWarning("Kitchen/Broken/Plain", root.TryGetRegisteredSubject()!, new DefaultPathProvider('/'));
 
         // Assert
         Assert.Null(warning);

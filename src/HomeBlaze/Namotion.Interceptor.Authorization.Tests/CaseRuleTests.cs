@@ -55,13 +55,13 @@ public class CaseRuleTests
     }
 
     [Fact]
-    public void WhenAMemberDiffersInCase_ThenTheRuleDoesNotMatch()
+    public void WhenALocationIndependentPatternDiffersInCase_ThenTheRuleDoesNotMatch()
     {
         // Arrange
         var home = Create();
         var ssid = Member(home.Wifi!, nameof(Wifi.Ssid));
-        var differentCase = Compile(Role("Reader", allow: [Rule(Read, members: ["ssid"])]));
-        var sameCase = Compile(Role("Reader", allow: [Rule(Read, members: ["Ssid"])]));
+        var differentCase = Compile(Role("Reader", allow: [Rule(Read, paths: ["**/ssid"])]));
+        var sameCase = Compile(Role("Reader", allow: [Rule(Read, paths: ["**/Ssid"])]));
 
         // Act
         var differentCaseCanRead = differentCase.CanRead(ssid);
@@ -78,8 +78,8 @@ public class CaseRuleTests
         // Arrange
         var home = Create();
         var ssid = Member(home.Wifi!, nameof(Wifi.Ssid));
-        var differentCase = Compile(home, Role("Reader", allow: [Rule(Read, paths: ["/wifi/ssid"])]));
-        var sameCase = Compile(home, Role("Reader", allow: [Rule(Read, paths: ["/Wifi/Ssid"])]));
+        var differentCase = Compile(home, Role("Reader", allow: [Rule(Read, paths: ["wifi/ssid"])]));
+        var sameCase = Compile(home, Role("Reader", allow: [Rule(Read, paths: ["Wifi/Ssid"])]));
 
         // Act
         var differentCaseCanRead = differentCase.CanRead(ssid);
@@ -91,34 +91,13 @@ public class CaseRuleTests
     }
 
     [Fact]
-    public void WhenAMemberNamesAnAttributeOfAnAttribute_ThenOnlyThatAttributeMatches()
-    {
-        // Arrange
-        var home = Create();
-        var sensor = home.Rooms["Kitchen"].Sensor!;
-        var unit = Attribute(sensor, nameof(Sensor.Temperature), "Unit");
-        var source = unit.TryGetAttribute("Source")!;
-        var policy = Compile(Role("Reader", allow: [Rule(Read, members: ["Temperature@Unit@Source"])]));
-
-        // Act
-        var canReadSource = policy.CanRead(source);
-        var canReadUnit = policy.CanRead(unit);
-        var canReadTemperature = policy.CanRead(Member(sensor, nameof(Sensor.Temperature)));
-
-        // Assert
-        Assert.True(canReadSource);
-        Assert.False(canReadUnit);
-        Assert.False(canReadTemperature);
-    }
-
-    [Fact]
     public void WhenARoleDenyAndASystemDenyBothMatch_ThenTheRoleIsReportedFirst()
     {
         // Arrange
         var home = Create();
-        var roleDeny = Rule(Read, members: ["Ssid"]);
+        var roleDeny = Rule(Read, paths: ["**/Ssid"]);
         var role = Role("Reader", allow: [Rule(Read)], deny: [roleDeny]);
-        var policy = Compile([role], ["Reader"], systemDeny: [Rule(Read, members: ["Ssid"])]);
+        var policy = Compile([role], ["Reader"], systemDeny: [Rule(Read, paths: ["**/Ssid"])]);
 
         // Act
         var decision = policy.Explain(Member(home.Wifi!, nameof(Wifi.Ssid)), PermissionAction.Read);

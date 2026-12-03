@@ -182,7 +182,7 @@ public sealed class RoleOperationsTests : IDisposable
     {
         // Arrange
         var kitchen = _authorization.Roles["kitchen"];
-        var rule = new PermissionRule { Paths = ["/Device/**"], Actions = [PermissionAction.Read] };
+        var rule = new PermissionRule { Paths = ["Device/**"], Actions = [PermissionAction.Read] };
         kitchen.Includes = [BuiltInRoles.ReaderName];
         kitchen.Allow = [rule];
         kitchen.Deny = [rule];
@@ -290,7 +290,7 @@ public sealed class RoleOperationsTests : IDisposable
         var kitchen = _authorization.Roles["kitchen"];
         var garden = _authorization.Roles["garden"];
         var previousRoles = _authorization.Roles;
-        var read = new PermissionRule { Members = [nameof(TagTestSubject.Plain)], Actions = [PermissionAction.Read] };
+        var read = new PermissionRule { Paths = [$"**/{nameof(TagTestSubject.Plain)}"], Actions = [PermissionAction.Read] };
         var write = new PermissionRule { Actions = [PermissionAction.Write] };
 
         // Act
@@ -389,7 +389,7 @@ public sealed class RoleOperationsTests : IDisposable
             // Assert
             var kept = Assert.Single(results, result => result.Edited is not null);
             Assert.Same(kept.Edited, _authorization.Roles["kitchen"]);
-            Assert.Equal([$"Member{kept.Index}"], _authorization.Roles["kitchen"].Allow[0].Members.AsEnumerable());
+            Assert.Equal([$"**/Member{kept.Index}"], _authorization.Roles["kitchen"].Allow[0].Paths.AsEnumerable());
             Assert.All(results.Where(result => result.Edited is null), result => Assert.Equal(ChangedMessage, result.Error));
         }
     }
@@ -428,7 +428,7 @@ public sealed class RoleOperationsTests : IDisposable
         Assert.Equal(2 + (2 * count), _authorization.Roles.Count);
         for (var index = 0; index < count; index++)
         {
-            Assert.Equal([$"Member{index}"], _authorization.Roles[$"edited-{index}"].Allow[0].Members.AsEnumerable());
+            Assert.Equal([$"**/Member{index}"], _authorization.Roles[$"edited-{index}"].Allow[0].Paths.AsEnumerable());
             Assert.Contains($"added-{index}", _authorization.Roles.Keys);
         }
     }
@@ -465,7 +465,7 @@ public sealed class RoleOperationsTests : IDisposable
 
     [Theory]
     [InlineData("missing", null, "missing")]
-    [InlineData(null, "Devices", "must start with the path separator")]
+    [InlineData(null, "/Devices", "starts with the path separator")]
     public void WhenAnEditDoesNotCompile_ThenItIsRefusedWithTheErrorAndChangesNothing(string? include, string? path, string expectedError)
     {
         // Arrange
@@ -486,7 +486,7 @@ public sealed class RoleOperationsTests : IDisposable
         _authorization.Roles = new Dictionary<string, Role>
         {
             ["kitchen"] = new(),
-            ["garden"] = new() { Includes = ["missing", "garden"], Allow = [new PermissionRule { Paths = ["Devices"] }] },
+            ["garden"] = new() { Includes = ["missing", "garden"], Allow = [new PermissionRule { Paths = ["/Devices"] }] },
             ["Not Valid\u200B"] = new()
         };
 
@@ -614,7 +614,7 @@ public sealed class RoleOperationsTests : IDisposable
     {
         try
         {
-            var rule = new PermissionRule { Members = [$"Member{index}"], Actions = [PermissionAction.Read] };
+            var rule = new PermissionRule { Paths = [$"**/Member{index}"], Actions = [PermissionAction.Read] };
             return (index, _authorization.EditRole(role, [], [rule], [], _service), null);
         }
         catch (InvalidOperationException exception)

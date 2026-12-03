@@ -69,7 +69,7 @@ public class HomeBlazeMcpMethodAccessTests
         {
             Name = "NoStatus",
             Includes = [BuiltInRoles.ReaderName],
-            Deny = [new PermissionRule { Members = [QueryName], Actions = [AuthorizationActions.Execute] }]
+            Deny = [new PermissionRule { Paths = ["**/" + QueryName], Actions = [AuthorizationActions.Execute] }]
         };
         var graph = CreateGraph(root => TestAccessPolicies.Create(role.Name, root, role));
 
@@ -89,7 +89,7 @@ public class HomeBlazeMcpMethodAccessTests
         {
             Name = "NoRestart",
             Includes = [BuiltInRoles.OperatorName],
-            Deny = [new PermissionRule { Members = [OperationName], Actions = [PermissionAction.Read] }]
+            Deny = [new PermissionRule { Paths = ["**/" + OperationName], Actions = [PermissionAction.Read] }]
         };
         var graph = CreateGraph(root => TestAccessPolicies.Create(role.Name, root, role));
 
@@ -135,7 +135,7 @@ public class HomeBlazeMcpMethodAccessTests
         {
             Name = "NoUnlock",
             Includes = [BuiltInRoles.OperatorName],
-            Deny = [new PermissionRule { Members = [ConfirmedOperationName], Actions = [PermissionAction.Read] }]
+            Deny = [new PermissionRule { Paths = ["**/" + ConfirmedOperationName], Actions = [PermissionAction.Read] }]
         };
         var graph = CreateGraph(root => TestAccessPolicies.Create(role.Name, root, role));
 
@@ -158,7 +158,7 @@ public class HomeBlazeMcpMethodAccessTests
         {
             Name = "NoChild",
             Includes = [BuiltInRoles.OperatorName],
-            Deny = [new PermissionRule { Members = [nameof(TestThing.Child)], Actions = [PermissionAction.Read] }]
+            Deny = [new PermissionRule { Paths = ["**/" + nameof(TestThing.Child)], Actions = [PermissionAction.Read] }]
         };
         var graph = CreateGraph(root => TestAccessPolicies.Create(role.Name, root, role));
         var method = toolName == HomeBlazeMcpToolProvider.InvokeQueryToolName ? QueryName : OperationName;
