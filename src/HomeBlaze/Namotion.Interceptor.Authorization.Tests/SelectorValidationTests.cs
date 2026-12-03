@@ -10,6 +10,7 @@ public class SelectorValidationTests
     [InlineData(" **/Password")]
     [InlineData("**/Pass\u200Bword")]
     [InlineData("**/Pass\u0007word")]
+    [InlineData("\u200BWifi/**")]
     public void WhenAPathSelectorHasOuterWhitespaceOrAnInvisibleCharacter_ThenCompileThrows(string value)
     {
         // Arrange
@@ -17,8 +18,7 @@ public class SelectorValidationTests
 
         // Act & Assert
         var exception = Assert.Throws<AuthorizationException>(() => Compile(role));
-        Assert.Contains("'Reader'", exception.Message);
-        Assert.Contains("path", exception.Message);
+        Assert.Equal($"A rule of role 'Reader' has the path '{value}' with leading or trailing whitespace or an invisible character.", exception.Message);
     }
 
     [Theory]
@@ -94,18 +94,6 @@ public class SelectorValidationTests
         Assert.Contains($"'{include}'", exception.Message);
         Assert.Contains("whitespace or an invisible", exception.Message);
         Assert.Contains("'Agent'", exception.Message);
-    }
-
-    [Fact]
-    public void WhenAPathPatternContainsAnInvisibleCharacter_ThenCompileThrows()
-    {
-        // Arrange
-        var role = Role("Reader", deny: [Rule([PermissionAction.Read], paths: ["\u200BWifi/**"])]);
-
-        // Act & Assert
-        var exception = Assert.Throws<AuthorizationException>(() => Compile(role));
-        Assert.Contains("'Reader'", exception.Message);
-        Assert.Contains("invisible", exception.Message);
     }
 
     [Theory]

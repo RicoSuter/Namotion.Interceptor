@@ -498,6 +498,88 @@ public class PathSelectorTests
         Assert.False(canReadKitchenSensor);
     }
 
+    [Fact]
+    public void WhenALocationIndependentPatternIsMatchedUnderARenamingProvider_ThenItMatchesTheProvidersSegment()
+    {
+        // Arrange
+        var home = Create();
+        var temperature = Member(home.Rooms["Kitchen"].Sensor!, nameof(Sensor.Temperature));
+        var renamedGlob = AuthorizationDefinition.Create(
+            [Role("Reader", allow: [Rule(Read, paths: ["**/temp*"])])], [],
+            KnownActions, new TemperatureRenamingPathProvider(), home, TestTags.Default).Compile(["Reader"]);
+        var propertyName = AuthorizationDefinition.Create(
+            [Role("Reader", allow: [Rule(Read, paths: ["**/Temperature"])])], [],
+            KnownActions, new TemperatureRenamingPathProvider(), home, TestTags.Default).Compile(["Reader"]);
+
+        // Act
+        var renamedGlobCanRead = renamedGlob.CanRead(temperature);
+        var propertyNameCanRead = propertyName.CanRead(temperature);
+
+        // Assert
+        Assert.True(renamedGlobCanRead);
+        Assert.False(propertyNameCanRead);
+    }
+
+    [Fact]
+    public void WhenALocationIndependentPatternNamesAMemberTheProviderExcludes_ThenItMatchesThroughTheBrowseName()
+    {
+        // Arrange
+        var home = Create();
+        var policy = AuthorizationDefinition.Create(
+            [Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["**/Spare"])])], [],
+            KnownActions, new SpareExcludingPathProvider(), home, TestTags.Default).Compile(["Reader"]);
+
+        // Act
+        var canReadSpare = policy.CanRead(Member(home, nameof(Home.Spare)));
+        var canReadWifi = policy.CanRead(Member(home, nameof(Home.Wifi)));
+
+        // Assert
+        Assert.False(canReadSpare);
+        Assert.True(canReadWifi);
+    }
+
+    [Fact]
+    public void WhenALocationIndependentPatternNamesAnAttribute_ThenOnlyThatAttributeMatches()
+    {
+        // Arrange
+        var home = Create();
+        var sensor = home.Rooms["Kitchen"].Sensor!;
+        var unit = Attribute(sensor, nameof(Sensor.Temperature), "Unit");
+        var policy = Compile(home, Role("Reader", allow: [Rule(Read, paths: ["**/Unit"])]));
+
+        // Act
+        var canReadUnit = policy.CanRead(unit);
+        var canReadSensorTemperature = policy.CanRead(Member(sensor, nameof(Sensor.Temperature)));
+        var canReadUnitSource = policy.CanRead(unit.TryGetAttribute("Source")!);
+
+        // Assert
+        Assert.True(canReadUnit);
+        Assert.False(canReadSensorTemperature);
+        Assert.False(canReadUnitSource);
+    }
+
+    [Theory]
+    [InlineData("**", "Rooms[Kitchen]", "Path pattern 'Rooms[Kitchen]' of role 'Reader' matches no member")]
+    [InlineData("**/Ssid", "/Wifi", "Path pattern '/Wifi' of role 'Reader' starts with the path separator '/'; patterns start at the root, so remove the leading separator.")]
+    public void WhenOnePatternIsLocationIndependent_ThenTheOtherPatternsAreStillValidated(string valid, string invalid, string expectedMessageStart)
+    {
+        // Act & Assert
+        var exception = Assert.Throws<AuthorizationException>(
+            () => Compile(Create(), Role("Reader", allow: [Rule(Read, paths: [valid, invalid])])));
+        Assert.StartsWith(expectedMessageStart, exception.Message);
+    }
+
+    [Fact]
+    public void WhenASystemDenyPatternStartsWithTheSeparator_ThenCreateThrowsAskingToRemoveIt()
+    {
+        // Act & Assert
+        var exception = Assert.Throws<AuthorizationException>(
+            () => AuthorizationDefinition.Create([], [Rule(Read, paths: ["/Wifi"])], KnownActions, SlashPaths, Create(), TestTags.Default));
+        Assert.Equal(
+            "Path pattern '/Wifi' of the system rules starts with the path separator '/'; patterns start at the root, so remove the leading separator.",
+            exception.Message);
+    }
+
     // Attribute paths follow the registry's path syntax, which spells an attribute by its name alone.
 
     [Fact]

@@ -8,7 +8,7 @@ A **rule** has three selectors and a list of actions. It applies to an action on
 
 | Property | Matches when |
 |---|---|
-| `Paths` | a pattern matches the member's path exactly, see [Path patterns](#path-patterns); a member of a subject reachable by several paths matches if any of them does, see [Subjects with several paths](#subjects-with-several-paths) |
+| `Paths` | a pattern matches the member's path exactly or, for a location-independent pattern such as `**.TurnOn`, the member's segment, see [Path patterns](#path-patterns); a member of a subject reachable by several paths matches if any of them does, see [Subjects with several paths](#subjects-with-several-paths) |
 | `Types` | the subject is assignable to a type or interface with that full name, or to any type with that simple name, as `Type.FullName` and `Type.Name` spell them |
 | `Tags` | the member carries every listed tag, as the application's `IMemberTagProvider` reports them |
 | `Actions` | the action asked about is listed; a rule lists at least one, and a rule naming an action that is not known fails compilation |
@@ -45,7 +45,7 @@ Patterns are parsed with the registry's path parser of the `PathProviderBase` gi
 
 A pattern starts at the configured root and is written like the paths the registry's `TryGetPath` writes, without a leading separator, as in `Home.Kitchen.Temperature`; a pattern that starts with the separator, such as `.Home.Kitchen.Temperature`, fails compilation with a message saying to remove it. The path of a member therefore usually compiles as a pattern for that member. Exceptions include a segment or key with leading or trailing whitespace or a control or format character, which fails compilation, and a key containing `*`, which is read as a glob. The path of a subject held by a collection or dictionary ends in an index, names no member and fails compilation too.
 
-A pattern matches **member paths**, and only whole ones, like a file glob. A member's path is the path of its subject followed by the separator and the member's segment: `Home.Kitchen.Temperature` is the member `Temperature` of the subject at `Home.Kitchen`, and `Volume` a member of the root. The pattern of a subject's path, `Home.Kitchen`, therefore names the member `Kitchen` of `Home`, the property holding the kitchen, and none of the kitchen's own members.
+A pattern matches **member paths**, and only whole ones, like a file glob. A member's path is the path of its subject and the member's segment, joined by the separator: `Home.Kitchen.Temperature` is the member `Temperature` of the subject at `Home.Kitchen`, and `Volume` a member of the root. The pattern of a subject's path, `Home.Kitchen`, therefore names the member `Kitchen` of `Home`, the property holding the kitchen, and none of the kitchen's own members.
 
 A member's segment is:
 
@@ -80,7 +80,7 @@ Compilation cannot catch every pattern that matches nothing, because it does not
 
 ### Location-independent patterns
 
-`**` alone, and `**` followed by one segment without an index, such as `**.TurnOn`, `**.Set*` or `**.*`, depend only on the member's own segment. They are matched against that segment without listing the paths of the member's subject, so they match whether or not those paths can be listed and never fail closed: a deny on `**.TurnOn` denies every member `TurnOn` and nothing else, also on a subject none of whose paths can be listed, and an allow on it matches there too. `**` alone means the same as no `Paths`. Such a pattern selects a member by its segment wherever it is, alone or together with `Types` and `Tags`, and costs no more than they do.
+`**` alone, and `**` followed by one segment without an index, such as `**.TurnOn`, `**.Set*` or `**.*`, depend only on the member's own segment; consecutive `**` count as one, so `**.**.TurnOn` is one too. They are matched against that segment without listing the paths of the member's subject, so they match whether or not those paths can be listed and never fail closed: a deny on `**.TurnOn` denies every member `TurnOn` and nothing else, also on a subject none of whose paths can be listed, and an allow on it matches there too. `**` alone, `**.*` and `**.**` mean the same as no `Paths`. Such a pattern selects a member by its segment wherever it is, alone or together with `Types` and `Tags`, and costs no more than they do.
 
 A rule's `Paths` matches when any of its patterns matches, so a rule can mix location-independent patterns with others; it lists paths only when no location-independent pattern matched.
 

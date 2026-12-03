@@ -209,9 +209,7 @@ public sealed class AuthorizationPolicy
         return null;
     }
 
-    // Selectors are checked cheapest first: the action bit, the member's segment against the location-independent
-    // path patterns, the tags, the type, and the paths, which are enumerated once per evaluation and only when a rule
-    // with location-dependent patterns gets that far without a segment glob matching.
+    // Cheapest first; the paths are enumerated once per evaluation and only when a location-dependent pattern needs them.
     private bool Matches(CompiledRule rule, ulong bit, bool isDeny, ref MatchContext context)
         => (rule.Actions & bit) != 0 && MatchesSelectors(rule, isDeny, ref context);
 

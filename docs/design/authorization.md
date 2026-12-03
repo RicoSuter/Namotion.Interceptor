@@ -53,9 +53,9 @@ System deny rules use the same mechanism with one difference: they are not data 
 
 ### Selector order and the match context
 
-`Matches` checks a rule's selectors cheapest first: the action bit, the location-independent path patterns against the member's segment, the tags, the type, the other path patterns. A rule fails at the first selector that does not match, so a path is enumerated only when a rule with paths survives every other selector and no location-independent pattern of it matched. Denies are evaluated only after an allow matched, which keeps a denied-by-default question cheap.
+`Matches` checks a rule's selectors cheapest first: the action bit, the location-independent path patterns, the tags, the type, the other path patterns. A rule fails at the first selector that does not match; when the other path patterns list paths is described under [Patterns match member paths exactly](#patterns-match-member-paths-exactly). Denies are evaluated only after an allow matched, which keeps a denied-by-default question cheap.
 
-One question can test many rules, and several of them may need the same derived facts about the member. A `MatchContext` struct, passed by reference through the allow and the deny pass, computes each fact at most once per call and only when a rule needs it: the member's segment, the tags from the provider, and the subject's paths. Type names are cached process-wide per runtime type, since they never change.
+One question can test many rules, and several of them may need the same derived facts about the member. A `MatchContext` struct, passed by reference through the allow and the deny pass, computes each fact at most once per call and only when a rule needs it: the member's segment, a string the provider already holds, the tags from the provider, and the subject's paths. Type names are cached process-wide per runtime type, since they never change.
 
 ### A member that does not exist yet
 
@@ -73,7 +73,7 @@ A path pattern matches the paths of members, and only whole ones, the way a file
 
 Exact matching makes a rule cover what it spells and nothing more, which is the least surprising reading for anyone who knows file globs, and the reach of a rule is visible in its text. The cost falls on rules for a branch, which end in `**`: a deny on `Devices.Sonos` alone denies only the property holding the subject, and a deny on `Devices.Sonos.**` is the branch. Matching by prefix against subject paths is the alternative, see [Alternatives considered](#alternatives-considered).
 
-`**` alone, and `**` followed by one segment without an index, such as `**.Play`, match every member path whose last segment matches, whatever comes before it. They compile to a glob over the member's segment, checked like the other cheap selectors without listing paths, so they match also where paths cannot be listed, never fail closed, and `**` alone is the same as no `Paths`. They select a member by its segment wherever it is, alone or with types and tags. Any other pattern whose last segment is not `**` can only match a member whose segment matches that last segment, so the segment is checked first, and paths are listed, or a deny fails closed, only for such members.
+`**` alone, and `**` followed by one segment without an index, such as `**.Play`, depend only on the last segment of a member path, so they compile to a glob over the member's segment and are checked with the cheap selectors, without paths; consecutive `**` are collapsed first, so `**.**.Play` is one of them. What that means for a rule is under [Location-independent patterns](../authorization.md#location-independent-patterns). Any other pattern whose last segment is not `**` can only match a member whose segment matches that last segment, so it checks the segment first and lists paths, or fails closed as a deny, only for such members.
 
 A member's segment is the provider's segment for the property, or its `BrowseName` when the provider excludes it. The fallback matters for denies: a member the provider leaves out of paths still has a name a rule can match. It widens an allow the same way: any allow pattern that matches an excluded member's `BrowseName`, such as `*`, `**.*`, a segment glob or another member's segment of the same text, grants that member, which the [user documentation](../authorization.md#path-patterns) warns about. An attribute's segment, and the link through an attribute that holds subjects, come from the same place, so attribute paths follow the registry's path syntax rather than one of the library's own. The registry's writer and reader spell an attribute by its name alone unless the provider maps it (`Devices.Sonos.Unit`, and `Devices.Sonos.Probe.IsOn` below a subject-holding attribute), so attributes of the same name on different properties of one subject share a path. Since the segment comes from the provider, a change of the registry's attribute syntax reaches the member segment and `SubjectPaths` without a change in this library.
 
@@ -107,8 +107,6 @@ These rules mirror the registry inside this library, built only on the registry'
 ### Matching
 
 `PathPattern.Matches` takes the links of a subject's path and the member as one more link, so no member path string is built. It is the classic glob over segments: it walks the pattern and the member path together, a `**` first matches zero segments, and on a mismatch it backtracks only to the last `**` it passed, which then takes one more segment. That suffices because `**` matches any number of segments and every other pattern segment exactly one: once a later `**` has matched, letting an earlier one consume more segments can only leave less path for the rest of the pattern. The match succeeds when the whole member path is consumed and only `**` segments remain in the pattern. The matcher has no recursion and no allocation, and its worst case is the pattern length times the path length. Segment globs use the same single-backtrack technique over characters (`Glob`).
-
-The member's segment is looked up once per question and only when a rule with paths needs it; it is a string the provider already holds.
 
 ### Caps and failing closed
 
@@ -212,7 +210,7 @@ A server can expose a subtree and resolve request paths relative to it. Authoriz
 
 **Patterns matched by prefix against subject paths.** A pattern could match the paths of subjects, with a pattern on a subject covering its subtree. Rules for branches would be shorter, but no pattern could name one member by its location or a subject's members without its subtree, and a pattern that reads like one subject would reach a whole branch. Member paths matched exactly, like file globs, make every rule cover what it spells; see [Patterns match member paths exactly](#patterns-match-member-paths-exactly).
 
-**A separate member-name selector.** A `Members` selector matched a member's property name wherever the member was, with `Property@Attribute` names for attributes. `**.Name` gives the same check at the same cost, as a glob over the member's segment, so a rule names a member one way, in the path syntax, and attributes need no names of their own.
+**A separate member-name selector.** A `Members` selector matched a member's property name wherever the member was, with `Property@Attribute` names for attributes. `**.Name` matches the member's segment, the name its path uses, at the same cost, so a member is named one way, in path syntax, and attributes need no names of their own.
 
 **A leading separator.** Patterns started with the separator, like absolute file paths. The registry writes paths without it, so a path had to be changed to become a pattern. Without it, a pattern and a registry path have one spelling.
 

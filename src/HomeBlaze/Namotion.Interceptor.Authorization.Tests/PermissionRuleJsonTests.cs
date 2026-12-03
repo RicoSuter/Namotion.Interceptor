@@ -118,7 +118,7 @@ public class PermissionRuleJsonTests
 
         // Act & Assert
         var exception = Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<PermissionRule>(json));
-        Assert.Contains($"'{propertyName}'", exception.Message);
+        Assert.Equal($"A permission rule has no property '{propertyName}'; expected paths, types, tags or actions.", exception.Message);
     }
 
     [Fact]

@@ -61,8 +61,10 @@ public class IncompletePathTests
         Assert.True(allowCanReadSsid);
     }
 
-    [Fact]
-    public void WhenADenyHasALocationIndependentPatternAndThePathsCannotBeListed_ThenItDeniesOnlyTheNamedMember()
+    [Theory]
+    [InlineData("**/Brightness")]
+    [InlineData("**/**/Brightness")]
+    public void WhenADenyHasALocationIndependentPatternAndThePathsCannotBeListed_ThenItDeniesOnlyTheNamedMember(string pattern)
     {
         // Arrange
         var home = Create();
@@ -70,7 +72,7 @@ public class IncompletePathTests
         home.Spare = spare;
         var brightness = Member(spare, nameof(Light.Brightness));
         var isOn = Member(spare, nameof(Light.IsOn));
-        var policy = CompileExcludingSpare(home, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["**/Brightness"])]));
+        var policy = CompileExcludingSpare(home, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: [pattern])]));
 
         // Act
         var canReadBrightness = policy.CanRead(brightness);
@@ -81,8 +83,10 @@ public class IncompletePathTests
         Assert.True(canReadIsOn);
     }
 
-    [Fact]
-    public void WhenAnAllowHasALocationIndependentPatternAndThePathsCannotBeListed_ThenItAllowsTheNamedMember()
+    [Theory]
+    [InlineData("**/Brightness")]
+    [InlineData("**/**/Brightness")]
+    public void WhenAnAllowHasALocationIndependentPatternAndThePathsCannotBeListed_ThenItAllowsTheNamedMember(string pattern)
     {
         // Arrange
         var home = Create();
@@ -90,7 +94,7 @@ public class IncompletePathTests
         home.Spare = spare;
         var brightness = Member(spare, nameof(Light.Brightness));
         var isOn = Member(spare, nameof(Light.IsOn));
-        var policy = CompileExcludingSpare(home, Role("Reader", allow: [Rule(Read, paths: ["**/Brightness"])]));
+        var policy = CompileExcludingSpare(home, Role("Reader", allow: [Rule(Read, paths: [pattern])]));
 
         // Act
         var canReadBrightness = policy.CanRead(brightness);
@@ -101,17 +105,20 @@ public class IncompletePathTests
         Assert.False(canReadIsOn);
     }
 
-    [Fact]
-    public void WhenAPatternIsAnySegmentsAlone_ThenTheRuleMatchesAsWithoutPaths()
+    [Theory]
+    [InlineData("**")]
+    [InlineData("**/*")]
+    [InlineData("**/**")]
+    public void WhenAPatternIsAnySegmentsAlone_ThenTheRuleMatchesAsWithoutPaths(string pattern)
     {
         // Arrange
         var home = Create();
         var spare = new Light();
         home.Spare = spare;
         var members = new[] { Member(spare, nameof(Light.Brightness)), Member(home.Wifi!, nameof(Wifi.Ssid)), Member(home, nameof(Home.Rooms)) };
-        var allowAnySegments = CompileExcludingSpare(home, Role("Reader", allow: [Rule(Read, paths: ["**"])]));
+        var allowAnySegments = CompileExcludingSpare(home, Role("Reader", allow: [Rule(Read, paths: [pattern])]));
         var allowWithoutPaths = CompileExcludingSpare(home, Role("Reader", allow: [Rule(Read)]));
-        var denyAnySegments = CompileExcludingSpare(home, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["**"])]));
+        var denyAnySegments = CompileExcludingSpare(home, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: [pattern])]));
         var denyWithoutPaths = CompileExcludingSpare(home, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read)]));
 
         // Act
@@ -149,6 +156,67 @@ public class IncompletePathTests
         Assert.False(canReadCeilingBrightness);
         Assert.True(canReadCeilingIsOn);
         Assert.False(canReadLampIsOn);
+    }
+
+    [Fact]
+    public void WhenADenyPatternEndsInASegmentAndThePathsCannotBeListed_ThenItFailsClosedOnlyForMembersWithThatSegment()
+    {
+        // Arrange
+        var home = Create();
+        var spare = new Light();
+        home.Spare = spare;
+        var policy = CompileExcludingSpare(home, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["Rooms[Bedroom]/**/Brightness"])]));
+
+        // Act
+        var canReadSpareBrightness = policy.CanRead(Member(spare, nameof(Light.Brightness)));
+        var canReadSpareIsOn = policy.CanRead(Member(spare, nameof(Light.IsOn)));
+
+        // Assert
+        Assert.False(canReadSpareBrightness);
+        Assert.True(canReadSpareIsOn);
+    }
+
+    [Fact]
+    public void WhenADenyMixesALocationIndependentPatternAndAnOrdinaryPatternEndingInASegment_ThenEachDeniesOnlyItsMembers()
+    {
+        // Arrange
+        var home = Create();
+        var spare = new Light();
+        home.Spare = spare;
+        var color = Registered(spare).AddProperty("Color", typeof(string), _ => null, null);
+        var policy = CompileExcludingSpare(home, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["**/Brightness", "Rooms[Bedroom]/**/IsOn"])]));
+
+        // Act
+        var canReadSpareIsOn = policy.CanRead(Member(spare, nameof(Light.IsOn)));
+        var canReadSpareBrightness = policy.CanRead(Member(spare, nameof(Light.Brightness)));
+        var canReadSpareColor = policy.CanRead(color);
+
+        // Assert
+        Assert.False(canReadSpareIsOn);
+        Assert.False(canReadSpareBrightness);
+        Assert.True(canReadSpareColor);
+    }
+
+    [Fact]
+    public void WhenAMixedDenyMatchesAMemberOfASubjectWithoutListablePaths_ThenExplainNamesTheDenyAndTheAllow()
+    {
+        // Arrange
+        var home = Create();
+        var spare = new Light();
+        home.Spare = spare;
+        var allowRule = Rule(Read);
+        var denyRule = Rule(Read, paths: ["**/Brightness", "Rooms[Bedroom]/**"]);
+        var policy = CompileExcludingSpare(home, Role("Reader", allow: [allowRule], deny: [denyRule]));
+
+        // Act
+        var brightness = policy.Explain(Member(spare, nameof(Light.Brightness)), PermissionAction.Read);
+        var isOn = policy.Explain(Member(spare, nameof(Light.IsOn)), PermissionAction.Read);
+
+        // Assert
+        Assert.Same(allowRule, brightness.AllowedByRule);
+        Assert.Same(denyRule, brightness.DeniedByRule);
+        Assert.Same(allowRule, isOn.AllowedByRule);
+        Assert.Same(denyRule, isOn.DeniedByRule);
     }
 
     [Fact]

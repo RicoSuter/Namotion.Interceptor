@@ -55,6 +55,10 @@ public class PathPatternTests
     [InlineData("**", "Wifi", true)]
     [InlineData("**", "Rooms[Kitchen]/Lights[Ceiling]/IsOn", true)]
     [InlineData("**/**", "Wifi", true)]
+    [InlineData("**/**/Lights/**", "Rooms[Kitchen]/Lights[Ceiling]/IsOn", true)]
+    [InlineData("**/**/Lights/**", "Wifi/Ssid", false)]
+    [InlineData("Rooms/**/**/IsOn", "Rooms[Kitchen]/Lights[Ceiling]/IsOn", true)]
+    [InlineData("Rooms/**/**/IsOn", "Rooms/IsOn", true)]
     [InlineData("*", "Wifi", true)]
     [InlineData("*", "Wifi/Ssid", false)]
     public void WhenPatternIsMatchedAgainstMemberPath_ThenResultIsAsExpected(string pattern, string memberPath, bool expected)
@@ -173,7 +177,9 @@ public class PathPatternTests
     [InlineData("**/TurnOn", "TurnOn")]
     [InlineData("**/Set*", "Set*")]
     [InlineData("**/*", "*")]
-    [InlineData("**/**", "**")]
+    [InlineData("**/**", "*")]
+    [InlineData("**/**/TurnOn", "TurnOn")]
+    [InlineData("**/**/Kitchen/**", null)]
     [InlineData("*", null)]
     [InlineData("*/TurnOn", null)]
     [InlineData("TurnOn", null)]
@@ -181,7 +187,7 @@ public class PathPatternTests
     [InlineData("**/Lights[C*]/TurnOn", null)]
     [InlineData("Rooms/**", null)]
     [InlineData("Rooms/**/TurnOn", null)]
-    public void WhenPatternIsAnySegmentsAloneOrFollowedByOneSegment_ThenItIsAGlobOverTheMembersSegment(string pattern, string? expectedSegmentGlob)
+    public void WhenPatternIsParsed_ThenOnlyAnySegmentsAloneOrFollowedByOneSegmentWithoutAnIndexHasASegmentGlob(string pattern, string? expectedSegmentGlob)
     {
         // Act
         var compiled = PathPattern.Parse(pattern, Policies.SlashPaths, "Test");
@@ -197,7 +203,7 @@ public class PathPatternTests
     [InlineData("Rooms/*/Is*", "IsOn", true)]
     [InlineData("Rooms/*", "Brightness", true)]
     [InlineData("Wifi", "Rooms", false)]
-    public void WhenTheLastSegmentOfAPatternIsNotAnySegments_ThenOnlyAMemberWithAMatchingSegmentCanMatch(string pattern, string memberSegment, bool expected)
+    public void WhenAMemberSegmentIsChecked_ThenAPatternCanMatchItOnlyWhenItsLastSegmentIsAnySegmentsOrMatchesIt(string pattern, string memberSegment, bool expected)
     {
         // Arrange
         var compiled = PathPattern.Parse(pattern, Policies.SlashPaths, "Test");

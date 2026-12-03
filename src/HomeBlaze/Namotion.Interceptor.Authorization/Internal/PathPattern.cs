@@ -50,7 +50,7 @@ internal sealed class PathPattern
     /// </summary>
     public bool CanMatchMember(string memberSegment) => _memberGlob is null || Glob.IsMatch(_memberGlob, memberSegment);
 
-    /// <exception cref="AuthorizationException">The pattern is empty, contains a control or format character, starts with the path separator, is malformed, has an empty segment, has a segment with leading or trailing whitespace, or matches no member because it has no segment or its last segment has an index.</exception>
+    /// <exception cref="AuthorizationException">The pattern is empty, contains a control or format character, starts with the path separator, is malformed, has an empty segment, has a segment with leading or trailing whitespace, or matches no member because its last segment has an index.</exception>
     public static PathPattern Parse(string pattern, PathProviderBase pathProvider, string? roleName)
     {
         if (pattern.Length == 0)
@@ -77,11 +77,6 @@ internal sealed class PathPattern
             throw new AuthorizationException($"Path pattern '{pattern}' of {PolicyCompiler.DescribeOwner(roleName)} is malformed: {error}");
         }
 
-        if (parsed.Count == 0)
-        {
-            ThrowMatchesNoMember(pattern, prefix: string.Empty, roleName);
-        }
-
         if (HasEmptySegment(pattern, pathProvider))
         {
             throw new AuthorizationException($"Path pattern '{pattern}' of {PolicyCompiler.DescribeOwner(roleName)} has an empty segment; '{separator}' may only separate segments.");
@@ -98,21 +93,25 @@ internal sealed class PathPattern
         return new PathPattern(segments);
     }
 
+    // Consecutive ** match what one does, so they are collapsed and **.**.X is classified like **.X.
     private static Segment[] ToSegments(List<(string segment, string? index)> parsed, string pattern, string? roleName)
     {
-        var segments = new Segment[parsed.Count];
-        for (var i = 0; i < parsed.Count; i++)
+        var segments = new List<Segment>(parsed.Count);
+        foreach (var (name, index) in parsed)
         {
-            var (name, index) = parsed[i];
             if (HasOuterWhitespace(name) || (index is not null && HasOuterWhitespace(index)))
             {
                 throw new AuthorizationException($"Path pattern '{pattern}' of {PolicyCompiler.DescribeOwner(roleName)} has a segment with leading or trailing whitespace.");
             }
 
-            segments[i] = new Segment(name, index, IsAnySegments: name == AnySegments && index is null);
+            var isAnySegments = name == AnySegments && index is null;
+            if (!isAnySegments || segments.Count == 0 || !segments[^1].IsAnySegments)
+            {
+                segments.Add(new Segment(name, index, isAnySegments));
+            }
         }
 
-        return segments;
+        return [.. segments];
     }
 
     // A deny that silently matches nothing must not compile.
