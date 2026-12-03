@@ -61,7 +61,7 @@ public class UserPermissionsExtensionsTests
     }
 
     [Fact]
-    public async Task WhenTheMethodIsNotBrowsable_ThenItDoesNotRunAlthoughTheUserMayInvokeIt()
+    public async Task WhenTheMethodIsNotBrowsable_ThenItRunsBecauseTheUserMayInvokeIt()
     {
         // Arrange
         var invocationCount = 0;
@@ -79,9 +79,8 @@ public class UserPermissionsExtensionsTests
         var result = await permissions.TryInvokeAsync(member, null, ServiceProvider, CancellationToken.None);
 
         // Assert
-        Assert.True(permissions.CanInvoke(member));
-        Assert.Equal(PermittedOperationOutcome.Denied, result.Outcome);
-        Assert.Equal(0, invocationCount);
+        Assert.Equal(PermittedOperationOutcome.Completed, result.Outcome);
+        Assert.Equal(1, invocationCount);
     }
 
     [Fact]

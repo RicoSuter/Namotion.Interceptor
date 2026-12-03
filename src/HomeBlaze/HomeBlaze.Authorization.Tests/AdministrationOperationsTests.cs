@@ -45,7 +45,7 @@ public class AdministrationOperationsTests
     [Theory]
     [InlineData("ReplaceContentAsync")]
     [InlineData("ReplaceTextAsync")]
-    public void WhenAnOperationRewritesTheTextOfAPage_ThenNoUserInterfaceRunsIt(string methodName)
+    public void WhenAnOperationRewritesTheTextOfAPage_ThenItIsTaggedPageTextAndNotListed(string methodName)
     {
         // Arrange
         var method = typeof(HomeBlaze.Storage.Files.MarkdownFile).GetMethod(methodName)!;
@@ -54,6 +54,7 @@ public class AdministrationOperationsTests
         var browsable = method.GetCustomAttribute<BrowsableAttribute>();
 
         // Assert
+        Assert.NotNull(method.GetCustomAttribute<PageTextAttribute>());
         Assert.False(browsable?.Browsable ?? true);
         Assert.False(method.GetCustomAttribute<OperationAttribute>()!.RequiresUserInterface);
     }

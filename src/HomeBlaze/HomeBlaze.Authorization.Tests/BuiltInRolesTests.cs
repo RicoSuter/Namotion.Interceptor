@@ -11,7 +11,7 @@ namespace HomeBlaze.Authorization.Tests;
 
 public class BuiltInRolesTests
 {
-    public static TheoryData<string> RoleNames => [BuiltInRoles.ReaderName, BuiltInRoles.OperatorName, BuiltInRoles.EverythingName];
+    public static TheoryData<string> RoleNames => [BuiltInRoles.ReaderName, BuiltInRoles.OperatorName, BuiltInRoles.AgentName, BuiltInRoles.EverythingName];
 
     [Theory]
     [MemberData(nameof(RoleNames))]
@@ -28,6 +28,7 @@ public class BuiltInRolesTests
     [Theory]
     [InlineData("reader", true)]
     [InlineData("operator", true)]
+    [InlineData("agent", true)]
     [InlineData("everything", true)]
     [InlineData("EVERYTHING", false)]
     [InlineData("Reader", false)]
@@ -122,6 +123,75 @@ public class BuiltInRolesTests
         Assert.False(policy.IsAllowed(subject.TryGetProperty("Reset")!, AuthorizationActions.Execute));
     }
 
+    [Theory]
+    [InlineData(PrincipalKind.Person)]
+    [InlineData(PrincipalKind.NonHuman)]
+    public void WhenTheRoleIsOperator_ThenItDoesNotExecuteAnOperationThatRewritesPageText(PrincipalKind kind)
+    {
+        // Arrange
+        var subject = CreateSubject();
+        var policy = Compile(BuiltInRoles.OperatorName, subject.Subject, kind);
+
+        // Act
+        var isAllowed = policy.IsAllowed(subject.TryGetProperty("Rewrite")!, AuthorizationActions.Execute);
+
+        // Assert
+        Assert.False(isAllowed);
+    }
+
+    [Theory]
+    [InlineData(BuiltInRoles.AgentName, PrincipalKind.NonHuman)]
+    [InlineData(BuiltInRoles.EverythingName, PrincipalKind.NonHuman)]
+    [InlineData(BuiltInRoles.EverythingName, PrincipalKind.Person)]
+    public void WhenTheRoleIsAgentOrEverything_ThenItExecutesAnOperationThatRewritesPageText(string roleName, PrincipalKind kind)
+    {
+        // Arrange
+        var subject = CreateSubject();
+        var policy = Compile(roleName, subject.Subject, kind);
+
+        // Act
+        var isAllowed = policy.IsAllowed(subject.TryGetProperty("Rewrite")!, AuthorizationActions.Execute);
+
+        // Assert
+        Assert.True(isAllowed);
+    }
+
+    [Fact]
+    public void WhenTheRoleIsAgent_ThenItAllowsWhatOperatorAllows()
+    {
+        // Arrange
+        var subject = CreateSubject();
+        var policy = Compile(BuiltInRoles.AgentName, subject.Subject);
+
+        // Act & Assert
+        Assert.True(policy.IsAllowed(subject.TryGetProperty("Start")!, AuthorizationActions.Execute));
+        Assert.True(policy.CanWrite(subject.TryGetProperty(nameof(TagTestSubject.Temperature))!));
+        Assert.False(policy.CanWrite(subject.TryGetProperty(nameof(TagTestSubject.Host))!));
+        Assert.False(policy.IsAllowed(subject.TryGetProperty("Reset")!, AuthorizationActions.Execute));
+    }
+
+    [Theory]
+    [InlineData(PrincipalKind.Person)]
+    [InlineData(PrincipalKind.NonHuman)]
+    public void WhenACustomRoleIncludesOperatorAndAllowsPageText_ThenItExecutesAnOperationThatRewritesPageText(PrincipalKind kind)
+    {
+        // Arrange
+        var subject = CreateSubject();
+        var pageEditor = new AuthorizationRole
+        {
+            Name = "page-editor",
+            Includes = [BuiltInRoles.OperatorName],
+            Allow = [new PermissionRule { Tags = [MemberTags.PageText], Actions = [AuthorizationActions.Execute] }]
+        };
+        var policy = Compile(pageEditor.Name, subject.Subject, kind, pageEditor);
+
+        // Act
+        var isAllowed = policy.IsAllowed(subject.TryGetProperty("Rewrite")!, AuthorizationActions.Execute);
+
+        // Assert
+        Assert.True(isAllowed);
+    }
+
     [Fact]
     public void WhenTheRoleIsEverything_ThenItAllowsEveryActionButAdministerOnAPlainMember()
     {
@@ -198,10 +268,11 @@ public class BuiltInRolesTests
     private static RegisteredSubject CreateSubject() =>
         new TagTestSubject(TestContext.Create()).TryGetRegisteredSubject()!;
 
-    private static AuthorizationPolicy Compile(string roleName, IInterceptorSubject root) =>
+    private static AuthorizationPolicy Compile(
+        string roleName, IInterceptorSubject root, PrincipalKind kind = PrincipalKind.NonHuman, params AuthorizationRole[] customRoles) =>
         AuthorizationDefinition.Create(
-            BuiltInRoles.All,
-            SystemRules.For(PrincipalKind.NonHuman),
+            [.. BuiltInRoles.All, .. customRoles],
+            SystemRules.For(kind),
             AuthorizationActions.All,
             new DefaultPathProvider('/'),
             root,

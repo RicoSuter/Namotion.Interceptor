@@ -102,7 +102,7 @@ public abstract partial class LlmAgentBase : BackgroundService, IConfigurable, I
         Memory.Changed += RaiseStateChanged;
         WatchPaths = [];
         AllowedTools = [.. AgentToolSet.DefaultAllowedTools];
-        Roles = [BuiltInRoles.OperatorName];
+        Roles = [BuiltInRoles.AgentName];
         MinRunInterval = TimeSpan.FromMinutes(1);
         TurnTimeout = TimeSpan.FromMinutes(5);
         MaxToolCallsPerTurn = 25;
@@ -129,7 +129,7 @@ public abstract partial class LlmAgentBase : BackgroundService, IConfigurable, I
 
     /// <summary>
     /// The names of the roles that decide what the agent's tools may read, write, execute and read the history of;
-    /// <see cref="AllowedTools"/> decides which tools it has. <see cref="BuiltInRoles.OperatorName"/> by default and
+    /// <see cref="AllowedTools"/> decides which tools it has. <see cref="BuiltInRoles.AgentName"/> by default and
     /// when set to null. Replaced as a whole, never changed in place.
     /// </summary>
     [Configuration]
@@ -482,7 +482,7 @@ public abstract partial class LlmAgentBase : BackgroundService, IConfigurable, I
 
     partial void OnAllowedToolsChanging(ref string[] newValue, ref bool cancel) => newValue ??= [];
 
-    partial void OnRolesChanging(ref List<string> newValue, ref bool cancel) => newValue ??= [BuiltInRoles.OperatorName];
+    partial void OnRolesChanging(ref List<string> newValue, ref bool cancel) => newValue ??= [BuiltInRoles.AgentName];
 
     partial void OnRolesChanged(List<string> newValue)
     {
