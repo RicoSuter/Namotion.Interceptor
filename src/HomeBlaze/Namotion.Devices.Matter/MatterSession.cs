@@ -21,12 +21,6 @@ internal sealed class MatterSession(string serverUrl, string? threadBorderRouter
     /// <summary>Gets the URL of the Matter server.</summary>
     public string ServerUrl { get; } = serverUrl;
 
-    /// <summary>Gets <see cref="ServerUrl"/>, or null when it cannot be used, see <see cref="ServerUrlError"/>.</summary>
-    public Uri? ServerUri { get; } = MatterController.TryGetServerUrl(serverUrl, out var url, out _) ? url : null;
-
-    /// <summary>Gets why <see cref="ServerUrl"/> cannot be used, or null when it can.</summary>
-    public string? ServerUrlError { get; } = MatterController.GetServerUrlError(serverUrl);
-
     /// <summary>Gets the URL of the Thread border router, or null for none.</summary>
     public string? ThreadBorderRouterUrl { get; } = string.IsNullOrWhiteSpace(threadBorderRouterUrl) ? null : threadBorderRouterUrl;
 

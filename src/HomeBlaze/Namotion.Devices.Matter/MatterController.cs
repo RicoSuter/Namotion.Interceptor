@@ -295,12 +295,13 @@ public partial class MatterController : BackgroundService,
 
         // After the session was replaced, so that a loop that wakes up uses the new one.
         ThreadBorderRouterMonitor.RequestCheck();
-        lock (_sessionLock)
+        try
         {
-            if (_configurationChanged.CurrentCount == 0)
-            {
-                _configurationChanged.Release();
-            }
+            _configurationChanged.Release();
+        }
+        catch (SemaphoreFullException)
+        {
+            // A change is already signaled and not yet consumed, which covers this one.
         }
 
         return Task.CompletedTask;
@@ -488,12 +489,12 @@ public partial class MatterController : BackgroundService,
         while (!stoppingToken.IsCancellationRequested)
         {
             var session = _session;
-            if (session.ServerUri is not { } serverUrl)
+            if (!TryGetServerUrl(session.ServerUrl, out var serverUrl, out var serverUrlError))
             {
                 // Logged once: the wait ends only with a configuration change or stopping.
-                _logger.LogWarning("'{ServerUrl}' is not a valid server URL. {Reason}", session.ServerUrl, session.ServerUrlError);
+                _logger.LogWarning("'{ServerUrl}' is not a valid server URL. {Reason}", session.ServerUrl, serverUrlError);
                 Status = ServiceStatus.Error;
-                StatusMessage = $"'{session.ServerUrl}' is not a valid server URL. {session.ServerUrlError}";
+                StatusMessage = $"'{session.ServerUrl}' is not a valid server URL. {serverUrlError}";
                 await WaitAsync(Timeout.InfiniteTimeSpan, stoppingToken);
                 continue;
             }
