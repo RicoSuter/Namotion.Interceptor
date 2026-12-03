@@ -5,8 +5,8 @@ using System.Text.Json.Serialization;
 namespace Namotion.Interceptor.Authorization;
 
 /// <summary>
-/// Reads and writes a <see cref="PermissionRule"/> as an object with the string arrays <c>paths</c>, <c>types</c>,
-/// <c>members</c> and <c>tags</c>, written only when not empty, and the array of action names <c>actions</c>, always
+/// Reads and writes a <see cref="PermissionRule"/> as an object with the string arrays <c>paths</c>, <c>types</c> and
+/// <c>tags</c>, written only when not empty, and the array of action names <c>actions</c>, always
 /// written. The names do not follow the naming policy of the options; reading compares them ignoring case, reads a
 /// missing selector as empty and rejects unknown or repeated properties.
 /// </summary>
@@ -19,7 +19,6 @@ public sealed class PermissionRuleJsonConverter : JsonConverter<PermissionRule>
 
     private static readonly JsonEncodedText PathsName = JsonEncodedText.Encode("paths");
     private static readonly JsonEncodedText TypesName = JsonEncodedText.Encode("types");
-    private static readonly JsonEncodedText MembersName = JsonEncodedText.Encode("members");
     private static readonly JsonEncodedText TagsName = JsonEncodedText.Encode("tags");
     private static readonly JsonEncodedText ActionsName = JsonEncodedText.Encode("actions");
 
@@ -44,7 +43,7 @@ public sealed class PermissionRuleJsonConverter : JsonConverter<PermissionRule>
             throw new JsonException("A permission rule is written as an object.");
         }
 
-        return new PermissionRule { Paths = values.Paths, Types = values.Types, Members = values.Members, Tags = values.Tags, Actions = values.Actions };
+        return new PermissionRule { Paths = values.Paths, Types = values.Types, Tags = values.Tags, Actions = values.Actions };
     }
 
     public override void Write(Utf8JsonWriter writer, PermissionRule value, JsonSerializerOptions options)
@@ -52,7 +51,6 @@ public sealed class PermissionRuleJsonConverter : JsonConverter<PermissionRule>
         writer.WriteStartObject();
         WriteStrings(writer, PathsName, value.Paths);
         WriteStrings(writer, TypesName, value.Types);
-        WriteStrings(writer, MembersName, value.Members);
         WriteStrings(writer, TagsName, value.Tags);
 
         writer.WriteStartArray(ActionsName);
@@ -74,7 +72,7 @@ public sealed class PermissionRuleJsonConverter : JsonConverter<PermissionRule>
         var property = GetProperty(name);
         if (property == Property.None)
         {
-            throw new JsonException($"A permission rule has no property '{GetEchoedName(name)}'; expected paths, types, members, tags or actions.");
+            throw new JsonException($"A permission rule has no property '{GetEchoedName(name)}'; expected paths, types, tags or actions.");
         }
 
         if ((seen & property) != 0)
@@ -102,7 +100,6 @@ public sealed class PermissionRuleJsonConverter : JsonConverter<PermissionRule>
     {
         if (name.Equals("paths", StringComparison.OrdinalIgnoreCase)) return Property.Paths;
         if (name.Equals("types", StringComparison.OrdinalIgnoreCase)) return Property.Types;
-        if (name.Equals("members", StringComparison.OrdinalIgnoreCase)) return Property.Members;
         if (name.Equals("tags", StringComparison.OrdinalIgnoreCase)) return Property.Tags;
         if (name.Equals("actions", StringComparison.OrdinalIgnoreCase)) return Property.Actions;
         return Property.None;
@@ -133,7 +130,6 @@ public sealed class PermissionRuleJsonConverter : JsonConverter<PermissionRule>
     {
         public ImmutableArray<string> Paths = [];
         public ImmutableArray<string> Types = [];
-        public ImmutableArray<string> Members = [];
         public ImmutableArray<string> Tags = [];
         public ImmutableArray<PermissionAction> Actions = [];
 
@@ -147,7 +143,6 @@ public sealed class PermissionRuleJsonConverter : JsonConverter<PermissionRule>
             {
                 case Property.Paths: Paths = ReadStrings(ref reader, "paths"); break;
                 case Property.Types: Types = ReadStrings(ref reader, "types"); break;
-                case Property.Members: Members = ReadStrings(ref reader, "members"); break;
                 case Property.Tags: Tags = ReadStrings(ref reader, "tags"); break;
                 default: Actions = ReadActions(ref reader, options); break;
             }
@@ -197,8 +192,7 @@ public sealed class PermissionRuleJsonConverter : JsonConverter<PermissionRule>
         None = 0,
         Paths = 1,
         Types = 2,
-        Members = 4,
-        Tags = 8,
-        Actions = 16
+        Tags = 4,
+        Actions = 8
     }
 }

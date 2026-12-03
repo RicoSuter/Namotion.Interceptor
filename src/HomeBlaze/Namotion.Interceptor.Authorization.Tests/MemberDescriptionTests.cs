@@ -10,7 +10,6 @@ public class MemberDescriptionTests
 {
     private const string PropertyName = "Note";
     private const string AttributedProperty = nameof(Light.Brightness);
-    private const string AttributeName = AttributedProperty + "@" + PropertyName;
 
     private static readonly PermissionAction[] Write = [PermissionAction.Write];
     private static readonly ImmutableArray<string> PropertyTags = ["note"];
@@ -30,7 +29,7 @@ public class MemberDescriptionTests
     }
 
     // A rule with one selector, and whether it matches the property as an allow and as a deny rule in each state. Only
-    // rules with paths differ between the two, as a deny fails closed when the paths are incomplete.
+    // rules with location-dependent paths differ between the two, as a deny fails closed when the paths are incomplete.
     public static TheoryData<string, string, SubjectState, bool, bool> Cases()
     {
         var data = new TheoryData<string, string, SubjectState, bool, bool>();
@@ -38,24 +37,24 @@ public class MemberDescriptionTests
         {
             var isComplete = state is SubjectState.Root or SubjectState.OnePath or SubjectState.SeveralPaths;
             var hasPath = isComplete || state == SubjectState.TooManyPaths;
-            data.Add("members", PropertyName, state, true, true);
-            data.Add("members", AttributeName, state, false, false);
-            data.Add("members", "*" + PropertyName, state, true, true);
-            data.Add("members", "note", state, false, false);
             data.Add("tags", "NOTE", state, true, true);
             data.Add("tags", "attribute", state, false, false);
             data.Add("tags", "other", state, false, false);
             data.Add("types", nameof(Light), state, true, true);
             data.Add("types", typeof(ILight).FullName!, state, true, true);
             data.Add("types", nameof(Room), state, false, false);
-            data.Add("paths", "/**", state, hasPath, true);
-            data.Add("paths", "/**/" + PropertyName, state, hasPath, true);
-            data.Add("paths", "/**/" + AttributedProperty, state, false, !isComplete);
-            data.Add("paths", "/" + PropertyName, state, state == SubjectState.Root, !isComplete || state == SubjectState.Root);
-            data.Add("paths", "/Spare/" + PropertyName, state, state is SubjectState.OnePath or SubjectState.SeveralPaths, state != SubjectState.Root);
+            data.Add("paths", "**", state, true, true);
+            data.Add("paths", "**/" + PropertyName, state, true, true);
+            data.Add("paths", "**/*" + PropertyName, state, true, true);
+            data.Add("paths", "**/note", state, false, false);
+            data.Add("paths", "**/" + AttributedProperty, state, false, false);
+            data.Add("paths", "*/**", state, hasPath, true);
+            data.Add("paths", PropertyName, state, state == SubjectState.Root, !isComplete || state == SubjectState.Root);
+            data.Add("paths", "Spare/" + PropertyName, state, state is SubjectState.OnePath or SubjectState.SeveralPaths, state != SubjectState.Root);
+            data.Add("paths", "Spare/" + AttributedProperty, state, false, false);
 
             // The kitchen is the first parent of the light, so its path is listed also when there are too many.
-            data.Add("paths", "/Rooms[Kitchen]/Lights/*", state, state is SubjectState.SeveralPaths or SubjectState.TooManyPaths, state is not (SubjectState.Root or SubjectState.OnePath));
+            data.Add("paths", "Rooms[Kitchen]/Lights/*", state, state is SubjectState.SeveralPaths or SubjectState.TooManyPaths, state is not (SubjectState.Root or SubjectState.OnePath));
         }
 
         return data;
@@ -72,7 +71,7 @@ public class MemberDescriptionTests
         var (allow, deny) = CompileAllowAndDeny(selector, value, state, root);
         var (otherAllow, otherDeny) = CompileAllowAndDeny(selector, value, state, otherRoot);
         var member = otherParent.TryGetProperty(PropertyName)!;
-        var description = new MemberDescription(parent, PropertyName, PropertyTags, PropertyName);
+        var description = new MemberDescription(parent, PropertyTags, PropertyName);
         var membersBefore = parent.Properties;
 
         // Act
@@ -98,7 +97,7 @@ public class MemberDescriptionTests
         var (allow, deny) = CompileAllowAndDeny(selector, value, state, root);
         var (otherAllow, otherDeny) = CompileAllowAndDeny(selector, value, state, otherRoot);
         var member = otherParent.TryGetProperty(AttributedProperty)!.TryGetAttribute(PropertyName)!;
-        var description = new MemberDescription(parent, AttributeName, AttributeTags, PropertyName);
+        var description = new MemberDescription(parent, AttributeTags, PropertyName);
         var membersBefore = parent.Properties;
 
         // Act
@@ -106,14 +105,35 @@ public class MemberDescriptionTests
         var isAllowedByDeny = deny.IsAllowed(description, PermissionAction.Write);
 
         // Assert
-        // The attribute differs from the property in its name and tags only, as its segment is the same.
-        var isNameOfOne = selector == "members" && value is PropertyName or AttributeName;
+        // The attribute differs from the property in its tags only, as its segment is the same.
         var isTagOfAttribute = selector == "tags" && value == "attribute";
-        Assert.Equal(isNameOfOne || isTagOfAttribute ? !allowMatchesProperty : allowMatchesProperty, isAllowedByAllow);
-        Assert.Equal(isNameOfOne || isTagOfAttribute ? denyMatchesProperty : !denyMatchesProperty, isAllowedByDeny);
+        Assert.Equal(isTagOfAttribute ? !allowMatchesProperty : allowMatchesProperty, isAllowedByAllow);
+        Assert.Equal(isTagOfAttribute ? denyMatchesProperty : !denyMatchesProperty, isAllowedByDeny);
         Assert.Equal(otherAllow.CanWrite(member), isAllowedByAllow);
         Assert.Equal(otherDeny.CanWrite(member), isAllowedByDeny);
         Assert.Equal(membersBefore.AsEnumerable(), parent.Properties.AsEnumerable());
+    }
+
+    [Fact]
+    public void WhenTheDescribedMembersSubjectHasNoListablePath_ThenALocationIndependentPatternDecidesBySegment()
+    {
+        // Arrange
+        var (parent, root) = CreateParent(SubjectState.Detached, addMembers: false);
+        var (allowNote, denyNote) = CompileAllowAndDeny("paths", "**/" + PropertyName, SubjectState.Detached, root);
+        var (allowOther, denyOther) = CompileAllowAndDeny("paths", "**/Other", SubjectState.Detached, root);
+        var description = new MemberDescription(parent, PropertyTags, PropertyName);
+
+        // Act
+        var isAllowedByAllowNote = allowNote.IsAllowed(description, PermissionAction.Write);
+        var isAllowedByDenyNote = denyNote.IsAllowed(description, PermissionAction.Write);
+        var isAllowedByAllowOther = allowOther.IsAllowed(description, PermissionAction.Write);
+        var isAllowedByDenyOther = denyOther.IsAllowed(description, PermissionAction.Write);
+
+        // Assert
+        Assert.True(isAllowedByAllowNote);
+        Assert.False(isAllowedByDenyNote);
+        Assert.False(isAllowedByAllowOther);
+        Assert.True(isAllowedByDenyOther);
     }
 
     [Fact]
@@ -130,7 +150,7 @@ public class MemberDescriptionTests
         var policy = Compile([Role("Writer", allow: [Rule(Write, tags: ["note"])])], ["Writer"], systemDeny: [], tagProvider);
 
         // Act
-        var isAllowed = policy.IsAllowed(new MemberDescription(parent, PropertyName, PropertyTags, PropertyName), PermissionAction.Write);
+        var isAllowed = policy.IsAllowed(new MemberDescription(parent, PropertyTags, PropertyName), PermissionAction.Write);
 
         // Assert
         Assert.True(isAllowed);
@@ -143,7 +163,7 @@ public class MemberDescriptionTests
         // Arrange
         var (parent, root) = CreateParent(SubjectState.OnePath, addMembers: false);
         var policy = Compile(
-            [Role("Writer", allow: [Rule(Write, tags: ["note"])], deny: [Rule(Write, paths: ["/Rooms/**"]), Rule(Write, members: ["Other"])])],
+            [Role("Writer", allow: [Rule(Write, tags: ["note"])], deny: [Rule(Write, paths: ["Rooms/**"]), Rule(Write, paths: ["**/Other"])])],
             ["Writer"], systemDeny: [], Tags, root: root);
         var isAllowed = IsAllowed(policy, parent);
 
@@ -170,12 +190,12 @@ public class MemberDescriptionTests
         var unknown = new PermissionAction("unknown");
 
         // Act
-        var isAllowedByDenyAll = AuthorizationPolicy.DenyAll.IsAllowed(new MemberDescription(parent, PropertyName, [], PropertyName), unknown);
+        var isAllowedByDenyAll = AuthorizationPolicy.DenyAll.IsAllowed(new MemberDescription(parent, [], PropertyName), unknown);
 
         // Assert
         Assert.False(isAllowedByDenyAll);
         Assert.Throws<ArgumentException>(
-            () => policy.IsAllowed(new MemberDescription(parent, PropertyName, [], PropertyName), unknown));
+            () => policy.IsAllowed(new MemberDescription(parent, [], PropertyName), unknown));
     }
 
     [Fact]
@@ -185,15 +205,14 @@ public class MemberDescriptionTests
         var (parent, _) = CreateParent(SubjectState.OnePath, addMembers: false);
 
         // Act & Assert
-        Assert.Throws<ArgumentNullException>(() => new MemberDescription(null!, PropertyName, [], PropertyName));
-        Assert.Throws<ArgumentException>(() => new MemberDescription(parent, string.Empty, [], PropertyName));
-        Assert.Throws<ArgumentException>(() => new MemberDescription(parent, PropertyName, default, PropertyName));
-        Assert.Throws<ArgumentException>(() => new MemberDescription(parent, PropertyName, [], string.Empty));
+        Assert.Throws<ArgumentNullException>(() => new MemberDescription(null!, [], PropertyName));
+        Assert.Throws<ArgumentException>(() => new MemberDescription(parent, default, PropertyName));
+        Assert.Throws<ArgumentException>(() => new MemberDescription(parent, [], string.Empty));
         Assert.Throws<ArgumentException>(() => AuthorizationPolicy.DenyAll.IsAllowed(default(MemberDescription), PermissionAction.Write));
     }
 
     private static bool IsAllowed(AuthorizationPolicy policy, RegisteredSubject parent)
-        => policy.IsAllowed(new MemberDescription(parent, PropertyName, PropertyTags, PropertyName), PermissionAction.Write);
+        => policy.IsAllowed(new MemberDescription(parent, PropertyTags, PropertyName), PermissionAction.Write);
 
     private static (AuthorizationPolicy Allow, AuthorizationPolicy Deny) CompileAllowAndDeny(
         string selector, string value, SubjectState state, IInterceptorSubject root)
@@ -201,7 +220,6 @@ public class MemberDescriptionTests
         string[] values = [value];
         var rule = selector switch
         {
-            "members" => Rule(Write, members: values),
             "tags" => Rule(Write, tags: values),
             "types" => Rule(Write, types: values),
             _ => Rule(Write, paths: values)

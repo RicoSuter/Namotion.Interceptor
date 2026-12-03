@@ -13,10 +13,10 @@ public class RoleJsonTests
               "name": "LightOperator",
               "includes": ["FullReader"],
               "allow": [
-                { "types": ["ILight"], "members": ["TurnOn", "Brightness"], "actions": ["write", "execute"] }
+                { "types": ["ILight"], "actions": ["write", "execute"] }
               ],
               "deny": [
-                { "paths": ["/Rooms[Bedroom]"], "actions": ["write"] }
+                { "paths": ["Rooms[Bedroom]"], "actions": ["write"] }
               ]
             }
             """;
@@ -29,12 +29,11 @@ public class RoleJsonTests
         Assert.Equal(["FullReader"], role.Includes.AsEnumerable());
         var allow = Assert.Single(role.Allow);
         Assert.Equal(["ILight"], allow.Types.AsEnumerable());
-        Assert.Equal(["TurnOn", "Brightness"], allow.Members.AsEnumerable());
         Assert.Equal([PermissionAction.Write, new PermissionAction("execute")], allow.Actions.AsEnumerable());
         Assert.True(allow.Paths.IsEmpty);
         Assert.True(allow.Tags.IsEmpty);
         var deny = Assert.Single(role.Deny);
-        Assert.Equal(["/Rooms[Bedroom]"], deny.Paths.AsEnumerable());
+        Assert.Equal(["Rooms[Bedroom]"], deny.Paths.AsEnumerable());
     }
 
     [Fact]
