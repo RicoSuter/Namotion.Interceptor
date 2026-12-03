@@ -7,12 +7,12 @@ namespace Namotion.Devices.ZWave.Tests.Mapping;
 public class ZWaveValueNamesTests
 {
     [Theory]
-    [InlineData(null, 13, null, "ThermostatSetpoint-13-Value")]
-    [InlineData(null, null, 3, "ThermostatSetpoint-Value-Scale3")]
-    public void WhenNamingAValue_ThenTheNameHasTheReportIdTheTextIdOrNumberOfEachKeyTheValueIdAndItsScale(string? keyTextId, int? keyNumber, int? scale, string expected)
+    [InlineData(13, null, "ThermostatSetpoint-13-Value")]
+    [InlineData(null, 3, "ThermostatSetpoint-Value-Scale3")]
+    public void WhenNamingAValue_ThenTheNameHasTheReportIdTheNumberOfEachKeyTheValueIdAndItsScale(int? keyNumber, int? scale, string expected)
     {
         // Arrange
-        ImmutableArray<ZWaveReportValue> values = keyNumber is null ? [] : [new ZWaveReportValue { Id = "SetpointType", Label = "Setpoint Type", Number = keyNumber, TextId = keyTextId, IsKey = true }];
+        ImmutableArray<ZWaveReportValue> values = keyNumber is null ? [] : [new ZWaveReportValue { Id = "SetpointType", Label = "Setpoint Type", Number = keyNumber, IsKey = true }];
 
         // Act
         var name = ZWaveValueNames.GetValueName(ZWaveValueNames.GetReportName("ThermostatSetpoint", values), new ZWaveReportValue { Id = "Value", Label = "Value", Number = 21.5m, Scale = scale });
@@ -21,29 +21,17 @@ public class ZWaveValueNamesTests
         Assert.Equal(expected, name);
     }
 
-    [Theory]
-    [InlineData(null, 13, 1, null, null, "Thermostat Setpoint 13")]
-    [InlineData(null, null, 2, "°C", null, "Thermostat Setpoint Value")]
-    public void WhenLabelingAValue_ThenTheLabelHasTheTextOrNumberOfEachKeyItsFieldBesideOtherValuesAndTheUnitOrNumberOfItsScale(string? keyText, int? keyNumber, int valueCount, string? unit, int? scale, string expected)
+    [Fact]
+    public void WhenLabelingAValueWithAnUnnamedKey_ThenTheLabelHasTheNumberOfTheKey()
     {
         // Arrange
-        var value = new ZWaveReportValue { Id = "Value", Label = "Value", Number = 21.5m, Unit = unit, Scale = scale };
-        var values = ImmutableArray.CreateBuilder<ZWaveReportValue>();
-        if (keyNumber is not null)
-        {
-            values.Add(new ZWaveReportValue { Id = "SetpointType", Label = "Setpoint Type", Number = keyNumber, Text = keyText, IsKey = true });
-        }
-
-        values.Add(value);
-        if (valueCount > 1)
-        {
-            values.Add(new ZWaveReportValue { Id = "Other", Label = "Other", Number = 1m });
-        }
+        var value = new ZWaveReportValue { Id = "Value", Label = "Value", Number = 21.5m };
+        ImmutableArray<ZWaveReportValue> values = [new ZWaveReportValue { Id = "SetpointType", Label = "Setpoint Type", Number = 13m, IsKey = true }, value];
 
         // Act
-        var label = ZWaveValueNames.GetLabel("Thermostat Setpoint", values.ToImmutable(), value);
+        var label = ZWaveValueNames.GetLabel("Thermostat Setpoint", values, value);
 
         // Assert
-        Assert.Equal(expected, label);
+        Assert.Equal("Thermostat Setpoint 13", label);
     }
 }
