@@ -429,8 +429,8 @@ The role `storm-blinds`, added with "Add Role" on the `Authorization` subject an
 
 ```json
 {
-  "allow": [ { "paths": [ "/Living/Blinds/Close", "/Notifications/Family/SendNotification" ], "actions": [ "execute" ] } ],
-  "deny": [ { "paths": [ "/Living/Blinds/Open" ], "actions": [ "execute" ] } ]
+  "allow": [ { "paths": [ "Living/Blinds/Close", "Notifications/Family/SendNotification" ], "actions": [ "execute" ] } ],
+  "deny": [ { "paths": [ "Living/Blinds/Open" ], "actions": [ "execute" ] } ]
 }
 ```
 

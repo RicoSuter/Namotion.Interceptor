@@ -44,7 +44,7 @@ internal static class TestAuthorization
     {
         Name = StormBlinds,
         Includes = [BuiltInRoles.OperatorName],
-        Deny = [new PermissionRule { Paths = ["/Blinds/**"], Actions = [AuthorizationActions.Execute, PermissionAction.Write] }]
+        Deny = [new PermissionRule { Paths = ["Blinds/**"], Actions = [AuthorizationActions.Execute, PermissionAction.Write] }]
     };
 
     /// <summary>The role <see cref="StormBlinds"/>, which includes <c>operator</c> and denies calling <c>Open</c> of the test blinds.</summary>
@@ -52,6 +52,6 @@ internal static class TestAuthorization
     {
         Name = StormBlinds,
         Includes = [BuiltInRoles.OperatorName],
-        Deny = [new PermissionRule { Types = [typeof(TestBlinds).FullName!], Members = ["Open"], Actions = [AuthorizationActions.Execute] }]
+        Deny = [new PermissionRule { Types = [typeof(TestBlinds).FullName!], Paths = ["**/" + nameof(TestBlinds.Open)], Actions = [AuthorizationActions.Execute] }]
     };
 }
