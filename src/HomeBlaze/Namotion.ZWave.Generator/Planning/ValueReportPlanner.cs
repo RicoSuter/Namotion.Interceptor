@@ -18,6 +18,10 @@ internal static class ValueReportPlanner
     // zwave.xml names placeholder values ("ReservedA", "not supported1", "Not to be used"), which get no text, like an unknown value.
     private static readonly string[] PlaceholderLabelPrefixes = ["Reserved", "not supported", "Not to be used"];
 
+    // A key with one of these placeholders gives its report no values. Meters send rate type 0 ("Not to be used"), as the
+    // bits were reserved and zero in version 1, so that one keeps its values.
+    private static readonly string[] EmptyReportPlaceholderPrefixes = ["Reserved", "not supported"];
+
     private static readonly char[] Digits = "0123456789".ToCharArray();
 
     private sealed record DecimalMembers(MemberPlan Precision, MemberPlan? Scale, MemberPlan? Size);
@@ -39,7 +43,13 @@ internal static class ValueReportPlanner
         }).ToList();
 
     private static EnumLabelsPlan CreateLabels(EnumPlan enumPlan)
-        => new(enumPlan.Name, enumPlan.Members.Where(member => !PlaceholderLabelPrefixes.Any(prefix => member.Summary.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))).ToList());
+        => new(
+            enumPlan.Name,
+            enumPlan.Members.Where(member => !StartsWithAny(member, PlaceholderLabelPrefixes)).ToList(),
+            enumPlan.Members.Where(member => StartsWithAny(member, EmptyReportPlaceholderPrefixes)).ToList());
+
+    private static bool StartsWithAny(EnumMemberPlan member, string[] prefixes)
+        => prefixes.Any(prefix => member.Summary.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
 
     // Null for a command that is no report, a report of a left-out command class, a supported, capability, log or
     // configuration report, an opaque report, or one without a value besides its keys.

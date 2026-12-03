@@ -52,7 +52,7 @@ internal sealed class DynamicRefresh(ZWaveNetwork network, ZWaveNode node)
         }
     }
 
-    // A reinterview may set an endpoint aside while it or an earlier one is read. Every value to read is decided from the
+    // A reinterview may set an endpoint aside while it or another one is read. Every value to read is decided from the
     // one state read here, so the next Get then throws instead of the values being skipped because the state was emptied.
     private async Task ReadAsync(CancellationToken cancellationToken)
     {

@@ -16,9 +16,10 @@ public interface IZWaveValueReport : IZWaveCommand
     string Label { get; }
 
     /// <summary>
-    /// Gets the values of the report: the same ids and names in the same order for every report of the type, where a field
-    /// the report lacks has neither a number nor a text. Byte blocks other than decimal values and repeated groups are left
-    /// out. Never throws.
+    /// Gets the values of the report. Returns no values for a report whose key is a placeholder value, such as setpoint
+    /// type 0 (not supported); otherwise the values of the report type in a stable order, the same ids and names for every
+    /// report of the type, where a field the report lacks has neither a number nor a text. Byte blocks other than decimal
+    /// values and repeated groups are left out. Never throws.
     /// </summary>
     ImmutableArray<ZWaveReportValue> GetValues();
 }

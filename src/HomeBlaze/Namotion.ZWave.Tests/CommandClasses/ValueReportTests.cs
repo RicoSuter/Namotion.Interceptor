@@ -48,6 +48,23 @@ public class ValueReportTests
         ], report.GetValues());
     }
 
+    [Fact]
+    public void WhenAMeterReportsRateTypeZero_ThenTheReportHasItsValuesAndTheRateTypeHasNoText()
+    {
+        // Act
+        var report = Decode(0x32, 0x02, 0x01, 0x24, 0x00, 0x00, 0x03, 0xE8, 0x00, 0x3C, 0x00, 0x00, 0x03, 0x84, 0x00);
+
+        // Assert
+        Assert.Equal<ZWaveReportValue>(
+        [
+            new ZWaveReportValue { Id = "MeterType", Name = "Meter Type", Number = 1m, Text = "Electric meter", TextId = "ElectricMeter", IsKey = true },
+            new ZWaveReportValue { Id = "RateType", Name = "Rate Type", Number = 0m, IsKey = true },
+            new ZWaveReportValue { Id = "MeterValue", Name = "Meter Value", Number = 100.0m, Unit = "kWh", Scale = 0 },
+            new ZWaveReportValue { Id = "DeltaTime", Name = "Delta Time", Number = 60m },
+            new ZWaveReportValue { Id = "PreviousMeterValue", Name = "Previous Meter Value", Number = 90.0m, Unit = "kWh", Scale = 0 }
+        ], report.GetValues());
+    }
+
     [Theory]
     [InlineData(0x01, 1, "Heat", "Heat")]
     [InlineData(0x0E, 14, null, null)]
@@ -61,14 +78,60 @@ public class ValueReportTests
         Assert.Equal<ZWaveReportValue>([new ZWaveReportValue { Id = "Mode", Name = "Mode", Number = number, Text = text, TextId = textId }], report.GetValues());
     }
 
-    [Fact]
-    public void WhenAThermostatSetpointTypeIsNotSupported_ThenItHasNoTextAndNoMemberName()
+    [Theory]
+    [InlineData(0x00)]
+    [InlineData(0x03)]
+    public void WhenAThermostatSetpointTypeIsAPlaceholder_ThenTheReportHasNoValues(byte setpointType)
     {
         // Act
-        var key = Decode(0x43, 0x03, 0x03, 0x22, 0x00, 0xD7).GetValues()[0];
+        var report = Decode(0x43, 0x03, setpointType, 0x22, 0x00, 0xD7);
 
         // Assert
-        Assert.Equal(new ZWaveReportValue { Id = "SetpointType", Name = "Setpoint Type", Number = 3m, IsKey = true }, key);
+        Assert.Empty(report.GetValues());
+    }
+
+    [Fact]
+    public void WhenAThermostatSetpointTypeIsNoMemberOfItsEnum_ThenTheReportHasValuesWithoutTextForIt()
+    {
+        // Arrange
+        IZWaveValueReport report = new ThermostatSetpointReport { SetpointType = (ThermostatSetpointSetpointType)0x1F, Scale = 0, Precision = 1, Value = new byte[] { 0x00, 0xD7 } };
+
+        // Act
+        var values = report.GetValues();
+
+        // Assert
+        Assert.Equal(new ZWaveReportValue { Id = "SetpointType", Name = "Setpoint Type", Number = 0x1F, IsKey = true }, values[0]);
+        Assert.Equal(21.5m, values[1].Number);
+    }
+
+    [Fact]
+    public void WhenAHumidityControlSetpointTypeIsUnknown_ThenTheReportHasValuesWithoutTextForIt()
+    {
+        // Act
+        var report = Decode(0x64, 0x03, 0x0F, 0x01, 0x2D);
+
+        // Assert
+        Assert.Equal<ZWaveReportValue>(
+        [
+            new ZWaveReportValue { Id = "SetpointType", Name = "Setpoint Type", Number = 15m, IsKey = true },
+            new ZWaveReportValue { Id = "Value", Name = "Value", Number = 45m, Scale = 0 }
+        ], report.GetValues());
+    }
+
+    [Fact]
+    public void WhenAColorSwitchReportsComponentZero_ThenTheReportHasValues()
+    {
+        // Act
+        var report = Decode(0x33, 0x04, 0x00, 0x80);
+
+        // Assert
+        Assert.Equal<ZWaveReportValue>(
+        [
+            new ZWaveReportValue { Id = "ColorComponentId", Name = "Color Component ID", Number = 0m, IsKey = true },
+            new ZWaveReportValue { Id = "CurrentValue", Name = "Current Value", Number = 128m },
+            new ZWaveReportValue { Id = "TargetValue", Name = "Target Value" },
+            new ZWaveReportValue { Id = "Duration", Name = "Duration" }
+        ], report.GetValues());
     }
 
     [Theory]
@@ -194,7 +257,7 @@ public class ValueReportTests
     }
 
     [Fact]
-    public void WhenDecodingTruncatedAndRandomPayloadsOfValueReports_ThenGetValuesNeverThrowsAndKeepsItsIds()
+    public void WhenDecodingTruncatedAndRandomPayloadsOfValueReports_ThenGetValuesNeverThrowsAndGivesItsIdsOrNone()
     {
         // Arrange
         var random = new Random(Seed);
@@ -229,7 +292,7 @@ public class ValueReportTests
     {
         try
         {
-            return ZWaveCommandDecoder.Decode(frame) is IZWaveValueReport report && !report.GetValues().Select(value => value.Id).SequenceEqual(ids)
+            return ZWaveCommandDecoder.Decode(frame) is IZWaveValueReport report && report.GetValues() is { IsEmpty: false } values && !values.Select(value => value.Id).SequenceEqual(ids)
                 ? "the values have other ids"
                 : null;
         }

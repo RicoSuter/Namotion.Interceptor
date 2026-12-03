@@ -54,6 +54,33 @@ public class KeyedValueReadTests
     }
 
     [Fact]
+    public async Task WhenAVersion2ThermostatAnswersTheGetOfAnUnsupportedTypeWithTypeNotSupported_ThenTheConfirmationEndsWithoutWaitingForTheReportTimeout()
+    {
+        // Arrange
+        var node = SimulatedNodes.Thermostat(20, 2, [0x82])
+            .On<ThermostatSetpointGet>(get => new ThermostatSetpointReport
+            {
+                SetpointType = get.SetpointType is ThermostatSetpointSetpointType.Heating1 or ThermostatSetpointSetpointType.Furnace ? get.SetpointType : ThermostatSetpointSetpointType.NotSupported,
+                Scale = 0,
+                Precision = 1,
+                Value = new byte[] { 0x00, 0xD7 }
+            });
+        var simulator = new SimulatedController(node);
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+
+        // Act
+        controller.StartInterview();
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[20].State.IsDynamicRefreshDone);
+
+        // Assert
+        var supported = controller.Nodes[20].Endpoints[0].CapabilityReports.OfType<ThermostatSetpointSupportedReport>().Single();
+        Assert.Equal<ThermostatSetpointSetpointType>([ThermostatSetpointSetpointType.Heating1, ThermostatSetpointSetpointType.Furnace], supported.GetSupportedSetpointTypes());
+        Assert.Equal(
+            [ThermostatSetpointSetpointType.Furnace, ThermostatSetpointSetpointType.EnergySaveHeating, ThermostatSetpointSetpointType.Heating1, ThermostatSetpointSetpointType.Furnace],
+            node.Received.Select(item => item.Command).OfType<ThermostatSetpointGet>().Select(get => get.SetpointType));
+    }
+
+    [Fact]
     public async Task WhenAVersion1ThermostatSetsOnlyBitsBothInterpretationsReadAlike_ThenNoTypeIsConfirmedAndEachIsReadOnce()
     {
         // Arrange

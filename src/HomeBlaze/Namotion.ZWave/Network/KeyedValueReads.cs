@@ -87,8 +87,12 @@ internal static class KeyedValueReads
         var setpointTypes = interpretationA.Intersect(interpretationB).ToList();
         foreach (var setpointType in interpretationA.Union(interpretationB).Except(setpointTypes).Order().ToList())
         {
-            var report = await endpoint.GetOrNullAsync<ThermostatSetpointReport>(new ThermostatSetpointGet { SetpointType = setpointType }, candidate => candidate.SetpointType == setpointType, cancellationToken).ConfigureAwait(false);
-            if (report is not null)
+            // A node may answer the Get of a type it lacks with type 0 (not supported) instead of not answering.
+            var report = await endpoint.GetOrNullAsync<ThermostatSetpointReport>(
+                new ThermostatSetpointGet { SetpointType = setpointType },
+                candidate => candidate.SetpointType == setpointType || candidate.SetpointType == ThermostatSetpointSetpointType.NotSupported,
+                cancellationToken).ConfigureAwait(false);
+            if (report?.SetpointType == setpointType)
             {
                 setpointTypes.Add(setpointType);
             }

@@ -19,20 +19,33 @@ internal static class ValueReportWriter
         writer.Line($"string IZWaveValueReport.Label => {CSharpText.Literal(plan.Label)};");
         writer.Line();
         writer.Line("/// <inheritdoc />");
-        if (plan.HasUnitTable)
-        {
-            writer.Line("public ImmutableArray<ZWaveReportValue> GetValues()");
-            writer.Open();
-            writer.Line($"var {UnitLocal} = ScaleDefinition?.Unit;");
-            writer.Line("return");
-            WriteValues(writer, plan);
-            writer.Close();
-        }
-        else
+        var placeholderKeys = plan.Values.Where(value => value.IsKey && value.Labels is { EmptyReportPlaceholders.Count: > 0 }).ToList();
+        if (!plan.HasUnitTable && placeholderKeys.Count == 0)
         {
             writer.Line("public ImmutableArray<ZWaveReportValue> GetValues() =>");
             WriteValues(writer, plan);
+            return;
         }
+
+        writer.Line("public ImmutableArray<ZWaveReportValue> GetValues()");
+        writer.Open();
+        foreach (var key in placeholderKeys)
+        {
+            writer.Line($"if ({key.Member.Name} is {string.Join(" or ", key.Labels!.EmptyReportPlaceholders.Select(member => $"{key.Labels.EnumName}.{member.Name}"))})");
+            writer.Open();
+            writer.Line("return [];");
+            writer.Close();
+            writer.Line();
+        }
+
+        if (plan.HasUnitTable)
+        {
+            writer.Line($"var {UnitLocal} = ScaleDefinition?.Unit;");
+        }
+
+        writer.Line("return");
+        WriteValues(writer, plan);
+        writer.Close();
     }
 
     /// <summary>Writes the labels and member names of the enums whose values are texts of value reports, one overload per enum.</summary>

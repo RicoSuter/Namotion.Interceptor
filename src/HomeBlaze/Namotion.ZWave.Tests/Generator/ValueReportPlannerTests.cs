@@ -193,6 +193,27 @@ public class ValueReportPlannerTests
     }
 
     [Fact]
+    public void WhenTheEnumOfAKeyHasNotSupportedValues_ThenTheyEmptyTheReport()
+    {
+        // Act
+        var labels = GetValueReport("ThermostatSetpointReport").Values.Single(value => value.IsKey).Labels!;
+
+        // Assert
+        Assert.Equal(["NotSupported", "NotSupported1", "NotSupported2", "NotSupported3", "NotSupported4"], labels.EmptyReportPlaceholders.Select(member => member.Name));
+    }
+
+    [Fact]
+    public void WhenTheEnumOfAKeyHasANotToBeUsedValue_ThenItHasNoLabelButDoesNotEmptyTheReport()
+    {
+        // Act
+        var labels = GetValueReport("MeterReport").Values.Single(value => value.Name == "Rate Type").Labels!;
+
+        // Assert
+        Assert.DoesNotContain(labels.Members, member => member.Name == "NotToBeUsed");
+        Assert.Empty(labels.EmptyReportPlaceholders);
+    }
+
+    [Fact]
     public void WhenAReportHasReservedFieldsAndReportsToFollow_ThenTheyAreNoValues()
     {
         // Arrange

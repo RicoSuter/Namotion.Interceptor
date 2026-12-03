@@ -92,10 +92,15 @@ internal sealed record ReportValuePlan(string Name, ReportValueKind Kind, Member
 }
 
 /// <summary>
-/// The labels of an enum that values of reports give as text: its members without the placeholders, such as "ReservedA".
-/// One instance per enum and command class.
+/// The labels of an enum that values of reports give as text. One instance per enum and command class.
 /// </summary>
-internal sealed record EnumLabelsPlan(string EnumName, IReadOnlyList<EnumMemberPlan> Members);
+/// <param name="EnumName">The name of the enum.</param>
+/// <param name="Members">The members without the placeholders, such as "ReservedA".</param>
+/// <param name="EmptyReportPlaceholders">
+/// The placeholders that give a report no values when a key has them, such as "not supported"; not "Not to be used",
+/// which nodes send where an earlier version had reserved bits.
+/// </param>
+internal sealed record EnumLabelsPlan(string EnumName, IReadOnlyList<EnumMemberPlan> Members, IReadOnlyList<EnumMemberPlan> EmptyReportPlaceholders);
 
 /// <summary>
 /// The values of a report, in the order of its members, and the parameterless Get that the refresh sends for it.

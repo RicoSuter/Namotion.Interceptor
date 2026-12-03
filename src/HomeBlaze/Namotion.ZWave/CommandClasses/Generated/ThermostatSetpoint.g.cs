@@ -285,6 +285,11 @@ public sealed partial record ThermostatSetpointReport : IZWaveCommand<Thermostat
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues()
     {
+        if (SetpointType is ThermostatSetpointSetpointType.NotSupported or ThermostatSetpointSetpointType.NotSupported1 or ThermostatSetpointSetpointType.NotSupported2 or ThermostatSetpointSetpointType.NotSupported3 or ThermostatSetpointSetpointType.NotSupported4)
+        {
+            return [];
+        }
+
         var unit = ScaleDefinition?.Unit;
         return
         [
