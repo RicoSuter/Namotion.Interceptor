@@ -2,6 +2,7 @@ using System.Reflection;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Devices.Matter.Clusters;
 using Namotion.Devices.Matter.Generator;
+using Namotion.Matter.Generator;
 
 namespace Namotion.Devices.Matter.Tests.Generator;
 
@@ -11,18 +12,13 @@ public class GeneratedSubjectTests
     public void WhenRegenerating_ThenCheckedInFilesAreUpToDate()
     {
         // Arrange
-        var directory = Path.Combine(SourceTree.Root, "HomeBlaze", "Namotion.Devices.Matter", "Clusters");
+        var directory = Path.Combine(GeneratedFiles.SourceDirectory, "HomeBlaze", "Namotion.Devices.Matter", "Clusters");
 
         // Act
-        var expected = MatterSubjectGenerator.Generate();
-        var actual = Directory.GetFiles(directory, "*.g.cs").ToDictionary(path => Path.GetFileName(path), path => Normalize(File.ReadAllText(path)));
+        var outdated = GeneratedFiles.FindOutdated(directory, MatterSubjectGenerator.Generate());
 
         // Assert
-        Assert.True(expected.Keys.Order().SequenceEqual(actual.Keys.Order()), $"The generated file set is out of date. Run: {MatterSubjectGenerator.RegenerateCommand}");
-        foreach (var (fileName, content) in expected)
-        {
-            Assert.True(Normalize(content) == actual[fileName], $"{fileName} is out of date. Run: {MatterSubjectGenerator.RegenerateCommand}");
-        }
+        Assert.True(outdated.Count == 0, $"Out of date: {string.Join(", ", outdated)}. Run: {MatterSubjectGenerator.RegenerateCommand}");
     }
 
     [Theory]
@@ -70,6 +66,4 @@ public class GeneratedSubjectTests
         // Assert
         Assert.Equal(expected, title);
     }
-
-    private static string Normalize(string text) => text.Replace("\r\n", "\n", StringComparison.Ordinal);
 }
