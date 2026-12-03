@@ -87,7 +87,7 @@ public class FullAdministratorsTests
 
     private static PersonRoleSet Person(params string[] roleNames) => new(roleNames, IsLockedByAdministrator: false);
 
-    // A path pattern without the leading separator, which does not compile.
+    // A path pattern that starts with the separator, which does not compile.
     private static AuthorizationRole BadPatternRole(string name) => new()
     {
         Name = name,
