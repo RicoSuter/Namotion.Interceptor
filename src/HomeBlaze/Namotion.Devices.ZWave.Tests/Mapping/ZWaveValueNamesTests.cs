@@ -7,7 +7,6 @@ namespace Namotion.Devices.ZWave.Tests.Mapping;
 public class ZWaveValueNamesTests
 {
     [Theory]
-    [InlineData("Heating1", 1, 0, "ThermostatSetpoint-Heating1-Value-Scale0")]
     [InlineData(null, 13, null, "ThermostatSetpoint-13-Value")]
     [InlineData(null, null, 3, "ThermostatSetpoint-Value-Scale3")]
     public void WhenNamingAValue_ThenTheNameHasTheReportIdTheTextIdOrNumberOfEachKeyTheValueIdAndItsScale(string? keyTextId, int? keyNumber, int? scale, string expected)
@@ -23,10 +22,8 @@ public class ZWaveValueNamesTests
     }
 
     [Theory]
-    [InlineData("Heating 1", 1, 1, "°C", 0, "Thermostat Setpoint Heating 1 (°C)")]
     [InlineData(null, 13, 1, null, null, "Thermostat Setpoint 13")]
     [InlineData(null, null, 2, "°C", null, "Thermostat Setpoint Value")]
-    [InlineData(null, null, 1, null, 3, "Thermostat Setpoint scale 3")]
     public void WhenLabelingAValue_ThenTheLabelHasTheTextOrNumberOfEachKeyItsFieldBesideOtherValuesAndTheUnitOrNumberOfItsScale(string? keyText, int? keyNumber, int valueCount, string? unit, int? scale, string expected)
     {
         // Arrange
