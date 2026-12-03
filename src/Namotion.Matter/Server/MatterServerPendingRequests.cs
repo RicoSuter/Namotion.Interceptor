@@ -14,7 +14,10 @@ internal sealed class MatterServerPendingRequests
     private readonly ConcurrentDictionary<string, PendingRequest> _requests = new();
     private long _nextMessageId;
 
-    /// <summary>Adds a request, whose task completes with its cloned <c>result</c> or fails with its error.</summary>
+    /// <summary>
+    /// Adds a request, whose task completes with its cloned <c>result</c>, or with the default element when
+    /// <paramref name="handleResult"/> takes the result, or fails with its error.
+    /// </summary>
     /// <param name="messageId">The new request's unique message ID.</param>
     /// <param name="handleResult">
     /// Called on the receive loop with the successful result before the task completes, so that what it hands on is
@@ -70,8 +73,15 @@ internal sealed class MatterServerPendingRequests
             else
             {
                 var result = response.TryGetProperty("result", out var resultElement) ? resultElement : default;
-                request.HandleResult?.Invoke(result);
-                completion.TrySetResult(result.ValueKind == JsonValueKind.Undefined ? default : result.Clone());
+                if (request.HandleResult is { } handleResult)
+                {
+                    handleResult(result);
+                    completion.TrySetResult(default);
+                }
+                else
+                {
+                    completion.TrySetResult(result.ValueKind == JsonValueKind.Undefined ? default : result.Clone());
+                }
             }
         }
         catch (Exception exception) when (MatterServerResults.IsReadFailure(exception))

@@ -93,7 +93,7 @@ internal sealed class MatterServerConnection : IAsyncDisposable
         _receiveLoop = Task.Run(RunReceiveLoopAsync, CancellationToken.None);
     }
 
-    /// <summary>Sends a request and returns its cloned <c>result</c>, or the default element when it has none.</summary>
+    /// <summary>Sends a request and returns its cloned <c>result</c>, or the default element when it has none or <paramref name="handleResult"/> takes it.</summary>
     /// <param name="command">The command.</param>
     /// <param name="writeArguments">Writes the properties of <c>args</c>, or null for a request without arguments.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
