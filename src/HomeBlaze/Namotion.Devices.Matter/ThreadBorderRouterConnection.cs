@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Sockets;
 using System.Text;
+using Namotion.Matter.Server;
 
 namespace Namotion.Devices.Matter;
 
@@ -22,7 +23,7 @@ internal sealed class ThreadBorderRouterConnection : IDisposable
     public ThreadBorderRouterConnection(Uri url, TimeProvider timeProvider)
     {
         _timeProvider = timeProvider;
-        _socketPath = MatterController.IsSocketUrl(url) ? url.LocalPath : null;
+        _socketPath = MatterSocketUrl.TryGetPath(url, out var path) ? path : null;
 
         // No proxy and no redirects: the answers contain the network's keys and must come from the configured address only.
         var handler = new SocketsHttpHandler { UseProxy = false, AllowAutoRedirect = false, UseCookies = false };
@@ -110,7 +111,7 @@ internal sealed class ThreadBorderRouterConnection : IDisposable
     /// <summary>Gets why a request failed, in words that cannot quote an answer.</summary>
     internal static string GetReason(HttpRequestException exception, string? socketPath)
     {
-        if (socketPath is not null && UnixSockets.IsMissing(exception))
+        if (socketPath is not null && UnixSockets.IsMissing(exception, socketPath))
         {
             return $"the socket {socketPath} does not exist";
         }
