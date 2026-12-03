@@ -175,8 +175,7 @@ public class MethodPropertyInitializer : ILifecycleHandler
     }
 
     /// <summary>
-    /// The category, the confirmation, the user interface requirement, the parameters and the browsability of a
-    /// discovered method of one subject type.
+    /// The traits of a discovered method of one subject type.
     /// </summary>
     private readonly record struct MethodTraits(
         string? Category, bool RequiresConfirmation, bool RequiresUserInterface, MethodParameter[] Parameters, bool IsBrowsable);
