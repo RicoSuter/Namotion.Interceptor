@@ -260,7 +260,7 @@ public partial class ZWaveDevice
         var origin = new ZWaveValueOrigin(report.CommandClass, report.Command, value.Name);
         switch (ZWaveComponentSlots.Get(this, key))
         {
-            case ZWaveValue { Origin: { } existing } entry when existing == origin:
+            case ZWaveValue entry when entry.Origin == origin:
                 entry.Apply(key.Name!, value.Number, value.Text, value.Unit, timestamp);
                 break;
             case null:
@@ -272,7 +272,7 @@ public partial class ZWaveDevice
 
                 break;
             default:
-                _hub.Logger.LogDebug("Dropped the value {Value} of the {Report} report of node {NodeId}, endpoint {Endpoint}, as the entry {Entry} holds another value.", value.Name, report.Label, NodeId, key.Endpoint, key.EntryName);
+                _hub.Logger.LogDebug("Dropped the value {Value} of the {Report} report of node {NodeId}, endpoint {Endpoint}, as the entry {Entry} holds another value.", value.Name, report.Label, NodeId, key.Endpoint, key.Name);
                 break;
         }
     }

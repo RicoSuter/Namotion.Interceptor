@@ -50,7 +50,7 @@ internal sealed class ZWaveComponentPlan
         return false;
     }
 
-    // The command classes whose readings the planner plans as values from their supported reports.
-    private static bool PlansValues(ZWaveCommandClassId commandClass) =>
+    /// <summary>Gets whether the planner plans the values of the command class from its supported reports: Multilevel Sensor, Meter and Binary Sensor.</summary>
+    internal static bool PlansValues(ZWaveCommandClassId commandClass) =>
         commandClass is ZWaveCommandClassId.SensorMultilevel or ZWaveCommandClassId.Meter or ZWaveCommandClassId.SensorBinary;
 }

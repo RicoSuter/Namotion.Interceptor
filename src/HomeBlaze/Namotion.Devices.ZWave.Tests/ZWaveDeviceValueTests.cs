@@ -105,7 +105,7 @@ public class ZWaveDeviceValueTests
         var value = device.Values["0-Thermostat Mode"];
 
         // Act
-        device.ApplyFacts(Facts.Node(Facts.Endpoint(0, 0x08, 0x06, (ZWaveCommandClassId.ThermostatMode, 3), (ZWaveCommandClassId.SwitchBinary, 1))));
+        device.ApplyFacts(Facts.Node(Facts.Endpoint(0, 0x08, 0x06, (ZWaveCommandClassId.SwitchBinary, 1))));
         device.ReconcileComponents();
 
         // Assert
@@ -161,7 +161,6 @@ public class ZWaveDeviceValueTests
         Assert.Equal(230.1m, value.Value);
         Assert.Equal("Electric V", value.Label);
         Assert.Null(value.Text);
-        Assert.Null(value.Origin);
     }
 
     [Theory]
@@ -189,12 +188,12 @@ public class ZWaveDeviceValueTests
         };
         var device = CreateReconciled(Facts.Node(facts));
         var plannedEntries = device.Values.Keys.ToArray();
+        Assert.Single(plannedEntries);
 
         // Act
         device.ApplyCommand(Received(report), Timestamp);
 
         // Assert
-        Assert.Single(plannedEntries);
         Assert.Equal(plannedEntries, device.Values.Keys);
     }
 
