@@ -4,12 +4,14 @@ using Namotion.ZWave.CommandClasses;
 
 namespace Namotion.Devices.ZWave.Tests.Testing;
 
-/// <summary>A value report of any command class, command, label and values, for the mapping of generic values.</summary>
-internal sealed class TestValueReport(ZWaveCommandClassId commandClass, byte command, string label, params ZWaveReportValue[] values) : IZWaveValueReport
+/// <summary>A value report of any command class, command, id, label and values, for the mapping of generic values.</summary>
+internal sealed class TestValueReport(ZWaveCommandClassId commandClass, byte command, string id, string label, params ZWaveReportValue[] values) : IZWaveValueReport
 {
     public ZWaveCommandClassId CommandClass => commandClass;
 
     public byte Command => command;
+
+    public string Id => id;
 
     public string Label => label;
 

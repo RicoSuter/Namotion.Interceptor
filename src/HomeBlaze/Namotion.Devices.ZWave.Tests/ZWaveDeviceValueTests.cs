@@ -21,7 +21,7 @@ public class ZWaveDeviceValueTests
         device.ApplyCommand(Received(Setpoint(0x00, 0xD7, scale: 0)), Timestamp);
 
         // Assert
-        var value = device.Values["0-Thermostat Setpoint Heating 1"];
+        var value = device.Values["0-ThermostatSetpoint-Heating1-Value-Scale0"];
         Assert.Equal("Thermostat Setpoint Heating 1", value.Label);
         Assert.Equal(21.5m, value.Value);
         Assert.Null(value.Text);
@@ -37,7 +37,7 @@ public class ZWaveDeviceValueTests
         // Arrange
         var device = CreateReconciled(Thermostat);
         device.ApplyCommand(Received(Setpoint(0x00, 0xD7, scale: 0)), Timestamp);
-        var value = device.Values["0-Thermostat Setpoint Heating 1"];
+        var value = device.Values["0-ThermostatSetpoint-Heating1-Value-Scale0"];
 
         // Act
         device.ApplyCommand(Received(Setpoint(0x00, 0xDC, scale: 0)), Timestamp);
@@ -48,7 +48,7 @@ public class ZWaveDeviceValueTests
     }
 
     [Fact]
-    public void WhenASetpointHasAScaleWithoutAUnit_ThenItGetsItsOwnEntry()
+    public void WhenASetpointIsReportedInAnotherScale_ThenItGetsItsOwnEntryLabeledWithAScaleWithoutUnit()
     {
         // Arrange
         var device = CreateReconciled(Thermostat);
@@ -58,10 +58,24 @@ public class ZWaveDeviceValueTests
         device.ApplyCommand(Received(Setpoint(0x00, 0xD7, scale: 3)), Timestamp);
 
         // Assert
-        var value = device.Values["0-Thermostat Setpoint Heating 1 scale 3"];
+        var value = device.Values["0-ThermostatSetpoint-Heating1-Value-Scale3"];
+        Assert.Equal("Thermostat Setpoint Heating 1 scale 3", value.Label);
         Assert.Equal(21.5m, value.Value);
         Assert.Null(value.Unit);
         Assert.Equal(2, device.Values.Count);
+    }
+
+    [Fact]
+    public void WhenASetpointOfTypeNotSupportedIsReported_ThenNoEntryIsCreated()
+    {
+        // Arrange
+        var device = CreateReconciled(Thermostat);
+
+        // Act
+        device.ApplyCommand(Received(Setpoint(0x00, 0xD7, scale: 0, ThermostatSetpointSetpointType.NotSupported)), Timestamp);
+
+        // Assert
+        Assert.Empty(device.Values);
     }
 
     [Fact]
@@ -75,11 +89,12 @@ public class ZWaveDeviceValueTests
         device.ApplyCommand(Received(report, endpoint: 1), Timestamp);
 
         // Assert
-        var value = device.Values["1-Door Lock Operation Current Door Lock Mode"];
+        var value = device.Values["1-DoorLockOperation-CurrentDoorLockMode"];
+        Assert.Equal("Door Lock Operation Current Door Lock Mode", value.Label);
         Assert.Equal(255m, value.Value);
         Assert.Equal("Door Secured", value.Text);
         Assert.Equal(6, device.Values.Count);
-        Assert.DoesNotContain("1-Door Lock Operation Duration", device.Values.Keys);
+        Assert.DoesNotContain("1-DoorLockOperation-Duration", device.Values.Keys);
     }
 
     [Fact]
@@ -102,14 +117,14 @@ public class ZWaveDeviceValueTests
         // Arrange
         var device = CreateReconciled(Thermostat);
         device.ApplyCommand(Received(new ThermostatModeReport { Mode = ThermostatModeMode.Heat }), Timestamp);
-        var value = device.Values["0-Thermostat Mode"];
+        var value = device.Values["0-ThermostatMode-Mode"];
 
         // Act
         device.ApplyFacts(Facts.Node(Facts.Endpoint(0, 0x08, 0x06, (ZWaveCommandClassId.SwitchBinary, 1))));
         device.ReconcileComponents();
 
         // Assert
-        Assert.Same(value, device.Values["0-Thermostat Mode"]);
+        Assert.Same(value, device.Values["0-ThermostatMode-Mode"]);
         Assert.Equal("Heat", value.Text);
         Assert.NotNull(device.Switches[0]);
     }
@@ -119,10 +134,10 @@ public class ZWaveDeviceValueTests
     {
         // Arrange
         var device = CreateReconciled(Thermostat);
-        device.ApplyCommand(Received(new TestValueReport(ZWaveCommandClassId.ThermostatMode, 0x03, "Thermostat Mode", new ZWaveReportValue("Mode", 1m, "Heat", null, false, null))), Timestamp);
+        device.ApplyCommand(Received(new TestValueReport(ZWaveCommandClassId.ThermostatMode, 0x03, "ThermostatMode", "Thermostat Mode", new ZWaveReportValue { Id = "Mode", Name = "Mode", Number = 1m, Text = "Heat" })), Timestamp);
 
         // Act
-        device.ApplyCommand(Received(new TestValueReport(ZWaveCommandClassId.ThermostatMode, 0x07, "Thermostat Mode", new ZWaveReportValue("Mode", 2m, "Cool", null, false, null))), Timestamp);
+        device.ApplyCommand(Received(new TestValueReport(ZWaveCommandClassId.ThermostatMode, 0x07, "ThermostatMode", "Thermostat Mode", new ZWaveReportValue { Id = "Mode", Name = "Mode", Number = 2m, Text = "Cool" })), Timestamp);
 
         // Assert
         var value = Assert.Single(device.Values).Value;
@@ -142,25 +157,6 @@ public class ZWaveDeviceValueTests
 
         // Assert
         Assert.Empty(device.Values);
-    }
-
-    [Fact]
-    public void WhenAReportValueHasTheNameOfAPlannedValue_ThenThePlannedEntryKeepsItsValue()
-    {
-        // Arrange
-        var device = CreateReconciled(Facts.Node(Facts.Endpoint(0, 0x08, 0x06, (ZWaveCommandClassId.Meter, 3), (ZWaveCommandClassId.ThermostatMode, 3)).WithReports(
-            new MeterSupportedReport { MeterType = MeterType.ElectricMeter, RateType = MeterSupportedReportRateType.ImportOnly, MeterReset = false, MST = false, ScaleSupported0 = 0x10 })));
-        device.ApplyCommand(Received(Meter(230.1m, scaleBits10: 0)), Timestamp);
-        var value = device.Values["0-ElectricVoltage"];
-
-        // Act
-        device.ApplyCommand(Received(new TestValueReport(ZWaveCommandClassId.ThermostatMode, 0x03, "ElectricVoltage", new ZWaveReportValue("Mode", 1m, "Heat", null, false, null))), Timestamp);
-
-        // Assert
-        Assert.Same(value, Assert.Single(device.Values).Value);
-        Assert.Equal(230.1m, value.Value);
-        Assert.Equal("Electric V", value.Label);
-        Assert.Null(value.Text);
     }
 
     [Theory]
@@ -208,9 +204,9 @@ public class ZWaveDeviceValueTests
         MeterValue = new byte[] { (byte)((int)(value * 10) >> 8), (byte)(int)(value * 10) }
     };
 
-    private static ThermostatSetpointReport Setpoint(byte high, byte low, byte scale) => new()
+    private static ThermostatSetpointReport Setpoint(byte high, byte low, byte scale, ThermostatSetpointSetpointType type = ThermostatSetpointSetpointType.Heating1) => new()
     {
-        SetpointType = ThermostatSetpointSetpointType.Heating1,
+        SetpointType = type,
         Scale = scale,
         Precision = 1,
         Value = new[] { high, low }

@@ -335,18 +335,4 @@ public class ZWaveComponentTests
         Assert.Equal("Voltage", component.Title);
         Assert.Equal("Sensors", component.IconName);
     }
-
-    [Fact]
-    public void WhenAValueComesFromACommandClassWithoutSensorReadings_ThenItsIconIsTune()
-    {
-        // Arrange
-        var component = new ZWaveValue(TestDevices.CreateDevice(), new(ZWaveComponentKind.Value, 0, Name: "Thermostat Mode"), ZWaveCommandClassId.ThermostatMode);
-
-        // Act
-        component.Apply("Thermostat Mode", 1m, "Heat", null, Timestamp);
-
-        // Assert
-        Assert.Equal("Heat", component.Text);
-        Assert.Equal("Tune", component.IconName);
-    }
 }

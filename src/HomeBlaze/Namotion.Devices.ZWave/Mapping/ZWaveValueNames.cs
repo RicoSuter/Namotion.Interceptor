@@ -4,18 +4,21 @@ using Namotion.ZWave.CommandClasses;
 
 namespace Namotion.Devices.ZWave.Mapping;
 
-/// <summary>Names the <see cref="ZWaveValue"/> entries of report values without a typed mapping.</summary>
+/// <summary>Names and labels the <see cref="ZWaveValue"/> entries of report values without a typed mapping.</summary>
 internal static class ZWaveValueNames
 {
-    /// <summary>Gets the name of a report: its label, then the text or number of each key, such as "Thermostat Setpoint Heating 1".</summary>
-    public static string GetReportName(string label, ImmutableArray<ZWaveReportValue> values)
+    /// <summary>
+    /// Gets the stable name of a report's instance: the report's id, then the text id or number of each key, such as
+    /// "ThermostatSetpoint-Heating1".
+    /// </summary>
+    public static string GetReportName(string reportId, ImmutableArray<ZWaveReportValue> values)
     {
-        var name = label;
+        var name = reportId;
         foreach (var value in values)
         {
-            if (value.IsKey && (value.Text ?? value.Number?.ToString(CultureInfo.InvariantCulture)) is { } key)
+            if (value.IsKey && (value.TextId ?? value.Number?.ToString(CultureInfo.InvariantCulture)) is { } key)
             {
-                name = $"{name} {key}";
+                name = $"{name}-{key}";
             }
         }
 
@@ -23,27 +26,34 @@ internal static class ZWaveValueNames
     }
 
     /// <summary>
-    /// Gets the name of a value: the report name, then the value's label when the report has more than one value besides
-    /// its keys, then "scale {n}" for a scale without a known unit.
+    /// Gets the stable name of a value: the report name, the value's id and, for a decimal with a scale, "Scale{n}", such as
+    /// "ThermostatSetpoint-Heating1-Value-Scale0".
     /// </summary>
-    public static string GetValueName(string reportName, ZWaveReportValue value, int valueCount)
-    {
-        var name = valueCount > 1 ? $"{reportName} {value.Name}" : reportName;
-        return value.Unit is null && value.Scale is { } scale ? $"{name} scale {scale.ToString(CultureInfo.InvariantCulture)}" : name;
-    }
+    public static string GetValueName(string reportName, ZWaveReportValue value)
+        => value.Scale is { } scale ? $"{reportName}-{value.Id}-Scale{scale.ToString(CultureInfo.InvariantCulture)}" : $"{reportName}-{value.Id}";
 
-    /// <summary>Counts the values of a report besides its keys.</summary>
-    public static int CountValues(ImmutableArray<ZWaveReportValue> values)
+    /// <summary>
+    /// Gets the label of a value: the report's label, the text or number of each key, the value's label when the report
+    /// has more than one value besides its keys, and "scale {n}" for a scale without a known unit, such as
+    /// "Thermostat Setpoint Heating 1".
+    /// </summary>
+    public static string GetLabel(string reportLabel, ImmutableArray<ZWaveReportValue> values, ZWaveReportValue value)
     {
-        var count = 0;
-        foreach (var value in values)
+        var label = reportLabel;
+        var valueCount = 0;
+        foreach (var candidate in values)
         {
-            if (!value.IsKey)
+            if (!candidate.IsKey)
             {
-                count++;
+                valueCount++;
+            }
+            else if ((candidate.Text ?? candidate.Number?.ToString(CultureInfo.InvariantCulture)) is { } key)
+            {
+                label = $"{label} {key}";
             }
         }
 
-        return count;
+        label = valueCount > 1 ? $"{label} {value.Name}" : label;
+        return value.Unit is null && value.Scale is { } scale ? $"{label} scale {scale.ToString(CultureInfo.InvariantCulture)}" : label;
     }
 }

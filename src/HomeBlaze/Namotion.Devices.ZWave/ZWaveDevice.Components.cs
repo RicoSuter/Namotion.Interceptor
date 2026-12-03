@@ -80,7 +80,7 @@ public partial class ZWaveDevice
 
     /// <summary>
     /// Gets the readings without a contract, by <c>"{endpoint}-{name}"</c>, such as <c>"0-Voltage"</c> or
-    /// <c>"0-Thermostat Setpoint Heating 1"</c>.
+    /// <c>"0-ThermostatSetpoint-Heating1-Value-Scale0"</c>.
     /// </summary>
     [State]
     public partial Dictionary<string, ZWaveValue> Values { get; internal set; }

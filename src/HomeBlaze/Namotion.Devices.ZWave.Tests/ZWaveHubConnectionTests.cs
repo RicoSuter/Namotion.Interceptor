@@ -109,9 +109,9 @@ public class ZWaveHubConnectionTests
         var hub = ZWaveTestHost.CreateHub(simulator);
         await using var running = await ZWaveTestHost.StartAsync(hub);
         // An entry is added before its value is applied, so the wait is for the value.
-        var value = await WaitForAsync(hub, 23, device => device.Values.GetValueOrDefault("0-Thermostat Mode") is { Text: not null } entry ? entry : null);
+        var entry = await WaitForAsync(hub, 23, device => device.Values.GetValueOrDefault("0-ThermostatMode-Mode") is { Text: not null } candidate ? candidate : null);
         var device = hub.Devices[23];
-        var textBeforeReconnect = value.Text;
+        var textBeforeReconnect = entry.Text;
 
         // Act
         simulator.Stick.Disconnect();
@@ -119,12 +119,12 @@ public class ZWaveHubConnectionTests
         simulator.Nodes[23].On<ThermostatModeGet>(_ => new ThermostatModeReport { Mode = ThermostatModeMode.Cool });
         await simulator.Time.WaitForTimerAsync(ZWaveHub.InitialReconnectDelay);
         simulator.Time.Advance(ZWaveHub.InitialReconnectDelay);
-        await AsyncTestHelpers.WaitUntilAsync(() => hub.IsConnected && value is { Value: 2m, Text: "Cool" }, () => $"{value.Value} {value.Text}");
+        await AsyncTestHelpers.WaitUntilAsync(() => hub.IsConnected && entry is { Value: 2m, Text: "Cool" }, () => $"{entry.Value} {entry.Text}");
 
         // Assert
         Assert.Equal("Heat", textBeforeReconnect);
         Assert.Same(device, hub.Devices[23]);
-        Assert.Same(value, device.Values["0-Thermostat Mode"]);
+        Assert.Same(entry, device.Values["0-ThermostatMode-Mode"]);
     }
 
     [Fact]
