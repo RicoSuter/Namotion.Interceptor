@@ -118,7 +118,7 @@ matterjs-server has no authentication: whoever reaches its socket or port contro
 ## Troubleshooting
 
 - **"bind source path does not exist" when starting the profile**: `data/Matter/Server` is missing; create it with the setup command.
-- **Status `Error` with a message about the socket**: the `matter` profile is not running, or `data/Matter/Server` is not owned by user 1000. Fix the owner with `sudo chown -R 1000:1000 data/Matter/Server`. Check `docker compose --profile matter logs matter-server`.
+- **"The socket ... does not exist. Start the Matter server (compose profile `matter`)."**: the server is not running, or `data/Matter/Server` is not owned by user 1000, so it cannot create the socket. Start the profile with `docker compose --profile matter up -d`, fix the owner with `sudo chown -R 1000:1000 data/Matter/Server`, and check `docker compose --profile matter logs matter-server`.
 - **"The Matter server has schema version ..."**: the server is older than matterjs-server 1.6; update the image.
 - **Device not found during commissioning**: the device is not in pairing mode, or IPv6 or mDNS does not reach it. The server must run with host networking on the same network as the device.
 - **A bridged device shows no values**: the bridge reports it unreachable; check the device in the bridge's own app.
