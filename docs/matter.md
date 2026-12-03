@@ -48,9 +48,8 @@ A connection is not reopened. When it is lost, also when the server announces it
 | Event | Meaning |
 |---|---|
 | `MatterNodeAddedEvent` | A node was commissioned or imported |
-| `MatterNodeUpdatedEvent` | A node's structure, availability or attribute set changed; it replaces the previous node |
+| `MatterNodeUpdatedEvent` | A node's structure (such as an added or removed endpoint), availability or attribute set changed; it replaces the previous node |
 | `MatterNodeRemovedEvent` | A node was removed |
-| `MatterEndpointAddedEvent`, `MatterEndpointRemovedEvent` | An endpoint was added to or removed from a node |
 | `MatterAttributeUpdatedEvent` | An attribute value changed; a null value also means the attribute was removed |
 | `MatterNodeEventReceivedEvent` | A node reported a Matter event, such as a button press; `TimestampType` (`DeviceUptime`, `Epoch` or `ServerTime`) names the clock of `Timestamp` |
 | `MatterServerInfoUpdatedEvent` | Credentials or other server information changed |

@@ -85,8 +85,6 @@ public class MatterServerControllerEventTests
         await session.Server.SendEventAsync("node_added", CreateNode(7));
         await session.Server.SendEventAsync("node_updated", CreateNode(7, available: false));
         await session.Server.SendEventAsync("attribute_updated", new JsonArray(7, "2/6/0", false));
-        await session.Server.SendEventAsync("endpoint_added", new JsonObject { ["node_id"] = 7, ["endpoint_id"] = 3 });
-        await session.Server.SendEventAsync("endpoint_removed", new JsonObject { ["node_id"] = 7, ["endpoint_id"] = 3 });
         await session.Server.SendEventAsync("node_removed", 7);
 
         // Assert
@@ -95,8 +93,6 @@ public class MatterServerControllerEventTests
         var attributeChanged = Assert.IsType<MatterAttributeUpdatedEvent>(await session.Controller.Events.ReadWithTimeoutAsync());
         Assert.Equal(new AttributePath(2, 6, 0), attributeChanged.Path);
         Assert.False(attributeChanged.Value.GetBoolean());
-        Assert.Equal(new MatterEndpointAddedEvent(7, 3), await session.Controller.Events.ReadWithTimeoutAsync());
-        Assert.Equal(new MatterEndpointRemovedEvent(7, 3), await session.Controller.Events.ReadWithTimeoutAsync());
         Assert.Equal(new MatterNodeRemovedEvent(7), await session.Controller.Events.ReadWithTimeoutAsync());
     }
 

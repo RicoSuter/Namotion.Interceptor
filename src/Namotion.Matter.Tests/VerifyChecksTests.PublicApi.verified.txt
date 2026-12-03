@@ -89,18 +89,6 @@ namespace Namotion.Matter
         Bluetooth = 2,
         OnNetwork = 4,
     }
-    public sealed class MatterEndpointAddedEvent : Namotion.Matter.MatterControllerEvent, System.IEquatable<Namotion.Matter.MatterEndpointAddedEvent>
-    {
-        public MatterEndpointAddedEvent(ulong NodeId, ushort Endpoint) { }
-        public ushort Endpoint { get; init; }
-        public ulong NodeId { get; init; }
-    }
-    public sealed class MatterEndpointRemovedEvent : Namotion.Matter.MatterControllerEvent, System.IEquatable<Namotion.Matter.MatterEndpointRemovedEvent>
-    {
-        public MatterEndpointRemovedEvent(ulong NodeId, ushort Endpoint) { }
-        public ushort Endpoint { get; init; }
-        public ulong NodeId { get; init; }
-    }
     public enum MatterErrorCode
     {
         Unknown = 0,
