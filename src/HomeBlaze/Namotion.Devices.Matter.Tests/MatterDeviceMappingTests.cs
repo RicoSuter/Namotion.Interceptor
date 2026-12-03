@@ -1,6 +1,8 @@
+using System.Net.WebSockets;
 using System.Text.Json.Nodes;
 using HomeBlaze.Abstractions.Devices.Light;
 using HomeBlaze.Abstractions.Sensors;
+using Namotion.Devices.Matter.Clusters;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Tracking;
 using Namotion.Matter.Clusters;
@@ -177,6 +179,44 @@ public class MatterDeviceMappingTests
         var arguments = (await session.Server.ReadRequestAsync("device_command"))["args"]!;
         Assert.Equal("moveToColor", arguments["command_name"]!.GetValue<string>());
         Assert.Equal(MatterConversions.ToChromaticity(MatterConversions.ToXy("#FF0000").X), arguments["payload"]!["colorX"]!.GetValue<ushort>());
+    }
+
+    [Fact]
+    public async Task WhenConnectionClosesWhileACommandWaits_ThenTheCommandSaysSoInPlainWords()
+    {
+        // Arrange
+        await using var session = await MatterTestSession.StartAsync(MatterNodeBuilder.CreateLight().Build());
+        session.Server.LeaveUnansweredRequestsOpen = true;
+        var onOff = (OnOffCluster)session.Controller.Nodes[7].Devices[1].Clusters[OnOff.Id];
+        var command = onOff.OffAsync();
+        await session.Server.ReadRequestAsync("device_command");
+
+        // Act
+        await session.Controller.ApplyConfigurationAsync(CancellationToken.None);
+
+        // Assert
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => command);
+        Assert.Equal("The connection to the Matter server was closed.", exception.Message);
+        Assert.IsType<ObjectDisposedException>(exception.InnerException);
+    }
+
+    [Fact]
+    public async Task WhenConnectionIsLostWhileAnAttributeWriteWaits_ThenTheWriteSaysSoInPlainWords()
+    {
+        // Arrange
+        await using var session = await MatterTestSession.StartAsync(MatterNodeBuilder.CreateLight().Build());
+        session.Server.LeaveUnansweredRequestsOpen = true;
+        var onOff = (OnOffCluster)session.Controller.Nodes[7].Devices[1].Clusters[OnOff.Id];
+        var write = onOff.SetOnTimeAsync(10);
+        await session.Server.ReadRequestAsync("write_attribute");
+
+        // Act
+        session.Server.CloseClient();
+
+        // Assert
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => write);
+        Assert.Equal("The connection to the Matter server was lost.", exception.Message);
+        Assert.IsType<WebSocketException>(exception.InnerException);
     }
 
     [Fact]
