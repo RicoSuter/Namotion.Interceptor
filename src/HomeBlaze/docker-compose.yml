@@ -90,6 +90,52 @@ services:
       # BLUETOOTH_ADAPTER: "0"           # Bluetooth adapter hci0, with the D-Bus mount above
       # NOBLE_BINDINGS: dbus             # reach the adapter through BlueZ over D-Bus, with BLUETOOTH_ADAPTER
 
+  thread:
+    # Opt-in Thread border router for the Matter controller: docker compose --profile matter --profile thread up -d
+    # Needs a USB stick with Thread firmware, and THREAD_RADIO and THREAD_INTERFACE in .env, see the Matter documentation.
+    # Create its storage folder first, private to root: sudo install -d -m 700 data/Matter/Thread
+    # Never unplug or plug in a USB serial stick while this service runs: stop it first, see the Matter documentation.
+    image: openthread/border-router:v2026.12.0@sha256:4798f4c0ddc8f80160e2fec36d3594e0910fe4f6d6e869ef3164b77acc2b0b3c
+    profiles: [thread]
+    restart: unless-stopped
+    stop_grace_period: 30s  # a normal stop takes the firewall rules off the host again, a kill leaves them
+    network_mode: host      # routes between the Thread network and the LAN
+    cap_add:
+      - NET_ADMIN
+    security_opt:
+      - no-new-privileges:true
+    devices:
+      - /dev/net/tun
+      # The stick's /dev/serial/by-id/... path; without it, Docker reports this missing device and does not start the service.
+      - ${THREAD_RADIO:-/dev/homeblaze-thread-needs-THREAD_RADIO}:/dev/thread-radio
+    volumes:
+      - type: bind  # the network's keys and the socket of the REST API, which has no login and returns the keys; homeblaze reaches it as /data/Matter/Thread/otbr.sock
+        source: ./data/Matter/Thread
+        target: /data
+        bind: { create_host_path: false }  # keep: a missing folder fails the start instead of being created
+    environment:
+      OT_RCP_DEVICE: spinel+hdlc+uart:///dev/thread-radio?uart-baudrate=460800
+      OT_INFRA_IF: ${THREAD_INTERFACE:-}    # the LAN interface of the host, such as eth0
+      OT_REST_LISTEN_ADDR: /data/otbr.sock  # a Unix socket, so no port is opened
+      OT_LOG_LEVEL: "5"
+    entrypoint:
+      - /bin/bash
+      - -c
+      - |
+        if [ -z "$$OT_INFRA_IF" ] || [ ! -e "/sys/class/net/$$OT_INFRA_IF" ]; then
+          echo "Set THREAD_INTERFACE in .env to the LAN interface of this host, as 'ip route show default' shows it." >&2
+          exit 1
+        fi
+        # Only root may reach the keys and the socket, also when someone else created the folder.
+        chown root:root /data && chmod 700 /data || exit 1
+        # The web interface has no login and would take port 8080, which homeblaze publishes, so its service only waits.
+        printf '#!/bin/sh\nexec sleep infinity\n' > /etc/s6-overlay/s6-rc.d/otbr-web/run || exit 1
+        # No IPv4 firewall rules: they would accept all forwarded IPv4 traffic of the LAN interface and are only for IPv4
+        # access of Thread devices (NAT64), which Matter does not need. The replacement must fail, not succeed: the stop
+        # script deletes a rule until checking for it fails.
+        ln -sf /bin/false "$$(command -v iptables)" || exit 1
+        exec /init
+
   seq:
     image: datalust/seq
     profiles: [seq]
