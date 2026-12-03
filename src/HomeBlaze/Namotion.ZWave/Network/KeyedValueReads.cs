@@ -39,9 +39,10 @@ internal static class KeyedValueReads
 
     /// <summary>
     /// Sends one Get per key of the supported report; null for a command class without keyed value reports. When the
-    /// endpoint's capability reports lack the supported report, such as those of a node cached before it was read, it is
-    /// read first, as the interview does, and stored with a node cache save; without an answer nothing is stored or read,
-    /// and the next refresh asks again.
+    /// command class of <paramref name="state"/> is interviewed but its capability reports lack the supported report, such
+    /// as those of a node cached before it was read, it is read first, as the interview does, and stored with a node cache
+    /// save; without an answer nothing is stored or read, and the next refresh asks again. Before the command class is
+    /// interviewed, nothing is read.
     /// </summary>
     /// <exception cref="InvalidOperationException">A reinterview set the endpoint aside.</exception>
     /// <exception cref="ZWaveTransmitException">The node did not acknowledge a request.</exception>
@@ -55,7 +56,7 @@ internal static class KeyedValueReads
         ZWaveCommandClassId.ThermostatSetpoint => RefreshPerKeyAsync(
             network,
             endpoint,
-            state.GetCapabilityReport<ThermostatSetpointSupportedReport>(),
+            state,
             static (ThermostatSetpointSupportedReport supported) => supported.GetSupportedSetpointTypes(),
             static setpointType => new ThermostatSetpointGet { SetpointType = setpointType },
             static (ThermostatSetpointReport report, ThermostatSetpointSetpointType setpointType) => report.SetpointType == setpointType,
@@ -63,7 +64,7 @@ internal static class KeyedValueReads
         ZWaveCommandClassId.SwitchColor => RefreshPerKeyAsync(
             network,
             endpoint,
-            state.GetCapabilityReport<SwitchColorSupportedReport>(),
+            state,
             static (SwitchColorSupportedReport supported) => supported.GetSupportedColorComponents(),
             static component => new SwitchColorGet { ColorComponentId = component },
             static (SwitchColorReport report, SwitchColorColorComponentId component) => report.ColorComponentId == component,
@@ -71,7 +72,7 @@ internal static class KeyedValueReads
         ZWaveCommandClassId.HumidityControlSetpoint => RefreshPerKeyAsync(
             network,
             endpoint,
-            state.GetCapabilityReport<HumidityControlSetpointSupportedReport>(),
+            state,
             static (HumidityControlSetpointSupportedReport supported) => supported.GetSupportedSetpointTypes(),
             static setpointType => new HumidityControlSetpointGet { SetpointType = setpointType },
             static (HumidityControlSetpointReport report, HumidityControlSetpointSetpointType setpointType) => report.SetpointType == setpointType,
@@ -116,7 +117,7 @@ internal static class KeyedValueReads
     private static async Task RefreshPerKeyAsync<TSupported, TKey, TReport>(
         ZWaveNetwork network,
         ZWaveEndpoint endpoint,
-        TSupported? supported,
+        EndpointState state,
         Func<TSupported, ImmutableArray<TKey>> getKeys,
         Func<TKey, IZWaveCommand> createGet,
         Func<TReport, TKey, bool> isOfKey,
@@ -124,7 +125,12 @@ internal static class KeyedValueReads
         where TSupported : class, IZWaveCommand<TSupported>
         where TReport : class, IZWaveCommand<TReport>
     {
-        supported ??= await ReadMissingSupportedReportAsync<TSupported>(network, endpoint, cancellationToken).ConfigureAwait(false);
+        // Only for a command class whose interview is complete: before it, the interview reads the report itself, in the
+        // version that it has not queried yet at this point.
+        var supported = state.GetCapabilityReport<TSupported>()
+            ?? (IsSupportedReportMissing(state, TSupported.CommandClassId)
+                ? await ReadMissingSupportedReportAsync<TSupported>(network, endpoint, cancellationToken).ConfigureAwait(false)
+                : null);
         if (supported is null)
         {
             return;

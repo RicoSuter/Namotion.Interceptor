@@ -111,15 +111,15 @@ internal sealed class OverrideUsage(ZWaveGeneratorOverrides overrides)
     /// <exception cref="InvalidDataException">A named parameter is no byte or already has named values in zwave.xml.</exception>
     public IReadOnlyList<ParameterModel> ApplyNamedValues(string commandClass, string command, IReadOnlyList<ParameterModel> parameters)
     {
-        var entry = overrides.NamedValues.FirstOrDefault(candidate => candidate.CommandClass == commandClass);
-        return entry is null ? parameters : ApplyNamedValues(entry, command, parameters);
+        var entries = overrides.NamedValues.Where(candidate => candidate.CommandClass == commandClass).ToList();
+        return entries.Count == 0 ? parameters : ApplyNamedValues(entries, command, parameters);
     }
 
-    private List<ParameterModel> ApplyNamedValues(NamedValuesOverride entry, string command, IReadOnlyList<ParameterModel> parameters)
+    private List<ParameterModel> ApplyNamedValues(List<NamedValuesOverride> entries, string command, IReadOnlyList<ParameterModel> parameters)
         => parameters.Select(parameter => parameter switch
         {
-            GroupParameter group => group with { Parameters = ApplyNamedValues(entry, command, group.Parameters) },
-            _ when parameter.XmlName == entry.Parameter => WithNamedValues(entry, command, parameter),
+            GroupParameter group => group with { Parameters = ApplyNamedValues(entries, command, group.Parameters) },
+            _ when entries.Find(entry => entry.Parameter == parameter.XmlName) is { } entry => WithNamedValues(entry, command, parameter),
             _ => parameter
         }).ToList();
 

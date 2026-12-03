@@ -117,6 +117,31 @@ public class KeyedValueReadTests
     }
 
     [Fact]
+    public async Task WhenANewNodeIsRefreshedBeforeItsThermostatSetpointIsInterviewed_ThenNeitherItsSupportedReportNorItsSetpointsAreRead()
+    {
+        // Arrange
+        var node = SimulatedNodes.Thermostat(20, 3, [0x06], ThermostatSetpointSetpointType.Heating1, ThermostatSetpointSetpointType.Cooling1)
+            .On<ManufacturerSpecificGet>(_ => null);
+        var simulator = new SimulatedController(node);
+        await using var controller = await simulator.ConnectAsync(InterviewRetries.DistinctTimeouts).WaitAsync(TestTimeouts.Default);
+        controller.StartInterview();
+
+        // The first attempt fails without the Manufacturer Specific Report, so the interview waits for its next attempt
+        // with the command classes of the node information listed but none interviewed.
+        await AsyncTestHelpers.WaitUntilAsync(() => node.Received.Any(item => item.Command is ManufacturerSpecificGet) && simulator.Time.CountActiveTimers(ReportTimeout) == 1);
+        simulator.Time.Advance(ReportTimeout);
+        await simulator.Time.WaitForTimerAsync(TimeSpan.FromSeconds(5));
+
+        // Act
+        await controller.Nodes[20].RefreshValuesAsync().WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        var commands = node.Received.Select(item => item.Command).ToList();
+        Assert.Contains(commands, command => command is BatteryGet);
+        Assert.DoesNotContain(commands, command => command is ThermostatSetpointSupportedGet or ThermostatSetpointGet);
+    }
+
+    [Fact]
     public async Task WhenColorComponentsAndHumiditySetpointsAreSupported_ThenTheRefreshReadsEachOfThem()
     {
         // Arrange

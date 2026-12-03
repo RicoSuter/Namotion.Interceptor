@@ -681,6 +681,28 @@ public class ZWaveXmlReaderTests
     }
 
     [Fact]
+    public void WhenTwoNamedValuesOverridesNameParametersOfOneCommandClass_ThenEachParameterHasItsValues()
+    {
+        // Arrange
+        var overrides = new ZWaveGeneratorOverrides
+        {
+            NamedValues =
+            [
+                new NamedValuesOverride { CommandClass = "COMMAND_CLASS_TEST", Parameter = "Component", Values = ["First", "Second"] },
+                new NamedValuesOverride { CommandClass = "COMMAND_CLASS_TEST", Parameter = "Value", Values = ["Off", "On"] }
+            ]
+        };
+
+        // Act
+        var commandClass = Read(ComponentCommandClass, overrides).Single();
+
+        // Assert
+        var entry = Assert.IsType<GroupParameter>(commandClass.Commands.Single(command => command.XmlName == "TEST_SET").Parameters[1]).Parameters;
+        Assert.Equal(["First", "Second"], Assert.IsType<IntegerParameter>(entry[0]).Values.Select(value => value.Name));
+        Assert.Equal(["Off", "On"], Assert.IsType<IntegerParameter>(entry[1]).Values.Select(value => value.Name));
+    }
+
+    [Fact]
     public void WhenANamedValuesOverrideMatchesNoParameter_ThenReadingFails()
     {
         // Arrange
