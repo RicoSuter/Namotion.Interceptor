@@ -71,7 +71,7 @@ public class RoleStoreTests
         // Act
         var results = await Task.WhenAll(Enumerable.Range(0, saveCount).Select(index => Task.Run(() => graph.RoleStore.SaveRoleAsync(
             "family",
-            new AuthorizationRole { Name = "family", Allow = [new PermissionRule { Members = [$"Member{index}"], Actions = [PermissionAction.Read] }] },
+            new AuthorizationRole { Name = "family", Allow = [new PermissionRule { Paths = [$"**/Member{index}"], Actions = [PermissionAction.Read] }] },
             stamp,
             CancellationToken.None))));
 
@@ -80,13 +80,13 @@ public class RoleStoreTests
         Assert.All(
             results.Where(result => !result.Succeeded),
             result => Assert.Equal("The role 'family' changed since you opened it.", result.Error));
-        Assert.Equal([$"Member{savedIndex}"], Assert.Single(graph.Authorization.Roles["family"].Allow).Members.AsEnumerable());
+        Assert.Equal([$"**/Member{savedIndex}"], Assert.Single(graph.Authorization.Roles["family"].Allow).Paths.AsEnumerable());
     }
 
     [Theory]
     [InlineData("missing", null, "Role 'family' includes 'missing', which is not defined.")]
     [InlineData("family", null, "Role 'family' includes itself: family > family.")]
-    [InlineData(null, "Devices", "Path pattern 'Devices' of role 'family' must start with the path separator '/'.")]
+    [InlineData(null, "/Devices", "Path pattern '/Devices' of role 'family' starts with the path separator '/'; patterns start at the root, so remove the leading separator.")]
     public async Task WhenNobodyHoldsARoleAndItsEditDoesNotCompile_ThenTheSaveIsRefusedWithTheErrorAndNothingChanges(
         string? include, string? path, string expectedError)
     {
@@ -232,8 +232,8 @@ public class RoleStoreTests
     {
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
-        var allow = new PermissionRule { Paths = ["/Devices/**"], Tags = [MemberTags.State], Actions = [PermissionAction.Read, AuthorizationActions.History] };
-        var deny = new PermissionRule { Members = ["Secret*"], Actions = [PermissionAction.Write] };
+        var allow = new PermissionRule { Paths = ["Devices/**"], Tags = [MemberTags.State], Actions = [PermissionAction.Read, AuthorizationActions.History] };
+        var deny = new PermissionRule { Paths = ["**/Secret*"], Actions = [PermissionAction.Write] };
 
         // Act
         var result = await graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = "family", Allow = [allow], Deny = [deny] }, null, CancellationToken.None);
@@ -475,7 +475,7 @@ public class RoleStoreTests
     {
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
-        var allow = new PermissionRule { Members = ["Temperature"], Actions = [PermissionAction.Read] };
+        var allow = new PermissionRule { Paths = ["**/Temperature"], Actions = [PermissionAction.Read] };
         await graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = "base", Includes = [BuiltInRoles.ReaderName] }, null, CancellationToken.None);
         await graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = "family", Includes = ["base"], Allow = [allow] }, null, CancellationToken.None);
         var agent = graph.AddAgentPrincipal(["family"]);

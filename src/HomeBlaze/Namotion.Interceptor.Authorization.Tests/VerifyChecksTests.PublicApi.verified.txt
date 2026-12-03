@@ -43,7 +43,7 @@ namespace Namotion.Interceptor.Authorization
     }
     public readonly struct MemberDescription
     {
-        public MemberDescription(Namotion.Interceptor.Registry.Abstractions.RegisteredSubject parent, string name, System.Collections.Immutable.ImmutableArray<string> tags, string segment) { }
+        public MemberDescription(Namotion.Interceptor.Registry.Abstractions.RegisteredSubject parent, System.Collections.Immutable.ImmutableArray<string> tags, string segment) { }
     }
     [System.Text.Json.Serialization.JsonConverter(typeof(Namotion.Interceptor.Authorization.PermissionActionJsonConverter))]
     public readonly struct PermissionAction : System.IEquatable<Namotion.Interceptor.Authorization.PermissionAction>
@@ -76,7 +76,6 @@ namespace Namotion.Interceptor.Authorization
     {
         public PermissionRule() { }
         public System.Collections.Immutable.ImmutableArray<Namotion.Interceptor.Authorization.PermissionAction> Actions { get; init; }
-        public System.Collections.Immutable.ImmutableArray<string> Members { get; init; }
         public System.Collections.Immutable.ImmutableArray<string> Paths { get; init; }
         public System.Collections.Immutable.ImmutableArray<string> Tags { get; init; }
         public System.Collections.Immutable.ImmutableArray<string> Types { get; init; }

@@ -185,7 +185,7 @@ public class MarkdownReadAccessTests
         {
             Name = "no-blocks",
             Allow = [new PermissionRule { Actions = [PermissionAction.Read] }],
-            Deny = [new PermissionRule { Paths = [$"/{holdingPath}"], Actions = [PermissionAction.Read] }]
+            Deny = [new PermissionRule { Paths = [holdingPath], Actions = [PermissionAction.Read] }]
         };
         var policy = AuthorizationDefinition.Create(
             [role], SystemRules.For(PrincipalKind.Person), AuthorizationActions.All, pathProvider, fixture.Storage, new HomeBlazeMemberTagProvider())

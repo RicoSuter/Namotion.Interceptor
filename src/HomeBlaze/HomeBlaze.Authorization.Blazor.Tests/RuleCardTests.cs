@@ -20,11 +20,11 @@ public sealed class RuleCardTests : RoleEditorTestContext
         var component = RenderEditor(role);
 
         // Act
-        await EnterTextAsync(component, "role-edit-allow-rule-0", "rule-paths", " /Devices/** ");
+        await EnterTextAsync(component, "role-edit-allow-rule-0", "rule-paths", " Devices/** ");
 
         // Assert
-        Assert.Equal(["/Devices/**"], GetChips(GetCards(component, "allow")[0], "rule-paths"));
-        Assert.Equal(["/Devices/**"], component.Instance.GetEditedRole().Allow[0].Paths.ToArray());
+        Assert.Equal(["Devices/**"], GetChips(GetCards(component, "allow")[0], "rule-paths"));
+        Assert.Equal(["Devices/**"], component.Instance.GetEditedRole().Allow[0].Paths.ToArray());
         Assert.True(component.Instance.IsValid);
     }
 
@@ -51,16 +51,16 @@ public sealed class RuleCardTests : RoleEditorTestContext
 
         // Assert
         Assert.True(listsMembers);
-        Assert.Equal("/Devices/Child/**", component.Find(field).GetAttribute("value"));
+        Assert.Equal("Devices/Child/**", component.Find(field).GetAttribute("value"));
         Assert.Empty(GetChips(GetCards(component, "allow")[0], "rule-paths"));
 
         // Act
-        await component.Find(field).InputAsync(new ChangeEventArgs { Value = "/Devices/Child/*" });
+        await component.Find(field).InputAsync(new ChangeEventArgs { Value = "Devices/Child/*" });
         await component.Find("[data-testid='role-edit-allow-rule-0'] [data-testid='rule-paths-add']").ClickAsync(new MouseEventArgs());
 
         // Assert
-        Assert.Equal(["/Devices/Child/*"], GetChips(GetCards(component, "allow")[0], "rule-paths"));
-        Assert.Equal(["/Devices/Child/*"], component.Instance.GetEditedRole().Allow[0].Paths.ToArray());
+        Assert.Equal(["Devices/Child/*"], GetChips(GetCards(component, "allow")[0], "rule-paths"));
+        Assert.Equal(["Devices/Child/*"], component.Instance.GetEditedRole().Allow[0].Paths.ToArray());
         Assert.True(string.IsNullOrEmpty(component.Find(field).GetAttribute("value")));
     }
 
@@ -89,9 +89,9 @@ public sealed class RuleCardTests : RoleEditorTestContext
         var isDisabledWhenEmpty = component.Find(add).HasAttribute("disabled");
 
         // Act
-        await TypeTextAsync(component, "role-edit-allow-rule-0", "rule-paths", "Devices");
+        await TypeTextAsync(component, "role-edit-allow-rule-0", "rule-paths", "/Devices");
         var isDisabledWhenInvalid = component.Find(add).HasAttribute("disabled");
-        await TypeTextAsync(component, "role-edit-allow-rule-0", "rule-paths", "/Devices/**");
+        await TypeTextAsync(component, "role-edit-allow-rule-0", "rule-paths", "Devices/**");
 
         // Assert
         Assert.True(isDisabledWhenEmpty);
@@ -107,11 +107,11 @@ public sealed class RuleCardTests : RoleEditorTestContext
         var component = RenderEditor(role);
 
         // Act
-        await EnterTextAsync(component, "role-edit-allow-rule-0", "rule-paths", "Devices");
+        await EnterTextAsync(component, "role-edit-allow-rule-0", "rule-paths", "/Devices");
 
         // Assert
         var field = component.Find("[data-testid='role-edit-allow-rule-0'] [data-testid='rule-paths']");
-        Assert.Contains("must start with the path separator '/'", field.TextContent);
+        Assert.Contains("Path pattern '/Devices' starts with the path separator '/'; patterns start at the root, so remove the leading separator.", field.TextContent);
         Assert.Empty(GetChips(GetCards(component, "allow")[0], "rule-paths"));
         Assert.False(component.Instance.IsDirty);
     }
@@ -172,14 +172,14 @@ public sealed class RuleCardTests : RoleEditorTestContext
         var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Actions = [PermissionAction.Read] }]);
         var component = RenderEditor(role);
         var selector = "[data-testid='role-edit-allow-rule-0'] [data-testid='rule-paths'] input";
-        await component.Find(selector).InputAsync(new ChangeEventArgs { Value = " /Devices/** " });
+        await component.Find(selector).InputAsync(new ChangeEventArgs { Value = " Devices/** " });
 
         // Act
         await component.Find(selector).BlurAsync(new FocusEventArgs());
 
         // Assert
-        Assert.Equal(["/Devices/**"], GetChips(GetCards(component, "allow")[0], "rule-paths"));
-        Assert.Equal(["/Devices/**"], component.Instance.GetEditedRole().Allow[0].Paths.ToArray());
+        Assert.Equal(["Devices/**"], GetChips(GetCards(component, "allow")[0], "rule-paths"));
+        Assert.Equal(["Devices/**"], component.Instance.GetEditedRole().Allow[0].Paths.ToArray());
         Assert.True(component.Instance.IsDirty);
     }
 
@@ -189,16 +189,16 @@ public sealed class RuleCardTests : RoleEditorTestContext
         // Arrange
         var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Actions = [PermissionAction.Read] }]);
         var component = RenderEditor(role);
-        await TypeTextAsync(component, "role-edit-allow-rule-0", "rule-paths", "/Devices/*");
+        await TypeTextAsync(component, "role-edit-allow-rule-0", "rule-paths", "Devices/*");
         await TypeTextAsync(component, "role-edit-allow-rule-0", "rule-types", "TestDevice");
-        await TypeTextAsync(component, "role-edit-allow-rule-0", "rule-members", "Temperature");
+        await TypeTextAsync(component, "role-edit-allow-rule-0", "rule-tags", "state");
 
         // Act
         await component.InvokeAsync(() => component.Instance.SaveAsync(CancellationToken.None));
 
         // Assert
         Assert.Equal(
-            [new PermissionRule { Paths = ["/Devices/*"], Types = ["TestDevice"], Members = ["Temperature"], Actions = [PermissionAction.Read] }],
+            [new PermissionRule { Paths = ["Devices/*"], Types = ["TestDevice"], Tags = ["state"], Actions = [PermissionAction.Read] }],
             Graph.GetRole("kitchen").Allow);
     }
 
@@ -213,7 +213,7 @@ public sealed class RuleCardTests : RoleEditorTestContext
         component.Instance.IsValidChanged += validity.Add;
 
         // Act
-        await TypeTextAsync(component, "role-edit-allow-rule-0", "rule-paths", "Devices");
+        await TypeTextAsync(component, "role-edit-allow-rule-0", "rule-paths", "/Devices");
         await Assert.ThrowsAsync<InvalidOperationException>(
             () => component.InvokeAsync(() => component.Instance.SaveAsync(CancellationToken.None)));
 
@@ -239,7 +239,7 @@ public sealed class RuleCardTests : RoleEditorTestContext
         var component = RenderEditor(role);
 
         // Act
-        await TypeTextAsync(component, "role-edit-deny-rule-0", "rule-paths", "Devices");
+        await TypeTextAsync(component, "role-edit-deny-rule-0", "rule-paths", "/Devices");
 
         // Assert
         Assert.False(component.Instance.IsValid);
@@ -284,27 +284,27 @@ public sealed class RuleCardTests : RoleEditorTestContext
     public void WhenADenyPathNamesAPropertyHoldingASubject_ThenTheCardHintsThatItMatchesOnlyThatMember()
     {
         // Arrange
-        var role = Graph.SetRole("kitchen", deny: [new PermissionRule { Paths = ["/Devices/Child", "/Devices/Temperature", "/Devices/*"], Actions = [PermissionAction.Read] }]);
+        var role = Graph.SetRole("kitchen", deny: [new PermissionRule { Paths = ["Devices/Child", "Devices/Temperature", "Devices/*"], Actions = [PermissionAction.Read] }]);
 
         // Act
         var component = RenderEditor(role);
 
         // Assert
         var hint = component.Find("[data-testid='role-edit-deny-rule-0'] [data-testid='rule-single-member-hint']");
-        Assert.Equal(Graph.Service.GetDenyPatternWarning("/Devices/Child"), hint.TextContent.Trim());
-        Assert.Contains("'/Devices/Child/**'", hint.TextContent);
+        Assert.Equal(Graph.Service.GetDenyPatternWarning("Devices/Child"), hint.TextContent.Trim());
+        Assert.Contains("'Devices/Child/**'", hint.TextContent);
         Assert.Contains("mud-alert-text-warning", hint.ClassName);
     }
 
     [Theory]
-    [InlineData("deny", "/Devices/Child/**")] // ends in a wildcard
-    [InlineData("deny", "/Devices/Temperature")] // a value, below which is nothing
-    [InlineData("deny", "/Devices")] // an entry, which the path warning covers
-    [InlineData("deny", "/Devices/*/Child")] // an interior wildcard, matching several members
-    [InlineData("deny", "/Devices/**/Child")] // an interior wildcard of any depth
-    [InlineData("deny", "/Devices/Kitchn")] // a path that names nothing
-    [InlineData("deny", "/Devices/Child/Start")] // a method
-    [InlineData("allow", "/Devices/Child")] // an allow rule
+    [InlineData("deny", "Devices/Child/**")] // ends in a wildcard
+    [InlineData("deny", "Devices/Temperature")] // a value, below which is nothing
+    [InlineData("deny", "Devices")] // an entry, which the path warning covers
+    [InlineData("deny", "Devices/*/Child")] // an interior wildcard, matching several members
+    [InlineData("deny", "Devices/**/Child")] // an interior wildcard of any depth
+    [InlineData("deny", "Devices/Kitchn")] // a path that names nothing
+    [InlineData("deny", "Devices/Child/Start")] // a method
+    [InlineData("allow", "Devices/Child")] // an allow rule
     public void WhenAPathHasNothingBelowItLeftOut_ThenTheCardHasNoHint(string section, string path)
     {
         // Arrange
@@ -334,12 +334,12 @@ public sealed class RuleCardTests : RoleEditorTestContext
         var component = RenderEditor(role);
 
         // Act
-        await TypeTextAsync(component, "role-edit-allow-rule-0", "rule-paths", "/Devices");
+        await TypeTextAsync(component, "role-edit-allow-rule-0", "rule-paths", "Devices");
         var textWarning = component.Find("[data-testid='role-edit-allow-rule-0'] [data-testid='rule-paths-text-warning']").TextContent;
-        await EnterTextAsync(component, "role-edit-allow-rule-0", "rule-paths", "/Devices");
+        await EnterTextAsync(component, "role-edit-allow-rule-0", "rule-paths", "Devices");
 
         // Assert
-        Assert.StartsWith("Path pattern '/Devices' names a subject, not a member", textWarning);
+        Assert.StartsWith("Path pattern 'Devices' names a subject, not a member", textWarning);
         Assert.Empty(component.FindAll("[data-testid='role-edit-allow-rule-0'] [data-testid='rule-paths-text-warning']"));
         var chip = component.Find("[data-testid='role-edit-allow-rule-0'] [data-testid='rule-paths-chip']");
         Assert.Contains("mud-chip-color-warning", chip.ClassName);
@@ -354,7 +354,7 @@ public sealed class RuleCardTests : RoleEditorTestContext
         var component = RenderEditor(role);
 
         // Act
-        await TypeTextAsync(component, "role-edit-allow-rule-0", "rule-paths", "/Devices/**");
+        await TypeTextAsync(component, "role-edit-allow-rule-0", "rule-paths", "Devices/**");
 
         // Assert
         Assert.Empty(component.FindAll("[data-testid='role-edit-allow-rule-0'] [data-testid='rule-paths-text-warning']"));
@@ -364,18 +364,17 @@ public sealed class RuleCardTests : RoleEditorTestContext
     public async Task WhenALoadedSelectorListsAValueTwice_ThenRemovingOneKeepsTheOther()
     {
         // Arrange
-        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Members = ["TurnOn", "TurnOn"], Actions = [PermissionAction.Read] }]);
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Paths = ["**/TurnOn", "**/TurnOn"], Actions = [PermissionAction.Read] }]);
         var component = RenderEditor(role);
 
         // Act
-        await RemoveChipAsync(component, "role-edit-allow-rule-0", "rule-members", 1);
+        await RemoveChipAsync(component, "role-edit-allow-rule-0", "rule-paths", 1);
 
         // Assert
-        Assert.Equal(["TurnOn"], component.Instance.GetEditedRole().Allow[0].Members.ToArray());
+        Assert.Equal(["**/TurnOn"], component.Instance.GetEditedRole().Allow[0].Paths.ToArray());
     }
 
     [Theory]
-    [InlineData("rule-members", "Temperature, Set*,,Temperature", new[] { "Temperature", "Set*" })]
     [InlineData("rule-types", "ILight, ISwitch", new[] { "ILight", "ISwitch" })]
     [InlineData("rule-tags", "state, STATE, Secret", new[] { "state", "Secret" })]
     public async Task WhenTextWithCommasIsEntered_ThenEachPartIsAddedAsAChip(string input, string text, string[] expectedChips)
@@ -417,10 +416,10 @@ public sealed class RuleCardTests : RoleEditorTestContext
         var component = RenderEditor(role);
 
         // Act
-        await EnterTextAsync(component, "role-edit-allow-rule-0", "rule-paths", " /Devices/Living room, left/** ");
+        await EnterTextAsync(component, "role-edit-allow-rule-0", "rule-paths", " Devices/Living room, left/** ");
 
         // Assert
-        Assert.Equal(["/Devices/Living room, left/**"], GetChips(GetCards(component, "allow")[0], "rule-paths"));
+        Assert.Equal(["Devices/Living room, left/**"], GetChips(GetCards(component, "allow")[0], "rule-paths"));
         Assert.True(component.Instance.IsValid);
     }
 
@@ -432,7 +431,7 @@ public sealed class RuleCardTests : RoleEditorTestContext
         var component = RenderEditor(role);
 
         // Act
-        await TypeTextAsync(component, "role-edit-allow-rule-0", "rule-paths", "/Devices/**,/Kitchen/**");
+        await TypeTextAsync(component, "role-edit-allow-rule-0", "rule-paths", "**/TurnOn, **/TurnOff");
 
         // Assert
         Assert.Equal(
@@ -448,7 +447,7 @@ public sealed class RuleCardTests : RoleEditorTestContext
         var component = RenderEditor(role);
 
         // Act
-        await EnterTextAsync(component, "role-edit-allow-rule-0", "rule-paths", "/Devices/**, /Kitchen/**");
+        await EnterTextAsync(component, "role-edit-allow-rule-0", "rule-paths", "Devices/**, /Kitchen/**");
 
         // Assert
         Assert.Contains(
@@ -465,7 +464,7 @@ public sealed class RuleCardTests : RoleEditorTestContext
         var component = RenderEditor(role);
 
         // Act
-        await TypeTextAsync(component, "role-edit-allow-rule-0", "rule-paths", "/Devices/Living room, left/**");
+        await TypeTextAsync(component, "role-edit-allow-rule-0", "rule-paths", "Devices/Living room, left/**");
 
         // Assert
         Assert.Empty(component.FindAll("[data-testid='role-edit-allow-rule-0'] [data-testid='rule-paths-text-warning']"));
@@ -476,7 +475,7 @@ public sealed class RuleCardTests : RoleEditorTestContext
     {
         // Arrange
         Role role;
-        var rule = new PermissionRule { Paths = ["/Devices/Living room, left/**"], Actions = [PermissionAction.Read] };
+        var rule = new PermissionRule { Paths = ["Devices/Living room, left/**"], Actions = [PermissionAction.Read] };
         role = Graph.SetRole("kitchen", allow: [rule]);
         var component = RenderEditor(role);
 
@@ -484,12 +483,11 @@ public sealed class RuleCardTests : RoleEditorTestContext
         await component.InvokeAsync(() => component.Instance.SaveAsync(CancellationToken.None));
 
         // Assert
-        Assert.Equal(["/Devices/Living room, left/**"], GetChips(GetCards(component, "allow")[0], "rule-paths"));
+        Assert.Equal(["Devices/Living room, left/**"], GetChips(GetCards(component, "allow")[0], "rule-paths"));
         Assert.Equal([rule], role.Allow);
     }
 
     [Theory]
-    [InlineData("rule-members", "Turn On", "A member name contains no whitespace.")]
     [InlineData("rule-types", "I Light", "A type name contains no whitespace.")]
     [InlineData("rule-tags", "requires confirmation", "A tag contains no whitespace.")]
     public async Task WhenANameWithWhitespaceIsEntered_ThenItIsRejected(string input, string text, string expectedError)
@@ -527,7 +525,7 @@ public sealed class RuleCardTests : RoleEditorTestContext
     }
 
     [Fact]
-    public void WhenARuleCardIsShown_ThenTheTypesAndMembersSayTheyAreCaseSensitive()
+    public void WhenARuleCardIsShown_ThenItHasAFieldPerSelectorAndTheTypesSayTheyAreCaseSensitive()
     {
         // Arrange
         var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Actions = [PermissionAction.Read] }]);
@@ -537,9 +535,8 @@ public sealed class RuleCardTests : RoleEditorTestContext
 
         // Assert
         var inputs = component.FindComponents<ChipListInput>();
+        Assert.Equal(["rule-paths", "rule-types", "rule-tags"], inputs.Select(input => input.Instance.TestId));
         Assert.Contains("case-sensitive", inputs.Single(input => input.Instance.TestId == "rule-types").Instance.HelperText);
-        Assert.Contains("case-sensitive", inputs.Single(input => input.Instance.TestId == "rule-members").Instance.HelperText);
-        Assert.Equal("Set*", inputs.Single(input => input.Instance.TestId == "rule-members").Instance.Placeholder);
     }
 
     [Fact]
@@ -554,11 +551,12 @@ public sealed class RuleCardTests : RoleEditorTestContext
         // Assert
         var inputs = component.FindComponents<ChipListInput>();
         var paths = inputs.Single(input => input.Instance.TestId == "rule-paths").Instance;
-        Assert.Equal("/Devices/Sonos/*", paths.Placeholder);
-        Assert.Contains("/Devices/**/Volume", paths.HelperText);
+        Assert.Equal("Devices/Sonos/*", paths.Placeholder);
+        Assert.Contains("without a leading /, as in Devices/**/Volume", paths.HelperText);
+        Assert.Contains("**/TurnOn a member by name anywhere", paths.HelperText);
         Assert.All(inputs, input => Assert.DoesNotContain("click Add", input.Instance.HelperText));
         Assert.All(component.FindAll("[data-testid='role-edit-field-hint']"), hint => Assert.Equal(
-            "In each field, press Enter, click Add or leave the field to add the typed text. Types, Members and Tags take several values separated by commas.",
+            "In each field, press Enter, click Add or leave the field to add the typed text. Types and Tags take several values separated by commas.",
             hint.TextContent.Trim()));
         Assert.Equal(2, component.FindAll("[data-testid='role-edit-field-hint']").Count);
     }

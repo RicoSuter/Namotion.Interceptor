@@ -22,7 +22,7 @@ public class ValueWidgetPermissionsTests
         {
             Name = "nosecret",
             Includes = [BuiltInRoles.ReaderName],
-            Deny = [new PermissionRule { Paths = ["/Folder/Secret/**"], Actions = [PermissionAction.Read] }]
+            Deny = [new PermissionRule { Paths = ["Folder/Secret/**"], Actions = [PermissionAction.Read] }]
         };
         await using var graph = await PermissionsTestGraph.CreateAsync(roles: [role.Name], customRoles: [role]);
         var folder = new PermissionsTestFolder

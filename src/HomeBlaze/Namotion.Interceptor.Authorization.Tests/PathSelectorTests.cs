@@ -18,7 +18,7 @@ public class PathSelectorTests
         // Arrange
         var home = Create();
         var kitchen = home.Rooms["Kitchen"];
-        var policy = Compile(home, Role("Reader", allow: [Rule(Read, paths: ["/Rooms[Kitchen]/Sensor"])]));
+        var policy = Compile(home, Role("Reader", allow: [Rule(Read, paths: ["Rooms[Kitchen]/Sensor"])]));
 
         // Act
         var canReadKitchenSensor = policy.CanRead(Member(kitchen, nameof(Room.Sensor)));
@@ -37,7 +37,7 @@ public class PathSelectorTests
         // Arrange
         var home = Create();
         var sensor = home.Rooms["Kitchen"].Sensor!;
-        var policy = Compile(home, Role("Reader", allow: [Rule(Read, paths: ["/Rooms[Kitchen]/Sensor/Temperature"])]));
+        var policy = Compile(home, Role("Reader", allow: [Rule(Read, paths: ["Rooms[Kitchen]/Sensor/Temperature"])]));
 
         // Act
         var canReadSensorTemperature = policy.CanRead(Member(sensor, nameof(Sensor.Temperature)));
@@ -56,7 +56,7 @@ public class PathSelectorTests
         // Arrange
         var home = Create();
         var kitchen = home.Rooms["Kitchen"];
-        var policy = Compile(home, Role("Reader", allow: [Rule(Read, paths: ["/Rooms[Kitchen]/*"])]));
+        var policy = Compile(home, Role("Reader", allow: [Rule(Read, paths: ["Rooms[Kitchen]/*"])]));
 
         // Act
         var canReadKitchenLights = policy.CanRead(Member(kitchen, nameof(Room.Lights)));
@@ -83,7 +83,7 @@ public class PathSelectorTests
         // Arrange
         var home = Create();
         var kitchen = home.Rooms["Kitchen"];
-        var policy = Compile(home, Role("Reader", allow: [Rule(Read, paths: ["/Rooms[Kitchen]/**"])]));
+        var policy = Compile(home, Role("Reader", allow: [Rule(Read, paths: ["Rooms[Kitchen]/**"])]));
 
         // Act
         var canReadKitchenLights = policy.CanRead(Member(kitchen, nameof(Room.Lights)));
@@ -107,7 +107,7 @@ public class PathSelectorTests
     {
         // Arrange
         var home = Create();
-        var policy = Compile(home, Role("Reader", allow: [Rule(Read, paths: ["/Wifi/**", "/**/Sensor"])]));
+        var policy = Compile(home, Role("Reader", allow: [Rule(Read, paths: ["Wifi/**", "**/Sensor"])]));
 
         // Act
         var canReadWifi = policy.CanRead(Member(home, nameof(Home.Wifi)));
@@ -127,7 +127,7 @@ public class PathSelectorTests
     {
         // Arrange
         var home = Create();
-        var policy = Compile(home, Role("Writer", allow: [Rule(Write, paths: ["/**/Lights[C*]/IsOn", "/Rooms[*]/Lights/Bright*"])]));
+        var policy = Compile(home, Role("Writer", allow: [Rule(Write, paths: ["**/Lights[C*]/IsOn", "Rooms[*]/Lights/Bright*"])]));
         var ceiling = home.Rooms["Kitchen"].Lights["Ceiling"];
         var lamp = home.Rooms["Bedroom"].Lights["Lamp"];
 
@@ -151,7 +151,7 @@ public class PathSelectorTests
     {
         // Arrange
         var home = Create();
-        var policy = Compile(home, Role("Reader", allow: [Rule(Read, paths: ["/Rooms"])]));
+        var policy = Compile(home, Role("Reader", allow: [Rule(Read, paths: ["Rooms"])]));
 
         // Act
         var canReadRooms = policy.CanRead(Member(home, nameof(Home.Rooms)));
@@ -165,12 +165,12 @@ public class PathSelectorTests
     }
 
     [Fact]
-    public void WhenPathIsTheSeparatorAndAStar_ThenItMatchesTheRootsMembersOrEverything()
+    public void WhenPathIsAStarOrAnySegments_ThenItMatchesTheRootsMembersOrEverything()
     {
         // Arrange
         var home = Create();
-        var rootMembers = Compile(home, Role("Reader", allow: [Rule(Read, paths: ["/*"])]));
-        var everything = Compile(home, Role("Reader", allow: [Rule(Read, paths: ["/**"])]));
+        var rootMembers = Compile(home, Role("Reader", allow: [Rule(Read, paths: ["*"])]));
+        var everything = Compile(home, Role("Reader", allow: [Rule(Read, paths: ["**"])]));
 
         // Act
         var rootMembersCanReadRooms = rootMembers.CanRead(Member(home, nameof(Home.Rooms)));
@@ -186,8 +186,8 @@ public class PathSelectorTests
     }
 
     [Theory]
-    [InlineData("/")]
-    [InlineData("/Rooms[Bedroom]")]
+    [InlineData("Rooms[Bedroom]")]
+    [InlineData("**/Lights[Lamp]")]
     public void WhenADenyPatternCanMatchNoMember_ThenCompileThrows(string deniedPath)
     {
         // Act
@@ -205,8 +205,8 @@ public class PathSelectorTests
         // Arrange
         var home = Create();
         var lamp = home.Rooms["Bedroom"].Lights["Lamp"];
-        var holdingProperty = Compile(home, Role("Operator", allow: [Rule(Write)], deny: [Rule(Write, paths: ["/Rooms[Bedroom]/Lights", "/Wifi"])]));
-        var branch = Compile(home, Role("Operator", allow: [Rule(Write)], deny: [Rule(Write, paths: ["/Rooms[Bedroom]/**"])]));
+        var holdingProperty = Compile(home, Role("Operator", allow: [Rule(Write)], deny: [Rule(Write, paths: ["Rooms[Bedroom]/Lights", "Wifi"])]));
+        var branch = Compile(home, Role("Operator", allow: [Rule(Write)], deny: [Rule(Write, paths: ["Rooms[Bedroom]/**"])]));
 
         // Act
         var holdingPropertyCanWriteBedroomLights = holdingProperty.CanWrite(Member(home.Rooms["Bedroom"], nameof(Room.Lights)));
@@ -234,8 +234,8 @@ public class PathSelectorTests
         var home = Create();
         var ceiling = home.Rooms["Kitchen"].Lights["Ceiling"];
         home.Spare = ceiling;
-        var policy = Compile(home, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["/Spare/**"])]));
-        var otherBranch = Compile(home, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["/Rooms[Bedroom]/**"])]));
+        var policy = Compile(home, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["Spare/**"])]));
+        var otherBranch = Compile(home, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["Rooms[Bedroom]/**"])]));
 
         // Act
         var canReadCeiling = policy.CanRead(Member(ceiling, nameof(Light.Brightness)));
@@ -256,7 +256,7 @@ public class PathSelectorTests
         var home = Create();
         var ceiling = home.Rooms["Kitchen"].Lights["Ceiling"];
         home.Spare = ceiling;
-        var policy = Compile(home, Role("Reader", allow: [Rule(Read, paths: ["/Spare/*"])]));
+        var policy = Compile(home, Role("Reader", allow: [Rule(Read, paths: ["Spare/*"])]));
 
         // Act
         var canReadCeilingBrightness = policy.CanRead(Member(ceiling, nameof(Light.Brightness)));
@@ -272,7 +272,7 @@ public class PathSelectorTests
     {
         // Arrange
         var home = Create();
-        var policy = Compile(home, Role("Reader", allow: [Rule(Read, paths: ["/Rooms[Kitchen]/**"], types: ["ILight"], members: ["IsOn"])]));
+        var policy = Compile(home, Role("Reader", allow: [Rule(Read, paths: ["Rooms[Kitchen]/**/IsOn"], types: ["ILight"])]));
         var kitchen = home.Rooms["Kitchen"];
 
         // Act
@@ -289,11 +289,11 @@ public class PathSelectorTests
     }
 
     [Theory]
-    [InlineData("/Areas[Garage]/**")]
-    [InlineData("/Garage/**")]
-    [InlineData("/Areas/**")]
-    [InlineData("/Garage/Lights[Door]/Brightness")]
-    [InlineData("/Areas[Garage]/Lights[Door]/Brightness")]
+    [InlineData("Areas[Garage]/**")]
+    [InlineData("Garage/**")]
+    [InlineData("Areas/**")]
+    [InlineData("Garage/Lights[Door]/Brightness")]
+    [InlineData("Areas[Garage]/Lights[Door]/Brightness")]
     public void WhenDenyNamesAnInlineKeyInEitherSpelling_ThenTheMembersBelowAreDenied(string deniedPath)
     {
         // Arrange
@@ -311,10 +311,10 @@ public class PathSelectorTests
     }
 
     [Theory]
-    [InlineData("", "/Areas['']/**")]
-    [InlineData("'quoted", "/Areas['''quoted']/**")]
-    [InlineData("it's", "/Areas[it's]/**")]
-    [InlineData("a]b", "/Areas['a]b']/**")]
+    [InlineData("", "Areas['']/**")]
+    [InlineData("'quoted", "Areas['''quoted']/**")]
+    [InlineData("it's", "Areas[it's]/**")]
+    [InlineData("a]b", "Areas['a]b']/**")]
     public void WhenDenyNamesAKeyThatNeedsQuoting_ThenTheMembersBelowAreDenied(string key, string deniedPath)
     {
         // Arrange
@@ -337,7 +337,7 @@ public class PathSelectorTests
         // Arrange
         var home = Create();
         var door = AddArea(home, "Garage");
-        var policy = Compile(home, Role("Reader", allow: [Rule(Read, paths: ["/Garage/Lights"])]));
+        var policy = Compile(home, Role("Reader", allow: [Rule(Read, paths: ["Garage/Lights"])]));
 
         // Act
         var canReadGarageLights = policy.CanRead(Member(home.Areas["Garage"], nameof(Room.Lights)));
@@ -356,9 +356,9 @@ public class PathSelectorTests
         // Arrange
         var home = Create();
         var door = AddArea(home, "Wifi");
-        var bareAllow = Compile(home, Role("Reader", allow: [Rule(Read, paths: ["/Wifi/**"])]));
-        var bare = Compile(home, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["/Wifi/**"])]));
-        var explicitForm = Compile(home, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["/Areas[Wifi]/**"])]));
+        var bareAllow = Compile(home, Role("Reader", allow: [Rule(Read, paths: ["Wifi/**"])]));
+        var bare = Compile(home, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["Wifi/**"])]));
+        var explicitForm = Compile(home, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["Areas[Wifi]/**"])]));
 
         // Act
         var bareAllowCanReadSsid = bareAllow.CanRead(Member(home.Wifi!, nameof(Wifi.Ssid)));
@@ -383,7 +383,7 @@ public class PathSelectorTests
         // Arrange
         var home = Create();
         var door = AddArea(home, "Garage");
-        var policy = Compile(home, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["/Garage/**"])]));
+        var policy = Compile(home, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["Garage/**"])]));
         var member = Member(door, nameof(Light.Brightness));
 
         // Act
@@ -397,8 +397,8 @@ public class PathSelectorTests
     }
 
     [Theory]
-    [InlineData("/Areas[Garage]/**")]
-    [InlineData("/Areas/**")]
+    [InlineData("Areas[Garage]/**")]
+    [InlineData("Areas/**")]
     public void WhenAnAttributeAddedLaterShadowsTheOwnSegmentOfAnInlineProperty_ThenADenyInTheExplicitSpellingStillApplies(string deniedPath)
     {
         // Arrange
@@ -423,7 +423,7 @@ public class PathSelectorTests
         // Arrange
         var home = Create();
         var door = AddArea(home, "Garage");
-        var policy = Compile(home, Role("Reader", allow: [Rule(Read, paths: ["/Garage/**"])]));
+        var policy = Compile(home, Role("Reader", allow: [Rule(Read, paths: ["Garage/**"])]));
         var member = Member(door, nameof(Light.Brightness));
 
         // Act
@@ -444,10 +444,10 @@ public class PathSelectorTests
         var root = new TestShadowedInlineReference(CreateContext()) { Label = "label", Child = light };
         var pathProvider = new AttributeBasedPathProvider("test");
         var deny = AuthorizationDefinition.Create(
-            [Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: [".Other.**"])])], [],
+            [Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["Other.**"])])], [],
             KnownActions, pathProvider, root, TestTags.Default).Compile(["Reader"]);
         var allow = AuthorizationDefinition.Create(
-            [Role("Reader", allow: [Rule(Read, paths: [".Child.**"])])], [],
+            [Role("Reader", allow: [Rule(Read, paths: ["Child.**"])])], [],
             KnownActions, pathProvider, root, TestTags.Default).Compile(["Reader"]);
 
         // Act
@@ -465,7 +465,7 @@ public class PathSelectorTests
         // Arrange
         var home = Create();
         var policy = AuthorizationDefinition.Create(
-            [Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["/Spare"])])], [],
+            [Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["Spare"])])], [],
             KnownActions, new SpareExcludingPathProvider(), home, TestTags.Default).Compile(["Reader"]);
 
         // Act
@@ -484,7 +484,7 @@ public class PathSelectorTests
         var home = Create();
         var sensor = home.Rooms["Kitchen"].Sensor!;
         var policy = AuthorizationDefinition.Create(
-            [Role("Reader", allow: [Rule(Read, paths: ["/Rooms[Kitchen]/Sensor/temp*"])])], [],
+            [Role("Reader", allow: [Rule(Read, paths: ["Rooms[Kitchen]/Sensor/temp*"])])], [],
             KnownActions, new TemperatureRenamingPathProvider(), home, TestTags.Default).Compile(["Reader"]);
 
         // Act
@@ -498,6 +498,88 @@ public class PathSelectorTests
         Assert.False(canReadKitchenSensor);
     }
 
+    [Fact]
+    public void WhenALocationIndependentPatternIsMatchedUnderARenamingProvider_ThenItMatchesTheProvidersSegment()
+    {
+        // Arrange
+        var home = Create();
+        var temperature = Member(home.Rooms["Kitchen"].Sensor!, nameof(Sensor.Temperature));
+        var renamedGlob = AuthorizationDefinition.Create(
+            [Role("Reader", allow: [Rule(Read, paths: ["**/temp*"])])], [],
+            KnownActions, new TemperatureRenamingPathProvider(), home, TestTags.Default).Compile(["Reader"]);
+        var propertyName = AuthorizationDefinition.Create(
+            [Role("Reader", allow: [Rule(Read, paths: ["**/Temperature"])])], [],
+            KnownActions, new TemperatureRenamingPathProvider(), home, TestTags.Default).Compile(["Reader"]);
+
+        // Act
+        var renamedGlobCanRead = renamedGlob.CanRead(temperature);
+        var propertyNameCanRead = propertyName.CanRead(temperature);
+
+        // Assert
+        Assert.True(renamedGlobCanRead);
+        Assert.False(propertyNameCanRead);
+    }
+
+    [Fact]
+    public void WhenALocationIndependentPatternNamesAMemberTheProviderExcludes_ThenItMatchesThroughTheBrowseName()
+    {
+        // Arrange
+        var home = Create();
+        var policy = AuthorizationDefinition.Create(
+            [Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["**/Spare"])])], [],
+            KnownActions, new SpareExcludingPathProvider(), home, TestTags.Default).Compile(["Reader"]);
+
+        // Act
+        var canReadSpare = policy.CanRead(Member(home, nameof(Home.Spare)));
+        var canReadWifi = policy.CanRead(Member(home, nameof(Home.Wifi)));
+
+        // Assert
+        Assert.False(canReadSpare);
+        Assert.True(canReadWifi);
+    }
+
+    [Fact]
+    public void WhenALocationIndependentPatternNamesAnAttribute_ThenOnlyThatAttributeMatches()
+    {
+        // Arrange
+        var home = Create();
+        var sensor = home.Rooms["Kitchen"].Sensor!;
+        var unit = Attribute(sensor, nameof(Sensor.Temperature), "Unit");
+        var policy = Compile(home, Role("Reader", allow: [Rule(Read, paths: ["**/Unit"])]));
+
+        // Act
+        var canReadUnit = policy.CanRead(unit);
+        var canReadSensorTemperature = policy.CanRead(Member(sensor, nameof(Sensor.Temperature)));
+        var canReadUnitSource = policy.CanRead(unit.TryGetAttribute("Source")!);
+
+        // Assert
+        Assert.True(canReadUnit);
+        Assert.False(canReadSensorTemperature);
+        Assert.False(canReadUnitSource);
+    }
+
+    [Theory]
+    [InlineData("**", "Rooms[Kitchen]", "Path pattern 'Rooms[Kitchen]' of role 'Reader' matches no member")]
+    [InlineData("**/Ssid", "/Wifi", "Path pattern '/Wifi' of role 'Reader' starts with the path separator '/'; patterns start at the root, so remove the leading separator.")]
+    public void WhenOnePatternIsLocationIndependent_ThenTheOtherPatternsAreStillValidated(string valid, string invalid, string expectedMessageStart)
+    {
+        // Act & Assert
+        var exception = Assert.Throws<AuthorizationException>(
+            () => Compile(Create(), Role("Reader", allow: [Rule(Read, paths: [valid, invalid])])));
+        Assert.StartsWith(expectedMessageStart, exception.Message);
+    }
+
+    [Fact]
+    public void WhenASystemDenyPatternStartsWithTheSeparator_ThenCreateThrowsAskingToRemoveIt()
+    {
+        // Act & Assert
+        var exception = Assert.Throws<AuthorizationException>(
+            () => AuthorizationDefinition.Create([], [Rule(Read, paths: ["/Wifi"])], KnownActions, SlashPaths, Create(), TestTags.Default));
+        Assert.Equal(
+            "Path pattern '/Wifi' of the system rules starts with the path separator '/'; patterns start at the root, so remove the leading separator.",
+            exception.Message);
+    }
+
     // Attribute paths follow the registry's path syntax, which spells an attribute by its name alone.
 
     [Fact]
@@ -507,7 +589,7 @@ public class PathSelectorTests
         var home = Create();
         var sensor = home.Rooms["Kitchen"].Sensor!;
         var unit = Attribute(sensor, nameof(Sensor.Temperature), "Unit");
-        var policy = Compile(home, Role("Reader", allow: [Rule(Read, paths: ["/Rooms[Kitchen]/Sensor/Unit"])]));
+        var policy = Compile(home, Role("Reader", allow: [Rule(Read, paths: ["Rooms[Kitchen]/Sensor/Unit"])]));
 
         // Act
         var canReadUnit = policy.CanRead(unit);
@@ -527,7 +609,7 @@ public class PathSelectorTests
         var home = Create();
         var sensor = home.Rooms["Kitchen"].Sensor!;
         var unit = Attribute(sensor, nameof(Sensor.Temperature), "Unit");
-        var policy = Compile(home, Role("Reader", allow: [Rule(Read, paths: ["/Rooms[Kitchen]/Sensor/Source"])]));
+        var policy = Compile(home, Role("Reader", allow: [Rule(Read, paths: ["Rooms[Kitchen]/Sensor/Source"])]));
 
         // Act
         var canReadUnitSource = policy.CanRead(unit.TryGetAttribute("Source")!);
@@ -547,7 +629,7 @@ public class PathSelectorTests
         var home = Create();
         var sensor = home.Rooms["Kitchen"].Sensor!;
         var unit = Attribute(sensor, nameof(Sensor.Temperature), "Unit");
-        var policy = Compile(home, Role("Reader", allow: [Rule(Read, paths: ["/Rooms[Kitchen]/Sensor/*"])]));
+        var policy = Compile(home, Role("Reader", allow: [Rule(Read, paths: ["Rooms[Kitchen]/Sensor/*"])]));
 
         // Act
         var canReadSensorTemperature = policy.CanRead(Member(sensor, nameof(Sensor.Temperature)));
@@ -568,7 +650,7 @@ public class PathSelectorTests
         var sensor = home.Rooms["Kitchen"].Sensor!;
         var probe = new Light();
         sensor.Temperature_Probe = probe;
-        var policy = Compile(home, Role("Reader", allow: [Rule(Read, paths: ["/Rooms[Kitchen]/Sensor/Probe/IsOn"])]));
+        var policy = Compile(home, Role("Reader", allow: [Rule(Read, paths: ["Rooms[Kitchen]/Sensor/Probe/IsOn"])]));
 
         // Act
         var canReadProbeIsOn = policy.CanRead(Member(probe, nameof(Light.IsOn)));
@@ -589,7 +671,7 @@ public class PathSelectorTests
         var sensor = home.Rooms["Kitchen"].Sensor!;
         var probe = new Light();
         sensor.Temperature_Probe = probe;
-        var policy = Compile(home, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["/Rooms[Kitchen]/Sensor/Probe/**"])]));
+        var policy = Compile(home, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["Rooms[Kitchen]/Sensor/Probe/**"])]));
 
         // Act
         var canReadTemperatureProbe = policy.CanRead(Attribute(sensor, nameof(Sensor.Temperature), "Probe"));

@@ -91,9 +91,8 @@ public class AuthorizationPersistenceTests
             [
                 new PermissionRule
                 {
-                    Paths = ["/Home"],
+                    Paths = ["Home/**/TurnOn", "Home/**/Brightness"],
                     Types = ["ILight"],
-                    Members = ["TurnOn", "Brightness"],
                     Tags = ["state"],
                     Actions = [PermissionAction.Read, Execute]
                 }
@@ -102,7 +101,7 @@ public class AuthorizationPersistenceTests
             [
                 new PermissionRule
                 {
-                    Paths = ["/Home/Bedroom"],
+                    Paths = ["Home/Bedroom"],
                     Actions = [PermissionAction.Write]
                 }
             ]

@@ -243,8 +243,8 @@ Users, agents and the custom roles that include a role name it. A rename keeps t
 
 The property panel of a role shows these values:
 
-- **`Status`**: why the role cannot be used, or empty. "The name 'reader' is reserved for a built-in role." for the name of a built-in role, where agents naming `reader` keep the built-in role; "The role name is not valid." with the rule for a name that breaks the rule for [names](#names); or why the rules do not compile, such as "Role 'light-operator' includes 'readers', which is not defined.", "Action 'run' of role 'light-operator' is not a known action." or "Path pattern 'Devices' of role 'light-operator' must start with the path separator '/'.".
-- **`Warning`**: hints about rules that likely do not do what they say, or empty; the role stays usable. "Path pattern '/Devices/Kitchen' names a subject, not a member, and matches nothing; use '/Devices/Kitchen/**' for the subject and everything below it, or '/Devices/Kitchen/*' for its members." for a pattern without a wildcard that names an entry of a folder. The patterns are checked against the graph when the roles change, so a subject that appears later is found at the next change of a role. The edit dialog of the role shows above its tabs the warning the role would have with its unsaved changes; it and the field "Paths" of a rule card check a pattern against the current graph while you edit, see [Rule Cards](#rule-cards).
+- **`Status`**: why the role cannot be used, or empty. "The name 'reader' is reserved for a built-in role." for the name of a built-in role, where agents naming `reader` keep the built-in role; "The role name is not valid." with the rule for a name that breaks the rule for [names](#names); or why the rules do not compile, such as "Role 'light-operator' includes 'readers', which is not defined.", "Action 'run' of role 'light-operator' is not a known action." or "Path pattern '/Devices/**' of role 'light-operator' starts with the path separator '/'; patterns start at the root, so remove the leading separator.".
+- **`Warning`**: hints about rules that likely do not do what they say, or empty; the role stays usable. "Path pattern 'Devices/Kitchen' names a subject, not a member, and matches nothing; use 'Devices/Kitchen/**' for the subject and everything below it, or 'Devices/Kitchen/*' for its members." for a pattern without a wildcard that names an entry of a folder. The patterns are checked against the graph when the roles change, so a subject that appears later is found at the next change of a role. The edit dialog of the role shows above its tabs the warning the role would have with its unsaved changes; it and the field "Paths" of a rule card check a pattern against the current graph while you edit, see [Rule Cards](#rule-cards).
 - **`UsedByAgents`**: the number of started agents that name the role.
 
 Role names compare exactly, see [Names](#names). A saved change applies to the next tool call of each agent, also within a running turn, and to the open pages of people at once, as a whole: nobody gets a part of the changes of one save.
@@ -264,9 +264,9 @@ This builds the role `light-operator`, which switches and dims the lights, excep
 1. On the tab "Roles", open "Includes" and select `reader`, so the agent still sees and reads everything else.
 2. On the tab "Allow", click "Add rule". A new rule card appears.
 3. In the field "Types", type `ILightbulb` and pick it from the suggestions.
-4. In the field "Members", type `TurnOn, TurnOff, Toggle, SetBrightness` and press Enter. Each name becomes a chip of its own.
+4. In the field "Paths", type `**/TurnOn` and press Enter, then do the same for `**/TurnOff`, `**/Toggle` and `**/SetBrightness`. Each pattern becomes a chip of its own and selects the member of that name wherever the light is, see [Path Patterns](#path-patterns).
 5. Under "Actions" of the card, check "execute".
-6. On the tab "Deny", click "Add rule", add `/Devices/Bedroom/**` to "Paths" and `ILightbulb` to "Types", and check "execute".
+6. On the tab "Deny", click "Add rule", add `Devices/Bedroom/**` to "Paths" and `ILightbulb` to "Types", and check "execute".
 7. Check the result on the tab "Preview", see [Previewing a Role](#previewing-a-role).
 8. Click "Save". The role is saved into the authentication database and applies at once.
 
@@ -284,20 +284,19 @@ The rules are edited on three tabs:
 
 | Field | Takes |
 |-------|-------|
-| "Paths" | [Path patterns](#path-patterns) of members, such as `/Devices/Sonos/*` or `/Devices/**/Volume`. The search button next to the field, named "Browse Paths" for screen readers, opens "Select Path" with the tree of the subjects and their members: properties, methods and attributes. A secret can be picked, so that a deny rule can name it, but its value is not shown, nor is the value of a record or object that has a secret property by its declared property types; a secret held in a property typed as `object`, an interface or a base type, in a field or in a tuple is not detected and is shown. Pick one and click "OK" to put its pattern into the field: a subject, or a property that holds subjects, comes with `/**` appended, so that the pattern covers everything below it, and any other member comes with its own path, such as `/Devices/Sonos/Play`. Edit the pattern, such as to end in `/*` for the subject's own members only, and click "Add". A pattern is checked as you type: an invalid one shows its error under the field, such as "Path pattern 'Devices' must start with the path separator '/'.", and one that names an entry of a folder shows the warning of the role's `Warning` below the field, see [Status and Usage](#status-and-usage), and a yellow chip once added. |
+| "Paths" | [Path patterns](#path-patterns) of members, written from the root without a leading `/`, such as `Devices/Sonos/*` or `Devices/**/Volume`, and `**/TurnOn` for a member by its name wherever it is. The search button next to the field, named "Browse Paths" for screen readers, opens "Select Path" with the tree of the subjects and their members: properties, methods and attributes. A secret can be picked, so that a deny rule can name it, but its value is not shown, nor is the value of a record or object that has a secret property by its declared property types; a secret held in a property typed as `object`, an interface or a base type, in a field or in a tuple is not detected and is shown. Pick one and click "OK" to put its pattern into the field: a subject, or a property that holds subjects, comes with `/**` appended, so that the pattern covers everything below it, and any other member comes with its own path, such as `Devices/Sonos/Play`; the root comes as `**`. Edit the pattern, such as to end in `/*` for the subject's own members only, and click "Add". A pattern is checked as you type: an invalid one shows its error under the field, such as "Path pattern '/Devices' starts with the path separator '/'; patterns start at the root, so remove the leading separator.", and one that names an entry of a folder shows the warning of the role's `Warning` below the field, see [Status and Usage](#status-and-usage), and a yellow chip once added. |
 | "Types" | Type names, case-sensitive. While you type, the field suggests the subject types HomeBlaze knows and the device interfaces they implement, such as `ILightbulb`, by simple name. Any other name can be typed as well, simple or full; a name that matches no known type or interface, such as `ILightBulb`, shows as a yellow chip with the tooltip "No known subject type or interface has this name; check its spelling and case." and can still be saved, for a type of a plugin that is not loaded. A name with whitespace is rejected with "A type name contains no whitespace." |
-| "Members" | Member names, case-sensitive, such as `Temperature`; `*` matches any text, such as `Set*`. A name with whitespace is rejected with "A member name contains no whitespace." |
 | "Tags" | [Tags](#tags), suggested while you type. Another text shows "Unknown tag; use one of state, configuration, secret, query, operation, requires-confirmation, subjects, attribute, metadata, administration." |
 | "Actions" | The checkboxes "read", "write", "execute", "history" and "administer". At least one is required, else the card shows "Select at least one action." A stored action that HomeBlaze does not know is not shown. The error above the tabs names it, saving is refused, and the role stays unusable until you delete the rule that holds it and create the rule again without that action |
 
-At their top, the tabs "Allow" and "Deny" say "In each field, press Enter, click Add or leave the field to add the typed text. Types, Members and Tags take several values separated by commas.". Each value is a chip below its field:
+At their top, the tabs "Allow" and "Deny" say "In each field, press Enter, click Add or leave the field to add the typed text. Types and Tags take several values separated by commas.". Each value is a chip below its field:
 
-- **Adding**: press Enter, click "Add" next to the field or leave the field to add the typed text. "Add" is disabled while the field is empty or holds invalid text. In "Types", "Members" and "Tags", separate several values with commas, such as `TurnOn, TurnOff`; each part becomes a chip, without the whitespace around it. "Paths" takes one path at a time and keeps its commas, as a name in a path can hold one, such as `/Devices/Living room, left/**`. A path with a comma followed by `/` or by a space and `/`, such as pasted `/Devices/A/**,/Devices/B/**`, shows "Looks like several paths separated by a comma, which is part of a path here; add each path on its own." as a warning or, when the path is invalid, after its error. In a field with suggestions, click a suggestion, or choose one with the arrow keys and press Enter. "Save" also adds the text still in a field, so nothing typed is lost.
+- **Adding**: press Enter, click "Add" next to the field or leave the field to add the typed text. "Add" is disabled while the field is empty or holds invalid text. In "Types" and "Tags", separate several values with commas, such as `ILightbulb, ISwitch`; each part becomes a chip, without the whitespace around it. "Paths" takes one path at a time and keeps its commas, as a name in a path can hold one, such as `Devices/Living room, left/**`. A path with a comma followed by `/` or `*`, directly or after a space, such as `**/TurnOn, **/TurnOff` or pasted `/Devices/A/**,/Devices/B/**`, shows "Looks like several paths separated by a comma, which is part of a path here; add each path on its own." as a warning or, when the path is invalid, after its error. In a field with suggestions, click a suggestion, or choose one with the arrow keys and press Enter. "Save" also adds the text still in a field, so nothing typed is lost.
 - **Removing**: click the cross of the chip, or reach it with Tab and press Enter; screen readers name it "Remove" followed by the value. Backspace in an empty field removes its last chip; holding it down removes only that one. Removing the last chip with its cross moves the focus to the field.
 - **Invalid text**: an invalid pattern, tag or name is not added. It stays in the field with its error, and "Save" stays disabled until it is corrected or cleared. When one part of text with commas is invalid, none of its parts is added.
 - **"any"**: a selector without values shows "any" below its field and matches every value, so a rule with only "Types" applies to every member of every subject of those types.
-- **Every member**: a card whose four selectors are all empty shows "This rule applies to every member.", in red on an allow rule and as a warning on a deny rule. The rule can still be saved, but an allow rule then grants its actions on every member of every subject, as `everything` does.
-- **Deny of one member**: a deny rule with a path that has no `*` and names a property that can hold subjects, such as `/Devices/Kitchen/Lights`, shows the warning "Path pattern '/Devices/Kitchen/Lights' matches only that member, not what is below it: the members of the subjects it holds keep their access when reached by their own paths. Use '/Devices/Kitchen/Lights/**' to deny everything below it as well.", once per such path. A deny of `read` on such a property hides the subjects below it from browsing, but their members stay readable when asked for by their paths. A path that names a value, a method or an attribute shows no such warning, as nothing is below it, and neither does a path with a `*` anywhere, a path that names an entry of a folder, which has the warning described under "Paths" instead, or a path that names nothing in the current graph.
+- **Every member**: a card whose three selectors are all empty shows "This rule applies to every member.", in red on an allow rule and as a warning on a deny rule. The rule can still be saved, but an allow rule then grants its actions on every member of every subject, as `everything` does.
+- **Deny of one member**: a deny rule with a path that has no `*` and names a property that can hold subjects, such as `Devices/Kitchen/Lights`, shows the warning "Path pattern 'Devices/Kitchen/Lights' matches only that member, not what is below it: the members of the subjects it holds keep their access when reached by their own paths. Use 'Devices/Kitchen/Lights/**' to deny everything below it as well.", once per such path. A deny of `read` on such a property hides the subjects below it from browsing, but their members stay readable when asked for by their paths. A path that names a value, a method or an attribute shows no such warning, as nothing is below it, and neither does a path with a `*` anywhere, a path that names an entry of a folder, which has the warning described under "Paths" instead, or a path that names nothing in the current graph.
 
 "Save" stays disabled, and the tab of the rule shows a red mark after its number, while a rule has no action or a field holds invalid text.
 
@@ -320,35 +319,34 @@ The line below the field reads:
 
 - "Readable: the subject has a readable member and a chain of readable links from the root."
 - "Hidden: no member is readable."
-- "Hidden: the property Children of /Devices/Cameras is not readable.", naming a property on the way from the root that holds the subject and is not readable, such as for a role that denies `read` on `/Devices/Cameras/**`.
+- "Hidden: the property Children of /Devices/Cameras is not readable.", naming a property on the way from the root that holds the subject and is not readable, such as for a role that denies `read` on `Devices/Cameras/**`.
 - "Hidden: no chain of parents leads to the root."
 
 A path that names no subject shows "No subject has this path.". A role that does not compile shows no table, as the dialog shows its error above the tabs, such as "Role 'light-operator' includes 'readers', which is not defined.".
 
-The table has a row per member: the properties, then the methods, then the attributes, named `Property@Attribute`, such as `Temperature@HomeBlaze:Metadata`. Below its name, a row shows the path a [path pattern](#path-patterns) matches the member by, in a smaller monospace font, such as `/Devices/Sonos/Play`; a click selects the whole path, to copy it into the field "Paths" of a rule. The columns are the [actions](#actions) "read", "write", "execute" and "history". A cell is a green tick when the action is allowed, a red cross when it is denied, and a gray "–" where the action does not apply: a method has "read" and "execute", a property or attribute "read", "write" and "history".
+The table has a row per member: the properties, then the methods, then the attributes, named `Property@Attribute`, such as `Temperature@HomeBlaze:Metadata`. Below its name, a row shows the path a [path pattern](#path-patterns) matches the member by, in a smaller monospace font, such as `Devices/Sonos/Play`; a click selects the whole path, to copy it into the field "Paths" of a rule. The columns are the [actions](#actions) "read", "write", "execute" and "history". A cell is a green tick when the action is allowed, a red cross when it is denied, and a gray "–" where the action does not apply: a method has "read" and "execute", a property or attribute "read", "write" and "history".
 
 Hovering over a cell shows its explanation, and clicking it shows the explanation below the table, starting with the member and the action. An explanation names the role and the rule that decided:
 
 - "Allowed by reader: allow read, history."
-- "Denied by light-operator: deny execute · paths: /Devices/Bedroom/** · types: ILightbulb. It overrides light-operator: allow execute · types: ILightbulb · members: TurnOn, TurnOff, Toggle, SetBrightness."
+- "Denied by light-operator: deny execute · paths: Devices/Bedroom/** · types: ILightbulb. It overrides light-operator: allow execute · paths: **/TurnOn, **/TurnOff, **/Toggle, **/SetBrightness · types: ILightbulb."
 - "Denied by a system rule: deny read, write, history · tags: secret. It overrides reader: allow read, history."
 - "No role allows it."
 
 A method that can be executed but not read cannot be used, so its tick under "execute" is yellow, screen readers announce it as "allowed, cannot be used", and its explanation ends with "It cannot be used, as read is denied: A method is listed and run only when it is readable."
 
-For the role `light-operator` above and a light in the bedroom, the row `TurnOn` shows a tick under "read" and a cross under "execute". Clicking the cross shows "TurnOn, execute:" followed by the second explanation: the deny rule for the bedroom removes what the allow rule for the lights granted. For a light in the kitchen the same cell is a tick with "Allowed by light-operator: allow execute · types: ILightbulb · members: TurnOn, TurnOff, Toggle, SetBrightness.".
+For the role `light-operator` above and a light in the bedroom, the row `TurnOn` shows a tick under "read" and a cross under "execute". Clicking the cross shows "TurnOn, execute:" followed by the second explanation: the deny rule for the bedroom removes what the allow rule for the lights granted. For a light in the kitchen the same cell is a tick with "Allowed by light-operator: allow execute · paths: **/TurnOn, **/TurnOff, **/Toggle, **/SetBrightness · types: ILightbulb.".
 
 ---
 
 ## Rules and Selectors
 
-A rule has four selectors and a list of actions. It applies to an action on a member when the action is listed and every selector that is not empty matches. Within one selector, any value may match.
+A rule has three selectors and a list of actions. It applies to an action on a member when the action is listed and every selector that is not empty matches. Within one selector, any value may match.
 
 | Selector | Matches when |
 |----------|--------------|
-| `paths` | A pattern matches the path of the member, see below |
+| `paths` | A pattern matches the path of the member, or, for a pattern `**/Name`, the member's name wherever it is, see [Path Patterns](#path-patterns) |
 | `types` | The subject is of a type or implements an interface with that name, as a full name (`HomeBlaze.Abstractions.Devices.Light.ILightbulb`) or a simple one (`ILightbulb`) |
-| `members` | The member's name matches; `*` matches any text. A method is named as `list_methods` shows it (`TurnOn`), an attribute `Property@Attribute`, such as `Temperature@HomeBlaze:Metadata` |
 | `tags` | The member has every listed [tag](#tags). For "any of these tags", write one rule per tag |
 
 Rules combine like this:
@@ -362,7 +360,7 @@ A subject is readable for the tools when at least one of its members is readable
 ```json
 "household": {
   "includes": [ "operator" ],
-  "deny": [ { "paths": [ "/Devices/Cameras/**" ], "actions": [ "read", "write", "execute", "history" ] } ]
+  "deny": [ { "paths": [ "Devices/Cameras/**" ], "actions": [ "read", "write", "execute", "history" ] } ]
 }
 ```
 
@@ -370,22 +368,25 @@ A role that does not include `reader` must also allow `read` on the properties t
 
 ### Path Patterns
 
-A path pattern is written as the tools build paths, with `/` and `[InlinePaths]` flattened, and matches the paths of members exactly, like a file glob. A member is a property, a method or an attribute, so `/Devices/Sonos/Volume` is one property and `/Devices/Sonos/Play` one method. Only `*` and `**` are wildcards:
+A path pattern is written as the tools build paths, with `/` and `[InlinePaths]` flattened, and matches the paths of members exactly, like a file glob. It starts at the root without a leading `/`: the tools and the subject browser show the absolute path `/Devices/Sonos/Volume`, and the pattern for it is `Devices/Sonos/Volume`. A member is a property, a method or an attribute, so `Devices/Sonos/Volume` is one property and `Devices/Sonos/Play` one method. Only `*` and `**` are wildcards:
 
 | Pattern | Matches |
 |---------|---------|
-| `/Devices/Sonos/Play` | That one member |
-| `/Devices/Sonos/*` | Every member of that subject; `*` alone is one segment |
-| `/Devices/Sonos/**` | The subject's members and everything below them; `**` is zero or more segments |
-| `/Devices/Kitchen/Lights` | The property that holds the kitchen's lights, not the lights themselves |
-| `/Devices/**/Volume` | Every `Volume` at any depth under `Devices` |
-| `/Devices/Light*/IsOn` | `IsOn` of `/Devices/LightA`, `/Devices/Lights` and so on |
-| `/Line/Machines[*]/**` | Every item of a collection or dictionary and everything below it; `Machines[CNC*]` works too |
-| `/**` | Every member with a path |
+| `Devices/Sonos/Play` | That one member |
+| `Devices/Sonos/*` | Every member of that subject; `*` alone is one segment |
+| `Devices/Sonos/**` | The subject's members and everything below them; `**` is zero or more segments |
+| `Devices/Kitchen/Lights` | The property that holds the kitchen's lights, not the lights themselves |
+| `Devices/**/Volume` | Every `Volume` at any depth under `Devices` |
+| `Devices/Light*/IsOn` | `IsOn` of `/Devices/LightA`, `/Devices/Lights` and so on |
+| `Line/Machines[*]/**` | Every item of a collection or dictionary and everything below it; `Machines[CNC*]` works too |
+| `**/TurnOn` | Every member named `TurnOn`, wherever its subject is; `**/Set*` every member whose name starts with `Set` |
+| `**` | Every member, the same as no `paths` |
 
-To cover a subject, end the pattern with `/**`, or with `/*` for its own members only. A pattern that names a subject, such as `/Devices/Kitchen`, matches at most the property that holds it, and nothing when the subject is an entry of a folder, such as a device in `/Devices`; the role's `Warning` points this out. A `deny` of `read` on a property that holds subjects, such as `/Devices/Kitchen/Lights`, hides those subjects and everything below them, since a subject is readable only when the properties that hold it are readable. A pattern starts with `/` and has no empty segment, so a doubled or trailing `/` makes the role fail to compile. A pattern that can match no member, such as `/` or one that ends with an index like `/Line/Machines[CNC1]`, makes the role fail to compile with a hint to add `/**` or `/*`.
+To cover a subject, end the pattern with `/**`, or with `/*` for its own members only. A pattern that names a subject, such as `Devices/Kitchen`, matches at most the property that holds it, and nothing when the subject is an entry of a folder, such as a device in `/Devices`; the role's `Warning` points this out. A `deny` of `read` on a property that holds subjects, such as `Devices/Kitchen/Lights`, hides those subjects and everything below them, since a subject is readable only when the properties that hold it are readable. A pattern that starts with `/`, or has an empty segment from a doubled or trailing `/`, makes the role fail to compile. A pattern that can match no member, one that ends with an index like `Line/Machines[CNC1]`, makes the role fail to compile with a hint to add `/**` or `/*`.
 
-An attribute is matched by its property's name followed by `@` and its own name, such as `/Devices/Pump/Temperature@Unit`, as the tools show it under its property, and the metadata of a property by `/Devices/Pump/Temperature@HomeBlaze:Metadata` and that of a subject by `/Devices/Pump/HomeBlaze:Metadata`. These paths do not depend on a value, so a rule on metadata applies to its first write as well. The [library documentation](https://github.com/RicoSuter/Namotion.Interceptor/blob/master/docs/authorization.md#path-patterns) has the complete pattern rules, including subjects with several paths. A deny rule that has only `paths` is checked against every member it matches, so keep its patterns narrow or give it another selector when you can.
+A pattern `**/Name` selects a member by its name alone: a method by the name `list_methods` shows, such as `**/TurnOn`, and a property by its name, such as `**/Volume`. It does not depend on where a subject is, so it also applies to a subject that is reachable by several paths or none, and combined with `types` or `tags` it selects a member of those subjects wherever they are, as `light-operator` above does. Use it rather than a path when the location does not matter, especially in a `deny`.
+
+An attribute is named by its property's name followed by `@` and its own name, such as `Devices/Pump/Temperature@Unit`, as the tools show it under its property, and the metadata of a property by `Devices/Pump/Temperature@HomeBlaze:Metadata` and that of a subject by `Devices/Pump/HomeBlaze:Metadata`. So `**/Temperature@HomeBlaze:Metadata` selects the metadata of every `Temperature`, `**/HomeBlaze:Metadata` the metadata of every subject and `**/*HomeBlaze:Metadata` all metadata, as the tag `metadata` does. These names do not depend on a value, so a rule on metadata applies to its first write as well. The [library documentation](https://github.com/RicoSuter/Namotion.Interceptor/blob/master/docs/authorization.md#path-patterns) has the complete pattern rules, including subjects with several paths. For a subject whose paths cannot all be listed, a `deny` matches every member that one of its patterns could match there, such as every member for `Devices/**`, so give such a rule another selector, or end its patterns in a name rather than `**`, when you can; a `**/Name` pattern is not affected.
 
 ---
 
@@ -586,7 +587,7 @@ The state a background run receives from the agent's `WatchPaths` is read with t
 
 ## Page Expressions
 
-When an agent or an `/mcp` client reads a page through the tools, a page expression renders only a property that is readable for the tools at its path: the property, every property on its path and every subject on the way readable. Anything else renders empty, as a secret does, and `ReadEvaluatedContent` with `includeSourcePaths` leaves out its path. So an expression below a branch the roles hide, such as `{{ /Devices/Cameras/Door/IsOpen }}` for a role that denies `read` on `/Devices/Cameras/**`, renders empty although `IsOpen` itself is readable. Unlike the tools, an expression may read a member the tools do not list, such as a derived title, when its roles allow it. A value map that an expression applies with `map:` must be readable as well: one the roles hide gives "Cannot resolve map: name", as a missing one does.
+When an agent or an `/mcp` client reads a page through the tools, a page expression renders only a property that is readable for the tools at its path: the property, every property on its path and every subject on the way readable. Anything else renders empty, as a secret does, and `ReadEvaluatedContent` with `includeSourcePaths` leaves out its path. So an expression below a branch the roles hide, such as `{{ /Devices/Cameras/Door/IsOpen }}` for a role that denies `read` on `Devices/Cameras/**`, renders empty although `IsOpen` itself is readable. Unlike the tools, an expression may read a member the tools do not list, such as a derived title, when its roles allow it. A value map that an expression applies with `map:` must be readable as well: one the roles hide gives "Cannot resolve map: name", as a missing one does.
 
 For an agent the policy comes from its roles; for `/mcp` clients it comes from the roles of `mcp`. The check applies to queries, such as `ReadEvaluatedContent`, which evaluate pages: they take the permissions of the reader. An operation runs with permissions that deny everything, so the change handlers, renders and background work it starts are not restricted by the caller's roles.
 
@@ -607,32 +608,32 @@ Give the person the built-in role `operator`. They read everything, switch and s
 Create a custom role that allows what a guest needs and nothing else. For example, `guest` reads one page and its devices and runs the light operations:
 
 1. Do not include `reader`. A role that does not include it needs `read` on the properties that hold subjects along the way, so add an allow rule with the tag `subjects` and the action `read`.
-2. Add an allow rule with the paths `/Guest/**`, a folder that holds the pages of the guest, and `/Devices/LivingRoom/**` and the action `read`.
-3. Add an allow rule with the types `ILightbulb`, the members `TurnOn, TurnOff, Toggle` and the action `execute`, plus `read` so that the methods are listed.
-4. On the tab "Deny", add a rule with the types `HostLogs`, the members `GetRecentLogs` and the action `execute`, so that the recent logs stay hidden also when a later rule allows queries, see [Known Limits](#known-limits).
+2. Add an allow rule with the paths `Guest/**`, a folder that holds the pages of the guest, and `Devices/LivingRoom/**` and the action `read`.
+3. Add an allow rule with the types `ILightbulb`, the paths `**/TurnOn`, `**/TurnOff` and `**/Toggle` and the action `execute`, plus `read` so that the methods are listed.
+4. On the tab "Deny", add a rule with the types `HostLogs`, the path `**/GetRecentLogs` and the action `execute`, so that the recent logs stay hidden also when a later rule allows queries, see [Known Limits](#known-limits).
 5. Check the result on the tab "Preview" with a subject of each branch.
 
 A guest then sees only what these rules allow. Mind the [known limits](#known-limits): a read deny hides a member path, it does not stop data that flows through a derived property or the source of a page.
 
 ### User Manager
 
-A person who adds and manages the users of a household without holding `everything`: create a custom role `user-manager` with two allow rules for `administer`, one with the paths `/Authorization/Users/**` and one with the path `/Authorization/AddUser`, and include `reader` so the person can read the `Authorization` subject and its `Users`. A user manager assigns only roles they hold, so give them the roles they should hand out as well, and the delegation rules of [Delegating User Management](#delegating-user-management) apply. They never change their own roles, the built-in users, or a user holding a role they do not hold.
+A person who adds and manages the users of a household without holding `everything`: create a custom role `user-manager` with two allow rules for `administer`, one with the path `Authorization/Users/**` and one with the path `Authorization/AddUser`, and include `reader` so the person can read the `Authorization` subject and its `Users`. A user manager assigns only roles they hold, so give them the roles they should hand out as well, and the delegation rules of [Delegating User Management](#delegating-user-management) apply. They never change their own roles, the built-in users, or a user holding a role they do not hold.
 
 ### Wall Tablet
 
-A tablet on the wall that shows a dashboard without anyone signing in: give `anonymous` the role `reader`, or a custom role that reads only the dashboard, and use `operator` when the tablet should also switch devices. Everyone who can reach HomeBlaze then gets these rights without signing in. With `operator` that includes operations that require confirmation, such as unlocking a door: the system rules for people and visitors do not deny `requires-confirmation`, so anyone who reaches the server can run them through their confirmation dialog. For a tablet that switches devices, create a custom role that includes `operator` and has a deny rule with the tag `requires-confirmation` and the action `execute`, or restrict the role to the paths the tablet needs. The tag leaves out the charging and climate commands of vehicles, which ask for no confirmation, so add the rule of [Deny the Climate Commands](#deny-the-climate-commands) when the tablet must not run them. `reader` and `operator` also run `Get Recent Logs`, whose entries are not filtered by roles, so give the role of the tablet, also one that only reads, a deny rule with the types `HostLogs`, the members `GetRecentLogs` and the action `execute`, see [Known Limits](#known-limits). Do this only on a network that only trusted devices reach, never on one that is reachable from the internet, and not behind a reverse proxy that is open to the internet. The alternative is a user for the tablet, signed in once with "Keep me signed in", which lasts 14 days and renews while it is used.
+A tablet on the wall that shows a dashboard without anyone signing in: give `anonymous` the role `reader`, or a custom role that reads only the dashboard, and use `operator` when the tablet should also switch devices. Everyone who can reach HomeBlaze then gets these rights without signing in. With `operator` that includes operations that require confirmation, such as unlocking a door: the system rules for people and visitors do not deny `requires-confirmation`, so anyone who reaches the server can run them through their confirmation dialog. For a tablet that switches devices, create a custom role that includes `operator` and has a deny rule with the tag `requires-confirmation` and the action `execute`, or restrict the role to the paths the tablet needs. The tag leaves out the charging and climate commands of vehicles, which ask for no confirmation, so add the rule of [Deny the Climate Commands](#deny-the-climate-commands) when the tablet must not run them. `reader` and `operator` also run `Get Recent Logs`, whose entries are not filtered by roles, so give the role of the tablet, also one that only reads, a deny rule with the types `HostLogs`, the path `**/GetRecentLogs` and the action `execute`, see [Known Limits](#known-limits). Do this only on a network that only trusted devices reach, never on one that is reachable from the internet, and not behind a reverse proxy that is open to the internet. The alternative is a user for the tablet, signed in once with "Keep me signed in", which lasts 14 days and renews while it is used.
 
 ### MCP Clients
 
-`/mcp` is closed until a full administrator creates the key of the user `mcp` and gives it to the clients, see [Connecting MCP Clients](#connecting-mcp-clients). The user `mcp` holds `reader` by default, which reads everything but secrets and runs every query, including `Get Recent Logs`, whose entries are not filtered by roles, see [Known Limits](#known-limits). For clients that should not read the logs, create a custom role `mcp-reader` that includes `reader` and has a deny rule with the types `HostLogs`, the members `GetRecentLogs` and the action `execute`, and give it to `mcp` in place of `reader` with "Set Roles". Add further deny rules to this role for what the clients must not read, such as [the location of vehicles](#location-of-vehicles).
+`/mcp` is closed until a full administrator creates the key of the user `mcp` and gives it to the clients, see [Connecting MCP Clients](#connecting-mcp-clients). The user `mcp` holds `reader` by default, which reads everything but secrets and runs every query, including `Get Recent Logs`, whose entries are not filtered by roles, see [Known Limits](#known-limits). For clients that should not read the logs, create a custom role `mcp-reader` that includes `reader` and has a deny rule with the types `HostLogs`, the path `**/GetRecentLogs` and the action `execute`, and give it to `mcp` in place of `reader` with "Set Roles". Add further deny rules to this role for what the clients must not read, such as [the location of vehicles](#location-of-vehicles).
 
 ### Vehicle Charging
 
 This recipe covers the charging and the climate of a vehicle. An agent that charges an electric vehicle, such as on solar surplus, needs to start and stop charging and set the charge limit; one that prepares it for a trip also needs to start and stop the climate. Neither needs anything else of the vehicle. Create a custom role `vehicle-charging`:
 
 1. On the tab "Roles", include `reader`, or a role that reads only what the agent decides from, such as the vehicles and the meters.
-2. On the tab "Allow", add a rule with the types `IVehicleChargingController`, the members `StartCharging, StopCharging, SetChargeLimit*` and the actions `execute` and `read`. `SetChargeLimit*` also covers `Set Charge Limits` of a Bluelink vehicle.
-3. For the climate, add a second rule with the types `IVehicleClimateController`, the members `StartClimate*, StopClimate` and the actions `execute` and `read`. `StartClimate*` also covers `Start Climate With Defrost` of a Bluelink vehicle. Leave this rule out for an agent that only charges.
+2. On the tab "Allow", add a rule with the types `IVehicleChargingController`, the paths `**/StartCharging`, `**/StopCharging` and `**/SetChargeLimit*` and the actions `execute` and `read`. `**/SetChargeLimit*` also covers `Set Charge Limits` of a Bluelink vehicle.
+3. For the climate, add a second rule with the types `IVehicleClimateController`, the paths `**/StartClimate*` and `**/StopClimate` and the actions `execute` and `read`. `**/StartClimate*` also covers `Start Climate With Defrost` of a Bluelink vehicle. Leave this rule out for an agent that only charges.
 4. Check the result on the tab "Preview" as "Agent or MCP client" with the `Charge` and `Climate` subjects of a vehicle, such as `/Devices/Bluelink/Vehicles[VIN]/Charge`.
 
 Give the agent `"roles": ["vehicle-charging"]` and allow `invoke_operation`. `Refresh` of a Bluelink vehicle and `Wake Up` of a Tesla vehicle ask for confirmation, so the [system rules](#system-rules) refuse them to agents and `/mcp` clients whatever a role allows.
@@ -641,7 +642,7 @@ Give the agent `"roles": ["vehicle-charging"]` and allow `invoke_operation`. `Re
 
 The charging and climate commands ask for no confirmation, so every agent, automation and `/mcp` client whose roles allow `execute` on them runs them, for an agent together with `invoke_operation` in its `AllowedTools`. That includes the role `operator`, which agents hold by default: such an agent can start the climate of a parked vehicle, which uses its battery. For agents, automations and `/mcp` clients that operate other devices but not the climate of vehicles:
 
-1. Create a custom role `operator-without-climate` that includes `operator` and, on the tab "Deny", has a rule with the types `IVehicleClimateController`, the members `StartClimate*, StopClimate` and the action `execute`. To deny charging as well, add the types `IVehicleChargingController` and the members `StartCharging, StopCharging, SetChargeLimit*` to the rule.
+1. Create a custom role `operator-without-climate` that includes `operator` and, on the tab "Deny", has a rule with the types `IVehicleClimateController`, the paths `**/StartClimate*` and `**/StopClimate` and the action `execute`. To deny charging as well, add the types `IVehicleChargingController` and the paths `**/StartCharging`, `**/StopCharging` and `**/SetChargeLimit*` to the rule.
 2. Give it to the agents, the automations and `mcp` in place of `operator`, as a deny rule binds only who holds its role.
 
 A person who chats with such an agent needs the role as well, whose deny rule then binds them too, or must be a full administrator, see [Who May Chat With an Agent](#who-may-chat-with-an-agent). When people must chat with the agent and keep the climate, leave `invoke_operation` out of its `AllowedTools` instead.
@@ -650,7 +651,7 @@ A person who chats with such an agent needs the role as well, whose deny rule th
 
 The `Location` of a vehicle, and the navigation of a Tesla vehicle, tell where its driver is. Hide them from guests and `/mcp` clients with a deny rule on `read` and `history`:
 
-1. Add a rule to the tab "Deny" of the role, such as `guest`, with the types `IVehicle`, the members `Location` and the actions `read` and `history`.
+1. Add a rule to the tab "Deny" of the role, such as `guest`, with the types `IVehicle`, the path `**/Location` and the actions `read` and `history`.
 2. For a Tesla vehicle, add a second deny rule with the types `TeslaNavigation` and the same actions, which hides the destination of the active route.
 3. For `/mcp` clients, add these deny rules to the role `mcp-reader` of the [MCP clients](#mcp-clients) recipe.
 
@@ -678,9 +679,9 @@ A role has these settings, each optional. Roles are added, renamed and deleted w
 | `allow` | Rules whose matches are allowed | The tab "Allow" |
 | `deny` | Rules whose matches are denied, whichever role allowed them | The tab "Deny" |
 
-- A rule has the lists `paths`, `types`, `members`, `tags` and `actions`, the fields of a rule card. Only `actions` is required.
-- Action names and tags compare ignoring case. Role names, types, member names and path patterns compare exactly.
-- The role `light-operator` built in [Editing a Role](#editing-a-role) includes `reader`, allows `execute` on `TurnOn`, `TurnOff`, `Toggle` and `SetBrightness` of every `ILightbulb`, such as a Philips Hue light, and denies `execute` for the lights at and below `/Devices/Bedroom`. A light that does not implement `IBrightnessController` has no `SetBrightness`, so the member does not match there. Give an agent this role with `"roles": ["light-operator"]` in its settings and allow `invoke_operation`, see [Agents](#agents); the role allows no `write`, so the agent cannot write a property even with `set_property` allowed.
+- A rule has the lists `paths`, `types`, `tags` and `actions`, the fields of a rule card. Only `actions` is required.
+- Action names and tags compare ignoring case. Role names, types and path patterns compare exactly.
+- The role `light-operator` built in [Editing a Role](#editing-a-role) includes `reader`, allows `execute` on `**/TurnOn`, `**/TurnOff`, `**/Toggle` and `**/SetBrightness` of every `ILightbulb`, such as a Philips Hue light, and denies `execute` on `Devices/Bedroom/**`, the lights at and below `/Devices/Bedroom`. A light that does not implement `IBrightnessController` has no `SetBrightness`, so that pattern matches nothing there. Give an agent this role with `"roles": ["light-operator"]` in its settings and allow `invoke_operation`, see [Agents](#agents); the role allows no `write`, so the agent cannot write a property even with `set_property` allowed.
 
 ---
 

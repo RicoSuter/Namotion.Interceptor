@@ -126,7 +126,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
         // Arrange
         await using var test = await AgentTestContext<FakeAgent>.StartAsync(
             services => new FakeAgent(services),
-            agent => agent.WatchPaths = ["/Humidity", "/Other/Status"]);
+            agent => agent.WatchPaths = ["Humidity", "/Other/Status"]);
         var other = new FakeAgent(test.Services);
         test.Root.Children = new Dictionary<string, IInterceptorSubject>(test.Root.Children) { ["Other"] = other };
         test.Root.Humidity = 55;
@@ -157,7 +157,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
             {
                 Name = "no-humidity",
                 Includes = [BuiltInRoles.ReaderName],
-                Deny = [new PermissionRule { Members = [nameof(AgentTestRoot.Humidity)], Actions = [PermissionAction.Read] }]
+                Deny = [new PermissionRule { Paths = ["**/" + nameof(AgentTestRoot.Humidity)], Actions = [PermissionAction.Read] }]
             });
         var agent = new FakeAgent(graph.AgentServices)
         {
@@ -190,10 +190,10 @@ public sealed class AgentRolesTests : IAsyncLifetime
         {
             Name = "nocellar",
             Includes = [BuiltInRoles.OperatorName],
-            Deny = [new PermissionRule { Paths = ["/Devices/Cellar/**"], Actions = [PermissionAction.Read] }]
+            Deny = [new PermissionRule { Paths = ["Devices/Cellar/**"], Actions = [PermissionAction.Read] }]
         });
         AddDevices(graph);
-        var agent = new FakeAgent(graph.AgentServices) { Roles = ["nocellar"], WatchPaths = ["/Devices"], MinRunInterval = TimeSpan.Zero };
+        var agent = new FakeAgent(graph.AgentServices) { Roles = ["nocellar"], WatchPaths = ["Devices"], MinRunInterval = TimeSpan.Zero };
         await AttachAndWaitForStartAsync(graph, agent);
 
         // Act
@@ -215,11 +215,11 @@ public sealed class AgentRolesTests : IAsyncLifetime
         {
             Name = "nocellar",
             Includes = [BuiltInRoles.OperatorName],
-            Deny = [new PermissionRule { Paths = ["/Devices/Cellar/**"], Actions = [PermissionAction.Read] }]
+            Deny = [new PermissionRule { Paths = ["Devices/Cellar/**"], Actions = [PermissionAction.Read] }]
         });
         AddDevices(graph);
         var logger = new RecordingLogger();
-        var agent = new FakeAgent(graph.AgentServices, logger) { Roles = ["nocellar"], WatchPaths = ["/Devices"], MinRunInterval = TimeSpan.Zero };
+        var agent = new FakeAgent(graph.AgentServices, logger) { Roles = ["nocellar"], WatchPaths = ["Devices"], MinRunInterval = TimeSpan.Zero };
         await AttachAndWaitForStartAsync(graph, agent);
         var devices = (AgentTestRoot)graph.Root.Children["Devices"];
 
@@ -439,7 +439,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
                     {
                         Name = "custom",
                         Includes = [BuiltInRoles.ReaderName],
-                        Deny = [new PermissionRule { Members = [nameof(FluentStorageContainer.GetOrder)], Actions = [PermissionAction.Read] }]
+                        Deny = [new PermissionRule { Paths = ["**/" + nameof(FluentStorageContainer.GetOrder)], Actions = [PermissionAction.Read] }]
                     }
                 ]);
 
@@ -492,7 +492,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
             {
                 Name = "page-reader",
                 Includes = [BuiltInRoles.ReaderName],
-                Deny = [new PermissionRule { Members = [nameof(AgentTestRoot.Humidity)], Actions = [PermissionAction.Read] }]
+                Deny = [new PermissionRule { Paths = ["**/" + nameof(AgentTestRoot.Humidity)], Actions = [PermissionAction.Read] }]
             });
         string? evaluated = null;
         var agent = new FakeAgent(graph.AgentServices)
@@ -576,7 +576,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
         {
             Name = "no-children",
             Includes = [BuiltInRoles.ReaderName],
-            Deny = [new PermissionRule { Members = [nameof(TestThing.Child)], Actions = [PermissionAction.Read] }]
+            Deny = [new PermissionRule { Paths = ["**/" + nameof(TestThing.Child)], Actions = [PermissionAction.Read] }]
         };
         var tools = CreateClientTools(graph, TestAccessPolicies.Create(role.Name, graph.Root, role));
 
@@ -603,8 +603,8 @@ public sealed class AgentRolesTests : IAsyncLifetime
             Allow =
             [
                 new PermissionRule { Tags = [MemberTags.State], Actions = [PermissionAction.Read] },
-                new PermissionRule { Members = [nameof(AgentTestRoot.Children)], Actions = [PermissionAction.Read] },
-                new PermissionRule { Tags = [MemberTags.Subjects], Paths = ["/Devices/Kitchen/**"], Actions = [PermissionAction.Read] },
+                new PermissionRule { Paths = ["**/" + nameof(AgentTestRoot.Children)], Actions = [PermissionAction.Read] },
+                new PermissionRule { Tags = [MemberTags.Subjects], Paths = ["Devices/Kitchen/**"], Actions = [PermissionAction.Read] },
                 new PermissionRule { Tags = [MemberTags.Query], Actions = [PermissionAction.Read, AuthorizationActions.Execute] }
             ]
         };
@@ -691,7 +691,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
         {
             Name = "nomap",
             Includes = [BuiltInRoles.OperatorName],
-            Deny = hidesMap ? [new PermissionRule { Paths = ["/Storage/Notes.md/busy/**"], Actions = [PermissionAction.Read] }] : []
+            Deny = hidesMap ? [new PermissionRule { Paths = ["Storage/Notes.md/busy/**"], Actions = [PermissionAction.Read] }] : []
         };
         var tools = CreateClientTools(graph, TestAccessPolicies.Create(role.Name, graph.Root, role));
 
@@ -787,7 +787,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
     {
         Name = "no-humidity",
         Includes = [BuiltInRoles.OperatorName],
-        Deny = [new PermissionRule { Members = [nameof(AgentTestRoot.Humidity)], Actions = [PermissionAction.Read] }]
+        Deny = [new PermissionRule { Paths = ["**/" + nameof(AgentTestRoot.Humidity)], Actions = [PermissionAction.Read] }]
     };
 
     [Fact]

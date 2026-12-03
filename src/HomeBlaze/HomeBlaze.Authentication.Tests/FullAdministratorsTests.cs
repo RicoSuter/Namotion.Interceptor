@@ -91,7 +91,7 @@ public class FullAdministratorsTests
     private static AuthorizationRole BadPatternRole(string name) => new()
     {
         Name = name,
-        Allow = [new PermissionRule { Paths = ["Home/**"], Actions = [PermissionAction.Read] }]
+        Allow = [new PermissionRule { Paths = ["/Home/**"], Actions = [PermissionAction.Read] }]
     };
 
     private static AuthorizationService CreateService()

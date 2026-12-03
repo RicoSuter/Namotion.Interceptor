@@ -24,14 +24,14 @@ public class MetadataWritePermissionsTests
     // A rule, and whether it matches the metadata of the subject and that of the property.
     public static TheoryData<PermissionRule, bool, bool> Rules => new()
     {
-        { new PermissionRule { Members = [KnownAttributes.Metadata], Actions = [PermissionAction.Write] }, true, false },
-        { new PermissionRule { Members = [PropertyMetadataName], Actions = [PermissionAction.Write] }, false, true },
+        { new PermissionRule { Paths = ["**/" + KnownAttributes.Metadata], Actions = [PermissionAction.Write] }, true, false },
+        { new PermissionRule { Paths = ["**/" + PropertyMetadataName], Actions = [PermissionAction.Write] }, false, true },
         { new PermissionRule { Tags = [MemberTags.Metadata], Actions = [PermissionAction.Write] }, true, true },
         { new PermissionRule { Tags = [MemberTags.Attribute], Actions = [PermissionAction.Write] }, false, true },
         { new PermissionRule { Types = [nameof(PermissionsTestDevice)], Actions = [PermissionAction.Write] }, true, true },
-        { new PermissionRule { Paths = ["/Device/" + KnownAttributes.Metadata], Actions = [PermissionAction.Write] }, true, false },
-        { new PermissionRule { Paths = ["/Device/" + PropertyMetadataName], Actions = [PermissionAction.Write] }, false, true },
-        { new PermissionRule { Paths = ["/Storage/**"], Actions = [PermissionAction.Write] }, false, false },
+        { new PermissionRule { Paths = ["Device/" + KnownAttributes.Metadata], Actions = [PermissionAction.Write] }, true, false },
+        { new PermissionRule { Paths = ["Device/" + PropertyMetadataName], Actions = [PermissionAction.Write] }, false, true },
+        { new PermissionRule { Paths = ["Storage/**"], Actions = [PermissionAction.Write] }, false, false },
         { new PermissionRule { Tags = [MemberTags.Metadata], Actions = [PermissionAction.Read] }, false, false }
     };
 
@@ -115,7 +115,7 @@ public class MetadataWritePermissionsTests
         {
             Name = "limited",
             Includes = [BuiltInRoles.OperatorName],
-            Deny = [new PermissionRule { Members = ["Other"], Actions = [PermissionAction.Write] }]
+            Deny = [new PermissionRule { Paths = ["**/Other"], Actions = [PermissionAction.Write] }]
         };
         await using var graph = await PermissionsTestGraph.CreateAsync(roles: [role.Name], customRoles: [role]);
         IInterceptorSubject device = graph.Device;

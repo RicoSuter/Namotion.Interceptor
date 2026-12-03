@@ -45,7 +45,7 @@ public sealed class AuthorizationDefinition
     /// <param name="systemDenyRules">Deny rules of the application that no role can override.</param>
     /// <param name="knownActions">Every action a rule may name; <see cref="PermissionAction.Read"/> and <see cref="PermissionAction.Write"/> are always known. At most 64.</param>
     /// <param name="pathProvider">Defines path syntax and builds the paths that patterns are matched against.</param>
-    /// <param name="root">The root subject of the application graph. Absolute paths start at this instance while it is registered and parentless.</param>
+    /// <param name="root">The root subject of the application graph. Paths start at this instance while it is registered and parentless.</param>
     /// <param name="tagProvider">Supplies the tags of members; required when a rule selects tags.</param>
     /// <exception cref="AuthorizationException">
     /// A role is null, has no name, has a name with leading or trailing whitespace or a control or format character, or
@@ -95,12 +95,12 @@ public sealed class AuthorizationDefinition
     /// A role name or include name of the principal's roles and the roles they include is empty, has leading or trailing
     /// whitespace or a control or format character, or names no role of the definition; includes form a cycle, or are
     /// nested more than 64 levels deep.
-    /// A rule of those roles is null, has no actions, names an unknown action, has a member, type or tag value that is
-    /// empty, has leading or trailing whitespace or contains a control or format character, or selects tags while no tag
-    /// provider is given.
-    /// A path pattern of those rules does not start with the provider's separator, is malformed, has an empty segment (a
-    /// doubled or trailing separator), has a segment with leading or trailing whitespace, contains a control or format
-    /// character, or matches no member because it is the separator alone or its last segment has an index.
+    /// A rule of those roles is null, has no actions, names an unknown action, has a path pattern, type or tag value that
+    /// is empty, has leading or trailing whitespace or contains a control or format character, or selects tags while no
+    /// tag provider is given.
+    /// A path pattern of those rules starts with the provider's separator, is malformed, has an empty segment (a doubled
+    /// or trailing separator), has a segment with leading or trailing whitespace, or matches no member because its last
+    /// segment has an index.
     /// </exception>
     public AuthorizationPolicy Compile(IReadOnlyCollection<string> roleNames)
     {

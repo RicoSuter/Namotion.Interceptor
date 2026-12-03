@@ -25,8 +25,8 @@ public class PolicyUserPermissionsTests
         Name = "usermanager",
         Allow =
         [
-            new PermissionRule { Paths = ["/Authorization/**"], Actions = [AuthorizationActions.Administer] },
-            new PermissionRule { Paths = ["/Storage/**"], Actions = [AuthorizationActions.Administer] }
+            new PermissionRule { Paths = ["Authorization/**"], Actions = [AuthorizationActions.Administer] },
+            new PermissionRule { Paths = ["Storage/**"], Actions = [AuthorizationActions.Administer] }
         ]
     };
 
@@ -35,7 +35,7 @@ public class PolicyUserPermissionsTests
     {
         Name = "kidmanager",
         Includes = [BuiltInRoles.ReaderName],
-        Allow = [new PermissionRule { Paths = ["/Authorization/Users[kid]/*"], Actions = [AuthorizationActions.Administer] }]
+        Allow = [new PermissionRule { Paths = ["Authorization/Users[kid]/*"], Actions = [AuthorizationActions.Administer] }]
     };
 
     [Fact]
@@ -457,7 +457,7 @@ public class PolicyUserPermissionsTests
         {
             Name = "nosecret",
             Includes = [BuiltInRoles.ReaderName],
-            Deny = [new PermissionRule { Paths = ["/Folder/Secret/**"], Actions = [PermissionAction.Read] }]
+            Deny = [new PermissionRule { Paths = ["Folder/Secret/**"], Actions = [PermissionAction.Read] }]
         };
         await using var graph = await PermissionsTestGraph.CreateAsync(roles: [role.Name], customRoles: [role]);
         var secret = new PermissionsTestDevice();
@@ -491,7 +491,7 @@ public class PolicyUserPermissionsTests
         {
             Name = "nosecret",
             Includes = [BuiltInRoles.ReaderName],
-            Deny = [new PermissionRule { Paths = ["/Folder/Secret/**"], Actions = [PermissionAction.Read] }]
+            Deny = [new PermissionRule { Paths = ["Folder/Secret/**"], Actions = [PermissionAction.Read] }]
         };
         await using var graph = await PermissionsTestGraph.CreateAsync(roles: [role.Name], customRoles: [role]);
         var folder = new PermissionsTestFolder
@@ -518,7 +518,7 @@ public class PolicyUserPermissionsTests
         {
             Name = "nofolderchildren",
             Includes = [BuiltInRoles.ReaderName],
-            Deny = [new PermissionRule { Types = [typeof(PermissionsTestFolder).FullName!], Members = [nameof(PermissionsTestFolder.Children)], Actions = [PermissionAction.Read] }]
+            Deny = [new PermissionRule { Types = [typeof(PermissionsTestFolder).FullName!], Paths = ["**/" + nameof(PermissionsTestFolder.Children)], Actions = [PermissionAction.Read] }]
         };
         await using var graph = await PermissionsTestGraph.CreateAsync(roles: [role.Name], customRoles: [role]);
         var docs = new PermissionsTestDevice();
