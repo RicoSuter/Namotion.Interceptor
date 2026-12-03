@@ -280,6 +280,28 @@ public sealed class RuleCardTests : RoleEditorTestContext
         Assert.True(component.Instance.IsValid);
     }
 
+    [Theory]
+    [InlineData("**")]
+    [InlineData("**/*")]
+    [InlineData("**/**")]
+    public void WhenTheOnlySelectorOfARuleIsAPathMatchingEveryMember_ThenTheCardWarnsThatItAppliesToEveryMember(string path)
+    {
+        // Arrange
+        var role = Graph.GetRole("kitchen");
+        role.Allow =
+        [
+            new PermissionRule { Paths = [path], Actions = [PermissionAction.Read] },
+            new PermissionRule { Paths = [path], Tags = [MemberTags.State], Actions = [PermissionAction.Write] }
+        ];
+
+        // Act
+        var component = RenderEditor(role);
+
+        // Assert
+        Assert.NotNull(GetCards(component, "allow")[0].QuerySelector("[data-testid='rule-any-member-warning']"));
+        Assert.Null(GetCards(component, "allow")[1].QuerySelector("[data-testid='rule-any-member-warning']"));
+    }
+
     [Fact]
     public void WhenADenyPathNamesAPropertyHoldingASubject_ThenTheCardHintsThatItMatchesOnlyThatMember()
     {

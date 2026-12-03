@@ -51,6 +51,25 @@ internal static class RulePaths
     }
 
     /// <summary>
+    /// Gets whether a pattern matches every member, as no paths do: <c>**</c>, optionally repeated and followed by one
+    /// <c>*</c>, such as <c>**/*</c>.
+    /// </summary>
+    public static bool MatchesEveryMember(string pattern, PathProviderBase pathProvider)
+    {
+        var segments = pattern.Split(pathProvider.PathSeparator);
+        var last = segments.Length - 1;
+        for (var index = 0; index < last; index++)
+        {
+            if (segments[index] != "**")
+            {
+                return false;
+            }
+        }
+
+        return segments[last] == "**" || (last > 0 && segments[last] == "*");
+    }
+
+    /// <summary>
     /// Gets the member that a canonical path names, as the subject tree writes it: the path of its subject, a slash and
     /// the member's name; or null.
     /// </summary>

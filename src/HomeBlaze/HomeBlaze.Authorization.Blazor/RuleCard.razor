@@ -38,7 +38,7 @@
     {
         <MudText Typo="Typo.caption" Color="Color.Error">Select at least one action.</MudText>
     }
-    @if (_rule.Paths.IsEmpty && _rule.Types.IsEmpty && _rule.Tags.IsEmpty)
+    @if (AppliesToEveryMember)
     {
         @* Saving is not blocked, as a rule for every member is valid, but an allow rule should never be one by accident. *@
         <MudAlert Severity="@(IsDeny ? Severity.Warning : Severity.Error)" Dense="true" Class="mt-1"
@@ -97,6 +97,10 @@
     /// </summary>
     internal bool HasInvalidText =>
         _paths?.HasInvalidText == true || _types?.HasInvalidText == true || _tags?.HasInvalidText == true;
+
+    private bool AppliesToEveryMember =>
+        (_rule.Paths.IsEmpty || _rule.Paths.Any(path => RulePaths.MatchesEveryMember(path, AuthorizationService.PathProvider))) &&
+        _rule.Types.IsEmpty && _rule.Tags.IsEmpty;
 
     /// <summary>
     /// Adds the valid text typed into each selector field and not added yet, so that a save never drops it.
