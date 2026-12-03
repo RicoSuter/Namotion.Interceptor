@@ -95,24 +95,6 @@ public class MatterValueTests
     }
 
     [Fact]
-    public void WhenEnumeratingList_ThenItemsAreReturnedInOrder()
-    {
-        // Arrange
-        var value = Parse("[31,40,29]");
-
-        // Act
-        var items = new List<long>();
-        foreach (var item in value.EnumerateList())
-        {
-            items.Add(item.GetInt64());
-        }
-
-        // Assert
-        Assert.Equal([31, 40, 29], items);
-        Assert.Equal(3, value.GetListLength());
-    }
-
-    [Fact]
     public void WhenOctetStringIsBase64_ThenBytesAreDecoded()
     {
         // Act

@@ -1,24 +1,3 @@
 using Namotion.Matter.Generator;
 
-if (args.Length != 1)
-{
-    await Console.Error.WriteLineAsync("Usage: Namotion.Matter.Generator <output directory>");
-    return 1;
-}
-
-var outputDirectory = Path.GetFullPath(args[0]);
-Directory.CreateDirectory(outputDirectory);
-
-var files = MatterCodeGenerator.Generate();
-foreach (var stalePath in Directory.EnumerateFiles(outputDirectory, "*.g.cs").Where(path => !files.ContainsKey(Path.GetFileName(path))).ToArray())
-{
-    File.Delete(stalePath);
-}
-
-foreach (var (fileName, content) in files)
-{
-    await File.WriteAllTextAsync(Path.Combine(outputDirectory, fileName), content);
-}
-
-await Console.Out.WriteLineAsync($"Generated {files.Count} files into {outputDirectory}.");
-return 0;
+return await GeneratedFiles.RunAsync(args, "Namotion.Matter.Generator", MatterCodeGenerator.Generate);

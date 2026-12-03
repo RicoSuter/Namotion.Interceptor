@@ -44,16 +44,6 @@ internal static class MatterServerEvents
             return new MatterNodeRemovedEvent(data.GetUInt64());
         }
 
-        if (name.ValueEquals("endpoint_added"u8))
-        {
-            return new MatterEndpointAddedEvent(data.GetProperty("node_id").GetUInt64(), data.GetProperty("endpoint_id").GetUInt16());
-        }
-
-        if (name.ValueEquals("endpoint_removed"u8))
-        {
-            return new MatterEndpointRemovedEvent(data.GetProperty("node_id").GetUInt64(), data.GetProperty("endpoint_id").GetUInt16());
-        }
-
         return name.ValueEquals("server_info_updated"u8) ? new MatterServerInfoUpdatedEvent(MatterServerJson.ReadServerInfo(data)) : null;
     }
 }

@@ -7,7 +7,7 @@ namespace Namotion.Devices.Matter.Tests;
 public class MatterCommissioningTests
 {
     private static MatterServerInfo CreateServerInfo(bool bluetooth, bool wifi = false, bool thread = false)
-        => new(1, 1, 15, 11, "test", wifi, thread, bluetooth);
+        => new(15, 11, "test", wifi, thread, bluetooth);
 
     private static MatterOnboardingPayload CreatePayload(MatterDiscoveryCapabilities? capabilities)
         => new(20202021, 3840, null, 0xFFF1, 0x8000, capabilities);

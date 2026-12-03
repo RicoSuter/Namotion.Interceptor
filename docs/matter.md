@@ -48,9 +48,8 @@ A connection is not reopened. When it is lost, also when the server announces it
 | Event | Meaning |
 |---|---|
 | `MatterNodeAddedEvent` | A node was commissioned or imported |
-| `MatterNodeUpdatedEvent` | A node's structure, availability or attribute set changed; it replaces the previous node |
+| `MatterNodeUpdatedEvent` | A node's structure (such as an added or removed endpoint), availability or attribute set changed; it replaces the previous node |
 | `MatterNodeRemovedEvent` | A node was removed |
-| `MatterEndpointAddedEvent`, `MatterEndpointRemovedEvent` | An endpoint was added to or removed from a node |
 | `MatterAttributeUpdatedEvent` | An attribute value changed; a null value also means the attribute was removed |
 | `MatterNodeEventReceivedEvent` | A node reported a Matter event, such as a button press; `TimestampType` (`DeviceUptime`, `Epoch` or `ServerTime`) names the clock of `Timestamp` |
 | `MatterServerInfoUpdatedEvent` | Credentials or other server information changed |
@@ -61,9 +60,9 @@ Node IDs of groups (0xFFFFFFFFFFFF0000 and above) are not supported: a method ta
 
 ## Values
 
-Received values are `MatterValue`: check `Kind` (`Null`, `Boolean`, `Number`, `String`, `List` or `Struct`), then read with `GetBoolean`, `GetInt64`, `GetUInt64`, `GetDouble`, `GetString`, `GetBytes`, `GetListLength`, `EnumerateList` or `TryGetField`. Structs in attribute values are keyed by field tag and structs in event data and command responses by field name, so `TryGetField(tag, name, out value)` takes both. `==` and `Equals` compare values by content; `GetHashCode` only hashes the kind, so a value is a poor dictionary key.
+Received values are `MatterValue`: check `Kind` (`Null`, `Boolean`, `Number`, `String`, `List` or `Struct`), then read with `GetBoolean`, `GetInt64`, `GetUInt64`, `GetDouble`, `GetString`, `GetBytes`, `GetList` or `TryGetField`. Structs in attribute values are keyed by field tag and structs in event data and command responses by field name, so `TryGetField(tag, name, out value)` takes both. `==` and `Equals` compare values by content; `GetHashCode` only hashes the kind, so a value is a poor dictionary key.
 
-Sent values implement `IMatterPayload`, which writes itself to an `IMatterValueWriter`. `MatterPayload.Empty` is the payload of a command without fields and `MatterPayload.Create` wraps a delegate. A payload that leaves a struct or list open throws `ArgumentException` before anything is sent:
+Sent values implement `IMatterPayload`, which writes itself to an `IMatterValueWriter`. `MatterPayload.Empty` is the payload of a command without fields and `MatterPayload.Create` wraps a delegate. A payload writes exactly one value and closes every struct and list it opens; one that does not throws `ArgumentException` before anything is sent:
 
 ```csharp
 await controller.InvokeAsync(nodeId, new CommandPath(endpoint, 8, 4), "moveToLevelWithOnOff", MatterPayload.Create(writer =>
@@ -98,7 +97,7 @@ var deviceTypes = node.Attributes[new AttributePath(1, Descriptor.Id, Descriptor
 - A field that is always present is a `required` property. A field that is optional or can be null is nullable: writing leaves an unset optional field out and writes null for a mandatory one. Reading throws `FormatException` when a mandatory field is missing or null, and keeps enum values the class does not name. The `FabricIndex` field of a fabric-scoped struct is optional, because the node fills it in.
 - Values keep the specification's units (0.01 °C for `temperature`, 1/100 % for `percent100ths`). Integers map to the C# type of their size, octet strings to `byte[]`, lists to `IReadOnlyList<T>`, and the time points `epoch-s`, `epoch-us` (counted from the Matter epoch, 2000-01-01T00:00:00Z) and `posix-ms` (counted from the Unix epoch) to `DateTimeOffset`. Named enums are `int`-based; bitmaps are `[Flags]` enums of `uint` (`ulong` with a bit above 31), where a member spanning several bits is a mask. `MatterTime` converts between `DateTimeOffset` and these counts, for code that writes such a value itself.
 - Clusters that derive from a base cluster (the `...Mode` clusters from Mode Base, RVC and Oven Operational State from Operational State, the ten `...ConcentrationMeasurement` clusters, the `...Monitoring` clusters) reuse the types of the base class, such as `ConcentrationMeasurement.MeasurementUnitEnum`. A derived cluster declares its own type where it changes it, such as `RvcOperationalState.ErrorStateEnum` and the structs that use it.
-- `Globals` holds the IDs of the global attributes (`FeatureMap`, `ClusterRevision`, `AttributeList`, `AcceptedCommandList`, `GeneratedCommandList`) and the global types clusters use. `DeviceTypes` holds the device type IDs and `GetName(deviceTypeId)`, which returns the matter.js name such as `OnOffLight`.
+- `Globals` holds the IDs of the global attributes (`FeatureMap`, `ClusterRevision`, `AttributeList`, `AcceptedCommandList`, `GeneratedCommandList`) and the global types clusters use. `DeviceTypes` holds the device type IDs.
 - C# names are matter.js's names with an upper case first letter (`IcdManagement`, `ErrorStateId`); a name starting with a digit gets an underscore (`_12Hr`). The camera and WebRTC clusters are not generated.
 
 ### Regenerating
@@ -130,7 +129,7 @@ var node = await controller.CommissionAsync(code, networkOnly: true);
 
 Commissioning has no timeout; canceling stops waiting, and a node that still gets commissioned arrives as `MatterNodeAddedEvent`. A failure throws `MatterException` with `CommissioningFailureReason`, such as `PasscodeMismatch` or `NotDiscovered`.
 
-`OpenCommissioningWindowAsync` opens a window through which another controller can commission a node and returns the codes to do so. The timeout is a whole number of seconds from 180 to 900, as the Matter specification allows; anything else throws `ArgumentOutOfRangeException`. `RemoveNodeAsync` decommissions a node.
+`RemoveNodeAsync` decommissions a node.
 
 ## Errors and Timeouts
 

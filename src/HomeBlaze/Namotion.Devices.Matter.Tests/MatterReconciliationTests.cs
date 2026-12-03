@@ -1,6 +1,5 @@
 using System.Text.Json.Nodes;
 using Namotion.Devices.Matter.Clusters;
-using Namotion.Interceptor.Testing;
 using Namotion.Matter.Clusters;
 
 namespace Namotion.Devices.Matter.Tests;
@@ -69,23 +68,6 @@ public class MatterReconciliationTests
         // Assert
         Assert.True(added);
         Assert.Empty(session.Controller.Nodes);
-    }
-
-    [Fact]
-    public async Task WhenEndpointIsAdded_ThenNodeIsRequestedAndApplied()
-    {
-        // Arrange
-        await using var session = await MatterTestSession.StartAsync(MatterNodeBuilder.CreateLight().Build());
-        var withPlug = MatterNodeBuilder.CreateLight().Endpoint(2, 0, [DeviceTypes.OnOffPlugInUnit], OnOff.Id).Build();
-        session.Server.Handler = request => request["command"]!.GetValue<string>() == "get_node" ? withPlug.DeepClone() : null;
-
-        // Act
-        await session.Server.SendEventAsync("endpoint_added", new JsonObject { ["node_id"] = 7, ["endpoint_id"] = 2 });
-
-        // Assert
-        var request = await session.Server.ReadRequestAsync("get_node");
-        Assert.Equal(7, request["args"]!["node_id"]!.GetValue<int>());
-        await AsyncTestHelpers.WaitUntilAsync(() => session.Controller.Nodes[7].Devices.ContainsKey(2));
     }
 
     [Fact]

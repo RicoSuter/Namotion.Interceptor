@@ -35,7 +35,6 @@ namespace Namotion.Matter
         Namotion.Matter.MatterServerInfo ServerInfo { get; }
         System.Threading.Tasks.Task<Namotion.Matter.MatterNode> CommissionAsync(string code, bool networkOnly, System.Threading.CancellationToken cancellationToken = default);
         System.Threading.Tasks.Task<Namotion.Matter.MatterValue> InvokeAsync(ulong nodeId, Namotion.Matter.CommandPath path, string commandName, Namotion.Matter.IMatterPayload? payload = null, System.TimeSpan? timedRequestTimeout = default, System.Threading.CancellationToken cancellationToken = default);
-        System.Threading.Tasks.Task<Namotion.Matter.MatterCommissioningWindow> OpenCommissioningWindowAsync(ulong nodeId, System.TimeSpan timeout, System.Threading.CancellationToken cancellationToken = default);
         System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Namotion.Matter.MatterOnboardingPayload>> ParseOnboardingPayloadAsync(string code, System.Threading.CancellationToken cancellationToken = default);
         System.Threading.Tasks.Task RefreshNodeAsync(ulong nodeId, System.Threading.CancellationToken cancellationToken = default);
         System.Threading.Tasks.Task RemoveNodeAsync(ulong nodeId, System.Threading.CancellationToken cancellationToken = default);
@@ -79,13 +78,6 @@ namespace Namotion.Matter
         AttestationRejected = 4,
         Timeout = 5,
     }
-    public sealed class MatterCommissioningWindow : System.IEquatable<Namotion.Matter.MatterCommissioningWindow>
-    {
-        public MatterCommissioningWindow(uint SetupPinCode, string ManualCode, string QrCode) { }
-        public string ManualCode { get; init; }
-        public string QrCode { get; init; }
-        public uint SetupPinCode { get; init; }
-    }
     public abstract class MatterControllerEvent : System.IEquatable<Namotion.Matter.MatterControllerEvent>
     {
         protected MatterControllerEvent() { }
@@ -97,18 +89,6 @@ namespace Namotion.Matter
         SoftAccessPoint = 1,
         Bluetooth = 2,
         OnNetwork = 4,
-    }
-    public sealed class MatterEndpointAddedEvent : Namotion.Matter.MatterControllerEvent, System.IEquatable<Namotion.Matter.MatterEndpointAddedEvent>
-    {
-        public MatterEndpointAddedEvent(ulong NodeId, ushort Endpoint) { }
-        public ushort Endpoint { get; init; }
-        public ulong NodeId { get; init; }
-    }
-    public sealed class MatterEndpointRemovedEvent : Namotion.Matter.MatterControllerEvent, System.IEquatable<Namotion.Matter.MatterEndpointRemovedEvent>
-    {
-        public MatterEndpointRemovedEvent(ulong NodeId, ushort Endpoint) { }
-        public ushort Endpoint { get; init; }
-        public ulong NodeId { get; init; }
     }
     public enum MatterErrorCode
     {
@@ -151,13 +131,10 @@ namespace Namotion.Matter
     }
     public sealed class MatterNode : System.IEquatable<Namotion.Matter.MatterNode>
     {
-        public MatterNode(ulong NodeId, bool Available, bool IsBridge, System.DateTimeOffset? DateCommissioned, System.DateTimeOffset? LastInterview, System.Collections.Generic.IReadOnlyDictionary<Namotion.Matter.AttributePath, Namotion.Matter.MatterValue> Attributes, System.Collections.Generic.IReadOnlyDictionary<ushort, ushort> EndpointParents) { }
+        public MatterNode(ulong NodeId, bool Available, System.Collections.Generic.IReadOnlyDictionary<Namotion.Matter.AttributePath, Namotion.Matter.MatterValue> Attributes, System.Collections.Generic.IReadOnlyDictionary<ushort, ushort> EndpointParents) { }
         public System.Collections.Generic.IReadOnlyDictionary<Namotion.Matter.AttributePath, Namotion.Matter.MatterValue> Attributes { get; init; }
         public bool Available { get; init; }
-        public System.DateTimeOffset? DateCommissioned { get; init; }
         public System.Collections.Generic.IReadOnlyDictionary<ushort, ushort> EndpointParents { get; init; }
-        public bool IsBridge { get; init; }
-        public System.DateTimeOffset? LastInterview { get; init; }
         public ulong NodeId { get; init; }
     }
     public sealed class MatterNodeAddedEvent : Namotion.Matter.MatterControllerEvent, System.IEquatable<Namotion.Matter.MatterNodeAddedEvent>
@@ -203,10 +180,8 @@ namespace Namotion.Matter
     }
     public sealed class MatterServerInfo : System.IEquatable<Namotion.Matter.MatterServerInfo>
     {
-        public MatterServerInfo(ulong FabricId, ulong CompressedFabricId, int SchemaVersion, int MinSupportedSchemaVersion, string SdkVersion, bool WifiCredentialsSet, bool ThreadCredentialsSet, bool BluetoothEnabled) { }
+        public MatterServerInfo(int SchemaVersion, int MinSupportedSchemaVersion, string SdkVersion, bool WifiCredentialsSet, bool ThreadCredentialsSet, bool BluetoothEnabled) { }
         public bool BluetoothEnabled { get; init; }
-        public ulong CompressedFabricId { get; init; }
-        public ulong FabricId { get; init; }
         public int MinSupportedSchemaVersion { get; init; }
         public int SchemaVersion { get; init; }
         public string SdkVersion { get; init; }
@@ -230,7 +205,6 @@ namespace Namotion.Matter
     {
         public bool IsNull { get; }
         public Namotion.Matter.MatterValueKind Kind { get; }
-        public Namotion.Matter.MatterValue.ListEnumerator EnumerateList() { }
         public bool Equals(Namotion.Matter.MatterValue other) { }
         public override bool Equals(object? obj) { }
         public bool GetBoolean() { }
@@ -244,7 +218,6 @@ namespace Namotion.Matter
         public int GetInt32() { }
         public long GetInt64() { }
         public System.Collections.Generic.IReadOnlyList<T> GetList<T>(System.Func<Namotion.Matter.MatterValue, T> readItem) { }
-        public int GetListLength() { }
         public System.DateTimeOffset GetPosixMilliseconds() { }
         public sbyte GetSByte() { }
         public float GetSingle() { }
@@ -256,12 +229,6 @@ namespace Namotion.Matter
         public bool TryGetField(uint tag, string name, out Namotion.Matter.MatterValue value) { }
         public static bool operator !=(Namotion.Matter.MatterValue left, Namotion.Matter.MatterValue right) { }
         public static bool operator ==(Namotion.Matter.MatterValue left, Namotion.Matter.MatterValue right) { }
-        public struct ListEnumerator
-        {
-            public Namotion.Matter.MatterValue Current { get; }
-            public Namotion.Matter.MatterValue.ListEnumerator GetEnumerator() { }
-            public bool MoveNext() { }
-        }
     }
     public enum MatterValueKind
     {
@@ -282,7 +249,6 @@ namespace Namotion.Matter.Server
         public System.Threading.Tasks.Task<Namotion.Matter.MatterNode> CommissionAsync(string code, bool networkOnly, System.Threading.CancellationToken cancellationToken = default) { }
         public System.Threading.Tasks.ValueTask DisposeAsync() { }
         public System.Threading.Tasks.Task<Namotion.Matter.MatterValue> InvokeAsync(ulong nodeId, Namotion.Matter.CommandPath path, string commandName, Namotion.Matter.IMatterPayload? payload = null, System.TimeSpan? timedRequestTimeout = default, System.Threading.CancellationToken cancellationToken = default) { }
-        public System.Threading.Tasks.Task<Namotion.Matter.MatterCommissioningWindow> OpenCommissioningWindowAsync(ulong nodeId, System.TimeSpan timeout, System.Threading.CancellationToken cancellationToken = default) { }
         public System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Namotion.Matter.MatterOnboardingPayload>> ParseOnboardingPayloadAsync(string code, System.Threading.CancellationToken cancellationToken = default) { }
         public System.Threading.Tasks.Task RefreshNodeAsync(ulong nodeId, System.Threading.CancellationToken cancellationToken = default) { }
         public System.Threading.Tasks.Task RemoveNodeAsync(ulong nodeId, System.Threading.CancellationToken cancellationToken = default) { }

@@ -80,12 +80,6 @@ internal sealed class MatterEventApplier(MatterController controller, ILogger lo
                 case MatterNodeRemovedEvent removed when controller.Nodes.ContainsKey(removed.NodeId):
                     controller.Nodes = controller.Nodes.Where(entry => entry.Key != removed.NodeId).ToDictionary();
                     break;
-                case MatterEndpointAddedEvent added:
-                    Refresh(added.NodeId);
-                    break;
-                case MatterEndpointRemovedEvent removed:
-                    Refresh(removed.NodeId);
-                    break;
                 case MatterServerInfoUpdatedEvent serverInfo:
                     controller.ApplyServerInfo(serverInfo.ServerInfo);
                     break;
