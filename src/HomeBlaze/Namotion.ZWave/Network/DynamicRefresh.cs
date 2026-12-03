@@ -4,13 +4,7 @@ using Namotion.ZWave.CommandClasses;
 namespace Namotion.ZWave.Network;
 
 /// <summary>
-/// Reads the current values of a node, once per connection in the interview and on request: Basic (see
-/// <see cref="BasicRefresh"/>), switches, battery, sensors, meters, sensor alarms and notification states, per endpoint,
-/// in the types and scales of the capability reports, and after these typed values of every endpoint, the setpoints and
-/// color components of the supported reports, which are read first where the capability reports lack them (see
-/// <see cref="KeyedValueReads"/>), and for every other supported command class the parameterless Gets whose reports carry
-/// values, where the endpoint's version has them (see <see cref="ValueReportGets"/>). The reports reach consumers as
-/// <see cref="ZWaveNode.CommandReceived"/> like any other; a missing report is ignored.
+/// Reads the current values as <see cref="ZWaveNode.RefreshValuesAsync"/> describes.
 /// </summary>
 /// <param name="network">The network.</param>
 /// <param name="node">The node.</param>
