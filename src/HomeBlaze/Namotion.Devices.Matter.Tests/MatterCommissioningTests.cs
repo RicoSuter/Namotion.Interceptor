@@ -43,15 +43,15 @@ public class MatterCommissioningTests
     }
 
     [Theory]
-    [InlineData(MatterDiscoveryCapabilities.SoftAccessPoint)]
-    [InlineData(MatterDiscoveryCapabilities.None)]
-    public void WhenCodeNamesNeitherBluetoothNorTheNetwork_ThenCommissioningDoesNotStart(MatterDiscoveryCapabilities capabilities)
+    [InlineData(MatterDiscoveryCapabilities.SoftAccessPoint, "The code names only the device's own Wi-Fi access point, which the Matter server does not use.")]
+    [InlineData(MatterDiscoveryCapabilities.None, "The code names neither Bluetooth nor the network, which the Matter server needs to find the device.")]
+    public void WhenCodeNamesNeitherBluetoothNorTheNetwork_ThenCommissioningDoesNotStart(MatterDiscoveryCapabilities capabilities, string expectedProblem)
     {
         // Act
         var plan = MatterCommissioning.Plan([CreatePayload(capabilities)], CreateServerInfo(bluetooth: true, wifi: true));
 
         // Assert
-        Assert.Equal("The code names neither Bluetooth nor the network, which the Matter server needs to find the device.", plan.Problem);
+        Assert.Equal(expectedProblem, plan.Problem);
         Assert.Equal(capabilities, plan.Capabilities);
     }
 

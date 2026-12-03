@@ -34,7 +34,7 @@ internal static class MatterCommissioning
         {
             if (!bluetooth)
             {
-                return new MatterCommissioningPlan(false, capabilities, "The code names neither Bluetooth nor the network, which the Matter server needs to find the device.", payloads);
+                return new MatterCommissioningPlan(false, capabilities, GetUnusableMethodMessage(capabilities), payloads);
             }
 
             if (!serverInfo.BluetoothEnabled)
@@ -50,6 +50,11 @@ internal static class MatterCommissioning
 
         return new MatterCommissioningPlan(!serverInfo.BluetoothEnabled || !bluetooth, capabilities, Problem: null, payloads);
     }
+
+    private static string GetUnusableMethodMessage(MatterDiscoveryCapabilities capabilities)
+        => (capabilities & MatterDiscoveryCapabilities.SoftAccessPoint) != 0
+            ? "The code names only the device's own Wi-Fi access point, which the Matter server does not use."
+            : "The code names neither Bluetooth nor the network, which the Matter server needs to find the device.";
 
     /// <summary>Gets why a commissioning request failed, in plain words.</summary>
     public static string GetFailureMessage(MatterException exception)
