@@ -112,7 +112,7 @@ public sealed partial record HumidityControlOperatingStateReport : IZWaveCommand
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "OperatingState", Label = "Operating State", Number = (byte)OperatingState, Text = ZWaveEnumLabels.Get(OperatingState), TextId = ZWaveEnumLabels.GetId(OperatingState) },
+        new() { Id = "OperatingState", Label = "Operating State", Number = (byte)OperatingState, Text = ZWaveEnumLabels.Get(OperatingState)?.Label, TextId = ZWaveEnumLabels.Get(OperatingState)?.Id },
     ];
 }
 
@@ -122,24 +122,13 @@ public sealed partial record HumidityControlOperatingStateReport : IZWaveCommand
 internal static partial class ZWaveEnumLabels
 {
     /// <summary>
-    /// Gets the label of a HumidityControlOperatingStateOperatingState value, or null for a value without one.
+    /// Gets the label and member name of a HumidityControlOperatingStateOperatingState value, or null for a value without a label.
     /// </summary>
-    public static string? Get(HumidityControlOperatingStateOperatingState? value) => value switch
+    public static (string Label, string Id)? Get(HumidityControlOperatingStateOperatingState? value) => value switch
     {
-        HumidityControlOperatingStateOperatingState.Idle => "Idle",
-        HumidityControlOperatingStateOperatingState.Humidifying => "Humidifying",
-        HumidityControlOperatingStateOperatingState.Dehumidifying => "Dehumidifying",
-        _ => null
-    };
-
-    /// <summary>
-    /// Gets the member name of a HumidityControlOperatingStateOperatingState value that has a label, or null.
-    /// </summary>
-    public static string? GetId(HumidityControlOperatingStateOperatingState? value) => value switch
-    {
-        HumidityControlOperatingStateOperatingState.Idle => "Idle",
-        HumidityControlOperatingStateOperatingState.Humidifying => "Humidifying",
-        HumidityControlOperatingStateOperatingState.Dehumidifying => "Dehumidifying",
+        HumidityControlOperatingStateOperatingState.Idle => ("Idle", "Idle"),
+        HumidityControlOperatingStateOperatingState.Humidifying => ("Humidifying", "Humidifying"),
+        HumidityControlOperatingStateOperatingState.Dehumidifying => ("Dehumidifying", "Dehumidifying"),
         _ => null
     };
 }

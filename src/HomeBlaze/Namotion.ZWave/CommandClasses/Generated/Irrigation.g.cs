@@ -316,7 +316,7 @@ public sealed partial record IrrigationSystemStatusReport : IZWaveCommand<Irriga
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
         new() { Id = "SystemVoltage", Label = "System Voltage", Number = SystemVoltage },
-        new() { Id = "SensorStatus", Label = "Sensor Status", Number = (byte)SensorStatus, Text = ZWaveEnumLabels.Get(SensorStatus), TextId = ZWaveEnumLabels.GetId(SensorStatus) },
+        new() { Id = "SensorStatus", Label = "Sensor Status", Number = (byte)SensorStatus, Text = ZWaveEnumLabels.Get(SensorStatus)?.Label, TextId = ZWaveEnumLabels.Get(SensorStatus)?.Id },
         new() { Id = "FlowValue", Label = "Flow Value", Number = ZWaveReportValues.DecodeNumber(FlowValue, FlowPrecision), Scale = (int?)FlowScale },
         new() { Id = "PressureValue", Label = "Pressure Value", Number = ZWaveReportValues.DecodeNumber(PressureValue, PressurePrecision), Scale = (int?)PressureScale },
         new() { Id = "ShutoffDuration", Label = "Shutoff Duration", Number = ShutoffDuration },
@@ -1691,26 +1691,14 @@ public sealed partial record IrrigationSystemShutoff : IZWaveCommand<IrrigationS
 internal static partial class ZWaveEnumLabels
 {
     /// <summary>
-    /// Gets the label of a IrrigationSensorStatus value, or null for a value without one.
+    /// Gets the label and member name of a IrrigationSensorStatus value, or null for a value without a label.
     /// </summary>
-    public static string? Get(IrrigationSensorStatus? value) => value switch
+    public static (string Label, string Id)? Get(IrrigationSensorStatus? value) => value switch
     {
-        IrrigationSensorStatus.FlowSensorDetected => "Flow Sensor Detected",
-        IrrigationSensorStatus.PressureSensorDetected => "Pressure Sensor Detected",
-        IrrigationSensorStatus.RainSensorDetected => "Rain Sensor Detected",
-        IrrigationSensorStatus.MoistureSensorDetected => "Moisture Sensor Detected",
-        _ => null
-    };
-
-    /// <summary>
-    /// Gets the member name of a IrrigationSensorStatus value that has a label, or null.
-    /// </summary>
-    public static string? GetId(IrrigationSensorStatus? value) => value switch
-    {
-        IrrigationSensorStatus.FlowSensorDetected => "FlowSensorDetected",
-        IrrigationSensorStatus.PressureSensorDetected => "PressureSensorDetected",
-        IrrigationSensorStatus.RainSensorDetected => "RainSensorDetected",
-        IrrigationSensorStatus.MoistureSensorDetected => "MoistureSensorDetected",
+        IrrigationSensorStatus.FlowSensorDetected => ("Flow Sensor Detected", "FlowSensorDetected"),
+        IrrigationSensorStatus.PressureSensorDetected => ("Pressure Sensor Detected", "PressureSensorDetected"),
+        IrrigationSensorStatus.RainSensorDetected => ("Rain Sensor Detected", "RainSensorDetected"),
+        IrrigationSensorStatus.MoistureSensorDetected => ("Moisture Sensor Detected", "MoistureSensorDetected"),
         _ => null
     };
 }

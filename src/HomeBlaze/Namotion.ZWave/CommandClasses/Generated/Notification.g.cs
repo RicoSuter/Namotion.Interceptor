@@ -470,8 +470,8 @@ public sealed partial record NotificationReport : IZWaveCommand<NotificationRepo
     [
         new() { Id = "V1AlarmType", Label = "V1 Alarm Type", Number = V1AlarmType, IsKey = true },
         new() { Id = "V1AlarmLevel", Label = "V1 Alarm Level", Number = V1AlarmLevel },
-        new() { Id = "NotificationStatus", Label = "Notification Status", Number = (byte?)NotificationStatus, Text = ZWaveEnumLabels.Get(NotificationStatus), TextId = ZWaveEnumLabels.GetId(NotificationStatus) },
-        new() { Id = "NotificationType", Label = "Notification Type", Number = (byte?)NotificationType, Text = ZWaveEnumLabels.Get(NotificationType), TextId = ZWaveEnumLabels.GetId(NotificationType), IsKey = true },
+        new() { Id = "NotificationStatus", Label = "Notification Status", Number = (byte?)NotificationStatus, Text = ZWaveEnumLabels.Get(NotificationStatus)?.Label, TextId = ZWaveEnumLabels.Get(NotificationStatus)?.Id },
+        new() { Id = "NotificationType", Label = "Notification Type", Number = (byte?)NotificationType, Text = ZWaveEnumLabels.Get(NotificationType)?.Label, TextId = ZWaveEnumLabels.Get(NotificationType)?.Id, IsKey = true },
         new() { Id = "Event", Label = "Event", Number = Event },
         new() { Id = "Sequence", Label = "Sequence", Number = ZWaveReportValues.Number(Sequence) },
         new() { Id = "SequenceNumber", Label = "Sequence Number", Number = SequenceNumber },
@@ -666,86 +666,44 @@ public sealed partial record NotificationSupportedReport : IZWaveCommand<Notific
 internal static partial class ZWaveEnumLabels
 {
     /// <summary>
-    /// Gets the label of a NotificationStatus value, or null for a value without one.
+    /// Gets the label and member name of a NotificationStatus value, or null for a value without a label.
     /// </summary>
-    public static string? Get(NotificationStatus? value) => value switch
+    public static (string Label, string Id)? Get(NotificationStatus? value) => value switch
     {
-        NotificationStatus.Off => "Off",
-        NotificationStatus.NoPendingNotifications => "No pending notifications",
-        NotificationStatus.On => "On",
+        NotificationStatus.Off => ("Off", "Off"),
+        NotificationStatus.NoPendingNotifications => ("No pending notifications", "NoPendingNotifications"),
+        NotificationStatus.On => ("On", "On"),
         _ => null
     };
 
     /// <summary>
-    /// Gets the member name of a NotificationStatus value that has a label, or null.
+    /// Gets the label and member name of a NotificationType value, or null for a value without a label.
     /// </summary>
-    public static string? GetId(NotificationStatus? value) => value switch
+    public static (string Label, string Id)? Get(NotificationType? value) => value switch
     {
-        NotificationStatus.Off => "Off",
-        NotificationStatus.NoPendingNotifications => "NoPendingNotifications",
-        NotificationStatus.On => "On",
-        _ => null
-    };
-
-    /// <summary>
-    /// Gets the label of a NotificationType value, or null for a value without one.
-    /// </summary>
-    public static string? Get(NotificationType? value) => value switch
-    {
-        NotificationType.Smoke => "Smoke",
-        NotificationType.Co => "CO",
-        NotificationType.Co2 => "CO2",
-        NotificationType.Heat => "Heat",
-        NotificationType.Water => "Water",
-        NotificationType.AccessControl => "Access Control",
-        NotificationType.HomeSecurity => "Home Security",
-        NotificationType.PowerManagement => "Power Management",
-        NotificationType.System => "System",
-        NotificationType.Emergency => "Emergency",
-        NotificationType.Clock => "Clock",
-        NotificationType.Appliance => "Appliance",
-        NotificationType.HomeHealth => "Home Health",
-        NotificationType.Siren => "Siren",
-        NotificationType.WaterValve => "Water Valve",
-        NotificationType.WeatherAlarm => "Weather Alarm",
-        NotificationType.Irrigation => "Irrigation",
-        NotificationType.GasAlarm => "Gas Alarm",
-        NotificationType.PestControl => "Pest Control",
-        NotificationType.LightSensor => "Light sensor",
-        NotificationType.WaterQualityMonitoring => "Water Quality Monitoring",
-        NotificationType.HomeMonitoring => "Home monitoring",
-        NotificationType.First => "First",
-        _ => null
-    };
-
-    /// <summary>
-    /// Gets the member name of a NotificationType value that has a label, or null.
-    /// </summary>
-    public static string? GetId(NotificationType? value) => value switch
-    {
-        NotificationType.Smoke => "Smoke",
-        NotificationType.Co => "Co",
-        NotificationType.Co2 => "Co2",
-        NotificationType.Heat => "Heat",
-        NotificationType.Water => "Water",
-        NotificationType.AccessControl => "AccessControl",
-        NotificationType.HomeSecurity => "HomeSecurity",
-        NotificationType.PowerManagement => "PowerManagement",
-        NotificationType.System => "System",
-        NotificationType.Emergency => "Emergency",
-        NotificationType.Clock => "Clock",
-        NotificationType.Appliance => "Appliance",
-        NotificationType.HomeHealth => "HomeHealth",
-        NotificationType.Siren => "Siren",
-        NotificationType.WaterValve => "WaterValve",
-        NotificationType.WeatherAlarm => "WeatherAlarm",
-        NotificationType.Irrigation => "Irrigation",
-        NotificationType.GasAlarm => "GasAlarm",
-        NotificationType.PestControl => "PestControl",
-        NotificationType.LightSensor => "LightSensor",
-        NotificationType.WaterQualityMonitoring => "WaterQualityMonitoring",
-        NotificationType.HomeMonitoring => "HomeMonitoring",
-        NotificationType.First => "First",
+        NotificationType.Smoke => ("Smoke", "Smoke"),
+        NotificationType.Co => ("CO", "Co"),
+        NotificationType.Co2 => ("CO2", "Co2"),
+        NotificationType.Heat => ("Heat", "Heat"),
+        NotificationType.Water => ("Water", "Water"),
+        NotificationType.AccessControl => ("Access Control", "AccessControl"),
+        NotificationType.HomeSecurity => ("Home Security", "HomeSecurity"),
+        NotificationType.PowerManagement => ("Power Management", "PowerManagement"),
+        NotificationType.System => ("System", "System"),
+        NotificationType.Emergency => ("Emergency", "Emergency"),
+        NotificationType.Clock => ("Clock", "Clock"),
+        NotificationType.Appliance => ("Appliance", "Appliance"),
+        NotificationType.HomeHealth => ("Home Health", "HomeHealth"),
+        NotificationType.Siren => ("Siren", "Siren"),
+        NotificationType.WaterValve => ("Water Valve", "WaterValve"),
+        NotificationType.WeatherAlarm => ("Weather Alarm", "WeatherAlarm"),
+        NotificationType.Irrigation => ("Irrigation", "Irrigation"),
+        NotificationType.GasAlarm => ("Gas Alarm", "GasAlarm"),
+        NotificationType.PestControl => ("Pest Control", "PestControl"),
+        NotificationType.LightSensor => ("Light sensor", "LightSensor"),
+        NotificationType.WaterQualityMonitoring => ("Water Quality Monitoring", "WaterQualityMonitoring"),
+        NotificationType.HomeMonitoring => ("Home monitoring", "HomeMonitoring"),
+        NotificationType.First => ("First", "First"),
         _ => null
     };
 }

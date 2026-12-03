@@ -63,23 +63,12 @@ internal static class ValueReportWriter
                 writer.Line();
             }
 
-            writer.Summary($"Gets the label of a {labels.EnumName} value, or null for a value without one.");
-            writer.Line($"public static string? Get({labels.EnumName}? value) => value switch");
+            writer.Summary($"Gets the label and member name of a {labels.EnumName} value, or null for a value without a label.");
+            writer.Line($"public static (string Label, string Id)? Get({labels.EnumName}? value) => value switch");
             writer.Open();
             foreach (var member in labels.Members)
             {
-                writer.Line($"{labels.EnumName}.{member.Name} => {CSharpText.Literal(member.Summary)},");
-            }
-
-            writer.Line("_ => null");
-            writer.Close(";");
-            writer.Line();
-            writer.Summary($"Gets the member name of a {labels.EnumName} value that has a label, or null.");
-            writer.Line($"public static string? GetId({labels.EnumName}? value) => value switch");
-            writer.Open();
-            foreach (var member in labels.Members)
-            {
-                writer.Line($"{labels.EnumName}.{member.Name} => {CSharpText.Literal(member.Name)},");
+                writer.Line($"{labels.EnumName}.{member.Name} => ({CSharpText.Literal(member.Summary)}, {CSharpText.Literal(member.Name)}),");
             }
 
             writer.Line("_ => null");
@@ -113,8 +102,8 @@ internal static class ValueReportWriter
         yield return $"Number = {GetNumber(value)}";
         if (value.Labels is not null)
         {
-            yield return $"Text = ZWaveEnumLabels.Get({value.Member.Name})";
-            yield return $"TextId = ZWaveEnumLabels.GetId({value.Member.Name})";
+            yield return $"Text = ZWaveEnumLabels.Get({value.Member.Name})?.Label";
+            yield return $"TextId = ZWaveEnumLabels.Get({value.Member.Name})?.Id";
         }
 
         if (value.Kind == ReportValueKind.Decimal && plan.HasUnitTable)

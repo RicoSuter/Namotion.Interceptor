@@ -180,7 +180,7 @@ public sealed partial record ThermostatOperatingStateReport : IZWaveCommand<Ther
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "OperatingState", Label = "Operating State", Number = (byte)OperatingState, Text = ZWaveEnumLabels.Get(OperatingState), TextId = ZWaveEnumLabels.GetId(OperatingState) },
+        new() { Id = "OperatingState", Label = "Operating State", Number = (byte)OperatingState, Text = ZWaveEnumLabels.Get(OperatingState)?.Label, TextId = ZWaveEnumLabels.Get(OperatingState)?.Id },
     ];
 }
 
@@ -458,42 +458,22 @@ public sealed partial record ThermostatOperatingStateLoggingReportEntry
 internal static partial class ZWaveEnumLabels
 {
     /// <summary>
-    /// Gets the label of a ThermostatOperatingStateOperatingState value, or null for a value without one.
+    /// Gets the label and member name of a ThermostatOperatingStateOperatingState value, or null for a value without a label.
     /// </summary>
-    public static string? Get(ThermostatOperatingStateOperatingState? value) => value switch
+    public static (string Label, string Id)? Get(ThermostatOperatingStateOperatingState? value) => value switch
     {
-        ThermostatOperatingStateOperatingState.Idle => "Idle",
-        ThermostatOperatingStateOperatingState.Heating => "Heating",
-        ThermostatOperatingStateOperatingState.Cooling => "Cooling",
-        ThermostatOperatingStateOperatingState.FanOnly => "Fan Only",
-        ThermostatOperatingStateOperatingState.PendingHeat => "Pending Heat",
-        ThermostatOperatingStateOperatingState.PendingCool => "Pending Cool",
-        ThermostatOperatingStateOperatingState.VentEconomizer => "Vent/Economizer",
-        ThermostatOperatingStateOperatingState.AuxHeating => "Aux Heating",
-        ThermostatOperatingStateOperatingState.Value2ndStageHeating => "2nd Stage Heating",
-        ThermostatOperatingStateOperatingState.Value2ndStageCooling => "2nd Stage Cooling",
-        ThermostatOperatingStateOperatingState.Value2ndStageAuxHeat => "2nd Stage Aux Heat",
-        ThermostatOperatingStateOperatingState.Value3rdStageAuxHeat => "3rd Stage Aux Heat",
-        _ => null
-    };
-
-    /// <summary>
-    /// Gets the member name of a ThermostatOperatingStateOperatingState value that has a label, or null.
-    /// </summary>
-    public static string? GetId(ThermostatOperatingStateOperatingState? value) => value switch
-    {
-        ThermostatOperatingStateOperatingState.Idle => "Idle",
-        ThermostatOperatingStateOperatingState.Heating => "Heating",
-        ThermostatOperatingStateOperatingState.Cooling => "Cooling",
-        ThermostatOperatingStateOperatingState.FanOnly => "FanOnly",
-        ThermostatOperatingStateOperatingState.PendingHeat => "PendingHeat",
-        ThermostatOperatingStateOperatingState.PendingCool => "PendingCool",
-        ThermostatOperatingStateOperatingState.VentEconomizer => "VentEconomizer",
-        ThermostatOperatingStateOperatingState.AuxHeating => "AuxHeating",
-        ThermostatOperatingStateOperatingState.Value2ndStageHeating => "Value2ndStageHeating",
-        ThermostatOperatingStateOperatingState.Value2ndStageCooling => "Value2ndStageCooling",
-        ThermostatOperatingStateOperatingState.Value2ndStageAuxHeat => "Value2ndStageAuxHeat",
-        ThermostatOperatingStateOperatingState.Value3rdStageAuxHeat => "Value3rdStageAuxHeat",
+        ThermostatOperatingStateOperatingState.Idle => ("Idle", "Idle"),
+        ThermostatOperatingStateOperatingState.Heating => ("Heating", "Heating"),
+        ThermostatOperatingStateOperatingState.Cooling => ("Cooling", "Cooling"),
+        ThermostatOperatingStateOperatingState.FanOnly => ("Fan Only", "FanOnly"),
+        ThermostatOperatingStateOperatingState.PendingHeat => ("Pending Heat", "PendingHeat"),
+        ThermostatOperatingStateOperatingState.PendingCool => ("Pending Cool", "PendingCool"),
+        ThermostatOperatingStateOperatingState.VentEconomizer => ("Vent/Economizer", "VentEconomizer"),
+        ThermostatOperatingStateOperatingState.AuxHeating => ("Aux Heating", "AuxHeating"),
+        ThermostatOperatingStateOperatingState.Value2ndStageHeating => ("2nd Stage Heating", "Value2ndStageHeating"),
+        ThermostatOperatingStateOperatingState.Value2ndStageCooling => ("2nd Stage Cooling", "Value2ndStageCooling"),
+        ThermostatOperatingStateOperatingState.Value2ndStageAuxHeat => ("2nd Stage Aux Heat", "Value2ndStageAuxHeat"),
+        ThermostatOperatingStateOperatingState.Value3rdStageAuxHeat => ("3rd Stage Aux Heat", "Value3rdStageAuxHeat"),
         _ => null
     };
 }

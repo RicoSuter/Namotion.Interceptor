@@ -325,7 +325,7 @@ public sealed partial record WindowCoveringReport : IZWaveCommand<WindowCovering
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "ParameterId", Label = "Parameter ID", Number = (byte)ParameterId, Text = ZWaveEnumLabels.Get(ParameterId), TextId = ZWaveEnumLabels.GetId(ParameterId), IsKey = true },
+        new() { Id = "ParameterId", Label = "Parameter ID", Number = (byte)ParameterId, Text = ZWaveEnumLabels.Get(ParameterId)?.Label, TextId = ZWaveEnumLabels.Get(ParameterId)?.Id, IsKey = true },
         new() { Id = "CurrentValue", Label = "Current Value", Number = CurrentValue },
         new() { Id = "TargetValue", Label = "Target Value", Number = TargetValue },
     ];
@@ -569,66 +569,34 @@ public sealed partial record WindowCoveringStopLevelChange : IZWaveCommand<Windo
 internal static partial class ZWaveEnumLabels
 {
     /// <summary>
-    /// Gets the label of a WindowCoveringParameterId value, or null for a value without one.
+    /// Gets the label and member name of a WindowCoveringParameterId value, or null for a value without a label.
     /// </summary>
-    public static string? Get(WindowCoveringParameterId? value) => value switch
+    public static (string Label, string Id)? Get(WindowCoveringParameterId? value) => value switch
     {
-        WindowCoveringParameterId.OutLeft1 => "out_left 1",
-        WindowCoveringParameterId.OutLeft2 => "out_left 2",
-        WindowCoveringParameterId.OutRight1 => "out_right 1",
-        WindowCoveringParameterId.OutRight2 => "out_right 2",
-        WindowCoveringParameterId.InLeft1 => "in_left 1",
-        WindowCoveringParameterId.InLeft2 => "in_left 2",
-        WindowCoveringParameterId.InRight1 => "in_right 1",
-        WindowCoveringParameterId.InRight2 => "in_right 2",
-        WindowCoveringParameterId.InRightLeft1 => "in_right_left 1",
-        WindowCoveringParameterId.InRightLeft2 => "in_right_left 2",
-        WindowCoveringParameterId.VerticalSlatsAngle1 => "Vertical slats angle 1",
-        WindowCoveringParameterId.VerticalSlatsAngle2 => "Vertical slats angle 2",
-        WindowCoveringParameterId.OutBottom1 => "out_bottom 1",
-        WindowCoveringParameterId.OutBottom2 => "out_bottom 2",
-        WindowCoveringParameterId.OutTop1 => "out_top 1",
-        WindowCoveringParameterId.OutTop2 => "out_top 2",
-        WindowCoveringParameterId.InBottom1 => "in_bottom 1",
-        WindowCoveringParameterId.InBottom2 => "in_bottom 2",
-        WindowCoveringParameterId.InTop1 => "in_top 1",
-        WindowCoveringParameterId.InTop2 => "in_top 2",
-        WindowCoveringParameterId.InTopBottom1 => "in_top_bottom 1",
-        WindowCoveringParameterId.InTopBottom2 => "in_top_bottom 2",
-        WindowCoveringParameterId.HorizontalSlatsAngle1 => "Horizontal slats angle 1",
-        WindowCoveringParameterId.HorizontalSlatsAngle2 => "Horizontal slats angle 2",
-        _ => null
-    };
-
-    /// <summary>
-    /// Gets the member name of a WindowCoveringParameterId value that has a label, or null.
-    /// </summary>
-    public static string? GetId(WindowCoveringParameterId? value) => value switch
-    {
-        WindowCoveringParameterId.OutLeft1 => "OutLeft1",
-        WindowCoveringParameterId.OutLeft2 => "OutLeft2",
-        WindowCoveringParameterId.OutRight1 => "OutRight1",
-        WindowCoveringParameterId.OutRight2 => "OutRight2",
-        WindowCoveringParameterId.InLeft1 => "InLeft1",
-        WindowCoveringParameterId.InLeft2 => "InLeft2",
-        WindowCoveringParameterId.InRight1 => "InRight1",
-        WindowCoveringParameterId.InRight2 => "InRight2",
-        WindowCoveringParameterId.InRightLeft1 => "InRightLeft1",
-        WindowCoveringParameterId.InRightLeft2 => "InRightLeft2",
-        WindowCoveringParameterId.VerticalSlatsAngle1 => "VerticalSlatsAngle1",
-        WindowCoveringParameterId.VerticalSlatsAngle2 => "VerticalSlatsAngle2",
-        WindowCoveringParameterId.OutBottom1 => "OutBottom1",
-        WindowCoveringParameterId.OutBottom2 => "OutBottom2",
-        WindowCoveringParameterId.OutTop1 => "OutTop1",
-        WindowCoveringParameterId.OutTop2 => "OutTop2",
-        WindowCoveringParameterId.InBottom1 => "InBottom1",
-        WindowCoveringParameterId.InBottom2 => "InBottom2",
-        WindowCoveringParameterId.InTop1 => "InTop1",
-        WindowCoveringParameterId.InTop2 => "InTop2",
-        WindowCoveringParameterId.InTopBottom1 => "InTopBottom1",
-        WindowCoveringParameterId.InTopBottom2 => "InTopBottom2",
-        WindowCoveringParameterId.HorizontalSlatsAngle1 => "HorizontalSlatsAngle1",
-        WindowCoveringParameterId.HorizontalSlatsAngle2 => "HorizontalSlatsAngle2",
+        WindowCoveringParameterId.OutLeft1 => ("out_left 1", "OutLeft1"),
+        WindowCoveringParameterId.OutLeft2 => ("out_left 2", "OutLeft2"),
+        WindowCoveringParameterId.OutRight1 => ("out_right 1", "OutRight1"),
+        WindowCoveringParameterId.OutRight2 => ("out_right 2", "OutRight2"),
+        WindowCoveringParameterId.InLeft1 => ("in_left 1", "InLeft1"),
+        WindowCoveringParameterId.InLeft2 => ("in_left 2", "InLeft2"),
+        WindowCoveringParameterId.InRight1 => ("in_right 1", "InRight1"),
+        WindowCoveringParameterId.InRight2 => ("in_right 2", "InRight2"),
+        WindowCoveringParameterId.InRightLeft1 => ("in_right_left 1", "InRightLeft1"),
+        WindowCoveringParameterId.InRightLeft2 => ("in_right_left 2", "InRightLeft2"),
+        WindowCoveringParameterId.VerticalSlatsAngle1 => ("Vertical slats angle 1", "VerticalSlatsAngle1"),
+        WindowCoveringParameterId.VerticalSlatsAngle2 => ("Vertical slats angle 2", "VerticalSlatsAngle2"),
+        WindowCoveringParameterId.OutBottom1 => ("out_bottom 1", "OutBottom1"),
+        WindowCoveringParameterId.OutBottom2 => ("out_bottom 2", "OutBottom2"),
+        WindowCoveringParameterId.OutTop1 => ("out_top 1", "OutTop1"),
+        WindowCoveringParameterId.OutTop2 => ("out_top 2", "OutTop2"),
+        WindowCoveringParameterId.InBottom1 => ("in_bottom 1", "InBottom1"),
+        WindowCoveringParameterId.InBottom2 => ("in_bottom 2", "InBottom2"),
+        WindowCoveringParameterId.InTop1 => ("in_top 1", "InTop1"),
+        WindowCoveringParameterId.InTop2 => ("in_top 2", "InTop2"),
+        WindowCoveringParameterId.InTopBottom1 => ("in_top_bottom 1", "InTopBottom1"),
+        WindowCoveringParameterId.InTopBottom2 => ("in_top_bottom 2", "InTopBottom2"),
+        WindowCoveringParameterId.HorizontalSlatsAngle1 => ("Horizontal slats angle 1", "HorizontalSlatsAngle1"),
+        WindowCoveringParameterId.HorizontalSlatsAngle2 => ("Horizontal slats angle 2", "HorizontalSlatsAngle2"),
         _ => null
     };
 }

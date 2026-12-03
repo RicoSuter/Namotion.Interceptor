@@ -293,7 +293,7 @@ public sealed partial record ThermostatSetpointReport : IZWaveCommand<Thermostat
         var unit = ScaleDefinition?.Unit;
         return
         [
-            new() { Id = "SetpointType", Label = "Setpoint Type", Number = (byte)SetpointType, Text = ZWaveEnumLabels.Get(SetpointType), TextId = ZWaveEnumLabels.GetId(SetpointType), IsKey = true },
+            new() { Id = "SetpointType", Label = "Setpoint Type", Number = (byte)SetpointType, Text = ZWaveEnumLabels.Get(SetpointType)?.Label, TextId = ZWaveEnumLabels.Get(SetpointType)?.Id, IsKey = true },
             new() { Id = "Value", Label = "Value", Number = ZWaveReportValues.DecodeNumber(Value, Precision), Unit = unit, Scale = (int?)Scale },
         ];
     }
@@ -576,40 +576,21 @@ public sealed partial record ThermostatSetpointCapabilitiesReport : IZWaveComman
 internal static partial class ZWaveEnumLabels
 {
     /// <summary>
-    /// Gets the label of a ThermostatSetpointSetpointType value, or null for a value without one.
+    /// Gets the label and member name of a ThermostatSetpointSetpointType value, or null for a value without a label.
     /// </summary>
-    public static string? Get(ThermostatSetpointSetpointType? value) => value switch
+    public static (string Label, string Id)? Get(ThermostatSetpointSetpointType? value) => value switch
     {
-        ThermostatSetpointSetpointType.Heating1 => "Heating 1",
-        ThermostatSetpointSetpointType.Cooling1 => "Cooling 1",
-        ThermostatSetpointSetpointType.Furnace => "Furnace",
-        ThermostatSetpointSetpointType.DryAir => "Dry Air",
-        ThermostatSetpointSetpointType.MoistAir => "Moist Air",
-        ThermostatSetpointSetpointType.AutoChangeover => "Auto changeover",
-        ThermostatSetpointSetpointType.EnergySaveHeating => "Energy Save Heating",
-        ThermostatSetpointSetpointType.EnergySaveCooling => "Energy Save Cooling",
-        ThermostatSetpointSetpointType.AwayHeating => "Away Heating",
-        ThermostatSetpointSetpointType.AwayCooling => "Away Cooling",
-        ThermostatSetpointSetpointType.FullPower => "Full Power",
-        _ => null
-    };
-
-    /// <summary>
-    /// Gets the member name of a ThermostatSetpointSetpointType value that has a label, or null.
-    /// </summary>
-    public static string? GetId(ThermostatSetpointSetpointType? value) => value switch
-    {
-        ThermostatSetpointSetpointType.Heating1 => "Heating1",
-        ThermostatSetpointSetpointType.Cooling1 => "Cooling1",
-        ThermostatSetpointSetpointType.Furnace => "Furnace",
-        ThermostatSetpointSetpointType.DryAir => "DryAir",
-        ThermostatSetpointSetpointType.MoistAir => "MoistAir",
-        ThermostatSetpointSetpointType.AutoChangeover => "AutoChangeover",
-        ThermostatSetpointSetpointType.EnergySaveHeating => "EnergySaveHeating",
-        ThermostatSetpointSetpointType.EnergySaveCooling => "EnergySaveCooling",
-        ThermostatSetpointSetpointType.AwayHeating => "AwayHeating",
-        ThermostatSetpointSetpointType.AwayCooling => "AwayCooling",
-        ThermostatSetpointSetpointType.FullPower => "FullPower",
+        ThermostatSetpointSetpointType.Heating1 => ("Heating 1", "Heating1"),
+        ThermostatSetpointSetpointType.Cooling1 => ("Cooling 1", "Cooling1"),
+        ThermostatSetpointSetpointType.Furnace => ("Furnace", "Furnace"),
+        ThermostatSetpointSetpointType.DryAir => ("Dry Air", "DryAir"),
+        ThermostatSetpointSetpointType.MoistAir => ("Moist Air", "MoistAir"),
+        ThermostatSetpointSetpointType.AutoChangeover => ("Auto changeover", "AutoChangeover"),
+        ThermostatSetpointSetpointType.EnergySaveHeating => ("Energy Save Heating", "EnergySaveHeating"),
+        ThermostatSetpointSetpointType.EnergySaveCooling => ("Energy Save Cooling", "EnergySaveCooling"),
+        ThermostatSetpointSetpointType.AwayHeating => ("Away Heating", "AwayHeating"),
+        ThermostatSetpointSetpointType.AwayCooling => ("Away Cooling", "AwayCooling"),
+        ThermostatSetpointSetpointType.FullPower => ("Full Power", "FullPower"),
         _ => null
     };
 }

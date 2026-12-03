@@ -276,7 +276,7 @@ public sealed partial record ChimneyFanStateReport : IZWaveCommand<ChimneyFanSta
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "State", Label = "State", Number = (byte)State, Text = ZWaveEnumLabels.Get(State), TextId = ZWaveEnumLabels.GetId(State) },
+        new() { Id = "State", Label = "State", Number = (byte)State, Text = ZWaveEnumLabels.Get(State)?.Label, TextId = ZWaveEnumLabels.Get(State)?.Id },
     ];
 }
 
@@ -1398,7 +1398,7 @@ public sealed partial record ChimneyFanModeReport : IZWaveCommand<ChimneyFanMode
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "Mode", Label = "Mode", Number = (byte)Mode, Text = ZWaveEnumLabels.Get(Mode), TextId = ZWaveEnumLabels.GetId(Mode) },
+        new() { Id = "Mode", Label = "Mode", Number = (byte)Mode, Text = ZWaveEnumLabels.Get(Mode)?.Label, TextId = ZWaveEnumLabels.Get(Mode)?.Id },
     ];
 }
 
@@ -1749,7 +1749,7 @@ public sealed partial record ChimneyFanSetupReport : IZWaveCommand<ChimneyFanSet
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "Mode", Label = "Mode", Number = (byte)Mode, Text = ZWaveEnumLabels.Get(Mode), TextId = ZWaveEnumLabels.GetId(Mode) },
+        new() { Id = "Mode", Label = "Mode", Number = (byte)Mode, Text = ZWaveEnumLabels.Get(Mode)?.Label, TextId = ZWaveEnumLabels.Get(Mode)?.Id },
         new() { Id = "BoostTime", Label = "Boost Time", Number = BoostTime },
         new() { Id = "StopTime", Label = "Stop Time", Number = StopTime },
         new() { Id = "MinSpeed", Label = "Min. Speed", Number = MinSpeed },
@@ -1956,7 +1956,7 @@ public sealed partial record ChimneyFanStatusReport : IZWaveCommand<ChimneyFanSt
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "State", Label = "State", Number = (byte)State, Text = ZWaveEnumLabels.Get(State), TextId = ZWaveEnumLabels.GetId(State) },
+        new() { Id = "State", Label = "State", Number = (byte)State, Text = ZWaveEnumLabels.Get(State)?.Label, TextId = ZWaveEnumLabels.Get(State)?.Id },
         new() { Id = "Speed", Label = "Speed", Number = Speed },
         new() { Id = "Service", Label = "Service", Number = ZWaveReportValues.Number(Service) },
         new() { Id = "ExternalAlarm", Label = "External Alarm", Number = ZWaveReportValues.Number(ExternalAlarm) },
@@ -2614,98 +2614,50 @@ public sealed partial record ChimneyFanDefaultSet : IZWaveCommand<ChimneyFanDefa
 internal static partial class ZWaveEnumLabels
 {
     /// <summary>
-    /// Gets the label of a ChimneyFanMode value, or null for a value without one.
+    /// Gets the label and member name of a ChimneyFanMode value, or null for a value without a label.
     /// </summary>
-    public static string? Get(ChimneyFanMode? value) => value switch
+    public static (string Label, string Id)? Get(ChimneyFanMode? value) => value switch
     {
-        ChimneyFanMode.Off => "Off",
-        ChimneyFanMode.On => "ON",
+        ChimneyFanMode.Off => ("Off", "Off"),
+        ChimneyFanMode.On => ("ON", "On"),
         _ => null
     };
 
     /// <summary>
-    /// Gets the member name of a ChimneyFanMode value that has a label, or null.
+    /// Gets the label and member name of a ChimneyFanStateReportState value, or null for a value without a label.
     /// </summary>
-    public static string? GetId(ChimneyFanMode? value) => value switch
+    public static (string Label, string Id)? Get(ChimneyFanStateReportState? value) => value switch
     {
-        ChimneyFanMode.Off => "Off",
-        ChimneyFanMode.On => "On",
+        ChimneyFanStateReportState.Off => ("Off", "Off"),
+        ChimneyFanStateReportState.Boost => ("Boost", "Boost"),
+        ChimneyFanStateReportState.Exhaust => ("Exhaust", "Exhaust"),
+        ChimneyFanStateReportState.Reload => ("Reload", "Reload"),
+        ChimneyFanStateReportState.Venting => ("Venting", "Venting"),
+        ChimneyFanStateReportState.Stop => ("Stop", "Stop"),
+        ChimneyFanStateReportState.VentingEx => ("Venting_EX", "VentingEx"),
+        ChimneyFanStateReportState.Service => ("Service", "Service"),
+        ChimneyFanStateReportState.SensorFailure => ("Sensor Failure", "SensorFailure"),
+        ChimneyFanStateReportState.ChimneyFire => ("Chimney Fire", "ChimneyFire"),
+        ChimneyFanStateReportState.ExternalAlarm => ("External alarm", "ExternalAlarm"),
         _ => null
     };
 
     /// <summary>
-    /// Gets the label of a ChimneyFanStateReportState value, or null for a value without one.
+    /// Gets the label and member name of a ChimneyFanStatusReportState value, or null for a value without a label.
     /// </summary>
-    public static string? Get(ChimneyFanStateReportState? value) => value switch
+    public static (string Label, string Id)? Get(ChimneyFanStatusReportState? value) => value switch
     {
-        ChimneyFanStateReportState.Off => "Off",
-        ChimneyFanStateReportState.Boost => "Boost",
-        ChimneyFanStateReportState.Exhaust => "Exhaust",
-        ChimneyFanStateReportState.Reload => "Reload",
-        ChimneyFanStateReportState.Venting => "Venting",
-        ChimneyFanStateReportState.Stop => "Stop",
-        ChimneyFanStateReportState.VentingEx => "Venting_EX",
-        ChimneyFanStateReportState.Service => "Service",
-        ChimneyFanStateReportState.SensorFailure => "Sensor Failure",
-        ChimneyFanStateReportState.ChimneyFire => "Chimney Fire",
-        ChimneyFanStateReportState.ExternalAlarm => "External alarm",
-        _ => null
-    };
-
-    /// <summary>
-    /// Gets the member name of a ChimneyFanStateReportState value that has a label, or null.
-    /// </summary>
-    public static string? GetId(ChimneyFanStateReportState? value) => value switch
-    {
-        ChimneyFanStateReportState.Off => "Off",
-        ChimneyFanStateReportState.Boost => "Boost",
-        ChimneyFanStateReportState.Exhaust => "Exhaust",
-        ChimneyFanStateReportState.Reload => "Reload",
-        ChimneyFanStateReportState.Venting => "Venting",
-        ChimneyFanStateReportState.Stop => "Stop",
-        ChimneyFanStateReportState.VentingEx => "VentingEx",
-        ChimneyFanStateReportState.Service => "Service",
-        ChimneyFanStateReportState.SensorFailure => "SensorFailure",
-        ChimneyFanStateReportState.ChimneyFire => "ChimneyFire",
-        ChimneyFanStateReportState.ExternalAlarm => "ExternalAlarm",
-        _ => null
-    };
-
-    /// <summary>
-    /// Gets the label of a ChimneyFanStatusReportState value, or null for a value without one.
-    /// </summary>
-    public static string? Get(ChimneyFanStatusReportState? value) => value switch
-    {
-        ChimneyFanStatusReportState.Off => "Off",
-        ChimneyFanStatusReportState.Boost => "Boost",
-        ChimneyFanStatusReportState.Exhaust => "Exhaust",
-        ChimneyFanStatusReportState.Reload => "Reload",
-        ChimneyFanStatusReportState.Venting => "Venting",
-        ChimneyFanStatusReportState.Stop => "Stop",
-        ChimneyFanStatusReportState.VentingEx => "Venting_EX",
-        ChimneyFanStatusReportState.Service => "Service",
-        ChimneyFanStatusReportState.SensorFailure => "Sensor Failure",
-        ChimneyFanStatusReportState.ChimneyFire => "Chimney Fire",
-        ChimneyFanStatusReportState.ExternalAlarm => "External alarm",
-        _ => null
-    };
-
-    /// <summary>
-    /// Gets the member name of a ChimneyFanStatusReportState value that has a label, or null.
-    /// </summary>
-    public static string? GetId(ChimneyFanStatusReportState? value) => value switch
-    {
-        ChimneyFanStatusReportState.Off => "Off",
-        ChimneyFanStatusReportState.Boost => "Boost",
-        ChimneyFanStatusReportState.Exhaust => "Exhaust",
-        ChimneyFanStatusReportState.Reload => "Reload",
-        ChimneyFanStatusReportState.Venting => "Venting",
-        ChimneyFanStatusReportState.Stop => "Stop",
-        ChimneyFanStatusReportState.VentingEx => "VentingEx",
-        ChimneyFanStatusReportState.Service => "Service",
-        ChimneyFanStatusReportState.SensorFailure => "SensorFailure",
-        ChimneyFanStatusReportState.ChimneyFire => "ChimneyFire",
-        ChimneyFanStatusReportState.ExternalAlarm => "ExternalAlarm",
+        ChimneyFanStatusReportState.Off => ("Off", "Off"),
+        ChimneyFanStatusReportState.Boost => ("Boost", "Boost"),
+        ChimneyFanStatusReportState.Exhaust => ("Exhaust", "Exhaust"),
+        ChimneyFanStatusReportState.Reload => ("Reload", "Reload"),
+        ChimneyFanStatusReportState.Venting => ("Venting", "Venting"),
+        ChimneyFanStatusReportState.Stop => ("Stop", "Stop"),
+        ChimneyFanStatusReportState.VentingEx => ("Venting_EX", "VentingEx"),
+        ChimneyFanStatusReportState.Service => ("Service", "Service"),
+        ChimneyFanStatusReportState.SensorFailure => ("Sensor Failure", "SensorFailure"),
+        ChimneyFanStatusReportState.ChimneyFire => ("Chimney Fire", "ChimneyFire"),
+        ChimneyFanStatusReportState.ExternalAlarm => ("External alarm", "ExternalAlarm"),
         _ => null
     };
 }
