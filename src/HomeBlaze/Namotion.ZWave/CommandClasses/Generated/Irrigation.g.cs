@@ -778,7 +778,7 @@ public sealed partial record IrrigationValveInfoReport : IZWaveCommand<Irrigatio
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "Main", Label = "Main", Number = ZWaveReportValues.Number(Main) },
+        new() { Id = "Main", Label = "Main", Number = ZWaveReportValues.Number(Main), IsKey = true },
         new() { Id = "Connected", Label = "Connected", Number = ZWaveReportValues.Number(Connected) },
         new() { Id = "ValveId", Label = "Valve ID", Number = ValveId, IsKey = true },
         new() { Id = "NominalCurrent", Label = "Nominal Current", Number = NominalCurrent },

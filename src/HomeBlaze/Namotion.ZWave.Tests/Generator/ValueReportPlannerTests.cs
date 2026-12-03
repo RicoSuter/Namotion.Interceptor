@@ -361,6 +361,16 @@ public class ValueReportPlannerTests
     }
 
     [Fact]
+    public void WhenTheIrrigationValveInfoReportIsPlanned_ThenItsMainFlagWhichItsGetNamesMainValveIsAKeyBesideTheValveId()
+    {
+        // Act
+        var plan = GetValueReport("IrrigationValveInfoReport");
+
+        // Assert
+        Assert.Equal(["Main", "Valve ID"], plan.Values.Where(value => value.IsKey).Select(value => value.Label));
+    }
+
+    [Fact]
     public void WhenTwoValuesOfAReportWouldHaveTheSameName_ThenPlanningFails()
     {
         // Arrange
