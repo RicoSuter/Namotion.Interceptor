@@ -10,6 +10,7 @@ public class ThreadBorderRouterUrlTests
     [InlineData("", false)]
     [InlineData("/data/Matter/Thread/otbr.sock", false)]
     [InlineData("unix://data/otbr.sock", false)]
+    [InlineData("unix:///data/Matter/Thread/", false)]
     [InlineData("ws://127.0.0.1:8081", false)]
     [InlineData("http://127.0.0.1:8081/node", false)]
     [InlineData("http://127.0.0.1:8081/?a=b", false)]

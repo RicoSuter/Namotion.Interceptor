@@ -16,10 +16,8 @@ public static class ThreadBorderRouterUrl
             return null;
         }
 
-        return IsSocket(url) || IsServer(url) ? url : null;
+        return MatterController.IsSocketUrl(url) || IsServer(url) ? url : null;
     }
-
-    private static bool IsSocket(Uri url) => url.Scheme == UnixScheme && url.Host.Length == 0 && url.LocalPath.Length > 1;
 
     private static bool IsServer(Uri url) => (url.Scheme == Uri.UriSchemeHttp || url.Scheme == Uri.UriSchemeHttps) && url.AbsolutePath == "/";
 }
