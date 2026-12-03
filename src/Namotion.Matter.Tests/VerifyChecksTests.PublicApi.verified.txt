@@ -196,7 +196,6 @@ namespace Namotion.Matter
     {
         public bool IsNull { get; }
         public Namotion.Matter.MatterValueKind Kind { get; }
-        public Namotion.Matter.MatterValue.ListEnumerator EnumerateList() { }
         public bool Equals(Namotion.Matter.MatterValue other) { }
         public override bool Equals(object? obj) { }
         public bool GetBoolean() { }
@@ -210,7 +209,6 @@ namespace Namotion.Matter
         public int GetInt32() { }
         public long GetInt64() { }
         public System.Collections.Generic.IReadOnlyList<T> GetList<T>(System.Func<Namotion.Matter.MatterValue, T> readItem) { }
-        public int GetListLength() { }
         public System.DateTimeOffset GetPosixMilliseconds() { }
         public sbyte GetSByte() { }
         public float GetSingle() { }
@@ -222,12 +220,6 @@ namespace Namotion.Matter
         public bool TryGetField(uint tag, string name, out Namotion.Matter.MatterValue value) { }
         public static bool operator !=(Namotion.Matter.MatterValue left, Namotion.Matter.MatterValue right) { }
         public static bool operator ==(Namotion.Matter.MatterValue left, Namotion.Matter.MatterValue right) { }
-        public struct ListEnumerator
-        {
-            public Namotion.Matter.MatterValue Current { get; }
-            public Namotion.Matter.MatterValue.ListEnumerator GetEnumerator() { }
-            public bool MoveNext() { }
-        }
     }
     public enum MatterValueKind
     {

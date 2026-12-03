@@ -81,12 +81,6 @@ public readonly struct MatterValue : IEquatable<MatterValue>
     /// <summary>Gets the value as an octet string.</summary>
     public byte[] GetBytes() => _element.GetBytesFromBase64();
 
-    /// <summary>Gets the number of items of a list.</summary>
-    public int GetListLength() => _element.GetArrayLength();
-
-    /// <summary>Enumerates the items of a list.</summary>
-    public ListEnumerator EnumerateList() => new(_element.EnumerateArray());
-
     /// <summary>Reads the items of a list.</summary>
     /// <param name="readItem">Reads one item.</param>
     public IReadOnlyList<T> GetList<T>(Func<MatterValue, T> readItem)
@@ -153,21 +147,4 @@ public readonly struct MatterValue : IEquatable<MatterValue>
 
     /// <summary>Returns the value's text form for logging.</summary>
     public override string ToString() => _element.ValueKind == JsonValueKind.Undefined ? "null" : _element.GetRawText();
-
-    /// <summary>Enumerates the items of a list value without allocating.</summary>
-    public struct ListEnumerator
-    {
-        private JsonElement.ArrayEnumerator _inner;
-
-        internal ListEnumerator(JsonElement.ArrayEnumerator inner) => _inner = inner;
-
-        /// <summary>Gets the current item.</summary>
-        public readonly MatterValue Current => new(_inner.Current);
-
-        /// <summary>Moves to the next item.</summary>
-        public bool MoveNext() => _inner.MoveNext();
-
-        /// <summary>Returns this enumerator, so it can be used in a <c>foreach</c> loop.</summary>
-        public readonly ListEnumerator GetEnumerator() => this;
-    }
 }
