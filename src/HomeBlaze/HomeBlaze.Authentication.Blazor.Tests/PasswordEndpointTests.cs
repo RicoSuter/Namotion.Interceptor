@@ -1,8 +1,5 @@
 using System.Net;
-using HomeBlaze.Authentication.Data;
 using HomeBlaze.Authorization;
-using Microsoft.AspNetCore.Identity;
-using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 using static HomeBlaze.Authentication.Blazor.Tests.AccountTestForms;
 
@@ -120,7 +117,7 @@ public class PasswordEndpointTests
         // Assert
         var error = Assert.Single(await TestBrowser.GetAccountErrorsAsync(response));
         Assert.Contains("10", error, StringComparison.Ordinal);
-        Assert.False(await HasPasswordAsync(host, AdminSeeding.AdminUserName));
+        Assert.Null((await FindStoredUserAsync(host, AdminSeeding.AdminUserName)).PasswordHash);
     }
 
     [Fact]
@@ -140,7 +137,7 @@ public class PasswordEndpointTests
 
         // Assert
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.False(await HasPasswordAsync(host, AdminSeeding.AdminUserName));
+        Assert.Null((await FindStoredUserAsync(host, AdminSeeding.AdminUserName)).PasswordHash);
         Assert.True(browser.HasSessionCookie);
     }
 
@@ -252,22 +249,25 @@ public class PasswordEndpointTests
         Assert.Equal(HttpStatusCode.OK, (await browser.GetAsync(BannersTestPage.Path)).StatusCode);
     }
 
-    [Fact]
-    public async Task WhenTheAdminWithoutAPasswordIsLockedOut_ThenTheyCanStillSetTheirFirstPassword()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhenAPersonWhoMustChangeThePasswordIsLockedOutByOthers_ThenTheyCanStillSetIt(bool hasInitialPassword)
     {
         // Arrange
         await using var host = await AuthenticationTestHost.StartAsync();
         using var browser = host.CreateBrowser();
-        await SignInAsync(browser, AdminSeeding.AdminUserName, string.Empty);
-        await host.LockOutAsync(AdminSeeding.AdminUserName);
+        var userName = await SignInToSetPasswordAsync(host, browser, hasInitialPassword);
+        await host.LockOutAsync(userName);
 
         // Act
         var response = await SetPasswordAsync(browser, Password);
 
         // Assert
+        Assert.True(host.GetUser(userName).IsLockedOut);
         Assert.Equal("/", await TestBrowser.GetAccountRedirectAsync(response));
         Assert.True(browser.HasSessionCookie);
-        Assert.False(host.GetUser(AdminSeeding.AdminUserName).MustChangePassword);
+        Assert.False(host.GetUser(userName).MustChangePassword);
     }
 
     [Fact]
@@ -299,21 +299,12 @@ public class PasswordEndpointTests
     {
         // Arrange
         await using var host = await AuthenticationTestHost.StartAsync();
-        var userName = AdminSeeding.AdminUserName;
-        var password = string.Empty;
-        if (hasInitialPassword)
-        {
-            var added = await host.AdministrationAsAdmin.AddUserAsync("mom", null, [BuiltInRoles.ReaderName], CancellationToken.None);
-            Assert.True(added.Succeeded, added.Error);
-            (userName, password) = ("mom", added.InitialPassword!);
-        }
-
         using var browser = host.CreateBrowser();
-        Assert.Equal("/", await TestBrowser.GetAccountRedirectAsync(await SignInAsync(browser, userName, password)));
-        var hashBefore = await GetPasswordHashAsync(host, userName);
+        var userName = await SignInToSetPasswordAsync(host, browser, hasInitialPassword);
+        var hashBefore = (await FindStoredUserAsync(host, userName)).PasswordHash;
         host.FailingUserValidator.IsRefusing = true;
         var refused = await SetPasswordAsync(browser, Password);
-        var hashAfterRefusal = await GetPasswordHashAsync(host, userName);
+        var hashAfterRefusal = (await FindStoredUserAsync(host, userName)).PasswordHash;
         host.FailingUserValidator.IsRefusing = false;
 
         // Act
@@ -342,13 +333,21 @@ public class PasswordEndpointTests
         // Assert
         Assert.Equal("/", await TestBrowser.GetAccountRedirectAsync(response));
         Assert.False(browser.HasSessionCookie);
-        Assert.False(await HasPasswordAsync(host, AdminSeeding.AdminUserName));
+        Assert.Null((await FindStoredUserAsync(host, AdminSeeding.AdminUserName)).PasswordHash);
     }
 
-    private static async Task<string?> GetPasswordHashAsync(AuthenticationTestHost host, string userName)
+    // Signs in the seeded admin with the empty password, or an added user with their initial password, and returns the name.
+    private static async Task<string> SignInToSetPasswordAsync(AuthenticationTestHost host, TestBrowser browser, bool hasInitialPassword)
     {
-        await using var scope = host.Services.CreateAsyncScope();
-        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        return (await userManager.FindByNameAsync(userName))!.PasswordHash;
+        var (userName, password) = (AdminSeeding.AdminUserName, string.Empty);
+        if (hasInitialPassword)
+        {
+            var added = await host.AdministrationAsAdmin.AddUserAsync("mom", null, [BuiltInRoles.ReaderName], CancellationToken.None);
+            Assert.True(added.Succeeded, added.Error);
+            (userName, password) = ("mom", added.InitialPassword!);
+        }
+
+        Assert.Equal("/", await TestBrowser.GetAccountRedirectAsync(await SignInAsync(browser, userName, password)));
+        return userName;
     }
 }

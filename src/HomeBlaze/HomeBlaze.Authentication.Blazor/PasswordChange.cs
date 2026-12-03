@@ -63,7 +63,7 @@ internal sealed class PasswordChange(
             return (PasswordChangeOutcome.Refused, [refusal]);
         }
 
-        var result = await StorePasswordAsync(database, userManager, user, requiresCurrentPassword, currentPassword, newPassword);
+        var result = await StorePasswordAsync(user, requiresCurrentPassword, currentPassword, newPassword);
         if (!result.Succeeded)
         {
             return await RefuseAsync(user, result);
@@ -116,11 +116,9 @@ internal sealed class PasswordChange(
         return null;
     }
 
-    // Several saves, so in one transaction: a password stored without the stamp would be refused to the person and end
-    // their session at the next stamp check.
-    private static async Task<IdentityResult> StorePasswordAsync(
-        AuthenticationDbContext database, UserManager<ApplicationUser> userManager, ApplicationUser user, bool requiresCurrentPassword,
-        string currentPassword, string newPassword)
+    // Each step stores the user with a new security stamp, which ends the other sessions of the user. Replacing a
+    // password takes two saves, so in one transaction: a user stored without the new password would be left with none.
+    private async Task<IdentityResult> StorePasswordAsync(ApplicationUser user, bool requiresCurrentPassword, string currentPassword, string newPassword)
     {
         await using var transaction = await database.Database.BeginTransactionAsync();
         IdentityResult result;
@@ -130,18 +128,12 @@ internal sealed class PasswordChange(
         }
         else
         {
+            user.ClearRequiredPasswordChange();
             result = await userManager.RemovePasswordAsync(user);
             if (result.Succeeded)
             {
                 result = await userManager.AddPasswordAsync(user, newPassword);
             }
-        }
-
-        if (result.Succeeded)
-        {
-            user.ClearRequiredPasswordChange();
-            // Also stores the cleared state, and ends the other sessions of the user.
-            result = await userManager.UpdateSecurityStampAsync(user);
         }
 
         if (result.Succeeded)
@@ -170,7 +162,7 @@ internal sealed class PasswordChange(
         if (!counted.Succeeded)
         {
             logger.LogWarning(
-                "Could not {Step} of user {UserId}: {Errors}", "count the failed access", user.Id, string.Join(", ", counted.Errors.Select(error => error.Code)));
+                "Could not count the failed access of user {UserId}: {Errors}", user.Id, string.Join(", ", counted.Errors.Select(error => error.Code)));
         }
 
         if (await userManager.IsLockedOutAsync(user))

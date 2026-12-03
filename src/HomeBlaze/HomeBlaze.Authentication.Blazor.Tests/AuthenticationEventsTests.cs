@@ -27,7 +27,6 @@ public class AuthenticationEventsTests
         Assert.True(key.Succeeded, key.Error);
         var messages = logger.Entries.Select(entry => entry.Message).ToList();
         Assert.Contains($"The user alice was changed by admin: added with the roles {BuiltInRoles.ReaderName}.", messages);
-        Assert.Contains("An initial password for alice was created by admin.", messages);
         Assert.Contains("The user alice was changed by admin: locked.", messages);
         Assert.Contains("The key of the MCP user was changed by admin: created.", messages);
         Assert.DoesNotContain(messages, message => message.Contains(added.InitialPassword!, StringComparison.Ordinal));

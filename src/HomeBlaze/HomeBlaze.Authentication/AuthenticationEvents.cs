@@ -24,10 +24,6 @@ public static partial class AuthenticationEvents
     [LoggerMessage(EventId = 3004, Level = LogLevel.Information, Message = "The user {UserName} changed their password.")]
     public static partial void PasswordChanged(ILogger logger, string userName);
 
-    /// <summary>An initial password was created for a user.</summary>
-    [LoggerMessage(EventId = 3005, Level = LogLevel.Information, Message = "An initial password for {UserName} was created by {Actor}.")]
-    public static partial void InitialPasswordCreated(ILogger logger, string userName, string actor);
-
     /// <summary>A user was added, removed, reset, locked, unlocked or given other roles.</summary>
     [LoggerMessage(EventId = 3007, Level = LogLevel.Information, Message = "The user {UserName} was changed by {Actor}: {Change}.")]
     public static partial void UserChanged(ILogger logger, string userName, string change, string actor);

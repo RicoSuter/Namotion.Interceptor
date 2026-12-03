@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using System.Text;
 using HomeBlaze.Authentication.Data;
 using HomeBlaze.Authorization;
@@ -26,13 +25,11 @@ internal enum PasswordSignInOutcome
 
 /// <summary>
 /// Signs a person in with their user name and password, or the seeded or reset administrator with the empty password
-/// until they set one. Every refusal gives <see cref="RefusalMessage"/> and takes the same work whether or not the user
-/// exists, but that of a right initial password that expired. Scoped per request.
+/// until they set one. Scoped per request.
 /// </summary>
 internal sealed class PasswordSignIn(
     UserManager<ApplicationUser> userManager,
     SignInManager<ApplicationUser> signInManager,
-    IPasswordHasher<ApplicationUser> passwordHasher,
     UserStore userStore,
     TimeProvider timeProvider,
     ILogger<PasswordSignIn> logger)
@@ -47,9 +44,6 @@ internal sealed class PasswordSignIn(
     private const string UnknownUserName = "(unknown user)";
 
     private static readonly ApplicationUser DummyUser = new();
-
-    // The authentication method Identity's PasswordSignInAsync records.
-    private static readonly Claim[] PasswordMethodClaims = [new("amr", "pwd")];
 
     // Created once with the hasher of the first refusal; a benign race creates it twice at most.
     private static string? _dummyPasswordHash;
@@ -67,7 +61,7 @@ internal sealed class PasswordSignIn(
         var user = await FindUserAsync(userName);
         if (user is null || user.IsBuiltIn)
         {
-            VerifyDummyPassword(passwordHasher, password);
+            VerifyDummyPassword(password);
             await RefuseAsync(context, user, wasLockedOut: false);
             return PasswordSignInOutcome.Refused;
         }
@@ -81,7 +75,7 @@ internal sealed class PasswordSignIn(
         // Identity verifies no hash for a user without a password or locked out.
         if (user.PasswordHash is null || wasLockedOut)
         {
-            VerifyDummyPassword(passwordHasher, password);
+            VerifyDummyPassword(password);
         }
 
         var result = await signInManager.CheckPasswordSignInAsync(user, password, lockoutOnFailure: true);
@@ -107,7 +101,7 @@ internal sealed class PasswordSignIn(
     {
         if (!user.AllowsEmptyPassword || user.PasswordHash is not null || wasLockedOut)
         {
-            VerifyDummyPassword(passwordHasher, string.Empty);
+            VerifyDummyPassword(string.Empty);
             await RefuseAsync(context, user, wasLockedOut);
             return PasswordSignInOutcome.Refused;
         }
@@ -126,7 +120,7 @@ internal sealed class PasswordSignIn(
         }
 
         var mustChangePassword = user.MustChangePassword;
-        await signInManager.SignInWithClaimsAsync(user, isPersistent && !mustChangePassword, PasswordMethodClaims);
+        await signInManager.SignInAsync(user, isPersistent && !mustChangePassword);
         await userStore.RecordSignInAsync(user.Id, CancellationToken.None);
         AuthenticationEvents.SignInSucceeded(logger, user.UserName ?? user.Id, GetRemoteAddress(context));
         return mustChangePassword ? PasswordSignInOutcome.SignedInToSetPassword : PasswordSignInOutcome.SignedIn;
@@ -155,11 +149,11 @@ internal sealed class PasswordSignIn(
 
     // Verifies the password against a fixed hash, so that refusing an attempt without verifying a stored password, such as
     // for a user who does not exist, takes as long as refusing a wrong password.
-    private static void VerifyDummyPassword(IPasswordHasher<ApplicationUser> passwordHasher, string password)
-    {
-        var dummyHash = _dummyPasswordHash ??= passwordHasher.HashPassword(DummyUser, Guid.NewGuid().ToString());
-        _ = passwordHasher.VerifyHashedPassword(DummyUser, dummyHash, password);
-    }
+    private void VerifyDummyPassword(string password) =>
+        _ = userManager.PasswordHasher.VerifyHashedPassword(DummyUser, GetDummyPasswordHash(userManager.PasswordHasher), password);
+
+    private static string GetDummyPasswordHash(IPasswordHasher<ApplicationUser> passwordHasher) =>
+        _dummyPasswordHash ??= passwordHasher.HashPassword(DummyUser, Guid.NewGuid().ToString());
 
     // Logs a refused attempt for the user, null when no user has the typed name, and a lockout the attempt started.
     private async Task RefuseAsync(HttpContext context, ApplicationUser? user, bool wasLockedOut)
