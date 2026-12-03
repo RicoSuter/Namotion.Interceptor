@@ -64,7 +64,7 @@ internal sealed class ThreadBorderRouterConnection : IDisposable
         }
         catch (HttpRequestException exception)
         {
-            throw CreateUnreachableException(GetReason(exception));
+            throw CreateUnreachableException(GetReason(exception, _socketPath));
         }
     }
 
@@ -107,12 +107,12 @@ internal sealed class ThreadBorderRouterConnection : IDisposable
         $"The Thread border router cannot be reached ({reason}). Check that its container is running, that the Thread stick " +
         "is plugged in and that the stick has Thread firmware (OpenThread RCP), which HomeBlaze cannot check itself.");
 
-    private string GetReason(HttpRequestException exception)
+    /// <summary>Gets why a request failed, in words that cannot quote an answer.</summary>
+    internal static string GetReason(HttpRequestException exception, string? socketPath)
     {
-        // .NET reports a missing socket as "Cannot assign requested address".
-        if (_socketPath is not null && !File.Exists(_socketPath))
+        if (socketPath is not null && UnixSockets.IsMissing(exception))
         {
-            return $"the socket {_socketPath} does not exist";
+            return $"the socket {socketPath} does not exist";
         }
 
         // Only a socket error's own text is shown; any other message could quote the answer.
