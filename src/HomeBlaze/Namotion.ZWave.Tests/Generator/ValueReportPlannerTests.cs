@@ -97,12 +97,13 @@ public class ValueReportPlannerTests
     }
 
     [Fact]
-    public void WhenAReportNameDoesNotMatchItsGet_ThenOverridesNameItsKeys()
+    public void WhenAReportNameAndHelpStartWithCommandClass_ThenOverridesNameItsKeysAndItsLabelLacksThePrefix()
     {
         // Act
         var plan = GetValueReport("SecurityPanelZoneSensorCommandClassSecurityPanelZoneSensorInstalledReport");
 
         // Assert
+        Assert.Equal("Security Panel Zone Sensor Installed", plan.Label);
         Assert.Equal(["Zone number"], plan.Values.Where(value => value.IsKey).Select(value => value.Name));
         Assert.Contains(plan.Values, value => value is { Name: "Number of Sensors", IsKey: false });
     }
@@ -124,6 +125,7 @@ public class ValueReportPlannerTests
     [InlineData("ConfigurationReport")]
     [InlineData("WakeUpIntervalReport")]
     [InlineData("MeterTblMonitorMeterTblCurrentDataReport")]
+    [InlineData("DcpMonitorDcpListReport")]
     [InlineData("ThermostatSetpointSupportedReport")]
     [InlineData("ThermostatSetpointCapabilitiesReport")]
     [InlineData("SensorMultilevelSupportedScaleReport")]
@@ -152,12 +154,25 @@ public class ValueReportPlannerTests
     [Fact]
     public void WhenAReportHasReservedFieldsAndReportsToFollow_ThenTheyAreNoValues()
     {
+        // Arrange
+        const string xml = """
+            <cmd_class key="0xF0" version="1" name="COMMAND_CLASS_TEST" help="Command Class Test">
+              <cmd key="0x03" name="TEST_REPORT" help="Test Report">
+                <param key="0x00" name="Reports to Follow" type="BYTE" />
+                <param key="0x01" name="Reserved" type="BYTE" />
+                <param key="0x02" name="Properties1" type="STRUCT_BYTE">
+                  <bitfield key="0x00" fieldname="Level" fieldmask="0x0F" />
+                  <bitfield key="0x01" fieldname="Reserved" fieldmask="0xF0" shifter="4" />
+                </param>
+              </cmd>
+            </cmd_class>
+            """;
+
         // Act
-        var plan = GetValueReport("DcpMonitorDcpListReport");
+        var plan = Plan(xml).Single().Commands.Single().ValueReport!;
 
         // Assert
-        Assert.DoesNotContain(plan.Values, value => value.Name == "Reports to Follow" || ZWaveNames.IsReserved(value.Name));
-        Assert.Contains(plan.Values, value => value.Name == "DCP ID");
+        Assert.Equal(["Level"], plan.Values.Select(value => value.Name));
     }
 
     [Fact]

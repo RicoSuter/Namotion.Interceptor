@@ -9,6 +9,7 @@ internal static class ValueReportPlanner
 {
     private const string ReportSuffix = "_REPORT";
     private const string GetSuffix = "_GET";
+    private const string CommandClassPrefix = "Command Class ";
 
     private static readonly string[] LeftOutLabels = ["Reports to Follow", "Not Used"];
     private static readonly string[] ExcludedReportSuffixes = ["_CAPABILITY_REPORT", "_CAPABILITIES_REPORT", "_LOGGING_REPORT"];
@@ -200,6 +201,11 @@ internal static class ValueReportPlanner
         }
     }
 
-    // TrimEnd: some helps have two spaces before "Report".
-    private static string GetReportLabel(string help) => (help.EndsWith(" Report", StringComparison.Ordinal) ? help[..^" Report".Length] : help).TrimEnd();
+    // Some helps have two spaces before "Report", and one starts with "Command Class ".
+    private static string GetReportLabel(string help)
+    {
+        var label = help.EndsWith(" Report", StringComparison.Ordinal) ? help[..^" Report".Length] : help;
+        label = label.StartsWith(CommandClassPrefix, StringComparison.Ordinal) ? label[CommandClassPrefix.Length..] : label;
+        return label.TrimEnd();
+    }
 }
