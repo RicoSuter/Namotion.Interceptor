@@ -280,16 +280,16 @@ Readings without a contract go to `Values` (`ZWaveValue` with `Label`, `Value`, 
 
 ### Values of Other Command Classes
 
-Every other report that carries readings, such as Thermostat Setpoint, Thermostat Mode, Door Lock or Protection, also adds entries to `Values`, as no component maps it. The refresh reads the values that the device answers without parameters, and the device's own reports keep them current. Each value of a report gets one entry, named `"{endpoint}-{name}"`, where the name is made of:
+Every other report that carries readings, such as Thermostat Setpoint, Thermostat Mode or Protection, also adds entries to `Values`, as no component maps it. The refresh reads the values that the device answers without parameters and each thermostat setpoint, humidity setpoint and color component that the device supports, and the device's own reports keep them current. Each value of a report gets one entry, named `"{endpoint}-{name}"`, where the name joins these parts with `-`:
 
-- the report's name from the Z-Wave definitions without "Report", such as `Thermostat Setpoint` or `Door Lock Operation`,
-- the label or number of each field that tells instances apart, such as the setpoint type `Heating 1`,
-- the field's label when the report has more than one value, such as `Current Door Lock Mode`,
-- `scale {n}` when the unit of the scale is unknown, so that two scales never share an entry.
+- the report's id, its name in the Z-Wave library without "Report", such as `ThermostatSetpoint` or `SwitchColor`,
+- the id of each field that tells instances apart, such as the setpoint type `Heating1`, or its number when the value has no name, such as the color component `2` (red),
+- the field's id, such as `Value` or `CurrentValue`,
+- `Scale{n}` for a decimal with a scale, so that °C and °F never share an entry.
 
-For example `"0-Thermostat Setpoint Heating 1"` holds 21.5 in °C, `"0-Thermostat Mode"` holds 1 with the text `Heat`, and `"1-Door Lock Operation Current Door Lock Mode"` holds 255 with the text `Door Secured`. `Label` is the name without the endpoint, `Value` the number, `Text` the label of a named value, and `Unit` the unit of a decimal. A flag is 1 or 0. These entries show the Tune icon. The device widget does not show them; the subject browser shows them as children of the device, with their history.
+For example `"0-ThermostatSetpoint-Heating1-Value-Scale0"` holds 21.5 in °C, `"0-ThermostatMode-Mode"` holds 1 with the text `Heat`, and `"0-SwitchColor-2-CurrentValue"` holds the level of red. The ids come from the Z-Wave library, not from the labels of the Z-Wave definitions, so a better label does not change a name. `Label`, also the title, is built from these labels: the report's label, the label or number of each field that tells instances apart, the field's label when the report has more than one value, and `scale {n}` when the unit of the scale is unknown, such as `Thermostat Setpoint Heating 1`. `Value` is the number, `Text` the label of a named value, and `Unit` the unit of a decimal. A flag is 1 or 0. These entries show the Tune icon. The device widget does not show them; the subject browser shows them as children of the device, with their history.
 
-An entry appears with the first report after the interview of the device is complete, and stays when the device is interviewed again or the stick reconnects. When two values would get the same name, the first entry keeps its value. Not included are the command classes without readings (associations, configuration, versions, security, schedules, user codes and the like), the supported and capability reports, byte blocks other than decimal values, and repeated groups such as the objects of an indicator.
+An entry appears with the first report after the interview of the device is complete, and stays when the device is interviewed again or the stick reconnects. Not included are the command classes without readings (associations, configuration, versions, security, schedules, user codes and the like), the tariff, rate table and prepayment command classes and Thermostat Setback, the supported, capability, log and configuration reports, a report whose field that tells instances apart is not supported or reserved, such as setpoint type 0, byte blocks other than decimal values, and repeated groups such as the objects of an indicator.
 
 ## Interview and Node Cache
 
@@ -313,10 +313,9 @@ These features are not supported yet and may follow later:
 - **Replacing a failed device** with a new one that takes over its node ID. Add the new device on its own instead. It gets its own node ID, so set its name again and update what points to the old device, such as pages and automations.
 - **Rebuilding routes** (healing the network), for example after devices were moved. The hub sends its commands with automatic routing, so the stick tries other routes when it cannot reach a device on the known one.
 - **S0 and S2 encryption**, see [Supported Devices](#supported-devices).
-- **Values of other command classes are read only.** Setting a thermostat setpoint or a door lock mode needs typed support, which may follow later.
-- **After a restart,** the values of other command classes come back with the next refresh. A value that the refresh can't read, such as a thermostat setpoint, appears once the device reports it.
+- **Values of other command classes are read only.** Setting them needs typed support.
+- **After a restart,** the values of other command classes come back with the next refresh. A value whose Get needs a parameter other than a thermostat or humidity setpoint type or a color component appears once the device reports it.
 - **Labels of these values** come from the Z-Wave definitions and can read technically, such as `Local Protection State`.
-- **A scale without a known unit** shows the number without a unit, in its own entry.
 
 Adding and removing devices also has these limits:
 
