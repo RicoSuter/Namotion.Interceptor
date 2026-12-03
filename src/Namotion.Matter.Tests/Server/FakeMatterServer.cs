@@ -55,8 +55,6 @@ public sealed class FakeMatterServer : IAsyncDisposable
 
     public static JsonObject CreateServerInfo(int schemaVersion, int minSupportedSchemaVersion) => new()
     {
-        ["fabric_id"] = 1,
-        ["compressed_fabric_id"] = 18446744073709551615UL,
         ["schema_version"] = schemaVersion,
         ["min_supported_schema_version"] = minSupportedSchemaVersion,
         ["sdk_version"] = "fake/1.0",

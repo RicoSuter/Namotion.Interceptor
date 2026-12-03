@@ -385,11 +385,20 @@ public class MatterServerControllerRequestTests
         Assert.Same(closeError, exception.InnerException);
     }
 
-    public static TheoryData<string> MalformedPayloads => ["leaves a struct open", "closes a struct it did not open", "writes no value", "writes two values"];
-
     [Theory]
-    [MemberData(nameof(MalformedPayloads))]
-    public async Task WhenPayloadDoesNotWriteExactlyOneBalancedValue_ThenArgumentExceptionIsThrownBeforeSending(string mistake)
+    [InlineData("writes no value")]
+    [InlineData("writes two values")]
+    [InlineData("leaves a struct open")]
+    [InlineData("closes a struct it did not open")]
+    [InlineData("closes a struct with the end of a list")]
+    [InlineData("closes a list with the end of a struct")]
+    [InlineData("writes a field name before the value")]
+    [InlineData("writes a field name after the value")]
+    [InlineData("writes a field name inside a list")]
+    [InlineData("writes a struct field without a name")]
+    [InlineData("writes a field name without a value")]
+    [InlineData("nests lists deeper than 64 levels")]
+    public async Task WhenPayloadIsMalformed_ThenArgumentExceptionIsThrownBeforeSending(string mistake)
     {
         // Arrange
         await using var session = await FakeMatterServer.StartAndConnectAsync();
@@ -397,6 +406,12 @@ public class MatterServerControllerRequestTests
         {
             switch (mistake)
             {
+                case "writes no value":
+                    break;
+                case "writes two values":
+                    writer.WriteUInt64(1);
+                    writer.WriteUInt64(2);
+                    break;
                 case "leaves a struct open":
                     writer.WriteStartStruct();
                     writer.WriteFieldName(0, "level");
@@ -406,9 +421,52 @@ public class MatterServerControllerRequestTests
                     writer.WriteUInt64(1);
                     writer.WriteEndStruct();
                     break;
-                case "writes two values":
+                case "closes a struct with the end of a list":
+                    writer.WriteStartStruct();
+                    writer.WriteEndList();
+                    break;
+                case "closes a list with the end of a struct":
+                    writer.WriteStartList();
+                    writer.WriteEndStruct();
+                    break;
+                case "writes a field name before the value":
+                    writer.WriteFieldName(0, "level");
                     writer.WriteUInt64(1);
-                    writer.WriteUInt64(2);
+                    break;
+                case "writes a field name after the value":
+                    writer.WriteUInt64(1);
+                    writer.WriteFieldName(0, "level");
+                    break;
+                case "writes a field name inside a list":
+                    writer.WriteStartList();
+                    writer.WriteFieldName(0, "level");
+                    writer.WriteUInt64(1);
+                    writer.WriteEndList();
+                    break;
+                case "writes a struct field without a name":
+                    writer.WriteStartStruct();
+                    writer.WriteUInt64(1);
+                    writer.WriteEndStruct();
+                    break;
+                case "writes a field name without a value":
+                    writer.WriteStartStruct();
+                    writer.WriteFieldName(0, "level");
+                    writer.WriteEndStruct();
+                    break;
+                case "nests lists deeper than 64 levels":
+                    for (var level = 0; level < 65; level++)
+                    {
+                        writer.WriteStartList();
+                    }
+
+                    for (var level = 0; level < 65; level++)
+                    {
+                        writer.WriteEndList();
+                    }
+
+                    break;
+                default:
+                    Assert.Fail($"Unknown case '{mistake}'.");
                     break;
             }
         });

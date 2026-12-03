@@ -49,7 +49,6 @@ internal sealed class MatterNodeBuilder
     {
         ["node_id"] = _nodeId,
         ["available"] = _available,
-        ["is_bridge"] = false,
         ["attributes"] = _attributes.DeepClone(),
         ["endpoint_parents"] = _parents.DeepClone()
     };

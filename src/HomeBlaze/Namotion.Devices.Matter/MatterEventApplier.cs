@@ -146,8 +146,9 @@ internal sealed class MatterEventApplier(MatterController controller, ILogger lo
         }
         else if (!device.IsConnected && node.IsConnected)
         {
-            // The server does not resend unchanged attributes of a bridged device that is reachable again.
-            Refresh(node.NodeId);
+            // The server does not resend unchanged attributes of a bridged device that is reachable again. The node
+            // arrives as an update in the event channel, so this call does not wait for it.
+            _ = RefreshAsync(node.NodeId);
         }
     }
 
@@ -166,17 +167,11 @@ internal sealed class MatterEventApplier(MatterController controller, ILogger lo
         }
     }
 
-    private void Refresh(ulong nodeId)
-    {
-        // The node arrives as an update in the event channel, so this call does not wait for it.
-        _ = RefreshAsync(nodeId);
-    }
-
     private async Task RefreshAsync(ulong nodeId)
     {
         try
         {
-            await controller.GetConnection().RefreshNodeAsync(nodeId).ConfigureAwait(false);
+            await controller.RequestAsync(connection => connection.RefreshNodeAsync(nodeId)).ConfigureAwait(false);
         }
         catch (Exception exception)
         {

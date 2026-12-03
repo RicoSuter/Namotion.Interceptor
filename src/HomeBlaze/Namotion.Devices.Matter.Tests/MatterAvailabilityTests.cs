@@ -101,6 +101,29 @@ public class MatterAvailabilityTests
     }
 
     [Fact]
+    public async Task WhenConnectionClosesWhileARefreshWaits_ThenTheFailureIsLoggedInPlainWords()
+    {
+        // Arrange
+        var logger = new RecordingLogger<MatterController>();
+        await using var session = await MatterTestSession.StartAsync(logger, CreateBridge().Build());
+        session.Server.LeaveUnansweredRequestsOpen = true;
+        await session.SendAndWaitAsync("attribute_updated", new JsonArray(9, "2/57/17", false));
+        await session.Server.SendEventAsync("attribute_updated", new JsonArray(9, "2/57/17", true));
+        await session.Server.ReadRequestAsync("get_node");
+
+        // Act
+        await session.Controller.ApplyConfigurationAsync(CancellationToken.None);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => logger.Entries.Any(IsRefreshFailure));
+        var entry = Assert.Single(logger.Entries, IsRefreshFailure);
+        Assert.Equal("The connection to the Matter server was closed.", entry.Exception?.Message);
+    }
+
+    private static bool IsRefreshFailure((LogLevel Level, string Message, Exception? Exception) entry)
+        => entry.Message.StartsWith("Refreshing", StringComparison.Ordinal);
+
+    [Fact]
     public async Task WhenConnectionIsLost_ThenNodesReportDisconnectedAndReadingsAreNull()
     {
         // Arrange

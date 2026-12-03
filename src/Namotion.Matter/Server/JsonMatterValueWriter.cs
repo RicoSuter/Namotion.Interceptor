@@ -5,9 +5,15 @@ namespace Namotion.Matter.Server;
 /// <summary>Writes values in the matterjs-server JSON form, where struct fields are keyed by name.</summary>
 internal sealed class JsonMatterValueWriter : IMatterValueWriter
 {
+    private const int MaxDepth = 64;
+
     private readonly Utf8JsonWriter _writer;
     private readonly int _depth;
+
+    // Bit n is set when the container at payload depth n + 1 is a list rather than a struct.
+    private ulong _lists;
     private bool _hasValue;
+    private bool _hasFieldName;
 
     // Once set, writes are dropped: Utf8JsonWriter would close the enclosing object, or fail with InvalidOperationException.
     private string? _mistake;
@@ -19,7 +25,7 @@ internal sealed class JsonMatterValueWriter : IMatterValueWriter
     }
 
     /// <summary>Writes a property with a payload as its value; a null payload is written as an empty struct.</summary>
-    /// <exception cref="ArgumentException">The payload wrote no value or more than one, left a struct or list open, or closed one it did not open.</exception>
+    /// <exception cref="ArgumentException">The payload is malformed, see <see cref="WriteValue"/>.</exception>
     public static void WriteProperty(Utf8JsonWriter writer, string propertyName, IMatterPayload? payload)
     {
         writer.WritePropertyName(propertyName);
@@ -27,7 +33,10 @@ internal sealed class JsonMatterValueWriter : IMatterValueWriter
     }
 
     /// <summary>Writes a payload as the next value.</summary>
-    /// <exception cref="ArgumentException">The payload wrote no value or more than one, left a struct or list open, or closed one it did not open.</exception>
+    /// <exception cref="ArgumentException">
+    /// The payload wrote no value or more than one, left a struct or list open, closed one it did not open or with the
+    /// end of the other kind, wrote a field name outside a struct or without a value, or a struct field without a name.
+    /// </exception>
     public static void WriteValue(Utf8JsonWriter writer, IMatterPayload payload)
     {
         var valueWriter = new JsonMatterValueWriter(writer);
@@ -48,130 +57,122 @@ internal sealed class JsonMatterValueWriter : IMatterValueWriter
         }
     }
 
-    public void WriteNull()
-    {
-        if (CanWriteValue())
-        {
-            _writer.WriteNullValue();
-        }
-    }
+    public void WriteNull() => Value()?.WriteNullValue();
 
-    public void WriteBoolean(bool value)
-    {
-        if (CanWriteValue())
-        {
-            _writer.WriteBooleanValue(value);
-        }
-    }
+    public void WriteBoolean(bool value) => Value()?.WriteBooleanValue(value);
 
-    public void WriteInt64(long value)
-    {
-        if (CanWriteValue())
-        {
-            _writer.WriteNumberValue(value);
-        }
-    }
+    public void WriteInt64(long value) => Value()?.WriteNumberValue(value);
 
-    public void WriteUInt64(ulong value)
-    {
-        if (CanWriteValue())
-        {
-            _writer.WriteNumberValue(value);
-        }
-    }
+    public void WriteUInt64(ulong value) => Value()?.WriteNumberValue(value);
 
-    public void WriteDouble(double value)
-    {
-        if (CanWriteValue())
-        {
-            _writer.WriteNumberValue(value);
-        }
-    }
+    public void WriteDouble(double value) => Value()?.WriteNumberValue(value);
 
-    public void WriteString(string value)
-    {
-        if (CanWriteValue())
-        {
-            _writer.WriteStringValue(value);
-        }
-    }
+    public void WriteString(string value) => Value()?.WriteStringValue(value);
 
-    public void WriteBytes(ReadOnlySpan<byte> value)
-    {
-        if (CanWriteValue())
-        {
-            _writer.WriteBase64StringValue(value);
-        }
-    }
+    public void WriteBytes(ReadOnlySpan<byte> value) => Value()?.WriteBase64StringValue(value);
 
-    public void WriteStartStruct()
-    {
-        if (CanWriteValue())
-        {
-            _writer.WriteStartObject();
-        }
-    }
+    public void WriteStartStruct() => Open(isList: false)?.WriteStartObject();
 
-    public void WriteEndStruct()
-    {
-        if (CanClose())
-        {
-            _writer.WriteEndObject();
-        }
-    }
+    public void WriteEndStruct() => Close(isList: false)?.WriteEndObject();
 
-    public void WriteStartList()
-    {
-        if (CanWriteValue())
-        {
-            _writer.WriteStartArray();
-        }
-    }
+    public void WriteStartList() => Open(isList: true)?.WriteStartArray();
 
-    public void WriteEndList()
-    {
-        if (CanClose())
-        {
-            _writer.WriteEndArray();
-        }
-    }
+    public void WriteEndList() => Close(isList: true)?.WriteEndArray();
 
-    public void WriteFieldName(uint tag, string name)
-    {
-        if (_mistake is null)
-        {
-            _writer.WritePropertyName(name);
-        }
-    }
+    public void WriteFieldName(uint tag, string name) => FieldName()?.WritePropertyName(name);
 
-    private bool CanWriteValue()
+    private int Depth => _writer.CurrentDepth - _depth;
+
+    private bool IsInList => (_lists & (1UL << (Depth - 1))) != 0;
+
+    /// <summary>Starts a value; returns the writer, or null once a mistake is recorded.</summary>
+    private Utf8JsonWriter? Value()
     {
         if (_mistake is not null)
         {
-            return false;
+            return null;
         }
 
-        if (_writer.CurrentDepth == _depth)
+        if (Depth == 0)
         {
             if (_hasValue)
             {
-                _mistake = "The payload wrote more than one value.";
-                return false;
+                return Fail("The payload wrote more than one value.");
             }
 
             _hasValue = true;
         }
-
-        return true;
-    }
-
-    private bool CanClose()
-    {
-        if (_mistake is null && _writer.CurrentDepth == _depth)
+        else if (!_hasFieldName && !IsInList)
         {
-            _mistake = "The payload closed a struct or list it did not open.";
+            return Fail("The payload wrote a struct field without a name.");
         }
 
-        return _mistake is null;
+        _hasFieldName = false;
+        return _writer;
+    }
+
+    private Utf8JsonWriter? Open(bool isList)
+    {
+        var depth = Depth;
+        if (Value() is null)
+        {
+            return null;
+        }
+
+        if (depth == MaxDepth)
+        {
+            return Fail("The payload nests structs and lists deeper than 64 levels.");
+        }
+
+        _lists = isList ? _lists | (1UL << depth) : _lists & ~(1UL << depth);
+        return _writer;
+    }
+
+    /// <summary>Ends a struct or list; returns the writer, or null once a mistake is recorded.</summary>
+    private Utf8JsonWriter? Close(bool isList)
+    {
+        if (_mistake is not null)
+        {
+            return null;
+        }
+
+        if (Depth == 0)
+        {
+            return Fail("The payload closed a struct or list it did not open.");
+        }
+
+        if (IsInList != isList)
+        {
+            return Fail("The payload closed a struct with the end of a list, or a list with the end of a struct.");
+        }
+
+        return _hasFieldName ? Fail("The payload wrote a field name without a value.") : _writer;
+    }
+
+    private Utf8JsonWriter? FieldName()
+    {
+        if (_mistake is not null)
+        {
+            return null;
+        }
+
+        if (Depth == 0 || IsInList)
+        {
+            return Fail("The payload wrote a field name outside a struct.");
+        }
+
+        if (_hasFieldName)
+        {
+            return Fail("The payload wrote a field name without a value.");
+        }
+
+        _hasFieldName = true;
+        return _writer;
+    }
+
+    private Utf8JsonWriter? Fail(string mistake)
+    {
+        _mistake = mistake;
+        return null;
     }
 }
