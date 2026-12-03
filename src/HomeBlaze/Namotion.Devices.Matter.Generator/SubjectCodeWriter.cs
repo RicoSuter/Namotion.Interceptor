@@ -257,9 +257,11 @@ public static class SubjectCodeWriter
         if (HasFieldByFieldForm(command))
         {
             var fields = command.Fields.Where(IsSimple).ToArray();
+            var optionalBitmaps = fields.Where(field => operations.OptionalBitmaps.Contains($"{cluster.Name}.{command.Name}.{field.Name}")).ToHashSet();
             var parameters = string.Concat(fields.Select(field =>
-                $"{SubjectTypes.GetParameterTypeName(field.Type, owner => QualifyOwner(owner, cluster))}{(field.IsNullable || field.IsOptional ? "?" : "")} {ParameterName(field.Name)}, "));
-            var initializers = fields.Select(field => $"{field.Name} = {SubjectTypes.GetParameterConversion(field.Type, ParameterName(field.Name))}");
+                $"{SubjectTypes.GetParameterTypeName(field.Type, owner => QualifyOwner(owner, cluster))}{(field.IsNullable || field.IsOptional || optionalBitmaps.Contains(field) ? "?" : "")} {ParameterName(field.Name)}, "));
+            var initializers = fields.Select(field =>
+                $"{field.Name} = {SubjectTypes.GetParameterConversion(field.Type, ParameterName(field.Name))}{(optionalBitmaps.Contains(field) ? " ?? 0" : "")}");
             var payload = command.Payload is null ? "null" : $"new {GetTypeName(command.Payload, cluster)} {{ {string.Join(", ", initializers)} }}";
             WriteCommandMethod(writer, cluster, command, parameters, payload, GetOperationAttribute(cluster, command, operations));
         }
@@ -427,6 +429,23 @@ public static class SubjectCodeWriter
             {
                 throw new InvalidDataException($"The confirmed command '{name}' gets no [Operation].");
             }
+        }
+
+        foreach (var name in operations.OptionalBitmaps)
+        {
+            ValidateOptionalBitmap(clusters, operations, name);
+        }
+    }
+
+    private static void ValidateOptionalBitmap(IReadOnlyList<ClusterDefinition> clusters, OperationLists operations, string name)
+    {
+        var parts = name.Split('.');
+        var cluster = parts.Length == 3 ? clusters.FirstOrDefault(candidate => candidate.Name == parts[0]) : null;
+        var command = cluster?.Commands.FirstOrDefault(candidate => candidate.IsRequest && candidate.Name == parts[1]);
+        var field = command?.Fields.FirstOrDefault(candidate => candidate.Name == parts[2]);
+        if (field is not { Type.Kind: TypeKind.Bitmap, IsNullable: false, IsOptional: false } || !IsOperation(cluster!, command!, operations))
+        {
+            throw new InvalidDataException($"The optional bitmap '{name}' is not a mandatory bitmap field of a command that gets an [Operation].");
         }
     }
 

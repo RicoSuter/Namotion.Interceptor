@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace Namotion.Devices.Matter.Generator;
 
-/// <summary>Which generated cluster commands get no <c>[Operation]</c>, and which require confirmation.</summary>
+/// <summary>Which generated cluster commands get no <c>[Operation]</c>, which require confirmation, and which bitmap fields may be left empty.</summary>
 public sealed class OperationLists
 {
     /// <summary>Gets the clusters (<c>Cluster</c>) and commands (<c>Cluster.Command</c>), with C# names, that get no <c>[Operation]</c>.</summary>
@@ -13,6 +13,13 @@ public sealed class OperationLists
     /// <summary>Gets the commands, as <c>Cluster.Command</c> with C# names, whose <c>[Operation]</c> requires confirmation.</summary>
     [JsonPropertyName("confirmedCommands")]
     public IReadOnlyList<string> ConfirmedCommands { get; init; } = [];
+
+    /// <summary>
+    /// Gets the bitmap fields, as <c>Cluster.Command.Field</c> with C# names, whose operation parameter may be left empty,
+    /// which sends no flags.
+    /// </summary>
+    [JsonPropertyName("optionalBitmaps")]
+    public IReadOnlyList<string> OptionalBitmaps { get; init; } = [];
 
     /// <summary>Loads the lists embedded in the generator.</summary>
     public static OperationLists LoadBuiltIn()
