@@ -239,27 +239,6 @@ public class ThreadBorderRouterRaceTests
     }
 
     [Fact]
-    public async Task WhenTheServerDisconnects_ThenAnUnsolvedProblemIsNotLoggedAsSolved()
-    {
-        // Arrange: without the server, the next check cannot tell whether the server still has a network
-        await using var router = await FakeThreadBorderRouter.StartAsync();
-        await using var session = await ThreadBorderRouterTestSession.CreateAsync(router.Url);
-        session.Server.ServerInfo!["thread_credentials_set"] = true;
-        session.Controller.RetryInterval = TimeSpan.FromHours(1);
-        await session.StartControllerAsync();
-        await session.WaitForIdleChecksAsync();
-        session.Server.CloseClient();
-        await AsyncTestHelpers.WaitUntilAsync(() => !session.Controller.IsConnected);
-
-        // Act
-        await session.CheckOnceAsync();
-
-        // Assert
-        Assert.Contains(session.Logger.Entries, entry => entry.Text.Contains("no new network was created", StringComparison.Ordinal));
-        Assert.DoesNotContain(session.Logger.Entries, entry => entry.Text.Contains("works again", StringComparison.Ordinal));
-    }
-
-    [Fact]
     public async Task WhenAChangedServerUrlIsApplied_ThenTheControllerConnectsToTheNewServer()
     {
         // Arrange

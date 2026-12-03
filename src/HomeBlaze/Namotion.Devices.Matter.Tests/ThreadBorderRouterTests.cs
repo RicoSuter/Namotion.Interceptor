@@ -426,7 +426,6 @@ public class ThreadBorderRouterTests
         Assert.Contains("no answer within 10 seconds", problem, StringComparison.Ordinal);
         Assert.Null(session.Controller.ThreadProblem);
         Assert.Single(session.Logger.Entries, entry => entry.Text.Contains("no answer within", StringComparison.Ordinal));
-        Assert.Contains(session.Logger.Entries, entry => entry.Text.Contains("works again", StringComparison.Ordinal));
     }
 
     [Fact]

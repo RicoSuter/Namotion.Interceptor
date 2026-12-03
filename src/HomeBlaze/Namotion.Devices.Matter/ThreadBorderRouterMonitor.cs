@@ -119,32 +119,27 @@ internal sealed class ThreadBorderRouterMonitor(MatterController controller, ILo
             "The URL of the Thread border router is not valid. Enter a unix:///path, http://host:port or https://host URL.");
 
         using var client = new ThreadBorderRouterClient(url, TimeProvider);
-        var serverResult = ThreadServerResult.Done;
+        string? serverProblem = null;
         var dataset = await client.GetActiveDatasetAsync(cancellationToken);
         if (dataset is null)
         {
-            (dataset, serverResult) = await CreateNetworkAsync(client, session, cancellationToken);
+            (dataset, serverProblem) = await CreateNetworkAsync(client, session, cancellationToken);
         }
 
         var (state, stateProblem) = await EnsureEnabledAsync(client, dataset, cancellationToken);
         if (dataset is not null)
         {
-            serverResult = await _datasetSync.SendAsync(session, dataset, cancellationToken);
+            serverProblem = await _datasetSync.SendAsync(session, dataset, cancellationToken);
         }
 
         var (firmware, firmwareProblem) = await GetFirmwareAsync(client, cancellationToken);
 
         // Nothing of a check that was canceled by now may be shown.
         cancellationToken.ThrowIfCancellationRequested();
-        var problem = serverResult.Problem ?? stateProblem ?? firmwareProblem;
+        var problem = serverProblem ?? stateProblem ?? firmwareProblem;
         var datasetId = session.Connection is { } connection ? _datasetSync.GetEntryId(connection) : null;
         controller.ApplyThreadBorderRouter(state, dataset?.NetworkName, firmware, problem, datasetId);
-
-        // Without the server, the check cannot tell whether an earlier problem is solved.
-        if (problem is not null || serverResult.IsDone)
-        {
-            LogProblem(problem);
-        }
+        LogProblem(problem);
     }
 
     /// <summary>Gets the state, after turning Thread on when this controller created the network.</summary>
@@ -178,7 +173,7 @@ internal sealed class ThreadBorderRouterMonitor(MatterController controller, ILo
     /// Creates a network when the server has none. Between the server's answer and the border router's write, another
     /// client can still give the server one, or the connection can be lost without being noticed yet.
     /// </summary>
-    private async Task<(ThreadDataset? Dataset, ThreadServerResult Result)> CreateNetworkAsync(
+    private async Task<(ThreadDataset? Dataset, string? Problem)> CreateNetworkAsync(
         ThreadBorderRouterClient client, MatterSession session, CancellationToken cancellationToken)
     {
         // 0xFFFF is the broadcast PAN ID; the upper bound is exclusive.
@@ -187,10 +182,10 @@ internal sealed class ThreadBorderRouterMonitor(MatterController controller, ILo
 
         // The last step before the write. A session that is replaced from here on cancels the token, which also
         // prevents a write that has not started.
-        var result = await ThreadDatasetSync.CheckHasNoNetworkAsync(session, cancellationToken);
-        if (!result.IsDone)
+        var (canCreate, problem) = await ThreadDatasetSync.CheckHasNoNetworkAsync(session, cancellationToken);
+        if (!canCreate)
         {
-            return (null, result);
+            return (null, problem);
         }
 
         _createdNetworkName = networkName;
@@ -201,9 +196,8 @@ internal sealed class ThreadBorderRouterMonitor(MatterController controller, ILo
 
         var dataset = await client.GetActiveDatasetAsync(cancellationToken);
         return (dataset, dataset is not null
-            ? result
-            : ThreadServerResult.Failed(
-                "The border router did not accept a new Thread network, because Thread is turned on without one. Restart the border router."));
+            ? null
+            : "The border router did not accept a new Thread network, because Thread is turned on without one. Restart the border router.");
     }
 
     /// <summary>Gets the firmware version. A failure does not keep the check from passing the dataset on.</summary>
@@ -239,21 +233,12 @@ internal sealed class ThreadBorderRouterMonitor(MatterController controller, ILo
         }
     }
 
+    /// <summary>Logs a new problem once, not on every check; a check without one forgets it.</summary>
     private void LogProblem(string? problem)
     {
-        // Each problem once, not on every check.
-        if (problem == _loggedProblem)
-        {
-            return;
-        }
-
-        if (problem is not null)
+        if (problem is not null && problem != _loggedProblem)
         {
             logger.LogWarning("{Problem}", problem);
-        }
-        else
-        {
-            logger.LogInformation("The Thread border router works again.");
         }
 
         _loggedProblem = problem;
