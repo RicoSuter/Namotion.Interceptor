@@ -142,6 +142,19 @@ public class ThreadDatasetEntryTests
     }
 
     [Fact]
+    public async Task WhenTheEntryIsNotKnownYetAndTheCodeNamesNeitherWay_ThenThePlanSaysThatInsteadOfWaiting()
+    {
+        // Arrange
+        await using var session = await StartWithoutEntryAsync(capabilities: 0, isDefaultSet: true);
+
+        // Act
+        var plan = await session.Controller.PlanCommissioningAsync(QrCode, CancellationToken.None);
+
+        // Assert
+        Assert.Contains("names neither Bluetooth nor the network", plan.Problem, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task WhenTheEntryIsBeingWrittenAndTheServerHasADefaultDataset_ThenABluetoothOnlyCodeWaits()
     {
         // Arrange: the border router is fine, but the server does not answer the write of the entry yet
