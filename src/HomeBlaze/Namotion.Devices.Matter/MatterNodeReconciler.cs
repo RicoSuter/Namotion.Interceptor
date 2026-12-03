@@ -23,8 +23,9 @@ internal static class MatterNodeReconciler
         var parts = new Dictionary<ushort, Dictionary<ushort, MatterDevice>>();
         foreach (var endpointDevice in endpointDevices)
         {
-            // Parents come first, so the parent device is already reconciled.
-            var parent = endpointDevice.ParentDevice == 0 ? null : devices[endpointDevice.ParentDevice];
+            // Parents come first, so the parent device is already reconciled; only parents that form a cycle are not,
+            // and the endpoint whose parent is missing becomes a top-level device.
+            var parent = devices.GetValueOrDefault(endpointDevice.ParentDevice);
             var device = ReconcileDevice(subject, parent, endpointDevice, node);
             devices[endpointDevice.Endpoint] = device;
             device.Clusters = Keep(device.Clusters, ReconcileClusters(subject, endpointDevice.Endpoint, clusters[endpointDevice.Endpoint], device.Clusters));
@@ -34,7 +35,7 @@ internal static class MatterNodeReconciler
             }
             else
             {
-                GetOrAdd(parts, endpointDevice.ParentDevice)[endpointDevice.Endpoint] = device;
+                GetOrAdd(parts, parent.EndpointNumber)[endpointDevice.Endpoint] = device;
             }
         }
 

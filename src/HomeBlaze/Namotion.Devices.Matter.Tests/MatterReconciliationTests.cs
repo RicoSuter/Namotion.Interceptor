@@ -87,6 +87,25 @@ public class MatterReconciliationTests
     }
 
     [Fact]
+    public async Task WhenEndpointParentsFormACycle_ThenTheFirstEndpointIsTopLevelAndTheOtherNodesAreApplied()
+    {
+        // Arrange: endpoint 1's parent is 2 and endpoint 2's parent is 1
+        var cyclic = new MatterNodeBuilder(8)
+            .Endpoint(1, 2, [DeviceTypes.OnOffLight], OnOff.Id)
+            .Endpoint(2, 1, [DeviceTypes.OnOffLight], OnOff.Id)
+            .Build();
+
+        // Act
+        await using var session = await MatterTestSession.StartAsync(cyclic, MatterNodeBuilder.CreateLight().Build());
+
+        // Assert
+        Assert.Equal([7UL, 8UL], session.Controller.Nodes.Keys.Order());
+        var device = Assert.Single(session.Controller.Nodes[8].Devices);
+        Assert.Equal(1, device.Key);
+        Assert.Equal([(ushort)2], device.Value.Parts.Keys);
+    }
+
+    [Fact]
     public async Task WhenEndpointListsItsClusters_ThenClustersAreOrderedByIdAndTitledWithTheirNames()
     {
         // Arrange
