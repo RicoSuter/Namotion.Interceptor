@@ -188,9 +188,34 @@ public class MatterAvailabilityTests
         }
 
         // Assert
-        var expected = $"The socket {socketPath} does not exist. Start the Matter server (compose profile `matter`).";
+        var expected = $"The socket {socketPath} does not exist. Start the Matter server (compose profile \"matter\").";
         Assert.Equal(expected, statusMessage);
-        Assert.Contains(expected, Assert.Single(logger.Entries, entry => entry.Level >= LogLevel.Warning).Message, StringComparison.Ordinal);
+        var warning = Assert.Single(logger.Entries, entry => entry.Level >= LogLevel.Warning).Message;
+        Assert.StartsWith($"The connection to the Matter server failed: {expected} (", warning, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task WhenSocketUrlHasAHost_ThenStatusSaysTheUrlIsNotValidInsteadOfConnecting()
+    {
+        // Arrange
+        using var controller = new MatterController(new RecordingLogger<MatterController>()) { ServerUrl = "unix://data/Matter/Server/matter.sock" };
+        ((IInterceptorSubject)controller).Context.AddFallbackContext(InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry());
+
+        // Act
+        await controller.StartAsync(CancellationToken.None);
+        string? statusMessage;
+        try
+        {
+            await AsyncTestHelpers.WaitUntilAsync(() => controller.Status == HomeBlaze.Abstractions.ServiceStatus.Error);
+            statusMessage = controller.StatusMessage;
+        }
+        finally
+        {
+            await controller.StopAsync(CancellationToken.None);
+        }
+
+        // Assert
+        Assert.Equal("'unix://data/Matter/Server/matter.sock' is not a valid server URL. Enter the socket as an absolute path: unix:///path/to/socket.", statusMessage);
     }
 
     [Fact]

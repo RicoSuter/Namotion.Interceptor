@@ -141,43 +141,43 @@ public partial class LevelControlCluster : MatterCluster
 
     /// <summary>Invokes the MoveToLevel command (0x0000).</summary>
     [Operation(Title = "Move to level")]
-    public Task MoveToLevelAsync(int level, int? transitionTime, Definition.OptionsBitmap? optionsMask, Definition.OptionsBitmap? optionsOverride, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.MoveToLevel, Definition.CommandNames.MoveToLevel, new Definition.MoveToLevelRequest { Level = ToUInt8(level, nameof(level)), TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask ?? default, OptionsOverride = optionsOverride ?? default }, cancellationToken);
+    public Task MoveToLevelAsync(int level, int? transitionTime, Definition.OptionsBitmap optionsMask, Definition.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.MoveToLevel, Definition.CommandNames.MoveToLevel, new Definition.MoveToLevelRequest { Level = ToUInt8(level, nameof(level)), TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask, OptionsOverride = optionsOverride }, cancellationToken);
 
     /// <summary>Invokes the Move command (0x0001).</summary>
     [Operation(Title = "Move")]
-    public Task MoveAsync(Definition.MoveModeEnum moveMode, int? rate, Definition.OptionsBitmap? optionsMask, Definition.OptionsBitmap? optionsOverride, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.Move, Definition.CommandNames.Move, new Definition.MoveRequest { MoveMode = moveMode, Rate = ToUInt8(rate, nameof(rate)), OptionsMask = optionsMask ?? default, OptionsOverride = optionsOverride ?? default }, cancellationToken);
+    public Task MoveAsync(Definition.MoveModeEnum moveMode, int? rate, Definition.OptionsBitmap optionsMask, Definition.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.Move, Definition.CommandNames.Move, new Definition.MoveRequest { MoveMode = moveMode, Rate = ToUInt8(rate, nameof(rate)), OptionsMask = optionsMask, OptionsOverride = optionsOverride }, cancellationToken);
 
     /// <summary>Invokes the Step command (0x0002).</summary>
     [Operation(Title = "Step")]
-    public Task StepAsync(Definition.StepModeEnum stepMode, int stepSize, int? transitionTime, Definition.OptionsBitmap? optionsMask, Definition.OptionsBitmap? optionsOverride, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.Step, Definition.CommandNames.Step, new Definition.StepRequest { StepMode = stepMode, StepSize = ToUInt8(stepSize, nameof(stepSize)), TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask ?? default, OptionsOverride = optionsOverride ?? default }, cancellationToken);
+    public Task StepAsync(Definition.StepModeEnum stepMode, int stepSize, int? transitionTime, Definition.OptionsBitmap optionsMask, Definition.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.Step, Definition.CommandNames.Step, new Definition.StepRequest { StepMode = stepMode, StepSize = ToUInt8(stepSize, nameof(stepSize)), TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask, OptionsOverride = optionsOverride }, cancellationToken);
 
     /// <summary>Invokes the Stop command (0x0003).</summary>
     [Operation(Title = "Stop")]
-    public Task StopAsync(Definition.OptionsBitmap? optionsMask, Definition.OptionsBitmap? optionsOverride, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.Stop, Definition.CommandNames.Stop, new Definition.StopRequest { OptionsMask = optionsMask ?? default, OptionsOverride = optionsOverride ?? default }, cancellationToken);
+    public Task StopAsync(Definition.OptionsBitmap optionsMask, Definition.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.Stop, Definition.CommandNames.Stop, new Definition.StopRequest { OptionsMask = optionsMask, OptionsOverride = optionsOverride }, cancellationToken);
 
     /// <summary>Invokes the MoveToLevelWithOnOff command (0x0004).</summary>
     [Operation(Title = "Move to level with on/off")]
-    public Task MoveToLevelWithOnOffAsync(int level, int? transitionTime, Definition.OptionsBitmap? optionsMask, Definition.OptionsBitmap? optionsOverride, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.MoveToLevelWithOnOff, Definition.CommandNames.MoveToLevelWithOnOff, new Definition.MoveToLevelRequest { Level = ToUInt8(level, nameof(level)), TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask ?? default, OptionsOverride = optionsOverride ?? default }, cancellationToken);
+    public Task MoveToLevelWithOnOffAsync(int level, int? transitionTime, Definition.OptionsBitmap optionsMask, Definition.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.MoveToLevelWithOnOff, Definition.CommandNames.MoveToLevelWithOnOff, new Definition.MoveToLevelRequest { Level = ToUInt8(level, nameof(level)), TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask, OptionsOverride = optionsOverride }, cancellationToken);
 
     /// <summary>Invokes the MoveWithOnOff command (0x0005).</summary>
     [Operation(Title = "Move with on/off")]
-    public Task MoveWithOnOffAsync(Definition.MoveModeEnum moveMode, int? rate, Definition.OptionsBitmap? optionsMask, Definition.OptionsBitmap? optionsOverride, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.MoveWithOnOff, Definition.CommandNames.MoveWithOnOff, new Definition.MoveRequest { MoveMode = moveMode, Rate = ToUInt8(rate, nameof(rate)), OptionsMask = optionsMask ?? default, OptionsOverride = optionsOverride ?? default }, cancellationToken);
+    public Task MoveWithOnOffAsync(Definition.MoveModeEnum moveMode, int? rate, Definition.OptionsBitmap optionsMask, Definition.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.MoveWithOnOff, Definition.CommandNames.MoveWithOnOff, new Definition.MoveRequest { MoveMode = moveMode, Rate = ToUInt8(rate, nameof(rate)), OptionsMask = optionsMask, OptionsOverride = optionsOverride }, cancellationToken);
 
     /// <summary>Invokes the StepWithOnOff command (0x0006).</summary>
     [Operation(Title = "Step with on/off")]
-    public Task StepWithOnOffAsync(Definition.StepModeEnum stepMode, int stepSize, int? transitionTime, Definition.OptionsBitmap? optionsMask, Definition.OptionsBitmap? optionsOverride, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.StepWithOnOff, Definition.CommandNames.StepWithOnOff, new Definition.StepRequest { StepMode = stepMode, StepSize = ToUInt8(stepSize, nameof(stepSize)), TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask ?? default, OptionsOverride = optionsOverride ?? default }, cancellationToken);
+    public Task StepWithOnOffAsync(Definition.StepModeEnum stepMode, int stepSize, int? transitionTime, Definition.OptionsBitmap optionsMask, Definition.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.StepWithOnOff, Definition.CommandNames.StepWithOnOff, new Definition.StepRequest { StepMode = stepMode, StepSize = ToUInt8(stepSize, nameof(stepSize)), TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask, OptionsOverride = optionsOverride }, cancellationToken);
 
     /// <summary>Invokes the StopWithOnOff command (0x0007).</summary>
     [Operation(Title = "Stop with on/off")]
-    public Task StopWithOnOffAsync(Definition.OptionsBitmap? optionsMask, Definition.OptionsBitmap? optionsOverride, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.StopWithOnOff, Definition.CommandNames.StopWithOnOff, new Definition.StopRequest { OptionsMask = optionsMask ?? default, OptionsOverride = optionsOverride ?? default }, cancellationToken);
+    public Task StopWithOnOffAsync(Definition.OptionsBitmap optionsMask, Definition.OptionsBitmap optionsOverride, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.StopWithOnOff, Definition.CommandNames.StopWithOnOff, new Definition.StopRequest { OptionsMask = optionsMask, OptionsOverride = optionsOverride }, cancellationToken);
 
     /// <summary>Invokes the MoveToClosestFrequency command (0x0008).</summary>
     [Operation(Title = "Move to closest frequency")]

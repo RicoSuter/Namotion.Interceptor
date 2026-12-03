@@ -85,8 +85,8 @@ public partial class RefrigeratorAlarmCluster : MatterCluster, IObservable<Refri
 
     /// <summary>Invokes the Reset command (0x0000).</summary>
     [Operation(Title = "Reset")]
-    public Task ResetAsync(Definition.AlarmBitmap? alarms, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.Reset, Definition.CommandNames.Reset, new Definition.ResetRequest { Alarms = alarms ?? default }, cancellationToken);
+    public Task ResetAsync(Definition.AlarmBitmap alarms, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.Reset, Definition.CommandNames.Reset, new Definition.ResetRequest { Alarms = alarms }, cancellationToken);
 }
 
 /// <summary>The Notify event (0x0000) of the RefrigeratorAlarm cluster.</summary>

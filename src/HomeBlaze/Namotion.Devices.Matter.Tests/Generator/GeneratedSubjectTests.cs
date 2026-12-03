@@ -22,6 +22,19 @@ public class GeneratedSubjectTests
     }
 
     [Theory]
+    [InlineData(typeof(BooleanStateConfigurationCluster), nameof(BooleanStateConfigurationCluster.EnableDisableAlarmAsync))]
+    [InlineData(typeof(TemperatureAlarmCluster), nameof(TemperatureAlarmCluster.ModifyEnabledAlarmsAsync))]
+    public void WhenCommandTakesAMandatoryBitmap_ThenItsParameterIsRequired(Type clusterType, string methodName)
+    {
+        // Act
+        var parameter = clusterType.GetMethod(methodName)!.GetParameters()[0];
+
+        // Assert
+        Assert.True(parameter.ParameterType.IsEnum);
+        Assert.False(parameter.HasDefaultValue);
+    }
+
+    [Theory]
     [InlineData(typeof(OnOffCluster), nameof(OnOffCluster.OnAsync), true, false)]
     [InlineData(typeof(LevelControlCluster), nameof(LevelControlCluster.MoveToLevelWithOnOffAsync), true, false)]
     [InlineData(typeof(DoorLockCluster), nameof(DoorLockCluster.UnlockDoorAsync), true, true)]
