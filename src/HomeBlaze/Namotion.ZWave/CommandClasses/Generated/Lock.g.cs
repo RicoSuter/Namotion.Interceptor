@@ -129,11 +129,14 @@ public sealed partial record LockReport : IZWaveCommand<LockReport>, IZWaveValue
     }
 
     /// <inheritdoc />
+    string IZWaveValueReport.Id => "Lock";
+
+    /// <inheritdoc />
     string IZWaveValueReport.Label => "Lock";
 
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new("Lock State", LockState, null, null, false, null),
+        new() { Id = "LockState", Name = "Lock State", Number = LockState },
     ];
 }

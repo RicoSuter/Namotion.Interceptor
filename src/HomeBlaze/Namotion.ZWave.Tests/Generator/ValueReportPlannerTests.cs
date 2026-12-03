@@ -28,6 +28,7 @@ public class ValueReportPlannerTests
         var plan = GetValueReport("ThermostatSetpointReport");
 
         // Assert
+        Assert.Equal("ThermostatSetpoint", plan.Id);
         Assert.Equal("Thermostat Setpoint", plan.Label);
         Assert.Equal(["Setpoint Type"], plan.Values.Where(value => value.IsKey).Select(value => value.Name));
         Assert.Null(plan.ParameterlessGet);

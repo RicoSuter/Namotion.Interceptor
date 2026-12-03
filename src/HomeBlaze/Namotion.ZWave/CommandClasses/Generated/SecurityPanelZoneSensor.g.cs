@@ -105,13 +105,16 @@ public sealed partial record SecurityPanelZoneSensorCommandClassSecurityPanelZon
     }
 
     /// <inheritdoc />
+    string IZWaveValueReport.Id => "SecurityPanelZoneSensorCommandClassSecurityPanelZoneSensorInstalled";
+
+    /// <inheritdoc />
     string IZWaveValueReport.Label => "Security Panel Zone Sensor Installed";
 
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new("Zone number", ZoneNumber, null, null, true, null),
-        new("Number of Sensors", NumberOfSensors, null, null, false, null),
+        new() { Id = "ZoneNumber", Name = "Zone number", Number = ZoneNumber, IsKey = true },
+        new() { Id = "NumberOfSensors", Name = "Number of Sensors", Number = NumberOfSensors },
     ];
 }
 
@@ -227,14 +230,17 @@ public sealed partial record SecurityPanelZoneSensorTypeReport : IZWaveCommand<S
     }
 
     /// <inheritdoc />
+    string IZWaveValueReport.Id => "SecurityPanelZoneSensorType";
+
+    /// <inheritdoc />
     string IZWaveValueReport.Label => "Security Panel Zone Sensor Type";
 
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new("Zone Number", ZoneNumber, null, null, true, null),
-        new("Sensor Number", SensorNumber, null, null, true, null),
-        new("ZWave Alarm Type", ZWaveAlarmType, null, null, false, null),
+        new() { Id = "ZoneNumber", Name = "Zone Number", Number = ZoneNumber, IsKey = true },
+        new() { Id = "SensorNumber", Name = "Sensor Number", Number = SensorNumber, IsKey = true },
+        new() { Id = "ZWaveAlarmType", Name = "ZWave Alarm Type", Number = ZWaveAlarmType },
     ];
 }
 
@@ -366,15 +372,18 @@ public sealed partial record SecurityPanelZoneSensorStateReport : IZWaveCommand<
     }
 
     /// <inheritdoc />
+    string IZWaveValueReport.Id => "SecurityPanelZoneSensorState";
+
+    /// <inheritdoc />
     string IZWaveValueReport.Label => "Security Panel Zone Sensor State";
 
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new("Zone Number", ZoneNumber, null, null, true, null),
-        new("Sensor Number", SensorNumber, null, null, true, null),
-        new("ZWave Alarm Type", ZWaveAlarmType, null, null, false, null),
-        new("ZWave Alarm Event", ZWaveAlarmEvent, null, null, false, null),
-        new("Event Parameters", EventParameters, null, null, false, null),
+        new() { Id = "ZoneNumber", Name = "Zone Number", Number = ZoneNumber, IsKey = true },
+        new() { Id = "SensorNumber", Name = "Sensor Number", Number = SensorNumber, IsKey = true },
+        new() { Id = "ZWaveAlarmType", Name = "ZWave Alarm Type", Number = ZWaveAlarmType },
+        new() { Id = "ZWaveAlarmEvent", Name = "ZWave Alarm Event", Number = ZWaveAlarmEvent },
+        new() { Id = "EventParameters", Name = "Event Parameters", Number = EventParameters },
     ];
 }

@@ -100,10 +100,11 @@ internal sealed record EnumLabelsPlan(string EnumName, IReadOnlyList<EnumMemberP
 /// <summary>
 /// The values of a report, in the order of its members, and the parameterless Get that the refresh sends for it.
 /// </summary>
+/// <param name="Id">The record name without "Report", such as "ThermostatSetpoint".</param>
 /// <param name="Label">The command's help text without "Report", such as "Thermostat Setpoint".</param>
 /// <param name="Values">The values, keys included, in the order of the record's members.</param>
 /// <param name="HasUnitTable">Whether the record's ScaleDefinition gives the unit of its decimals.</param>
-internal sealed record ValueReportPlan(string Label, IReadOnlyList<ReportValuePlan> Values, bool HasUnitTable)
+internal sealed record ValueReportPlan(string Id, string Label, IReadOnlyList<ReportValuePlan> Values, bool HasUnitTable)
 {
     /// <summary>Gets the Get of the report when it has no members, or null.</summary>
     public CommandPlan? ParameterlessGet { get; init; }

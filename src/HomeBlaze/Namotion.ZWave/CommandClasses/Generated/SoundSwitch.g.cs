@@ -85,12 +85,15 @@ public sealed partial record SoundSwitchTonesNumberReport : IZWaveCommand<SoundS
     }
 
     /// <inheritdoc />
+    string IZWaveValueReport.Id => "SoundSwitchTonesNumber";
+
+    /// <inheritdoc />
     string IZWaveValueReport.Label => "Sound Switch Tones Number";
 
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new("Supported Tones", SupportedTones, null, null, false, null),
+        new() { Id = "SupportedTones", Name = "Supported Tones", Number = SupportedTones },
     ];
 }
 
@@ -200,13 +203,16 @@ public sealed partial record SoundSwitchToneInfoReport : IZWaveCommand<SoundSwit
     }
 
     /// <inheritdoc />
+    string IZWaveValueReport.Id => "SoundSwitchToneInfo";
+
+    /// <inheritdoc />
     string IZWaveValueReport.Label => "Sound Switch Tone Info";
 
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new("Tone Identifier", ToneIdentifier, null, null, true, null),
-        new("Tone Duration", ToneDuration, null, null, false, null),
+        new() { Id = "ToneIdentifier", Name = "Tone Identifier", Number = ToneIdentifier, IsKey = true },
+        new() { Id = "ToneDuration", Name = "Tone Duration", Number = ToneDuration },
     ];
 
     /// <summary>
@@ -509,12 +515,15 @@ public sealed partial record SoundSwitchTonePlayReport : IZWaveCommand<SoundSwit
     }
 
     /// <inheritdoc />
+    string IZWaveValueReport.Id => "SoundSwitchTonePlay";
+
+    /// <inheritdoc />
     string IZWaveValueReport.Label => "Sound Switch Tone Play";
 
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new("Tone Identifier", ToneIdentifier, null, null, false, null),
-        new("Play Command Tone Volume", PlayCommandToneVolume, null, null, false, null),
+        new() { Id = "ToneIdentifier", Name = "Tone Identifier", Number = ToneIdentifier },
+        new() { Id = "PlayCommandToneVolume", Name = "Play Command Tone Volume", Number = PlayCommandToneVolume },
     ];
 }

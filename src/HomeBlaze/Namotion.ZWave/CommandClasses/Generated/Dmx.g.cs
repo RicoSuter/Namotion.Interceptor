@@ -145,13 +145,16 @@ public sealed partial record DmxAddressReport : IZWaveCommand<DmxAddressReport>,
     }
 
     /// <inheritdoc />
+    string IZWaveValueReport.Id => "DmxAddress";
+
+    /// <inheritdoc />
     string IZWaveValueReport.Label => "DMX Address";
 
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new("Page ID", PageId, null, null, false, null),
-        new("Channel ID", ChannelId, null, null, false, null),
+        new() { Id = "PageId", Name = "Page ID", Number = PageId },
+        new() { Id = "ChannelId", Name = "Channel ID", Number = ChannelId },
     ];
 }
 

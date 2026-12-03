@@ -215,12 +215,15 @@ public sealed partial record SimpleAvControlReport : IZWaveCommand<SimpleAvContr
     }
 
     /// <inheritdoc />
+    string IZWaveValueReport.Id => "SimpleAvControl";
+
+    /// <inheritdoc />
     string IZWaveValueReport.Label => "Simple Av Control";
 
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new("Number of reports", NumberOfReports, null, null, false, null),
+        new() { Id = "NumberOfReports", Name = "Number of reports", Number = NumberOfReports },
     ];
 }
 

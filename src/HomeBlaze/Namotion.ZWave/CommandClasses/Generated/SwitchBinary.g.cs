@@ -231,19 +231,22 @@ public sealed partial record SwitchBinaryReport : IZWaveCommand<SwitchBinaryRepo
     }
 
     /// <inheritdoc />
+    string IZWaveValueReport.Id => "SwitchBinary";
+
+    /// <inheritdoc />
     string IZWaveValueReport.Label => "Switch Binary";
 
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new("Current Value", (byte)CurrentValue, ZWaveEnumLabels.Get(CurrentValue), null, false, null),
-        new("Target Value", (byte?)TargetValue, ZWaveEnumLabels.Get(TargetValue), null, false, null),
-        new("Duration", (byte?)Duration, ZWaveEnumLabels.Get(Duration), null, false, null),
+        new() { Id = "CurrentValue", Name = "Current Value", Number = (byte)CurrentValue, Text = ZWaveEnumLabels.Get(CurrentValue), TextId = ZWaveEnumLabels.GetId(CurrentValue) },
+        new() { Id = "TargetValue", Name = "Target Value", Number = (byte?)TargetValue, Text = ZWaveEnumLabels.Get(TargetValue), TextId = ZWaveEnumLabels.GetId(TargetValue) },
+        new() { Id = "Duration", Name = "Duration", Number = (byte?)Duration, Text = ZWaveEnumLabels.Get(Duration), TextId = ZWaveEnumLabels.GetId(Duration) },
     ];
 }
 
 /// <summary>
-/// The zwave.xml labels of the enum values that value reports give as text.
+/// The zwave.xml labels and the member names of the enum values that value reports give as text.
 /// </summary>
 internal static partial class ZWaveEnumLabels
 {
@@ -259,6 +262,17 @@ internal static partial class ZWaveEnumLabels
     };
 
     /// <summary>
+    /// Gets the member name of a SwitchBinaryCurrentValue value that has a label, or null.
+    /// </summary>
+    public static string? GetId(SwitchBinaryCurrentValue? value) => value switch
+    {
+        SwitchBinaryCurrentValue.Off => "Off",
+        SwitchBinaryCurrentValue.Unknown => "Unknown",
+        SwitchBinaryCurrentValue.On => "On",
+        _ => null
+    };
+
+    /// <summary>
     /// Gets the label of a SwitchBinaryReportDuration value, or null for a value without one.
     /// </summary>
     public static string? Get(SwitchBinaryReportDuration? value) => value switch
@@ -269,12 +283,32 @@ internal static partial class ZWaveEnumLabels
     };
 
     /// <summary>
+    /// Gets the member name of a SwitchBinaryReportDuration value that has a label, or null.
+    /// </summary>
+    public static string? GetId(SwitchBinaryReportDuration? value) => value switch
+    {
+        SwitchBinaryReportDuration.AlreadyAtTheTargetValue => "AlreadyAtTheTargetValue",
+        SwitchBinaryReportDuration.UnknownDuration => "UnknownDuration",
+        _ => null
+    };
+
+    /// <summary>
     /// Gets the label of a SwitchBinaryTargetValue value, or null for a value without one.
     /// </summary>
     public static string? Get(SwitchBinaryTargetValue? value) => value switch
     {
         SwitchBinaryTargetValue.Off => "Off (0%)",
         SwitchBinaryTargetValue.On => "On (100%)",
+        _ => null
+    };
+
+    /// <summary>
+    /// Gets the member name of a SwitchBinaryTargetValue value that has a label, or null.
+    /// </summary>
+    public static string? GetId(SwitchBinaryTargetValue? value) => value switch
+    {
+        SwitchBinaryTargetValue.Off => "Off",
+        SwitchBinaryTargetValue.On => "On",
         _ => null
     };
 }

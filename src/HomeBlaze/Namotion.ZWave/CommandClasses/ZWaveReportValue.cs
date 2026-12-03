@@ -3,10 +3,29 @@ namespace Namotion.ZWave.CommandClasses;
 /// <summary>
 /// A value of an <see cref="IZWaveValueReport"/>.
 /// </summary>
-/// <param name="Name">The label of the field in zwave.xml, such as "Setpoint Type".</param>
-/// <param name="Number">The number: an integer, 1 or 0 for a flag, or a decimal; null when the report lacks the field or a decimal's size is not 1 to 4 bytes.</param>
-/// <param name="Text">The label of a named value, such as "Heating 1"; null for a number without a name.</param>
-/// <param name="Unit">The unit of a decimal from its scale, such as "°C"; null when the scale has no known unit or the value is not a decimal.</param>
-/// <param name="IsKey">Whether the value identifies the instance that the other values of the report belong to, such as the setpoint type.</param>
-/// <param name="Scale">The scale of a decimal, which tells it apart from the same value in another scale; null for other values.</param>
-public readonly record struct ZWaveReportValue(string Name, decimal? Number, string? Text, string? Unit, bool IsKey, int? Scale);
+public readonly record struct ZWaveReportValue
+{
+    /// <summary>Gets the stable name of the field, the property of the report record, such as "SetpointType".</summary>
+    public required string Id { get; init; }
+
+    /// <summary>Gets the label of the field in zwave.xml, such as "Setpoint Type".</summary>
+    public required string Name { get; init; }
+
+    /// <summary>Gets the number: an integer, 1 or 0 for a flag, or a decimal; null when the report lacks the field or a decimal's size is not 1 to 4 bytes.</summary>
+    public decimal? Number { get; init; }
+
+    /// <summary>Gets the label of a named value in zwave.xml, such as "Heating 1"; null for a number without a name.</summary>
+    public string? Text { get; init; }
+
+    /// <summary>Gets the stable name of a named value, the member of its enum, such as "Heating1"; null when <see cref="Text"/> is null.</summary>
+    public string? TextId { get; init; }
+
+    /// <summary>Gets the unit of a decimal from its scale, such as "°C"; null when the scale has no known unit or the value is not a decimal.</summary>
+    public string? Unit { get; init; }
+
+    /// <summary>Gets whether the value identifies the instance that the other values of the report belong to, such as the setpoint type.</summary>
+    public bool IsKey { get; init; }
+
+    /// <summary>Gets the scale of a decimal, which tells it apart from the same value in another scale; null for other values.</summary>
+    public int? Scale { get; init; }
+}

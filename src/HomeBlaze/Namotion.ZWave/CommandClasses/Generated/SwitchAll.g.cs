@@ -152,12 +152,15 @@ public sealed partial record SwitchAllReport : IZWaveCommand<SwitchAllReport>, I
     }
 
     /// <inheritdoc />
+    string IZWaveValueReport.Id => "SwitchAll";
+
+    /// <inheritdoc />
     string IZWaveValueReport.Label => "Switch All";
 
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new("Mode", (byte)Mode, ZWaveEnumLabels.Get(Mode), null, false, null),
+        new() { Id = "Mode", Name = "Mode", Number = (byte)Mode, Text = ZWaveEnumLabels.Get(Mode), TextId = ZWaveEnumLabels.GetId(Mode) },
     ];
 }
 
@@ -226,7 +229,7 @@ public sealed partial record SwitchAllOff : IZWaveCommand<SwitchAllOff>
 }
 
 /// <summary>
-/// The zwave.xml labels of the enum values that value reports give as text.
+/// The zwave.xml labels and the member names of the enum values that value reports give as text.
 /// </summary>
 internal static partial class ZWaveEnumLabels
 {
@@ -239,6 +242,18 @@ internal static partial class ZWaveEnumLabels
         SwitchAllMode.ExcludedFromTheAllOnFunctionalityButNotAllOff => "excluded from the all on functionality but not all off",
         SwitchAllMode.ExcludedFromTheAllOffFunctionalityButNotAllOn => "excluded from the all off functionality but not all on",
         SwitchAllMode.IncludedInTheAllOnAllOffFunctionality => "included in the all on/all off functionality",
+        _ => null
+    };
+
+    /// <summary>
+    /// Gets the member name of a SwitchAllMode value that has a label, or null.
+    /// </summary>
+    public static string? GetId(SwitchAllMode? value) => value switch
+    {
+        SwitchAllMode.ExcludedFromTheAllOnAllOffFunctionality => "ExcludedFromTheAllOnAllOffFunctionality",
+        SwitchAllMode.ExcludedFromTheAllOnFunctionalityButNotAllOff => "ExcludedFromTheAllOnFunctionalityButNotAllOff",
+        SwitchAllMode.ExcludedFromTheAllOffFunctionalityButNotAllOn => "ExcludedFromTheAllOffFunctionalityButNotAllOn",
+        SwitchAllMode.IncludedInTheAllOnAllOffFunctionality => "IncludedInTheAllOnAllOffFunctionality",
         _ => null
     };
 }

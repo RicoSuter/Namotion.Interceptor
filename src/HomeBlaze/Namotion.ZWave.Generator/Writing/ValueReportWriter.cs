@@ -13,6 +13,9 @@ internal static class ValueReportWriter
     {
         writer.Line();
         writer.Line("/// <inheritdoc />");
+        writer.Line($"string IZWaveValueReport.Id => {CSharpText.Literal(plan.Id)};");
+        writer.Line();
+        writer.Line("/// <inheritdoc />");
         writer.Line($"string IZWaveValueReport.Label => {CSharpText.Literal(plan.Label)};");
         writer.Line();
         writer.Line("/// <inheritdoc />");
@@ -32,10 +35,10 @@ internal static class ValueReportWriter
         }
     }
 
-    /// <summary>Writes the labels of the enums whose values are texts of value reports, one overload per enum.</summary>
+    /// <summary>Writes the labels and member names of the enums whose values are texts of value reports, one overload per enum.</summary>
     public static void WriteEnumLabels(CodeWriter writer, IReadOnlyList<EnumLabelsPlan> enums)
     {
-        writer.Summary("The zwave.xml labels of the enum values that value reports give as text.");
+        writer.Summary("The zwave.xml labels and the member names of the enum values that value reports give as text.");
         writer.Line("internal static partial class ZWaveEnumLabels");
         writer.Open();
         for (var index = 0; index < enums.Count; index++)
@@ -56,6 +59,17 @@ internal static class ValueReportWriter
 
             writer.Line("_ => null");
             writer.Close(";");
+            writer.Line();
+            writer.Summary($"Gets the member name of a {labels.EnumName} value that has a label, or null.");
+            writer.Line($"public static string? GetId({labels.EnumName}? value) => value switch");
+            writer.Open();
+            foreach (var member in labels.Members)
+            {
+                writer.Line($"{labels.EnumName}.{member.Name} => {CSharpText.Literal(member.Name)},");
+            }
+
+            writer.Line("_ => null");
+            writer.Close(";");
         }
 
         writer.Close();
@@ -66,10 +80,38 @@ internal static class ValueReportWriter
         writer.Line("[");
         foreach (var value in plan.Values)
         {
-            writer.Line($"    new({CSharpText.Literal(value.Name)}, {GetNumber(value)}, {GetText(value)}, {GetUnit(value, plan)}, {(value.IsKey ? "true" : "false")}, {GetScale(value)}),");
+            writer.Line($"    new() {{ {string.Join(", ", GetInitializers(value, plan))} }},");
         }
 
         writer.Line("];");
+    }
+
+    // Members that keep their default value are left out.
+    private static IEnumerable<string> GetInitializers(ReportValuePlan value, ValueReportPlan plan)
+    {
+        yield return $"Id = {CSharpText.Literal(value.Member.Name)}";
+        yield return $"Name = {CSharpText.Literal(value.Name)}";
+        yield return $"Number = {GetNumber(value)}";
+        if (value.Labels is not null)
+        {
+            yield return $"Text = ZWaveEnumLabels.Get({value.Member.Name})";
+            yield return $"TextId = ZWaveEnumLabels.GetId({value.Member.Name})";
+        }
+
+        if (value.Kind == ReportValueKind.Decimal && plan.HasUnitTable)
+        {
+            yield return $"Unit = {UnitLocal}";
+        }
+
+        if (value.IsKey)
+        {
+            yield return "IsKey = true";
+        }
+
+        if (value.ScaleExpression is { } scale)
+        {
+            yield return $"Scale = (int?){scale}";
+        }
     }
 
     private static string GetNumber(ReportValuePlan value)
@@ -84,11 +126,4 @@ internal static class ValueReportWriter
             _ => $"({(member.IsNullable ? "byte?" : "byte")}){member.Name}"
         };
     }
-
-    private static string GetText(ReportValuePlan value) => value.Labels is null ? "null" : $"ZWaveEnumLabels.Get({value.Member.Name})";
-
-    private static string GetUnit(ReportValuePlan value, ValueReportPlan plan) => value.Kind == ReportValueKind.Decimal && plan.HasUnitTable ? UnitLocal : "null";
-
-    private static string GetScale(ReportValuePlan value)
-        => value.ScaleExpression is { } scale ? $"(int?){scale}" : "null";
 }

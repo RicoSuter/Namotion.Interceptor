@@ -128,17 +128,20 @@ public sealed partial record ThermostatFanStateReport : IZWaveCommand<Thermostat
     }
 
     /// <inheritdoc />
+    string IZWaveValueReport.Id => "ThermostatFanState";
+
+    /// <inheritdoc />
     string IZWaveValueReport.Label => "Thermostat Fan State";
 
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new("Fan Operating State", (byte)FanOperatingState, ZWaveEnumLabels.Get(FanOperatingState), null, false, null),
+        new() { Id = "FanOperatingState", Name = "Fan Operating State", Number = (byte)FanOperatingState, Text = ZWaveEnumLabels.Get(FanOperatingState), TextId = ZWaveEnumLabels.GetId(FanOperatingState) },
     ];
 }
 
 /// <summary>
-/// The zwave.xml labels of the enum values that value reports give as text.
+/// The zwave.xml labels and the member names of the enum values that value reports give as text.
 /// </summary>
 internal static partial class ZWaveEnumLabels
 {
@@ -156,6 +159,23 @@ internal static partial class ZWaveEnumLabels
         ThermostatFanStateFanOperatingState.RightLeftCirculation => "Right-Left Circulation",
         ThermostatFanStateFanOperatingState.UpDownCirculation => "Up-Down Circulation",
         ThermostatFanStateFanOperatingState.QuietCirculation => "Quiet Circulation",
+        _ => null
+    };
+
+    /// <summary>
+    /// Gets the member name of a ThermostatFanStateFanOperatingState value that has a label, or null.
+    /// </summary>
+    public static string? GetId(ThermostatFanStateFanOperatingState? value) => value switch
+    {
+        ThermostatFanStateFanOperatingState.Idle => "Idle",
+        ThermostatFanStateFanOperatingState.Running => "Running",
+        ThermostatFanStateFanOperatingState.RunningHigh => "RunningHigh",
+        ThermostatFanStateFanOperatingState.RunningMedium => "RunningMedium",
+        ThermostatFanStateFanOperatingState.Circulation => "Circulation",
+        ThermostatFanStateFanOperatingState.HumidityCirculation => "HumidityCirculation",
+        ThermostatFanStateFanOperatingState.RightLeftCirculation => "RightLeftCirculation",
+        ThermostatFanStateFanOperatingState.UpDownCirculation => "UpDownCirculation",
+        ThermostatFanStateFanOperatingState.QuietCirculation => "QuietCirculation",
         _ => null
     };
 }

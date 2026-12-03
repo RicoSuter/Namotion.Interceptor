@@ -285,13 +285,16 @@ public sealed partial record HumidityControlSetpointReport : IZWaveCommand<Humid
     }
 
     /// <inheritdoc />
+    string IZWaveValueReport.Id => "HumidityControlSetpoint";
+
+    /// <inheritdoc />
     string IZWaveValueReport.Label => "Humidity Control Setpoint";
 
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new("Setpoint Type", (byte)SetpointType, ZWaveEnumLabels.Get(SetpointType), null, true, null),
-        new("Value", ZWaveReportValues.DecodeNumber(Value, Precision), null, null, false, (int?)Scale),
+        new() { Id = "SetpointType", Name = "Setpoint Type", Number = (byte)SetpointType, Text = ZWaveEnumLabels.Get(SetpointType), TextId = ZWaveEnumLabels.GetId(SetpointType), IsKey = true },
+        new() { Id = "Value", Name = "Value", Number = ZWaveReportValues.DecodeNumber(Value, Precision), Scale = (int?)Scale },
     ];
 
     /// <summary>
@@ -655,7 +658,7 @@ public sealed partial record HumidityControlSetpointCapabilitiesReport : IZWaveC
 }
 
 /// <summary>
-/// The zwave.xml labels of the enum values that value reports give as text.
+/// The zwave.xml labels and the member names of the enum values that value reports give as text.
 /// </summary>
 internal static partial class ZWaveEnumLabels
 {
@@ -663,6 +666,17 @@ internal static partial class ZWaveEnumLabels
     /// Gets the label of a HumidityControlSetpointSetpointType value, or null for a value without one.
     /// </summary>
     public static string? Get(HumidityControlSetpointSetpointType? value) => value switch
+    {
+        HumidityControlSetpointSetpointType.Humidifier => "Humidifier",
+        HumidityControlSetpointSetpointType.Dehumidifier => "Dehumidifier",
+        HumidityControlSetpointSetpointType.Auto => "Auto",
+        _ => null
+    };
+
+    /// <summary>
+    /// Gets the member name of a HumidityControlSetpointSetpointType value that has a label, or null.
+    /// </summary>
+    public static string? GetId(HumidityControlSetpointSetpointType? value) => value switch
     {
         HumidityControlSetpointSetpointType.Humidifier => "Humidifier",
         HumidityControlSetpointSetpointType.Dehumidifier => "Dehumidifier",

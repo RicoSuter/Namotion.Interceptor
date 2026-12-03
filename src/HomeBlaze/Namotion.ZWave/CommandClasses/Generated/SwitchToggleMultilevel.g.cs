@@ -117,12 +117,15 @@ public sealed partial record SwitchToggleMultilevelReport : IZWaveCommand<Switch
     }
 
     /// <inheritdoc />
+    string IZWaveValueReport.Id => "SwitchToggleMultilevel";
+
+    /// <inheritdoc />
     string IZWaveValueReport.Label => "Switch Toggle Multilevel";
 
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new("Value", Value, null, null, false, null),
+        new() { Id = "Value", Name = "Value", Number = Value },
     ];
 }
 

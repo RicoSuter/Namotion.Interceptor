@@ -261,12 +261,15 @@ public sealed partial record ThermostatModeReport : IZWaveCommand<ThermostatMode
     }
 
     /// <inheritdoc />
+    string IZWaveValueReport.Id => "ThermostatMode";
+
+    /// <inheritdoc />
     string IZWaveValueReport.Label => "Thermostat Mode";
 
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new("Mode", (byte)Mode, ZWaveEnumLabels.Get(Mode), null, false, null),
+        new() { Id = "Mode", Name = "Mode", Number = (byte)Mode, Text = ZWaveEnumLabels.Get(Mode), TextId = ZWaveEnumLabels.GetId(Mode) },
     ];
 
     /// <summary>
@@ -379,7 +382,7 @@ public sealed partial record ThermostatModeSupportedReport : IZWaveCommand<Therm
 }
 
 /// <summary>
-/// The zwave.xml labels of the enum values that value reports give as text.
+/// The zwave.xml labels and the member names of the enum values that value reports give as text.
 /// </summary>
 internal static partial class ZWaveEnumLabels
 {
@@ -404,6 +407,30 @@ internal static partial class ZWaveEnumLabels
         ThermostatModeMode.Away => "AWAY",
         ThermostatModeMode.FullPower => "FULL POWER",
         ThermostatModeMode.ManufacturerSpecifc => "MANUFACTURER SPECIFC",
+        _ => null
+    };
+
+    /// <summary>
+    /// Gets the member name of a ThermostatModeMode value that has a label, or null.
+    /// </summary>
+    public static string? GetId(ThermostatModeMode? value) => value switch
+    {
+        ThermostatModeMode.Off => "Off",
+        ThermostatModeMode.Heat => "Heat",
+        ThermostatModeMode.Cool => "Cool",
+        ThermostatModeMode.Auto => "Auto",
+        ThermostatModeMode.AuxiliaryHeat => "AuxiliaryHeat",
+        ThermostatModeMode.Resume => "Resume",
+        ThermostatModeMode.FanOnly => "FanOnly",
+        ThermostatModeMode.Furnace => "Furnace",
+        ThermostatModeMode.DryAir => "DryAir",
+        ThermostatModeMode.MoistAir => "MoistAir",
+        ThermostatModeMode.AutoChangeover => "AutoChangeover",
+        ThermostatModeMode.EnergySaveHeat => "EnergySaveHeat",
+        ThermostatModeMode.EnergySaveCool => "EnergySaveCool",
+        ThermostatModeMode.Away => "Away",
+        ThermostatModeMode.FullPower => "FullPower",
+        ThermostatModeMode.ManufacturerSpecifc => "ManufacturerSpecifc",
         _ => null
     };
 }

@@ -161,12 +161,15 @@ public sealed partial record SecurityPanelModeReport : IZWaveCommand<SecurityPan
     }
 
     /// <inheritdoc />
+    string IZWaveValueReport.Id => "SecurityPanelMode";
+
+    /// <inheritdoc />
     string IZWaveValueReport.Label => "Security Panel Mode";
 
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new("MODE", Mode, null, null, false, null),
+        new() { Id = "Mode", Name = "MODE", Number = Mode },
     ];
 }
 

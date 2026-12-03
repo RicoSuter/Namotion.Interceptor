@@ -104,17 +104,20 @@ public sealed partial record HumidityControlOperatingStateReport : IZWaveCommand
     }
 
     /// <inheritdoc />
+    string IZWaveValueReport.Id => "HumidityControlOperatingState";
+
+    /// <inheritdoc />
     string IZWaveValueReport.Label => "Humidity Control Operating State";
 
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new("Operating State", (byte)OperatingState, ZWaveEnumLabels.Get(OperatingState), null, false, null),
+        new() { Id = "OperatingState", Name = "Operating State", Number = (byte)OperatingState, Text = ZWaveEnumLabels.Get(OperatingState), TextId = ZWaveEnumLabels.GetId(OperatingState) },
     ];
 }
 
 /// <summary>
-/// The zwave.xml labels of the enum values that value reports give as text.
+/// The zwave.xml labels and the member names of the enum values that value reports give as text.
 /// </summary>
 internal static partial class ZWaveEnumLabels
 {
@@ -122,6 +125,17 @@ internal static partial class ZWaveEnumLabels
     /// Gets the label of a HumidityControlOperatingStateOperatingState value, or null for a value without one.
     /// </summary>
     public static string? Get(HumidityControlOperatingStateOperatingState? value) => value switch
+    {
+        HumidityControlOperatingStateOperatingState.Idle => "Idle",
+        HumidityControlOperatingStateOperatingState.Humidifying => "Humidifying",
+        HumidityControlOperatingStateOperatingState.Dehumidifying => "Dehumidifying",
+        _ => null
+    };
+
+    /// <summary>
+    /// Gets the member name of a HumidityControlOperatingStateOperatingState value that has a label, or null.
+    /// </summary>
+    public static string? GetId(HumidityControlOperatingStateOperatingState? value) => value switch
     {
         HumidityControlOperatingStateOperatingState.Idle => "Idle",
         HumidityControlOperatingStateOperatingState.Humidifying => "Humidifying",

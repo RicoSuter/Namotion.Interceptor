@@ -121,15 +121,18 @@ public sealed partial record SensorAlarmReport : IZWaveCommand<SensorAlarmReport
     }
 
     /// <inheritdoc />
+    string IZWaveValueReport.Id => "SensorAlarm";
+
+    /// <inheritdoc />
     string IZWaveValueReport.Label => "Sensor Alarm";
 
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new("Source Node ID", SourceNodeId, null, null, false, null),
-        new("Sensor Type", SensorType, null, null, true, null),
-        new("Sensor State", SensorState, null, null, false, null),
-        new("Seconds", Seconds, null, null, false, null),
+        new() { Id = "SourceNodeId", Name = "Source Node ID", Number = SourceNodeId },
+        new() { Id = "SensorType", Name = "Sensor Type", Number = SensorType, IsKey = true },
+        new() { Id = "SensorState", Name = "Sensor State", Number = SensorState },
+        new() { Id = "Seconds", Name = "Seconds", Number = Seconds },
     ];
 }
 

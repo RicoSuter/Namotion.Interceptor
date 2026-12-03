@@ -198,12 +198,15 @@ public sealed partial record ThermostatHeatingModeReport : IZWaveCommand<Thermos
     }
 
     /// <inheritdoc />
+    string IZWaveValueReport.Id => "ThermostatHeatingMode";
+
+    /// <inheritdoc />
     string IZWaveValueReport.Label => "Thermostat Heating Mode";
 
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new("Mode", (byte)Mode, ZWaveEnumLabels.Get(Mode), null, false, null),
+        new() { Id = "Mode", Name = "Mode", Number = (byte)Mode, Text = ZWaveEnumLabels.Get(Mode), TextId = ZWaveEnumLabels.GetId(Mode) },
     ];
 }
 
@@ -404,13 +407,16 @@ public sealed partial record ThermostatHeatingSetpointReport : IZWaveCommand<The
     }
 
     /// <inheritdoc />
+    string IZWaveValueReport.Id => "ThermostatHeatingSetpoint";
+
+    /// <inheritdoc />
     string IZWaveValueReport.Label => "Thermostat Heating Setpoint";
 
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new("Setpoint Nr", SetpointNr, null, null, true, null),
-        new("Value", ZWaveReportValues.DecodeNumber(Value, Precision), null, null, false, (int?)Scale),
+        new() { Id = "SetpointNr", Name = "Setpoint Nr", Number = SetpointNr, IsKey = true },
+        new() { Id = "Value", Name = "Value", Number = ZWaveReportValues.DecodeNumber(Value, Precision), Scale = (int?)Scale },
     ];
 
     /// <summary>
@@ -511,12 +517,15 @@ public sealed partial record ThermostatHeatingRelayStatusReport : IZWaveCommand<
     }
 
     /// <inheritdoc />
+    string IZWaveValueReport.Id => "ThermostatHeatingRelayStatus";
+
+    /// <inheritdoc />
     string IZWaveValueReport.Label => "Thermostat Heating Relay Status";
 
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new("Relay Status", (byte)RelayStatus, ZWaveEnumLabels.Get(RelayStatus), null, false, null),
+        new() { Id = "RelayStatus", Name = "Relay Status", Number = (byte)RelayStatus, Text = ZWaveEnumLabels.Get(RelayStatus), TextId = ZWaveEnumLabels.GetId(RelayStatus) },
     ];
 }
 
@@ -640,12 +649,15 @@ public sealed partial record ThermostatHeatingStatusReport : IZWaveCommand<Therm
     }
 
     /// <inheritdoc />
+    string IZWaveValueReport.Id => "ThermostatHeatingStatus";
+
+    /// <inheritdoc />
     string IZWaveValueReport.Label => "Thermostat Heating Heating Status";
 
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new("Status", (byte)Status, ZWaveEnumLabels.Get(Status), null, false, null),
+        new() { Id = "Status", Name = "Status", Number = (byte)Status, Text = ZWaveEnumLabels.Get(Status), TextId = ZWaveEnumLabels.GetId(Status) },
     ];
 }
 
@@ -702,7 +714,7 @@ public sealed partial record ThermostatHeatingTimedOffSet : IZWaveCommand<Thermo
 }
 
 /// <summary>
-/// The zwave.xml labels of the enum values that value reports give as text.
+/// The zwave.xml labels and the member names of the enum values that value reports give as text.
 /// </summary>
 internal static partial class ZWaveEnumLabels
 {
@@ -723,6 +735,22 @@ internal static partial class ZWaveEnumLabels
     };
 
     /// <summary>
+    /// Gets the member name of a ThermostatHeatingMode value that has a label, or null.
+    /// </summary>
+    public static string? GetId(ThermostatHeatingMode? value) => value switch
+    {
+        ThermostatHeatingMode.Off => "Off",
+        ThermostatHeatingMode.OffTimed => "OffTimed",
+        ThermostatHeatingMode.Off3Hours => "Off3Hours",
+        ThermostatHeatingMode.AntiFreeze => "AntiFreeze",
+        ThermostatHeatingMode.Manual => "Manual",
+        ThermostatHeatingMode.TemporaryManual => "TemporaryManual",
+        ThermostatHeatingMode.Automatic => "Automatic",
+        ThermostatHeatingMode.ManualTimed => "ManualTimed",
+        _ => null
+    };
+
+    /// <summary>
     /// Gets the label of a ThermostatHeatingRelayStatus value, or null for a value without one.
     /// </summary>
     public static string? Get(ThermostatHeatingRelayStatus? value) => value switch
@@ -733,9 +761,29 @@ internal static partial class ZWaveEnumLabels
     };
 
     /// <summary>
+    /// Gets the member name of a ThermostatHeatingRelayStatus value that has a label, or null.
+    /// </summary>
+    public static string? GetId(ThermostatHeatingRelayStatus? value) => value switch
+    {
+        ThermostatHeatingRelayStatus.Off => "Off",
+        ThermostatHeatingRelayStatus.On => "On",
+        _ => null
+    };
+
+    /// <summary>
     /// Gets the label of a ThermostatHeatingStatus value, or null for a value without one.
     /// </summary>
     public static string? Get(ThermostatHeatingStatus? value) => value switch
+    {
+        ThermostatHeatingStatus.Heating => "Heating",
+        ThermostatHeatingStatus.Cooling => "Cooling",
+        _ => null
+    };
+
+    /// <summary>
+    /// Gets the member name of a ThermostatHeatingStatus value that has a label, or null.
+    /// </summary>
+    public static string? GetId(ThermostatHeatingStatus? value) => value switch
     {
         ThermostatHeatingStatus.Heating => "Heating",
         ThermostatHeatingStatus.Cooling => "Cooling",

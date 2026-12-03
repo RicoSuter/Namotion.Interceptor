@@ -212,13 +212,16 @@ public sealed partial record ThermostatFanModeReport : IZWaveCommand<ThermostatF
     }
 
     /// <inheritdoc />
+    string IZWaveValueReport.Id => "ThermostatFanMode";
+
+    /// <inheritdoc />
     string IZWaveValueReport.Label => "Thermostat Fan Mode";
 
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new("Fan Mode", (byte)FanMode, ZWaveEnumLabels.Get(FanMode), null, false, null),
-        new("Off", ZWaveReportValues.Number(Off), null, null, false, null),
+        new() { Id = "FanMode", Name = "Fan Mode", Number = (byte)FanMode, Text = ZWaveEnumLabels.Get(FanMode), TextId = ZWaveEnumLabels.GetId(FanMode) },
+        new() { Id = "Off", Name = "Off", Number = ZWaveReportValues.Number(Off) },
     ];
 }
 
@@ -314,7 +317,7 @@ public sealed partial record ThermostatFanModeSupportedReport : IZWaveCommand<Th
 }
 
 /// <summary>
-/// The zwave.xml labels of the enum values that value reports give as text.
+/// The zwave.xml labels and the member names of the enum values that value reports give as text.
 /// </summary>
 internal static partial class ZWaveEnumLabels
 {
@@ -335,6 +338,26 @@ internal static partial class ZWaveEnumLabels
         ThermostatFanModeFanMode.UpDown => "Up Down",
         ThermostatFanModeFanMode.Quiet => "Quiet",
         ThermostatFanModeFanMode.ExternalCirculation => "External Circulation",
+        _ => null
+    };
+
+    /// <summary>
+    /// Gets the member name of a ThermostatFanModeFanMode value that has a label, or null.
+    /// </summary>
+    public static string? GetId(ThermostatFanModeFanMode? value) => value switch
+    {
+        ThermostatFanModeFanMode.AutoLow => "AutoLow",
+        ThermostatFanModeFanMode.Low => "Low",
+        ThermostatFanModeFanMode.AutoHigh => "AutoHigh",
+        ThermostatFanModeFanMode.High => "High",
+        ThermostatFanModeFanMode.AutoMedium => "AutoMedium",
+        ThermostatFanModeFanMode.Medium => "Medium",
+        ThermostatFanModeFanMode.Circulation => "Circulation",
+        ThermostatFanModeFanMode.Humidity => "Humidity",
+        ThermostatFanModeFanMode.LeftRight => "LeftRight",
+        ThermostatFanModeFanMode.UpDown => "UpDown",
+        ThermostatFanModeFanMode.Quiet => "Quiet",
+        ThermostatFanModeFanMode.ExternalCirculation => "ExternalCirculation",
         _ => null
     };
 }

@@ -10,6 +10,7 @@ internal static class ValueReportPlanner
     private const string ReportSuffix = "_REPORT";
     private const string GetSuffix = "_GET";
     private const string CommandClassPrefix = "Command Class ";
+    private const string RecordSuffix = "Report";
 
     private static readonly string[] LeftOutLabels = ["Reports to Follow", "Not Used"];
     private static readonly string[] ExcludedReportSuffixes = ["_CAPABILITY_REPORT", "_CAPABILITIES_REPORT", "_LOGGING_REPORT", "_LOG_REPORT", "_CONFIGURATION_REPORT", "_CONFIG_REPORT"];
@@ -104,7 +105,7 @@ internal static class ValueReportPlanner
         }
 
         var parameterlessGet = get is { Scope.Members.Count: 0 } ? get : null;
-        return new ValueReportPlan(GetReportLabel(command.Model.Help), values, unitTable is not null) { ParameterlessGet = parameterlessGet };
+        return new ValueReportPlan(GetReportId(command.TypeName), GetReportLabel(command.Model.Help), values, unitTable is not null) { ParameterlessGet = parameterlessGet };
     }
 
     // A report field is a key when the Get of the same name has a field of the same label, unless overrides.json names the keys.
@@ -235,6 +236,9 @@ internal static class ValueReportPlanner
             throw new InvalidDataException($"The value report keys override for {commandClass.XmlName} {command.Model.XmlName} names '{unknownKey}', which is no value of the report.");
         }
     }
+
+    private static string GetReportId(string typeName)
+        => typeName.EndsWith(RecordSuffix, StringComparison.Ordinal) ? typeName[..^RecordSuffix.Length] : typeName;
 
     // Some helps have two spaces before "Report", and one starts with "Command Class ".
     private static string GetReportLabel(string help)

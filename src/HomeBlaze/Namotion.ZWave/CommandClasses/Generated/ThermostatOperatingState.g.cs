@@ -172,12 +172,15 @@ public sealed partial record ThermostatOperatingStateReport : IZWaveCommand<Ther
     }
 
     /// <inheritdoc />
+    string IZWaveValueReport.Id => "ThermostatOperatingState";
+
+    /// <inheritdoc />
     string IZWaveValueReport.Label => "Thermostat Operating State";
 
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new("Operating State", (byte)OperatingState, ZWaveEnumLabels.Get(OperatingState), null, false, null),
+        new() { Id = "OperatingState", Name = "Operating State", Number = (byte)OperatingState, Text = ZWaveEnumLabels.Get(OperatingState), TextId = ZWaveEnumLabels.GetId(OperatingState) },
     ];
 }
 
@@ -450,7 +453,7 @@ public sealed partial record ThermostatOperatingStateLoggingReportEntry
 }
 
 /// <summary>
-/// The zwave.xml labels of the enum values that value reports give as text.
+/// The zwave.xml labels and the member names of the enum values that value reports give as text.
 /// </summary>
 internal static partial class ZWaveEnumLabels
 {
@@ -471,6 +474,26 @@ internal static partial class ZWaveEnumLabels
         ThermostatOperatingStateOperatingState.Value2ndStageCooling => "2nd Stage Cooling",
         ThermostatOperatingStateOperatingState.Value2ndStageAuxHeat => "2nd Stage Aux Heat",
         ThermostatOperatingStateOperatingState.Value3rdStageAuxHeat => "3rd Stage Aux Heat",
+        _ => null
+    };
+
+    /// <summary>
+    /// Gets the member name of a ThermostatOperatingStateOperatingState value that has a label, or null.
+    /// </summary>
+    public static string? GetId(ThermostatOperatingStateOperatingState? value) => value switch
+    {
+        ThermostatOperatingStateOperatingState.Idle => "Idle",
+        ThermostatOperatingStateOperatingState.Heating => "Heating",
+        ThermostatOperatingStateOperatingState.Cooling => "Cooling",
+        ThermostatOperatingStateOperatingState.FanOnly => "FanOnly",
+        ThermostatOperatingStateOperatingState.PendingHeat => "PendingHeat",
+        ThermostatOperatingStateOperatingState.PendingCool => "PendingCool",
+        ThermostatOperatingStateOperatingState.VentEconomizer => "VentEconomizer",
+        ThermostatOperatingStateOperatingState.AuxHeating => "AuxHeating",
+        ThermostatOperatingStateOperatingState.Value2ndStageHeating => "Value2ndStageHeating",
+        ThermostatOperatingStateOperatingState.Value2ndStageCooling => "Value2ndStageCooling",
+        ThermostatOperatingStateOperatingState.Value2ndStageAuxHeat => "Value2ndStageAuxHeat",
+        ThermostatOperatingStateOperatingState.Value3rdStageAuxHeat => "Value3rdStageAuxHeat",
         _ => null
     };
 }

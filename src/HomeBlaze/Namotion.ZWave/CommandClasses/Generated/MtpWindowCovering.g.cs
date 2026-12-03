@@ -129,11 +129,14 @@ public sealed partial record MtpWindowCoveringMoveToPositionReport : IZWaveComma
     }
 
     /// <inheritdoc />
+    string IZWaveValueReport.Id => "MtpWindowCoveringMoveToPosition";
+
+    /// <inheritdoc />
     string IZWaveValueReport.Label => "Move To Position";
 
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new("Value", Value, null, null, false, null),
+        new() { Id = "Value", Name = "Value", Number = Value },
     ];
 }

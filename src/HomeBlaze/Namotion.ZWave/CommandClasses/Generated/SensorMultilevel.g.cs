@@ -599,6 +599,9 @@ public sealed partial record SensorMultilevelReport : IZWaveCommand<SensorMultil
     }
 
     /// <inheritdoc />
+    string IZWaveValueReport.Id => "SensorMultilevel";
+
+    /// <inheritdoc />
     string IZWaveValueReport.Label => "Multilevel Sensor";
 
     /// <inheritdoc />
@@ -607,8 +610,8 @@ public sealed partial record SensorMultilevelReport : IZWaveCommand<SensorMultil
         var unit = ScaleDefinition?.Unit;
         return
         [
-            new("Sensor Type", (byte)SensorType, ZWaveEnumLabels.Get(SensorType), null, true, null),
-            new("Sensor Value", ZWaveReportValues.DecodeNumber(SensorValue, Precision), null, unit, false, (int?)Scale),
+            new() { Id = "SensorType", Name = "Sensor Type", Number = (byte)SensorType, Text = ZWaveEnumLabels.Get(SensorType), TextId = ZWaveEnumLabels.GetId(SensorType), IsKey = true },
+            new() { Id = "SensorValue", Name = "Sensor Value", Number = ZWaveReportValues.DecodeNumber(SensorValue, Precision), Unit = unit, Scale = (int?)Scale },
         ];
     }
 
@@ -687,7 +690,7 @@ public sealed partial record SensorMultilevelSupportedScaleReport : IZWaveComman
 }
 
 /// <summary>
-/// The zwave.xml labels of the enum values that value reports give as text.
+/// The zwave.xml labels and the member names of the enum values that value reports give as text.
 /// </summary>
 internal static partial class ZWaveEnumLabels
 {
@@ -776,6 +779,94 @@ internal static partial class ZWaveEnumLabels
         SensorMultilevelSensorType.SuctionPressure => "Suction Pressure",
         SensorMultilevelSensorType.DischargePressure => "Discharge Pressure",
         SensorMultilevelSensorType.DefrostTemperature => "Defrost temperature",
+        _ => null
+    };
+
+    /// <summary>
+    /// Gets the member name of a SensorMultilevelSensorType value that has a label, or null.
+    /// </summary>
+    public static string? GetId(SensorMultilevelSensorType? value) => value switch
+    {
+        SensorMultilevelSensorType.Temperature => "Temperature",
+        SensorMultilevelSensorType.GeneralPurposeValue => "GeneralPurposeValue",
+        SensorMultilevelSensorType.Luminance => "Luminance",
+        SensorMultilevelSensorType.Power => "Power",
+        SensorMultilevelSensorType.RelativeHumidity => "RelativeHumidity",
+        SensorMultilevelSensorType.Velocity => "Velocity",
+        SensorMultilevelSensorType.Direction => "Direction",
+        SensorMultilevelSensorType.AtmosphericPressure => "AtmosphericPressure",
+        SensorMultilevelSensorType.BarometricPressure => "BarometricPressure",
+        SensorMultilevelSensorType.SolarRadiation => "SolarRadiation",
+        SensorMultilevelSensorType.DewPoint => "DewPoint",
+        SensorMultilevelSensorType.RainRate => "RainRate",
+        SensorMultilevelSensorType.TideLevel => "TideLevel",
+        SensorMultilevelSensorType.Weight => "Weight",
+        SensorMultilevelSensorType.Voltage => "Voltage",
+        SensorMultilevelSensorType.Current => "Current",
+        SensorMultilevelSensorType.Co2Level => "Co2Level",
+        SensorMultilevelSensorType.AirFlow => "AirFlow",
+        SensorMultilevelSensorType.TankCapacity => "TankCapacity",
+        SensorMultilevelSensorType.Distance => "Distance",
+        SensorMultilevelSensorType.AnglePosition => "AnglePosition",
+        SensorMultilevelSensorType.Rotation => "Rotation",
+        SensorMultilevelSensorType.WaterTemperature => "WaterTemperature",
+        SensorMultilevelSensorType.SoilTemperature => "SoilTemperature",
+        SensorMultilevelSensorType.SeismicIntensity => "SeismicIntensity",
+        SensorMultilevelSensorType.SeismicMagnitude => "SeismicMagnitude",
+        SensorMultilevelSensorType.Ultraviolet => "Ultraviolet",
+        SensorMultilevelSensorType.ElectricalResistivity => "ElectricalResistivity",
+        SensorMultilevelSensorType.ElectricalConductivity => "ElectricalConductivity",
+        SensorMultilevelSensorType.Loudness => "Loudness",
+        SensorMultilevelSensorType.Moisture => "Moisture",
+        SensorMultilevelSensorType.Frequency => "Frequency",
+        SensorMultilevelSensorType.Time => "Time",
+        SensorMultilevelSensorType.TargetTemperature => "TargetTemperature",
+        SensorMultilevelSensorType.ParticulateMatter25 => "ParticulateMatter25",
+        SensorMultilevelSensorType.FormaldehydeCh2oLevel => "FormaldehydeCh2oLevel",
+        SensorMultilevelSensorType.RadonConcentration => "RadonConcentration",
+        SensorMultilevelSensorType.MethaneDensityCh4 => "MethaneDensityCh4",
+        SensorMultilevelSensorType.VolatileOrganicCompound => "VolatileOrganicCompound",
+        SensorMultilevelSensorType.CarbonMonoxideCoLevel => "CarbonMonoxideCoLevel",
+        SensorMultilevelSensorType.SoilHumidity => "SoilHumidity",
+        SensorMultilevelSensorType.SoilReactivity => "SoilReactivity",
+        SensorMultilevelSensorType.SoilSalinity => "SoilSalinity",
+        SensorMultilevelSensorType.HeartRate => "HeartRate",
+        SensorMultilevelSensorType.BloodPressure => "BloodPressure",
+        SensorMultilevelSensorType.MuscleMass => "MuscleMass",
+        SensorMultilevelSensorType.FatMass => "FatMass",
+        SensorMultilevelSensorType.BoneMass => "BoneMass",
+        SensorMultilevelSensorType.TotalBodyWaterTbw => "TotalBodyWaterTbw",
+        SensorMultilevelSensorType.BasicMetabolicRateBmr => "BasicMetabolicRateBmr",
+        SensorMultilevelSensorType.BodyMassIndexBmi => "BodyMassIndexBmi",
+        SensorMultilevelSensorType.AccelerationXAxis => "AccelerationXAxis",
+        SensorMultilevelSensorType.AccelerationYAxis => "AccelerationYAxis",
+        SensorMultilevelSensorType.AccelerationZAxis => "AccelerationZAxis",
+        SensorMultilevelSensorType.SmokeDensity => "SmokeDensity",
+        SensorMultilevelSensorType.WaterFlow => "WaterFlow",
+        SensorMultilevelSensorType.WaterPressure => "WaterPressure",
+        SensorMultilevelSensorType.RfSignalStrength => "RfSignalStrength",
+        SensorMultilevelSensorType.ParticulateMatter => "ParticulateMatter",
+        SensorMultilevelSensorType.RespiratoryRate => "RespiratoryRate",
+        SensorMultilevelSensorType.RelativeModulationLevel => "RelativeModulationLevel",
+        SensorMultilevelSensorType.BoilerWaterTemperature => "BoilerWaterTemperature",
+        SensorMultilevelSensorType.DomesticHotWaterTemperature => "DomesticHotWaterTemperature",
+        SensorMultilevelSensorType.OutsideTemperature => "OutsideTemperature",
+        SensorMultilevelSensorType.ExhaustTemperature => "ExhaustTemperature",
+        SensorMultilevelSensorType.WaterChlorineLevel => "WaterChlorineLevel",
+        SensorMultilevelSensorType.WaterAcidity => "WaterAcidity",
+        SensorMultilevelSensorType.WaterOxidationReductionPotential => "WaterOxidationReductionPotential",
+        SensorMultilevelSensorType.HeartRateLfHfRatio => "HeartRateLfHfRatio",
+        SensorMultilevelSensorType.MotionDirection => "MotionDirection",
+        SensorMultilevelSensorType.AppliedForceOnTheSensor => "AppliedForceOnTheSensor",
+        SensorMultilevelSensorType.ReturnAirTemperature => "ReturnAirTemperature",
+        SensorMultilevelSensorType.SupplyAirTemperature => "SupplyAirTemperature",
+        SensorMultilevelSensorType.CondenserCoilTemperature => "CondenserCoilTemperature",
+        SensorMultilevelSensorType.EvaporatorCoilTemperature => "EvaporatorCoilTemperature",
+        SensorMultilevelSensorType.LiquidLineTemperature => "LiquidLineTemperature",
+        SensorMultilevelSensorType.DischargeLineTemperature => "DischargeLineTemperature",
+        SensorMultilevelSensorType.SuctionPressure => "SuctionPressure",
+        SensorMultilevelSensorType.DischargePressure => "DischargePressure",
+        SensorMultilevelSensorType.DefrostTemperature => "DefrostTemperature",
         _ => null
     };
 }

@@ -179,12 +179,15 @@ public sealed partial record HrvControlModeReport : IZWaveCommand<HrvControlMode
     }
 
     /// <inheritdoc />
+    string IZWaveValueReport.Id => "HrvControlMode";
+
+    /// <inheritdoc />
     string IZWaveValueReport.Label => "Hrv Control Mode";
 
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new("Mode", (byte)Mode, ZWaveEnumLabels.Get(Mode), null, false, null),
+        new() { Id = "Mode", Name = "Mode", Number = (byte)Mode, Text = ZWaveEnumLabels.Get(Mode), TextId = ZWaveEnumLabels.GetId(Mode) },
     ];
 }
 
@@ -308,12 +311,15 @@ public sealed partial record HrvControlBypassReport : IZWaveCommand<HrvControlBy
     }
 
     /// <inheritdoc />
+    string IZWaveValueReport.Id => "HrvControlBypass";
+
+    /// <inheritdoc />
     string IZWaveValueReport.Label => "Hrv Control Bypass";
 
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new("Bypass", Bypass, null, null, false, null),
+        new() { Id = "Bypass", Name = "Bypass", Number = Bypass },
     ];
 }
 
@@ -437,12 +443,15 @@ public sealed partial record HrvControlVentilationRateReport : IZWaveCommand<Hrv
     }
 
     /// <inheritdoc />
+    string IZWaveValueReport.Id => "HrvControlVentilationRate";
+
+    /// <inheritdoc />
     string IZWaveValueReport.Label => "Hrv Control Ventilation Rate";
 
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new("Ventilation Rate", VentilationRate, null, null, false, null),
+        new() { Id = "VentilationRate", Name = "Ventilation Rate", Number = VentilationRate },
     ];
 }
 
@@ -548,7 +557,7 @@ public sealed partial record HrvControlModeSupportedReport : IZWaveCommand<HrvCo
 }
 
 /// <summary>
-/// The zwave.xml labels of the enum values that value reports give as text.
+/// The zwave.xml labels and the member names of the enum values that value reports give as text.
 /// </summary>
 internal static partial class ZWaveEnumLabels
 {
@@ -561,6 +570,19 @@ internal static partial class ZWaveEnumLabels
         HrvControlMode.DemandAutomatic => "Demand Automatic",
         HrvControlMode.Schedule => "Schedule",
         HrvControlMode.EnergySavingsMode => "Energy Savings Mode",
+        HrvControlMode.Manual => "Manual",
+        _ => null
+    };
+
+    /// <summary>
+    /// Gets the member name of a HrvControlMode value that has a label, or null.
+    /// </summary>
+    public static string? GetId(HrvControlMode? value) => value switch
+    {
+        HrvControlMode.Off => "Off",
+        HrvControlMode.DemandAutomatic => "DemandAutomatic",
+        HrvControlMode.Schedule => "Schedule",
+        HrvControlMode.EnergySavingsMode => "EnergySavingsMode",
         HrvControlMode.Manual => "Manual",
         _ => null
     };

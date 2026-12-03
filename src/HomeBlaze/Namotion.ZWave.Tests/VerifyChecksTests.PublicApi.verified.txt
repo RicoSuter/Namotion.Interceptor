@@ -3752,6 +3752,7 @@ namespace Namotion.ZWave.CommandClasses
     }
     public interface IZWaveValueReport : Namotion.ZWave.CommandClasses.IZWaveCommand
     {
+        string Id { get; }
         string Label { get; }
         System.Collections.Immutable.ImmutableArray<Namotion.ZWave.CommandClasses.ZWaveReportValue> GetValues();
     }
@@ -12110,12 +12111,13 @@ namespace Namotion.ZWave.CommandClasses
     }
     public readonly struct ZWaveReportValue : System.IEquatable<Namotion.ZWave.CommandClasses.ZWaveReportValue>
     {
-        public ZWaveReportValue(string Name, decimal? Number, string? Text, string? Unit, bool IsKey, int? Scale) { }
+        public required string Id { get; init; }
         public bool IsKey { get; init; }
-        public string Name { get; init; }
+        public required string Name { get; init; }
         public decimal? Number { get; init; }
         public int? Scale { get; init; }
         public string? Text { get; init; }
+        public string? TextId { get; init; }
         public string? Unit { get; init; }
     }
     public sealed class ZWaveScale : System.IEquatable<Namotion.ZWave.CommandClasses.ZWaveScale>

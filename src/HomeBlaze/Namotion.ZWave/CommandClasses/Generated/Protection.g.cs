@@ -153,13 +153,16 @@ public sealed partial record ProtectionReport : IZWaveCommand<ProtectionReport>,
     }
 
     /// <inheritdoc />
+    string IZWaveValueReport.Id => "Protection";
+
+    /// <inheritdoc />
     string IZWaveValueReport.Label => "Protection";
 
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new("Local Protection State", LocalProtectionState, null, null, false, null),
-        new("RF Protection State", RfProtectionState, null, null, false, null),
+        new() { Id = "LocalProtectionState", Name = "Local Protection State", Number = LocalProtectionState },
+        new() { Id = "RfProtectionState", Name = "RF Protection State", Number = RfProtectionState },
     ];
 }
 
@@ -381,12 +384,15 @@ public sealed partial record ProtectionEcReport : IZWaveCommand<ProtectionEcRepo
     }
 
     /// <inheritdoc />
+    string IZWaveValueReport.Id => "ProtectionEc";
+
+    /// <inheritdoc />
     string IZWaveValueReport.Label => "Protection Ec";
 
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new("Node ID", NodeId, null, null, false, null),
+        new() { Id = "NodeId", Name = "Node ID", Number = NodeId },
     ];
 }
 
@@ -510,11 +516,14 @@ public sealed partial record ProtectionTimeoutReport : IZWaveCommand<ProtectionT
     }
 
     /// <inheritdoc />
+    string IZWaveValueReport.Id => "ProtectionTimeout";
+
+    /// <inheritdoc />
     string IZWaveValueReport.Label => "Protection Timeout";
 
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new("Timeout", Timeout, null, null, false, null),
+        new() { Id = "Timeout", Name = "Timeout", Number = Timeout },
     ];
 }

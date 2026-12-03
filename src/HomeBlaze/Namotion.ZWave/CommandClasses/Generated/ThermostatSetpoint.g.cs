@@ -277,6 +277,9 @@ public sealed partial record ThermostatSetpointReport : IZWaveCommand<Thermostat
     }
 
     /// <inheritdoc />
+    string IZWaveValueReport.Id => "ThermostatSetpoint";
+
+    /// <inheritdoc />
     string IZWaveValueReport.Label => "Thermostat Setpoint";
 
     /// <inheritdoc />
@@ -285,8 +288,8 @@ public sealed partial record ThermostatSetpointReport : IZWaveCommand<Thermostat
         var unit = ScaleDefinition?.Unit;
         return
         [
-            new("Setpoint Type", (byte)SetpointType, ZWaveEnumLabels.Get(SetpointType), null, true, null),
-            new("Value", ZWaveReportValues.DecodeNumber(Value, Precision), null, unit, false, (int?)Scale),
+            new() { Id = "SetpointType", Name = "Setpoint Type", Number = (byte)SetpointType, Text = ZWaveEnumLabels.Get(SetpointType), TextId = ZWaveEnumLabels.GetId(SetpointType), IsKey = true },
+            new() { Id = "Value", Name = "Value", Number = ZWaveReportValues.DecodeNumber(Value, Precision), Unit = unit, Scale = (int?)Scale },
         ];
     }
 
@@ -563,7 +566,7 @@ public sealed partial record ThermostatSetpointCapabilitiesReport : IZWaveComman
 }
 
 /// <summary>
-/// The zwave.xml labels of the enum values that value reports give as text.
+/// The zwave.xml labels and the member names of the enum values that value reports give as text.
 /// </summary>
 internal static partial class ZWaveEnumLabels
 {
@@ -583,6 +586,25 @@ internal static partial class ZWaveEnumLabels
         ThermostatSetpointSetpointType.AwayHeating => "Away Heating",
         ThermostatSetpointSetpointType.AwayCooling => "Away Cooling",
         ThermostatSetpointSetpointType.FullPower => "Full Power",
+        _ => null
+    };
+
+    /// <summary>
+    /// Gets the member name of a ThermostatSetpointSetpointType value that has a label, or null.
+    /// </summary>
+    public static string? GetId(ThermostatSetpointSetpointType? value) => value switch
+    {
+        ThermostatSetpointSetpointType.Heating1 => "Heating1",
+        ThermostatSetpointSetpointType.Cooling1 => "Cooling1",
+        ThermostatSetpointSetpointType.Furnace => "Furnace",
+        ThermostatSetpointSetpointType.DryAir => "DryAir",
+        ThermostatSetpointSetpointType.MoistAir => "MoistAir",
+        ThermostatSetpointSetpointType.AutoChangeover => "AutoChangeover",
+        ThermostatSetpointSetpointType.EnergySaveHeating => "EnergySaveHeating",
+        ThermostatSetpointSetpointType.EnergySaveCooling => "EnergySaveCooling",
+        ThermostatSetpointSetpointType.AwayHeating => "AwayHeating",
+        ThermostatSetpointSetpointType.AwayCooling => "AwayCooling",
+        ThermostatSetpointSetpointType.FullPower => "FullPower",
         _ => null
     };
 }

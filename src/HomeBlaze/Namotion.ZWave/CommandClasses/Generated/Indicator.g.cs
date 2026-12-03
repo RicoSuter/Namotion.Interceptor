@@ -665,12 +665,15 @@ public sealed partial record IndicatorReport : IZWaveCommand<IndicatorReport>, I
     }
 
     /// <inheritdoc />
+    string IZWaveValueReport.Id => "Indicator";
+
+    /// <inheritdoc />
     string IZWaveValueReport.Label => "Indicator";
 
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new("Indicator 0 Value", Indicator0Value, null, null, false, null),
+        new() { Id = "Indicator0Value", Name = "Indicator 0 Value", Number = Indicator0Value },
     ];
 
     /// <summary>

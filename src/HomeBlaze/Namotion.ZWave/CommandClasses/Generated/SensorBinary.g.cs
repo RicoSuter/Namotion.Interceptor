@@ -160,13 +160,16 @@ public sealed partial record SensorBinaryReport : IZWaveCommand<SensorBinaryRepo
     }
 
     /// <inheritdoc />
+    string IZWaveValueReport.Id => "SensorBinary";
+
+    /// <inheritdoc />
     string IZWaveValueReport.Label => "Sensor Binary";
 
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new("Sensor Value", (byte)SensorValue, ZWaveEnumLabels.Get(SensorValue), null, false, null),
-        new("Sensor Type", SensorType, null, null, true, null),
+        new() { Id = "SensorValue", Name = "Sensor Value", Number = (byte)SensorValue, Text = ZWaveEnumLabels.Get(SensorValue), TextId = ZWaveEnumLabels.GetId(SensorValue) },
+        new() { Id = "SensorType", Name = "Sensor Type", Number = SensorType, IsKey = true },
     ];
 }
 
@@ -230,7 +233,7 @@ public sealed partial record SensorBinarySupportedSensorReport : IZWaveCommand<S
 }
 
 /// <summary>
-/// The zwave.xml labels of the enum values that value reports give as text.
+/// The zwave.xml labels and the member names of the enum values that value reports give as text.
 /// </summary>
 internal static partial class ZWaveEnumLabels
 {
@@ -241,6 +244,16 @@ internal static partial class ZWaveEnumLabels
     {
         SensorBinarySensorValue.Idle => "idle",
         SensorBinarySensorValue.DetectedAnEvent => "detected an event",
+        _ => null
+    };
+
+    /// <summary>
+    /// Gets the member name of a SensorBinarySensorValue value that has a label, or null.
+    /// </summary>
+    public static string? GetId(SensorBinarySensorValue? value) => value switch
+    {
+        SensorBinarySensorValue.Idle => "Idle",
+        SensorBinarySensorValue.DetectedAnEvent => "DetectedAnEvent",
         _ => null
     };
 }

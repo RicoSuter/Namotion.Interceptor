@@ -205,14 +205,17 @@ public sealed partial record SwitchMultilevelReport : IZWaveCommand<SwitchMultil
     }
 
     /// <inheritdoc />
+    string IZWaveValueReport.Id => "SwitchMultilevel";
+
+    /// <inheritdoc />
     string IZWaveValueReport.Label => "Switch Multilevel";
 
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new("Current Value", CurrentValue, null, null, false, null),
-        new("Target Value", TargetValue, null, null, false, null),
-        new("Duration", Duration, null, null, false, null),
+        new() { Id = "CurrentValue", Name = "Current Value", Number = CurrentValue },
+        new() { Id = "TargetValue", Name = "Target Value", Number = TargetValue },
+        new() { Id = "Duration", Name = "Duration", Number = Duration },
     ];
 }
 
