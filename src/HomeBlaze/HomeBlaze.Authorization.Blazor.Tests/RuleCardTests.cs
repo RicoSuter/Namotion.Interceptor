@@ -287,12 +287,11 @@ public sealed class RuleCardTests : RoleEditorTestContext
     public void WhenTheOnlySelectorOfARuleIsAPathMatchingEveryMember_ThenTheCardWarnsThatItAppliesToEveryMember(string path)
     {
         // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Allow =
+        var role = Graph.SetRole("kitchen", allow:
         [
             new PermissionRule { Paths = [path], Actions = [PermissionAction.Read] },
             new PermissionRule { Paths = [path], Tags = [MemberTags.State], Actions = [PermissionAction.Write] }
-        ];
+        ]);
 
         // Act
         var component = RenderEditor(role);
