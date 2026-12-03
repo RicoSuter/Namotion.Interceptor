@@ -1,5 +1,6 @@
 using System.Net.WebSockets;
 using System.Text.Json.Nodes;
+using Namotion.Matter.Clusters;
 using Namotion.Matter.Server;
 
 namespace Namotion.Matter.Tests.Server;
@@ -64,14 +65,9 @@ public class MatterServerControllerEventTests
         var node = Assert.Single(session.Nodes);
         Assert.Equal(TestNodeId, node.NodeId);
         Assert.True(node.Available);
-        Assert.True(node.IsBridge);
-        Assert.Equal(new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero), node.DateCommissioned);
         Assert.Equal("Test Vendor", node.Attributes[new AttributePath(0, 40, 1)].GetString());
-        foreach (var deviceType in node.Attributes[new AttributePath(1, 29, 0)].EnumerateList())
-        {
-            Assert.True(deviceType.TryGetField(0, "deviceType", out var id));
-            Assert.Equal(14, id.GetInt64());
-        }
+        var deviceType = Assert.Single(node.Attributes[new AttributePath(1, 29, 0)].GetList(Descriptor.DeviceTypeStruct.Read));
+        Assert.Equal(14u, deviceType.DeviceType);
 
         Assert.Equal(0, node.EndpointParents[1]);
         Assert.Equal(1, node.EndpointParents[2]);
@@ -87,8 +83,6 @@ public class MatterServerControllerEventTests
         await session.Server.SendEventAsync("node_added", CreateNode(7));
         await session.Server.SendEventAsync("node_updated", CreateNode(7, available: false));
         await session.Server.SendEventAsync("attribute_updated", new JsonArray(7, "2/6/0", false));
-        await session.Server.SendEventAsync("endpoint_added", new JsonObject { ["node_id"] = 7, ["endpoint_id"] = 3 });
-        await session.Server.SendEventAsync("endpoint_removed", new JsonObject { ["node_id"] = 7, ["endpoint_id"] = 3 });
         await session.Server.SendEventAsync("node_removed", 7);
 
         // Assert
@@ -97,8 +91,6 @@ public class MatterServerControllerEventTests
         var attributeChanged = Assert.IsType<MatterAttributeUpdatedEvent>(await session.Controller.Events.ReadWithTimeoutAsync());
         Assert.Equal(new AttributePath(2, 6, 0), attributeChanged.Path);
         Assert.False(attributeChanged.Value.GetBoolean());
-        Assert.Equal(new MatterEndpointAddedEvent(7, 3), await session.Controller.Events.ReadWithTimeoutAsync());
-        Assert.Equal(new MatterEndpointRemovedEvent(7, 3), await session.Controller.Events.ReadWithTimeoutAsync());
         Assert.Equal(new MatterNodeRemovedEvent(7), await session.Controller.Events.ReadWithTimeoutAsync());
     }
 

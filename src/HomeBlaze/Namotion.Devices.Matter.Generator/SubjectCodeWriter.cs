@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text;
 using Namotion.Matter.Generator;
 using Namotion.Matter.Generator.Model;
@@ -112,7 +111,7 @@ public static class SubjectCodeWriter
         var events = cluster.Events.Where(matterEvent => matterEvent.Payload is not null || matterEvent.Fields.Count == 0).ToArray();
         var writer = StartFile(version, events.Length > 0, cluster.Name);
 
-        writer.Line($"/// <summary>The {cluster.Name} cluster ({Hex(cluster.Id!.Value)}) of an endpoint, with its attributes in specification units.</summary>");
+        writer.Line($"/// <summary>The {cluster.Name} cluster ({CodeWriter.Hex(cluster.Id!.Value)}) of an endpoint, with its attributes in specification units.</summary>");
         writer.Line("[InterceptorSubject]");
         var interfaces = string.Concat(events.Select(matterEvent => $", IObservable<{GetEventClassName(cluster, matterEvent)}>"));
         writer.Line($"public partial class {className} : MatterCluster{interfaces}");
@@ -132,7 +131,7 @@ public static class SubjectCodeWriter
         foreach (var attribute in attributes)
         {
             writer.Line();
-            writer.Line($"/// <summary>{attribute.SpecificationName} ({Hex(attribute.Id)}), or null when not reported.</summary>");
+            writer.Line($"/// <summary>{attribute.SpecificationName} ({CodeWriter.Hex(attribute.Id)}), or null when not reported.</summary>");
             writer.Line($"public partial {GetTypeName(attribute.Type, cluster)}? {attribute.Name} {{ get; internal set; }}");
         }
 
@@ -175,7 +174,7 @@ public static class SubjectCodeWriter
         writer.Line("[");
         for (var index = 0; index < attributes.Count; index++)
         {
-            writer.Line($"    {Hex(attributes[index].Id)}{(index < attributes.Count - 1 ? "," : "")}");
+            writer.Line($"    {CodeWriter.Hex(attributes[index].Id)}{(index < attributes.Count - 1 ? "," : "")}");
         }
 
         writer.Line("];");
@@ -191,7 +190,7 @@ public static class SubjectCodeWriter
         writer.Open();
         foreach (var attribute in cluster.Attributes)
         {
-            writer.Line($"case {Hex(attribute.Id)}:");
+            writer.Line($"case {CodeWriter.Hex(attribute.Id)}:");
             writer.Line($"    {attribute.Name} = value.IsNull ? null : {MatterTypes.GetReadExpression(attribute.Type, "value", "", owner => QualifyOwner(owner, cluster))};");
             writer.Line("    break;");
         }
@@ -223,7 +222,7 @@ public static class SubjectCodeWriter
         writer.Line("{");
         foreach (var matterEvent in events)
         {
-            writer.Line($"    {Hex(matterEvent.Id)} => new {GetEventClassName(cluster, matterEvent)}");
+            writer.Line($"    {CodeWriter.Hex(matterEvent.Id)} => new {GetEventClassName(cluster, matterEvent)}");
             writer.Line("    {");
             var separator = matterEvent.Payload is null ? "" : ",";
             writer.Line($"        Timestamp = timestamp, DeviceId = DeviceId, EventNumber = nodeEvent.EventNumber, Priority = nodeEvent.Priority{separator}");
@@ -241,7 +240,7 @@ public static class SubjectCodeWriter
 
     private static void WriteEventClass(CodeWriter writer, ClusterDefinition cluster, EventDefinition matterEvent)
     {
-        writer.Line($"/// <summary>The {matterEvent.SpecificationName} event ({Hex(matterEvent.Id)}) of the {cluster.Name} cluster.</summary>");
+        writer.Line($"/// <summary>The {matterEvent.SpecificationName} event ({CodeWriter.Hex(matterEvent.Id)}) of the {cluster.Name} cluster.</summary>");
         writer.Line($"public sealed record {GetEventClassName(cluster, matterEvent)} : MatterEvent");
         writer.Open();
         if (matterEvent.Payload is { } payload)
@@ -275,7 +274,7 @@ public static class SubjectCodeWriter
     {
         var responseType = GetResponseTypeName(cluster, command);
         writer.Line();
-        writer.Line($"/// <summary>Invokes the {command.SpecificationName} command ({Hex(command.Id)}).</summary>");
+        writer.Line($"/// <summary>Invokes the {command.SpecificationName} command ({CodeWriter.Hex(command.Id)}).</summary>");
         if (attribute is not null)
         {
             writer.Line(attribute);
@@ -318,9 +317,9 @@ public static class SubjectCodeWriter
     {
         var type = attribute.Type;
         writer.Line();
-        writer.Line($"/// <summary>Writes the {attribute.SpecificationName} attribute ({Hex(attribute.Id)}); the new value arrives as an attribute update.</summary>");
+        writer.Line($"/// <summary>Writes the {attribute.SpecificationName} attribute ({CodeWriter.Hex(attribute.Id)}); the new value arrives as an attribute update.</summary>");
         writer.Line($"public Task Set{attribute.Name}Async({GetTypeName(type, cluster)}{(attribute.IsNullable ? "?" : "")} value, CancellationToken cancellationToken = default)");
-        var id = Hex(attribute.Id);
+        var id = CodeWriter.Hex(attribute.Id);
         if (GetOverloadArgument(type, attribute.IsNullable) is { } argument)
         {
             writer.Line($"    => WriteAttributeAsync({id}, {argument}, cancellationToken);");
@@ -384,7 +383,7 @@ public static class SubjectCodeWriter
         writer.Line("{");
         foreach (var cluster in clusters.OrderBy(cluster => cluster.Id))
         {
-            writer.Line($"    {Hex(cluster.Id!.Value)} => new {GetClassName(cluster)}(node, endpoint),");
+            writer.Line($"    {CodeWriter.Hex(cluster.Id!.Value)} => new {GetClassName(cluster)}(node, endpoint),");
         }
 
         writer.Line("    _ => null");
@@ -444,11 +443,7 @@ public static class SubjectCodeWriter
     private static CodeWriter StartFile(string version, bool hasEvents, string? clusterName)
     {
         var writer = new CodeWriter();
-        writer.Line("// <auto-generated>");
-        writer.Line($"//     Generated by Namotion.Devices.Matter.Generator from the Matter {version} data model. Do not edit.");
-        writer.Line("// </auto-generated>");
-        writer.Line("#nullable enable");
-        writer.Line();
+        writer.Header("Namotion.Devices.Matter.Generator", version);
         if (hasEvents)
         {
             writer.Line("using System.Reactive.Linq;");
@@ -508,6 +503,4 @@ public static class SubjectCodeWriter
         words.Add(name[start..]);
         return words;
     }
-
-    private static string Hex(uint value) => "0x" + value.ToString(value > 0xFFFF ? "X8" : "X4", CultureInfo.InvariantCulture);
 }

@@ -17,7 +17,7 @@ public class MatterServerControllerConnectTests
         await using var controller = await MatterServerController.ConnectAsync(server.Url);
 
         // Assert
-        Assert.Equal(new MatterServerInfo(1, ulong.MaxValue, 15, 11, "fake/1.0", false, true, true), controller.ServerInfo);
+        Assert.Equal(new MatterServerInfo(15, 11, "fake/1.0", false, true, true), controller.ServerInfo);
     }
 
     [Fact]
@@ -71,7 +71,7 @@ public class MatterServerControllerConnectTests
     {
         // Arrange
         await using var server = await FakeMatterServer.StartAsync();
-        server.ServerInfo = new JsonObject { ["fabric_id"] = "not a number" };
+        server.ServerInfo = new JsonObject { ["schema_version"] = "not a number" };
 
         // Act & Assert
         var exception = await Assert.ThrowsAsync<MatterException>(() => MatterServerController.ConnectAsync(server.Url));

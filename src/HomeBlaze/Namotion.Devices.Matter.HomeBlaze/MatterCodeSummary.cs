@@ -12,15 +12,9 @@ internal sealed record MatterCodeSummary(string? Identity, string Method)
     public static MatterCodeSummary Create(MatterCommissioningPlan plan)
     {
         var search = GetSearch(plan);
-        if (!plan.IsMethodKnown)
+        if (plan.Capabilities is not { } capabilities)
         {
             return new MatterCodeSummary(GetIdentity(plan.Payloads), "The code does not say how the device can be found." + search);
-        }
-
-        var capabilities = MatterDiscoveryCapabilities.None;
-        foreach (var payload in plan.Payloads)
-        {
-            capabilities |= payload.DiscoveryCapabilities ?? MatterDiscoveryCapabilities.None;
         }
 
         var bluetooth = (capabilities & MatterDiscoveryCapabilities.Bluetooth) != 0;

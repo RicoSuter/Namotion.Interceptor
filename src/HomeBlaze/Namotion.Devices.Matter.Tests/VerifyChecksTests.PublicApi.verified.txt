@@ -44,8 +44,8 @@ namespace Namotion.Devices.Matter
     }
     public sealed class MatterCommissioningPlan : System.IEquatable<Namotion.Devices.Matter.MatterCommissioningPlan>
     {
-        public MatterCommissioningPlan(bool NetworkOnly, bool IsMethodKnown, string? Problem, System.Collections.Generic.IReadOnlyList<Namotion.Matter.MatterOnboardingPayload> Payloads) { }
-        public bool IsMethodKnown { get; init; }
+        public MatterCommissioningPlan(bool NetworkOnly, Namotion.Matter.MatterDiscoveryCapabilities? Capabilities, string? Problem, System.Collections.Generic.IReadOnlyList<Namotion.Matter.MatterOnboardingPayload> Payloads) { }
+        public Namotion.Matter.MatterDiscoveryCapabilities? Capabilities { get; init; }
         public bool NetworkOnly { get; init; }
         public System.Collections.Generic.IReadOnlyList<Namotion.Matter.MatterOnboardingPayload> Payloads { get; init; }
         public string? Problem { get; init; }

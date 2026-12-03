@@ -43,14 +43,10 @@ public class MatterServerIntegrationTests(MatterServerFixture fixture)
         Assert.Equal(fixture.LightPasscode, qrPayload.SetupPinCode);
         Assert.Equal(fixture.LightDiscriminator, qrPayload.Discriminator);
         Assert.Equal("Namotion", node.Attributes[new AttributePath(0, 40, 1)].GetString());
-        var deviceTypes = node.Attributes[new AttributePath(1, 29, 0)];
-        var hasOnOffLight = false;
-        foreach (var deviceType in deviceTypes.EnumerateList())
-        {
-            hasOnOffLight |= deviceType.TryGetField(0, "deviceType", out var id) && id.GetUInt64() == 0x0100;
-        }
-
-        Assert.True(hasOnOffLight, $"Device types: {deviceTypes}");
+        var deviceTypes = node.Attributes[new AttributePath(1, Descriptor.Id, Descriptor.Attributes.DeviceTypeList)];
+        Assert.True(
+            deviceTypes.GetList(Descriptor.DeviceTypeStruct.Read).Any(deviceType => deviceType.DeviceType == DeviceTypes.OnOffLight),
+            $"Device types: {deviceTypes}");
 
         // Act: an unknown command name
         var unknownCommand = await Assert.ThrowsAsync<MatterException>(() => controller.InvokeAsync(node.NodeId, new CommandPath(1, 6, 2), "noSuchCommand"));

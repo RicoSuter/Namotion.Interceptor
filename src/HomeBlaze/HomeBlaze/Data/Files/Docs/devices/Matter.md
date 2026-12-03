@@ -103,7 +103,7 @@ Every device shows its identity (`IDeviceInfo`): a bridged device and each of it
 
 ### Availability
 
-A node is connected while the server reaches it, and a bridged device while its bridge reports it reachable. While a node or device is not connected, its readings are empty, so automations treat them as unknown; its name and identity stay. The values return as soon as the device reports again. When HomeBlaze loses the connection to the server, every reading is empty until it has connected again, which it tries every `RetryInterval`.
+A node is connected while the server reaches it, and a bridged device while its bridge reports it reachable. While a node or device is not connected, its readings are empty, so automations treat them as unknown; its name and identity stay. The values return as soon as the device reports again. When HomeBlaze loses the connection to the server, every reading is empty until it has connected again, which it tries every `RetryInterval`. A command or operation that waits while the connection ends fails with "The connection to the Matter server was closed." after a configuration change or shutdown, or "The connection to the Matter server was lost." otherwise.
 
 ### Raw Matter attributes
 
@@ -145,7 +145,7 @@ Each Matter light device type (On/Off, Dimmable, Color Temperature and Extended 
 
 ### Endpoint tree
 
-A node's endpoints become devices and parts by the server's endpoint parents: endpoint 0 is the node, an Aggregator that is not also a Bridged Node only groups and is skipped, a Bridged Node is a device named by its Bridged Device Basic Information, and the children of a device are its parts, which take the identity of the bridged device they belong to. Without endpoint parents, an endpoint's parent is the endpoint with the smallest Descriptor PartsList that contains it. The device class follows the endpoint's device types with a fixed priority, and a device whose types or parent change is replaced.
+A node's endpoints become devices and parts by the server's endpoint parents: endpoint 0 is the node, an Aggregator that is not also a Bridged Node only groups and is skipped, a Bridged Node is a device named by its Bridged Device Basic Information, and the children of a device are its parts, which take the identity of the bridged device they belong to. Without endpoint parents, an endpoint's parent is the endpoint with the smallest Descriptor PartsList that contains it. Parents that form a cycle are malformed; the tree breaks the cycle by making an endpoint whose parent is not placed yet a top-level device, so the rest of the node still shows. The device class follows the endpoint's device types with a fixed priority, and a device whose types or parent change is replaced.
 
 - Alternatives: a flat list of endpoints, which splits a bridged multi-sensor into unrelated sensors and shows aggregators as devices; the PartsList alone, which lists every descendant, not only children.
 

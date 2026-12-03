@@ -77,12 +77,4 @@ public interface IMatterController : IAsyncDisposable
 
     /// <summary>Decommissions and removes a node.</summary>
     Task RemoveNodeAsync(ulong nodeId, CancellationToken cancellationToken = default);
-
-    /// <summary>Opens a commissioning window so another controller can commission the node.</summary>
-    /// <param name="nodeId">The node ID.</param>
-    /// <param name="timeout">How long the window stays open, a whole number of seconds from 180 to 900, as the Matter specification allows.</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The codes to commission the node with.</returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="timeout"/> is outside 180 to 900 seconds or has a fraction of a second.</exception>
-    Task<MatterCommissioningWindow> OpenCommissioningWindowAsync(ulong nodeId, TimeSpan timeout, CancellationToken cancellationToken = default);
 }

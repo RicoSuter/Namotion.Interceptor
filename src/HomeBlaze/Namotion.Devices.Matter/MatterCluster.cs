@@ -124,17 +124,18 @@ public abstract partial class MatterCluster : ITitleProvider
     }
 
     /// <summary>Invokes a command of this cluster.</summary>
-    /// <exception cref="InvalidOperationException">The controller is not connected.</exception>
+    /// <exception cref="InvalidOperationException">The controller is not connected, or its connection ended.</exception>
     /// <exception cref="MatterException">The device rejected the command.</exception>
     private protected Task<MatterValue> InvokeAsync(uint commandId, string commandName, IMatterPayload? payload, CancellationToken cancellationToken, bool isTimed = false)
-        => _node.GetConnection().InvokeAsync(
-            _node.NodeId, new CommandPath(EndpointNumber, ClusterId, commandId), commandName, payload, isTimed ? TimedRequestTimeout : null, cancellationToken);
+        => _node.Controller.RequestAsync(connection => connection.InvokeAsync(
+            _node.NodeId, new CommandPath(EndpointNumber, ClusterId, commandId), commandName, payload, isTimed ? TimedRequestTimeout : null, cancellationToken));
 
     /// <summary>Writes an attribute of this cluster.</summary>
-    /// <exception cref="InvalidOperationException">The controller is not connected.</exception>
+    /// <exception cref="InvalidOperationException">The controller is not connected, or its connection ended.</exception>
     /// <exception cref="MatterException">The device rejected the write.</exception>
     private protected Task WriteAttributeAsync(uint attributeId, IMatterPayload value, CancellationToken cancellationToken)
-        => _node.GetConnection().WriteAttributeAsync(_node.NodeId, new AttributePath(EndpointNumber, ClusterId, attributeId), value, cancellationToken);
+        => _node.Controller.RequestAsync(connection => connection.WriteAttributeAsync(
+            _node.NodeId, new AttributePath(EndpointNumber, ClusterId, attributeId), value, cancellationToken));
 
     /// <summary>Writes an unsigned integer, enum or bitmap attribute; null writes null.</summary>
     /// <inheritdoc cref="WriteAttributeAsync(uint, IMatterPayload, CancellationToken)" path="/exception" />

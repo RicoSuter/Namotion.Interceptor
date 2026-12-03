@@ -19,7 +19,7 @@ internal static class MatterJson
         var buffer = new ArrayBufferWriter<byte>();
         using (var jsonWriter = new Utf8JsonWriter(buffer))
         {
-            payload.Write(new JsonMatterValueWriter(jsonWriter));
+            JsonMatterValueWriter.WriteValue(jsonWriter, payload);
         }
 
         return Encoding.UTF8.GetString(buffer.WrittenSpan);

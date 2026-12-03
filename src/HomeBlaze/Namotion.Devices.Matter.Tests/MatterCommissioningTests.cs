@@ -9,7 +9,7 @@ namespace Namotion.Devices.Matter.Tests;
 public class MatterCommissioningTests
 {
     private static MatterServerInfo CreateServerInfo(bool bluetooth, bool wifi = false, bool thread = false)
-        => new(1, 1, 15, 11, "test", wifi, thread, bluetooth);
+        => new(15, 11, "test", wifi, thread, bluetooth);
 
     private static MatterOnboardingPayload CreatePayload(MatterDiscoveryCapabilities? capabilities)
         => new(20202021, 3840, null, 0xFFF1, 0x8000, capabilities);
@@ -25,7 +25,7 @@ public class MatterCommissioningTests
 
         // Assert
         Assert.Null(plan.Problem);
-        Assert.True(plan.IsMethodKnown);
+        Assert.Equal(capabilities, plan.Capabilities);
         Assert.Equal(expectedNetworkOnly, plan.NetworkOnly);
     }
 
@@ -45,13 +45,13 @@ public class MatterCommissioningTests
     }
 
     [Fact]
-    public void WhenCodeIsManual_ThenMethodIsUnknown()
+    public void WhenCodeIsManual_ThenCapabilitiesAreUnknown()
     {
         // Act
         var plan = MatterCommissioning.Plan([CreatePayload(null)], CreateServerInfo(bluetooth: false));
 
         // Assert
-        Assert.False(plan.IsMethodKnown);
+        Assert.Null(plan.Capabilities);
         Assert.True(plan.NetworkOnly);
     }
 

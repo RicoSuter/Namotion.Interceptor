@@ -108,7 +108,7 @@ public partial class MatterController : BackgroundService,
     public string? IconColor => IsConnected ? "Success" : null;
 
     /// <summary>Commissions a device with its QR code payload (<c>MT:...</c>) or manual pairing code; the node then appears in <see cref="Nodes"/>.</summary>
-    /// <exception cref="InvalidOperationException">The controller is not connected, the device cannot be commissioned yet, or commissioning failed.</exception>
+    /// <exception cref="InvalidOperationException">The controller is not connected, its connection ended, the device cannot be commissioned yet, or commissioning failed.</exception>
     [Operation(Title = "Commission device", Description = "Adds a Matter device with its QR code payload (MT:...) or its manual pairing code.")]
     public async Task CommissionDeviceAsync(string code, CancellationToken cancellationToken)
     {
@@ -123,13 +123,12 @@ public partial class MatterController : BackgroundService,
 
     /// <summary>Commissions a device; the node then appears in <see cref="Nodes"/>. Canceling only stops waiting.</summary>
     /// <returns>The node ID of the commissioned device.</returns>
-    /// <exception cref="InvalidOperationException">The controller is not connected, its connection closed, or commissioning failed; the message says why in plain words.</exception>
+    /// <exception cref="InvalidOperationException">The controller is not connected, its connection ended, or commissioning failed; the message says why in plain words.</exception>
     public async Task<ulong> CommissionAsync(string code, bool networkOnly, CancellationToken cancellationToken)
     {
         try
         {
-            var node = await RequestAsync(connection => connection.CommissionAsync(code, networkOnly, cancellationToken), " The device can still appear in the list.");
-            return node.NodeId;
+            return (await RequestAsync(connection => connection.CommissionAsync(code, networkOnly, cancellationToken), " The device can still appear in the list.")).NodeId;
         }
         catch (MatterException exception)
         {
@@ -138,7 +137,7 @@ public partial class MatterController : BackgroundService,
     }
 
     /// <summary>Decodes a QR code payload or manual pairing code without contacting the device and plans its commissioning.</summary>
-    /// <exception cref="InvalidOperationException">The controller is not connected, its connection closed, or the code is not valid.</exception>
+    /// <exception cref="InvalidOperationException">The controller is not connected, its connection ended, or the code is not valid.</exception>
     public async Task<MatterCommissioningPlan> PlanCommissioningAsync(string code, CancellationToken cancellationToken)
     {
         try
@@ -153,12 +152,12 @@ public partial class MatterController : BackgroundService,
     }
 
     /// <summary>Sets the Wi-Fi credentials the server sends to Wi-Fi devices; HomeBlaze does not store them.</summary>
-    /// <exception cref="InvalidOperationException">The controller is not connected, or its connection closed.</exception>
+    /// <exception cref="InvalidOperationException">The controller is not connected, or its connection ended.</exception>
     public Task SetWifiCredentialsAsync(string ssid, string password, CancellationToken cancellationToken)
         => RequestAsync(connection => connection.SetWifiCredentialsAsync(ssid, password, cancellationToken));
 
     /// <summary>Sets the Thread dataset, as hex TLV, the server sends to Thread devices; HomeBlaze does not store it.</summary>
-    /// <exception cref="InvalidOperationException">The controller is not connected, or its connection closed.</exception>
+    /// <exception cref="InvalidOperationException">The controller is not connected, or its connection ended.</exception>
     public Task SetThreadDatasetAsync(string dataset, CancellationToken cancellationToken)
         => RequestAsync(connection => connection.SetThreadDatasetAsync(dataset, cancellationToken));
 
@@ -170,9 +169,13 @@ public partial class MatterController : BackgroundService,
             _connectionCancellation?.Cancel();
         }
 
-        if (_configurationChanged.CurrentCount == 0)
+        try
         {
             _configurationChanged.Release();
+        }
+        catch (SemaphoreFullException)
+        {
+            // A change is already signaled and not yet consumed, which covers this one.
         }
 
         return Task.CompletedTask;
@@ -180,8 +183,8 @@ public partial class MatterController : BackgroundService,
 
     /// <summary>Sends a request on the current connection.</summary>
     /// <param name="request">The request.</param>
-    /// <param name="consequence">What the closing of the connection means for the request, appended to its message.</param>
-    /// <exception cref="InvalidOperationException">The controller is not connected, or its connection closed while the request waited.</exception>
+    /// <param name="consequence">What the end of the connection means for the request, appended to its message.</param>
+    /// <exception cref="InvalidOperationException">The controller is not connected, or its connection was closed or lost while the request waited.</exception>
     internal async Task<T> RequestAsync<T>(Func<IMatterController, Task<T>> request, string? consequence = null)
     {
         var connection = GetConnection();
@@ -189,20 +192,25 @@ public partial class MatterController : BackgroundService,
         {
             return await request(connection);
         }
-        catch (ObjectDisposedException exception)
+        catch (Exception exception) when (exception is ObjectDisposedException or WebSocketException)
         {
-            // A configuration change or stopping disposed the connection.
-            throw new InvalidOperationException("The connection to the Matter server was closed." + consequence, exception);
+            throw CreateConnectionEndedException(exception, consequence);
         }
     }
 
     /// <inheritdoc cref="RequestAsync{T}"/>
-    internal Task RequestAsync(Func<IMatterController, Task> request)
-        => RequestAsync(async connection =>
+    internal async Task RequestAsync(Func<IMatterController, Task> request, string? consequence = null)
+    {
+        var connection = GetConnection();
+        try
         {
             await request(connection);
-            return true;
-        });
+        }
+        catch (Exception exception) when (exception is ObjectDisposedException or WebSocketException)
+        {
+            throw CreateConnectionEndedException(exception, consequence);
+        }
+    }
 
     /// <summary>Gets the current connection.</summary>
     /// <exception cref="InvalidOperationException">The controller is not connected.</exception>
@@ -329,6 +337,15 @@ public partial class MatterController : BackgroundService,
         Status = ServiceStatus.Error;
         StatusMessage = exception.Message;
     }
+
+    /// <summary>
+    /// Explains a request that the end of the connection failed: a configuration change or stopping disposes the
+    /// connection, and a lost connection fails its requests with the error that closed it.
+    /// </summary>
+    private static InvalidOperationException CreateConnectionEndedException(Exception exception, string? consequence)
+        => new((exception is ObjectDisposedException
+            ? "The connection to the Matter server was closed."
+            : "The connection to the Matter server was lost.") + consequence, exception);
 
     /// <summary>
     /// Logs the server's technical error, a user error without the stack trace, and returns the exception that explains

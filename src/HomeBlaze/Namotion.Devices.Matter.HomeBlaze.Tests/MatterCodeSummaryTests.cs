@@ -15,7 +15,7 @@ public class MatterCodeSummaryTests
     public void WhenCodeIsAQrCode_ThenSummaryNamesItsMethodAndTheSearch(MatterDiscoveryCapabilities capabilities, bool networkOnly, string expectedMethod)
     {
         // Arrange
-        var plan = new MatterCommissioningPlan(networkOnly, IsMethodKnown: true, Problem: null, [CreatePayload(capabilities)]);
+        var plan = new MatterCommissioningPlan(networkOnly, capabilities, Problem: null, [CreatePayload(capabilities)]);
 
         // Act
         var summary = MatterCodeSummary.Create(plan);
@@ -29,7 +29,7 @@ public class MatterCodeSummaryTests
     public void WhenCodeIsAManualCode_ThenSummarySaysTheMethodIsUnknown()
     {
         // Arrange
-        var plan = new MatterCommissioningPlan(NetworkOnly: false, IsMethodKnown: false, Problem: null, [CreatePayload(null, vendorId: null, productId: null)]);
+        var plan = new MatterCommissioningPlan(NetworkOnly: false, Capabilities: null, Problem: null, [CreatePayload(null, vendorId: null, productId: null)]);
 
         // Act
         var summary = MatterCodeSummary.Create(plan);
@@ -43,7 +43,7 @@ public class MatterCodeSummaryTests
     public void WhenPlanHasAProblem_ThenSummaryNamesNoSearch()
     {
         // Arrange
-        var plan = new MatterCommissioningPlan(NetworkOnly: false, IsMethodKnown: true, Problem: "Set them first.", [CreatePayload(MatterDiscoveryCapabilities.Bluetooth)]);
+        var plan = new MatterCommissioningPlan(NetworkOnly: false, MatterDiscoveryCapabilities.Bluetooth, Problem: "Set them first.", [CreatePayload(MatterDiscoveryCapabilities.Bluetooth)]);
 
         // Act
         var summary = MatterCodeSummary.Create(plan);
@@ -56,7 +56,7 @@ public class MatterCodeSummaryTests
     public void WhenCodeHoldsSeveralDevices_ThenSummarySaysHowMany()
     {
         // Arrange
-        var plan = new MatterCommissioningPlan(NetworkOnly: true, IsMethodKnown: true, Problem: null,
+        var plan = new MatterCommissioningPlan(NetworkOnly: true, MatterDiscoveryCapabilities.OnNetwork, Problem: null,
             [CreatePayload(MatterDiscoveryCapabilities.OnNetwork), CreatePayload(MatterDiscoveryCapabilities.OnNetwork, productId: 0x8001)]);
 
         // Act
@@ -70,7 +70,7 @@ public class MatterCodeSummaryTests
     public void WhenCodeStatesOnlyTheVendor_ThenSummaryNamesOnlyTheVendor()
     {
         // Arrange
-        var plan = new MatterCommissioningPlan(NetworkOnly: true, IsMethodKnown: false, Problem: null, [CreatePayload(null, productId: null)]);
+        var plan = new MatterCommissioningPlan(NetworkOnly: true, Capabilities: null, Problem: null, [CreatePayload(null, productId: null)]);
 
         // Act
         var summary = MatterCodeSummary.Create(plan);

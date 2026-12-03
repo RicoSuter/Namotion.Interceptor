@@ -46,10 +46,6 @@ internal static class MatterServerResults
     public static IReadOnlyList<MatterOnboardingPayload> ReadOnboardingPayloads(JsonElement result) =>
         Read("parse_onboarding_payload", result, MatterServerJson.ReadOnboardingPayloads);
 
-    /// <summary>Reads the result of <c>open_commissioning_window</c>.</summary>
-    public static MatterCommissioningWindow ReadCommissioningWindow(JsonElement result) =>
-        Read("open_commissioning_window", result, MatterServerJson.ReadCommissioningWindow);
-
     /// <summary>Gets whether an exception is one that parsing invalid JSON, or reading an element of an unexpected shape or range, throws.</summary>
     public static bool IsReadFailure(Exception exception) => exception switch
     {

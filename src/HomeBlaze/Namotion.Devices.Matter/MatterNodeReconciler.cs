@@ -23,8 +23,9 @@ internal static class MatterNodeReconciler
         var parts = new Dictionary<ushort, Dictionary<ushort, MatterDevice>>();
         foreach (var endpointDevice in endpointDevices)
         {
-            // Parents come first, so the parent device is already reconciled.
-            var parent = endpointDevice.ParentDevice == 0 ? null : devices[endpointDevice.ParentDevice];
+            // Parents come first, so the parent device is already reconciled; only parents that form a cycle are not,
+            // and the endpoint whose parent is missing becomes a top-level device.
+            var parent = devices.GetValueOrDefault(endpointDevice.ParentDevice);
             var device = ReconcileDevice(subject, parent, endpointDevice, node);
             devices[endpointDevice.Endpoint] = device;
             device.Clusters = Keep(device.Clusters, ReconcileClusters(subject, endpointDevice.Endpoint, clusters[endpointDevice.Endpoint], device.Clusters));
@@ -34,7 +35,7 @@ internal static class MatterNodeReconciler
             }
             else
             {
-                GetOrAdd(parts, endpointDevice.ParentDevice)[endpointDevice.Endpoint] = device;
+                GetOrAdd(parts, parent.EndpointNumber)[endpointDevice.Endpoint] = device;
             }
         }
 
@@ -87,11 +88,12 @@ internal static class MatterNodeReconciler
     private static void ApplyDeviceValues(
         MatterDevice device, bool isParentConnected, NodeData node, Dictionary<ushort, Dictionary<ushort, MatterDevice>> parts, ILogger logger)
     {
-        // A bridged device is available while its bridge is and it is reachable.
+        // A bridged device is available while its bridge is and it is reachable, so its Bridged Device Basic Information
+        // is applied first, and only once.
         var bridgedInformation = device.Clusters.GetValueOrDefault(BridgedDeviceBasicInformation.Id) as BridgedDeviceBasicInformationCluster;
         bridgedInformation?.ApplySnapshot(node.Attributes, logger);
         var isConnected = isParentConnected && bridgedInformation?.Reachable != false;
-        ApplyValues(device.Clusters.Values, isConnected, node, logger);
+        ApplyValues(device.Clusters.Values, isConnected, node, logger, appliedCluster: bridgedInformation);
         if (!isConnected)
         {
             device.ClearReadings();
@@ -104,10 +106,15 @@ internal static class MatterNodeReconciler
         }
     }
 
-    private static void ApplyValues(IEnumerable<MatterCluster> clusters, bool isConnected, NodeData node, ILogger logger)
+    private static void ApplyValues(IEnumerable<MatterCluster> clusters, bool isConnected, NodeData node, ILogger logger, MatterCluster? appliedCluster = null)
     {
         foreach (var cluster in clusters)
         {
+            if (ReferenceEquals(cluster, appliedCluster))
+            {
+                continue;
+            }
+
             if (isConnected || IsIdentityCluster(cluster.ClusterId))
             {
                 cluster.ApplySnapshot(node.Attributes, logger);

@@ -1,6 +1,5 @@
 using System.Text.Json.Nodes;
 using Namotion.Devices.Matter.Clusters;
-using Namotion.Interceptor.Testing;
 using Namotion.Matter.Clusters;
 
 namespace Namotion.Devices.Matter.Tests;
@@ -72,23 +71,6 @@ public class MatterReconciliationTests
     }
 
     [Fact]
-    public async Task WhenEndpointIsAdded_ThenNodeIsRequestedAndApplied()
-    {
-        // Arrange
-        await using var session = await MatterTestSession.StartAsync(MatterNodeBuilder.CreateLight().Build());
-        var withPlug = MatterNodeBuilder.CreateLight().Endpoint(2, 0, [DeviceTypes.OnOffPlugInUnit], OnOff.Id).Build();
-        session.Server.Handler = request => request["command"]!.GetValue<string>() == "get_node" ? withPlug.DeepClone() : null;
-
-        // Act
-        await session.Server.SendEventAsync("endpoint_added", new JsonObject { ["node_id"] = 7, ["endpoint_id"] = 2 });
-
-        // Assert
-        var request = await session.Server.ReadRequestAsync("get_node");
-        Assert.Equal(7, request["args"]!["node_id"]!.GetValue<int>());
-        await AsyncTestHelpers.WaitUntilAsync(() => session.Controller.Nodes[7].Devices.ContainsKey(2));
-    }
-
-    [Fact]
     public async Task WhenOneNodeCannotBeRead_ThenTheOtherNodesAreApplied()
     {
         // Arrange
@@ -102,6 +84,25 @@ public class MatterReconciliationTests
 
         // Assert
         Assert.Equal([7UL], session.Controller.Nodes.Keys);
+    }
+
+    [Fact]
+    public async Task WhenEndpointParentsFormACycle_ThenTheFirstEndpointIsTopLevelAndTheOtherNodesAreApplied()
+    {
+        // Arrange: endpoint 1's parent is 2 and endpoint 2's parent is 1
+        var cyclic = new MatterNodeBuilder(8)
+            .Endpoint(1, 2, [DeviceTypes.OnOffLight], OnOff.Id)
+            .Endpoint(2, 1, [DeviceTypes.OnOffLight], OnOff.Id)
+            .Build();
+
+        // Act
+        await using var session = await MatterTestSession.StartAsync(cyclic, MatterNodeBuilder.CreateLight().Build());
+
+        // Assert
+        Assert.Equal([7UL, 8UL], session.Controller.Nodes.Keys.Order());
+        var device = Assert.Single(session.Controller.Nodes[8].Devices);
+        Assert.Equal(1, device.Key);
+        Assert.Equal([(ushort)2], device.Value.Parts.Keys);
     }
 
     [Fact]
