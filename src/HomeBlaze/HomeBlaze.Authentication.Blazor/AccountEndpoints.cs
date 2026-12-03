@@ -49,10 +49,8 @@ public static class AccountEndpoints
     /// redirects to the safe return URL, or to the root with 401 when the session is refused before the endpoint.</item>
     /// <item><c>POST</c> <see cref="LogoutPath"/>, which signs the person out and redirects to the root; a request that is
     /// not signed in, such as one whose session expired, is redirected without a token.</item>
-    /// <item><c>GET</c> <see cref="KeepAlivePath"/>, which answers 204 without a redirect to every request, signed in or
-    /// not, never cached, so that its answer does not tell another site whether the visitor is signed in; the pipeline
-    /// refuses a person who must change their password with 403, see
-    /// <see cref="AuthenticationWebExtensions.UseHomeBlazeWebAuthentication"/>.</item>
+    /// <item><c>GET</c> <see cref="KeepAlivePath"/>, which answers 204 to every request, signed in or not, never
+    /// cached.</item>
     /// </list>
     /// The first three are rate limited with <see cref="AuthenticationWebExtensions.LoginRateLimitPolicy"/>.
     /// </summary>

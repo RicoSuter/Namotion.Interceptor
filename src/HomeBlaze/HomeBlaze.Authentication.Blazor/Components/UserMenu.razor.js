@@ -1,6 +1,5 @@
-// Requests the keep-alive endpoint (AccountEndpoints.KeepAlivePath) once an hour while the page is open, as only a request,
-// not the circuit, renews the session cookie: the cookie handler renews it, because the stamp check, due every 5 minutes,
-// requests a refresh. The answer is ignored. Loaded once per page; importing it again does nothing.
+// Requests AccountEndpoints.KeepAlivePath while the page is open, as only a request, not the circuit, renews the session
+// cookie; see the account endpoints in architecture/design/security.md. Loaded once per page; importing it again does nothing.
 setInterval(() => {
     fetch('account/keep-alive', { credentials: 'same-origin' }).catch(() => {
         // Offline; the next request tries again.

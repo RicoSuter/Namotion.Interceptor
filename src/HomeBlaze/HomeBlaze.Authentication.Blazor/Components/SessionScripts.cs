@@ -11,7 +11,7 @@ internal static class SessionScripts
     /// </summary>
     internal const string SignOutModulePath = "./_content/HomeBlaze.Authentication.Blazor/Components/SignOutForm.razor.js";
 
-    /// <summary>The script of <see cref="UserMenu"/>, which requests <see cref="AccountEndpoints.KeepAlivePath"/> once an hour while the page is open.</summary>
+    /// <summary>The script of <see cref="UserMenu"/>, which requests <see cref="AccountEndpoints.KeepAlivePath"/> while the page is open.</summary>
     internal const string KeepAliveModulePath = "./_content/HomeBlaze.Authentication.Blazor/Components/UserMenu.razor.js";
 
     /// <summary>Loads the script at <paramref name="modulePath"/>; loading it again does nothing.</summary>

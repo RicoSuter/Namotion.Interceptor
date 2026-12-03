@@ -435,7 +435,7 @@ public class AuthenticationPipelineTests
     [InlineData("POST", AuthenticationTestHost.HubPath + "/negotiate?negotiateVersion=1", HttpStatusCode.OK)]
     [InlineData("POST", AccountEndpoints.PasswordPath, HttpStatusCode.BadRequest)]
     [InlineData("POST", AccountEndpoints.LogoutPath, HttpStatusCode.BadRequest)]
-    [InlineData("GET", AccountEndpoints.KeepAlivePath, HttpStatusCode.Forbidden)]
+    [InlineData("GET", AccountEndpoints.KeepAlivePath, HttpStatusCode.NoContent)]
     public async Task WhenAPersonMustChangeTheirPassword_ThenOnlyTheAppAndTheAccountEndpointsAnswer(string method, string path, HttpStatusCode expected)
     {
         // Arrange
