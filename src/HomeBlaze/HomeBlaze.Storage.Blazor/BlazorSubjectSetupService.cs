@@ -22,6 +22,6 @@ public class BlazorSubjectSetupService : ISubjectSetupService
         {
             NameField = new SubjectNameOptions("File name", FileExtensions.Json, target.ChildNames),
             OnCreatedAsync = result => addSubjectAsync(result, cancellationToken)
-        });
+        }, cancellationToken);
     }
 }

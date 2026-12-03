@@ -16,11 +16,14 @@ public interface ISubjectSetupService
     /// <param name="addSubjectAsync">
     /// Stores a created subject. When it throws, the prompt reports the error and the user can try again.
     /// </param>
-    /// <param name="cancellationToken">The cancellation token, which is passed on to <paramref name="addSubjectAsync"/>.</param>
+    /// <param name="cancellationToken">
+    /// Closes the prompt when canceled, and is passed on to <paramref name="addSubjectAsync"/>.
+    /// </param>
     /// <returns>
     /// A task that completes when the prompt is closed. Closing the prompt while a subject is being stored completes it
     /// before that store has ended.
     /// </returns>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled.</exception>
     Task CreateSubjectsAsync(
         IStorageContainer target,
         Func<CreateSubjectResult, CancellationToken, Task> addSubjectAsync,

@@ -1762,7 +1762,7 @@ namespace HomeBlaze.Components.Dialogs
         public void Dispose() { }
         protected override System.Threading.Tasks.Task OnAfterRenderAsync(bool firstRender) { }
         protected override void OnInitialized() { }
-        public static System.Threading.Tasks.Task<HomeBlaze.Storage.Abstractions.CreateSubjectResult?> ShowAsync(MudBlazor.IDialogService dialogService, HomeBlaze.Components.Dialogs.SubjectSetupOptions? options = null) { }
+        public static System.Threading.Tasks.Task<HomeBlaze.Storage.Abstractions.CreateSubjectResult?> ShowAsync(MudBlazor.IDialogService dialogService, HomeBlaze.Components.Dialogs.SubjectSetupOptions? options = null, System.Threading.CancellationToken cancellationToken = default) { }
     }
     public sealed class SubjectSetupOptions : System.IEquatable<HomeBlaze.Components.Dialogs.SubjectSetupOptions>
     {
