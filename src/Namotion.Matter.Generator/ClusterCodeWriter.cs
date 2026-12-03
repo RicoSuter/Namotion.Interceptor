@@ -73,23 +73,14 @@ public static class ClusterCodeWriter
         writer.Summary("The device type IDs.");
         writer.Line("public static class DeviceTypes");
         writer.Open();
+        var isFirst = true;
         foreach (var deviceType in model.DeviceTypes)
         {
+            Separate(writer, ref isFirst);
             writer.Summary($"{deviceType.SpecificationName}, revision {deviceType.Revision.ToString(CultureInfo.InvariantCulture)}.");
             writer.Line($"public const uint {deviceType.Name} = {Hex(deviceType.Id)};");
-            writer.Line();
         }
 
-        writer.Summary("Gets the specification name of a device type, or null for an ID this class does not define.");
-        writer.Line("public static string? GetName(uint deviceTypeId) => deviceTypeId switch");
-        writer.Open();
-        foreach (var deviceType in model.DeviceTypes)
-        {
-            writer.Line($"{deviceType.Name} => {CodeWriter.Literal(deviceType.SpecificationName)},");
-        }
-
-        writer.Line("_ => null");
-        writer.Close(";");
         writer.Close();
         return writer.ToString();
     }

@@ -13,7 +13,7 @@ internal static class ModelValidator
     public static void Validate(DataModelDefinition model)
     {
         EnsureUnique(model.Clusters.Select(cluster => cluster.Name).Append(model.Globals.Name).Append("DeviceTypes"), "the generated namespace", "class");
-        EnsureUnique(model.DeviceTypes.Select(deviceType => deviceType.Name).Append("DeviceTypes").Append("GetName"), "DeviceTypes", "device type");
+        EnsureUnique(model.DeviceTypes.Select(deviceType => deviceType.Name).Append("DeviceTypes"), "DeviceTypes", "device type");
         foreach (var cluster in model.Clusters.Append(model.Globals))
         {
             Validate(cluster);

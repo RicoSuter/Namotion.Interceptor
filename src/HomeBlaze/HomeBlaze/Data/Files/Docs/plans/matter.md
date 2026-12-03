@@ -94,7 +94,7 @@ The public API is snapshot-tested with `VerifyChecksTests.PublicApi`.
 **Output of `Namotion.Matter.Generator` into `Namotion.Matter`:**
 
 - One static class per cluster (`OnOff`, `LevelControl`, ...) with `Id`, attribute, command and event IDs, a `[Flags] Feature` enum, enums, bitmaps, structs, command payload classes and event payload classes (sealed classes rather than records, see the design document).
-- `DeviceTypes` with the device type IDs and names.
+- `DeviceTypes` with the device type IDs.
 - Wire names: command, field and event names are the matter.js property names (`moveToLevelWithOnOff`), taken from the model, and an integration test checks them against the server.
 
 **Output of `Namotion.Devices.Matter.Generator` into `Namotion.Devices.Matter`:**

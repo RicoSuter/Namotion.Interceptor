@@ -19,7 +19,7 @@ public class ClusterCodeWriterTests
     }
 
     [Fact]
-    public void WhenWritingDeviceTypes_ThenEachTypeHasAConstantAndAName()
+    public void WhenWritingDeviceTypes_ThenEachTypeHasAConstant()
     {
         // Arrange
         const string json = """{"deviceTypes": [{"id": 256, "name": "OnOffLight", "revision": 3}]}""";
@@ -30,6 +30,5 @@ public class ClusterCodeWriterTests
 
         // Assert
         Assert.Contains("public const uint OnOffLight = 0x0100;", code, StringComparison.Ordinal);
-        Assert.Contains("OnOffLight => \"OnOffLight\",", code, StringComparison.Ordinal);
     }
 }

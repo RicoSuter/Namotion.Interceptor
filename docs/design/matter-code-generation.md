@@ -37,7 +37,7 @@ After later simplifications of the generated code, the current `Namotion.Matter.
 Trade-offs of the choice, accepted:
 
 - The export reads matter.js's model API beyond its element data (shadows, effective types, member scopes), which can change in a minor version. Check the export's diff on each version bump.
-- The model's descriptions live in a separate resources module, which the export does not load, so enum items, bits and features have no summaries in the generated docs. matter.js has no display names for device types, so `DeviceTypes.GetName` returns `OnOffLight` rather than "On/Off Light", and it marks no cluster as provisional.
+- The model's descriptions live in a separate resources module, which the export does not load, so enum items, bits and features have no summaries in the generated docs. matter.js marks no cluster as provisional.
 - matter.js corrects and extends the specification data in places: it types deprecated attributes, adds the implicit `FabricIndex` field to fabric-sensitive events, and types status fields as `status`. These are what the server sends.
 
 ## How to switch the source
