@@ -198,7 +198,7 @@ internal static class ValueReportPlanner
         var precision = scope.Members.FirstOrDefault(member => member.Field is { } field && IsBitsEndingIn(field, "Precision") && !decimals.Values.Any(value => value.Precision == member));
         if (precision is not null)
         {
-            throw new InvalidDataException($"{command.TypeName} has the precision field '{GetLabel(precision)}' without a size field in its byte; leave its command class out of the value reports.");
+            throw new InvalidDataException($"{command.TypeName} has the precision field '{GetLabel(precision)}', which belongs to no decimal value (a size field in its byte is missing or does not size a bytes parameter); leave its command class out of the value reports.");
         }
     }
 

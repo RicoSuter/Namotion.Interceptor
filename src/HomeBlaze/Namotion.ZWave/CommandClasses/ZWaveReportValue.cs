@@ -17,7 +17,7 @@ public readonly record struct ZWaveReportValue
     /// <summary>Gets the label of a named value in zwave.xml, such as "Heating 1"; null for a number without a name.</summary>
     public string? Text { get; init; }
 
-    /// <summary>Gets the stable name of a named value, the member of its enum, such as "Heating1"; null when <see cref="Text"/> is null.</summary>
+    /// <summary>Gets the stable name of a named value, the member of its enum, such as "Heating1"; null exactly when <see cref="Text"/> is null, such as for a placeholder or unknown value.</summary>
     public string? TextId { get; init; }
 
     /// <summary>Gets the unit of a decimal from its scale, such as "°C"; null when the scale has no known unit or the value is not a decimal.</summary>

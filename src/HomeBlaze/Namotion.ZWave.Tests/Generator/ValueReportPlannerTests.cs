@@ -355,7 +355,7 @@ public class ValueReportPlannerTests
 
         // Act & Assert
         var exception = Assert.Throws<InvalidDataException>(() => Plan(xml));
-        Assert.Equal("TestReport has the precision field 'Balance Precision' without a size field in its byte; leave its command class out of the value reports.", exception.Message);
+        Assert.Equal("TestReport has the precision field 'Balance Precision', which belongs to no decimal value (a size field in its byte is missing or does not size a bytes parameter); leave its command class out of the value reports.", exception.Message);
     }
 
     [Fact]

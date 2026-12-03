@@ -277,13 +277,13 @@ internal static class LayoutBuilder
         {
             "bitflag" => new FieldModel(name, FieldKind.Flag, mask, shift, []),
             "bitfield" => new FieldModel(name, FieldKind.Bits, mask, shift, []),
-            "fieldenum" => new FieldModel(name, FieldKind.Enum, mask, shift, BuildEnumValues(field, name)),
+            "fieldenum" => new FieldModel(name, FieldKind.Enum, mask, shift, BuildEnumValues(field, name, mask, shift)),
             var other => throw new InvalidDataException($"Field '{name}' is an unknown <{other}>.")
         };
     }
 
     // A value with a key, such as Monday 0x01 of Clock, has its key as its value; the values before it are reserved.
-    private static List<string> BuildEnumValues(XElement field, string name)
+    private static List<string> BuildEnumValues(XElement field, string name, byte mask, int shift)
     {
         var values = new List<string>();
         foreach (var value in field.Elements("fieldenum"))
@@ -291,7 +291,12 @@ internal static class LayoutBuilder
             var key = value.Attribute("key") is null ? values.Count : XmlValues.Byte(value, "key");
             if (key < values.Count)
             {
-                throw new InvalidDataException($"Field '{name}' has the value key 0x{key:X2} after a higher one.");
+                throw new InvalidDataException($"Field '{name}' has the value key 0x{key:X2} after an equal or higher one.");
+            }
+
+            if (key > mask >> shift)
+            {
+                throw new InvalidDataException($"Field '{name}' has the value key 0x{key:X2}, which does not fit its mask 0x{mask:X2}.");
             }
 
             while (values.Count < key)
