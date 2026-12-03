@@ -219,10 +219,10 @@ public class MatterControllerPageTests
     }
 
     [Fact]
-    public async Task WhenACodeNamesOnlyTheDevicesAccessPoint_ThenThePanelSaysSoWithoutOfferingCredentials()
+    public async Task WhenACodeNamesNoWayToFindTheDevice_ThenThePanelSaysSoOnceWithoutOfferingCredentials()
     {
-        // Arrange
-        await using var server = await StartServerAsync(new() { ["parse_onboarding_payload"] = () => CreateQrPayload(capabilities: 1) });
+        // Arrange: the Matter server decodes this code with discovery capabilities 0
+        await using var server = await StartServerAsync(new() { ["parse_onboarding_payload"] = () => CreateQrPayload(capabilities: 0) });
         var (name, controller) = await AddControllerAsync(server);
         try
         {
@@ -233,6 +233,7 @@ public class MatterControllerPageTests
 
             // Assert
             await Assertions.Expect(page.GetByTestId("matter-add-result")).ToContainTextAsync("names neither Bluetooth nor the network");
+            await Assertions.Expect(page.GetByTestId("matter-add-summary")).Not.ToContainTextAsync("find the device");
             await Assertions.Expect(page.GetByTestId("matter-add-set-credentials")).ToHaveCountAsync(0);
             while (server.Requests.Reader.TryRead(out var request))
             {

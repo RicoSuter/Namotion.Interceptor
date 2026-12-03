@@ -1,3 +1,4 @@
+@using Namotion.Matter
 @implements IDisposable
 
 <MudPaper Class="pa-4" Style="height: 100%;" data-testid="matter-add-device">
@@ -24,7 +25,10 @@
             {
                 <MudText Typo="Typo.body2">@identity</MudText>
             }
-            <MudText Typo="Typo.body2">@summary.Method</MudText>
+            @if (summary.Method is { } method)
+            {
+                <MudText Typo="Typo.body2">@method</MudText>
+            }
         </MudStack>
     }
 
@@ -95,7 +99,8 @@
             {
                 // With Bluetooth on the server, a code that names Bluetooth fails only for missing Wi-Fi credentials and Thread
                 // dataset; a code that names neither Bluetooth nor the network fails whatever is set.
-                var needsCredentials = Controller.IsBluetoothEnabled == true && (plan.Capabilities & Namotion.Matter.MatterDiscoveryCapabilities.Bluetooth) != 0;
+                var needsCredentials = Controller.IsBluetoothEnabled == true &&
+                    plan.Capabilities is { } capabilities && (capabilities & MatterDiscoveryCapabilities.Bluetooth) != 0;
                 _result = new Result(Severity.Warning, problem, OffersCredentials: needsCredentials);
                 return;
             }

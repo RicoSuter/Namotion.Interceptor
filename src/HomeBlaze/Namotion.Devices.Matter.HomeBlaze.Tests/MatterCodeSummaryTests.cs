@@ -52,18 +52,19 @@ public class MatterCodeSummaryTests
     }
 
     [Theory]
-    [InlineData(MatterDiscoveryCapabilities.SoftAccessPoint, "The device can be found only through its own Wi-Fi access point.")]
-    [InlineData(MatterDiscoveryCapabilities.None, "The code names no way to find the device.")]
-    public void WhenCodeNamesNeitherBluetoothNorTheNetwork_ThenSummaryStatesOnlyWhatTheCodeNames(MatterDiscoveryCapabilities capabilities, string expectedMethod)
+    [InlineData(MatterDiscoveryCapabilities.SoftAccessPoint)]
+    [InlineData(MatterDiscoveryCapabilities.None)]
+    public void WhenCodeNamesNeitherBluetoothNorTheNetwork_ThenTheSummaryLeavesTheMethodToThePlansProblem(MatterDiscoveryCapabilities capabilities)
     {
-        // Arrange: the plan's problem says that the Matter server cannot use it
+        // Arrange: the plan's problem says what the code names and that the Matter server cannot use it
         var plan = new MatterCommissioningPlan(NetworkOnly: false, capabilities, Problem: "The code names neither Bluetooth nor the network.", [CreatePayload(capabilities)]);
 
         // Act
         var summary = MatterCodeSummary.Create(plan);
 
         // Assert
-        Assert.Equal(expectedMethod, summary.Method);
+        Assert.Null(summary.Method);
+        Assert.Equal("Vendor ID 0xFFF1, product ID 0x8000", summary.Identity);
     }
 
     [Fact]

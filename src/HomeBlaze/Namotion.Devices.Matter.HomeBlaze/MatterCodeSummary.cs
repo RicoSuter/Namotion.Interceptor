@@ -5,8 +5,11 @@ namespace Namotion.Devices.Matter.HomeBlaze;
 
 /// <summary>What a decoded pairing code reveals about the device and how it will be searched, in plain words.</summary>
 /// <param name="Identity">The vendor and product IDs the code states, or null when it states none.</param>
-/// <param name="Method">How the device can be found and where the Matter server searches it.</param>
-internal sealed record MatterCodeSummary(string? Identity, string Method)
+/// <param name="Method">
+/// How the device can be found and where the Matter server searches it, or null when the code names neither Bluetooth
+/// nor the network, which the plan's problem says.
+/// </param>
+internal sealed record MatterCodeSummary(string? Identity, string? Method)
 {
     /// <summary>Describes a commissioning plan.</summary>
     public static MatterCodeSummary Create(MatterCommissioningPlan plan)
@@ -19,15 +22,16 @@ internal sealed record MatterCodeSummary(string? Identity, string Method)
 
         var bluetooth = (capabilities & MatterDiscoveryCapabilities.Bluetooth) != 0;
         var onNetwork = (capabilities & MatterDiscoveryCapabilities.OnNetwork) != 0;
+        if (!bluetooth && !onNetwork)
+        {
+            return new MatterCodeSummary(GetIdentity(plan.Payloads), null);
+        }
+
         var method = (bluetooth, onNetwork) switch
         {
             (true, true) => "The device can be found over Bluetooth or on the network.",
             (true, false) => "The device can be found over Bluetooth.",
-            (false, true) => "The device can be found on the network.",
-
-            // The plan's problem says that the Matter server cannot use this, so the summary only states it.
-            _ when (capabilities & MatterDiscoveryCapabilities.SoftAccessPoint) != 0 => "The device can be found only through its own Wi-Fi access point.",
-            _ => "The code names no way to find the device."
+            _ => "The device can be found on the network."
         };
 
         return new MatterCodeSummary(GetIdentity(plan.Payloads), method + search);
