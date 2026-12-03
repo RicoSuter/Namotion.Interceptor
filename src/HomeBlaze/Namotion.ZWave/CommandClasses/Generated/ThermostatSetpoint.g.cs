@@ -572,13 +572,8 @@ internal static partial class ZWaveEnumLabels
     /// </summary>
     public static string? Get(ThermostatSetpointSetpointType? value) => value switch
     {
-        ThermostatSetpointSetpointType.NotSupported => "not supported",
         ThermostatSetpointSetpointType.Heating1 => "Heating 1",
         ThermostatSetpointSetpointType.Cooling1 => "Cooling 1",
-        ThermostatSetpointSetpointType.NotSupported1 => "not supported1",
-        ThermostatSetpointSetpointType.NotSupported2 => "not supported2",
-        ThermostatSetpointSetpointType.NotSupported3 => "not supported3",
-        ThermostatSetpointSetpointType.NotSupported4 => "not supported4",
         ThermostatSetpointSetpointType.Furnace => "Furnace",
         ThermostatSetpointSetpointType.DryAir => "Dry Air",
         ThermostatSetpointSetpointType.MoistAir => "Moist Air",

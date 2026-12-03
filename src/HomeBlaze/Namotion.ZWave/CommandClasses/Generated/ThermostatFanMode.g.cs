@@ -338,10 +338,6 @@ internal static partial class ZWaveEnumLabels
         ThermostatFanModeFanMode.UpDown => "Up Down",
         ThermostatFanModeFanMode.Quiet => "Quiet",
         ThermostatFanModeFanMode.ExternalCirculation => "External Circulation",
-        ThermostatFanModeFanMode.ReservedC => "ReservedC",
-        ThermostatFanModeFanMode.ReservedD => "ReservedD",
-        ThermostatFanModeFanMode.ReservedE => "ReservedE",
-        ThermostatFanModeFanMode.ReservedF => "ReservedF",
         _ => null
     };
 }

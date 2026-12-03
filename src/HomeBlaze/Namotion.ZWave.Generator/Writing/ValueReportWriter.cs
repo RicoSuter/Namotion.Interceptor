@@ -9,6 +9,9 @@ internal static class ValueReportWriter
 {
     private const string UnitLocal = "unit";
 
+    // zwave.xml names placeholder values ("ReservedA", "not supported1", "Not to be used"), which get no text, like an unknown value.
+    private static readonly string[] PlaceholderLabelPrefixes = ["Reserved", "not supported", "Not to be used"];
+
     public static void WriteMembers(CodeWriter writer, ValueReportPlan plan)
     {
         writer.Line();
@@ -52,7 +55,7 @@ internal static class ValueReportWriter
             writer.Summary($"Gets the label of a {enumPlan.Name} value, or null for a value without one.");
             writer.Line($"public static string? Get({enumPlan.Name}? value) => value switch");
             writer.Open();
-            foreach (var member in enumPlan.Members)
+            foreach (var member in enumPlan.Members.Where(member => !IsPlaceholder(member.Summary)))
             {
                 writer.Line($"{enumPlan.Name}.{member.Name} => {CSharpText.Literal(member.Summary)},");
             }
@@ -63,6 +66,9 @@ internal static class ValueReportWriter
 
         writer.Close();
     }
+
+    private static bool IsPlaceholder(string label)
+        => PlaceholderLabelPrefixes.Any(prefix => label.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
 
     private static string GetNumber(ReportValuePlan value)
     {

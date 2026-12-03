@@ -633,7 +633,6 @@ internal static partial class ZWaveEnumLabels
     {
         MeterReportRateType.Import => "Import",
         MeterReportRateType.Export => "Export",
-        MeterReportRateType.NotToBeUsed => "Not to be used",
         _ => null
     };
 

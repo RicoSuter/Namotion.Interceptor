@@ -406,11 +406,6 @@ internal static partial class ZWaveEnumLabels
         ThermostatModeMode.EnergySaveCool => "Energy Save Cool",
         ThermostatModeMode.Away => "AWAY",
         ThermostatModeMode.FullPower => "FULL POWER",
-        ThermostatModeMode.ReservedA => "ReservedA",
-        ThermostatModeMode.ReservedB => "ReservedB",
-        ThermostatModeMode.ReservedC => "ReservedC",
-        ThermostatModeMode.ReservedD => "ReservedD",
-        ThermostatModeMode.ReservedE => "ReservedE",
         ThermostatModeMode.ManufacturerSpecifc => "MANUFACTURER SPECIFC",
         _ => null
     };
