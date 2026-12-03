@@ -91,6 +91,12 @@ internal sealed record FieldModel(string XmlName, FieldKind Kind, byte Mask, int
     public byte MinimumVersion { get; init; } = 1;
 
     /// <summary>
+    /// Gets the reserved values of an enum field that zwave.xml skips before a value with a key, such as 0 before
+    /// Humidifier 1; empty for the other fields.
+    /// </summary>
+    public IReadOnlyList<byte> EnumGaps { get; init; } = [];
+
+    /// <summary>
     /// Gets the masks of the field from <see cref="MinimumVersion"/> on, each from its version until the next entry, the
     /// last one being <see cref="Mask"/>: a single entry when the mask never changed. Empty only for a reserved field.
     /// </summary>

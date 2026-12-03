@@ -241,6 +241,44 @@ public class ValueReportPlannerTests
     }
 
     [Fact]
+    public void WhenTheEnumOfAKeyHasAReservedGap_ThenTheGapEmptiesTheReport()
+    {
+        // Act
+        var labels = GetValueReport("HumidityControlSetpointReport").Values.Single(value => value.IsKey).Labels!;
+
+        // Assert
+        Assert.Equal<byte>([0], labels.EmptyReportPlaceholderGaps);
+        Assert.Empty(labels.EmptyReportPlaceholders);
+    }
+
+    [Fact]
+    public void WhenAReservedValueFollowsTheHighestNamedValue_ThenItIsNoGap()
+    {
+        // Arrange
+        const string xml = """
+            <cmd_class key="0xF0" version="1" name="COMMAND_CLASS_TEST" help="Command Class Test">
+              <cmd key="0x02" name="TEST_GET" help="Test Get">
+                <param key="0x00" name="Properties1" type="STRUCT_BYTE">
+                  <fieldenum key="0x00" fieldname="Type" fieldmask="0x0F"><fieldenum key="0x01" value="First" /><fieldenum value="Reserved" /></fieldenum>
+                </param>
+              </cmd>
+              <cmd key="0x03" name="TEST_REPORT" help="Test Report">
+                <param key="0x00" name="Properties1" type="STRUCT_BYTE">
+                  <fieldenum key="0x00" fieldname="Type" fieldmask="0x0F"><fieldenum key="0x01" value="First" /><fieldenum value="Reserved" /></fieldenum>
+                </param>
+                <param key="0x01" name="Level" type="BYTE" />
+              </cmd>
+            </cmd_class>
+            """;
+
+        // Act
+        var report = Plan(xml).Single().Commands.Single(command => command.Model.XmlName == "TEST_REPORT").ValueReport!;
+
+        // Assert
+        Assert.Equal<byte>([0], report.Values.Single(value => value.IsKey).Labels!.EmptyReportPlaceholderGaps);
+    }
+
+    [Fact]
     public void WhenTheEnumOfAKeyHasANotToBeUsedValue_ThenItHasNoLabelButDoesNotEmptyTheReport()
     {
         // Act
@@ -249,6 +287,7 @@ public class ValueReportPlannerTests
         // Assert
         Assert.DoesNotContain(labels.Members, member => member.Name == "NotToBeUsed");
         Assert.Empty(labels.EmptyReportPlaceholders);
+        Assert.Empty(labels.EmptyReportPlaceholderGaps);
     }
 
     [Fact]

@@ -19,7 +19,11 @@ internal sealed record MemberPlan(MemberKey Key, ParameterModel Parameter, Field
 
 internal sealed record EnumMemberPlan(string Name, byte Value, string Summary);
 
-internal sealed record EnumPlan(string Name, string Summary, IReadOnlyList<EnumMemberPlan> Members);
+internal sealed record EnumPlan(string Name, string Summary, IReadOnlyList<EnumMemberPlan> Members)
+{
+    /// <summary>Gets the reserved gaps of the field, which are no members, see <see cref="FieldModel.EnumGaps"/>.</summary>
+    public IReadOnlyList<byte> ReservedGaps { get; init; } = [];
+}
 
 /// <summary>
 /// A generated record: a command, or the entry of a group. <see cref="BaseVersion"/> is the version whose parameters are required
@@ -100,7 +104,12 @@ internal sealed record ReportValuePlan(string Name, ReportValueKind Kind, Member
 /// The placeholders that give a report no values when a key has them, such as "not supported"; not "Not to be used",
 /// which nodes send where an earlier version had reserved bits.
 /// </param>
-internal sealed record EnumLabelsPlan(string EnumName, IReadOnlyList<EnumMemberPlan> Members, IReadOnlyList<EnumMemberPlan> EmptyReportPlaceholders);
+/// <param name="EmptyReportPlaceholderGaps">The reserved gaps of the enum, see <see cref="EnumPlan.ReservedGaps"/>, which give a report no values when a key has them.</param>
+internal sealed record EnumLabelsPlan(string EnumName, IReadOnlyList<EnumMemberPlan> Members, IReadOnlyList<EnumMemberPlan> EmptyReportPlaceholders, IReadOnlyList<byte> EmptyReportPlaceholderGaps)
+{
+    /// <summary>Gets whether a key with this enum can give a report no values.</summary>
+    public bool HasEmptyReportPlaceholders => EmptyReportPlaceholders.Count > 0 || EmptyReportPlaceholderGaps.Count > 0;
+}
 
 /// <summary>
 /// The values of a report, in the order of its members, and the parameterless Get that the refresh sends for it.

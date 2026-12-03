@@ -293,6 +293,11 @@ public sealed partial record HumidityControlSetpointReport : IZWaveCommand<Humid
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues()
     {
+        if (SetpointType is (HumidityControlSetpointSetpointType)0)
+        {
+            return [];
+        }
+
         var unit = ScaleDefinition?.Unit;
         return
         [

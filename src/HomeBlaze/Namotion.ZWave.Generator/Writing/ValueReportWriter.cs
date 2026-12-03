@@ -1,3 +1,4 @@
+using System.Globalization;
 using Namotion.ZWave.Generator.Planning;
 
 namespace Namotion.ZWave.Generator.Writing;
@@ -19,7 +20,7 @@ internal static class ValueReportWriter
         writer.Line($"string IZWaveValueReport.Label => {CSharpText.Literal(plan.Label)};");
         writer.Line();
         writer.Line("/// <inheritdoc />");
-        var placeholderKeys = plan.Values.Where(value => value.IsKey && value.Labels is { EmptyReportPlaceholders.Count: > 0 }).ToList();
+        var placeholderKeys = plan.Values.Where(value => value.IsKey && value.Labels is { HasEmptyReportPlaceholders: true }).ToList();
         if (!plan.HasUnitTable && placeholderKeys.Count == 0)
         {
             writer.Line("public ImmutableArray<ZWaveReportValue> GetValues() =>");
@@ -31,7 +32,7 @@ internal static class ValueReportWriter
         writer.Open();
         foreach (var key in placeholderKeys)
         {
-            writer.Line($"if ({key.Member.Name} is {string.Join(" or ", key.Labels!.EmptyReportPlaceholders.Select(member => $"{key.Labels.EnumName}.{member.Name}"))})");
+            writer.Line($"if ({key.Member.Name} is {string.Join(" or ", GetPlaceholderPatterns(key.Labels!))})");
             writer.Open();
             writer.Line("return [];");
             writer.Close();
@@ -87,6 +88,11 @@ internal static class ValueReportWriter
 
         writer.Close();
     }
+
+    // A reserved gap is no member, so it is matched by its number.
+    private static IEnumerable<string> GetPlaceholderPatterns(EnumLabelsPlan labels)
+        => labels.EmptyReportPlaceholders.Select(member => $"{labels.EnumName}.{member.Name}")
+            .Concat(labels.EmptyReportPlaceholderGaps.Select(value => $"({labels.EnumName}){value.ToString(CultureInfo.InvariantCulture)}"));
 
     private static void WriteValues(CodeWriter writer, ValueReportPlan plan)
     {

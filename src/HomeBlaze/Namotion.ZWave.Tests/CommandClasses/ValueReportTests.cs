@@ -105,7 +105,17 @@ public class ValueReportTests
     }
 
     [Fact]
-    public void WhenAHumidityControlSetpointTypeIsUnknown_ThenTheReportHasValuesWithoutTextForIt()
+    public void WhenAHumidityControlSetpointTypeIsTheReservedGapBeforeItsFirstType_ThenTheReportHasNoValues()
+    {
+        // Act
+        var report = Decode(0x64, 0x03, 0x00, 0x01, 0x2D);
+
+        // Assert
+        Assert.Empty(report.GetValues());
+    }
+
+    [Fact]
+    public void WhenAHumidityControlSetpointTypeIsAboveItsHighestType_ThenTheReportHasValuesWithoutTextForIt()
     {
         // Act
         var report = Decode(0x64, 0x03, 0x0F, 0x01, 0x2D);

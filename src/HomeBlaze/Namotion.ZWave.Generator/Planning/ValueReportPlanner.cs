@@ -47,7 +47,8 @@ internal static class ValueReportPlanner
         => new(
             enumPlan.Name,
             enumPlan.Members.Where(member => !StartsWithAny(member, PlaceholderLabelPrefixes)).ToList(),
-            enumPlan.Members.Where(member => StartsWithAny(member, EmptyReportPlaceholderPrefixes)).ToList());
+            enumPlan.Members.Where(member => StartsWithAny(member, EmptyReportPlaceholderPrefixes)).ToList(),
+            enumPlan.ReservedGaps);
 
     private static bool StartsWithAny(EnumMemberPlan member, string[] prefixes)
         => prefixes.Any(prefix => member.Summary.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
