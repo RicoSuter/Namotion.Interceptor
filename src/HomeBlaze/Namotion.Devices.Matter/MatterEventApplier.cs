@@ -52,7 +52,10 @@ internal sealed class MatterEventApplier(MatterController controller, ILogger lo
         }
     }
 
-    /// <summary>Gets whether connecting to a Unix domain socket failed because no socket file exists at its path.</summary>
+    /// <summary>
+    /// Gets whether connecting to a Unix domain socket failed because no socket file exists at its path, which Linux and
+    /// macOS report as <see cref="SocketError.AddressNotAvailable"/>.
+    /// </summary>
     private static bool IsMissingSocket(Exception exception)
     {
         for (var inner = exception.InnerException; inner is not null; inner = inner.InnerException)
