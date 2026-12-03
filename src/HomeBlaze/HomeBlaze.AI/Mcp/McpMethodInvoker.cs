@@ -100,8 +100,7 @@ internal sealed class McpMethodInvoker
         RegisteredSubject subject, string methodName, MethodKind allowedKind, JsonElement argumentsElement, CancellationToken cancellationToken)
     {
         var methodProperty = subject.TryGetProperty(methodName);
-        // Reported as not found, not as excluded.
-        if (methodProperty?.TryGetMethodMetadata() is not { } method || method.IsExcludedFrom(ExclusionTarget.Agents))
+        if (methodProperty?.TryGetMethodMetadata() is not { } method)
         {
             return new { error = $"Method not found: {methodName}" };
         }

@@ -60,7 +60,7 @@ Marks a property for display in the UI property panel. Options: `Name`, `Positio
 Marks a computed property that auto-updates when its dependencies change. Must be expression-bodied (`=>`).
 
 ### `[Operation]`
-Marks a method as an executable action from the UI. Options: `Title`, `Description`, `Icon`, `Position`, `RequiresConfirmation`, `RequiresUserInterface`, `Purpose`; `[ExcludeFrom]` beside it decides where it is offered. An operation with `RequiresConfirmation` asks for confirmation in the UI and cannot be called through MCP, neither by AI agents nor by external clients, see [AI Agents](administration/ai-agents.md#tools-and-permissions). An operation with `RequiresUserInterface`, such as one that opens a dialog, runs only from the UI. An operation with `Purpose = OperationPurpose.Delete` is the subject's Delete button in the browser, see [Building Subjects](development/building-subjects.md).
+Marks a method as an executable action from the UI. Options: `Title`, `Description`, `Icon`, `Position`, `RequiresConfirmation`, `RequiresUserInterface`, `Purpose`; `[Browsable(false)]` beside it keeps it out of the lists of user interfaces. An operation with `RequiresConfirmation` asks for confirmation in the UI and cannot be called through MCP, neither by AI agents nor by external clients, see [AI Agents](administration/ai-agents.md#tools-and-permissions). An operation with `RequiresUserInterface`, such as one that opens a dialog, runs only from the UI. An operation with `Purpose = OperationPurpose.Delete` is the subject's Delete button in the browser, see [Building Subjects](development/building-subjects.md).
 
 ### `[Query]`
 Marks a method as a read-only query (no side effects). Similar to `[Operation]` but semantically non-mutating.
@@ -76,8 +76,8 @@ Associates metadata with another property (e.g., minimum/maximum values).
 public partial int TargetSpeed_Minimum { get; set; }
 ```
 
-### `[ExcludeFrom]`
-Keeps a subject type or a method out of user interfaces, agents or both: `[ExcludeFrom(ExclusionTarget.UserInterface)]`, `Agents` or `All`. It decides where something is offered, not who may reach it. See [Building Subjects: Excluding Subjects and Methods](development/building-subjects.md#excluding-subjects-and-methods).
+### `[Browsable(false)]`
+From `System.ComponentModel`. On a method, keeps it out of the lists of user interfaces while agents still list and call it; on a subject type, marks an internal part that is offered nowhere but still reached by its path. See [Building Subjects: Operations](development/building-subjects.md#operations).
 
 ---
 

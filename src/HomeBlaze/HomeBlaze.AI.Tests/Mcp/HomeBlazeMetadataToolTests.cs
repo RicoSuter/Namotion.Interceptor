@@ -221,10 +221,10 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
         var folder = (VirtualFolder)storage.Children["Docs"];
 
         // Act
-        var storageMethodsForPeople = storage.TryGetRegisteredSubject()!.GetAllMethods(ExclusionTarget.UserInterface);
-        var storageMethodsForAgents = storage.TryGetRegisteredSubject()!.GetAllMethods(ExclusionTarget.Agents);
-        var folderMethodsForPeople = folder.TryGetRegisteredSubject()!.GetAllMethods(ExclusionTarget.UserInterface);
-        var folderMethodsForAgents = folder.TryGetRegisteredSubject()!.GetAllMethods(ExclusionTarget.Agents);
+        var storageMethodsForPeople = storage.TryGetRegisteredSubject()!.GetAllMethods(browsableOnly: true);
+        var storageMethodsForAgents = storage.TryGetRegisteredSubject()!.GetAllMethods(browsableOnly: false);
+        var folderMethodsForPeople = folder.TryGetRegisteredSubject()!.GetAllMethods(browsableOnly: true);
+        var folderMethodsForAgents = folder.TryGetRegisteredSubject()!.GetAllMethods(browsableOnly: false);
 
         // Assert
         Assert.DoesNotContain(storageMethodsForPeople, method => method.Title is "Set Metadata" or "Get Order" or "Set Order");
@@ -289,7 +289,7 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
         // Arrange
         WriteFile("Docs/Pump.json", """{ "speed": 1 }""");
         WriteFile("Docs/Pump.metadata.json", """{ "tags": ["floor-2"] }""");
-        WriteFile("Docs/Hidden.json", $$"""{ "$type": "{{typeof(AgentExcludedDevice).FullName}}" }""");
+        WriteFile("Docs/Hidden.json", $$"""{ "$type": "{{typeof(NonBrowsableDevice).FullName}}" }""");
         WriteFile("Docs/Hidden.metadata.json", """{ "tags": ["floor-2"] }""");
         WriteFile("Docs/Device.json", $$"""{ "$type": "{{typeof(MetadataSearchTestDevice).FullName}}" }""");
         WriteFile("Docs/Device.metadata.json", """{ "tags": ["floor-2"], "$properties": { "Host": { "tags": ["floor-2"] } } }""");

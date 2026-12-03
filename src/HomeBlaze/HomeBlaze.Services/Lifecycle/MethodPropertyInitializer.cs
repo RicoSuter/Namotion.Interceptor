@@ -129,7 +129,7 @@ public class MethodPropertyInitializer : ILifecycleHandler
             RequiresConfirmation = traits.RequiresConfirmation,
             RequiresUserInterface = traits.RequiresUserInterface,
             Purpose = GetPurpose(operationAttribute, traits.Parameters),
-            ExcludedFrom = traits.ExcludedFrom,
+            IsBrowsable = traits.IsBrowsable,
             Parameters = traits.Parameters,
             ResultType = resultType,
         };
@@ -175,11 +175,11 @@ public class MethodPropertyInitializer : ILifecycleHandler
     }
 
     /// <summary>
-    /// The category, the confirmation, the user interface requirement, the parameters and the exclusion of a discovered
-    /// method of one subject type.
+    /// The category, the confirmation, the user interface requirement, the parameters and the browsability of a
+    /// discovered method of one subject type.
     /// </summary>
     private readonly record struct MethodTraits(
-        string? Category, bool RequiresConfirmation, bool RequiresUserInterface, MethodParameter[] Parameters, ExclusionTarget ExcludedFrom);
+        string? Category, bool RequiresConfirmation, bool RequiresUserInterface, MethodParameter[] Parameters, bool IsBrowsable);
 
     /// <summary>The interface maps of a subject type and the traits of its methods, computed once per method.</summary>
     private sealed class SubjectTypeMethods
@@ -207,22 +207,20 @@ public class MethodPropertyInitializer : ILifecycleHandler
             // An explicit implementation is not a public class method, so the interface method decides for it.
             var classMethod = implementation is { IsPublic: true, DeclaringType.IsInterface: false } ? implementation : null;
 
-            var excludedFrom = GetExcludedFrom(method) | (classMethod is not null ? GetExcludedFrom(classMethod) : ExclusionTarget.None);
-            foreach (var implementedMethod in implementedMethods)
-            {
-                excludedFrom |= GetExcludedFrom(implementedMethod);
-            }
+            var isBrowsable = !IsNotBrowsable(method) &&
+                (classMethod is null || !IsNotBrowsable(classMethod)) &&
+                !implementedMethods.Exists(IsNotBrowsable);
 
             return new MethodTraits(
                 FindCategory(method, isInterfaceMethod, classMethod, implementedMethods),
                 Requires(method, classMethod, implementedMethods, RequiresConfirmation),
                 Requires(method, classMethod, implementedMethods, RequiresUserInterface),
                 CreateParameters(method),
-                excludedFrom);
+                isBrowsable);
         }
 
-        private static ExclusionTarget GetExcludedFrom(MethodInfo method) =>
-            method.GetCustomAttribute<ExcludeFromAttribute>()?.Targets ?? ExclusionTarget.None;
+        private static bool IsNotBrowsable(MethodInfo method) =>
+            method.GetCustomAttribute<BrowsableAttribute>() is { Browsable: false };
 
         private static MethodParameter[] CreateParameters(MethodInfo method)
         {

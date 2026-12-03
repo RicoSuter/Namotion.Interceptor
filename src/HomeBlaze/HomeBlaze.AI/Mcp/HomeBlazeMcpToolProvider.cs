@@ -121,7 +121,7 @@ public class HomeBlazeMcpToolProvider : IMcpToolProvider
             return Task.FromResult(error);
         }
 
-        var methods = subject.GetAllMethods(ExclusionTarget.Agents).Where(method => !method.RequiresUserInterface).Select(method => new
+        var methods = subject.GetAllMethods(browsableOnly: false).Where(method => !method.RequiresUserInterface).Select(method => new
         {
             name = method.PropertyName,
             kind = method.Kind.ToString().ToLowerInvariant(),
