@@ -113,72 +113,31 @@ public class MatterCommissioningTests
         Assert.Equal("The pairing code is not valid.", exception.Message);
     }
 
-    [Fact]
-    public async Task WhenConnectionClosesWhileCommissioning_ThenOperationSaysSoInPlainWords()
-    {
-        // Arrange
-        await using var session = await MatterTestSession.StartAsync();
-        session.Server.LeaveUnansweredRequestsOpen = true;
-        var commissioning = session.Controller.CommissionAsync("MT:Y.K90AFN00A90648G00", networkOnly: true, CancellationToken.None);
-        await session.Server.ReadRequestAsync("commission_with_code");
-
-        // Act
-        await session.Controller.ApplyConfigurationAsync(CancellationToken.None);
-
-        // Assert
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => commissioning);
-        Assert.Equal("The connection to the Matter server was closed. The device can still appear in the list.", exception.Message);
-    }
-
-    [Fact]
-    public async Task WhenConnectionClosesWhileReadingTheCode_ThenOperationSaysSoInPlainWords()
-    {
-        // Arrange
-        await using var session = await MatterTestSession.StartAsync();
-        session.Server.LeaveUnansweredRequestsOpen = true;
-        var planning = session.Controller.PlanCommissioningAsync("34970112332", CancellationToken.None);
-        await session.Server.ReadRequestAsync("parse_onboarding_payload");
-
-        // Act
-        await session.Controller.ApplyConfigurationAsync(CancellationToken.None);
-
-        // Assert
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => planning);
-        Assert.Equal("The connection to the Matter server was closed.", exception.Message);
-    }
-
-    [Fact]
-    public async Task WhenConnectionClosesWhileSettingCredentials_ThenOperationSaysSoInPlainWords()
-    {
-        // Arrange
-        await using var session = await MatterTestSession.StartAsync();
-        session.Server.LeaveUnansweredRequestsOpen = true;
-        var saving = session.Controller.SetWifiCredentialsAsync("network", "password", CancellationToken.None);
-        await session.Server.ReadRequestAsync("set_wifi_credentials");
-
-        // Act
-        await session.Controller.ApplyConfigurationAsync(CancellationToken.None);
-
-        // Assert
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => saving);
-        Assert.Equal("The connection to the Matter server was closed.", exception.Message);
-    }
-
-    [Fact]
-    public async Task WhenConnectionClosesWhileRemovingANode_ThenOperationSaysSoInPlainWords()
+    [Theory]
+    [InlineData("commission_with_code", " The device can still appear in the list.")]
+    [InlineData("parse_onboarding_payload", "")]
+    [InlineData("set_wifi_credentials", "")]
+    [InlineData("remove_node", "")]
+    public async Task WhenConnectionClosesWhileARequestWaits_ThenOperationSaysSoInPlainWords(string command, string consequence)
     {
         // Arrange
         await using var session = await MatterTestSession.StartAsync(MatterNodeBuilder.CreateLight().Build());
         session.Server.LeaveUnansweredRequestsOpen = true;
-        var removing = session.Controller.Nodes[7].RemoveAsync(CancellationToken.None);
-        await session.Server.ReadRequestAsync("remove_node");
+        Task request = command switch
+        {
+            "commission_with_code" => session.Controller.CommissionAsync("MT:Y.K90AFN00A90648G00", networkOnly: true, CancellationToken.None),
+            "parse_onboarding_payload" => session.Controller.PlanCommissioningAsync("34970112332", CancellationToken.None),
+            "set_wifi_credentials" => session.Controller.SetWifiCredentialsAsync("network", "password", CancellationToken.None),
+            _ => session.Controller.Nodes[7].RemoveAsync(CancellationToken.None)
+        };
+        await session.Server.ReadRequestAsync(command);
 
         // Act
         await session.Controller.ApplyConfigurationAsync(CancellationToken.None);
 
         // Assert
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => removing);
-        Assert.Equal("The connection to the Matter server was closed.", exception.Message);
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => request);
+        Assert.Equal("The connection to the Matter server was closed." + consequence, exception.Message);
     }
 
     [Fact]
