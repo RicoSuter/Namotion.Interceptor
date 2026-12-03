@@ -50,7 +50,7 @@ internal sealed class DynamicRefresh(ZWaveNetwork network, ZWaveNode node)
     // one state read here, so the next Get then throws instead of the values being skipped because the state was emptied.
     private async Task ReadAsync(CancellationToken cancellationToken)
     {
-        List<(ZWaveEndpoint Endpoint, EndpointState State, ZWaveCommandClassId CommandClass)>? withoutTypedRefresh = null;
+        var withoutTypedRefresh = new List<(ZWaveEndpoint Endpoint, EndpointState State, ZWaveCommandClassId CommandClass)>();
         foreach (var endpoint in node.Endpoints)
         {
             var state = CommandEncoding.GetAvailableState(endpoint);
@@ -62,18 +62,15 @@ internal sealed class DynamicRefresh(ZWaveNetwork network, ZWaveNode node)
                 }
                 else
                 {
-                    (withoutTypedRefresh ??= []).Add((endpoint, state, commandClass));
+                    withoutTypedRefresh.Add((endpoint, state, commandClass));
                 }
             }
         }
 
         // After the typed values of every endpoint, which matter more while a sleeping node is awake for a few frames only.
-        if (withoutTypedRefresh is not null)
+        foreach (var (endpoint, state, commandClass) in withoutTypedRefresh)
         {
-            foreach (var (endpoint, state, commandClass) in withoutTypedRefresh)
-            {
-                await (KeyedValueReads.RefreshAsync(network, endpoint, state, commandClass, cancellationToken) ?? RefreshValueReportsAsync(endpoint, state, commandClass, cancellationToken)).ConfigureAwait(false);
-            }
+            await (KeyedValueReads.RefreshAsync(network, endpoint, state, commandClass, cancellationToken) ?? RefreshValueReportsAsync(endpoint, state, commandClass, cancellationToken)).ConfigureAwait(false);
         }
     }
 
