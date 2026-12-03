@@ -15,6 +15,13 @@
              Color="@GetColor(Controller.IsThreadDatasetSet)" data-testid="matter-capability-thread">
         Thread dataset: @GetText(Controller.IsThreadDatasetSet, "set", "not set")
     </MudChip>
+    @if (Controller.HasThreadBorderRouter)
+    {
+        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="ma-0" Icon="@Icons.Material.Filled.Router"
+                 Color="@GetBorderRouterColor()" data-testid="matter-capability-border-router">
+            Thread border router: @MatterThreadText.GetState(Controller)
+        </MudChip>
+    }
     @if (Controller.IsConnected && MatterLinks.GetDashboardUrl(Controller.ServerUrl) is { } dashboardUrl)
     {
         <MudLink Href="@dashboardUrl" Target="_blank" Typo="Typo.body2" data-testid="matter-dashboard-link">Server dashboard</MudLink>
@@ -24,6 +31,13 @@
 @code {
     [Parameter, EditorRequired]
     public MatterController Controller { get; set; } = default!;
+
+    private Color GetBorderRouterColor() => Controller switch
+    {
+        { ThreadProblem: not null } => Color.Warning,
+        { ThreadState: ThreadBorderRouterState.Child or ThreadBorderRouterState.Router or ThreadBorderRouterState.Leader } => Color.Success,
+        _ => Color.Default
+    };
 
     private static Color GetColor(bool? value) => value == true ? Color.Success : Color.Default;
 

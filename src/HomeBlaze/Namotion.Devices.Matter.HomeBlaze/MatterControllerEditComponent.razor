@@ -15,6 +15,14 @@
                      Min="1"
                      Class="mt-4"
                      data-testid="matter-edit-retry-interval" />
+
+    <MudTextField T="string" @bind-Value="_threadBorderRouterUrl" @bind-Value:after="OnFieldChanged"
+                  Label="Thread border router URL (optional)"
+                  HelperText="The REST API of an OpenThread Border Router, such as unix:///data/Matter/Thread/otbr.sock. HomeBlaze then creates its network when there is none and sets the Thread dataset."
+                  Validation="@(new Func<string?, string?>(ValidateThreadBorderRouterUrl))"
+                  Immediate="true"
+                  Class="mt-4"
+                  data-testid="matter-edit-thread-border-router-url" />
 </MudForm>
 
 @code {
@@ -28,13 +36,17 @@
 
     private string? _serverUrl = MatterController.DefaultServerUrl;
     private int _retryIntervalSeconds = MatterController.DefaultRetryIntervalSeconds;
+    private string? _threadBorderRouterUrl;
 
     private string? _originalServerUrl;
     private int _originalRetryIntervalSeconds;
+    private string? _originalThreadBorderRouterUrl;
 
-    public bool IsValid => ValidateServerUrl(_serverUrl) is null && _retryIntervalSeconds >= 1;
+    public bool IsValid => ValidateServerUrl(_serverUrl) is null && _retryIntervalSeconds >= 1 &&
+        ValidateThreadBorderRouterUrl(_threadBorderRouterUrl) is null;
 
-    public bool IsDirty => _serverUrl != _originalServerUrl || _retryIntervalSeconds != _originalRetryIntervalSeconds;
+    public bool IsDirty => _serverUrl != _originalServerUrl || _retryIntervalSeconds != _originalRetryIntervalSeconds ||
+        GetThreadBorderRouterUrl() != _originalThreadBorderRouterUrl;
 
     public event Action<bool>? IsValidChanged;
     public event Action<bool>? IsDirtyChanged;
@@ -47,16 +59,25 @@
             _retryIntervalSeconds = controller.RetryInterval > TimeSpan.Zero
                 ? (int)Math.Ceiling(controller.RetryInterval.TotalSeconds)
                 : MatterController.DefaultRetryIntervalSeconds;
+            _threadBorderRouterUrl = controller.ThreadBorderRouterUrl;
         }
 
         _originalServerUrl = _serverUrl;
         _originalRetryIntervalSeconds = _retryIntervalSeconds;
+        _originalThreadBorderRouterUrl = GetThreadBorderRouterUrl();
     }
 
     private static string? ValidateServerUrl(string? serverUrl)
         => Uri.TryCreate(serverUrl, UriKind.Absolute, out var url) && url.Scheme is "unix" or "ws" or "wss"
             ? null
             : "Enter a unix://, ws:// or wss:// URL.";
+
+    private static string? ValidateThreadBorderRouterUrl(string? url)
+        => string.IsNullOrWhiteSpace(url) || ThreadBorderRouterUrl.IsValid(url.Trim())
+            ? null
+            : "Enter a unix:///path, http://host:port or https://host URL, or leave it empty.";
+
+    private string? GetThreadBorderRouterUrl() => string.IsNullOrWhiteSpace(_threadBorderRouterUrl) ? null : _threadBorderRouterUrl.Trim();
 
     private void OnFieldChanged()
     {
@@ -70,9 +91,11 @@
         {
             controller.ServerUrl = _serverUrl!;
             controller.RetryInterval = TimeSpan.FromSeconds(_retryIntervalSeconds);
+            controller.ThreadBorderRouterUrl = GetThreadBorderRouterUrl();
 
             _originalServerUrl = _serverUrl;
             _originalRetryIntervalSeconds = _retryIntervalSeconds;
+            _originalThreadBorderRouterUrl = GetThreadBorderRouterUrl();
             IsDirtyChanged?.Invoke(false);
         }
 
