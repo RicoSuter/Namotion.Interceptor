@@ -84,12 +84,12 @@ public partial class CommodityPriceCluster : MatterCluster, IObservable<Commodit
     };
 
     /// <summary>Invokes the GetDetailedPriceRequest command (0x0000).</summary>
-    public async Task<Definition.GetDetailedPriceResponse> GetDetailedPriceRequestAsync(Definition.CommodityPriceDetailBitmap details, CancellationToken cancellationToken = default)
-        => Definition.GetDetailedPriceResponse.Read(await InvokeAsync(Definition.Commands.GetDetailedPriceRequest, Definition.CommandNames.GetDetailedPriceRequest, new Definition.GetDetailedPriceRequest { Details = details }, cancellationToken));
+    public async Task<Definition.GetDetailedPriceResponse> GetDetailedPriceRequestAsync(Definition.CommodityPriceDetailBitmap? details, CancellationToken cancellationToken = default)
+        => Definition.GetDetailedPriceResponse.Read(await InvokeAsync(Definition.Commands.GetDetailedPriceRequest, Definition.CommandNames.GetDetailedPriceRequest, new Definition.GetDetailedPriceRequest { Details = details ?? default }, cancellationToken));
 
     /// <summary>Invokes the GetDetailedForecastRequest command (0x0002).</summary>
-    public async Task<Definition.GetDetailedForecastResponse> GetDetailedForecastRequestAsync(Definition.CommodityPriceDetailBitmap details, CancellationToken cancellationToken = default)
-        => Definition.GetDetailedForecastResponse.Read(await InvokeAsync(Definition.Commands.GetDetailedForecastRequest, Definition.CommandNames.GetDetailedForecastRequest, new Definition.GetDetailedForecastRequest { Details = details }, cancellationToken));
+    public async Task<Definition.GetDetailedForecastResponse> GetDetailedForecastRequestAsync(Definition.CommodityPriceDetailBitmap? details, CancellationToken cancellationToken = default)
+        => Definition.GetDetailedForecastResponse.Read(await InvokeAsync(Definition.Commands.GetDetailedForecastRequest, Definition.CommandNames.GetDetailedForecastRequest, new Definition.GetDetailedForecastRequest { Details = details ?? default }, cancellationToken));
 }
 
 /// <summary>The PriceChange event (0x0000) of the CommodityPrice cluster.</summary>

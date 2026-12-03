@@ -1,5 +1,8 @@
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
+using Namotion.Interceptor;
+using Namotion.Interceptor.Registry;
+using Namotion.Interceptor.Tracking;
 using Namotion.Devices.Matter.Clusters;
 using Namotion.Interceptor.Testing;
 using Namotion.Matter.Clusters;
@@ -160,6 +163,34 @@ public class MatterAvailabilityTests
         var warning = Assert.Single(logger.Entries, entry => entry.Level >= LogLevel.Warning);
         Assert.Null(warning.Exception);
         Assert.Contains("was lost: The Matter server closed the connection.", warning.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task WhenSocketFileDoesNotExist_ThenStatusNamesTheSocketAndTheComposeProfile()
+    {
+        // Arrange
+        var socketPath = Path.Combine(Path.GetTempPath(), $"matter-{Guid.NewGuid():N}.sock");
+        var logger = new RecordingLogger<MatterController>();
+        using var controller = new MatterController(logger) { ServerUrl = "unix://" + socketPath };
+        ((IInterceptorSubject)controller).Context.AddFallbackContext(InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry());
+
+        // Act
+        await controller.StartAsync(CancellationToken.None);
+        string? statusMessage;
+        try
+        {
+            await AsyncTestHelpers.WaitUntilAsync(() => controller.Status == HomeBlaze.Abstractions.ServiceStatus.Error);
+            statusMessage = controller.StatusMessage;
+        }
+        finally
+        {
+            await controller.StopAsync(CancellationToken.None);
+        }
+
+        // Assert
+        var expected = $"The socket {socketPath} does not exist. Start the Matter server (compose profile `matter`).";
+        Assert.Equal(expected, statusMessage);
+        Assert.Contains(expected, Assert.Single(logger.Entries, entry => entry.Level >= LogLevel.Warning).Message, StringComparison.Ordinal);
     }
 
     [Fact]
