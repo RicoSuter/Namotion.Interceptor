@@ -53,7 +53,7 @@ The controller's **Commission device** operation does the same from the subject 
 
 - A device that is already on your network, such as a device shared from Apple Home, Google Home or Alexa, or a bridge, is found on the network. In the other ecosystem, choose the option that turns on pairing mode or shares the device with another controller, and use the code it shows.
 - A new Wi-Fi or Thread device is commissioned over Bluetooth, which needs a Bluetooth adapter on the server (uncomment the Bluetooth lines of the compose service: the D-Bus mount, `BLUETOOTH_ADAPTER` and `NOBLE_BINDINGS: dbus`, which makes the server use the adapter through BlueZ) and the Wi-Fi credentials or the Thread dataset that the server hands to the device. When a QR code names only Bluetooth and one of them is missing, the panel says so, offers to set them and does not start.
-- A QR code that names neither Bluetooth nor the network, such as one that names only the device's own Wi-Fi access point, cannot be used: the server does not commission through that access point, so the panel and the operation say so and do not start.
+- A QR code that names neither Bluetooth nor the network, such as one that names only the device's own Wi-Fi access point, which the server does not use, is searched on the network, like a manual code.
 - A manual code does not say how the device can be found, so the server tries Bluetooth when it has an adapter.
 
 The panel and the operation report a failure in plain words, such as "The pairing code is not valid.", "No device found. Is it in pairing mode and on the same network?" or "The device rejected the pairing code."; the log holds the server's technical error.

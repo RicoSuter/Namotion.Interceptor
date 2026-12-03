@@ -17,8 +17,7 @@ internal static class MatterCommissioning
     /// <summary>
     /// Plans commissioning from the decoded code and the controller's information: only on the network when the
     /// controller has no Bluetooth or the code names only the network; a code that names only Bluetooth needs Bluetooth
-    /// and Wi-Fi credentials or a Thread dataset, and one that names neither, such as only the device's own Wi-Fi access
-    /// point, cannot be commissioned.
+    /// and Wi-Fi credentials or a Thread dataset.
     /// </summary>
     public static MatterCommissioningPlan Plan(IReadOnlyList<MatterOnboardingPayload> payloads, MatterServerInfo serverInfo)
     {
@@ -30,13 +29,8 @@ internal static class MatterCommissioning
         var capabilities = payloads.Aggregate(MatterDiscoveryCapabilities.None, (all, payload) => all | payload.DiscoveryCapabilities!.Value);
         var onNetwork = (capabilities & MatterDiscoveryCapabilities.OnNetwork) != 0;
         var bluetooth = (capabilities & MatterDiscoveryCapabilities.Bluetooth) != 0;
-        if (!onNetwork)
+        if (bluetooth && !onNetwork)
         {
-            if (!bluetooth)
-            {
-                return new MatterCommissioningPlan(false, capabilities, GetUnusableMethodMessage(capabilities), payloads);
-            }
-
             if (!serverInfo.BluetoothEnabled)
             {
                 return new MatterCommissioningPlan(false, capabilities, "The device can only be added over Bluetooth, which the Matter server does not have.", payloads);
@@ -50,11 +44,6 @@ internal static class MatterCommissioning
 
         return new MatterCommissioningPlan(!serverInfo.BluetoothEnabled || !bluetooth, capabilities, Problem: null, payloads);
     }
-
-    private static string GetUnusableMethodMessage(MatterDiscoveryCapabilities capabilities)
-        => (capabilities & MatterDiscoveryCapabilities.SoftAccessPoint) != 0
-            ? "The code names only the device's own Wi-Fi access point, which the Matter server does not use."
-            : "The code names neither Bluetooth nor the network, which the Matter server needs to find the device.";
 
     /// <summary>Gets why a commissioning request failed, in plain words.</summary>
     /// <param name="exception">The failure.</param>
