@@ -13,10 +13,10 @@ public class ZWaveValueNamesTests
     public void WhenNamingAValue_ThenTheNameHasTheReportIdTheTextIdOrNumberOfEachKeyTheValueIdAndItsScale(string? keyTextId, int? keyNumber, int? scale, string expected)
     {
         // Arrange
-        ImmutableArray<ZWaveReportValue> values = keyNumber is null ? [] : [new ZWaveReportValue { Id = "SetpointType", Name = "Setpoint Type", Number = keyNumber, TextId = keyTextId, IsKey = true }];
+        ImmutableArray<ZWaveReportValue> values = keyNumber is null ? [] : [new ZWaveReportValue { Id = "SetpointType", Label = "Setpoint Type", Number = keyNumber, TextId = keyTextId, IsKey = true }];
 
         // Act
-        var name = ZWaveValueNames.GetValueName(ZWaveValueNames.GetReportName("ThermostatSetpoint", values), new ZWaveReportValue { Id = "Value", Name = "Value", Number = 21.5m, Scale = scale });
+        var name = ZWaveValueNames.GetValueName(ZWaveValueNames.GetReportName("ThermostatSetpoint", values), new ZWaveReportValue { Id = "Value", Label = "Value", Number = 21.5m, Scale = scale });
 
         // Assert
         Assert.Equal(expected, name);
@@ -30,17 +30,17 @@ public class ZWaveValueNamesTests
     public void WhenLabelingAValue_ThenTheLabelHasTheTextOrNumberOfEachKeyItsFieldBesideOtherValuesAndTheUnitOrNumberOfItsScale(string? keyText, int? keyNumber, int valueCount, string? unit, int? scale, string expected)
     {
         // Arrange
-        var value = new ZWaveReportValue { Id = "Value", Name = "Value", Number = 21.5m, Unit = unit, Scale = scale };
+        var value = new ZWaveReportValue { Id = "Value", Label = "Value", Number = 21.5m, Unit = unit, Scale = scale };
         var values = ImmutableArray.CreateBuilder<ZWaveReportValue>();
         if (keyNumber is not null)
         {
-            values.Add(new ZWaveReportValue { Id = "SetpointType", Name = "Setpoint Type", Number = keyNumber, Text = keyText, IsKey = true });
+            values.Add(new ZWaveReportValue { Id = "SetpointType", Label = "Setpoint Type", Number = keyNumber, Text = keyText, IsKey = true });
         }
 
         values.Add(value);
         if (valueCount > 1)
         {
-            values.Add(new ZWaveReportValue { Id = "Other", Name = "Other", Number = 1m });
+            values.Add(new ZWaveReportValue { Id = "Other", Label = "Other", Number = 1m });
         }
 
         // Act

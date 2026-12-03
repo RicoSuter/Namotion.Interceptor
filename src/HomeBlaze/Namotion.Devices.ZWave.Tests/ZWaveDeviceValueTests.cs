@@ -134,10 +134,10 @@ public class ZWaveDeviceValueTests
     {
         // Arrange
         var device = CreateReconciled(Thermostat);
-        device.ApplyCommand(Received(new TestValueReport(ZWaveCommandClassId.ThermostatMode, 0x03, "ThermostatMode", "Thermostat Mode", new ZWaveReportValue { Id = "Mode", Name = "Mode", Number = 1m, Text = "Heat" })), Timestamp);
+        device.ApplyCommand(Received(new TestValueReport(ZWaveCommandClassId.ThermostatMode, 0x03, "ThermostatMode", "Thermostat Mode", new ZWaveReportValue { Id = "Mode", Label = "Mode", Number = 1m, Text = "Heat" })), Timestamp);
 
         // Act
-        device.ApplyCommand(Received(new TestValueReport(ZWaveCommandClassId.ThermostatMode, 0x07, "ThermostatMode", "Thermostat Mode", new ZWaveReportValue { Id = "Mode", Name = "Mode", Number = 2m, Text = "Cool" })), Timestamp);
+        device.ApplyCommand(Received(new TestValueReport(ZWaveCommandClassId.ThermostatMode, 0x07, "ThermostatMode", "Thermostat Mode", new ZWaveReportValue { Id = "Mode", Label = "Mode", Number = 2m, Text = "Cool" })), Timestamp);
 
         // Assert
         var value = Assert.Single(device.Values).Value;

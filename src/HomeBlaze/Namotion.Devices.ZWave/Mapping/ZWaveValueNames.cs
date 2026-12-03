@@ -62,7 +62,7 @@ internal static class ZWaveValueNames
             }
         }
 
-        label = valueCount > 1 ? $"{label} {value.Name}" : label;
+        label = valueCount > 1 ? $"{label} {value.Label}" : label;
         return value switch
         {
             { Scale: null } => label,
