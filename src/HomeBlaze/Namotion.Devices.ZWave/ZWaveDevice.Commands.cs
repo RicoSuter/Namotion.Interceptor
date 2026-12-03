@@ -259,13 +259,13 @@ public partial class ZWaveDevice
     private void ApplyReportValue(IZWaveValueReport report, ImmutableArray<ZWaveReportValue> values, ZWaveReportValue value, ZWaveComponentKey key, DateTimeOffset timestamp)
     {
         var origin = new ZWaveValueOrigin(report.CommandClass, report.Command, value.Id);
-        var isNew = ZWaveComponentSlots.Get(this, key) is null;
-        if (GetOrCreate(key, report.CommandClass) is not ZWaveValue entry)
+        var existing = ZWaveComponentSlots.Get(this, key);
+        if ((existing ?? GetOrCreate(key, report.CommandClass)) is not ZWaveValue entry)
         {
             return;
         }
 
-        if (isNew)
+        if (existing is null)
         {
             entry.Origin = origin;
         }

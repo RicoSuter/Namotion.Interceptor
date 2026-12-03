@@ -23,11 +23,11 @@ public class ZWaveValueNamesTests
     }
 
     [Theory]
-    [InlineData("Heating 1", 1, 1, "°C", 0, "Thermostat Setpoint Heating 1")]
+    [InlineData("Heating 1", 1, 1, "°C", 0, "Thermostat Setpoint Heating 1 (°C)")]
     [InlineData(null, 13, 1, null, null, "Thermostat Setpoint 13")]
-    [InlineData(null, null, 2, null, null, "Thermostat Setpoint Value")]
+    [InlineData(null, null, 2, "°C", null, "Thermostat Setpoint Value")]
     [InlineData(null, null, 1, null, 3, "Thermostat Setpoint scale 3")]
-    public void WhenLabelingAValue_ThenTheLabelHasTheTextOrNumberOfEachKeyItsFieldBesideOtherValuesAndAScaleWithoutUnit(string? keyText, int? keyNumber, int valueCount, string? unit, int? scale, string expected)
+    public void WhenLabelingAValue_ThenTheLabelHasTheTextOrNumberOfEachKeyItsFieldBesideOtherValuesAndTheUnitOrNumberOfItsScale(string? keyText, int? keyNumber, int valueCount, string? unit, int? scale, string expected)
     {
         // Arrange
         var value = new ZWaveReportValue { Id = "Value", Name = "Value", Number = 21.5m, Unit = unit, Scale = scale };

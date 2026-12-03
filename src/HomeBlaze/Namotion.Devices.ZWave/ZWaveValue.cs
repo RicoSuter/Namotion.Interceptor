@@ -23,7 +23,7 @@ public partial class ZWaveValue : ZWaveComponent, ITitleProvider, IIconProvider
         Unit = null;
     }
 
-    /// <summary>Gets the label of the value, such as "Voltage", "Electric V" or "Thermostat Setpoint Heating 1".</summary>
+    /// <summary>Gets the label of the value, such as "Voltage", "Electric V" or "Thermostat Setpoint Heating 1 (°C)".</summary>
     [State(Position = 1)]
     public partial string? Label { get; internal set; }
 

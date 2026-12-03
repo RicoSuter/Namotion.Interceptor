@@ -22,7 +22,7 @@ public class ZWaveDeviceValueTests
 
         // Assert
         var value = device.Values["0-ThermostatSetpoint-Heating1-Value-Scale0"];
-        Assert.Equal("Thermostat Setpoint Heating 1", value.Label);
+        Assert.Equal("Thermostat Setpoint Heating 1 (°C)", value.Label);
         Assert.Equal(21.5m, value.Value);
         Assert.Null(value.Text);
         Assert.Equal("°C", value.Unit);

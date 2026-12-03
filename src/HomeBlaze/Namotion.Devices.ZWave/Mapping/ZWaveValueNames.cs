@@ -16,9 +16,18 @@ internal static class ZWaveValueNames
         var name = reportId;
         foreach (var value in values)
         {
-            if (value.IsKey && (value.TextId ?? value.Number?.ToString(CultureInfo.InvariantCulture)) is { } key)
+            if (!value.IsKey)
             {
-                name = $"{name}-{key}";
+                continue;
+            }
+
+            if (value.TextId is { } textId)
+            {
+                name = $"{name}-{textId}";
+            }
+            else if (value.Number is { } number)
+            {
+                name = string.Create(CultureInfo.InvariantCulture, $"{name}-{number}");
             }
         }
 
@@ -30,12 +39,12 @@ internal static class ZWaveValueNames
     /// "ThermostatSetpoint-Heating1-Value-Scale0".
     /// </summary>
     public static string GetValueName(string reportName, ZWaveReportValue value)
-        => value.Scale is { } scale ? $"{reportName}-{value.Id}-Scale{scale.ToString(CultureInfo.InvariantCulture)}" : $"{reportName}-{value.Id}";
+        => value.Scale is { } scale ? string.Create(CultureInfo.InvariantCulture, $"{reportName}-{value.Id}-Scale{scale}") : $"{reportName}-{value.Id}";
 
     /// <summary>
     /// Gets the label of a value: the report's label, the text or number of each key, the value's label when the report
-    /// has more than one value besides its keys, and "scale {n}" for a scale without a known unit, such as
-    /// "Thermostat Setpoint Heating 1".
+    /// has more than one value besides its keys, and for a decimal with a scale its unit in parentheses or "scale {n}" when
+    /// the unit is unknown, such as "Thermostat Setpoint Heating 1 (°C)".
     /// </summary>
     public static string GetLabel(string reportLabel, ImmutableArray<ZWaveReportValue> values, ZWaveReportValue value)
     {
@@ -54,6 +63,11 @@ internal static class ZWaveValueNames
         }
 
         label = valueCount > 1 ? $"{label} {value.Name}" : label;
-        return value.Unit is null && value.Scale is { } scale ? $"{label} scale {scale.ToString(CultureInfo.InvariantCulture)}" : label;
+        return value switch
+        {
+            { Scale: null } => label,
+            { Unit: { } unit } => $"{label} ({unit})",
+            { Scale: { } scale } => string.Create(CultureInfo.InvariantCulture, $"{label} scale {scale}")
+        };
     }
 }
