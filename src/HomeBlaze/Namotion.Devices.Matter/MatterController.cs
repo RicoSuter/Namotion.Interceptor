@@ -198,7 +198,7 @@ public partial class MatterController : BackgroundService,
     }
 
     /// <inheritdoc cref="RequestAsync{T}"/>
-    internal async Task RequestAsync(Func<IMatterController, Task> request, string? consequence = null)
+    internal async Task RequestAsync(Func<IMatterController, Task> request)
     {
         var connection = GetConnection();
         try
@@ -207,13 +207,13 @@ public partial class MatterController : BackgroundService,
         }
         catch (Exception exception) when (exception is ObjectDisposedException or WebSocketException)
         {
-            throw CreateConnectionEndedException(exception, consequence);
+            throw CreateConnectionEndedException(exception, consequence: null);
         }
     }
 
     /// <summary>Gets the current connection.</summary>
     /// <exception cref="InvalidOperationException">The controller is not connected.</exception>
-    internal IMatterController GetConnection()
+    private IMatterController GetConnection()
         => _connection ?? throw new InvalidOperationException("The Matter controller is not connected. " + (StatusMessage ?? "It is connecting."));
 
     /// <summary>Publishes the connection once its snapshot is about to be applied.</summary>
