@@ -55,7 +55,7 @@ internal sealed class ThreadBorderRouterMonitor(MatterController controller, ILo
                 {
                     _loggedProblem = null;
                     _datasetSync.Reset();
-                    controller.ApplyThreadBorderRouter(null, null, null, null);
+                    controller.ClearThreadBorderRouter();
 
                     // Only now, so that a clear that failed is tried again.
                     url = session.ThreadBorderRouterUrl;
@@ -74,7 +74,7 @@ internal sealed class ThreadBorderRouterMonitor(MatterController controller, ILo
             await WaitAsync(url is null && session.ThreadBorderRouterUrl is null ? Timeout.InfiniteTimeSpan : CheckInterval, stoppingToken);
         }
 
-        controller.ApplyThreadBorderRouter(null, null, null, null);
+        controller.ClearThreadBorderRouter();
     }
 
     private async Task RunCheckAsync(MatterSession session, string url, CancellationToken stoppingToken)

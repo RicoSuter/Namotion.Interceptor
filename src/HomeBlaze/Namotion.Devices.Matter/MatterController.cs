@@ -309,6 +309,9 @@ public partial class MatterController : BackgroundService,
         IsThreadDatasetSet = session.Connection is { } connection ? HasThreadDataset(session, connection) : null;
     }
 
+    /// <summary>Clears the state of the Thread border router.</summary>
+    internal void ClearThreadBorderRouter() => ApplyThreadBorderRouter(null, null, null, null);
+
     internal void ApplyThreadBorderRouter(ThreadBorderRouterState? state, string? networkName, string? firmware, string? problem)
     {
         ShowThreadDatasetSet();

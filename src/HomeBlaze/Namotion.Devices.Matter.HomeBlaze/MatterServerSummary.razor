@@ -35,7 +35,7 @@
     private Color GetBorderRouterColor() => Controller switch
     {
         { ThreadProblem: not null } => Color.Warning,
-        { ThreadState: ThreadBorderRouterState.Child or ThreadBorderRouterState.Router or ThreadBorderRouterState.Leader } => Color.Success,
+        _ when MatterThreadText.IsConnected(Controller.ThreadState) => Color.Success,
         _ => Color.Default
     };
 

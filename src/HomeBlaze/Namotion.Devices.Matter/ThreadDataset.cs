@@ -11,7 +11,7 @@ namespace Namotion.Devices.Matter;
 internal sealed class ThreadDataset
 {
     /// <summary>The start of the IDs of the Matter server's Thread entries that HomeBlaze writes.</summary>
-    public const string EntryIdPrefix = "homeblaze-thread-";
+    private const string EntryIdPrefix = "homeblaze-thread-";
 
     private const int MaxLength = 254;
     private const int ExtendedPanIdLength = 8;
