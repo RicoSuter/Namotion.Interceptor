@@ -28,6 +28,7 @@ public interface IMatterController : IAsyncDisposable
     Task<IReadOnlyList<MatterNode>> StartListeningAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Writes an attribute.</summary>
+    /// <exception cref="ArgumentException"><paramref name="value"/> is malformed, see <see cref="IMatterPayload.Write"/>.</exception>
     /// <exception cref="MatterException">The device rejected the write; <see cref="MatterException.Status"/> says why.</exception>
     Task WriteAttributeAsync(ulong nodeId, AttributePath path, IMatterPayload value, CancellationToken cancellationToken = default);
 
@@ -39,6 +40,7 @@ public interface IMatterController : IAsyncDisposable
     /// <param name="timedRequestTimeout">The timeout of a timed invoke, which some commands such as door lock commands require, from 0 to 65535 milliseconds.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The command response, or null for a command without response.</returns>
+    /// <exception cref="ArgumentException"><paramref name="payload"/> is malformed, see <see cref="IMatterPayload.Write"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="timedRequestTimeout"/> is outside 0 to 65535 milliseconds.</exception>
     Task<MatterValue> InvokeAsync(
         ulong nodeId,
