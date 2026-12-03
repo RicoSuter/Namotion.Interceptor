@@ -11,6 +11,8 @@ internal static class AccountTestForms
 
     public const string InvalidSignIn = "The user name or password is wrong, or the account is locked. Try again later.";
 
+    public const string InitialPasswordExpired = "This initial password has expired. Ask an administrator to reset your password.";
+
     public static Task<HttpResponseMessage> SignInAsync(TestBrowser browser, string userName, string password, string? returnUrl = null) =>
         browser.PostAccountFormAsync(AccountEndpoints.SignInPath, new Dictionary<string, string>
         {
@@ -23,15 +25,6 @@ internal static class AccountTestForms
         browser.PostAccountFormAsync(AccountEndpoints.PasswordPath, new Dictionary<string, string>
         {
             ["currentPassword"] = currentPassword,
-            ["newPassword"] = newPassword,
-            ["confirmPassword"] = confirmPassword ?? newPassword
-        });
-
-    public static Task<HttpResponseMessage> RedeemSetupCodeAsync(TestBrowser browser, string userName, string code, string newPassword = Password, string? confirmPassword = null) =>
-        browser.PostAccountFormAsync(AccountEndpoints.SetupPath, new Dictionary<string, string>
-        {
-            ["userName"] = userName,
-            ["code"] = code,
             ["newPassword"] = newPassword,
             ["confirmPassword"] = confirmPassword ?? newPassword
         });

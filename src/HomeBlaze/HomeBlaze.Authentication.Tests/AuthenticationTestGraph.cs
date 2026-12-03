@@ -59,7 +59,7 @@ internal sealed class AuthenticationTestGraph : IAsyncDisposable
     /// <summary>The path of the database file.</summary>
     public string DatabasePath => _database.Path;
 
-    /// <summary>The time of the user store and of setup codes, starting now.</summary>
+    /// <summary>The time of the user store and of initial passwords, starting now.</summary>
     public required FakeTimeProvider Time { get; init; }
 
     /// <summary>
@@ -222,14 +222,20 @@ internal sealed class AuthenticationTestGraph : IAsyncDisposable
     /// <summary>Attaches the projection again to the authorization subject it is attached to, as a late notice of its attach does.</summary>
     public void AttachProjectionAgain() => Projection.Attach(Authorization);
 
-    /// <summary>Sets the password of the user named <paramref name="userName"/>, as after the user set it with a setup code, and reloads the users.</summary>
+    /// <summary>Sets the password of the user named <paramref name="userName"/>, as after the user replaced their initial password, and reloads the users.</summary>
     public async Task SetPasswordAsync(string userName, string password)
     {
         await using var scope = _services.CreateAsyncScope();
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
         var user = (await userManager.FindByNameAsync(userName))!;
+        if (await userManager.HasPasswordAsync(user))
+        {
+            Assert.True((await userManager.RemovePasswordAsync(user)).Succeeded);
+        }
+
         Assert.True((await userManager.AddPasswordAsync(user, password)).Succeeded);
         user.MustChangePassword = false;
+        user.InitialPasswordExpiry = null;
         Assert.True((await userManager.UpdateAsync(user)).Succeeded);
         await UserStore.LoadAsync(CancellationToken.None);
     }
@@ -254,7 +260,7 @@ internal sealed class AuthenticationTestGraph : IAsyncDisposable
         return await context.Users.Where(user => user.Id == userId).Select(user => user.SecurityStamp).SingleAsync();
     }
 
-    /// <summary>Counts the stored roles and tokens, such as a setup code, of the user with <paramref name="userId"/>.</summary>
+    /// <summary>Counts the stored roles and tokens, such as a key, of the user with <paramref name="userId"/>.</summary>
     public async Task<(int Roles, int Tokens)> CountRolesAndTokensAsync(string userId)
     {
         await using var context = _database.CreateContext();
@@ -295,7 +301,15 @@ internal sealed class AuthenticationTestGraph : IAsyncDisposable
         services.AddSingleton<TestUserValidator>();
         services.AddSingleton<IUserValidator<ApplicationUser>>(provider => provider.GetRequiredService<TestUserValidator>());
         services.AddDbContext<AuthenticationDbContext>(options => options.UseSqlite($"Data Source={database.Path}"));
-        services.AddIdentityCore<ApplicationUser>()
+        // The password policy of the app, which the generated initial passwords meet.
+        services.AddIdentityCore<ApplicationUser>(options =>
+            {
+                options.Password.RequiredLength = 10;
+                options.Password.RequireNonAlphanumeric = false;
+                options.Password.RequireUppercase = false;
+                options.Password.RequireLowercase = false;
+                options.Password.RequireDigit = false;
+            })
             .AddRoles<ApplicationRole>()
             .AddEntityFrameworkStores<AuthenticationDbContext>()
             .AddDefaultTokenProviders();

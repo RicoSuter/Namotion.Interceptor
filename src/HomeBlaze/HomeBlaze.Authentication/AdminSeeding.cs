@@ -100,7 +100,7 @@ public static class AdminSeeding
 
     /// <summary>
     /// Creates <see cref="AdminUserName"/> when missing, sets its roles to <see cref="BuiltInRoles.EverythingName"/> alone, clears its
-    /// password and its pending setup code so that it signs in with an empty password and must set one, unlocks it, updates the security stamp
+    /// password and the expiry of an initial password so that it signs in with an empty password and must set one, unlocks it, updates the security stamp
     /// of every user so that every session ends, and writes the seed marker. The missing built-in roles and users are
     /// created too.
     /// </summary>
@@ -131,9 +131,7 @@ public static class AdminSeeding
                 IdentityStorage.ThrowIfFailed(await userManager.RemovePasswordAsync(admin));
             }
 
-            // A pending code would sign in as the administrator, also after the owner sets a new password.
-            IdentityStorage.ThrowIfFailed(await SetupCodes.RemoveAsync(userManager, admin));
-
+            admin.InitialPasswordExpiry = null;
             admin.AllowsEmptyPassword = true;
             admin.MustChangePassword = true;
             IdentityStorage.ThrowIfFailed(await userManager.UpdateAsync(admin));

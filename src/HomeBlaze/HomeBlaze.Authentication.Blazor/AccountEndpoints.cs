@@ -22,9 +22,6 @@ public static class AccountEndpoints
     /// <summary>The path of the endpoint that sets or changes the password of the signed-in person.</summary>
     public const string PasswordPath = "/account/password";
 
-    /// <summary>The path of the endpoint that redeems a setup code, and of the page of the app that shows its dialog.</summary>
-    public const string SetupPath = "/account/setup";
-
     /// <summary>The path of the endpoint that sets the display name of the signed-in person.</summary>
     public const string DisplayNamePath = "/account/display-name";
 
@@ -39,12 +36,11 @@ public static class AccountEndpoints
     /// Maps the account endpoints, which need a valid antiforgery token, otherwise they answer 400 and change nothing:
     /// <list type="bullet">
     /// <item><c>POST</c> <see cref="SignInPath"/> (<c>userName</c>, <c>password</c>, <c>rememberMe</c>, <c>returnUrl</c>),
-    /// which redirects to the safe return URL, see <see cref="ReturnUrls.GetSafe"/>.</item>
+    /// which redirects to the safe return URL, see <see cref="ReturnUrls.GetSafe"/>, or to the root for a person who must
+    /// set a password first.</item>
     /// <item><c>POST</c> <see cref="PasswordPath"/> for a signed-in person (<c>currentPassword</c>, <c>newPassword</c>,
     /// <c>confirmPassword</c>, <c>returnUrl</c>), which redirects to the safe return URL, or to the root once it signed
     /// out an ended session, also with 401 when the session is refused before the endpoint.</item>
-    /// <item><c>POST</c> <see cref="SetupPath"/> (<c>userName</c>, <c>code</c>, <c>newPassword</c>,
-    /// <c>confirmPassword</c>), which redirects to the root.</item>
     /// <item><c>POST</c> <see cref="DisplayNamePath"/> for a signed-in person (<c>displayName</c>, <c>returnUrl</c>), which
     /// redirects to the safe return URL, or to the root with 401 when the session is refused before the endpoint.</item>
     /// <item><c>POST</c> <see cref="LogoutPath"/>, which signs the person out and redirects to the root; a request that is
@@ -59,8 +55,6 @@ public static class AccountEndpoints
         var group = endpoints.MapGroup(string.Empty);
         group.MapPost(SignInPath, SignInAsync).AllowAnonymous().RequireRateLimiting(AuthenticationWebExtensions.LoginRateLimitPolicy);
         group.MapPost(PasswordPath, ChangePasswordAsync).RequireAuthorization().RequireRateLimiting(AuthenticationWebExtensions.LoginRateLimitPolicy);
-        // Before the page of the same path, which takes posts as well.
-        group.MapPost(SetupPath, RedeemSetupCodeAsync).AllowAnonymous().RequireRateLimiting(AuthenticationWebExtensions.LoginRateLimitPolicy).WithOrder(-1);
         group.MapPost(DisplayNamePath, SetDisplayNameAsync).RequireAuthorization().RequireRateLimiting(AuthenticationWebExtensions.LoginRateLimitPolicy);
         group.MapPost(LogoutPath, LogoutAsync).AllowAnonymous();
         return group;
@@ -74,20 +68,14 @@ public static class AccountEndpoints
         }
 
         var isPersistent = string.Equals(form["rememberMe"], "true", StringComparison.OrdinalIgnoreCase);
-        var password = form["password"].ToString();
-        if (!await signIn.SignInAsync(context, form["userName"].ToString(), password, isPersistent))
+        return await signIn.SignInAsync(context, form["userName"].ToString(), form["password"].ToString(), isPersistent) switch
         {
-            return Error(SignInRefusals.Message);
-        }
-
-        // Only an administrator without a password signs in with an empty one, and must set it first: the root shows the
-        // dialog for it, while any other address answers 403.
-        if (password.Length == 0)
-        {
-            return Redirect(RootPath);
-        }
-
-        return Redirect(ReturnUrls.GetSafe(form["returnUrl"]));
+            PasswordSignInOutcome.SignedIn => Redirect(ReturnUrls.GetSafe(form["returnUrl"])),
+            // The root shows the dialog that sets the password, while any other address answers 403.
+            PasswordSignInOutcome.SignedInToSetPassword => Redirect(RootPath),
+            PasswordSignInOutcome.InitialPasswordExpired => Error(PasswordSignIn.InitialPasswordExpiredMessage),
+            _ => Error(SignInRefusals.Message)
+        };
     }
 
     private static async Task<IResult> ChangePasswordAsync(HttpContext context, IAntiforgery antiforgery, PasswordChange passwordChange)
@@ -104,23 +92,6 @@ public static class AccountEndpoints
             PasswordChangeOutcome.Changed => Redirect(ReturnUrls.GetSafe(form["returnUrl"])),
             PasswordChangeOutcome.Refused => Errors(errors),
             _ => Redirect(RootPath)
-        };
-    }
-
-    private static async Task<IResult> RedeemSetupCodeAsync(HttpContext context, IAntiforgery antiforgery, SetupCodeSignIn setupCodeSignIn)
-    {
-        if (await ReadValidFormAsync(context, antiforgery) is not { } form)
-        {
-            return Error(TokenRefusal);
-        }
-
-        var (outcome, errors) = await setupCodeSignIn.RedeemAsync(
-            context, form["userName"].ToString(), form["code"].ToString(), form["newPassword"].ToString(), form["confirmPassword"].ToString());
-        return outcome switch
-        {
-            SetupCodeOutcome.SignedIn => Redirect(RootPath),
-            SetupCodeOutcome.InvalidPassword => Errors(errors),
-            _ => Error(SignInRefusals.Message)
         };
     }
 
@@ -200,7 +171,6 @@ public static class AccountEndpoints
     {
         services.AddScoped<PasswordSignIn>();
         services.AddScoped<PasswordChange>();
-        services.AddScoped<SetupCodeSignIn>();
         services.AddSingleton<Components.AccountPasswords>();
         services.AddScoped<Components.RequestTransport>();
     }

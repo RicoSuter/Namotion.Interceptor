@@ -1,8 +1,6 @@
 using Bunit;
 using HomeBlaze.Authentication.Blazor.Components;
-using HomeBlaze.Authentication.Data;
 using HomeBlaze.Authorization;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
 using Xunit;
@@ -35,8 +33,6 @@ public sealed class AccountDialogTests : AccountComponentsTestContext
         Assert.Equal("/pages/a", form.QuerySelector("input[name=returnUrl]")?.GetAttribute("value"));
         Assert.Equal("new-password", form.QuerySelector("input[name=newPassword]")?.GetAttribute("autocomplete"));
         Assert.Null(form.QuerySelector("input[name=newPassword]")?.GetAttribute("value"));
-        // Without a password there is no current one to enter.
-        Assert.Null(form.QuerySelector("input[name=currentPassword]"));
         Assert.Equal("account/logout", provider.Find("form[data-testid=account-sign-out]").GetAttribute("action"));
         Assert.NotEmpty(provider.FindAll(".mud-dialog .mud-button-close"));
     }
@@ -87,14 +83,8 @@ public sealed class AccountDialogTests : AccountComponentsTestContext
     public async Task WhenThePersonHasAPassword_ThenTheAccountDialogAsksForTheCurrentOne()
     {
         // Arrange
+        // Added with an initial password, and no longer required to change it.
         await UseGraphAsync(roles: [BuiltInRoles.ReaderName]);
-        await using (var scope = Graph.Services.CreateAsyncScope())
-        {
-            var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-            var user = (await userManager.FindByNameAsync(PermissionsTestGraph.TestUserName))!;
-            Assert.True((await userManager.AddPasswordAsync(user, AccountTestForms.Password)).Succeeded);
-        }
-
         var provider = RenderDialogProvider();
 
         // Act
@@ -178,23 +168,23 @@ public sealed class AccountDialogTests : AccountComponentsTestContext
     }
 
     [Fact]
-    public async Task WhenTheSetupDialogIsShown_ThenItTakesTheCodeAndTheNewPasswordAndWarnsOfUnencryptedHttp()
+    public async Task WhenAPersonMustChangeTheInitialPassword_ThenTheSetPasswordDialogDoesNotAskForIt()
     {
         // Arrange
-        await UseGraphAsync(roles: null);
+        // Added with an initial password.
+        var graph = await UseGraphAsync(roles: [BuiltInRoles.ReaderName]);
+        await graph.SignInTestUserAsync(mustChangePassword: true);
         var provider = RenderDialogProvider();
 
         // Act
-        await provider.InvokeAsync(() => SetupDialog.ShowAsync(Services.GetRequiredService<IDialogService>(), isClosable: true));
+        await provider.InvokeAsync(() => SetPasswordDialog.ShowAsync(Services.GetRequiredService<IDialogService>(), "/"));
 
         // Assert
-        await provider.WaitForAssertionAsync(() => Assert.NotEmpty(provider.FindAll("[data-testid=setup-form]")));
-        var form = provider.Find("form[data-testid=setup-form]");
-        Assert.Equal("account/setup", form.GetAttribute("action"));
-        Assert.Equal("one-time-code", form.QuerySelector("input[name=code]")?.GetAttribute("autocomplete"));
+        await provider.WaitForAssertionAsync(() => Assert.NotEmpty(provider.FindAll("[data-testid=set-password-form]")));
+        var form = provider.Find("form[data-testid=set-password-form]");
+        Assert.Null(form.QuerySelector("input[name=currentPassword]"));
         Assert.NotNull(form.QuerySelector("input[name=newPassword]"));
         Assert.NotNull(form.QuerySelector("input[name=confirmPassword]"));
-        Assert.Contains("at least 10 characters", provider.Find("[data-testid=setup-dialog]").TextContent);
         Assert.NotEmpty(provider.FindAll("[data-testid=unencrypted-http-warning]"));
     }
 }

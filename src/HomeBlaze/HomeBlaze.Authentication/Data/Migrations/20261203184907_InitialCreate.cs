@@ -37,6 +37,7 @@ namespace HomeBlaze.Authentication.Data.Migrations
                     MustChangePassword = table.Column<bool>(type: "INTEGER", nullable: false),
                     AllowsEmptyPassword = table.Column<bool>(type: "INTEGER", nullable: false),
                     IsBuiltIn = table.Column<bool>(type: "INTEGER", nullable: false),
+                    InitialPasswordExpiry = table.Column<DateTimeOffset>(type: "TEXT", nullable: true),
                     LastLogin = table.Column<DateTimeOffset>(type: "TEXT", nullable: true),
                     UserName = table.Column<string>(type: "TEXT", maxLength: 256, nullable: true),
                     NormalizedUserName = table.Column<string>(type: "TEXT", maxLength: 256, nullable: true),

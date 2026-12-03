@@ -1718,8 +1718,6 @@ namespace HomeBlaze.Components.Dialogs
     public class OneTimeSecretDialog : Microsoft.AspNetCore.Components.ComponentBase, System.IAsyncDisposable
     {
         public OneTimeSecretDialog() { }
-        [Microsoft.AspNetCore.Components.Parameter]
-        public string? Link { get; set; }
         [Microsoft.AspNetCore.Components.EditorRequired]
         [Microsoft.AspNetCore.Components.Parameter]
         public string Message { get; set; }

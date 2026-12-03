@@ -186,11 +186,9 @@ public class SignInEndpointTests
 
         // Act
         var limited = await SignInAsync(browser, "nobody", "wrong password");
-        var setup = await RedeemSetupCodeAsync(browser, "nobody", "0000");
 
         // Assert
         Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
-        Assert.Equal(HttpStatusCode.TooManyRequests, setup.StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await browser.GetAsync(AntiforgeryTestPage.Path)).StatusCode);
     }
 

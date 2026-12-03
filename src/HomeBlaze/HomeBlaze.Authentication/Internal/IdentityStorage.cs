@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Identity;
 
 namespace HomeBlaze.Authentication.Internal;
 
-/// <summary>What the code that writes users, keys and setup codes with Identity shares.</summary>
+/// <summary>What the code that writes users and keys with Identity shares.</summary>
 internal static class IdentityStorage
 {
     /// <summary>The login provider of the tokens HomeBlaze stores in Identity's user tokens.</summary>
@@ -23,6 +23,6 @@ internal static class IdentityStorage
         }
     }
 
-    /// <summary>Gets the stored form of a key or a code: its SHA-256 hash in hexadecimal.</summary>
+    /// <summary>Gets the stored form of a key: its SHA-256 hash in hexadecimal.</summary>
     public static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
 }

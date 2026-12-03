@@ -264,8 +264,14 @@ public class PlaywrightFixture : IAsyncLifetime
         var user = await userManager.FindByNameAsync(userName)
             ?? throw new InvalidOperationException($"The user {userName} does not exist");
 
+        if (await userManager.HasPasswordAsync(user))
+        {
+            ThrowIfFailed(await userManager.RemovePasswordAsync(user), userName);
+        }
+
         ThrowIfFailed(await userManager.AddPasswordAsync(user, Password), userName);
         user.MustChangePassword = false;
+        user.InitialPasswordExpiry = null;
         user.AllowsEmptyPassword = false;
         ThrowIfFailed(await userManager.UpdateSecurityStampAsync(user), userName);
         await ServerServices.GetRequiredService<UserStore>().RefreshUserAsync(user.Id, CancellationToken.None);

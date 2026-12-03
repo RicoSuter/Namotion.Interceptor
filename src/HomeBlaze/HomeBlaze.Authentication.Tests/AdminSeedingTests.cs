@@ -232,7 +232,7 @@ public class AdminSeedingTests
     }
 
     [Fact]
-    public async Task WhenAdminWithAPendingSetupCodeIsReset_ThenTheCodeNoLongerRedeems()
+    public async Task WhenAdminWithAnInitialPasswordIsReset_ThenTheInitialPasswordNoLongerSignsInAndItsExpiryIsCleared()
     {
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
@@ -246,8 +246,10 @@ public class AdminSeedingTests
         Assert.True(reset.Succeeded, reset.Error);
         var userManager = graph.UserManager;
         var admin = (await userManager.FindByNameAsync("admin"))!;
-        Assert.Null(await userManager.GetAuthenticationTokenAsync(admin, "HomeBlaze", "SetupCode"));
-        Assert.False(await SetupCodes.TryRedeemAsync(userManager, admin, reset.SetupCode!, graph.Time));
+        Assert.False(await userManager.CheckPasswordAsync(admin, reset.InitialPassword!));
+        Assert.Null(admin.InitialPasswordExpiry);
+        Assert.True(admin.AllowsEmptyPassword);
+        Assert.True(admin.MustChangePassword);
     }
 
     [Fact]

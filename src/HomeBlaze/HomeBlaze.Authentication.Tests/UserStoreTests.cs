@@ -9,7 +9,7 @@ namespace HomeBlaze.Authentication.Tests;
 public class UserStoreTests
 {
     [Fact]
-    public async Task WhenAUserIsAdded_ThenTheProjectionShowsItAndASetupCodeIsReturned()
+    public async Task WhenAUserIsAdded_ThenTheProjectionShowsItAndAnInitialPasswordThatMustChangeIsReturned()
     {
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
@@ -20,8 +20,20 @@ public class UserStoreTests
 
         // Assert
         Assert.True(result.Succeeded, result.Error);
-        Assert.False(string.IsNullOrEmpty(result.SetupCode));
-        Assert.Equal([BuiltInRoles.OperatorName], graph.Authorization.Users["mom"].Roles);
+        Assert.Equal(20, result.InitialPassword?.Length);
+        var (stored, isPassword, tokenCount) = await graph.GetStoredUserAsync("mom", result.InitialPassword!);
+        Assert.True(isPassword);
+        Assert.True(stored.MustChangePassword);
+        Assert.False(stored.AllowsEmptyPassword);
+        Assert.Equal(graph.Time.GetUtcNow() + UserChangeResult.InitialPasswordLifetime, stored.InitialPasswordExpiry);
+        Assert.Equal(0, tokenCount);
+        var user = graph.Authorization.Users["mom"];
+        Assert.Equal([BuiltInRoles.OperatorName], user.Roles);
+        Assert.True(user.MustChangePassword);
+        // No secret is part of the user as the graph shows it.
+        Assert.DoesNotContain(
+            new[] { user.UserName, user.DisplayName, user.Email, user.Warning }.Concat(user.Roles),
+            value => value?.Contains(result.InitialPassword!, StringComparison.Ordinal) == true);
     }
 
     [Fact]
@@ -119,7 +131,7 @@ public class UserStoreTests
     }
 
     [Fact]
-    public async Task WhenAUserIsRemoved_ThenTheirRolesAndSetupCodeAreDeletedWithThem()
+    public async Task WhenAUserIsRemoved_ThenTheirRolesAreDeletedWithThem()
     {
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
@@ -132,7 +144,7 @@ public class UserStoreTests
         await administration.RemoveAsync("mom", CancellationToken.None);
 
         // Assert
-        Assert.Equal((1, 1), before);
+        Assert.Equal((1, 0), before);
         Assert.Equal((0, 0), await graph.CountRolesAndTokensAsync(momId));
     }
 
@@ -230,7 +242,7 @@ public class UserStoreTests
         // Assert
         Assert.False(result.Succeeded);
         Assert.Equal(UserDelegation.OwnPasswordResetRefusal, result.Error);
-        Assert.Null(result.SetupCode);
+        Assert.Null(result.InitialPassword);
         Assert.Empty(changedUserIds);
     }
 
@@ -454,18 +466,25 @@ public class UserStoreTests
     }
 
     [Fact]
-    public async Task WhenAPasswordIsReset_ThenASetupCodeIsReturnedAndThePasswordMustChange()
+    public async Task WhenAPasswordIsReset_ThenAnInitialPasswordReplacesItAndMustChange()
     {
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
         await graph.AddUserAsync("mom", []);
+        await graph.SetPasswordAsync("mom", "Correct-Horse-1");
+        var momId = graph.UserStore.GetUserId("mom")!;
+        var stampBefore = await graph.GetSecurityStampAsync(momId);
 
         // Act
         var result = await graph.AdministrationAs(graph.AdminUserId).ResetPasswordAsync("mom", CancellationToken.None);
 
         // Assert
         Assert.True(result.Succeeded, result.Error);
-        Assert.False(string.IsNullOrEmpty(result.SetupCode));
+        var (stored, isPassword, _) = await graph.GetStoredUserAsync("mom", result.InitialPassword!);
+        Assert.True(isPassword);
+        Assert.False((await graph.GetStoredUserAsync("mom", "Correct-Horse-1")).IsPassword);
+        Assert.Equal(graph.Time.GetUtcNow() + UserChangeResult.InitialPasswordLifetime, stored.InitialPasswordExpiry);
+        Assert.NotEqual(stampBefore, await graph.GetSecurityStampAsync(momId));
         Assert.True(graph.Authorization.Users["mom"].MustChangePassword);
     }
 
@@ -765,7 +784,7 @@ public class UserStoreTests
     }
 
     [Fact]
-    public async Task WhenTheSetupCodeOfAResetCannotBeStored_ThenThePasswordAndStampAreUnchanged()
+    public async Task WhenTheInitialPasswordOfAResetCannotBeStored_ThenThePasswordAndStampAreUnchanged()
     {
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
@@ -782,8 +801,8 @@ public class UserStoreTests
         // Assert
         graph.FailUserUpdatesWhen = null;
         Assert.False(result.Succeeded);
-        Assert.Null(result.SetupCode);
-        Assert.Contains("The setup code could not be stored", result.Error);
+        Assert.Null(result.InitialPassword);
+        Assert.Contains("The initial password could not be stored", result.Error);
         var (user, isPassword, tokensAfter) = await graph.GetStoredUserAsync("mom", "Correct-Horse-1");
         Assert.True(isPassword);
         Assert.False(user.MustChangePassword);

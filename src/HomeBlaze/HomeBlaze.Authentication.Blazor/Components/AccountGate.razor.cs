@@ -17,8 +17,8 @@ namespace HomeBlaze.Authentication.Blazor.Components;
 /// The one gate of the app: renders <see cref="ChildContent"/>, the router of the app, only to a person who passes
 /// <see cref="HomeBlazeAccessRequirement"/> and need not change their password, as the <see cref="UserStore"/> holds now.
 /// Anybody else gets only the frame of
-/// <see cref="ShellLayout"/> with the dialog that signs them in, redeems their setup code on
-/// <see cref="AccountEndpoints.SetupPath"/>, or sets their password; nothing while the authentication state is not known.
+/// <see cref="ShellLayout"/> with the dialog that signs them in or sets their password; nothing while the authentication
+/// state is not known.
 /// It decides again when the authentication state, the person or <c>anonymous</c> in the store, or the policies change.
 /// A static page that allows anonymous access itself, such as the error page, passes, as no circuit opens for it.
 /// </summary>
@@ -107,7 +107,7 @@ public sealed partial class AccountGate : ComponentBase, IDisposable
         if (_outcome is not AccountGateOutcome.Allowed and not AccountGateOutcome.Unknown &&
             HttpContext is { Response.HasStarted: false } context)
         {
-            // The dialogs take passwords and setup codes, so the page must neither be cached nor sent on as a referrer.
+            // The dialogs take passwords, so the page must neither be cached nor sent on as a referrer.
             context.Response.Headers.CacheControl = "no-cache, no-store";
             context.Response.Headers.Pragma = "no-cache";
             context.Response.Headers["Referrer-Policy"] = "no-referrer";
@@ -192,18 +192,10 @@ public sealed partial class AccountGate : ComponentBase, IDisposable
         }
 
         var uri = new Uri(Navigation.Uri);
-        if (IsSetupPath(uri))
-        {
-            return AccountGateOutcome.Setup;
-        }
-
         // A challenge of another endpoint leads to the root with the address it came from.
         _returnUrl = QueryHelpers.ParseQuery(uri.Query).TryGetValue("ReturnUrl", out var returnUrl) ? returnUrl.ToString() : uri.PathAndQuery;
         return AccountGateOutcome.SignIn;
     }
-
-    private bool IsSetupPath(Uri uri) =>
-        string.Equals(Navigation.ToBaseRelativePath(uri.GetLeftPart(UriPartial.Path)), AccountEndpoints.SetupPath.TrimStart('/'), StringComparison.OrdinalIgnoreCase);
 
     // Only while rendering a request: a page excluded from interactive routing never opens a circuit, so the gate decides
     // once, by the attribute of the page itself, as the endpoints of the app all allow anonymous requests.
