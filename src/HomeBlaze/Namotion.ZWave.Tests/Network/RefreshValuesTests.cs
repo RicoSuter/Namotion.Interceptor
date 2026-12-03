@@ -159,6 +159,66 @@ public class RefreshValuesTests
     }
 
     [Fact]
+    public async Task WhenACommandClassHasNoTypedRefresh_ThenItsParameterlessValueGetsAreSentOncePerRefreshAfterTheTypedOnes()
+    {
+        // Arrange
+        var simulator = new SimulatedController(ThermostatWithBattery(20));
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        controller.StartInterview();
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[20].State.IsDynamicRefreshDone);
+        var reports = new ConcurrentQueue<IZWaveCommand>();
+        controller.CommandReceived += (_, args) => reports.Enqueue(args.Received.Command);
+        var receivedBefore = simulator.Nodes[20].Received.Count;
+
+        // Act
+        await controller.Nodes[20].RefreshValuesAsync().WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        var commands = simulator.Nodes[20].Received.Skip(receivedBefore).Select(item => item.Command).ToList();
+        Assert.Single(commands, command => command is ThermostatModeGet);
+        Assert.Single(commands, command => command is ThermostatOperatingStateGet);
+        Assert.True(commands.FindIndex(command => command is BatteryGet) < commands.FindIndex(command => command is ThermostatModeGet));
+        Assert.Equal(ThermostatModeMode.Heat, Assert.Single(reports.OfType<ThermostatModeReport>()).Mode);
+    }
+
+    [Fact]
+    public async Task WhenTheEndpointVersionLacksAValueGet_ThenTheGetIsSkipped()
+    {
+        // Arrange
+        var simulator = new SimulatedController(ProtectedSwitch(20, protectionVersion: 1));
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+
+        // Act
+        controller.StartInterview();
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[20].State.IsDynamicRefreshDone);
+
+        // Assert
+        var commands = simulator.Nodes[20].Received.Select(item => item.Command).ToList();
+        Assert.Single(commands, command => command is ProtectionGet);
+        Assert.DoesNotContain(commands, command => command is ProtectionEcGet or ProtectionTimeoutGet);
+    }
+
+    [Fact]
+    public async Task WhenAValueGetGetsNoReport_ThenTheRefreshGoesOnWithTheNextGet()
+    {
+        // Arrange
+        var node = ThermostatWithBattery(20).On<ThermostatModeGet>(_ => null);
+        var simulator = new SimulatedController(node);
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        controller.StartInterview();
+
+        // The Get waits for its report once the node acknowledged it, so the clock advances only once that wait exists.
+        await AsyncTestHelpers.WaitUntilAsync(() => node.Received.Any(item => item.Command is ThermostatModeGet) && simulator.Time.CountActiveTimers(ReportTimeout) == 1);
+
+        // Act
+        simulator.Time.Advance(ReportTimeout);
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[20].State.IsDynamicRefreshDone);
+
+        // Assert
+        Assert.Single(node.Received, item => item.Command is ThermostatOperatingStateGet);
+    }
+
+    [Fact]
     public async Task WhenTheNodeIsNotActive_ThenRefreshThrows()
     {
         // Arrange
@@ -170,4 +230,21 @@ public class RefreshValuesTests
         Assert.Throws<InvalidOperationException>(() => { _ = controller.Nodes[SimulatedController.OwnNodeId].RefreshValuesAsync(); });
         Assert.Empty(simulator.Nodes[20].Received);
     }
+
+    // A thermostat with Battery v1 (87 %), Thermostat Mode v3 (heat), Thermostat Operating State v1 (idle), Manufacturer
+    // Specific v2 and Version v2; neither thermostat command class has a typed refresh.
+    private static SimulatedNode ThermostatWithBattery(byte nodeId) =>
+        new SimulatedNode(nodeId, SimulatedNodes.ListeningSwitchProtocolInfo, ZWaveCommandClassId.Battery, ZWaveCommandClassId.ThermostatMode, ZWaveCommandClassId.ThermostatOperatingState, ZWaveCommandClassId.ManufacturerSpecific, ZWaveCommandClassId.Version)
+            .On<BatteryGet>(_ => new BatteryReport { BatteryLevel = 87 })
+            .On<ThermostatModeGet>(_ => new ThermostatModeReport { Mode = ThermostatModeMode.Heat })
+            .On<ThermostatOperatingStateGet>(_ => new ThermostatOperatingStateReport { OperatingState = ThermostatOperatingStateOperatingState.Idle })
+            .On<ManufacturerSpecificGet>(_ => new ManufacturerSpecificReport { ManufacturerId = 0x0086, ProductTypeId = 0x0001, ProductId = 0x005A })
+            .AnswersVersions(new() { [ZWaveCommandClassId.Battery] = 1, [ZWaveCommandClassId.ThermostatMode] = 3, [ZWaveCommandClassId.ThermostatOperatingState] = 1, [ZWaveCommandClassId.ManufacturerSpecific] = 2, [ZWaveCommandClassId.Version] = 2 }, firmware: (1, 0));
+
+    // A switch with Protection in the given version (local protection off), Manufacturer Specific v2 and Version v2.
+    private static SimulatedNode ProtectedSwitch(byte nodeId, byte protectionVersion) =>
+        new SimulatedNode(nodeId, SimulatedNodes.ListeningSwitchProtocolInfo, ZWaveCommandClassId.Protection, ZWaveCommandClassId.ManufacturerSpecific, ZWaveCommandClassId.Version)
+            .On<ProtectionGet>(_ => new ProtectionReport { LocalProtectionState = 0 })
+            .On<ManufacturerSpecificGet>(_ => new ManufacturerSpecificReport { ManufacturerId = 0x0086, ProductTypeId = 0x0001, ProductId = 0x005A })
+            .AnswersVersions(new() { [ZWaveCommandClassId.Protection] = protectionVersion, [ZWaveCommandClassId.ManufacturerSpecific] = 2, [ZWaveCommandClassId.Version] = 2 }, firmware: (1, 0));
 }
