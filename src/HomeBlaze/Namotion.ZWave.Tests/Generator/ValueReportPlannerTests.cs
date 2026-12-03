@@ -130,7 +130,10 @@ public class ValueReportPlannerTests
     [InlineData("ThermostatSetpointCapabilitiesReport")]
     [InlineData("SensorMultilevelSupportedScaleReport")]
     [InlineData("MeterSupportedReport")]
-    public void WhenAReportIsOfALeftOutCommandClassOrASupportedOrCapabilityReport_ThenItHasNoValues(string typeName)
+    [InlineData("IrrigationValveTableReport")]
+    [InlineData("IndicatorDescriptionReport")]
+    [InlineData("AvRendererStatusReport")]
+    public void WhenAReportIsLeftOutOrHasNoValueBesidesItsKeys_ThenItHasNoValues(string typeName)
     {
         // Act
         var command = GetCommand(typeName);
@@ -173,6 +176,91 @@ public class ValueReportPlannerTests
 
         // Assert
         Assert.Equal(["Level"], plan.Values.Select(value => value.Name));
+    }
+
+    [Fact]
+    public void WhenAReportAndItsGetSpellAFieldInADifferentCase_ThenThatFieldIsAKey()
+    {
+        // Act
+        var plan = GetValueReport("SecurityPanelZoneStateReport");
+
+        // Assert
+        Assert.Equal(["Zone number"], plan.Values.Where(value => value.IsKey).Select(value => value.Name));
+    }
+
+    [Fact]
+    public void WhenAReportWithAUnitTableHasNoDecimal_ThenPlanningFails()
+    {
+        // Arrange
+        const string xml = """
+            <cmd_class key="0x43" version="1" name="COMMAND_CLASS_THERMOSTAT_SETPOINT" help="Command Class Thermostat Setpoint">
+              <cmd key="0x03" name="THERMOSTAT_SETPOINT_REPORT" help="Thermostat Setpoint Report"><param key="0x00" name="Level" type="BYTE" /></cmd>
+            </cmd_class>
+            """;
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidDataException>(() => Plan(xml));
+        Assert.Equal("ThermostatSetpointReport has a unit table but no decimal value.", exception.Message);
+    }
+
+    [Fact]
+    public void WhenTheGetHasOnlyReservedBytes_ThenItIsParameterless()
+    {
+        // Arrange
+        const string xml = """
+            <cmd_class key="0xF0" version="1" name="COMMAND_CLASS_TEST" help="Command Class Test">
+              <cmd key="0x02" name="TEST_GET" help="Test Get"><param key="0x00" name="Reserved" type="BYTE" /></cmd>
+              <cmd key="0x03" name="TEST_REPORT" help="Test Report"><param key="0x00" name="Level" type="BYTE" /></cmd>
+            </cmd_class>
+            """;
+
+        // Act
+        var plan = Plan(xml).Single().Commands.Single(command => command.TypeName == "TestReport").ValueReport!;
+
+        // Assert
+        Assert.Equal("TestGet", plan.ParameterlessGet?.TypeName);
+    }
+
+    [Fact]
+    public void WhenAReportHasAFlag_ThenItIsAFlagValue()
+    {
+        // Act
+        var plan = GetValueReport("ThermostatFanModeReport");
+
+        // Assert
+        Assert.Equal([ReportValueKind.Number, ReportValueKind.Flag], plan.Values.Select(value => value.Kind));
+    }
+
+    [Fact]
+    public void WhenAPrecisionFieldHasNoSizeFieldInItsByte_ThenItAndItsValueArePlainNumbers()
+    {
+        // Act
+        var plan = GetValueReport("PrepaymentBalanceReport");
+
+        // Assert
+        Assert.Equal(ReportValueKind.Number, plan.Values.Single(value => value.Name == "Balance Precision").Kind);
+        Assert.Equal(ReportValueKind.Number, plan.Values.Single(value => value.Name == "Balance Value").Kind);
+    }
+
+    [Fact]
+    public void WhenTheScaleOfADecimalIsAnEnum_ThenItIsTheScaleOfTheDecimal()
+    {
+        // Act
+        var plan = GetValueReport("HumidityControlSetpointReport");
+
+        // Assert
+        Assert.Equal(["Setpoint Type", "Value"], plan.Values.Select(value => value.Name));
+        Assert.Equal("Scale", plan.Values.Single(value => value.Kind == ReportValueKind.Decimal).ScaleExpression);
+    }
+
+    [Fact]
+    public void WhenTheGetNamesTheScaleOfADecimal_ThenTheScaleIsNoKey()
+    {
+        // Act
+        var plan = GetValueReport("SensorMultilevelReport");
+
+        // Assert
+        Assert.Equal(["Sensor Type"], plan.Values.Where(value => value.IsKey).Select(value => value.Name));
     }
 
     [Fact]
