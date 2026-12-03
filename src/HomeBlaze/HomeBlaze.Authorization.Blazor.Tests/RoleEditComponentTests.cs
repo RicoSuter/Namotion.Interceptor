@@ -51,8 +51,10 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
         Assert.Contains("The system rules apply to every role.", component.Find("[data-testid='role-edit-builtin-roles']").TextContent);
         Assert.Equal("reader: Reads every member and its history and executes queries.",
             component.Find("[data-testid='role-edit-builtin-role-reader']").TextContent.Trim());
-        Assert.Equal("operator: Includes reader, writes every member and executes operations.",
+        Assert.Equal("operator: Includes reader, writes every member and executes operations, but not those that rewrite page text.",
             component.Find("[data-testid='role-edit-builtin-role-operator']").TextContent.Trim());
+        Assert.Equal("agent: Includes operator and executes the operations that rewrite page text.",
+            component.Find("[data-testid='role-edit-builtin-role-agent']").TextContent.Trim());
         Assert.Equal("everything: Allows every action on every member.",
             component.Find("[data-testid='role-edit-builtin-role-everything']").TextContent.Trim());
     }
@@ -242,7 +244,7 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
 
         // Assert
         var options = PopoverProvider.FindComponents<MudSelectItem<string>>().Select(item => item.Instance.Value).ToList();
-        Assert.Equal([BuiltInRoles.ReaderName, BuiltInRoles.OperatorName, BuiltInRoles.EverythingName, "garden"], options);
+        Assert.Equal([BuiltInRoles.ReaderName, BuiltInRoles.OperatorName, BuiltInRoles.AgentName, BuiltInRoles.EverythingName, "garden"], options);
     }
 
     [Fact]

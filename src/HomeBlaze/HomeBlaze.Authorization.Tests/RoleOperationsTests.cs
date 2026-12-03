@@ -37,7 +37,7 @@ public sealed class RoleOperationsTests
 
         // Assert
         Assert.Equal(
-            [BuiltInRoles.ReaderName, BuiltInRoles.OperatorName, BuiltInRoles.EverythingName, "kitchen", "garden"],
+            [BuiltInRoles.ReaderName, BuiltInRoles.OperatorName, BuiltInRoles.AgentName, BuiltInRoles.EverythingName, "kitchen", "garden"],
             _authorization.Roles.Keys);
         foreach (var builtInRole in BuiltInRoles.All)
         {

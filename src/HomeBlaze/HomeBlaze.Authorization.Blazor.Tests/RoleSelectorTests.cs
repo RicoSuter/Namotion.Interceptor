@@ -107,7 +107,7 @@ public sealed class RoleSelectorTests : BunitContext, IAsyncLifetime
         var options = await GetOfferedNamesAsync(component);
 
         // Assert
-        Assert.Equal([BuiltInRoles.ReaderName, BuiltInRoles.OperatorName, BuiltInRoles.EverythingName, "kitchen", "ghost"], options);
+        Assert.Equal([BuiltInRoles.ReaderName, BuiltInRoles.OperatorName, BuiltInRoles.AgentName, BuiltInRoles.EverythingName, "kitchen", "ghost"], options);
     }
 
     [Fact]
@@ -120,7 +120,7 @@ public sealed class RoleSelectorTests : BunitContext, IAsyncLifetime
         var options = await GetOfferedNamesAsync(component);
 
         // Assert
-        Assert.Equal([BuiltInRoles.ReaderName, BuiltInRoles.OperatorName], options);
+        Assert.Equal([BuiltInRoles.ReaderName, BuiltInRoles.OperatorName, BuiltInRoles.AgentName], options);
     }
 
     [Fact]
