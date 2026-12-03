@@ -30,7 +30,7 @@ public class ThreadDatasetEntryTests
         Assert.Equal([EntryId], session.WrittenEntryIds);
         Assert.DoesNotContain(session.CredentialCommands, command => command.StartsWith("remove", StringComparison.Ordinal));
         Assert.Equal("AAAAAAAAAAAAAAAA", session.ServerExtendedPanId);
-        Assert.Equal(EntryId, session.Controller.ThreadDatasetId);
+        Assert.Equal(EntryId, session.Controller.GetThreadEntryId());
         Assert.True(session.Controller.IsThreadDatasetSet);
     }
 
@@ -48,7 +48,7 @@ public class ThreadDatasetEntryTests
 
         // Assert
         Assert.Equal([EntryId, "homeblaze-thread-cccccccccccccccc"], session.WrittenEntryIds);
-        Assert.Equal("homeblaze-thread-cccccccccccccccc", session.Controller.ThreadDatasetId);
+        Assert.Equal("homeblaze-thread-cccccccccccccccc", session.Controller.GetThreadEntryId());
     }
 
     [Theory]
@@ -76,7 +76,7 @@ public class ThreadDatasetEntryTests
         // Arrange
         await using var router = await StartRouterAsync(ExtendedPanId);
         await using var session = await ThreadBorderRouterTestSession.StartAsync(router.Url);
-        await AsyncTestHelpers.WaitUntilAsync(() => session.Controller.ThreadDatasetId == EntryId);
+        await AsyncTestHelpers.WaitUntilAsync(() => session.Controller.GetThreadEntryId() == EntryId);
 
         // Act
         await session.Controller.CommissionAsync(QrCode, networkOnly: false, CancellationToken.None);
@@ -216,7 +216,7 @@ public class ThreadDatasetEntryTests
         router.Override = null;
         router.Dataset = FakeThreadBorderRouter.CreateDataset("Home", ExtendedPanId);
         router.State = "leader";
-        await session.CheckUntilAsync(() => session.Controller.ThreadDatasetId == EntryId);
+        await session.CheckUntilAsync(() => session.Controller.GetThreadEntryId() == EntryId);
         var after = await session.Controller.PlanCommissioningAsync(QrCode, CancellationToken.None);
 
         // Assert
@@ -235,7 +235,7 @@ public class ThreadDatasetEntryTests
         session.ServerExtendedPanId = "AAAAAAAAAAAAAAAA";
         session.CodeCapabilities = 2;
         await session.StartControllerAsync();
-        await AsyncTestHelpers.WaitUntilAsync(() => session.Controller.ThreadDatasetId == EntryId);
+        await AsyncTestHelpers.WaitUntilAsync(() => session.Controller.GetThreadEntryId() == EntryId);
         Assert.Null((await session.Controller.PlanCommissioningAsync(QrCode, CancellationToken.None)).Problem);
 
         // Act: the network keeps its extended PAN ID, so its entry, but gets new keys; the server holds the rewrite back

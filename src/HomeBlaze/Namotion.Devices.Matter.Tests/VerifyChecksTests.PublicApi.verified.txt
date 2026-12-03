@@ -98,8 +98,6 @@ namespace Namotion.Devices.Matter
         public string? StatusMessage { get; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public string? ThreadBorderRouterUrl { get; set; }
-        [HomeBlaze.Abstractions.Attributes.State(Position=408)]
-        public string? ThreadDatasetId { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=406)]
         public string? ThreadFirmware { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=405)]

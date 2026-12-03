@@ -121,13 +121,6 @@ public partial class MatterController : BackgroundService,
     [State(Position = 406)]
     public partial string? ThreadFirmware { get; internal set; }
 
-    /// <summary>
-    /// Gets the ID of the Matter server's Thread entry that holds the border router's dataset and that commissioning
-    /// names, or null while none was passed to the server of the current connection.
-    /// </summary>
-    [State(Position = 408)]
-    public partial string? ThreadDatasetId { get; internal set; }
-
     /// <summary>Gets what is wrong with the Thread border router in plain words, or null.</summary>
     [State(Position = 407)]
     public partial string? ThreadProblem { get; internal set; }
@@ -316,9 +309,8 @@ public partial class MatterController : BackgroundService,
         IsThreadDatasetSet = session.Connection is { } connection ? HasThreadDataset(session, connection) : null;
     }
 
-    internal void ApplyThreadBorderRouter(ThreadBorderRouterState? state, string? networkName, string? firmware, string? problem, string? datasetId)
+    internal void ApplyThreadBorderRouter(ThreadBorderRouterState? state, string? networkName, string? firmware, string? problem)
     {
-        ThreadDatasetId = datasetId;
         ShowThreadDatasetSet();
         ThreadNetworkName = networkName;
         ThreadFirmware = firmware;

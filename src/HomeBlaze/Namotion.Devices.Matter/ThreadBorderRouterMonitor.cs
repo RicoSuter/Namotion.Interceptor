@@ -55,7 +55,7 @@ internal sealed class ThreadBorderRouterMonitor(MatterController controller, ILo
                 {
                     _loggedProblem = null;
                     _datasetSync.Reset();
-                    controller.ApplyThreadBorderRouter(null, null, null, null, null);
+                    controller.ApplyThreadBorderRouter(null, null, null, null);
 
                     // Only now, so that a clear that failed is tried again.
                     url = session.ThreadBorderRouterUrl;
@@ -74,7 +74,7 @@ internal sealed class ThreadBorderRouterMonitor(MatterController controller, ILo
             await WaitAsync(url is null && session.ThreadBorderRouterUrl is null ? Timeout.InfiniteTimeSpan : CheckInterval, stoppingToken);
         }
 
-        controller.ApplyThreadBorderRouter(null, null, null, null, null);
+        controller.ApplyThreadBorderRouter(null, null, null, null);
     }
 
     private async Task RunCheckAsync(MatterSession session, string url, CancellationToken stoppingToken)
@@ -124,8 +124,7 @@ internal sealed class ThreadBorderRouterMonitor(MatterController controller, ILo
         // Nothing of a check that was canceled by now may be shown.
         cancellationToken.ThrowIfCancellationRequested();
         var problem = serverProblem ?? stateProblem ?? firmwareProblem;
-        var datasetId = session.Connection is { } connection ? _datasetSync.GetEntryId(connection) : null;
-        controller.ApplyThreadBorderRouter(state, dataset?.NetworkName, firmware, problem, datasetId);
+        controller.ApplyThreadBorderRouter(state, dataset?.NetworkName, firmware, problem);
         LogProblem(problem);
     }
 
@@ -196,7 +195,7 @@ internal sealed class ThreadBorderRouterMonitor(MatterController controller, ILo
 
     private void ShowProblem(string problem)
     {
-        controller.ApplyThreadBorderRouter(null, null, null, problem, null);
+        controller.ApplyThreadBorderRouter(null, null, null, problem);
         LogProblem(problem);
     }
 

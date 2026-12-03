@@ -8,10 +8,6 @@
     {
         <MudText Typo="Typo.body2">Network: <span data-testid="matter-border-router-network">@networkName</span></MudText>
     }
-    @if (Controller.ThreadDatasetId is { } datasetId)
-    {
-        <MudText Typo="Typo.body2" Style="overflow-wrap: anywhere;">Matter server entry: <span data-testid="matter-border-router-entry">@datasetId</span></MudText>
-    }
     @if (Controller.ThreadFirmware is { } firmware)
     {
         <MudText Typo="Typo.body2" Style="overflow-wrap: anywhere;">Stick firmware: <span data-testid="matter-border-router-firmware">@firmware</span></MudText>

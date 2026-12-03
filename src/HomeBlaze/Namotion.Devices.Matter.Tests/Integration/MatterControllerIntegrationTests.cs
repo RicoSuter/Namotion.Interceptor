@@ -31,12 +31,12 @@ public class MatterControllerIntegrationTests(MatterServerFixture fixture)
         try
         {
             await AsyncTestHelpers.WaitUntilAsync(
-                () => controller is { IsThreadDatasetSet: true, ThreadState: ThreadBorderRouterState.Leader, ThreadDatasetId: not null },
+                () => controller is { IsThreadDatasetSet: true, ThreadState: ThreadBorderRouterState.Leader } && controller.GetThreadEntryId() is not null,
                 () => controller.ThreadProblem ?? controller.StatusMessage);
 
             // Assert
             var dataset = ThreadDataset.TryParse(router.Dataset!)!;
-            Assert.Equal(dataset.EntryId, controller.ThreadDatasetId);
+            Assert.Equal(dataset.EntryId, controller.GetThreadEntryId());
             var credentials = await connection.GetThreadCredentialsAsync();
             var network = Assert.Single(credentials, entry => entry.Id == dataset.EntryId);
             Assert.Equal(controller.ThreadNetworkName, network.NetworkName);
