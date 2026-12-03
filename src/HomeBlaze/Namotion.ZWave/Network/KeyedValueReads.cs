@@ -6,7 +6,8 @@ namespace Namotion.ZWave.Network;
 /// <summary>
 /// The value reports whose Get names a key: the setpoint types of Thermostat Setpoint and Humidity Control Setpoint and
 /// the color components of Color Switch. The interview reads the keys the endpoint supports, and the refresh sends one
-/// Get per key; without the supported report, nothing is read.
+/// Get per key, after reading the supported report when the endpoint lacks it; without the supported report, nothing is
+/// read.
 /// </summary>
 internal static class KeyedValueReads
 {
@@ -36,7 +37,12 @@ internal static class KeyedValueReads
         _ => null
     };
 
-    /// <summary>Sends one Get per key of the supported report; null for a command class without keyed value reports.</summary>
+    /// <summary>
+    /// Sends one Get per key of the supported report; null for a command class without keyed value reports. When the
+    /// endpoint's capability reports lack the supported report, such as those of a node cached before it was read, it is
+    /// read first, as the interview does, and stored with a node cache save; without an answer nothing is stored or read,
+    /// and the next refresh asks again.
+    /// </summary>
     /// <exception cref="InvalidOperationException">A reinterview set the endpoint aside.</exception>
     /// <exception cref="ZWaveTransmitException">The node did not acknowledge a request.</exception>
     /// <exception cref="ZWaveTimeoutException">The controller did not answer in time.</exception>
@@ -44,23 +50,29 @@ internal static class KeyedValueReads
     /// <exception cref="ZWaveConnectionException">The connection failed.</exception>
     /// <exception cref="ObjectDisposedException">The network was disposed.</exception>
     /// <exception cref="OperationCanceledException">The <paramref name="cancellationToken"/> was canceled.</exception>
-    public static Task? RefreshAsync(ZWaveEndpoint endpoint, EndpointState state, ZWaveCommandClassId commandClass, CancellationToken cancellationToken) => commandClass switch
+    public static Task? RefreshAsync(ZWaveNetwork network, ZWaveEndpoint endpoint, EndpointState state, ZWaveCommandClassId commandClass, CancellationToken cancellationToken) => commandClass switch
     {
         ZWaveCommandClassId.ThermostatSetpoint => RefreshPerKeyAsync(
+            network,
             endpoint,
-            state.GetCapabilityReport<ThermostatSetpointSupportedReport>()?.GetSupportedSetpointTypes(),
+            state.GetCapabilityReport<ThermostatSetpointSupportedReport>(),
+            static (ThermostatSetpointSupportedReport supported) => supported.GetSupportedSetpointTypes(),
             static setpointType => new ThermostatSetpointGet { SetpointType = setpointType },
             static (ThermostatSetpointReport report, ThermostatSetpointSetpointType setpointType) => report.SetpointType == setpointType,
             cancellationToken),
         ZWaveCommandClassId.SwitchColor => RefreshPerKeyAsync(
+            network,
             endpoint,
-            state.GetCapabilityReport<SwitchColorSupportedReport>()?.GetSupportedColorComponents(),
+            state.GetCapabilityReport<SwitchColorSupportedReport>(),
+            static (SwitchColorSupportedReport supported) => supported.GetSupportedColorComponents(),
             static component => new SwitchColorGet { ColorComponentId = component },
             static (SwitchColorReport report, byte component) => report.ColorComponentId == component,
             cancellationToken),
         ZWaveCommandClassId.HumidityControlSetpoint => RefreshPerKeyAsync(
+            network,
             endpoint,
-            state.GetCapabilityReport<HumidityControlSetpointSupportedReport>()?.GetSupportedSetpointTypes(),
+            state.GetCapabilityReport<HumidityControlSetpointSupportedReport>(),
+            static (HumidityControlSetpointSupportedReport supported) => supported.GetSupportedSetpointTypes(),
             static setpointType => new HumidityControlSetpointGet { SetpointType = setpointType },
             static (HumidityControlSetpointReport report, HumidityControlSetpointSetpointType setpointType) => report.SetpointType == setpointType,
             cancellationToken),
@@ -101,17 +113,50 @@ internal static class KeyedValueReads
         return [ThermostatSetpointSupportedReport.Create(setpointTypes)];
     }
 
-    private static async Task RefreshPerKeyAsync<TKey, TReport>(
+    private static async Task RefreshPerKeyAsync<TSupported, TKey, TReport>(
+        ZWaveNetwork network,
         ZWaveEndpoint endpoint,
-        ImmutableArray<TKey>? keys,
+        TSupported? supported,
+        Func<TSupported, ImmutableArray<TKey>> getKeys,
         Func<TKey, IZWaveCommand> createGet,
         Func<TReport, TKey, bool> isOfKey,
         CancellationToken cancellationToken)
+        where TSupported : class, IZWaveCommand<TSupported>
         where TReport : class, IZWaveCommand<TReport>
     {
-        foreach (var key in keys ?? [])
+        supported ??= await ReadMissingSupportedReportAsync<TSupported>(network, endpoint, cancellationToken).ConfigureAwait(false);
+        if (supported is null)
+        {
+            return;
+        }
+
+        foreach (var key in getKeys(supported))
         {
             await endpoint.GetOrNullAsync<TReport>(createGet(key), report => isOfKey(report, key), cancellationToken).ConfigureAwait(false);
         }
     }
+
+    private static async Task<TSupported?> ReadMissingSupportedReportAsync<TSupported>(ZWaveNetwork network, ZWaveEndpoint endpoint, CancellationToken cancellationToken)
+        where TSupported : class, IZWaveCommand<TSupported>
+    {
+        var commandClass = TSupported.CommandClassId;
+        var reports = await InterviewAsync(endpoint, commandClass, cancellationToken)!.ConfigureAwait(false);
+        if (reports.IsEmpty)
+        {
+            return null;
+        }
+
+        // The refresh runs outside the dispatch loop, so a reinterview may have reset or set aside the endpoint meanwhile:
+        // the report is stored only while the command class is still interviewed without one, so that the new interview's
+        // facts are not mixed with these and a set-aside state keeps its identity.
+        await network.UpdateEndpointAsync(endpoint, current => IsSupportedReportMissing(current, commandClass)
+            ? current.WithCapabilityReports(commandClass, reports)
+            : current).ConfigureAwait(false);
+        return (TSupported)reports[0];
+    }
+
+    private static bool IsSupportedReportMissing(EndpointState state, ZWaveCommandClassId commandClass) =>
+        state.CommandClasses.TryGetValue(commandClass, out var commandClassState) &&
+        commandClassState is { IsSupported: true, IsInterviewed: true } &&
+        !state.CapabilityReports.Any(report => report.CommandClass == commandClass);
 }

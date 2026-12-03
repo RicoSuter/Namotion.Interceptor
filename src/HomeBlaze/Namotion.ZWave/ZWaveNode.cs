@@ -159,8 +159,11 @@ public sealed class ZWaveNode
     /// stands for the state, the switch levels, the battery, the sensors, the meters, the sensor alarms and the
     /// notification states, in the types and scales of the capability reports, and after these values of every endpoint,
     /// each supported thermostat setpoint, humidity setpoint and color component, and the parameterless Gets of every other
-    /// supported command class whose reports carry values, where the endpoint's version has them. The reports reach
-    /// consumers as <see cref="CommandReceived"/> like any other; a missing report is ignored.
+    /// supported command class whose reports carry values, where the endpoint's version has them. The supported report of
+    /// setpoints and color components that <see cref="ZWaveEndpoint.CapabilityReports"/> lacks, such as one of a node cached
+    /// before it was read, is read first and stored in the capability reports and the node cache; one the node does not
+    /// answer is asked again at the next refresh. The reports reach consumers as <see cref="CommandReceived"/> like any
+    /// other; a missing report is ignored.
     /// For a sleeping node the requests wait for its wake-up, and the node is kept awake until they are done. During a
     /// reinterview only what the interview read again is read: the root has no command classes until its node information
     /// arrived, so nothing is read for it before.

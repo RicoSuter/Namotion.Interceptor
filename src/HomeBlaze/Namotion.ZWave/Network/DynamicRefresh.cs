@@ -7,10 +7,10 @@ namespace Namotion.ZWave.Network;
 /// Reads the current values of a node, once per connection in the interview and on request: Basic (see
 /// <see cref="BasicRefresh"/>), switches, battery, sensors, meters, sensor alarms and notification states, per endpoint,
 /// in the types and scales of the capability reports, and after these typed values of every endpoint, the setpoints and
-/// color components of the capability reports (see <see cref="KeyedValueReads"/>) and for every other supported command
-/// class the parameterless Gets whose reports carry values, where the endpoint's version has them (see
-/// <see cref="ValueReportGets"/>). The reports reach consumers as <see cref="ZWaveNode.CommandReceived"/> like any other;
-/// a missing report is ignored.
+/// color components of the supported reports, which are read first where the capability reports lack them (see
+/// <see cref="KeyedValueReads"/>), and for every other supported command class the parameterless Gets whose reports carry
+/// values, where the endpoint's version has them (see <see cref="ValueReportGets"/>). The reports reach consumers as
+/// <see cref="ZWaveNode.CommandReceived"/> like any other; a missing report is ignored.
 /// </summary>
 internal sealed class DynamicRefresh(ZWaveNetwork network, ZWaveNode node)
 {
@@ -78,7 +78,7 @@ internal sealed class DynamicRefresh(ZWaveNetwork network, ZWaveNode node)
         {
             foreach (var (endpoint, state, commandClass) in withoutTypedRefresh)
             {
-                await (KeyedValueReads.RefreshAsync(endpoint, state, commandClass, cancellationToken) ?? RefreshValueReportsAsync(endpoint, state, commandClass, cancellationToken)).ConfigureAwait(false);
+                await (KeyedValueReads.RefreshAsync(network, endpoint, state, commandClass, cancellationToken) ?? RefreshValueReportsAsync(endpoint, state, commandClass, cancellationToken)).ConfigureAwait(false);
             }
         }
     }
