@@ -6,9 +6,10 @@ namespace Namotion.ZWave.Network;
 /// <summary>
 /// Reads the current values of a node, once per connection in the interview and on request: Basic (see
 /// <see cref="BasicRefresh"/>), switches, battery, sensors, meters, sensor alarms and notification states, per endpoint,
-/// in the types and scales of the capability reports, and then for every other supported command class the parameterless
-/// Gets whose reports carry values, where the endpoint's version has them (see <see cref="ValueReportGets"/>). The reports
-/// reach consumers as <see cref="ZWaveNode.CommandReceived"/> like any other; a missing report is ignored.
+/// in the types and scales of the capability reports, and after these typed values of every endpoint, for every other
+/// supported command class the parameterless Gets whose reports carry values, where the endpoint's version has them (see
+/// <see cref="ValueReportGets"/>). The reports reach consumers as <see cref="ZWaveNode.CommandReceived"/> like any other;
+/// a missing report is ignored.
 /// </summary>
 internal sealed class DynamicRefresh(ZWaveNetwork network, ZWaveNode node)
 {
@@ -54,10 +55,10 @@ internal sealed class DynamicRefresh(ZWaveNetwork network, ZWaveNode node)
     // one state read here, so the next Get then throws instead of the values being skipped because the state was emptied.
     private async Task ReadAsync(CancellationToken cancellationToken)
     {
+        List<(ZWaveEndpoint Endpoint, EndpointState State, ZWaveCommandClassId CommandClass)>? withoutTypedRefresh = null;
         foreach (var endpoint in node.Endpoints)
         {
             var state = CommandEncoding.GetAvailableState(endpoint);
-            List<ZWaveCommandClassId>? withoutTypedRefresh = null;
             foreach (var commandClass in state.Supported.Keys.Order())
             {
                 if (RefreshTypedAsync(endpoint, state, commandClass, cancellationToken) is { } refresh)
@@ -66,17 +67,17 @@ internal sealed class DynamicRefresh(ZWaveNetwork network, ZWaveNode node)
                 }
                 else if (!ValueReportGets.Get(commandClass).IsEmpty)
                 {
-                    (withoutTypedRefresh ??= []).Add(commandClass);
+                    (withoutTypedRefresh ??= []).Add((endpoint, state, commandClass));
                 }
             }
+        }
 
-            // After this endpoint's typed values, which matter more while a sleeping node is awake for a few frames only.
-            if (withoutTypedRefresh is not null)
+        // After the typed values of every endpoint, which matter more while a sleeping node is awake for a few frames only.
+        if (withoutTypedRefresh is not null)
+        {
+            foreach (var (endpoint, state, commandClass) in withoutTypedRefresh)
             {
-                foreach (var commandClass in withoutTypedRefresh)
-                {
-                    await RefreshValueReportsAsync(endpoint, state, commandClass, cancellationToken).ConfigureAwait(false);
-                }
+                await RefreshValueReportsAsync(endpoint, state, commandClass, cancellationToken).ConfigureAwait(false);
             }
         }
     }

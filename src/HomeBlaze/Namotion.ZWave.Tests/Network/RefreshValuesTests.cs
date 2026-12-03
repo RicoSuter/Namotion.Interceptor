@@ -222,6 +222,28 @@ public class RefreshValuesTests
     }
 
     [Fact]
+    public async Task WhenEndpointsHaveCommandClassesWithoutTypedRefresh_ThenTheirValueGetsAreSentAfterTheTypedValuesOfAllEndpoints()
+    {
+        // Arrange
+        var node = MultiChannelThermostatSwitch(30);
+        var simulator = new SimulatedController(node);
+        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        controller.StartInterview();
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[30].State.IsDynamicRefreshDone);
+        var receivedBefore = node.Received.Count;
+
+        // Act
+        await controller.Nodes[30].RefreshValuesAsync().WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        var received = node.Received.Skip(receivedBefore).ToList();
+        var lastSwitchGet = received.FindLastIndex(item => item.Command is SwitchBinaryGet);
+        Assert.Equal(2, received[lastSwitchGet].Endpoint);
+        Assert.True(lastSwitchGet < received.FindIndex(item => item.Command is ThermostatModeGet));
+        Assert.Equal([1, 2], received.Where(item => item.Command is ThermostatModeGet).Select(item => (int)item.Endpoint));
+    }
+
+    [Fact]
     public async Task WhenTheNodeIsNotActive_ThenRefreshThrows()
     {
         // Arrange
@@ -243,6 +265,24 @@ public class RefreshValuesTests
             .On<ThermostatOperatingStateGet>(_ => new ThermostatOperatingStateReport { OperatingState = ThermostatOperatingStateOperatingState.Idle })
             .On<ManufacturerSpecificGet>(_ => new ManufacturerSpecificReport { ManufacturerId = 0x0086, ProductTypeId = 0x0001, ProductId = 0x005A })
             .AnswersVersions(new() { [ZWaveCommandClassId.Battery] = 1, [ZWaveCommandClassId.ThermostatMode] = 3, [ZWaveCommandClassId.ThermostatOperatingState] = 1, [ZWaveCommandClassId.ManufacturerSpecific] = 2, [ZWaveCommandClassId.Version] = 2 }, firmware: (1, 0));
+
+    // A Multi Channel v4 node with two endpoints that have Binary Switch v1 (off) and Thermostat Mode v3 (heat), Manufacturer
+    // Specific v2 and Version v2.
+    private static SimulatedNode MultiChannelThermostatSwitch(byte nodeId)
+    {
+        var node = new SimulatedNode(nodeId, SimulatedNodes.ListeningSwitchProtocolInfo, ZWaveCommandClassId.MultiChannel, ZWaveCommandClassId.ManufacturerSpecific, ZWaveCommandClassId.Version)
+            .On<MultiChannelEndPointGet>(_ => new MultiChannelEndPointReport { Identical = false, Dynamic = false, IndividualEndPoints = 2, AggregatedEndPoints = 0 })
+            .On<MultiChannelCapabilityGet>(get => new MultiChannelCapabilityReport { EndPoint = get.EndPoint, Dynamic = false, GenericDeviceClass = 0x08, SpecificDeviceClass = 0x06, CommandClassList = new byte[] { (byte)ZWaveCommandClassId.SwitchBinary, (byte)ZWaveCommandClassId.ThermostatMode } })
+            .On<ManufacturerSpecificGet>(_ => new ManufacturerSpecificReport { ManufacturerId = 0x0086, ProductTypeId = 0x0003, ProductId = 0x0084 })
+            .AnswersVersions(new() { [ZWaveCommandClassId.MultiChannel] = 4, [ZWaveCommandClassId.ManufacturerSpecific] = 2, [ZWaveCommandClassId.Version] = 2, [ZWaveCommandClassId.SwitchBinary] = 1, [ZWaveCommandClassId.ThermostatMode] = 3 }, firmware: (1, 0));
+        foreach (var endpoint in new byte[] { 1, 2 })
+        {
+            node.On<SwitchBinaryGet>(_ => new SwitchBinaryReport { CurrentValue = SwitchBinaryCurrentValue.Off }, endpoint);
+            node.On<ThermostatModeGet>(_ => new ThermostatModeReport { Mode = ThermostatModeMode.Heat }, endpoint);
+        }
+
+        return node;
+    }
 
     // A switch with Protection in the given version (local protection off; from version 2 also no exclusive control node
     // and no timeout), Manufacturer Specific v2 and Version v2.
