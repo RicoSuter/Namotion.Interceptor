@@ -131,7 +131,7 @@ All settings are `[Configuration]` properties in the agent's JSON file. Time spa
 | `PollInterval` | none | Starts a background run at this interval; at most 365 days |
 | `MinRunInterval` | `00:01:00` | Minimum time between the starts of two automatic runs; at most 365 days |
 | `AllowedTools` | read-only tools | See [Tools and permissions](#tools-and-permissions). An empty list leaves only `update_memory` |
-| `Roles` | `["operator"]` | The roles that decide what the tools may read, change, run and read the history of, see [Authorization](authorization.md#agents). Also the default when the file has no `Roles` |
+| `Roles` | `["agent"]` | The roles that decide what the tools may read, change, run and read the history of, see [Authorization](authorization.md#agents). Also the default when the file has no `Roles` |
 | `TurnTimeout` | `00:05:00` | Time one turn may take; `00:00:00` for no limit, at most about 24 days |
 | `MaxToolCallsPerTurn` | `25` | Tool calls of one turn, see below |
 | `CliPath` | `claude` | CLI only. The executable; a bare name is resolved through `PATH` |
@@ -278,7 +278,7 @@ An agent with `invoke_operation` finds `INotificationPublisher` with `list_types
 | `write_markdown` | `ReplaceContent` | Replaces the whole source |
 | `create_markdown` | `CreateMarkdownFile` of a storage or folder | Creates a file with a plain name ending in `.md` |
 
-Each tool can be allowed on its own; the edit form marks them "Changes pages and documents". `invoke_operation` reaches the operations too, so it can change pages with the three tools off. They write like the page editor, and an open page updates as after a save. JSON and other files cannot be changed.
+Each tool can be allowed on its own; the edit form marks them "Changes pages and documents". `invoke_operation` reaches the operations too, so it can change pages with the three tools off. `ReplaceText` and `ReplaceContent` are tagged `page-text`, so the roles of the agent must allow `execute` on that tag: the default role `agent` does, `operator` does not, see [Authorization](authorization.md#tags). They write like the page editor, and an open page updates as after a save. JSON and other files cannot be changed.
 
 The operations change text only and refuse:
 

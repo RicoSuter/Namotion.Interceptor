@@ -62,6 +62,9 @@ Marks a computed property that auto-updates when its dependencies change. Must b
 ### `[Operation]`
 Marks a method as an executable action from the UI. Options: `Title`, `Description`, `Icon`, `Position`, `RequiresConfirmation`, `RequiresUserInterface`, `Purpose`; `[Browsable(false)]` beside it keeps it out of the lists of user interfaces. An operation with `RequiresConfirmation` asks for confirmation in the UI and cannot be called through MCP, neither by AI agents nor by external clients, see [AI Agents](administration/ai-agents.md#tools-and-permissions). An operation with `RequiresUserInterface`, such as one that opens a dialog, runs only from the UI. An operation with `Purpose = OperationPurpose.Delete` is the subject's Delete button in the browser, see [Building Subjects](development/building-subjects.md).
 
+### `[PageText]`
+Marks an `[Operation]` that rewrites the text of a page, such as **Replace Content** of a Markdown page. Authorization tags it `page-text` instead of `operation`, so a role runs it only with a rule on that tag, see [Authorization](administration/authorization.md#tags).
+
 ### `[Query]`
 Marks a method as a read-only query (no side effects). Similar to `[Operation]` but semantically non-mutating.
 
