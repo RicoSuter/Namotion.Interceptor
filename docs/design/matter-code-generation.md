@@ -29,8 +29,6 @@ The alternatives were prototyped with the same intermediate model and emitter:
 | Naming overrides | 4 type names (1 needed against a collision) | 1 wire name, 4 shared payloads | 1 wire name |
 | `Namotion.Matter.dll` Release, at the time of the comparison | 742,912 bytes | 711,680 bytes | 857,600 bytes |
 
-After later simplifications of the generated code, the current `Namotion.Matter.dll` Release build is 726,016 bytes.
-
 - **connectedhomeip `data_model` XML** is extracted from the specification and closest to it, but every file carries the Connectivity Standards Alliance notice that allows internal use only and forbids publishing it or creating derived works. Rejected: it could neither be vendored nor be the source of checked-in output.
 - **connectedhomeip ZAP XML** (`src/app/zap-templates/zcl/data-model/chip`) is Apache-2.0 and the source of the official SDK's generated code, but it is the SDK's working copy rather than a specification release: its files come from about 40 specification commits, it includes unratified clusters and legacy elements, and it has data errors (the field tags of `Channel.GetProgramGuide`) and flattened enum types (`DlLockState` for Door Lock's `LockStateEnum`). Against the server's model it deviates in 85 places. Rejected: matterjs-server would reject or misread part of what it describes.
 
