@@ -6,9 +6,9 @@ namespace Namotion.ZWave.Network;
 /// <summary>
 /// Reads the current values of a node, once per connection in the interview and on request: Basic (see
 /// <see cref="BasicRefresh"/>), switches, battery, sensors, meters, sensor alarms and notification states, per endpoint,
-/// in the types and scales of the capability reports, and then for every other command class the parameterless Gets
-/// whose reports carry values (see <see cref="ValueReportGets"/>). The reports reach consumers as
-/// <see cref="ZWaveNode.CommandReceived"/> like any other; a missing report is ignored.
+/// in the types and scales of the capability reports, and then for every other supported command class the parameterless
+/// Gets whose reports carry values, where the endpoint's version has them (see <see cref="ValueReportGets"/>). The reports
+/// reach consumers as <see cref="ZWaveNode.CommandReceived"/> like any other; a missing report is ignored.
 /// </summary>
 internal sealed class DynamicRefresh(ZWaveNetwork network, ZWaveNode node)
 {
@@ -57,23 +57,26 @@ internal sealed class DynamicRefresh(ZWaveNetwork network, ZWaveNode node)
         foreach (var endpoint in node.Endpoints)
         {
             var state = CommandEncoding.GetAvailableState(endpoint);
-            var withoutTypedRefresh = new List<ZWaveCommandClassId>();
+            List<ZWaveCommandClassId>? withoutTypedRefresh = null;
             foreach (var commandClass in state.Supported.Keys.Order())
             {
                 if (RefreshTypedAsync(endpoint, state, commandClass, cancellationToken) is { } refresh)
                 {
                     await refresh.ConfigureAwait(false);
                 }
-                else
+                else if (!ValueReportGets.Get(commandClass).IsEmpty)
                 {
-                    withoutTypedRefresh.Add(commandClass);
+                    (withoutTypedRefresh ??= []).Add(commandClass);
                 }
             }
 
-            // After the typed values, which matter more while a sleeping node is awake for a few frames only.
-            foreach (var commandClass in withoutTypedRefresh)
+            // After this endpoint's typed values, which matter more while a sleeping node is awake for a few frames only.
+            if (withoutTypedRefresh is not null)
             {
-                await RefreshValueReportsAsync(endpoint, state, commandClass, cancellationToken).ConfigureAwait(false);
+                foreach (var commandClass in withoutTypedRefresh)
+                {
+                    await RefreshValueReportsAsync(endpoint, state, commandClass, cancellationToken).ConfigureAwait(false);
+                }
             }
         }
     }
@@ -89,6 +92,7 @@ internal sealed class DynamicRefresh(ZWaveNetwork network, ZWaveNode node)
         _ => RefreshWithSingleGetAsync(endpoint, state, commandClass, cancellationToken)
     };
 
+    // A command class with a typed refresh is not read through ValueReportGets, so Battery Health is not read on refresh.
     private static Task? RefreshWithSingleGetAsync(ZWaveEndpoint endpoint, EndpointState state, ZWaveCommandClassId commandClass, CancellationToken cancellationToken) => commandClass switch
     {
         ZWaveCommandClassId.Basic => BasicRefresh.RunAsync(endpoint, state, cancellationToken),

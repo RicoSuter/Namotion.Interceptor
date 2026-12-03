@@ -181,11 +181,13 @@ public class RefreshValuesTests
         Assert.Equal(ThermostatModeMode.Heat, Assert.Single(reports.OfType<ThermostatModeReport>()).Mode);
     }
 
-    [Fact]
-    public async Task WhenTheEndpointVersionLacksAValueGet_ThenTheGetIsSkipped()
+    [Theory]
+    [InlineData(1, false)]
+    [InlineData(2, true)]
+    public async Task WhenAValueGetNeedsVersionTwo_ThenItIsSentOnlyWhereTheEndpointVersionHasIt(byte protectionVersion, bool isSent)
     {
         // Arrange
-        var simulator = new SimulatedController(ProtectedSwitch(20, protectionVersion: 1));
+        var simulator = new SimulatedController(ProtectedSwitch(20, protectionVersion));
         await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
 
         // Act
@@ -195,7 +197,8 @@ public class RefreshValuesTests
         // Assert
         var commands = simulator.Nodes[20].Received.Select(item => item.Command).ToList();
         Assert.Single(commands, command => command is ProtectionGet);
-        Assert.DoesNotContain(commands, command => command is ProtectionEcGet or ProtectionTimeoutGet);
+        Assert.Equal(isSent ? 1 : 0, commands.Count(command => command is ProtectionEcGet));
+        Assert.Equal(isSent ? 1 : 0, commands.Count(command => command is ProtectionTimeoutGet));
     }
 
     [Fact]
@@ -241,10 +244,13 @@ public class RefreshValuesTests
             .On<ManufacturerSpecificGet>(_ => new ManufacturerSpecificReport { ManufacturerId = 0x0086, ProductTypeId = 0x0001, ProductId = 0x005A })
             .AnswersVersions(new() { [ZWaveCommandClassId.Battery] = 1, [ZWaveCommandClassId.ThermostatMode] = 3, [ZWaveCommandClassId.ThermostatOperatingState] = 1, [ZWaveCommandClassId.ManufacturerSpecific] = 2, [ZWaveCommandClassId.Version] = 2 }, firmware: (1, 0));
 
-    // A switch with Protection in the given version (local protection off), Manufacturer Specific v2 and Version v2.
+    // A switch with Protection in the given version (local protection off; from version 2 also no exclusive control node
+    // and no timeout), Manufacturer Specific v2 and Version v2.
     private static SimulatedNode ProtectedSwitch(byte nodeId, byte protectionVersion) =>
         new SimulatedNode(nodeId, SimulatedNodes.ListeningSwitchProtocolInfo, ZWaveCommandClassId.Protection, ZWaveCommandClassId.ManufacturerSpecific, ZWaveCommandClassId.Version)
             .On<ProtectionGet>(_ => new ProtectionReport { LocalProtectionState = 0 })
+            .On<ProtectionEcGet>(_ => new ProtectionEcReport { NodeId = 0 })
+            .On<ProtectionTimeoutGet>(_ => new ProtectionTimeoutReport { Timeout = 0 })
             .On<ManufacturerSpecificGet>(_ => new ManufacturerSpecificReport { ManufacturerId = 0x0086, ProductTypeId = 0x0001, ProductId = 0x005A })
             .AnswersVersions(new() { [ZWaveCommandClassId.Protection] = protectionVersion, [ZWaveCommandClassId.ManufacturerSpecific] = 2, [ZWaveCommandClassId.Version] = 2 }, firmware: (1, 0));
 }
