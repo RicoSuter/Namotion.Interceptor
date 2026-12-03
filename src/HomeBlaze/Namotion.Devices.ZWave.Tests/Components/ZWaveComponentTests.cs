@@ -319,18 +319,34 @@ public class ZWaveComponentTests
     }
 
     [Fact]
-    public void WhenAGenericSensorGetsAValue_ThenItKeepsLabelValueAndUnit()
+    public void WhenAValueGetsAReading_ThenItKeepsLabelValueTextAndUnit()
     {
         // Arrange
-        var component = new ZWaveSensor(TestDevices.CreateDevice(), new(ZWaveComponentKind.Sensor, 0, Name: "Voltage"), ZWaveCommandClassId.SensorMultilevel);
+        var component = new ZWaveValue(TestDevices.CreateDevice(), new(ZWaveComponentKind.Value, 0, Name: "Voltage"), ZWaveCommandClassId.SensorMultilevel);
 
         // Act
-        component.Apply("Voltage", 230.1m, "V", Timestamp);
+        component.Apply("Voltage", 230.1m, null, "V", Timestamp);
 
         // Assert
-        Assert.Equal("Voltage", component.SensorType);
+        Assert.Equal("Voltage", component.Label);
         Assert.Equal(230.1m, component.Value);
+        Assert.Null(component.Text);
         Assert.Equal("V", component.Unit);
         Assert.Equal("Voltage", component.Title);
+        Assert.Equal("Sensors", component.IconName);
+    }
+
+    [Fact]
+    public void WhenAValueComesFromACommandClassWithoutSensorReadings_ThenItsIconIsTune()
+    {
+        // Arrange
+        var component = new ZWaveValue(TestDevices.CreateDevice(), new(ZWaveComponentKind.Value, 0, Name: "Thermostat Mode"), ZWaveCommandClassId.ThermostatMode);
+
+        // Act
+        component.Apply("Thermostat Mode", 1m, "Heat", null, Timestamp);
+
+        // Assert
+        Assert.Equal("Heat", component.Text);
+        Assert.Equal("Tune", component.IconName);
     }
 }
