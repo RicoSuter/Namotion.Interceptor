@@ -9,12 +9,12 @@ internal static class ValueReportPlanner
 {
     private const string ReportSuffix = "_REPORT";
     private const string GetSuffix = "_GET";
-    private const string ReportsToFollow = "Reports to Follow";
 
+    private static readonly string[] LeftOutLabels = ["Reports to Follow", "Not Used"];
     private static readonly string[] ExcludedReportSuffixes = ["_CAPABILITY_REPORT", "_CAPABILITIES_REPORT", "_LOGGING_REPORT"];
     private static readonly char[] Digits = "0123456789".ToCharArray();
 
-    private sealed record DecimalMembers(MemberPlan Precision, MemberPlan? Scale);
+    private sealed record DecimalMembers(MemberPlan Precision, MemberPlan? Scale, MemberPlan? Size);
 
     /// <summary>Plans the values of every report of the command classes.</summary>
     /// <exception cref="InvalidDataException">See <see cref="Plan"/>.</exception>
@@ -108,7 +108,7 @@ internal static class ValueReportPlanner
             return CreateDecimal(label, member, isKey, decimalMembers, unitTable);
         }
 
-        if (member.Parameter is not (IntegerParameter or StructByteParameter) || string.Equals(label, ReportsToFollow, StringComparison.OrdinalIgnoreCase))
+        if (member.Parameter is not (IntegerParameter or StructByteParameter) || LeftOutLabels.Contains(label, StringComparer.OrdinalIgnoreCase))
         {
             return null;
         }
@@ -126,11 +126,11 @@ internal static class ValueReportPlanner
     };
 
     private static bool IsScaleOrPrecision(MemberPlan member, Dictionary<MemberPlan, DecimalMembers> decimals, ValueUnitTable? unitTable)
-        => decimals.Values.Any(value => value.Precision == member || value.Scale == member)
+        => decimals.Values.Any(value => value.Precision == member || value.Scale == member || value.Size == member)
            || unitTable?.ScaleFields.Contains(GetLabel(member), StringComparer.Ordinal) == true;
 
     // A value block whose size field shares its byte with a precision field is a decimal, with the scale field of that
-    // byte when it has one.
+    // byte when it has one. A block that takes the rest of the report (HRV Status) has its size field in the byte before it.
     private static Dictionary<MemberPlan, DecimalMembers> FindDecimals(ScopePlan scope)
     {
         var decimals = new Dictionary<MemberPlan, DecimalMembers>();
@@ -147,24 +147,39 @@ internal static class ValueReportPlanner
 
     private static DecimalMembers? FindDecimal(ScopePlan scope, BytesParameter bytes)
     {
-        if (bytes.Size is not ReferencedSize size || scope.GetParameter(size.ParameterKey) is not StructByteParameter structByte)
-        {
-            return null;
-        }
-
-        var precision = structByte.Fields.FirstOrDefault(IsPrecision);
-        if (precision is null || scope.FindMember(structByte.Key, precision.Mask) is not { } precisionMember)
+        var structByte = FindSizeByte(scope, bytes);
+        var precision = structByte?.Fields.FirstOrDefault(IsPrecision);
+        if (structByte is null || precision is null || scope.FindMember(structByte.Key, precision.Mask) is not { } precisionMember)
         {
             return null;
         }
 
         var scale = structByte.Fields.FirstOrDefault(IsScale);
-        return new DecimalMembers(precisionMember, scale is null ? null : scope.FindMember(structByte.Key, scale.Mask));
+        var size = bytes.Size is RestSize ? structByte.Fields.First(IsSize) : null;
+        return new DecimalMembers(
+            precisionMember,
+            scale is null ? null : scope.FindMember(structByte.Key, scale.Mask),
+            size is null ? null : scope.FindMember(structByte.Key, size.Mask));
+    }
+
+    private static StructByteParameter? FindSizeByte(ScopePlan scope, BytesParameter bytes)
+    {
+        if (bytes.Size is ReferencedSize size)
+        {
+            return scope.GetParameter(size.ParameterKey) as StructByteParameter;
+        }
+
+        var previous = scope.Parameters.TakeWhile(parameter => !ReferenceEquals(parameter, bytes)).LastOrDefault();
+        return bytes.Size is RestSize && previous is StructByteParameter structByte && structByte.Fields.Any(IsSize) ? structByte : null;
     }
 
     // "Precision", "Precision 1", "Flow Precision".
     private static bool IsPrecision(FieldModel field)
         => field.Kind == FieldKind.Bits && ZWaveNames.ToPascalCase(field.XmlName).TrimEnd(Digits).EndsWith("Precision", StringComparison.Ordinal);
+
+    // "Size", "Size 1", "Flow Size".
+    private static bool IsSize(FieldModel field)
+        => field.Kind == FieldKind.Bits && ZWaveNames.ToPascalCase(field.XmlName).TrimEnd(Digits).EndsWith("Size", StringComparison.Ordinal);
 
     // "Scale", "Scale 2", "Flow Scale", "Scale bits 10"; an enum in Humidity Control Setpoint.
     private static bool IsScale(FieldModel field)
@@ -185,5 +200,6 @@ internal static class ValueReportPlanner
         }
     }
 
-    private static string GetReportLabel(string help) => help.EndsWith(" Report", StringComparison.Ordinal) ? help[..^" Report".Length] : help;
+    // TrimEnd: some helps have two spaces before "Report".
+    private static string GetReportLabel(string help) => (help.EndsWith(" Report", StringComparison.Ordinal) ? help[..^" Report".Length] : help).TrimEnd();
 }

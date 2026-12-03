@@ -63,6 +63,51 @@ public class ValueReportPlannerTests
     }
 
     [Fact]
+    public void WhenAValueBlockTakesTheRestOfTheReport_ThenItIsADecimalAndItsSizeFieldIsNoValue()
+    {
+        // Act
+        var plan = GetValueReport("HrvStatusReport");
+        var value = plan.Values.Single(candidate => candidate.Kind == ReportValueKind.Decimal);
+
+        // Assert
+        Assert.Equal(["Status Parameter", "Value"], plan.Values.Select(candidate => candidate.Name));
+        Assert.Equal("Precision", value.Precision!.Name);
+        Assert.Equal("Scale", value.ScaleExpression);
+    }
+
+    [Fact]
+    public void WhenTheHelpOfAReportHasTwoSpacesBeforeReport_ThenItsLabelEndsWithoutASpace()
+    {
+        // Act
+        var plan = GetValueReport("HrvControlVentilationRateReport");
+
+        // Assert
+        Assert.Equal("Hrv Control Ventilation Rate", plan.Label);
+    }
+
+    [Fact]
+    public void WhenAFieldIsNamedNotUsed_ThenItIsNoValue()
+    {
+        // Act
+        var plan = GetValueReport("ChimneyFanStatusReport");
+
+        // Assert
+        Assert.DoesNotContain(plan.Values, value => value.Name == "Not Used");
+        Assert.Contains(plan.Values, value => value.Name == "Speed change Enable");
+    }
+
+    [Fact]
+    public void WhenAReportNameDoesNotMatchItsGet_ThenOverridesNameItsKeys()
+    {
+        // Act
+        var plan = GetValueReport("SecurityPanelZoneSensorCommandClassSecurityPanelZoneSensorInstalledReport");
+
+        // Assert
+        Assert.Equal(["Zone number"], plan.Values.Where(value => value.IsKey).Select(value => value.Name));
+        Assert.Contains(plan.Values, value => value is { Name: "Number of Sensors", IsKey: false });
+    }
+
+    [Fact]
     public void WhenTheMeterReportIsPlanned_ThenItsScaleFieldsAreNoValuesAndItsScaleIsTheCombinedOne()
     {
         // Act
