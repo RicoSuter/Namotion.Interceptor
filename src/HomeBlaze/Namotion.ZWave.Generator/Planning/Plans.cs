@@ -53,6 +53,51 @@ internal sealed class ScopePlan
 }
 
 /// <summary>A command; <see cref="Scope"/> is null for an opaque command.</summary>
-internal sealed record CommandPlan(CommandModel Model, string TypeName, ScopePlan? Scope);
+internal sealed record CommandPlan(CommandModel Model, string TypeName, ScopePlan? Scope)
+{
+    /// <summary>Gets the values of a report that implements IZWaveValueReport, or null.</summary>
+    public ValueReportPlan? ValueReport { get; init; }
+}
+
+/// <summary>How a value of a report is read from its record.</summary>
+internal enum ReportValueKind
+{
+    /// <summary>An integer, bits or an enum.</summary>
+    Number,
+
+    /// <summary>A flag, 1 or 0.</summary>
+    Flag,
+
+    /// <summary>A value block divided by 10^precision.</summary>
+    Decimal
+}
+
+/// <summary>
+/// A value of a report: one member, or for <see cref="ReportValueKind.Decimal"/> the value block with its precision and
+/// scale, which are no values of their own.
+/// </summary>
+internal sealed record ReportValuePlan(string Name, ReportValueKind Kind, MemberPlan Member, bool IsKey)
+{
+    /// <summary>Gets the enum whose labels are the texts of the member, or null.</summary>
+    public EnumPlan? Enum { get; init; }
+
+    /// <summary>Gets the precision of a decimal.</summary>
+    public MemberPlan? Precision { get; init; }
+
+    /// <summary>Gets the C# expression of the scale of a decimal, or null when it has none.</summary>
+    public string? ScaleExpression { get; init; }
+}
+
+/// <summary>
+/// The values of a report, in the order of its members, and the parameterless Get that the refresh sends for it.
+/// </summary>
+/// <param name="Label">The command's help text without "Report", such as "Thermostat Setpoint".</param>
+/// <param name="Values">The values, keys included, in the order of the record's members.</param>
+/// <param name="HasUnitTable">Whether the record's ScaleDefinition gives the unit of its decimals.</param>
+internal sealed record ValueReportPlan(string Label, IReadOnlyList<ReportValuePlan> Values, bool HasUnitTable)
+{
+    /// <summary>Gets the Get of the report when it has no members, or null.</summary>
+    public CommandPlan? ParameterlessGet { get; init; }
+}
 
 internal sealed record CommandClassPlan(CommandClassModel Model, string Name, IReadOnlyList<EnumPlan> Enums, IReadOnlyList<CommandPlan> Commands);

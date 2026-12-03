@@ -1,0 +1,219 @@
+extern alias ZWaveGenerator;
+
+using System.Xml.Linq;
+using ZWaveGenerator::Namotion.ZWave.Generator;
+using ZWaveGenerator::Namotion.ZWave.Generator.Model;
+using ZWaveGenerator::Namotion.ZWave.Generator.Planning;
+
+namespace Namotion.ZWave.Tests.Generator;
+
+public class ValueReportPlannerTests
+{
+    private static readonly IReadOnlyList<CommandClassPlan> Plans = ValueReportPlanner.Apply(CommandPlanner.Plan(ZWaveDefinitions.LoadCommandClasses()));
+
+    private const string TestCommandClass = """
+        <cmd_class key="0xF0" version="1" name="COMMAND_CLASS_TEST" help="Command Class Test">
+          <cmd key="0x02" name="TEST_GET" help="Test Get"><param key="0x00" name="Type" type="BYTE" /></cmd>
+          <cmd key="0x03" name="TEST_REPORT" help="Test Report">
+            <param key="0x00" name="Type" type="BYTE" />
+            <param key="0x01" name="Level" type="BYTE" />
+          </cmd>
+        </cmd_class>
+        """;
+
+    [Fact]
+    public void WhenAReportSharesAFieldWithItsGet_ThenThatFieldIsAKey()
+    {
+        // Act
+        var plan = GetValueReport("ThermostatSetpointReport");
+
+        // Assert
+        Assert.Equal("Thermostat Setpoint", plan.Label);
+        Assert.Equal(["Setpoint Type"], plan.Values.Where(value => value.IsKey).Select(value => value.Name));
+        Assert.Null(plan.ParameterlessGet);
+    }
+
+    [Fact]
+    public void WhenAReportHasAPrecisionScaleSizeAndValue_ThenTheyBecomeOneDecimal()
+    {
+        // Act
+        var plan = GetValueReport("ThermostatSetpointReport");
+        var value = plan.Values.Single(candidate => candidate.Kind == ReportValueKind.Decimal);
+
+        // Assert
+        Assert.Equal(["Setpoint Type", "Value"], plan.Values.Select(candidate => candidate.Name));
+        Assert.Equal("Precision", value.Precision!.Name);
+        Assert.Equal("Scale", value.ScaleExpression);
+        Assert.True(plan.HasUnitTable);
+    }
+
+    [Fact]
+    public void WhenAReportHasTwoDecimals_ThenEachHasItsOwnPrecisionAndScale()
+    {
+        // Act
+        var plan = GetValueReport("IrrigationSystemStatusReport");
+        var decimals = plan.Values.Where(value => value.Kind == ReportValueKind.Decimal).ToList();
+
+        // Assert
+        Assert.Equal(["Flow Value", "Pressure Value"], decimals.Select(value => value.Name));
+        Assert.Equal(["FlowPrecision", "PressurePrecision"], decimals.Select(value => value.Precision!.Name));
+        Assert.Equal(["FlowScale", "PressureScale"], decimals.Select(value => value.ScaleExpression));
+        Assert.False(plan.HasUnitTable);
+        Assert.DoesNotContain(plan.Values, value => value.Name.Contains("Size", StringComparison.Ordinal) || value.Name.Contains("Precision", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void WhenTheMeterReportIsPlanned_ThenItsScaleFieldsAreNoValuesAndItsScaleIsTheCombinedOne()
+    {
+        // Act
+        var plan = GetValueReport("MeterReport");
+
+        // Assert
+        Assert.Equal(["Meter Type", "Rate Type", "Meter Value", "Delta Time", "Previous Meter Value"], plan.Values.Select(value => value.Name));
+        Assert.All(plan.Values.Where(value => value.Kind == ReportValueKind.Decimal), value => Assert.Equal("Scale", value.ScaleExpression));
+    }
+
+    [Theory]
+    [InlineData("AssociationReport")]
+    [InlineData("VersionReport")]
+    [InlineData("ConfigurationReport")]
+    [InlineData("WakeUpIntervalReport")]
+    [InlineData("MeterTblMonitorMeterTblCurrentDataReport")]
+    [InlineData("ThermostatSetpointSupportedReport")]
+    [InlineData("ThermostatSetpointCapabilitiesReport")]
+    [InlineData("SensorMultilevelSupportedScaleReport")]
+    [InlineData("MeterSupportedReport")]
+    public void WhenAReportIsOfALeftOutCommandClassOrASupportedOrCapabilityReport_ThenItHasNoValues(string typeName)
+    {
+        // Act
+        var command = GetCommand(typeName);
+
+        // Assert
+        Assert.Null(command.ValueReport);
+    }
+
+    [Fact]
+    public void WhenAReportHasASizeFieldAndAByteBlock_ThenNeitherIsAValue()
+    {
+        // Act
+        var plan = GetValueReport("ThermostatModeReport");
+
+        // Assert
+        Assert.Equal(["Mode"], plan.Values.Select(value => value.Name));
+        Assert.Equal("ThermostatModeMode", plan.Values[0].Enum?.Name);
+        Assert.Equal("ThermostatModeGet", plan.ParameterlessGet?.TypeName);
+    }
+
+    [Fact]
+    public void WhenAReportHasReservedFieldsAndReportsToFollow_ThenTheyAreNoValues()
+    {
+        // Act
+        var plan = GetValueReport("DcpMonitorDcpListReport");
+
+        // Assert
+        Assert.DoesNotContain(plan.Values, value => value.Name == "Reports to Follow" || ZWaveNames.IsReserved(value.Name));
+        Assert.Contains(plan.Values, value => value.Name == "DCP ID");
+    }
+
+    [Fact]
+    public void WhenTheGetHasAParameterThatTheReportLacks_ThenTheReportHasNoKeyAndIsNotRead()
+    {
+        // Act
+        var plan = GetValueReport("IndicatorReport");
+
+        // Assert
+        Assert.Equal(["Indicator 0 Value"], plan.Values.Select(value => value.Name));
+        Assert.DoesNotContain(plan.Values, value => value.IsKey);
+        Assert.Null(plan.ParameterlessGet);
+    }
+
+    [Fact]
+    public void WhenOverridesNameTheKeysOfAReport_ThenTheyReplaceTheKeysOfItsGet()
+    {
+        // Act
+        var plan = GetValueReport("NotificationReport");
+
+        // Assert
+        Assert.Equal(["V1 Alarm Type", "Notification Type"], plan.Values.Where(value => value.IsKey).Select(value => value.Name));
+    }
+
+    [Fact]
+    public void WhenPlanningTheEmbeddedDefinitions_ThenNoReportHasTwoValuesOfTheSameName()
+    {
+        // Act
+        var reports = Plans.SelectMany(plan => plan.Commands).Where(command => command.ValueReport is not null).ToList();
+
+        // Assert
+        Assert.NotEmpty(reports);
+        Assert.All(reports, report => Assert.Equal(report.ValueReport!.Values.Count, report.ValueReport.Values.Select(value => value.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count()));
+    }
+
+    [Fact]
+    public void WhenTwoValuesOfAReportWouldHaveTheSameName_ThenPlanningFails()
+    {
+        // Arrange
+        const string xml = """
+            <cmd_class key="0xF0" version="1" name="COMMAND_CLASS_TEST" help="Command Class Test">
+              <cmd key="0x03" name="TEST_REPORT" help="Test Report">
+                <param key="0x00" name="Properties1" type="STRUCT_BYTE"><bitfield key="0x00" fieldname="Level" fieldmask="0x0F" /></param>
+                <param key="0x01" name="LEVEL" type="BYTE" />
+              </cmd>
+            </cmd_class>
+            """;
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidDataException>(() => Plan(xml));
+        Assert.Equal("TestReport would have two values named Level.", exception.Message);
+    }
+
+    [Fact]
+    public void WhenAKeysOverrideNamesNoValueOfTheReport_ThenPlanningFails()
+    {
+        // Arrange
+        var overrides = new ZWaveGeneratorOverrides { ValueReportKeys = [new ValueReportKeysOverride { CommandClass = "COMMAND_CLASS_TEST", Command = "TEST_REPORT", Keys = ["Missing"] }] };
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidDataException>(() => Plan(TestCommandClass, overrides));
+        Assert.Equal("The value report keys override for COMMAND_CLASS_TEST TEST_REPORT names 'Missing', which is no value of the report.", exception.Message);
+    }
+
+    [Fact]
+    public void WhenAKeysOverrideTargetsACommandWithoutValues_ThenPlanningFails()
+    {
+        // Arrange
+        var overrides = new ZWaveGeneratorOverrides { ValueReportKeys = [new ValueReportKeysOverride { CommandClass = "COMMAND_CLASS_TEST", Command = "TEST_GET", Keys = ["Type"] }] };
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidDataException>(() => Plan(TestCommandClass, overrides));
+        Assert.Equal("The value report keys override for COMMAND_CLASS_TEST TEST_GET applies to a command without values.", exception.Message);
+    }
+
+    [Fact]
+    public void WhenACommandClassIsLeftOutByTheOverrides_ThenItsReportsHaveNoValues()
+    {
+        // Arrange
+        var overrides = new ZWaveGeneratorOverrides { ValueReportExcludedCommandClasses = ["COMMAND_CLASS_TEST"] };
+
+        // Act
+        var plan = Plan(TestCommandClass, overrides).Single();
+
+        // Assert
+        Assert.All(plan.Commands, command => Assert.Null(command.ValueReport));
+    }
+
+    [Fact]
+    public void WhenAUnitTableBelongsToNoReport_ThenGenerationFails()
+    {
+        // Act & Assert
+        var exception = Assert.Throws<InvalidDataException>(() => ValueUnitTables.ThrowIfUnused([]));
+        Assert.Contains("COMMAND_CLASS_THERMOSTAT_SETPOINT THERMOSTAT_SETPOINT_REPORT", exception.Message);
+    }
+
+    private static IReadOnlyList<CommandClassPlan> Plan(string commandClasses, ZWaveGeneratorOverrides? overrides = null)
+        => ValueReportPlanner.Apply(CommandPlanner.Plan(ZWaveXmlReader.Read(XDocument.Parse($"<zw_classes>{commandClasses}</zw_classes>"), overrides ?? new ZWaveGeneratorOverrides())));
+
+    private static CommandPlan GetCommand(string typeName)
+        => Plans.SelectMany(plan => plan.Commands).Single(command => command.TypeName == typeName);
+
+    private static ValueReportPlan GetValueReport(string typeName) => GetCommand(typeName).ValueReport!;
+}
