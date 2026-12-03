@@ -164,7 +164,7 @@ The allocations that remain each have a reason:
 
 A deny rule with only location-dependent patterns is reached by every member that an allow matched for that action, and proving it does not apply requires enumerating the paths whenever a pattern's last segment is `**` or matches the member's segment. The [user documentation](../authorization.md#performance-and-threading) therefore advises giving a path deny a second selector (a type or a tag), ending its patterns in a segment rather than `**`, using a location-independent pattern where the location does not matter, and putting path rules only into the roles that need them, not into a reusable base role every principal pays for.
 
-`AuthorizationBenchmark` evaluates a policy of 24 rules, among them ten allow rules with paths and ten deny rules with only paths, against a graph of 50 floors with 40 lamps each (2050 subjects); its rows `UnderReadPathDeny` add a 25th rule, a `read` deny on one floor's branch with only paths. The allocations in steady state, which unlike the times do not vary between runs and machines:
+`AuthorizationBenchmark` evaluates a policy of 24 rules, among them eleven allow rules with paths, one of them with location-independent patterns, and ten deny rules with only paths, against a graph of 50 floors with 40 lamps each (2050 subjects); its rows `UnderReadPathDeny` add a 25th rule, a `read` deny on one floor's branch with only paths. The allocations in steady state, which unlike the times do not vary between runs and machines:
 
 | Question | Benchmark | Allocated |
 |---|---|---|
