@@ -350,7 +350,7 @@ public class MatterServerControllerRequestTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => commissioning.WaitAsync(TestTimeouts.Default));
     }
 
-    [Fact]
+    [UnixSocketBufferFact]
     public async Task WhenSendTimesOut_ThenRequestTimesOutAndConnectionFails()
     {
         // Arrange: a Unix socket has a small fixed send buffer, so a large request blocks while the server does not read

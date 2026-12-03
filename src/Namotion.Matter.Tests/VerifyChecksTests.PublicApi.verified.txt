@@ -267,4 +267,9 @@ namespace Namotion.Matter.Server
         public int MaxMessageSize { get; init; }
         public System.TimeSpan RequestTimeout { get; init; }
     }
+    public static class MatterSocketUrl
+    {
+        public static System.Uri FromPath(string socketPath) { }
+        public static bool TryGetPath(System.Uri url, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? socketPath) { }
+    }
 }

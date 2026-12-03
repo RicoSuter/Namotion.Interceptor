@@ -32,7 +32,7 @@ internal sealed class MatterServerSocket : IDisposable
         _maxMessageSize = maxMessageSize;
     }
 
-    /// <exception cref="ArgumentException">The URL scheme is not supported.</exception>
+    /// <exception cref="ArgumentException">The URL scheme is not supported, or a <c>unix</c> URL does not name an absolute socket path.</exception>
     public static async Task<MatterServerSocket> ConnectAsync(Uri serverUrl, MatterServerOptions options, CancellationToken cancellationToken)
     {
         var socket = new ClientWebSocket();
@@ -48,7 +48,12 @@ internal sealed class MatterServerSocket : IDisposable
                     break;
 
                 case "unix":
-                    invoker = new HttpMessageInvoker(CreateUnixSocketHandler(serverUrl.LocalPath));
+                    if (!MatterSocketUrl.TryGetPath(serverUrl, out var socketPath))
+                    {
+                        throw new ArgumentException($"The Matter server URL '{serverUrl}' must name the socket by its absolute path, unix:///path/to/socket.", nameof(serverUrl));
+                    }
+
+                    invoker = new HttpMessageInvoker(CreateUnixSocketHandler(socketPath));
                     await socket.ConnectAsync(UnixSocketRequestUri, invoker, cancellationToken).ConfigureAwait(false);
                     break;
 
