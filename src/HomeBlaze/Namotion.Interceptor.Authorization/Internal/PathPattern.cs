@@ -47,7 +47,7 @@ internal sealed class PathPattern
     /// </summary>
     public string? MemberGlob { get; }
 
-    /// <exception cref="AuthorizationException">The pattern is empty, contains a control or format character, starts with the path separator, is malformed, has an empty segment, has a segment with leading or trailing whitespace, or matches no member because its last segment has an index.</exception>
+    /// <exception cref="AuthorizationException">The pattern is empty, contains a control or format character, starts with the path separator, '.' or '/', is malformed, has an empty segment, has a segment with leading or trailing whitespace, or matches no member because its last segment has an index.</exception>
     public static PathPattern Parse(string pattern, PathProviderBase pathProvider, string? roleName)
     {
         if (pattern.Length == 0)
@@ -61,12 +61,14 @@ internal sealed class PathPattern
         }
 
         // A pattern is spelled like the registry's paths. The parser skips a leading separator, so accepting one would
-        // give every pattern a second spelling.
+        // give every pattern a second spelling. A leading '.' or '/' is rejected under any provider as well: it starts a
+        // pattern written for a provider with the other common separator, which would otherwise compile as one segment
+        // and silently match nothing.
         var separator = pathProvider.PathSeparator;
-        if (pattern[0] == separator)
+        if (pattern[0] == separator || pattern[0] is '.' or '/')
         {
             throw new AuthorizationException(
-                $"Path pattern '{pattern}' of {PolicyCompiler.DescribeOwner(roleName)} starts with the path separator '{separator}'; patterns start at the root, so remove the leading separator.");
+                $"Path pattern '{pattern}' of {PolicyCompiler.DescribeOwner(roleName)} starts with the path separator '{pattern[0]}'; patterns start at the root, so remove the leading separator.");
         }
 
         if (!pathProvider.TryParsePath(pattern, out var parsed, out var error))
