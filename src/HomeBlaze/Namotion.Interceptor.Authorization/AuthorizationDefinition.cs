@@ -98,7 +98,7 @@ public sealed class AuthorizationDefinition
     /// A rule of those roles is null, has no actions, names an unknown action, has a path pattern, type or tag value that
     /// is empty, has leading or trailing whitespace or contains a control or format character, or selects tags while no
     /// tag provider is given.
-    /// A path pattern of those rules starts with the provider's separator, is malformed, has an empty segment (a doubled
+    /// A path pattern of those rules starts with the provider's separator, '.' or '/', is malformed, has an empty segment (a doubled
     /// or trailing separator), has a segment with leading or trailing whitespace, or matches no member because its last
     /// segment has an index.
     /// </exception>
