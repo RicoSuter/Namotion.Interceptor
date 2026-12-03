@@ -344,7 +344,8 @@ public partial class MatterController : BackgroundService,
     internal void ShowThreadDatasetSet()
     {
         // The Thread checks and the connection loop both call this. Reading and writing under one lock makes the last
-        // call show the latest value, instead of an earlier call overwriting it.
+        // call show the latest value, instead of an earlier call overwriting it. The property's handlers run under the
+        // lock, so they must not wait for the other writer.
         lock (_threadDatasetLock)
         {
             var session = _session;
@@ -422,7 +423,7 @@ public partial class MatterController : BackgroundService,
         const string Consequence = "so a device added over Bluetooth cannot join it";
         return ThreadProblem is { } problem
             ? $"The Thread network of the border router is not on the Matter server, {Consequence}: {problem}"
-            : $"The Thread network of the border router has not been passed to the Matter server yet, {Consequence}. Wait until the Matter page shows the border router connected.";
+            : $"The Thread network of the border router has not been passed to the Matter server yet, {Consequence}. Wait until the Matter page shows the Thread dataset as set.";
     }
 
     /// <summary>
