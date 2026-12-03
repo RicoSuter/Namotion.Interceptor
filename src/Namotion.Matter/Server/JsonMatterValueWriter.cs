@@ -8,7 +8,7 @@ internal sealed class JsonMatterValueWriter : IMatterValueWriter
     private const int MaxDepth = 64;
 
     private readonly Utf8JsonWriter _writer;
-    private readonly int _depth;
+    private readonly int _startDepth;
 
     // Bit n is set when the container at payload depth n + 1 is a list rather than a struct.
     private ulong _lists;
@@ -21,7 +21,7 @@ internal sealed class JsonMatterValueWriter : IMatterValueWriter
     private JsonMatterValueWriter(Utf8JsonWriter writer)
     {
         _writer = writer;
-        _depth = writer.CurrentDepth;
+        _startDepth = writer.CurrentDepth;
     }
 
     /// <summary>Writes a property with a payload as its value; a null payload is written as an empty struct.</summary>
@@ -35,22 +35,16 @@ internal sealed class JsonMatterValueWriter : IMatterValueWriter
     /// <summary>Writes a payload as the next value.</summary>
     /// <exception cref="ArgumentException">
     /// The payload wrote no value or more than one, left a struct or list open, closed one it did not open or with the
-    /// end of the other kind, wrote a field name outside a struct or without a value, or a struct field without a name.
+    /// end of the other kind, nested structs and lists deeper than 64 levels, wrote a field name outside a struct or
+    /// without a value, or a struct field without a name.
     /// </exception>
     public static void WriteValue(Utf8JsonWriter writer, IMatterPayload payload)
     {
         var valueWriter = new JsonMatterValueWriter(writer);
         payload.Write(valueWriter);
-        var mistake = valueWriter._mistake;
-        if (mistake is null && writer.CurrentDepth != valueWriter._depth)
-        {
-            mistake = "The payload left a struct or list open.";
-        }
-        else if (mistake is null && !valueWriter._hasValue)
-        {
-            mistake = "The payload wrote no value.";
-        }
-
+        var mistake = valueWriter._mistake
+            ?? (writer.CurrentDepth != valueWriter._startDepth ? "The payload left a struct or list open." : null)
+            ?? (valueWriter._hasValue ? null : "The payload wrote no value.");
         if (mistake is not null)
         {
             throw new ArgumentException(mistake, nameof(payload));
@@ -81,7 +75,7 @@ internal sealed class JsonMatterValueWriter : IMatterValueWriter
 
     public void WriteFieldName(uint tag, string name) => FieldName()?.WritePropertyName(name);
 
-    private int Depth => _writer.CurrentDepth - _depth;
+    private int Depth => _writer.CurrentDepth - _startDepth;
 
     private bool IsInList => (_lists & (1UL << (Depth - 1))) != 0;
 
@@ -113,18 +107,17 @@ internal sealed class JsonMatterValueWriter : IMatterValueWriter
 
     private Utf8JsonWriter? Open(bool isList)
     {
-        var depth = Depth;
         if (Value() is null)
         {
             return null;
         }
 
-        if (depth == MaxDepth)
+        if (Depth == MaxDepth)
         {
             return Fail("The payload nests structs and lists deeper than 64 levels.");
         }
 
-        _lists = isList ? _lists | (1UL << depth) : _lists & ~(1UL << depth);
+        _lists = isList ? _lists | (1UL << Depth) : _lists & ~(1UL << Depth);
         return _writer;
     }
 
