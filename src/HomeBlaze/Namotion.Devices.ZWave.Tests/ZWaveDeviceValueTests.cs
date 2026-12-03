@@ -144,6 +144,71 @@ public class ZWaveDeviceValueTests
         Assert.Empty(device.Values);
     }
 
+    [Fact]
+    public void WhenAReportValueHasTheNameOfAPlannedValue_ThenThePlannedEntryKeepsItsValue()
+    {
+        // Arrange
+        var device = CreateReconciled(Facts.Node(Facts.Endpoint(0, 0x08, 0x06, (ZWaveCommandClassId.Meter, 3), (ZWaveCommandClassId.ThermostatMode, 3)).WithReports(
+            new MeterSupportedReport { MeterType = MeterType.ElectricMeter, RateType = MeterSupportedReportRateType.ImportOnly, MeterReset = false, MST = false, ScaleSupported0 = 0x10 })));
+        device.ApplyCommand(Received(Meter(230.1m, scaleBits10: 0)), Timestamp);
+        var value = device.Values["0-ElectricVoltage"];
+
+        // Act
+        device.ApplyCommand(Received(new TestValueReport(ZWaveCommandClassId.ThermostatMode, 0x03, "ElectricVoltage", new ZWaveReportValue("Mode", 1m, "Heat", null, false, null))), Timestamp);
+
+        // Assert
+        Assert.Same(value, Assert.Single(device.Values).Value);
+        Assert.Equal(230.1m, value.Value);
+        Assert.Equal("Electric V", value.Label);
+        Assert.Null(value.Text);
+        Assert.Null(value.Origin);
+    }
+
+    [Theory]
+    [InlineData(ZWaveCommandClassId.SensorMultilevel)]
+    [InlineData(ZWaveCommandClassId.Meter)]
+    [InlineData(ZWaveCommandClassId.SensorBinary)]
+    public void WhenAReadingOfATypeThePlanLacksArrives_ThenNoValueEntryIsCreated(ZWaveCommandClassId commandClass)
+    {
+        // Arrange
+        var (facts, report) = commandClass switch
+        {
+            ZWaveCommandClassId.SensorMultilevel => (
+                Facts.Endpoint(0, 0x21, 0x01, (commandClass, 5)).WithReports(
+                    new SensorMultilevelSupportedSensorReport { BitMask = new byte[] { 0x00, 0x40 } },
+                    new SensorMultilevelSupportedScaleReport { SensorType = SensorMultilevelSensorType.Voltage, ScaleBitMask = 0x01 }),
+                (IZWaveCommand)new SensorMultilevelReport { SensorType = SensorMultilevelSensorType.Current, Scale = 0, Precision = 1, SensorValue = new byte[] { 0x00, 0x7B } }),
+            ZWaveCommandClassId.Meter => (
+                Facts.Endpoint(0, 0x10, 0x01, (commandClass, 3)).WithReports(
+                    new MeterSupportedReport { MeterType = MeterType.ElectricMeter, RateType = MeterSupportedReportRateType.ImportOnly, MeterReset = false, MST = false, ScaleSupported0 = 0x10 }),
+                Meter(12.3m, scaleBits10: 1)),
+            _ => (
+                Facts.Endpoint(0, 0x20, 0x01, (commandClass, 2)).WithReports(
+                    new SensorBinarySupportedSensorReport { BitMask = new byte[] { 0x80 } }),
+                new SensorBinaryReport { SensorValue = SensorBinarySensorValue.DetectedAnEvent, SensorType = 5 })
+        };
+        var device = CreateReconciled(Facts.Node(facts));
+        var plannedEntries = device.Values.Keys.ToArray();
+
+        // Act
+        device.ApplyCommand(Received(report), Timestamp);
+
+        // Assert
+        Assert.Single(plannedEntries);
+        Assert.Equal(plannedEntries, device.Values.Keys);
+    }
+
+    // An electric meter reading with scale bit 2 set: scale 4 (V) for scaleBits10 0, scale 5 (A) for 1.
+    private static MeterReport Meter(decimal value, byte scaleBits10) => new()
+    {
+        MeterType = MeterType.ElectricMeter,
+        RateType = MeterReportRateType.Import,
+        Precision = 1,
+        ScaleBits10 = scaleBits10,
+        ScaleBit2 = true,
+        MeterValue = new byte[] { (byte)((int)(value * 10) >> 8), (byte)(int)(value * 10) }
+    };
+
     private static ThermostatSetpointReport Setpoint(byte high, byte low, byte scale) => new()
     {
         SetpointType = ThermostatSetpointSetpointType.Heating1,
