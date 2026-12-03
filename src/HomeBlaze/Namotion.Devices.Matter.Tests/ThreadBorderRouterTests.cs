@@ -119,7 +119,10 @@ public class ThreadBorderRouterTests
         await using var session = await ThreadBorderRouterTestSession.CreateAsync(router.Url);
         session.Server.ServerInfo!["thread_credentials_set"] = isDefaultSet;
         session.ServerExtendedPanId = extendedPanId;
-        session.NamedEntryId = namedEntryId;
+        if (namedEntryId is not null)
+        {
+            session.ChangeNamedEntry(namedEntryId, extendedPanId: null);
+        }
 
         // Act
         await session.StartControllerAsync();

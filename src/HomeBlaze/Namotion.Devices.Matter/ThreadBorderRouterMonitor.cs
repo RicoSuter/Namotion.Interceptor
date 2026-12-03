@@ -209,18 +209,9 @@ internal sealed class ThreadBorderRouterMonitor(MatterController controller, ILo
         LogProblem(problem);
     }
 
-    /// <summary>Logs an unexpected error with its type only, because its message could quote the dataset. It never throws.</summary>
+    /// <summary>Logs an unexpected error with its type only, because its message could quote the dataset.</summary>
     private void ReportUnexpected(Exception exception)
-    {
-        try
-        {
-            LogProblem($"The Thread border router could not be checked ({exception.GetType().Name}).");
-        }
-        catch (Exception)
-        {
-            // A failing logger must not end the loop or the stop; the next check reports again.
-        }
-    }
+        => LogProblem($"The Thread border router could not be checked ({exception.GetType().Name}).");
 
     /// <summary>Logs a new problem once, not on every check; a check without one forgets it.</summary>
     private void LogProblem(string? problem)

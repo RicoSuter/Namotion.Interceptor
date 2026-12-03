@@ -43,9 +43,6 @@ internal sealed class ThreadBorderRouterTestSession : IAsyncDisposable
     /// <summary>Gets or sets the extended PAN ID of the server's default entry, or null when it has none.</summary>
     public string? ServerExtendedPanId { get; set; }
 
-    /// <summary>Gets or sets the ID of a Thread entry of another client, or null for none.</summary>
-    public string? NamedEntryId { get; set; }
-
     /// <summary>Gets or sets a command the server does not answer, or null when it answers every one.</summary>
     public string? UnansweredCommand { get; set; }
 
@@ -136,19 +133,21 @@ internal sealed class ThreadBorderRouterTestSession : IAsyncDisposable
         return false;
     }, () => $"Problem: {Controller.ThreadProblem}, sent datasets: {SentDatasets.Count}");
 
-    /// <summary>Changes a named entry as another client could: with another extended PAN ID, or removed with null.</summary>
+    /// <summary>Adds or changes a named entry as another client would; without an extended PAN ID, the server cannot read its dataset.</summary>
     public void ChangeNamedEntry(string id, string? extendedPanId)
     {
         lock (_lock)
         {
-            if (extendedPanId is null)
-            {
-                _namedEntries.Remove(id);
-            }
-            else
-            {
-                _namedEntries[id] = extendedPanId;
-            }
+            _namedEntries[id] = extendedPanId;
+        }
+    }
+
+    /// <summary>Removes a named entry as another client would.</summary>
+    public void RemoveNamedEntry(string id)
+    {
+        lock (_lock)
+        {
+            _namedEntries.Remove(id);
         }
     }
 
@@ -284,16 +283,17 @@ internal sealed class ThreadBorderRouterTestSession : IAsyncDisposable
         }
 
         var entries = new JsonArray(entry);
-        if (NamedEntryId is { } id)
-        {
-            entries.Add((JsonNode)new JsonObject { ["id"] = id });
-        }
-
         lock (_lock)
         {
             foreach (var (namedId, namedExtendedPanId) in _namedEntries)
             {
-                entries.Add((JsonNode)new JsonObject { ["id"] = namedId, ["extPanId"] = namedExtendedPanId });
+                var named = new JsonObject { ["id"] = namedId };
+                if (namedExtendedPanId is not null)
+                {
+                    named["extPanId"] = namedExtendedPanId;
+                }
+
+                entries.Add((JsonNode)named);
             }
         }
 

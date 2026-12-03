@@ -61,8 +61,16 @@ public class ThreadDatasetEntryTests
         await using var session = await ThreadBorderRouterTestSession.StartAsync(router.Url);
         await AsyncTestHelpers.WaitUntilAsync(() => session.SentDatasets.Count == 1);
 
-        // Act
-        session.ChangeNamedEntry(EntryId, extendedPanId);
+        // Act: another network in the entry, or no entry
+        if (extendedPanId is null)
+        {
+            session.RemoveNamedEntry(EntryId);
+        }
+        else
+        {
+            session.ChangeNamedEntry(EntryId, extendedPanId);
+        }
+
         await session.CheckUntilAsync(() => session.SentDatasets.Count > 1);
 
         // Assert
@@ -93,7 +101,7 @@ public class ThreadDatasetEntryTests
         await using var router = await StartRouterAsync(ExtendedPanId);
         await using var session = await ThreadBorderRouterTestSession.StartAsync(router.Url);
         await AsyncTestHelpers.WaitUntilAsync(() => session.Controller.GetThreadEntryId() == EntryId);
-        session.ChangeNamedEntry(EntryId, null);
+        session.RemoveNamedEntry(EntryId);
 
         // Act
         var refused = await Record.ExceptionAsync(() => session.Controller.CommissionAsync(QrCode, networkOnly: false, CancellationToken.None));

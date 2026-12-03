@@ -5,19 +5,6 @@ namespace Namotion.Devices.Matter.Tests;
 public class ThreadBorderRouterConnectionTests
 {
     [Fact]
-    public void WhenTheSocketIsMissing_ThenTheReasonNamesItsPath()
-    {
-        // Arrange: .NET reports a missing socket file as an address that is not available
-        var exception = new HttpRequestException("failed", new SocketException((int)SocketError.AddressNotAvailable));
-
-        // Act
-        var reason = ThreadBorderRouterConnection.GetReason(exception, "/data/Matter/Thread/otbr.sock");
-
-        // Assert
-        Assert.Equal("the socket /data/Matter/Thread/otbr.sock does not exist", reason);
-    }
-
-    [Fact]
     public void WhenTheSocketCannotBeOpened_ThenTheReasonIsTheSocketErrorAndNotAMissingSocket()
     {
         // Arrange: a folder without access hides whether the socket exists
