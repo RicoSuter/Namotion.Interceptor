@@ -13,7 +13,10 @@
     </MudChip>
     <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="ma-0" Icon="@Icons.Material.Filled.Polyline"
              Color="@GetColor(Controller.IsThreadDatasetSet)" data-testid="matter-capability-thread">
-        Thread dataset: @GetText(Controller.IsThreadDatasetSet, "set", "not set")
+        @* With a border router, it reports HomeBlaze's entry, not every Thread network of the server. *@
+        @(Controller.HasThreadBorderRouter
+            ? $"Thread network: {GetText(Controller.IsThreadDatasetSet, "passed to the Matter server", "not passed yet")}"
+            : $"Thread dataset: {GetText(Controller.IsThreadDatasetSet, "set", "not set")}")
     </MudChip>
     @if (Controller.HasThreadBorderRouter)
     {

@@ -217,6 +217,7 @@ public class MatterControllerPageTests
             await Assertions.Expect(page.GetByTestId("matter-border-router-network")).ToHaveTextAsync(new Regex("^HomeBlaze-[0-9A-F]{4}$"));
             await Assertions.Expect(page.GetByTestId("matter-border-router-firmware")).ToHaveTextAsync(router.Firmware);
             await Assertions.Expect(page.GetByTestId("matter-capability-border-router")).ToHaveTextAsync("Thread border router: connected");
+            await Assertions.Expect(page.GetByTestId("matter-capability-thread")).ToHaveTextAsync("Thread network: passed to the Matter server");
             await Assertions.Expect(page.GetByTestId("matter-thread-dataset")).ToHaveCountAsync(0);
             Assert.DoesNotContain(router.Dataset![^32..], await page.ContentAsync(), StringComparison.OrdinalIgnoreCase);
         }

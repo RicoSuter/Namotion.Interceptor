@@ -449,7 +449,7 @@ public partial class MatterController : BackgroundService,
         const string Consequence = "so a device added over Bluetooth cannot join it";
         return ThreadProblem is { } problem
             ? $"The Thread network of the border router is not on the Matter server, {Consequence}: {problem}"
-            : $"The Thread network of the border router has not been passed to the Matter server yet, {Consequence}. Wait until the Matter page shows the Thread dataset as set.";
+            : $"The Thread network of the border router has not been passed to the Matter server yet, {Consequence}. Wait until the Matter page shows the Thread network as passed to the Matter server.";
     }
 
     /// <summary>
