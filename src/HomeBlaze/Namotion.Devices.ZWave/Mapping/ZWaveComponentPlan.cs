@@ -23,11 +23,17 @@ internal sealed class ZWaveComponentPlan
     public FrozenDictionary<ZWaveComponentKey, ZWaveCommandClassId> Components { get; }
 
     /// <summary>
-    /// Gets whether a component of the key may come from a report of the command class: its command class is report-defined
-    /// at the key's endpoint, or for a node-level component at any endpoint.
+    /// Gets whether a component of the key may come from a report of the command class: a value of a command class whose
+    /// values the planner does not plan, or a component of a command class that is report-defined at the key's endpoint,
+    /// or for a node-level component at any endpoint.
     /// </summary>
     public bool IsReportDefined(ZWaveComponentKey key, ZWaveCommandClassId commandClass)
     {
+        if (key.Kind == ZWaveComponentKind.Value && !PlansValues(commandClass))
+        {
+            return true;
+        }
+
         if (!key.IsNodeLevel)
         {
             return _reportDefined.Contains((key.Endpoint, commandClass));
@@ -43,4 +49,8 @@ internal sealed class ZWaveComponentPlan
 
         return false;
     }
+
+    // The command classes whose readings the planner plans as values from their supported reports.
+    private static bool PlansValues(ZWaveCommandClassId commandClass) =>
+        commandClass is ZWaveCommandClassId.SensorMultilevel or ZWaveCommandClassId.Meter or ZWaveCommandClassId.SensorBinary;
 }

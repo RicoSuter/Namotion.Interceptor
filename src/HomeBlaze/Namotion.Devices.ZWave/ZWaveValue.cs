@@ -47,6 +47,9 @@ public partial class ZWaveValue : ZWaveComponent, ITitleProvider, IIconProvider
     [Derived]
     public string IconName => Source is ZWaveCommandClassId.SensorMultilevel or ZWaveCommandClassId.Meter or ZWaveCommandClassId.SensorBinary ? "Sensors" : "Tune";
 
+    /// <summary>Gets the report value that created the entry, or null for an entry of a Multilevel Sensor, Meter or Binary Sensor reading.</summary>
+    internal ZWaveValueOrigin? Origin { get; set; }
+
     internal void Apply(string label, decimal? value, string? text, string? unit, DateTimeOffset timestamp)
     {
         Label = label;

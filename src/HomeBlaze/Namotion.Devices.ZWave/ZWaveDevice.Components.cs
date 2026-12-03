@@ -87,7 +87,8 @@ public partial class ZWaveDevice
 
     /// <summary>
     /// Creates the planned components that are missing and removes the ones the facts no longer contain, unless they come
-    /// from reports of a report-defined command class. Runs only when the node's interview is complete.
+    /// from reports of a report-defined command class or are values of reports without a typed mapping. Runs only when the
+    /// node's interview is complete.
     /// </summary>
     internal void ReconcileComponents()
     {

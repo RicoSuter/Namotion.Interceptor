@@ -56,6 +56,9 @@ public partial class ZWaveDevice
             case SensorBinaryReport report:
                 ApplyBinarySensor(report, endpoint, timestamp);
                 break;
+            case IZWaveValueReport report:
+                ApplyValueReport(report, endpoint, timestamp);
+                break;
         }
     }
 
@@ -232,6 +235,45 @@ public partial class ZWaveDevice
         {
             // As for a meter entry, the label is built for the first reading only.
             entry.Apply(entry.Label ?? $"Binary sensor {ZWaveNotificationMapping.GetBinarySensorTypeName(report.SensorType)}", isDetected ? 1m : 0m, null, null, timestamp);
+        }
+    }
+
+    // Each value besides the keys updates its entry, which the first value with its name creates. A value without a number
+    // and a text, of a field the report lacks, changes nothing.
+    private void ApplyValueReport(IZWaveValueReport report, byte endpoint, DateTimeOffset timestamp)
+    {
+        var values = report.GetValues();
+        var reportName = ZWaveValueNames.GetReportName(report.Label, values);
+        var valueCount = ZWaveValueNames.CountValues(values);
+        foreach (var value in values)
+        {
+            if (!value.IsKey && value is not { Number: null, Text: null })
+            {
+                ApplyReportValue(report, value, new(ZWaveComponentKind.Value, endpoint, Name: ZWaveValueNames.GetValueName(reportName, value, valueCount)), timestamp);
+            }
+        }
+    }
+
+    // An entry of the name that holds another value keeps it, and this value is dropped.
+    private void ApplyReportValue(IZWaveValueReport report, ZWaveReportValue value, ZWaveComponentKey key, DateTimeOffset timestamp)
+    {
+        var origin = new ZWaveValueOrigin(report.CommandClass, report.Command, value.Name);
+        switch (ZWaveComponentSlots.Get(this, key))
+        {
+            case ZWaveValue { Origin: { } existing } entry when existing == origin:
+                entry.Apply(key.Name!, value.Number, value.Text, value.Unit, timestamp);
+                break;
+            case null:
+                if (GetOrCreate(key, report.CommandClass) is ZWaveValue created)
+                {
+                    created.Origin = origin;
+                    created.Apply(key.Name!, value.Number, value.Text, value.Unit, timestamp);
+                }
+
+                break;
+            default:
+                _hub.Logger.LogDebug("Dropped the value {Value} of the {Report} report of node {NodeId}, endpoint {Endpoint}, as the entry {Entry} holds another value.", value.Name, report.Label, NodeId, key.Endpoint, key.EntryName);
+                break;
         }
     }
 
