@@ -215,7 +215,7 @@ public sealed class AuthorizationPolicy
 
     private bool MatchesSelectors(CompiledRule rule, bool isDeny, ref MatchContext context)
     {
-        var matchesPaths = !rule.HasPaths;
+        var matchesPaths = rule.Paths is null;
         if (rule.SegmentGlobs is not null)
         {
             if (Glob.IsMatchAny(rule.SegmentGlobs, GetMemberSegment(ref context)))
@@ -233,15 +233,15 @@ public sealed class AuthorizationPolicy
             return false;
         }
 
-        return rule.MatchesType(context.Parent.Subject) && (matchesPaths || MatchesPaths(rule.Paths!, isDeny, ref context));
+        return rule.MatchesType(context.Parent.Subject) && (matchesPaths || MatchesPaths(rule, isDeny, ref context));
     }
 
     // A deny rule fails closed: when some path of the subject could not be written, it may be the one the rule names,
     // and it matches the structural spellings of each link whether or not a property shadows them. A pattern whose last
     // segment does not match the member's segment matches through no path, so it neither enumerates nor fails closed.
-    private bool MatchesPaths(PathPattern[] patterns, bool isDeny, ref MatchContext context)
+    private bool MatchesPaths(CompiledRule rule, bool isDeny, ref MatchContext context)
     {
-        if (!CanAnyMatchMember(patterns, GetMemberSegment(ref context)))
+        if (rule.MemberGlobs is not null && !Glob.IsMatchAny(rule.MemberGlobs, GetMemberSegment(ref context)))
         {
             return false;
         }
@@ -257,20 +257,7 @@ public sealed class AuthorizationPolicy
             return true;
         }
 
-        return context.Paths.AnyMatches(patterns, context.MemberSegment!, isDeny);
-    }
-
-    private static bool CanAnyMatchMember(PathPattern[] patterns, string memberSegment)
-    {
-        foreach (var pattern in patterns)
-        {
-            if (pattern.CanMatchMember(memberSegment))
-            {
-                return true;
-            }
-        }
-
-        return false;
+        return context.Paths.AnyMatches(rule.Paths!, GetMemberSegment(ref context), isDeny);
     }
 
     private string GetMemberSegment(ref MatchContext context)

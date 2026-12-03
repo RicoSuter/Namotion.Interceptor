@@ -17,13 +17,10 @@ internal sealed class PathPattern
 
     private readonly Segment[] _segments;
 
-    // The glob the member's segment must match in every match, or null when the pattern ends in **.
-    private readonly string? _memberGlob;
-
     private PathPattern(Segment[] segments)
     {
         _segments = segments;
-        _memberGlob = segments[^1].IsAnySegments ? null : segments[^1].Name;
+        MemberGlob = segments[^1].IsAnySegments ? null : segments[^1].Name;
         if (segments[0].IsAnySegments)
         {
             // A member path ends in the member's segment, so ** alone, or ** and one segment without an index, matches
@@ -45,10 +42,10 @@ internal sealed class PathPattern
     public string? SegmentGlob { get; }
 
     /// <summary>
-    /// Whether some path of the member's subject could make the pattern match a member with this segment: false when
-    /// the pattern's last segment is not <c>**</c> and does not match the segment, whatever the subject's paths are.
+    /// Gets the glob the member's segment matches whenever the pattern matches a member path, whatever the subject's
+    /// paths are: the last segment, or null when that is <c>**</c>.
     /// </summary>
-    public bool CanMatchMember(string memberSegment) => _memberGlob is null || Glob.IsMatch(_memberGlob, memberSegment);
+    public string? MemberGlob { get; }
 
     /// <exception cref="AuthorizationException">The pattern is empty, contains a control or format character, starts with the path separator, is malformed, has an empty segment, has a segment with leading or trailing whitespace, or matches no member because its last segment has an index.</exception>
     public static PathPattern Parse(string pattern, PathProviderBase pathProvider, string? roleName)

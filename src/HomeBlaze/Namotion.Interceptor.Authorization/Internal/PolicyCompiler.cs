@@ -113,6 +113,7 @@ internal static class PolicyCompiler
             Actions = actions,
             SegmentGlobs = segmentGlobs,
             Paths = paths,
+            MemberGlobs = GetMemberGlobs(paths),
             Types = Normalize(rule.Types, roleName, "type"),
             Tags = Normalize(rule.Tags, roleName, "tag")
         };
@@ -153,6 +154,28 @@ internal static class PolicyCompiler
         }
 
         return matchesEveryMember ? (null, null) : (segmentGlobs?.ToArray(), paths?.ToArray());
+    }
+
+    // Null when a pattern ends in **, so any member's segment can match.
+    private static string[]? GetMemberGlobs(PathPattern[]? paths)
+    {
+        if (paths is null)
+        {
+            return null;
+        }
+
+        var memberGlobs = new string[paths.Length];
+        for (var i = 0; i < paths.Length; i++)
+        {
+            if (paths[i].MemberGlob is not { } memberGlob)
+            {
+                return null;
+            }
+
+            memberGlobs[i] = memberGlob;
+        }
+
+        return memberGlobs;
     }
 
     private static string[]? Normalize(ImmutableArray<string> values, string? roleName, string kind)
