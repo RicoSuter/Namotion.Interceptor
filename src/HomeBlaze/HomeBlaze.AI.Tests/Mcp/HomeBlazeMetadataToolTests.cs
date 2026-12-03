@@ -233,6 +233,28 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
         Assert.Contains(folderMethodsForAgents, method => method.Title == "Set Order");
     }
 
+    [Theory]
+    [InlineData(false, "/Storage")]
+    [InlineData(false, "/Storage/Docs")]
+    [InlineData(true, "/Storage")]
+    [InlineData(true, "/Storage/Docs")]
+    public async Task WhenTheCreateOperationThatOpensADialogIsCalledThroughTheTools_ThenItIsNotListedAndIsRefusedAsMissing(bool forAgents, string path)
+    {
+        // Arrange
+        WriteFile("Docs/Readme.md", "# Readme");
+        var (tools, _) = await CreateToolsAsync(forAgents);
+
+        // Act
+        var methods = await CallAsync(tools["list_methods"], new { path });
+        var result = await CallAsync(tools["invoke_operation"], new { path, method = "Create" });
+
+        // Assert
+        var names = methods.GetProperty("methods").EnumerateArray().Select(method => method.GetProperty("name").GetString()).ToArray();
+        Assert.Contains("CreateMarkdownFile", names);
+        Assert.DoesNotContain("Create", names);
+        Assert.Equal("Method not found: Create", result.GetProperty("error").GetString());
+    }
+
     [Fact]
     public async Task WhenMetadataIsSearched_ThenTheMatchesAreReturnedAsSetMetadataTakesThem()
     {

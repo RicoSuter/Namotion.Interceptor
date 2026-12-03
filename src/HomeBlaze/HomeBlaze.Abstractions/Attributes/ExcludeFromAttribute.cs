@@ -7,7 +7,7 @@ namespace HomeBlaze.Abstractions.Attributes;
 /// Excludes a subject type, and the types derived from it, or an operation or query method from the given targets.
 /// Without it a type or a method is offered everywhere. It decides where something is offered, not who may reach it:
 /// a subject excluded from agents is still called by its path, and a path typed into a widget still runs a method
-/// that is excluded from user interfaces.
+/// that is excluded from user interfaces. Only a method excluded from agents or automations is also refused to their calls.
 /// </summary>
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method, Inherited = true)]
 public sealed class ExcludeFromAttribute(ExclusionTarget targets) : Attribute

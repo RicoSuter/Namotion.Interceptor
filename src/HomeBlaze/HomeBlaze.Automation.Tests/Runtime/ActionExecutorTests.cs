@@ -53,6 +53,7 @@ public class ActionExecutorTests
 
     [Theory]
     [InlineData("/Blinds/Calibrate", "/Blinds/Calibrate requires confirmation by a person and cannot be called by an automation")]
+    [InlineData("/Blinds/Teach", "/Blinds/Teach is excluded from automations and cannot be called by one")]
     [InlineData("/Blinds/GetPosition", "/Blinds/GetPosition is a query, not an operation")]
     [InlineData("/Blinds/Nothing", "No operation at /Blinds/Nothing")]
     [InlineData("/Blinds/Jam", "/Blinds/Jam() failed: The motor is jammed.")]

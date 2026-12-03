@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Metadata;
 using HomeBlaze.Automation.Expressions;
 using HomeBlaze.Services;
@@ -150,6 +151,11 @@ internal sealed class ActionExecutor(
         if (method.RequiresConfirmation)
         {
             return $"{path} requires confirmation by a person and cannot be called by an automation";
+        }
+
+        if (method.IsExcludedFrom(ExclusionTarget.Automations))
+        {
+            return $"{path} is excluded from automations and cannot be called by one";
         }
 
         return property.IsMethodEnabled() ? GetOperationDenial(path, property, automation, cancellationToken) : $"{path} is disabled";

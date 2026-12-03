@@ -1,3 +1,4 @@
+@using global::HomeBlaze.Abstractions.Attributes
 @using global::HomeBlaze.Abstractions.Metadata
 @using Namotion.Interceptor.Registry.Abstractions
 @implements IDisposable
@@ -246,7 +247,8 @@
     }
 
     private static bool IsOperation(RegisteredSubjectProperty property) =>
-        property.TryGetMethodMetadata() is { Kind: MethodKind.Operation, RequiresConfirmation: false };
+        property.TryGetMethodMetadata() is { Kind: MethodKind.Operation, RequiresConfirmation: false } method &&
+        !method.IsExcludedFrom(ExclusionTarget.Automations);
 
     private static bool IsWritable(RegisteredSubjectProperty property) =>
         property.TryGetMethodMetadata() is null && property.HasPublicSetter && !property.IsConfigurationProperty();

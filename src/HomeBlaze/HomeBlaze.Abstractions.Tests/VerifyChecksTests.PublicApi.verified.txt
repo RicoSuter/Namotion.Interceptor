@@ -35,6 +35,7 @@ namespace HomeBlaze.Abstractions.Attributes
         None = 0,
         UserInterface = 1,
         Agents = 2,
+        Automations = 4,
         All = -1,
     }
     [System.AttributeUsage(System.AttributeTargets.Parameter)]

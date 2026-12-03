@@ -534,7 +534,7 @@ public partial class Motor
 
 **Where a method is offered:**
 
-A method is offered everywhere by default; `[ExcludeFrom]` keeps it out of the user interface or away from agents, see [Excluding Subjects and Methods](#excluding-subjects-and-methods).
+A method is offered everywhere by default; `[ExcludeFrom]` keeps it out of the user interface or away from agents or automations, see [Excluding Subjects and Methods](#excluding-subjects-and-methods).
 
 **Supported parameter types:**
 - `string`, `int`, `long`, `double`, `float`, `decimal`, `bool`
@@ -1132,9 +1132,10 @@ Use this for internal subjects that are part of a parent subject's implementatio
 |--------|-----------------------|-----------------|
 | `UserInterface` | listed or counted as a child in the browser, offered by the path picker, or walked by the navigation | shown as a button, or offered by the path picker and the widget pickers |
 | `Agents` | listed by MCP `browse`, `search` and `list_types` and by the built-in agents | listed by `list_methods` and `$methods`, or run by `invoke_query`, `invoke_operation`, the Markdown tools and the built-in agents |
+| `Automations` | affected, the target applies to methods only | offered by the operation picker of the automation editor, or run by an automation, which fails the action with "path is excluded from automations and cannot be called by one" |
 | `All` | any of the above, also for targets added later | any of the above, also for targets added later |
 
-Exclusion decides where a subject or a method is offered, and is no access control: an agent still reaches a subject of a type excluded from agents by its explicit path and calls its methods, and a path to a method excluded from the user interface that a person types into a widget, such as an operation button, still runs it. Code checks a subject with the extension `IsExcludedFrom(target)`, a type with `ExcludeFromAttribute.IsExcluded(type, target)`, and lists the methods for a target with `GetAllMethods(target)`.
+Exclusion decides where a subject or a method is offered, and is no access control: an agent still reaches a subject of a type excluded from agents by its explicit path and calls its methods, and a path to a method excluded from the user interface that a person types into a widget, such as an operation button, still runs it. Only a method excluded from agents or automations is also refused to their calls. Code checks a subject with the extension `IsExcludedFrom(target)`, a type with `ExcludeFromAttribute.IsExcluded(type, target)`, and lists the methods for a target with `GetAllMethods(target)`.
 
 Use `UserInterface` on a method that gives an agent what a person does through other controls, as a folder does for the order that people change by dragging:
 
@@ -1142,6 +1143,15 @@ Use `UserInterface` on a method that gives an agent what a person does through o
 [Query(Title = "Get Order", Description = "Gets the names of the children in the order in which they are shown.")]
 [ExcludeFrom(ExclusionTarget.UserInterface)]
 public string[] GetOrder() => ChildOrdering.GetShownNames(this);
+```
+
+Use `Agents | Automations` on an operation that only a person can complete, such as one that opens a dialog. Called by an agent or an automation, such an operation would wait for an answer that never comes. The **Create** operation of a storage and of its folders, which opens the create dialog, is excluded this way:
+
+```csharp
+[Operation(Title = "Create", Icon = "Add", Position = 1)]
+[ExcludeFrom(ExclusionTarget.Agents | ExclusionTarget.Automations)]
+public Task CreateAsync([FromServices] ISubjectSetupService subjectSetupService, CancellationToken cancellationToken)
+    => subjectSetupService.CreateSubjectsAndAddToStorageAsync(this, cancellationToken);
 ```
 
 ### Page Layout Types
