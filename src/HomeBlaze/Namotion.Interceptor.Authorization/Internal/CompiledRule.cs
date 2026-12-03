@@ -12,14 +12,19 @@ internal sealed class CompiledRule
 
     public required ulong Actions { get; init; }
 
+    /// <summary>Gets whether the rule has path patterns that do not match every member; false when it has none or one matches every member.</summary>
+    public bool HasPaths => SegmentGlobs is not null || Paths is not null;
+
+    /// <summary>Gets the globs over the member's segment of the location-independent path patterns (see <see cref="PathPattern.SegmentGlob"/>), or null when there are none.</summary>
+    public string[]? SegmentGlobs { get; init; }
+
+    /// <summary>Gets the path patterns that depend on the member's location, or null when there are none.</summary>
     public PathPattern[]? Paths { get; init; }
 
     public string[]? Types { private get; init; }
 
     public bool MatchesType(IInterceptorSubject subject)
         => Types is null || TypeNames.IsAssignableToAny(subject.GetType(), Types);
-
-    public string[]? Members { get; init; }
 
     public string[]? Tags { get; init; }
 }

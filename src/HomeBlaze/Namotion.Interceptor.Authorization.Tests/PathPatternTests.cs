@@ -7,56 +7,60 @@ namespace Namotion.Interceptor.Authorization.Tests;
 public class PathPatternTests
 {
     [Theory]
-    [InlineData("/Wifi", "Wifi", true)]
-    [InlineData("/Wifi", "Wifi/Ssid", false)]
-    [InlineData("/Wifi/Ssid", "Wifi/Ssid", true)]
-    [InlineData("/Wifi/Ssid", "Wifi/Password", false)]
-    [InlineData("/Wifi/*", "Wifi/Ssid", true)]
-    [InlineData("/Wifi/*", "Wifi", false)]
-    [InlineData("/Wifi/**", "Wifi", true)]
-    [InlineData("/Wifi/**", "Wifi/Ssid", true)]
-    [InlineData("/Wifi/**", "Rooms", false)]
-    [InlineData("/Rooms", "Rooms", true)]
-    [InlineData("/Rooms", "Rooms[Kitchen]/Lights", false)]
-    [InlineData("/Rooms[Kitchen]/*", "Rooms[Kitchen]/Lights", true)]
-    [InlineData("/Rooms[Kitchen]/*", "Rooms[Kitchen]/Lights[Ceiling]/IsOn", false)]
-    [InlineData("/Rooms[Kitchen]/*", "Rooms[Bedroom]/Lights", false)]
-    [InlineData("/Rooms[Kitchen]/**", "Rooms[Kitchen]/Lights", true)]
-    [InlineData("/Rooms[Kitchen]/**", "Rooms[Kitchen]/Lights[Ceiling]/IsOn", true)]
-    [InlineData("/Rooms[Kitchen]/**", "Rooms", false)]
-    [InlineData("/Rooms[Kitchen]/**", "Rooms[Bedroom]/Lights", false)]
-    [InlineData("/Rooms/**", "Rooms", true)]
-    [InlineData("/Rooms/**", "Rooms[Kitchen]/Sensor", true)]
-    [InlineData("/Rooms/**", "Wifi/Ssid", false)]
-    [InlineData("/Rooms/*/IsOn", "Rooms[Kitchen]/Lights[Ceiling]/IsOn", true)]
-    [InlineData("/Rooms/*/*/IsOn", "Rooms[Kitchen]/Lights[Ceiling]/IsOn", false)]
-    [InlineData("/Rooms/Lights/IsOn", "Rooms[Kitchen]/Lights[Ceiling]/IsOn", true)]
-    [InlineData("/Rooms[*]/Lights/*", "Rooms[Kitchen]/Lights[Ceiling]/IsOn", true)]
-    [InlineData("/Rooms[*]/Lights/*", "Rooms[Kitchen]/Lights", false)]
-    [InlineData("/*/Lights/*", "Rooms[Kitchen]/Lights[Ceiling]/IsOn", true)]
-    [InlineData("/*/Lights", "Rooms[Kitchen]/Lights", true)]
-    [InlineData("/*/Lights", "Rooms[Kitchen]/Sensor/Lights", false)]
-    [InlineData("/**/Lights", "Lights", true)]
-    [InlineData("/**/Lights", "Rooms[Kitchen]/Lights", true)]
-    [InlineData("/**/Lights", "Rooms[Kitchen]/Sensor/Lights", true)]
-    [InlineData("/**/Lights", "Rooms[Kitchen]/Lights[Ceiling]/IsOn", false)]
-    [InlineData("/**/Lights[C*]/IsOn", "Rooms[Kitchen]/Lights[Ceiling]/IsOn", true)]
-    [InlineData("/**/Lights[C*]/IsOn", "Rooms[Bedroom]/Lights[Lamp]/IsOn", false)]
-    [InlineData("/Rooms[K*]/Sensor", "Rooms[Kitchen]/Sensor", true)]
-    [InlineData("/Rooms[K*]/Sensor", "Rooms[Bedroom]/Sensor", false)]
-    [InlineData("/Rooms[*]/Sensor", "Rooms/Sensor", false)]
-    [InlineData("/Rooms[Kitchen]/Light*", "Rooms[Kitchen]/Lights", true)]
-    [InlineData("/Rooms['Kitchen [north]']/Sensor", "Rooms['Kitchen [north]']/Sensor", true)]
-    [InlineData("/Rooms['Living Room']/*", "Rooms['Living Room']/Sensor", true)]
-    [InlineData("/Items[3]/Value", "Items[30]/Value", false)]
-    [InlineData("/Rooms/**/Sensor/**/Lights", "Rooms[Kitchen]/Sensor/Lights", true)]
-    [InlineData("/Rooms/**/Sensor/**/Lights", "Rooms[Kitchen]/Sensor/Lights[Ceiling]/IsOn", false)]
-    [InlineData("/Rooms/**/IsOn/**", "Rooms[Kitchen]/Lights[Ceiling]/IsOn", true)]
-    [InlineData("/**", "Wifi", true)]
-    [InlineData("/**", "Rooms[Kitchen]/Lights[Ceiling]/IsOn", true)]
-    [InlineData("/**/**", "Wifi", true)]
-    [InlineData("/*", "Wifi", true)]
-    [InlineData("/*", "Wifi/Ssid", false)]
+    [InlineData("Wifi", "Wifi", true)]
+    [InlineData("Wifi", "Wifi/Ssid", false)]
+    [InlineData("Wifi/Ssid", "Wifi/Ssid", true)]
+    [InlineData("Wifi/Ssid", "Wifi/Password", false)]
+    [InlineData("Wifi/*", "Wifi/Ssid", true)]
+    [InlineData("Wifi/*", "Wifi", false)]
+    [InlineData("Wifi/**", "Wifi", true)]
+    [InlineData("Wifi/**", "Wifi/Ssid", true)]
+    [InlineData("Wifi/**", "Rooms", false)]
+    [InlineData("Rooms", "Rooms", true)]
+    [InlineData("Rooms", "Rooms[Kitchen]/Lights", false)]
+    [InlineData("Rooms[Kitchen]/*", "Rooms[Kitchen]/Lights", true)]
+    [InlineData("Rooms[Kitchen]/*", "Rooms[Kitchen]/Lights[Ceiling]/IsOn", false)]
+    [InlineData("Rooms[Kitchen]/*", "Rooms[Bedroom]/Lights", false)]
+    [InlineData("Rooms[Kitchen]/**", "Rooms[Kitchen]/Lights", true)]
+    [InlineData("Rooms[Kitchen]/**", "Rooms[Kitchen]/Lights[Ceiling]/IsOn", true)]
+    [InlineData("Rooms[Kitchen]/**", "Rooms", false)]
+    [InlineData("Rooms[Kitchen]/**", "Rooms[Bedroom]/Lights", false)]
+    [InlineData("Rooms/**", "Rooms", true)]
+    [InlineData("Rooms/**", "Rooms[Kitchen]/Sensor", true)]
+    [InlineData("Rooms/**", "Wifi/Ssid", false)]
+    [InlineData("Rooms/*/IsOn", "Rooms[Kitchen]/Lights[Ceiling]/IsOn", true)]
+    [InlineData("Rooms/*/*/IsOn", "Rooms[Kitchen]/Lights[Ceiling]/IsOn", false)]
+    [InlineData("Rooms/Lights/IsOn", "Rooms[Kitchen]/Lights[Ceiling]/IsOn", true)]
+    [InlineData("Rooms[*]/Lights/*", "Rooms[Kitchen]/Lights[Ceiling]/IsOn", true)]
+    [InlineData("Rooms[*]/Lights/*", "Rooms[Kitchen]/Lights", false)]
+    [InlineData("*/Lights/*", "Rooms[Kitchen]/Lights[Ceiling]/IsOn", true)]
+    [InlineData("*/Lights", "Rooms[Kitchen]/Lights", true)]
+    [InlineData("*/Lights", "Rooms[Kitchen]/Sensor/Lights", false)]
+    [InlineData("**/Lights", "Lights", true)]
+    [InlineData("**/Lights", "Rooms[Kitchen]/Lights", true)]
+    [InlineData("**/Lights", "Rooms[Kitchen]/Sensor/Lights", true)]
+    [InlineData("**/Lights", "Rooms[Kitchen]/Lights[Ceiling]/IsOn", false)]
+    [InlineData("**/Lights[C*]/IsOn", "Rooms[Kitchen]/Lights[Ceiling]/IsOn", true)]
+    [InlineData("**/Lights[C*]/IsOn", "Rooms[Bedroom]/Lights[Lamp]/IsOn", false)]
+    [InlineData("Rooms[K*]/Sensor", "Rooms[Kitchen]/Sensor", true)]
+    [InlineData("Rooms[K*]/Sensor", "Rooms[Bedroom]/Sensor", false)]
+    [InlineData("Rooms[*]/Sensor", "Rooms/Sensor", false)]
+    [InlineData("Rooms[Kitchen]/Light*", "Rooms[Kitchen]/Lights", true)]
+    [InlineData("Rooms['Kitchen [north]']/Sensor", "Rooms['Kitchen [north]']/Sensor", true)]
+    [InlineData("Rooms['Living Room']/*", "Rooms['Living Room']/Sensor", true)]
+    [InlineData("Items[3]/Value", "Items[30]/Value", false)]
+    [InlineData("Rooms/**/Sensor/**/Lights", "Rooms[Kitchen]/Sensor/Lights", true)]
+    [InlineData("Rooms/**/Sensor/**/Lights", "Rooms[Kitchen]/Sensor/Lights[Ceiling]/IsOn", false)]
+    [InlineData("Rooms/**/IsOn/**", "Rooms[Kitchen]/Lights[Ceiling]/IsOn", true)]
+    [InlineData("**", "Wifi", true)]
+    [InlineData("**", "Rooms[Kitchen]/Lights[Ceiling]/IsOn", true)]
+    [InlineData("**/**", "Wifi", true)]
+    [InlineData("**/**/Lights/**", "Rooms[Kitchen]/Lights[Ceiling]/IsOn", true)]
+    [InlineData("**/**/Lights/**", "Wifi/Ssid", false)]
+    [InlineData("Rooms/**/**/IsOn", "Rooms[Kitchen]/Lights[Ceiling]/IsOn", true)]
+    [InlineData("Rooms/**/**/IsOn", "Rooms/IsOn", true)]
+    [InlineData("*", "Wifi", true)]
+    [InlineData("*", "Wifi/Ssid", false)]
     public void WhenPatternIsMatchedAgainstMemberPath_ThenResultIsAsExpected(string pattern, string memberPath, bool expected)
     {
         // Arrange
@@ -72,15 +76,15 @@ public class PathPatternTests
     }
 
     [Theory]
-    [InlineData("/Security/FullReader/Name", true)]
-    [InlineData("/Security/Roles[FullReader]/Name", true)]
-    [InlineData("/Security/Roles/*", true)]
-    [InlineData("/Security/Roles[Full*]/**", true)]
-    [InlineData("/Security/Full*/Name", true)]
-    [InlineData("/Security/FullReader", false)]
-    [InlineData("/Security/FullReader[x]/Name", false)]
-    [InlineData("/Security/Other/Name", false)]
-    [InlineData("/Security/Roles[Other]/Name", false)]
+    [InlineData("Security/FullReader/Name", true)]
+    [InlineData("Security/Roles[FullReader]/Name", true)]
+    [InlineData("Security/Roles/*", true)]
+    [InlineData("Security/Roles[Full*]/**", true)]
+    [InlineData("Security/Full*/Name", true)]
+    [InlineData("Security/FullReader", false)]
+    [InlineData("Security/FullReader[x]/Name", false)]
+    [InlineData("Security/Other/Name", false)]
+    [InlineData("Security/Roles[Other]/Name", false)]
     public void WhenPatternIsMatchedAgainstAMemberBelowAnInlineKeyWithBothSpellings_ThenEitherSpellingMatches(string pattern, bool expected)
     {
         // Arrange
@@ -97,12 +101,12 @@ public class PathPatternTests
     }
 
     [Theory]
-    [InlineData("/Security/Roles[Wifi]/Name", false, true)]
-    [InlineData("/Security/Roles/**", false, true)]
-    [InlineData("/Security/Wifi/Name", false, false)]
-    [InlineData("/Security/Roles[Wifi]/Name", true, true)]
-    [InlineData("/Security/Roles/**", true, true)]
-    [InlineData("/Security/Wifi/Name", true, true)]
+    [InlineData("Security/Roles[Wifi]/Name", false, true)]
+    [InlineData("Security/Roles/**", false, true)]
+    [InlineData("Security/Wifi/Name", false, false)]
+    [InlineData("Security/Roles[Wifi]/Name", true, true)]
+    [InlineData("Security/Roles/**", true, true)]
+    [InlineData("Security/Wifi/Name", true, true)]
     public void WhenPatternIsMatchedAgainstAMemberBelowAnInlineKeyShadowedByAProperty_ThenAnAllowMatchesOnlyTheExplicitSpellingAndADenyBoth(string pattern, bool isDeny, bool expected)
     {
         // Arrange
@@ -117,12 +121,12 @@ public class PathPatternTests
     }
 
     [Theory]
-    [InlineData("/Security/FullReader/Name", false, true)]
-    [InlineData("/Security/Roles[FullReader]/Name", false, false)]
-    [InlineData("/Security/Roles/**", false, false)]
-    [InlineData("/Security/FullReader/Name", true, true)]
-    [InlineData("/Security/Roles[FullReader]/Name", true, true)]
-    [InlineData("/Security/Roles/**", true, true)]
+    [InlineData("Security/FullReader/Name", false, true)]
+    [InlineData("Security/Roles[FullReader]/Name", false, false)]
+    [InlineData("Security/Roles/**", false, false)]
+    [InlineData("Security/FullReader/Name", true, true)]
+    [InlineData("Security/Roles[FullReader]/Name", true, true)]
+    [InlineData("Security/Roles/**", true, true)]
     public void WhenPatternIsMatchedAgainstAMemberBelowAnInlineKeyWhoseExplicitFormIsShadowed_ThenAnAllowMatchesOnlyTheBareSpellingAndADenyBoth(string pattern, bool isDeny, bool expected)
     {
         // Arrange
@@ -140,7 +144,7 @@ public class PathPatternTests
     public void WhenPatternHasManyDoubleStars_ThenAMismatchIsFoundWithoutExponentialBacktracking()
     {
         // Arrange
-        var pattern = "/" + string.Join("/", Enumerable.Repeat("**/A", 30)) + "/Missing";
+        var pattern = string.Join("/", Enumerable.Repeat("**/A", 30)) + "/Missing";
         var compiled = PathPattern.Parse(pattern, Policies.SlashPaths, "Test");
         var links = Enumerable.Range(0, 60).Select(_ => new PathLink("A", null)).ToArray();
 
@@ -152,30 +156,74 @@ public class PathPatternTests
     }
 
     [Theory]
-    [InlineData("Wifi/Ssid")]
-    [InlineData("Rooms[Kitchen]/**")]
-    [InlineData("Rooms[Kitchen]")]
-    [InlineData("Rooms/")]
-    [InlineData("*")]
-    [InlineData("**")]
-    [InlineData("\\Rooms/*")]
-    [InlineData(".Rooms.*")]
-    public void WhenPatternDoesNotStartWithTheSeparator_ThenParseThrowsNamingTheSeparator(string pattern)
+    [InlineData("/Wifi/Ssid", '/')]
+    [InlineData("/Rooms[Kitchen]/**", '/')]
+    [InlineData("/**", '/')]
+    [InlineData("/", '/')]
+    [InlineData("//Rooms/*", '/')]
+    [InlineData(".Rooms.*", '.')]
+    [InlineData(".**.TurnOn", '.')]
+    public void WhenPatternStartsWithTheSeparator_ThenParseThrowsAskingToRemoveIt(string pattern, char separator)
     {
         // Act & Assert
-        var exception = Assert.Throws<AuthorizationException>(() => PathPattern.Parse(pattern, Policies.SlashPaths, "Reader"));
-        Assert.Equal($"Path pattern '{pattern}' of role 'Reader' must start with the path separator '/'.", exception.Message);
+        var exception = Assert.Throws<AuthorizationException>(() => PathPattern.Parse(pattern, new DefaultPathProvider(separator), "Reader"));
+        Assert.Equal(
+            $"Path pattern '{pattern}' of role 'Reader' starts with the path separator '{separator}'; patterns start at the root, so remove the leading separator.",
+            exception.Message);
+    }
+
+    [Theory]
+    [InlineData("**", "*")]
+    [InlineData("**/TurnOn", "TurnOn")]
+    [InlineData("**/Set*", "Set*")]
+    [InlineData("**/*", "*")]
+    [InlineData("**/**", "*")]
+    [InlineData("**/**/TurnOn", "TurnOn")]
+    [InlineData("**/**/Kitchen/**", null)]
+    [InlineData("*", null)]
+    [InlineData("*/TurnOn", null)]
+    [InlineData("TurnOn", null)]
+    [InlineData("**/Lights/TurnOn", null)]
+    [InlineData("**/Lights[C*]/TurnOn", null)]
+    [InlineData("Rooms/**", null)]
+    [InlineData("Rooms/**/TurnOn", null)]
+    public void WhenPatternIsParsed_ThenOnlyAnySegmentsAloneOrFollowedByOneSegmentWithoutAnIndexHasASegmentGlob(string pattern, string? expectedSegmentGlob)
+    {
+        // Act
+        var compiled = PathPattern.Parse(pattern, Policies.SlashPaths, "Test");
+
+        // Assert
+        Assert.Equal(expectedSegmentGlob, compiled.SegmentGlob);
+    }
+
+    [Theory]
+    [InlineData("Rooms/**", "IsOn", true)]
+    [InlineData("Rooms/*/IsOn", "IsOn", true)]
+    [InlineData("Rooms/*/IsOn", "Brightness", false)]
+    [InlineData("Rooms/*/Is*", "IsOn", true)]
+    [InlineData("Rooms/*", "Brightness", true)]
+    [InlineData("Wifi", "Rooms", false)]
+    public void WhenAMemberSegmentIsChecked_ThenAPatternCanMatchItOnlyWhenItsLastSegmentIsAnySegmentsOrMatchesIt(string pattern, string memberSegment, bool expected)
+    {
+        // Arrange
+        var compiled = PathPattern.Parse(pattern, Policies.SlashPaths, "Test");
+
+        // Act
+        var result = compiled.CanMatchMember(memberSegment);
+
+        // Assert
+        Assert.Equal(expected, result);
     }
 
     [Fact]
-    public void WhenPatternIsThePathTheRegistryWroteAfterTheSeparator_ThenItCompilesAndMatchesThatMember()
+    public void WhenPatternIsThePathTheRegistryWrote_ThenItCompilesAndMatchesThatMember()
     {
         // Arrange
         var home = TestGraph.Create();
         var brightness = TestGraph.Member(home.Rooms["Kitchen"].Lights["Ceiling"], nameof(Models.Light.Brightness));
         var path = brightness.TryGetPath(DefaultPathProvider.Instance, null)!;
         var policy = AuthorizationDefinition.Create(
-            [Policies.Role("Reader", allow: [Policies.Rule([PermissionAction.Read], paths: ["." + path])])], [],
+            [Policies.Role("Reader", allow: [Policies.Rule([PermissionAction.Read], paths: [path])])], [],
             Policies.KnownActions, DefaultPathProvider.Instance, home, TestTags.Default).Compile(["Reader"]);
 
         // Act
@@ -189,9 +237,9 @@ public class PathPatternTests
     }
 
     [Theory]
-    [InlineData("/Rooms[Living room, left]/Lights[Ceiling]/IsOn")]
-    [InlineData("/Rooms['Living room, left']/Lights/*")]
-    [InlineData("/Rooms[Living room, left]/**")]
+    [InlineData("Rooms[Living room, left]/Lights[Ceiling]/IsOn")]
+    [InlineData("Rooms['Living room, left']/Lights/*")]
+    [InlineData("Rooms[Living room, left]/**")]
     public void WhenASegmentOfThePatternContainsAComma_ThenItMatchesTheMemberBelowTheSubjectKeyedWithThatComma(string pattern)
     {
         // Arrange
@@ -211,21 +259,20 @@ public class PathPatternTests
 
     [Theory]
     [InlineData("", "is empty")]
-    [InlineData("/Rooms[", "malformed")]
-    [InlineData("/Rooms[]", "malformed")]
-    [InlineData("/ Rooms", "whitespace")]
-    [InlineData("/Rooms[ Kitchen]", "whitespace")]
-    [InlineData("/", "matches no member; use '/**' for the subject and everything below it, or '/*' for its members")]
-    [InlineData("//", "matches no member; use '/**'")]
-    [InlineData("/Rooms[Kitchen]", "matches no member; use '/Rooms[Kitchen]/**' for the subject and everything below it, or '/Rooms[Kitchen]/*' for its members")]
-    [InlineData("//Rooms/*", "has an empty segment; '/' may only start a pattern and separate segments")]
-    [InlineData("/Rooms//*", "has an empty segment")]
-    [InlineData("/Rooms/", "has an empty segment")]
-    [InlineData("/Rooms[Kitchen]/", "has an empty segment")]
-    [InlineData("/Rooms['a/']//*", "has an empty segment")]
-    [InlineData("/Rooms[*]", "matches no member")]
-    [InlineData("/**/Lights[C*]", "matches no member")]
-    [InlineData("/Rooms/**[A]", "matches no member")]
+    [InlineData("Rooms[", "malformed")]
+    [InlineData("Rooms[]", "malformed")]
+    [InlineData(" Rooms", "whitespace")]
+    [InlineData("Rooms/ Kitchen", "whitespace")]
+    [InlineData("Rooms[ Kitchen]", "whitespace")]
+    [InlineData("Rooms[Kitchen]", "matches no member; use 'Rooms[Kitchen]/**' for the subject and everything below it, or 'Rooms[Kitchen]/*' for its members")]
+    [InlineData("Rooms//*", "has an empty segment; '/' may only separate segments")]
+    [InlineData("Rooms/", "has an empty segment")]
+    [InlineData("**/", "has an empty segment")]
+    [InlineData("Rooms[Kitchen]/", "has an empty segment")]
+    [InlineData("Rooms['a/']//*", "has an empty segment")]
+    [InlineData("Rooms[*]", "matches no member")]
+    [InlineData("**/Lights[C*]", "matches no member")]
+    [InlineData("Rooms/**[A]", "matches no member")]
     public void WhenPatternIsInvalid_ThenParseThrowsNamingTheRole(string pattern, string expectedMessagePart)
     {
         // Act
@@ -237,10 +284,10 @@ public class PathPatternTests
     }
 
     [Theory]
-    [InlineData("/Rooms[a/b]/*")]
-    [InlineData("/Rooms['a//b']/*")]
-    [InlineData("/Rooms['it''s/']/*")]
-    [InlineData("/Rooms['/']/**")]
+    [InlineData("Rooms[a/b]/*")]
+    [InlineData("Rooms['a//b']/*")]
+    [InlineData("Rooms['it''s/']/*")]
+    [InlineData("Rooms['/']/**")]
     public void WhenAnIndexContainsTheSeparator_ThenThePatternHasNoEmptySegment(string pattern)
     {
         // Act
@@ -251,23 +298,13 @@ public class PathPatternTests
     }
 
     [Theory]
-    [InlineData("/Rooms.*")]
-    [InlineData("\\Rooms.*")]
-    [InlineData("/")]
-    public void WhenPatternStartsWithAnotherProvidersSeparator_ThenParseThrowsNamingTheSeparator(string pattern)
-    {
-        // Act & Assert
-        var exception = Assert.Throws<AuthorizationException>(() => PathPattern.Parse(pattern, DefaultPathProvider.Instance, "Reader"));
-        Assert.Contains("must start with the path separator '.'", exception.Message);
-    }
-
-    [Theory]
-    [InlineData(".Security.a/b.Name")]
-    [InlineData(".Security.a\\b.Name")]
-    [InlineData(".Security.Roles['/a'].Name")]
-    [InlineData(".Areas[/Garage].**")]
-    [InlineData("./Garage.**")]
-    public void WhenASeparatorOfAnotherProviderIsNotTheFirstCharacter_ThenThePatternCompiles(string pattern)
+    [InlineData("Security.a/b.Name")]
+    [InlineData("Security.a\\b.Name")]
+    [InlineData("Security.Roles['/a'].Name")]
+    [InlineData("Areas[/Garage].**")]
+    [InlineData("/Garage.**")]
+    [InlineData("/Home/Kitchen/**")]
+    public void WhenPatternContainsAnotherProvidersSeparator_ThenItCompilesAsOrdinaryText(string pattern)
     {
         // Act
         var compiled = PathPattern.Parse(pattern, DefaultPathProvider.Instance, "Test");

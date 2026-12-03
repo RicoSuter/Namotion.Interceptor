@@ -11,14 +11,12 @@ namespace Namotion.Interceptor.Authorization;
 public readonly struct MemberDescription
 {
     /// <param name="parent">The subject that would hold the member.</param>
-    /// <param name="name">The name that member globs match, <c>Property@Attribute</c> for an attribute.</param>
     /// <param name="tags">The tags the tag provider of the policy would give the member; never a default array.</param>
     /// <param name="segment">The segment the path provider of the policy would give the member, or its browse name when the provider would exclude it.</param>
-    /// <exception cref="ArgumentException">The name or the segment is empty, or the tags are a default array.</exception>
-    public MemberDescription(RegisteredSubject parent, string name, ImmutableArray<string> tags, string segment)
+    /// <exception cref="ArgumentException">The segment is empty, or the tags are a default array.</exception>
+    public MemberDescription(RegisteredSubject parent, ImmutableArray<string> tags, string segment)
     {
         ArgumentNullException.ThrowIfNull(parent);
-        ArgumentException.ThrowIfNullOrEmpty(name);
         ArgumentException.ThrowIfNullOrEmpty(segment);
         if (tags.IsDefault)
         {
@@ -26,14 +24,11 @@ public readonly struct MemberDescription
         }
 
         Parent = parent;
-        Name = name;
         Tags = tags;
         Segment = segment;
     }
 
     internal RegisteredSubject? Parent { get; }
-
-    internal string Name { get; }
 
     internal ImmutableArray<string> Tags { get; }
 
