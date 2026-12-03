@@ -60,7 +60,7 @@ internal sealed class DynamicRefresh(ZWaveNetwork network, ZWaveNode node)
                 {
                     await refresh.ConfigureAwait(false);
                 }
-                else if (KeyedValueReads.Has(commandClass) || !ValueReportGets.Get(commandClass).IsEmpty)
+                else
                 {
                     (withoutTypedRefresh ??= []).Add((endpoint, state, commandClass));
                 }

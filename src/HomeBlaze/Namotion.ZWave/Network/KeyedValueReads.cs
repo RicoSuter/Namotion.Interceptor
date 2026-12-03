@@ -11,10 +11,6 @@ internal static class KeyedValueReads
     // From this version on, the specification allows interpretation A of the Thermostat Setpoint bit mask only.
     private const byte ThermostatSetpointSingleInterpretationVersion = 3;
 
-    /// <summary>Gets whether the command class has keyed value reports.</summary>
-    public static bool Has(ZWaveCommandClassId commandClass)
-        => commandClass is ZWaveCommandClassId.ThermostatSetpoint or ZWaveCommandClassId.SwitchColor or ZWaveCommandClassId.HumidityControlSetpoint;
-
     /// <summary>
     /// Returns the capability reports of a command class with keyed value reports: its supported report, for Thermostat
     /// Setpoint versions 1 and 2 one in interpretation A of the setpoint types the node supports; null for another command
