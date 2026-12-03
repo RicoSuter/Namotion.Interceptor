@@ -667,6 +667,29 @@ public class NodeCacheTests
     }
 
     [Fact]
+    public async Task WhenTheCacheLacksTheSupportedReportAndAnotherStaticPartIsInterviewedAgain_ThenTheRefreshOfTheInterviewReadsItAndTheSetpoints()
+    {
+        // Arrange
+        var cache = new MemoryNodeCache();
+        await InterviewAsync(cache, CreateThermostat(20));
+        cache.Replace(snapshot => WithRootCommandClasses(
+            WithoutThermostatSetpointSupportedReport(snapshot, 20),
+            20,
+            commandClass => commandClass.Id == ZWaveCommandClassId.ManufacturerSpecific ? commandClass with { InterviewRevision = 0 } : commandClass));
+        var thermostat = CreateThermostat(20);
+        var second = new SimulatedController(thermostat);
+        await using var reconnected = await second.ConnectAsync(new ZWaveControllerOptions { NodeCache = cache }).WaitAsync(TestTimeouts.Default);
+
+        // Act
+        reconnected.StartInterview();
+        await AsyncTestHelpers.WaitUntilAsync(() => reconnected.Nodes[20].State.IsDynamicRefreshDone);
+
+        // Assert
+        Assert.Contains(thermostat.Received, item => item.Command is ThermostatSetpointSupportedGet);
+        Assert.Contains(thermostat.Received, item => item.Command is ThermostatSetpointGet);
+    }
+
+    [Fact]
     public async Task WhenTheNodeDoesNotAnswerTheMissingSupportedReport_ThenNothingIsStoredOrReadAndTheNextRefreshAsksAgain()
     {
         // Arrange

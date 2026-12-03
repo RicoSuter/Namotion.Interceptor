@@ -6,13 +6,7 @@ namespace Namotion.ZWave.Network;
 /// <summary>
 /// Reads the current values as <see cref="ZWaveNode.RefreshValuesAsync"/> describes.
 /// </summary>
-/// <param name="network">The network.</param>
-/// <param name="node">The node.</param>
-/// <param name="readsMissingSupportedReports">
-/// Whether a supported report of setpoints or color components that the capability reports lack is read; false for the
-/// refresh of an interview that asked for it already.
-/// </param>
-internal sealed class DynamicRefresh(ZWaveNetwork network, ZWaveNode node, bool readsMissingSupportedReports)
+internal sealed class DynamicRefresh(ZWaveNetwork network, ZWaveNode node)
 {
     /// <summary>
     /// Reads the values. A transmission failure ends the refresh with a Warning instead of throwing.
@@ -66,7 +60,7 @@ internal sealed class DynamicRefresh(ZWaveNetwork network, ZWaveNode node, bool 
                 {
                     await refresh.ConfigureAwait(false);
                 }
-                else if (HasValueReads(state, commandClass))
+                else if (KeyedValueReads.Has(commandClass) || !ValueReportGets.Get(commandClass).IsEmpty)
                 {
                     (withoutTypedRefresh ??= []).Add((endpoint, state, commandClass));
                 }
@@ -82,10 +76,6 @@ internal sealed class DynamicRefresh(ZWaveNetwork network, ZWaveNode node, bool 
             }
         }
     }
-
-    private bool HasValueReads(EndpointState state, ZWaveCommandClassId commandClass) => KeyedValueReads.Has(commandClass)
-        ? readsMissingSupportedReports || !KeyedValueReads.IsSupportedReportMissing(state, commandClass)
-        : !ValueReportGets.Get(commandClass).IsEmpty;
 
     // Null for a command class without a typed refresh.
     private static Task? RefreshTypedAsync(ZWaveEndpoint endpoint, EndpointState state, ZWaveCommandClassId commandClass, CancellationToken cancellationToken) => commandClass switch

@@ -162,8 +162,8 @@ public sealed class ZWaveNode
     /// command class whose reports carry values, where the endpoint's version has them. A supported report of setpoints or
     /// color components that <see cref="ZWaveEndpoint.CapabilityReports"/> lack for an interviewed command class, such as
     /// for a node cached before it was read, is read first and stored there and in the node cache; a node that does not
-    /// answer is asked again at the next refresh, but not by the interview's refresh right after the interview asked. The
-    /// reports reach consumers as <see cref="CommandReceived"/>; a missing report is ignored.
+    /// answer is asked again at the next refresh. The reports reach consumers as <see cref="CommandReceived"/>; a missing
+    /// report is ignored.
     /// For a sleeping node the requests wait for its wake-up, and the node is kept awake until they are done. During a
     /// reinterview only what the interview read again is read, so nothing for the root before its node information arrived;
     /// a refresh that was already reading the root when the reinterview started finishes it with the facts it had.
@@ -181,7 +181,7 @@ public sealed class ZWaveNode
     public Task RefreshValuesAsync(CancellationToken cancellationToken = default)
     {
         ThrowIfNotActive();
-        return new DynamicRefresh(Network, this, readsMissingSupportedReports: true).RunKeepingAwakeAsync(cancellationToken);
+        return new DynamicRefresh(Network, this).RunKeepingAwakeAsync(cancellationToken);
     }
 
     internal ZWaveNetwork Network { get; }
