@@ -385,25 +385,31 @@ public class MatterServerControllerRequestTests
         Assert.Same(closeError, exception.InnerException);
     }
 
+    public static TheoryData<string> MalformedPayloads => ["leaves a struct open", "closes a struct it did not open", "writes no value", "writes two values"];
+
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task WhenPayloadDoesNotCloseWhatItOpens_ThenArgumentExceptionIsThrownBeforeSending(bool leavesStructOpen)
+    [MemberData(nameof(MalformedPayloads))]
+    public async Task WhenPayloadDoesNotWriteExactlyOneBalancedValue_ThenArgumentExceptionIsThrownBeforeSending(string mistake)
     {
         // Arrange
         await using var session = await FakeMatterServer.StartAndConnectAsync();
         var payload = MatterPayload.Create(writer =>
         {
-            if (leavesStructOpen)
+            switch (mistake)
             {
-                writer.WriteStartStruct();
-                writer.WriteFieldName(0, "level");
-                writer.WriteUInt64(1);
-            }
-            else
-            {
-                writer.WriteUInt64(1);
-                writer.WriteEndStruct();
+                case "leaves a struct open":
+                    writer.WriteStartStruct();
+                    writer.WriteFieldName(0, "level");
+                    writer.WriteUInt64(1);
+                    break;
+                case "closes a struct it did not open":
+                    writer.WriteUInt64(1);
+                    writer.WriteEndStruct();
+                    break;
+                case "writes two values":
+                    writer.WriteUInt64(1);
+                    writer.WriteUInt64(2);
+                    break;
             }
         });
 
