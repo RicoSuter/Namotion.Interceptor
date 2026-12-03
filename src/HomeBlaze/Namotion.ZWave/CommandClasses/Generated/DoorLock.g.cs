@@ -351,7 +351,6 @@ public sealed partial record DoorLockOperationReport : IZWaveCommand<DoorLockOpe
         new() { Id = "RemainingLockTimeMinutes", Name = "Remaining Lock Time Minutes", Number = RemainingLockTimeMinutes },
         new() { Id = "RemainingLockTimeSeconds", Name = "Remaining Lock Time Seconds", Number = RemainingLockTimeSeconds },
         new() { Id = "TargetDoorLockMode", Name = "Target Door Lock Mode", Number = (byte?)TargetDoorLockMode, Text = ZWaveEnumLabels.Get(TargetDoorLockMode), TextId = ZWaveEnumLabels.GetId(TargetDoorLockMode) },
-        new() { Id = "Duration", Name = "Duration", Number = (byte?)Duration, Text = ZWaveEnumLabels.Get(Duration), TextId = ZWaveEnumLabels.GetId(Duration) },
     ];
 }
 
@@ -832,26 +831,6 @@ internal static partial class ZWaveEnumLabels
         DoorLockCurrentDoorLockMode.DoorUnsecuredForOutsideDoorHandlesWithTimeout => "DoorUnsecuredForOutsideDoorHandlesWithTimeout",
         DoorLockCurrentDoorLockMode.DoorModeUnknown => "DoorModeUnknown",
         DoorLockCurrentDoorLockMode.DoorSecured => "DoorSecured",
-        _ => null
-    };
-
-    /// <summary>
-    /// Gets the label of a DoorLockDuration value, or null for a value without one.
-    /// </summary>
-    public static string? Get(DoorLockDuration? value) => value switch
-    {
-        DoorLockDuration.AlreadyAtTheTargetValue => "Already at the Target Value",
-        DoorLockDuration.UnknownDuration => "Unknown duration",
-        _ => null
-    };
-
-    /// <summary>
-    /// Gets the member name of a DoorLockDuration value that has a label, or null.
-    /// </summary>
-    public static string? GetId(DoorLockDuration? value) => value switch
-    {
-        DoorLockDuration.AlreadyAtTheTargetValue => "AlreadyAtTheTargetValue",
-        DoorLockDuration.UnknownDuration => "UnknownDuration",
         _ => null
     };
 

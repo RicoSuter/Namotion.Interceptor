@@ -241,7 +241,6 @@ public sealed partial record SwitchBinaryReport : IZWaveCommand<SwitchBinaryRepo
     [
         new() { Id = "CurrentValue", Name = "Current Value", Number = (byte)CurrentValue, Text = ZWaveEnumLabels.Get(CurrentValue), TextId = ZWaveEnumLabels.GetId(CurrentValue) },
         new() { Id = "TargetValue", Name = "Target Value", Number = (byte?)TargetValue, Text = ZWaveEnumLabels.Get(TargetValue), TextId = ZWaveEnumLabels.GetId(TargetValue) },
-        new() { Id = "Duration", Name = "Duration", Number = (byte?)Duration, Text = ZWaveEnumLabels.Get(Duration), TextId = ZWaveEnumLabels.GetId(Duration) },
     ];
 }
 
@@ -269,26 +268,6 @@ internal static partial class ZWaveEnumLabels
         SwitchBinaryCurrentValue.Off => "Off",
         SwitchBinaryCurrentValue.Unknown => "Unknown",
         SwitchBinaryCurrentValue.On => "On",
-        _ => null
-    };
-
-    /// <summary>
-    /// Gets the label of a SwitchBinaryReportDuration value, or null for a value without one.
-    /// </summary>
-    public static string? Get(SwitchBinaryReportDuration? value) => value switch
-    {
-        SwitchBinaryReportDuration.AlreadyAtTheTargetValue => "Already at the Target Value",
-        SwitchBinaryReportDuration.UnknownDuration => "Unknown duration",
-        _ => null
-    };
-
-    /// <summary>
-    /// Gets the member name of a SwitchBinaryReportDuration value that has a label, or null.
-    /// </summary>
-    public static string? GetId(SwitchBinaryReportDuration? value) => value switch
-    {
-        SwitchBinaryReportDuration.AlreadyAtTheTargetValue => "AlreadyAtTheTargetValue",
-        SwitchBinaryReportDuration.UnknownDuration => "UnknownDuration",
         _ => null
     };
 

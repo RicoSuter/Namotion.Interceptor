@@ -142,8 +142,6 @@ internal static class ValueReportGets
     private static readonly ImmutableArray<ValueReportGet> Protection =
     [
         new(ProtectionGet.MinimumVersion, static (endpoint, cancellationToken) => endpoint.GetOrNullAsync<ProtectionReport>(new ProtectionGet(), null, cancellationToken)),
-        new(ProtectionEcGet.MinimumVersion, static (endpoint, cancellationToken) => endpoint.GetOrNullAsync<ProtectionEcReport>(new ProtectionEcGet(), null, cancellationToken)),
-        new(ProtectionTimeoutGet.MinimumVersion, static (endpoint, cancellationToken) => endpoint.GetOrNullAsync<ProtectionTimeoutReport>(new ProtectionTimeoutGet(), null, cancellationToken)),
     ];
 
     private static readonly ImmutableArray<ValueReportGet> Lock =

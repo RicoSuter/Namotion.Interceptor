@@ -165,6 +165,5 @@ public sealed partial record BasicReport : IZWaveCommand<BasicReport>, IZWaveVal
     [
         new() { Id = "CurrentValue", Name = "Current Value", Number = CurrentValue },
         new() { Id = "TargetValue", Name = "Target Value", Number = TargetValue },
-        new() { Id = "Duration", Name = "Duration", Number = Duration },
     ];
 }

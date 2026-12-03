@@ -23,6 +23,7 @@ public class ZWaveGeneratorOverridesTests
         var overrides = ZWaveGeneratorOverrides.Parse("""
             { "excludedCommandClasses": [ "A" ], "opaqueCommands": [], "conditionalParameters": [], "valueReportExcludedCommandClasses": [ "B" ],
               "valueReportKeys": [ { "commandClass": "C", "command": "D", "keys": [ "E" ] } ],
+              "valueReportExcludedCommands": [ { "commandClass": "J", "command": "K" } ],
               "namedValues": [ { "commandClass": "F", "parameter": "G", "values": [ "H", "I" ] } ] }
             """);
 
@@ -31,6 +32,7 @@ public class ZWaveGeneratorOverridesTests
         Assert.Empty(overrides.OpaqueCommands);
         Assert.Equal(["B"], overrides.ValueReportExcludedCommandClasses);
         Assert.Equal(["E"], overrides.ValueReportKeys.Single().Keys);
+        Assert.Equal("K", overrides.ValueReportExcludedCommands.Single().Command);
         Assert.Equal(["H", "I"], overrides.NamedValues.Single().Values);
     }
 
@@ -46,23 +48,26 @@ public class ZWaveGeneratorOverridesTests
     }
 
     [Theory]
-    [InlineData("""{ "excludedCommandClasses": null, "opaqueCommands": [], "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [], "namedValues": [] }""")]
-    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": null, "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [], "namedValues": [] }""")]
-    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [], "conditionalParameters": null, "valueReportExcludedCommandClasses": [], "valueReportKeys": [], "namedValues": [] }""")]
-    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [], "namedValues": [] }""")]
-    [InlineData("""{ "excludedCommandClasses": [ null ], "opaqueCommands": [], "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [], "namedValues": [] }""")]
-    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [ null ], "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [], "namedValues": [] }""")]
-    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [ { "commandClass": "A", "command": "B", "reason": null } ], "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [], "namedValues": [] }""")]
-    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [], "conditionalParameters": [], "valueReportKeys": [], "namedValues": [] }""")]
-    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [], "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "namedValues": [] }""")]
-    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [], "conditionalParameters": [], "valueReportExcludedCommandClasses": [ null ], "valueReportKeys": [], "namedValues": [] }""")]
-    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [], "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [ { "commandClass": "A", "command": "B", "keys": [ null ] } ], "namedValues": [] }""")]
-    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [], "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [ { "commandClass": "A", "command": "B", "keys": [] } ], "namedValues": [] }""")]
-    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [], "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [] }""")]
-    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [], "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [], "namedValues": null }""")]
-    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [], "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [], "namedValues": [ null ] }""")]
-    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [], "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [], "namedValues": [ { "commandClass": "A", "parameter": "B", "values": [ null ] } ] }""")]
-    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [], "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [], "namedValues": [ { "commandClass": "A", "parameter": "B", "values": [] } ] }""")]
+    [InlineData("""{ "excludedCommandClasses": null, "opaqueCommands": [], "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [], "valueReportExcludedCommands": [], "namedValues": [] }""")]
+    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": null, "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [], "valueReportExcludedCommands": [], "namedValues": [] }""")]
+    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [], "conditionalParameters": null, "valueReportExcludedCommandClasses": [], "valueReportKeys": [], "valueReportExcludedCommands": [], "namedValues": [] }""")]
+    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [], "valueReportExcludedCommands": [], "namedValues": [] }""")]
+    [InlineData("""{ "excludedCommandClasses": [ null ], "opaqueCommands": [], "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [], "valueReportExcludedCommands": [], "namedValues": [] }""")]
+    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [ null ], "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [], "valueReportExcludedCommands": [], "namedValues": [] }""")]
+    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [ { "commandClass": "A", "command": "B", "reason": null } ], "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [], "valueReportExcludedCommands": [], "namedValues": [] }""")]
+    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [], "conditionalParameters": [], "valueReportKeys": [], "valueReportExcludedCommands": [], "namedValues": [] }""")]
+    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [], "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "valueReportExcludedCommands": [], "namedValues": [] }""")]
+    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [], "conditionalParameters": [], "valueReportExcludedCommandClasses": [ null ], "valueReportKeys": [], "valueReportExcludedCommands": [], "namedValues": [] }""")]
+    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [], "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [ { "commandClass": "A", "command": "B", "keys": [ null ] } ], "valueReportExcludedCommands": [], "namedValues": [] }""")]
+    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [], "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [ { "commandClass": "A", "command": "B", "keys": [] } ], "valueReportExcludedCommands": [], "namedValues": [] }""")]
+    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [], "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [], "valueReportExcludedCommands": [] }""")]
+    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [], "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [], "valueReportExcludedCommands": [], "namedValues": null }""")]
+    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [], "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [], "valueReportExcludedCommands": [], "namedValues": [ null ] }""")]
+    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [], "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [], "valueReportExcludedCommands": [], "namedValues": [ { "commandClass": "A", "parameter": "B", "values": [ null ] } ] }""")]
+    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [], "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [], "valueReportExcludedCommands": [], "namedValues": [ { "commandClass": "A", "parameter": "B", "values": [] } ] }""")]
+    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [], "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [], "namedValues": [] }""")]
+    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [], "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [], "valueReportExcludedCommands": [ null ], "namedValues": [] }""")]
+    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [], "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [], "valueReportExcludedCommands": [ { "commandClass": "A", "command": null } ], "namedValues": [] }""")]
     public void WhenTheJsonHasAMissingOrNullListOrEntryOrAnEmptyKeyOrValueList_ThenParsingFails(string json)
     {
         // Act & Assert
@@ -76,7 +81,7 @@ public class ZWaveGeneratorOverridesTests
         var values = string.Join(", ", Enumerable.Range(0, 257).Select(value => $"\"V{value}\""));
         var json = $$"""
             { "excludedCommandClasses": [], "opaqueCommands": [], "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [],
-              "namedValues": [ { "commandClass": "A", "parameter": "B", "values": [ {{values}} ] } ] }
+              "valueReportExcludedCommands": [], "namedValues": [ { "commandClass": "A", "parameter": "B", "values": [ {{values}} ] } ] }
             """;
 
         // Act & Assert

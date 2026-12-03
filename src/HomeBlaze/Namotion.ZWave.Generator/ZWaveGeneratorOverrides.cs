@@ -6,7 +6,7 @@ namespace Namotion.ZWave.Generator;
 
 /// <summary>
 /// Generation choices that zwave.xml cannot express: excluded command classes, opaque commands, conditional parameters,
-/// the command classes whose reports carry no values, corrected keys of value reports and named values of byte parameters.
+/// the command classes and reports that carry no values, corrected keys of value reports and named values of byte parameters.
 /// </summary>
 internal sealed class ZWaveGeneratorOverrides
 {
@@ -24,6 +24,9 @@ internal sealed class ZWaveGeneratorOverrides
 
     [JsonPropertyName("valueReportKeys")]
     public IReadOnlyList<ValueReportKeysOverride> ValueReportKeys { get; init; } = [];
+
+    [JsonPropertyName("valueReportExcludedCommands")]
+    public IReadOnlyList<ValueReportExcludedCommandOverride> ValueReportExcludedCommands { get; init; } = [];
 
     [JsonPropertyName("namedValues")]
     public IReadOnlyList<NamedValuesOverride> NamedValues { get; init; } = [];
@@ -71,6 +74,7 @@ internal sealed class ZWaveGeneratorOverrides
             }
         }
 
+        ThrowIfMissingOrNull(overrides.ValueReportExcludedCommands, "valueReportExcludedCommands");
         ThrowIfMissingOrNull(overrides.NamedValues, "namedValues");
         foreach (var entry in overrides.NamedValues)
         {
@@ -153,6 +157,16 @@ internal sealed class ValueReportKeysOverride
 
     [JsonPropertyName("keys")]
     public required IReadOnlyList<string> Keys { get; init; }
+}
+
+/// <summary>A report that carries no values although its command class does.</summary>
+internal sealed class ValueReportExcludedCommandOverride
+{
+    [JsonPropertyName("commandClass")]
+    public required string CommandClass { get; init; }
+
+    [JsonPropertyName("command")]
+    public required string Command { get; init; }
 }
 
 /// <summary>

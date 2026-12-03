@@ -261,7 +261,6 @@ public sealed partial record SwitchColorReport : IZWaveCommand<SwitchColorReport
         new() { Id = "ColorComponentId", Name = "Color Component ID", Number = (byte)ColorComponentId, Text = ZWaveEnumLabels.Get(ColorComponentId), TextId = ZWaveEnumLabels.GetId(ColorComponentId), IsKey = true },
         new() { Id = "CurrentValue", Name = "Current Value", Number = CurrentValue },
         new() { Id = "TargetValue", Name = "Target Value", Number = TargetValue },
-        new() { Id = "Duration", Name = "Duration", Number = Duration },
     ];
 }
 

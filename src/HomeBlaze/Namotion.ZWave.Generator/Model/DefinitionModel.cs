@@ -23,6 +23,9 @@ internal sealed record CommandModel(byte Id, string XmlName, string Help, byte M
 
     /// <summary>Gets the zwave.xml labels of the values that overrides.json makes the keys of the report, or null when its Get decides them.</summary>
     public IReadOnlyList<string>? ValueReportKeys { get; init; }
+
+    /// <summary>Gets whether overrides.json denies the report values although its command class has them.</summary>
+    public bool IsValueReportExcluded { get; init; }
 }
 
 /// <summary>

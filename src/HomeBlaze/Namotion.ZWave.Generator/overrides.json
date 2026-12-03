@@ -95,6 +95,13 @@
     }
   ],
 
+  // Reports that carry no readings although their command class does: the exclusive control node and the encoded unlock
+  // timer of Protection. Their records do not implement IZWaveValueReport, and the refresh does not send their Get.
+  "valueReportExcludedCommands": [
+    { "commandClass": "COMMAND_CLASS_PROTECTION", "command": "PROTECTION_EC_REPORT" },
+    { "commandClass": "COMMAND_CLASS_PROTECTION", "command": "PROTECTION_TIMEOUT_REPORT" }
+  ],
+
   // Values that zwave.xml leaves unnamed, by their parameter in every command of the command class: the value of a name is
   // its index. Color Switch names its color components in the specification only.
   "namedValues": [

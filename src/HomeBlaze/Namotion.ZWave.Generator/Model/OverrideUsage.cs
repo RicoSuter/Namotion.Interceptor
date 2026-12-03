@@ -32,6 +32,19 @@ internal sealed class OverrideUsage(ZWaveGeneratorOverrides overrides)
         return false;
     }
 
+    /// <summary>Gets whether valueReportExcludedCommands denies the report values although its command class has them.</summary>
+    public bool IsValueReportExcluded(string commandClass, string command)
+    {
+        var entry = overrides.ValueReportExcludedCommands.FirstOrDefault(candidate => candidate.CommandClass == commandClass && candidate.Command == command);
+        if (entry is null)
+        {
+            return false;
+        }
+
+        _usedEntries.Add(entry);
+        return true;
+    }
+
     /// <summary>Gets the corrected keys of a value report, or null when the rule of the matching Get decides them.</summary>
     public IReadOnlyList<string>? FindValueReportKeys(string commandClass, string command)
     {
@@ -140,6 +153,7 @@ internal sealed class OverrideUsage(ZWaveGeneratorOverrides overrides)
             .Concat(overrides.ConditionalParameters.Where(entry => !_usedEntries.Contains(entry)).Select(entry => $"{entry.CommandClass} {entry.Command} {entry.Parameter}"))
             .Concat(overrides.ValueReportExcludedCommandClasses.Where(name => !_usedValueReportExclusions.Contains(name)))
             .Concat(overrides.ValueReportKeys.Where(entry => !_usedEntries.Contains(entry)).Select(entry => $"{entry.CommandClass} {entry.Command}"))
+            .Concat(overrides.ValueReportExcludedCommands.Where(entry => !_usedEntries.Contains(entry)).Select(entry => $"{entry.CommandClass} {entry.Command}"))
             .Concat(overrides.NamedValues.Where(entry => !_usedEntries.Contains(entry)).Select(entry => $"{entry.CommandClass} '{entry.Parameter}'"))
             .ToArray();
         if (unused.Length > 0)

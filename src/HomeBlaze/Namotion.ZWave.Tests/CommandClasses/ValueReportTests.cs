@@ -129,8 +129,7 @@ public class ValueReportTests
         [
             new ZWaveReportValue { Id = "ColorComponentId", Name = "Color Component ID", Number = 0m, Text = "Warm White", TextId = "WarmWhite", IsKey = true },
             new ZWaveReportValue { Id = "CurrentValue", Name = "Current Value", Number = 128m },
-            new ZWaveReportValue { Id = "TargetValue", Name = "Target Value" },
-            new ZWaveReportValue { Id = "Duration", Name = "Duration" }
+            new ZWaveReportValue { Id = "TargetValue", Name = "Target Value" }
         ], report.GetValues());
     }
 
@@ -160,8 +159,8 @@ public class ValueReportTests
         Assert.Equal(new ZWaveReportValue { Id = "CurrentDoorLockMode", Name = "Current Door Lock Mode", Number = 255m, Text = "Door Secured", TextId = "DoorSecured" }, values[0]);
         Assert.Equal(new ZWaveReportValue { Id = "InsideDoorHandlesMode", Name = "Inside Door Handles Mode", Number = 1m }, values[1]);
         Assert.Equal(new ZWaveReportValue { Id = "OutsideDoorHandlesMode", Name = "Outside Door Handles Mode", Number = 2m }, values[2]);
-        Assert.Equal(new ZWaveReportValue { Id = "Duration", Name = "Duration" }, values[^1]);
-        Assert.Equal(8, values.Length);
+        Assert.Equal(new ZWaveReportValue { Id = "TargetDoorLockMode", Name = "Target Door Lock Mode" }, values[^1]);
+        Assert.Equal(7, values.Length);
     }
 
     [Fact]

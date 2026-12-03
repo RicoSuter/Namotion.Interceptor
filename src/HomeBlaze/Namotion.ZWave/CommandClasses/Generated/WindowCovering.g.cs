@@ -328,7 +328,6 @@ public sealed partial record WindowCoveringReport : IZWaveCommand<WindowCovering
         new() { Id = "ParameterId", Name = "Parameter ID", Number = (byte)ParameterId, Text = ZWaveEnumLabels.Get(ParameterId), TextId = ZWaveEnumLabels.GetId(ParameterId), IsKey = true },
         new() { Id = "CurrentValue", Name = "Current Value", Number = CurrentValue },
         new() { Id = "TargetValue", Name = "Target Value", Number = TargetValue },
-        new() { Id = "Duration", Name = "Duration", Number = Duration },
     ];
 }
 

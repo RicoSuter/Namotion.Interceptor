@@ -6853,7 +6853,7 @@ namespace Namotion.ZWave.CommandClasses
         public void EncodePayload(System.Buffers.IBufferWriter<byte> buffer, byte version) { }
         public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.ProtectionEcGet? command) { }
     }
-    public sealed class ProtectionEcReport : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.ProtectionEcReport>, Namotion.ZWave.CommandClasses.IZWaveValueReport, System.IEquatable<Namotion.ZWave.CommandClasses.ProtectionEcReport>
+    public sealed class ProtectionEcReport : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.ProtectionEcReport>, System.IEquatable<Namotion.ZWave.CommandClasses.ProtectionEcReport>
     {
         public ProtectionEcReport() { }
         public required byte NodeId { get; init; }
@@ -6861,7 +6861,6 @@ namespace Namotion.ZWave.CommandClasses
         public static byte CommandId { get; }
         public static byte MinimumVersion { get; }
         public void EncodePayload(System.Buffers.IBufferWriter<byte> buffer, byte version) { }
-        public System.Collections.Immutable.ImmutableArray<Namotion.ZWave.CommandClasses.ZWaveReportValue> GetValues() { }
         public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.ProtectionEcReport? command) { }
     }
     public sealed class ProtectionEcSet : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.ProtectionEcSet>, System.IEquatable<Namotion.ZWave.CommandClasses.ProtectionEcSet>
@@ -6937,7 +6936,7 @@ namespace Namotion.ZWave.CommandClasses
         public void EncodePayload(System.Buffers.IBufferWriter<byte> buffer, byte version) { }
         public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.ProtectionTimeoutGet? command) { }
     }
-    public sealed class ProtectionTimeoutReport : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.ProtectionTimeoutReport>, Namotion.ZWave.CommandClasses.IZWaveValueReport, System.IEquatable<Namotion.ZWave.CommandClasses.ProtectionTimeoutReport>
+    public sealed class ProtectionTimeoutReport : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.ProtectionTimeoutReport>, System.IEquatable<Namotion.ZWave.CommandClasses.ProtectionTimeoutReport>
     {
         public ProtectionTimeoutReport() { }
         public required byte Timeout { get; init; }
@@ -6945,7 +6944,6 @@ namespace Namotion.ZWave.CommandClasses
         public static byte CommandId { get; }
         public static byte MinimumVersion { get; }
         public void EncodePayload(System.Buffers.IBufferWriter<byte> buffer, byte version) { }
-        public System.Collections.Immutable.ImmutableArray<Namotion.ZWave.CommandClasses.ZWaveReportValue> GetValues() { }
         public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.ProtectionTimeoutReport? command) { }
     }
     public sealed class ProtectionTimeoutSet : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.ProtectionTimeoutSet>, System.IEquatable<Namotion.ZWave.CommandClasses.ProtectionTimeoutSet>

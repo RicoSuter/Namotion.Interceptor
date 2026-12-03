@@ -653,12 +653,13 @@ public class ZWaveXmlReaderTests
         var overrides = new ZWaveGeneratorOverrides
         {
             ValueReportExcludedCommandClasses = ["COMMAND_CLASS_DOES_NOT_EXIST"],
-            ValueReportKeys = [new ValueReportKeysOverride { CommandClass = "COMMAND_CLASS_SWITCH_BINARY", Command = "SWITCH_BINARY_MISSING_REPORT", Keys = ["Current Value"] }]
+            ValueReportKeys = [new ValueReportKeysOverride { CommandClass = "COMMAND_CLASS_SWITCH_BINARY", Command = "SWITCH_BINARY_MISSING_REPORT", Keys = ["Current Value"] }],
+            ValueReportExcludedCommands = [new ValueReportExcludedCommandOverride { CommandClass = "COMMAND_CLASS_SWITCH_BINARY", Command = "SWITCH_BINARY_OTHER_REPORT" }]
         };
 
         // Act & Assert
         var exception = Assert.Throws<InvalidDataException>(() => Read(SwitchBinary, overrides));
-        Assert.Equal("overrides.json has entries that match nothing in zwave.xml: COMMAND_CLASS_DOES_NOT_EXIST, COMMAND_CLASS_SWITCH_BINARY SWITCH_BINARY_MISSING_REPORT.", exception.Message);
+        Assert.Equal("overrides.json has entries that match nothing in zwave.xml: COMMAND_CLASS_DOES_NOT_EXIST, COMMAND_CLASS_SWITCH_BINARY SWITCH_BINARY_MISSING_REPORT, COMMAND_CLASS_SWITCH_BINARY SWITCH_BINARY_OTHER_REPORT.", exception.Message);
     }
 
     [Fact]

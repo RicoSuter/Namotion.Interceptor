@@ -343,7 +343,7 @@ public sealed partial record ProtectionEcGet : IZWaveCommand<ProtectionEcGet>
 /// <summary>
 /// Protection Ec Report (PROTECTION_EC_REPORT, command class version 2 and later).
 /// </summary>
-public sealed partial record ProtectionEcReport : IZWaveCommand<ProtectionEcReport>, IZWaveValueReport
+public sealed partial record ProtectionEcReport : IZWaveCommand<ProtectionEcReport>
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.Protection;
@@ -382,18 +382,6 @@ public sealed partial record ProtectionEcReport : IZWaveCommand<ProtectionEcRepo
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ProtectionEcReport));
         ZWaveEncoding.WriteByte(buffer, NodeId);
     }
-
-    /// <inheritdoc />
-    string IZWaveValueReport.Id => "ProtectionEc";
-
-    /// <inheritdoc />
-    string IZWaveValueReport.Label => "Protection Ec";
-
-    /// <inheritdoc />
-    public ImmutableArray<ZWaveReportValue> GetValues() =>
-    [
-        new() { Id = "NodeId", Name = "Node ID", Number = NodeId },
-    ];
 }
 
 /// <summary>
@@ -475,7 +463,7 @@ public sealed partial record ProtectionTimeoutGet : IZWaveCommand<ProtectionTime
 /// <summary>
 /// Protection Timeout Report (PROTECTION_TIMEOUT_REPORT, command class version 2 and later).
 /// </summary>
-public sealed partial record ProtectionTimeoutReport : IZWaveCommand<ProtectionTimeoutReport>, IZWaveValueReport
+public sealed partial record ProtectionTimeoutReport : IZWaveCommand<ProtectionTimeoutReport>
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.Protection;
@@ -514,16 +502,4 @@ public sealed partial record ProtectionTimeoutReport : IZWaveCommand<ProtectionT
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ProtectionTimeoutReport));
         ZWaveEncoding.WriteByte(buffer, Timeout);
     }
-
-    /// <inheritdoc />
-    string IZWaveValueReport.Id => "ProtectionTimeout";
-
-    /// <inheritdoc />
-    string IZWaveValueReport.Label => "Protection Timeout";
-
-    /// <inheritdoc />
-    public ImmutableArray<ZWaveReportValue> GetValues() =>
-    [
-        new() { Id = "Timeout", Name = "Timeout", Number = Timeout },
-    ];
 }

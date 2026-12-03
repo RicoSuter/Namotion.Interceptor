@@ -215,7 +215,6 @@ public sealed partial record SwitchMultilevelReport : IZWaveCommand<SwitchMultil
     [
         new() { Id = "CurrentValue", Name = "Current Value", Number = CurrentValue },
         new() { Id = "TargetValue", Name = "Target Value", Number = TargetValue },
-        new() { Id = "Duration", Name = "Duration", Number = Duration },
     ];
 }
 

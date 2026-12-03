@@ -98,6 +98,42 @@ public class ValueReportPlannerTests
         Assert.Contains(plan.Values, value => value.Name == "Speed change Enable");
     }
 
+    [Theory]
+    [InlineData("SwitchMultilevelReport", "Target Value")]
+    [InlineData("SwitchColorReport", "Target Value")]
+    [InlineData("DoorLockOperationReport", "Target Door Lock Mode")]
+    public void WhenAReportHasADurationField_ThenItIsNoValue(string typeName, string otherValue)
+    {
+        // Act
+        var plan = GetValueReport(typeName);
+
+        // Assert
+        Assert.DoesNotContain(plan.Values, value => value.Name == "Duration");
+        Assert.Contains(plan.Values, value => value.Name == otherValue);
+    }
+
+    [Fact]
+    public void WhenAReportIsLeftOutByTheOverrides_ThenItHasNoValuesAndTheOtherReportsOfItsCommandClassKeepTheirs()
+    {
+        // Arrange
+        const string commandClass = """
+            <cmd_class key="0xF0" version="1" name="COMMAND_CLASS_TEST" help="Command Class Test">
+              <cmd key="0x02" name="TEST_GET" help="Test Get" />
+              <cmd key="0x03" name="TEST_REPORT" help="Test Report"><param key="0x00" name="Level" type="BYTE" /></cmd>
+              <cmd key="0x04" name="TEST_OTHER_GET" help="Test Other Get" />
+              <cmd key="0x05" name="TEST_OTHER_REPORT" help="Test Other Report"><param key="0x00" name="Level" type="BYTE" /></cmd>
+            </cmd_class>
+            """;
+        var overrides = new ZWaveGeneratorOverrides { ValueReportExcludedCommands = [new ValueReportExcludedCommandOverride { CommandClass = "COMMAND_CLASS_TEST", Command = "TEST_OTHER_REPORT" }] };
+
+        // Act
+        var commands = Plan(commandClass, overrides).Single().Commands;
+
+        // Assert
+        Assert.NotNull(commands.Single(command => command.Model.XmlName == "TEST_REPORT").ValueReport);
+        Assert.Null(commands.Single(command => command.Model.XmlName == "TEST_OTHER_REPORT").ValueReport);
+    }
+
     [Fact]
     public void WhenAReportNameAndHelpStartWithCommandClass_ThenOverridesNameItsKeysAndItsLabelLacksThePrefix()
     {
@@ -146,6 +182,8 @@ public class ValueReportPlannerTests
     [InlineData("RateTblMonitorRateTblReport")]
     [InlineData("BasicTariffInfoReport")]
     [InlineData("ThermostatSetbackReport")]
+    [InlineData("ProtectionEcReport")]
+    [InlineData("ProtectionTimeoutReport")]
     public void WhenAReportIsLeftOutOrHasNoValueBesidesItsKeys_ThenItHasNoValues(string typeName)
     {
         // Act

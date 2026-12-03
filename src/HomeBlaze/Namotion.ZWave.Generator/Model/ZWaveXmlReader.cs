@@ -58,7 +58,8 @@ internal static class ZWaveXmlReader
         var model = built with
         {
             CommandMask = GetCommandMask(command),
-            ValueReportKeys = usage.FindValueReportKeys(commandClassName, built.XmlName)
+            ValueReportKeys = usage.FindValueReportKeys(commandClassName, built.XmlName),
+            IsValueReportExcluded = usage.IsValueReportExcluded(commandClassName, built.XmlName)
         };
         if (model.OpaqueReason is { } opaqueReason)
         {

@@ -12,7 +12,8 @@ internal static class ValueReportPlanner
     private const string CommandClassPrefix = "Command Class ";
     private const string RecordSuffix = "Report";
 
-    private static readonly string[] LeftOutLabels = ["Reports to Follow", "Not Used"];
+    // Duration is an encoded transition time, not a reading.
+    private static readonly string[] LeftOutLabels = ["Reports to Follow", "Not Used", "Duration"];
     private static readonly string[] ExcludedReportSuffixes = ["_CAPABILITY_REPORT", "_CAPABILITIES_REPORT", "_LOGGING_REPORT", "_LOG_REPORT", "_CONFIGURATION_REPORT", "_CONFIG_REPORT"];
 
     // zwave.xml names placeholder values ("ReservedA", "not supported1", "Not to be used"), which get no text, like an unknown value.
@@ -51,8 +52,8 @@ internal static class ValueReportPlanner
     private static bool StartsWithAny(EnumMemberPlan member, string[] prefixes)
         => prefixes.Any(prefix => member.Summary.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
 
-    // Null for a command that is no report, a report of a left-out command class, a supported, capability, log or
-    // configuration report, an opaque report, or one without a value besides its keys.
+    // Null for a command that is no report, a report of a left-out command class, a left-out report, a supported,
+    // capability, log or configuration report, an opaque report, or one without a value besides its keys.
     private static ValueReportPlan? Plan(CommandClassModel commandClass, CommandPlan command, IReadOnlyList<CommandPlan> commands, Dictionary<string, EnumLabelsPlan> labels)
     {
         var plan = IsValueReport(commandClass, command) ? PlanValues(commandClass, command, commands, labels) : null;
@@ -68,7 +69,7 @@ internal static class ValueReportPlanner
 
     private static bool IsValueReport(CommandClassModel commandClass, CommandPlan command)
     {
-        if (!commandClass.HasValueReports || command.Scope is null)
+        if (!commandClass.HasValueReports || command.Model.IsValueReportExcluded || command.Scope is null)
         {
             return false;
         }
