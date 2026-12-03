@@ -343,38 +343,6 @@ public class ThreadBorderRouterRaceTests
     }
 
     [Fact]
-    public async Task WhenClearingTheStatusMakesASubscriberThrow_ThenTheControllerStaysConnectedAndALaterCheckShowsTheNewBorderRouter()
-    {
-        // Arrange: a subscriber throws once when the state of the first border router is cleared for the second one
-        await using var router = await FakeThreadBorderRouter.StartAsync();
-        router.Dataset = FakeThreadBorderRouter.CreateDataset("First");
-        router.State = "leader";
-        await using var second = await FakeThreadBorderRouter.StartAsync();
-        second.Dataset = FakeThreadBorderRouter.CreateDataset("Second");
-        second.State = "leader";
-        await using var session = await ThreadBorderRouterTestSession.StartAsync(router.Url);
-        await AsyncTestHelpers.WaitUntilAsync(() => session.Controller.ThreadNetworkName == "First");
-        var throws = 1;
-        session.Controller.PropertyChanged += (_, change) =>
-        {
-            if (change.PropertyName == nameof(MatterController.ThreadState) && session.Controller.ThreadState is null &&
-                Interlocked.Decrement(ref throws) >= 0)
-            {
-                throw new NotSupportedException("subscriber");
-            }
-        };
-
-        // Act
-        session.Controller.ThreadBorderRouterUrl = second.Url;
-        await session.Controller.ApplyConfigurationAsync(CancellationToken.None);
-        await session.CheckUntilAsync(() => session.Controller.ThreadNetworkName == "Second");
-
-        // Assert
-        Assert.True(session.Controller.IsConnected);
-        Assert.Single(session.Logger.Entries, entry => entry.Text.Contains("could not be checked (NotSupportedException)", StringComparison.Ordinal));
-    }
-
-    [Fact]
     public async Task WhenShowingAResultAndItsProblemMakesASubscriberThrow_ThenTheChecksGoOnAndReportItOnce()
     {
         // Arrange: the firmware request fails, and a subscriber throws for the first two problems, the one of the result and

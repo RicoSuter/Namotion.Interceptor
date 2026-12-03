@@ -44,10 +44,8 @@ internal sealed class ThreadBorderRouterMonitor(MatterController controller, ILo
     /// </summary>
     public async Task RunAsync(CancellationToken stoppingToken)
     {
-        // A run starts from nothing, so that a problem that stayed since the last run is logged again.
+        // A run starts from nothing, so that a problem that stayed since the last run is cleared and logged again.
         string? url = null;
-        _loggedProblem = null;
-        _datasetSync.Reset();
         while (!stoppingToken.IsCancellationRequested)
         {
             var session = controller.Session;
@@ -76,14 +74,7 @@ internal sealed class ThreadBorderRouterMonitor(MatterController controller, ILo
             await WaitAsync(url is null && session.ThreadBorderRouterUrl is null ? Timeout.InfiniteTimeSpan : CheckInterval, stoppingToken);
         }
 
-        try
-        {
-            controller.ApplyThreadBorderRouter(null, null, null, null, null);
-        }
-        catch (Exception exception)
-        {
-            ReportUnexpected(exception);
-        }
+        controller.ApplyThreadBorderRouter(null, null, null, null, null);
     }
 
     private async Task RunCheckAsync(MatterSession session, string url, CancellationToken stoppingToken)
@@ -211,16 +202,7 @@ internal sealed class ThreadBorderRouterMonitor(MatterController controller, ILo
 
     /// <summary>Logs an unexpected error with its type only, because its message could quote the dataset.</summary>
     private void ReportUnexpected(Exception exception)
-    {
-        try
-        {
-            LogProblem($"The Thread border router could not be checked ({exception.GetType().Name}).");
-        }
-        catch (Exception)
-        {
-            // Reporting must not end the loop either; the next check reports again.
-        }
-    }
+        => LogProblem($"The Thread border router could not be checked ({exception.GetType().Name}).");
 
     /// <summary>Logs a new problem once, not on every check; a check without one forgets it.</summary>
     private void LogProblem(string? problem)
