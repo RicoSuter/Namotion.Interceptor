@@ -258,6 +258,52 @@ public class SemanticTests
     }
 
     [Fact]
+    public void WhenAThermostatSetpointSupportedReportSetsBits_ThenInterpretationAReadsBitsThreeToElevenAsTheTypesSevenToFifteen()
+    {
+        // Act
+        var report = Decode<ThermostatSetpointSupportedReport>(0x43, 0x05, 0x8F, 0x08);
+
+        // Assert
+        Assert.Equal<ThermostatSetpointSetpointType>(
+            [ThermostatSetpointSetpointType.Heating1, ThermostatSetpointSetpointType.Cooling1, ThermostatSetpointSetpointType.Furnace, ThermostatSetpointSetpointType.EnergySaveHeating, ThermostatSetpointSetpointType.FullPower],
+            report.GetSupportedSetpointTypes());
+        Assert.Equal<ThermostatSetpointSetpointType>(
+            [ThermostatSetpointSetpointType.Heating1, ThermostatSetpointSetpointType.Cooling1, ThermostatSetpointSetpointType.Furnace, ThermostatSetpointSetpointType.EnergySaveHeating],
+            report.GetSupportedSetpointTypesOfInterpretationB());
+    }
+
+    [Fact]
+    public void WhenCreatingAThermostatSetpointSupportedReport_ThenItSetsTheBitsOfInterpretationA()
+    {
+        // Act
+        var report = ThermostatSetpointSupportedReport.Create([ThermostatSetpointSetpointType.Cooling1, ThermostatSetpointSetpointType.Furnace, ThermostatSetpointSetpointType.FullPower]);
+
+        // Assert
+        Assert.Equal(new byte[] { 0x0C, 0x08 }, report.BitMask.ToArray());
+        Assert.Equal<ThermostatSetpointSetpointType>([ThermostatSetpointSetpointType.Cooling1, ThermostatSetpointSetpointType.Furnace, ThermostatSetpointSetpointType.FullPower], report.GetSupportedSetpointTypes());
+    }
+
+    [Fact]
+    public void WhenAColorSwitchSupportedReportSetsBits_ThenBitNOfTheFirstByteIsComponentN()
+    {
+        // Act
+        var report = Decode<SwitchColorSupportedReport>(0x33, 0x02, 0x1C, 0x01);
+
+        // Assert
+        Assert.Equal<byte>([2, 3, 4, 8], report.GetSupportedColorComponents());
+    }
+
+    [Fact]
+    public void WhenAHumidityControlSetpointSupportedReportSetsBits_ThenBitNIsTypeNWithoutBitZero()
+    {
+        // Act
+        var report = Decode<HumidityControlSetpointSupportedReport>(0x64, 0x05, 0x0B);
+
+        // Assert
+        Assert.Equal<HumidityControlSetpointSetpointType>([HumidityControlSetpointSetpointType.Humidifier, HumidityControlSetpointSetpointType.Auto], report.GetSupportedSetpointTypes());
+    }
+
+    [Fact]
     public void WhenASupportedBitMaskIsLongerThanTheTypesAByteCanHold_ThenTheTypesAboveByteMaxValueAreLeftOut()
     {
         // Arrange

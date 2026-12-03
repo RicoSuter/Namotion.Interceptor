@@ -3734,6 +3734,7 @@ namespace Namotion.ZWave.CommandClasses
         public void EncodePayload(System.Buffers.IBufferWriter<byte> buffer, byte version) { }
         public bool Equals(Namotion.ZWave.CommandClasses.HumidityControlSetpointSupportedReport? other) { }
         public override int GetHashCode() { }
+        public System.Collections.Immutable.ImmutableArray<Namotion.ZWave.CommandClasses.HumidityControlSetpointSetpointType> GetSupportedSetpointTypes() { }
         public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.HumidityControlSetpointSupportedReport? command) { }
     }
     public interface IZWaveCommand
@@ -9178,6 +9179,7 @@ namespace Namotion.ZWave.CommandClasses
         public static byte CommandId { get; }
         public static byte MinimumVersion { get; }
         public void EncodePayload(System.Buffers.IBufferWriter<byte> buffer, byte version) { }
+        public System.Collections.Immutable.ImmutableArray<byte> GetSupportedColorComponents() { }
         public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.SwitchColorSupportedReport? command) { }
     }
     public sealed class SwitchMultilevelApi : Namotion.ZWave.CommandClasses.ZWaveCommandClassApi
@@ -10076,6 +10078,7 @@ namespace Namotion.ZWave.CommandClasses
         public void EncodePayload(System.Buffers.IBufferWriter<byte> buffer, byte version) { }
         public bool Equals(Namotion.ZWave.CommandClasses.ThermostatSetpointSupportedReport? other) { }
         public override int GetHashCode() { }
+        public System.Collections.Immutable.ImmutableArray<Namotion.ZWave.CommandClasses.ThermostatSetpointSetpointType> GetSupportedSetpointTypes() { }
         public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.ThermostatSetpointSupportedReport? command) { }
     }
     public sealed class TimeDateGet : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.TimeDateGet>, System.IEquatable<Namotion.ZWave.CommandClasses.TimeDateGet>
