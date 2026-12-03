@@ -125,7 +125,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
         // Arrange
         await using var test = await AgentTestContext<FakeAgent>.StartAsync(
             services => new FakeAgent(services),
-            agent => agent.WatchPaths = ["Humidity", "/Other/Status"]);
+            agent => agent.WatchPaths = ["/Humidity", "/Other/Status"]);
         var other = new FakeAgent(test.Services);
         test.Root.Children = new Dictionary<string, IInterceptorSubject>(test.Root.Children) { ["Other"] = other };
         test.Root.Humidity = 55;
@@ -156,7 +156,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
             Deny = [new PermissionRule { Paths = ["Devices/Cellar/**"], Actions = [PermissionAction.Read] }]
         }));
         AddDevices(graph);
-        var agent = new FakeAgent(graph.AgentServices) { Roles = ["nocellar"], WatchPaths = ["Devices"], MinRunInterval = TimeSpan.Zero };
+        var agent = new FakeAgent(graph.AgentServices) { Roles = ["nocellar"], WatchPaths = ["/Devices"], MinRunInterval = TimeSpan.Zero };
         await AttachAndWaitForStartAsync(graph, agent);
 
         // Act
@@ -181,7 +181,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
         }));
         AddDevices(graph);
         var logger = new RecordingLogger();
-        var agent = new FakeAgent(graph.AgentServices, logger) { Roles = ["nocellar"], WatchPaths = ["Devices"], MinRunInterval = TimeSpan.Zero };
+        var agent = new FakeAgent(graph.AgentServices, logger) { Roles = ["nocellar"], WatchPaths = ["/Devices"], MinRunInterval = TimeSpan.Zero };
         await AttachAndWaitForStartAsync(graph, agent);
         var devices = (AgentTestRoot)graph.Root.Children["Devices"];
 
