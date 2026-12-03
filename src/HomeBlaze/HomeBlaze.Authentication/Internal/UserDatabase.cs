@@ -162,16 +162,13 @@ internal static class UserDatabase
 
     private static async Task<CommitResult> ResetPasswordAsync(UserManager<ApplicationUser> userManager, ApplicationUser user, TimeProvider timeProvider)
     {
-        // Removing and adding a password both renew the security stamp, which ends the sessions of the user.
-        if (IdentityStorage.GetError(await userManager.RemovePasswordAsync(user)) is { } error)
-        {
-            return new CommitResult(error);
-        }
-
         user.AllowsEmptyPassword = false;
         var password = PrepareInitialPassword(user, timeProvider);
-        var addError = IdentityStorage.GetError(await userManager.AddPasswordAsync(user, password));
-        return addError is null ? new CommitResult(null, password) : new CommitResult($"The initial password could not be stored: {addError}");
+        // Replaced in one save, which renews the security stamp and so ends the sessions of the user: Identity adds a
+        // password only to a user without one.
+        user.PasswordHash = null;
+        var error = IdentityStorage.GetError(await userManager.AddPasswordAsync(user, password));
+        return error is null ? new CommitResult(null, password) : new CommitResult($"The initial password could not be stored: {error}");
     }
 
     // Creates a random initial password for the user, which expires and must be changed, without storing it.

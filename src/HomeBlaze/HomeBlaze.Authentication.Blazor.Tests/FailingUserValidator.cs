@@ -5,7 +5,7 @@ namespace HomeBlaze.Authentication.Blazor.Tests;
 
 /// <summary>
 /// While <see cref="IsRefusing"/>, refuses to store a user who has a password and need not change it, which fails the
-/// save that adds a required password, after the old one was removed.
+/// save that sets a required password.
 /// </summary>
 internal sealed class FailingUserValidator : IUserValidator<ApplicationUser>
 {

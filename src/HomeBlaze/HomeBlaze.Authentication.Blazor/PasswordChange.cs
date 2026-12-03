@@ -89,7 +89,7 @@ internal sealed class PasswordChange(
     // Why the password cannot be set before anything is stored, or null.
     private async Task<string?> GetRefusalAsync(ApplicationUser user, bool requiresCurrentPassword, string newPassword, string confirmPassword)
     {
-        if (!requiresCurrentPassword && user.IsInitialPasswordExpired(timeProvider.GetUtcNow()))
+        if (user.IsInitialPasswordExpired(timeProvider.GetUtcNow()))
         {
             return PasswordSignIn.InitialPasswordExpiredMessage;
         }
@@ -116,11 +116,10 @@ internal sealed class PasswordChange(
         return null;
     }
 
-    // Each step stores the user with a new security stamp, which ends the other sessions of the user. Replacing a
-    // password takes two saves, so in one transaction: a user stored without the new password would be left with none.
+    // Stores the password, and for a required one the cleared requirement, in one save each with a new security stamp,
+    // which ends the other sessions of the user. When it fails, nothing is stored and the user is reloaded as stored.
     private async Task<IdentityResult> StorePasswordAsync(ApplicationUser user, bool requiresCurrentPassword, string currentPassword, string newPassword)
     {
-        await using var transaction = await database.Database.BeginTransactionAsync();
         IdentityResult result;
         if (requiresCurrentPassword)
         {
@@ -129,22 +128,17 @@ internal sealed class PasswordChange(
         else
         {
             user.ClearRequiredPasswordChange();
-            result = await userManager.RemovePasswordAsync(user);
-            if (result.Succeeded)
-            {
-                result = await userManager.AddPasswordAsync(user, newPassword);
-            }
+            // Replaced in the same save: Identity adds a password only to a user without one.
+            user.PasswordHash = null;
+            result = await userManager.AddPasswordAsync(user, newPassword);
         }
 
-        if (result.Succeeded)
+        if (!result.Succeeded)
         {
-            await transaction.CommitAsync();
-            return result;
+            // The attempt changed the user in memory, such as its stamp, which a session signed in with it would carry.
+            await database.Entry(user).ReloadAsync();
         }
 
-        await transaction.RollbackAsync();
-        // The failed steps changed the user in memory, such as its stamp, which a session signed in with it would carry.
-        await database.Entry(user).ReloadAsync();
         return result;
     }
 

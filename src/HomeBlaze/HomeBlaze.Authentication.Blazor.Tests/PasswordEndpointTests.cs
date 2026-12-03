@@ -295,16 +295,17 @@ public class PasswordEndpointTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task WhenTheLastSaveOfARequiredPasswordFails_ThenNothingIsStoredAndTheSessionCanSetItAgain(bool hasInitialPassword)
+    public async Task WhenTheSaveOfARequiredPasswordFails_ThenNothingIsStoredAndTheSessionCanSetItAgain(bool hasInitialPassword)
     {
         // Arrange
         await using var host = await AuthenticationTestHost.StartAsync();
         using var browser = host.CreateBrowser();
         var userName = await SignInToSetPasswordAsync(host, browser, hasInitialPassword);
-        var hashBefore = (await FindStoredUserAsync(host, userName)).PasswordHash;
+        var before = await FindStoredUserAsync(host, userName);
         host.FailingUserValidator.IsRefusing = true;
         var refused = await SetPasswordAsync(browser, Password);
-        var hashAfterRefusal = (await FindStoredUserAsync(host, userName)).PasswordHash;
+        var afterRefusal = await FindStoredUserAsync(host, userName);
+        var mustChangeAfterRefusal = host.GetUser(userName).MustChangePassword;
         host.FailingUserValidator.IsRefusing = false;
 
         // Act
@@ -312,7 +313,10 @@ public class PasswordEndpointTests
 
         // Assert
         Assert.Equal([FailingUserValidator.Error], await TestBrowser.GetAccountErrorsAsync(refused));
-        Assert.Equal(hashBefore, hashAfterRefusal);
+        Assert.Equal(
+            (before.PasswordHash, before.SecurityStamp, before.AllowsEmptyPassword, before.InitialPasswordExpiry),
+            (afterRefusal.PasswordHash, afterRefusal.SecurityStamp, afterRefusal.AllowsEmptyPassword, afterRefusal.InitialPasswordExpiry));
+        Assert.True(mustChangeAfterRefusal);
         Assert.Equal("/", await TestBrowser.GetAccountRedirectAsync(response));
         Assert.Equal(HttpStatusCode.OK, (await browser.GetAsync("/protected")).StatusCode);
     }
