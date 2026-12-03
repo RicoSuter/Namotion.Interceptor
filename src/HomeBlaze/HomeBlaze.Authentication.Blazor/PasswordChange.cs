@@ -23,7 +23,6 @@ internal enum PasswordChangeOutcome
 /// their other sessions. Scoped per request.
 /// </summary>
 internal sealed class PasswordChange(
-    AuthenticationDbContext database,
     UserManager<ApplicationUser> userManager,
     SignInManager<ApplicationUser> signInManager,
     UserStore userStore,
@@ -116,30 +115,19 @@ internal sealed class PasswordChange(
         return null;
     }
 
-    // Stores the password, and for a required one the cleared requirement, in one save each with a new security stamp,
-    // which ends the other sessions of the user. When it fails, nothing is stored and the user is reloaded as stored.
+    // Stores the password, and for a required one the cleared requirement, in one save with a new security stamp, which
+    // ends the other sessions of the user. When it fails, nothing is stored.
     private async Task<IdentityResult> StorePasswordAsync(ApplicationUser user, bool requiresCurrentPassword, string currentPassword, string newPassword)
     {
-        IdentityResult result;
         if (requiresCurrentPassword)
         {
-            result = await userManager.ChangePasswordAsync(user, currentPassword, newPassword);
-        }
-        else
-        {
-            user.ClearRequiredPasswordChange();
-            // Replaced in the same save: Identity adds a password only to a user without one.
-            user.PasswordHash = null;
-            result = await userManager.AddPasswordAsync(user, newPassword);
+            return await userManager.ChangePasswordAsync(user, currentPassword, newPassword);
         }
 
-        if (!result.Succeeded)
-        {
-            // The attempt changed the user in memory, such as its stamp, which a session signed in with it would carry.
-            await database.Entry(user).ReloadAsync();
-        }
-
-        return result;
+        user.ClearRequiredPasswordChange();
+        // Replaced in the same save: Identity adds a password only to a user without one.
+        user.PasswordHash = null;
+        return await userManager.AddPasswordAsync(user, newPassword);
     }
 
     // A wrong current password counts as a failed sign-in. The lockout it starts is refused as one found before the
