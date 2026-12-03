@@ -176,7 +176,15 @@ internal sealed class PermissionsTestGraph : IAsyncDisposable
         {
             var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
             var user = (await userManager.FindByNameAsync(TestUserName))!;
-            user.MustChangePassword = mustChangePassword;
+            if (mustChangePassword)
+            {
+                user.InitialPasswordExpiry = DateTimeOffset.UtcNow + UserChangeResult.InitialPasswordLifetime;
+            }
+            else
+            {
+                user.ClearRequiredPasswordChange();
+            }
+
             Assert.True((await userManager.UpdateAsync(user)).Succeeded);
             userId = user.Id;
         }

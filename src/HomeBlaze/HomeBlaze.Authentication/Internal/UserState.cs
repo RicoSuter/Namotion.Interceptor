@@ -22,6 +22,7 @@ internal sealed record UserEntry
 
     public DateTimeOffset? LockoutEnd { get; init; }
 
+    /// <summary>Whether a session of the user may do nothing but set a password, see <see cref="ApplicationUser.MustChangePassword"/>.</summary>
     public bool MustChangePassword { get; init; }
 
     /// <summary>Whether the user signs in with an empty password, as the seeded administrator does until they set one.</summary>
@@ -33,12 +34,6 @@ internal sealed record UserEntry
 
     /// <summary>The security stamp as stored; it must follow every change of the stored one, or the sessions of the user are refused.</summary>
     public string? SecurityStamp { get; init; }
-
-    /// <summary>
-    /// Whether a session of the user may do nothing but set a password: the user must change it, or signs in with an empty
-    /// one, which confines the session even where <see cref="MustChangePassword"/> is false, such as in a database edited by hand.
-    /// </summary>
-    public bool RequiresPasswordChange => MustChangePassword || AllowsEmptyPassword;
 
     public bool IsLockedOut(DateTimeOffset now) => LockoutEnd > now;
 

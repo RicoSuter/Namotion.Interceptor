@@ -1,4 +1,3 @@
-using HomeBlaze.Authentication.Internal;
 using HomeBlaze.Authorization;
 using Xunit;
 
@@ -234,6 +233,6 @@ public class McpClientKeyTests
     private static async Task<string?> GetStoredHashAsync(AuthenticationTestGraph graph)
     {
         var mcp = (await graph.UserManager.FindByNameAsync(NameRules.McpUserName))!;
-        return await graph.UserManager.GetAuthenticationTokenAsync(mcp, IdentityStorage.TokenLoginProvider, McpClientKey.TokenName);
+        return await graph.UserManager.GetAuthenticationTokenAsync(mcp, McpClientKey.TokenLoginProvider, McpClientKey.TokenName);
     }
 }

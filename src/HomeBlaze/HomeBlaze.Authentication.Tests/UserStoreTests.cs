@@ -21,12 +21,10 @@ public class UserStoreTests
         // Assert
         Assert.True(result.Succeeded, result.Error);
         Assert.Equal(20, result.InitialPassword?.Length);
-        var (stored, isPassword, tokenCount) = await graph.GetStoredUserAsync("mom", result.InitialPassword!);
+        var (stored, isPassword) = await graph.GetStoredUserAsync("mom", result.InitialPassword!);
         Assert.True(isPassword);
         Assert.True(stored.MustChangePassword);
-        Assert.False(stored.AllowsEmptyPassword);
         Assert.Equal(graph.Time.GetUtcNow() + UserChangeResult.InitialPasswordLifetime, stored.InitialPasswordExpiry);
-        Assert.Equal(0, tokenCount);
         var user = graph.Authorization.Users["mom"];
         Assert.Equal([BuiltInRoles.OperatorName], user.Roles);
         Assert.True(user.MustChangePassword);
@@ -138,14 +136,14 @@ public class UserStoreTests
         var administration = graph.AdministrationAs(graph.AdminUserId);
         await administration.AddUserAsync("mom", null, [BuiltInRoles.ReaderName], CancellationToken.None);
         var momId = graph.UserStore.GetUserId("mom")!;
-        var before = await graph.CountRolesAndTokensAsync(momId);
+        var before = await graph.CountRolesAsync(momId);
 
         // Act
         await administration.RemoveAsync("mom", CancellationToken.None);
 
         // Assert
-        Assert.Equal((1, 0), before);
-        Assert.Equal((0, 0), await graph.CountRolesAndTokensAsync(momId));
+        Assert.Equal(1, before);
+        Assert.Equal(0, await graph.CountRolesAsync(momId));
     }
 
     [Fact]
@@ -480,7 +478,7 @@ public class UserStoreTests
 
         // Assert
         Assert.True(result.Succeeded, result.Error);
-        var (stored, isPassword, _) = await graph.GetStoredUserAsync("mom", result.InitialPassword!);
+        var (stored, isPassword) = await graph.GetStoredUserAsync("mom", result.InitialPassword!);
         Assert.True(isPassword);
         Assert.False((await graph.GetStoredUserAsync("mom", "Correct-Horse-1")).IsPassword);
         Assert.Equal(graph.Time.GetUtcNow() + UserChangeResult.InitialPasswordLifetime, stored.InitialPasswordExpiry);
@@ -792,7 +790,6 @@ public class UserStoreTests
         await graph.SetPasswordAsync("mom", "Correct-Horse-1");
         var momId = graph.UserStore.GetUserId("mom")!;
         var stampBefore = await graph.GetSecurityStampAsync(momId);
-        var (_, _, tokensBefore) = await graph.GetStoredUserAsync("mom", "Correct-Horse-1");
         graph.FailUserUpdatesWhen = user => user.MustChangePassword;
 
         // Act
@@ -803,10 +800,9 @@ public class UserStoreTests
         Assert.False(result.Succeeded);
         Assert.Null(result.InitialPassword);
         Assert.Contains("The initial password could not be stored", result.Error);
-        var (user, isPassword, tokensAfter) = await graph.GetStoredUserAsync("mom", "Correct-Horse-1");
+        var (user, isPassword) = await graph.GetStoredUserAsync("mom", "Correct-Horse-1");
         Assert.True(isPassword);
         Assert.False(user.MustChangePassword);
-        Assert.Equal(tokensBefore, tokensAfter);
         Assert.Equal(stampBefore, await graph.GetSecurityStampAsync(momId));
         Assert.False(graph.Authorization.Users["mom"].MustChangePassword);
     }
@@ -819,27 +815,6 @@ public class UserStoreTests
 
         // Assert
         Assert.True(graph.UserStore.IsSeededAdministratorUnclaimed);
-    }
-
-    [Fact]
-    public async Task WhenAUserAllowsAnEmptyPasswordButNeedNotChangeIt_ThenTheirSessionGoesOnButMustChangeIt()
-    {
-        // Arrange
-        await using var graph = await AuthenticationTestGraph.CreateAsync();
-        var userManager = graph.UserManager;
-        var admin = (await userManager.FindByIdAsync(graph.AdminUserId))!;
-        admin.MustChangePassword = false;
-        Assert.True((await userManager.UpdateAsync(admin)).Succeeded);
-        await graph.UserStore.RefreshUserAsync(graph.AdminUserId, CancellationToken.None);
-        var stamp = await graph.GetSecurityStampAsync(graph.AdminUserId);
-
-        // Act
-        var isSessionAllowed = graph.UserStore.IsSessionAllowed(graph.AdminUserId, stamp);
-        var requiresPasswordChange = graph.UserStore.RequiresPasswordChange(graph.AdminUserId);
-
-        // Assert
-        Assert.True(isSessionAllowed);
-        Assert.True(requiresPasswordChange);
     }
 
     [Fact]

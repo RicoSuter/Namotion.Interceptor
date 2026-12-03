@@ -13,12 +13,13 @@ internal static class AccountTestForms
 
     public const string InitialPasswordExpired = "This initial password has expired. Ask an administrator to reset your password.";
 
-    public static Task<HttpResponseMessage> SignInAsync(TestBrowser browser, string userName, string password, string? returnUrl = null) =>
+    public static Task<HttpResponseMessage> SignInAsync(TestBrowser browser, string userName, string password, string? returnUrl = null, bool rememberMe = false) =>
         browser.PostAccountFormAsync(AccountEndpoints.SignInPath, new Dictionary<string, string>
         {
             ["userName"] = userName,
             ["password"] = password,
-            ["returnUrl"] = returnUrl ?? string.Empty
+            ["returnUrl"] = returnUrl ?? string.Empty,
+            ["rememberMe"] = rememberMe ? "true" : string.Empty
         });
 
     public static Task<HttpResponseMessage> SetPasswordAsync(TestBrowser browser, string newPassword, string? confirmPassword = null, string currentPassword = "") =>

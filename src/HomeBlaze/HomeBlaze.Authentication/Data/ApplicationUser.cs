@@ -14,9 +14,6 @@ public class ApplicationUser : IdentityUser
     [MaxLength(NameRules.MaximumDisplayNameLength)]
     public string? DisplayName { get; set; }
 
-    /// <summary>Whether the user may do nothing but set a password until they set one.</summary>
-    public bool MustChangePassword { get; set; }
-
     /// <summary>
     /// Whether the user may sign in with an empty password: only the seeded administrator, until a password is set.
     /// </summary>
@@ -31,6 +28,12 @@ public class ApplicationUser : IdentityUser
     /// </summary>
     public DateTimeOffset? InitialPasswordExpiry { get; set; }
 
+    /// <summary>
+    /// Whether the user may do nothing but set a password until they set one: they hold an initial password or may sign in
+    /// with an empty one.
+    /// </summary>
+    public bool MustChangePassword => InitialPasswordExpiry is not null || AllowsEmptyPassword;
+
     /// <summary>The time of the last successful sign-in.</summary>
     public DateTimeOffset? LastLogin { get; set; }
 
@@ -39,6 +42,13 @@ public class ApplicationUser : IdentityUser
 
     /// <summary>Whether the user holds an initial password that expired before <paramref name="now"/>.</summary>
     public bool IsInitialPasswordExpired(DateTimeOffset now) => now > InitialPasswordExpiry;
+
+    /// <summary>Records that the user set their own password, which ends <see cref="MustChangePassword"/>; does not store the user.</summary>
+    public void ClearRequiredPasswordChange()
+    {
+        InitialPasswordExpiry = null;
+        AllowsEmptyPassword = false;
+    }
 
     /// <summary>Whether <paramref name="lockoutEnd"/> is <see cref="AdministratorLockoutEnd"/>.</summary>
     internal static bool IsAdministratorLockoutEnd(DateTimeOffset? lockoutEnd) => lockoutEnd == AdministratorLockoutEnd;

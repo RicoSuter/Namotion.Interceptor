@@ -15,6 +15,9 @@ namespace HomeBlaze.Authentication;
 /// </summary>
 internal static class McpClientKey
 {
+    /// <summary>The login provider of the token in Identity's user tokens.</summary>
+    internal const string TokenLoginProvider = "HomeBlaze";
+
     internal const string TokenName = "McpKey";
 
     private const string Prefix = "hb_";
@@ -30,7 +33,7 @@ internal static class McpClientKey
 
         var key = Prefix + Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
         var error = IdentityStorage.GetError(
-            await userManager.SetAuthenticationTokenAsync(mcpUser, IdentityStorage.TokenLoginProvider, TokenName, Hash(key)));
+            await userManager.SetAuthenticationTokenAsync(mcpUser, TokenLoginProvider, TokenName, Hash(key)));
         return error is null ? (key, null) : (null, error);
     }
 
@@ -40,7 +43,7 @@ internal static class McpClientKey
         ArgumentNullException.ThrowIfNull(userManager);
         ArgumentNullException.ThrowIfNull(mcpUser);
 
-        return IdentityStorage.GetError(await userManager.RemoveAuthenticationTokenAsync(mcpUser, IdentityStorage.TokenLoginProvider, TokenName));
+        return IdentityStorage.GetError(await userManager.RemoveAuthenticationTokenAsync(mcpUser, TokenLoginProvider, TokenName));
     }
 
     /// <summary>
@@ -51,6 +54,6 @@ internal static class McpClientKey
         storedHash is not null &&
         CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(storedHash), Encoding.ASCII.GetBytes(Hash(presented)));
 
-    /// <summary>Gets the stored form of <paramref name="key"/>.</summary>
-    internal static string Hash(string key) => IdentityStorage.Hash(key);
+    /// <summary>Gets the stored form of <paramref name="key"/>: its SHA-256 hash in hexadecimal.</summary>
+    internal static string Hash(string key) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)));
 }

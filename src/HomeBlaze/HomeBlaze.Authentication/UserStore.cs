@@ -180,7 +180,7 @@ public sealed class UserStore : IMcpClientAccess
     {
         ArgumentNullException.ThrowIfNull(userId);
 
-        return !_state.ById.TryGetValue(userId, out var user) || user.RequiresPasswordChange;
+        return !_state.ById.TryGetValue(userId, out var user) || user.MustChangePassword;
     }
 
     /// <summary>Gets the id of the user named <paramref name="userName"/>, or null.</summary>

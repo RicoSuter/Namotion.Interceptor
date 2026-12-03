@@ -33,6 +33,7 @@ public sealed class AccountDialogTests : AccountComponentsTestContext
         Assert.Equal("/pages/a", form.QuerySelector("input[name=returnUrl]")?.GetAttribute("value"));
         Assert.Equal("new-password", form.QuerySelector("input[name=newPassword]")?.GetAttribute("autocomplete"));
         Assert.Null(form.QuerySelector("input[name=newPassword]")?.GetAttribute("value"));
+        Assert.Equal("current-password", form.QuerySelector("input[name=currentPassword]")?.GetAttribute("autocomplete"));
         Assert.Equal("account/logout", provider.Find("form[data-testid=account-sign-out]").GetAttribute("action"));
         Assert.NotEmpty(provider.FindAll(".mud-dialog .mud-button-close"));
     }
@@ -77,22 +78,6 @@ public sealed class AccountDialogTests : AccountComponentsTestContext
         Assert.Empty(provider.FindAll("[data-testid=account-display-name]"));
         Assert.Equal(PermissionsTestGraph.TestUserName, provider.Find("[data-testid=account-name]").TextContent);
         Assert.True(string.IsNullOrEmpty(provider.Find("input[name=displayName]").GetAttribute("value")));
-    }
-
-    [Fact]
-    public async Task WhenThePersonHasAPassword_ThenTheAccountDialogAsksForTheCurrentOne()
-    {
-        // Arrange
-        // Added with an initial password, and no longer required to change it.
-        await UseGraphAsync(roles: [BuiltInRoles.ReaderName]);
-        var provider = RenderDialogProvider();
-
-        // Act
-        await provider.InvokeAsync(() => AccountDialog.ShowAsync(Services.GetRequiredService<IDialogService>(), "/"));
-
-        // Assert
-        await provider.WaitForAssertionAsync(() => Assert.NotEmpty(provider.FindAll("[data-testid=account-password-form]")));
-        Assert.Equal("current-password", provider.Find("input[name=currentPassword]").GetAttribute("autocomplete"));
     }
 
     [Fact]

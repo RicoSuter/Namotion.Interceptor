@@ -256,7 +256,7 @@ public class PlaywrightFixture : IAsyncLifetime
         await ServerServices.GetRequiredService<UserStore>().LoadAsync(CancellationToken.None);
     }
 
-    // Through Identity, as the password endpoint stores a password, so that the person signs in without setting one first.
+    // Hashed by Identity, as the password endpoint stores a password, so that the person signs in without setting one first.
     private async Task SetPasswordAsync(string userName)
     {
         await using var scope = ServerServices.CreateAsyncScope();
@@ -264,15 +264,8 @@ public class PlaywrightFixture : IAsyncLifetime
         var user = await userManager.FindByNameAsync(userName)
             ?? throw new InvalidOperationException($"The user {userName} does not exist");
 
-        if (await userManager.HasPasswordAsync(user))
-        {
-            ThrowIfFailed(await userManager.RemovePasswordAsync(user), userName);
-        }
-
-        ThrowIfFailed(await userManager.AddPasswordAsync(user, Password), userName);
-        user.MustChangePassword = false;
-        user.InitialPasswordExpiry = null;
-        user.AllowsEmptyPassword = false;
+        user.PasswordHash = userManager.PasswordHasher.HashPassword(user, Password);
+        user.ClearRequiredPasswordChange();
         ThrowIfFailed(await userManager.UpdateSecurityStampAsync(user), userName);
         await ServerServices.GetRequiredService<UserStore>().RefreshUserAsync(user.Id, CancellationToken.None);
     }

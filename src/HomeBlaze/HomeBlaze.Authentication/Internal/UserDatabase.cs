@@ -41,7 +41,7 @@ internal static class UserDatabase
         var mcpKeyHash = mcpUserId is null
             ? null
             : await context.UserTokens.AsNoTracking()
-                .Where(token => token.UserId == mcpUserId && token.LoginProvider == IdentityStorage.TokenLoginProvider && token.Name == McpClientKey.TokenName)
+                .Where(token => token.UserId == mcpUserId && token.LoginProvider == McpClientKey.TokenLoginProvider && token.Name == McpClientKey.TokenName)
                 .Select(token => token.Value)
                 .FirstOrDefaultAsync(cancellationToken);
 
@@ -163,26 +163,20 @@ internal static class UserDatabase
 
     private static async Task<CommitResult> ResetPasswordAsync(UserManager<ApplicationUser> userManager, ApplicationUser user, TimeProvider timeProvider)
     {
-        if (await userManager.HasPasswordAsync(user) && IdentityStorage.GetError(await userManager.RemovePasswordAsync(user)) is { } error)
+        // Removing and adding a password both renew the security stamp, which ends the sessions of the user.
+        if (IdentityStorage.GetError(await userManager.RemovePasswordAsync(user)) is { } error)
         {
             return new CommitResult(error);
         }
 
         user.AllowsEmptyPassword = false;
-        var initialPassword = await SetInitialPasswordAsync(userManager, user, timeProvider);
-        if (initialPassword.Error is not null)
-        {
-            return initialPassword;
-        }
-
-        return IdentityStorage.GetError(await userManager.UpdateSecurityStampAsync(user)) is { } stampError ? new CommitResult(stampError) : initialPassword;
+        return await SetInitialPasswordAsync(userManager, user, timeProvider);
     }
 
     // Gives the user, who has no password, a random one that expires and must be changed, and stores the user.
     private static async Task<CommitResult> SetInitialPasswordAsync(UserManager<ApplicationUser> userManager, ApplicationUser user, TimeProvider timeProvider)
     {
-        var password = Convert.ToHexString(RandomNumberGenerator.GetBytes(10));
-        user.MustChangePassword = true;
+        var password = RandomNumberGenerator.GetHexString(20);
         user.InitialPasswordExpiry = timeProvider.GetUtcNow().Add(UserChangeResult.InitialPasswordLifetime);
         var error = IdentityStorage.GetError(await userManager.AddPasswordAsync(user, password));
         return error is null ? new CommitResult(null, password) : new CommitResult($"The initial password could not be stored: {error}");

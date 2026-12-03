@@ -27,6 +27,9 @@ internal sealed partial class TestBrowser : IDisposable
     /// <summary>Whether the session cookie is set.</summary>
     public bool HasSessionCookie => _cookies.GetCookies(_baseAddress)[SessionCookieName] is not null;
 
+    /// <summary>Whether the session cookie outlives the browser, as it has an expiry.</summary>
+    public bool IsSessionCookiePersistent => _cookies.GetCookies(_baseAddress)[SessionCookieName]?.Expires > DateTime.MinValue;
+
     /// <summary>The value of the session cookie, or null when it is not set.</summary>
     public string? SessionCookieValue => _cookies.GetCookies(_baseAddress)[SessionCookieName]?.Value;
 
