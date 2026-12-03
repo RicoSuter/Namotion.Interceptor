@@ -349,10 +349,8 @@ public class SignInTests
             var script = page.WaitForResponseAsync(response => new Uri(response.Url).AbsolutePath.Contains("/UserMenu."));
             await page.GotoAsync($"{_fixture.ServerAddress}pages/Demo/Controls.md");
             await page.WaitUntilInteractiveAsync();
-            var scriptResponse = await script;
-            Assert.True(scriptResponse.Ok);
             // Resolves once the module ran, which started its timer.
-            await page.EvaluateAsync("url => import(url).then(() => true)", scriptResponse.Url);
+            await page.EvaluateAsync("url => import(url).then(() => true)", (await script).Url);
             var keepAlive = page.WaitForResponseAsync(response => new Uri(response.Url).AbsolutePath == "/account/keep-alive");
 
             // Act

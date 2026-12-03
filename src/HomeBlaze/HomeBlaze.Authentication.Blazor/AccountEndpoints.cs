@@ -10,9 +10,9 @@ using Microsoft.Extensions.DependencyInjection;
 namespace HomeBlaze.Authentication.Blazor;
 
 /// <summary>
-/// The account endpoints, which the dialogs of the app post their forms to, and which an open page requests to keep its
-/// session alive, as only a request, not a circuit, can set or renew the session cookie. Each form endpoint answers in
-/// JSON: <c>{ "redirect": url }</c> to load next, or <c>{ "errors": [messages] }</c> with 400.
+/// The account endpoints, which the dialogs of the app post their forms to, as only a request, not a circuit, can set the
+/// session cookie. Each answers in JSON: <c>{ "redirect": url }</c> to load next, or <c>{ "errors": [messages] }</c> with
+/// 400.
 /// </summary>
 public static class AccountEndpoints
 {
@@ -49,8 +49,8 @@ public static class AccountEndpoints
     /// redirects to the safe return URL, or to the root with 401 when the session is refused before the endpoint.</item>
     /// <item><c>POST</c> <see cref="LogoutPath"/>, which signs the person out and redirects to the root; a request that is
     /// not signed in, such as one whose session expired, is redirected without a token.</item>
-    /// <item><c>GET</c> <see cref="KeepAlivePath"/>, which answers 204 to a signed-in session, whose cookie the sliding
-    /// expiration renews as for any request, and 401 without a redirect to any other request, never cached; the pipeline
+    /// <item><c>GET</c> <see cref="KeepAlivePath"/>, which answers 204 without a redirect to every request, signed in or
+    /// not, never cached, so that its answer does not tell another site whether the visitor is signed in; the pipeline
     /// refuses a person who must change their password with 403, see
     /// <see cref="AuthenticationWebExtensions.UseHomeBlazeWebAuthentication"/>.</item>
     /// </list>
@@ -142,7 +142,7 @@ public static class AccountEndpoints
     private static IResult KeepAlive(HttpContext context)
     {
         context.Response.Headers.CacheControl = "no-store";
-        return context.User.Identity?.IsAuthenticated == true ? TypedResults.NoContent() : TypedResults.Unauthorized();
+        return TypedResults.NoContent();
     }
 
     // The form when it is one and holds a valid antiforgery token; otherwise null.

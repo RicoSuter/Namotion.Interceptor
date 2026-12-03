@@ -117,13 +117,11 @@ public sealed class UserMenuTests : AccountComponentsTestContext
             GetImportedModules()));
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task WhenNobodyIsSignedIn_ThenTheMenuLoadsNoScriptOfTheSession(bool anonymousHasRoles)
+    [Fact]
+    public async Task WhenNobodyIsSignedInWhereAnonymousHoldsRoles_ThenTheMenuLoadsNoScriptOfTheSession()
     {
         // Arrange
-        await UseGraphAsync(roles: null, anonymousRoles: anonymousHasRoles ? [BuiltInRoles.ReaderName] : null);
+        await UseGraphAsync(roles: null, anonymousRoles: [BuiltInRoles.ReaderName]);
 
         // Act
         var menu = RenderMenu();

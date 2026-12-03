@@ -58,8 +58,8 @@ else
         if (!_areSessionScriptsLoaded && _user?.Identity?.IsAuthenticated == true)
         {
             _areSessionScriptsLoaded = true;
-            await SessionScripts.LoadSignOutAsync(JsRuntime);
-            await SessionScripts.LoadKeepAliveAsync(JsRuntime);
+            await SessionScripts.LoadAsync(JsRuntime, SessionScripts.SignOutModulePath);
+            await SessionScripts.LoadAsync(JsRuntime, SessionScripts.KeepAliveModulePath);
         }
     }
 

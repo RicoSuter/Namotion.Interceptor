@@ -31,5 +31,5 @@
     public bool IsMenuItem { get; set; }
 
     protected override Task OnAfterRenderAsync(bool firstRender) =>
-        firstRender ? SessionScripts.LoadSignOutAsync(JsRuntime) : Task.CompletedTask;
+        firstRender ? SessionScripts.LoadAsync(JsRuntime, SessionScripts.SignOutModulePath) : Task.CompletedTask;
 }
