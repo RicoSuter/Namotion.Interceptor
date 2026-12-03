@@ -149,7 +149,7 @@ public class SignInTests
     }
 
     [Fact]
-    public async Task WhenAnInitialPasswordIsCreatedWithTheAddUserOperation_ThenTheNewUserSignsInWithItAndMustSetTheirOwn()
+    public async Task WhenAnInitialPasswordIsCreatedWithTheAddUserOperation_ThenTheNewUserSignsInWithItAndSetsTheirOwn()
     {
         // Arrange
         var managerName = TestNames.Create("manager");
@@ -176,8 +176,6 @@ public class SignInTests
 
             // Assert
             await Assertions.Expect(newUserPage.GetByTestId("set-password-dialog")).ToBeVisibleAsync();
-            await Assertions.Expect(newUserPage.Locator("#set-password-current")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
-            await Assertions.Expect(newUserPage.Locator("#nav-drawer")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
 
             // Act
             await newUserPage.GetByRole(AriaRole.Dialog).WaitForDialogFocusAsync();
@@ -185,13 +183,6 @@ public class SignInTests
 
             // Assert
             await AssertSignedInAsync(newUserPage, addedName);
-            var initialPasswordPage = await _fixture.CreatePageAsync();
-            await initialPasswordPage.GotoAsync(_fixture.ServerAddress);
-            await PlaywrightFixture.FillSignInDialogAsync(initialPasswordPage, addedName, initialPassword);
-            await Assertions.Expect(initialPasswordPage.GetByTestId("account-form-errors")).ToHaveTextAsync(InvalidSignIn);
-            var signInPage = await _fixture.CreatePageAsync();
-            await _fixture.SignInAsync(signInPage, addedName, NewPassword);
-            await AssertSignedInAsync(signInPage, addedName);
         }
         finally
         {

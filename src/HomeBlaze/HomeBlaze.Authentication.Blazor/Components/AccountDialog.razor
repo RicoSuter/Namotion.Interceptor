@@ -2,7 +2,6 @@
 @using HomeBlaze.Authorization
 
 @inject CurrentUser CurrentUser
-@inject AccountPasswords Passwords
 
 <MudDialog>
     <DialogContent>
@@ -37,11 +36,8 @@
                        maxlength="@NameRules.MaximumDisplayNameLength" autocomplete="name" />
             </AccountForm>
             <MudText Typo="Typo.subtitle2" Class="mb-2 mt-3">Change your password</MudText>
-            @if (_requiresCurrentPassword is { } requiresCurrentPassword)
-            {
-                <PasswordFields UserName="@_userName" RequiresCurrentPassword="@requiresCurrentPassword" ReturnUrl="@ReturnUrl" SubmitText="Change password"
-                                IdPrefix="account-password" TestId="account-password-form" />
-            }
+            <PasswordFields UserName="@_userName" RequiresCurrentPassword="true" ReturnUrl="@ReturnUrl" SubmitText="Change password"
+                            IdPrefix="account-password" TestId="account-password-form" />
         </div>
     </DialogContent>
     <DialogActions>
@@ -53,7 +49,6 @@
 @code {
     private string? _userName;
     private string? _displayName;
-    private bool? _requiresCurrentPassword;
     private IReadOnlyList<string> _roles = [];
 
     [CascadingParameter]
@@ -80,7 +75,6 @@
         _userName = AuthenticationState is null ? null : (await AuthenticationState).User.Identity?.Name;
         _displayName = CurrentUser.DisplayName;
         _roles = [.. CurrentUser.Roles.Order(StringComparer.Ordinal)];
-        _requiresCurrentPassword = await Passwords.RequiresCurrentPasswordAsync(CurrentUser.UserId);
     }
 
     private void Close() => MudDialog?.Close();

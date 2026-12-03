@@ -291,44 +291,11 @@ public class SignInEndpointTests
     }
 
     [Fact]
-    public async Task WhenTheStoredUserAllowsAnEmptyPasswordButNeedNotChangeIt_ThenTheSessionMustStillChangeIt()
-    {
-        // Arrange
-        await using var host = await AuthenticationTestHost.StartAsync();
-        await using (var scope = host.Services.CreateAsyncScope())
-        {
-            var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-            var admin = (await userManager.FindByNameAsync(AdminSeeding.AdminUserName))!;
-            admin.MustChangePassword = false;
-            Assert.True((await userManager.UpdateAsync(admin)).Succeeded);
-            Assert.True(admin.AllowsEmptyPassword);
-        }
-
-        using var browser = host.CreateBrowser();
-
-        // Act
-        var response = await SignInAsync(browser, AdminSeeding.AdminUserName, string.Empty);
-
-        // Assert
-        Assert.Equal("/", await TestBrowser.GetAccountRedirectAsync(response));
-        Assert.Equal(HttpStatusCode.Forbidden, (await browser.GetAsync("/protected")).StatusCode);
-    }
-
-    [Fact]
     public async Task WhenTheSessionOfAnEmptyPasswordIsCheckedAgainstTheStoredStamp_ThenItMustStillChangeThePassword()
     {
         // Arrange
         var time = new FakeTimeProvider(DateTimeOffset.UtcNow);
         await using var host = await AuthenticationTestHost.StartAsync(time);
-        await using (var scope = host.Services.CreateAsyncScope())
-        {
-            var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-            var admin = (await userManager.FindByNameAsync(AdminSeeding.AdminUserName))!;
-            admin.MustChangePassword = false;
-            Assert.True((await userManager.UpdateAsync(admin)).Succeeded);
-        }
-
-        await host.UserStore.RefreshUserAsync(host.UserStore.GetUserId(AdminSeeding.AdminUserName)!, CancellationToken.None);
         using var browser = host.CreateBrowser();
         Assert.Equal("/", await TestBrowser.GetAccountRedirectAsync(await SignInAsync(browser, AdminSeeding.AdminUserName, string.Empty)));
 
@@ -353,7 +320,7 @@ public class SignInEndpointTests
         {
             var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
             var admin = (await userManager.FindByNameAsync(AdminSeeding.AdminUserName))!;
-            admin.MustChangePassword = true;
+            admin.InitialPasswordExpiry = DateTimeOffset.UtcNow + UserChangeResult.InitialPasswordLifetime;
             Assert.True((await userManager.UpdateAsync(admin)).Succeeded);
         }
 

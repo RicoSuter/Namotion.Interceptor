@@ -1,5 +1,7 @@
 using System.Security.Claims;
+using System.Text;
 using HomeBlaze.Authentication.Data;
+using HomeBlaze.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
@@ -15,7 +17,7 @@ internal enum PasswordSignInOutcome
     /// <summary>The person is signed in, but may do nothing but set a password until they set one.</summary>
     SignedInToSetPassword,
 
-    /// <summary>The attempt is refused, see <see cref="SignInRefusals.Message"/>.</summary>
+    /// <summary>The attempt is refused, see <see cref="PasswordSignIn.RefusalMessage"/>.</summary>
     Refused,
 
     /// <summary>The password is right, but it is an initial password that expired, see <see cref="PasswordSignIn.InitialPasswordExpiredMessage"/>.</summary>
@@ -24,8 +26,8 @@ internal enum PasswordSignInOutcome
 
 /// <summary>
 /// Signs a person in with their user name and password, or the seeded or reset administrator with the empty password
-/// until they set one. Every refusal looks the same, see <see cref="SignInRefusals"/>, but that of a right initial password
-/// that expired. Scoped per request.
+/// until they set one. Every refusal gives <see cref="RefusalMessage"/> and takes the same work whether or not the user
+/// exists, but that of a right initial password that expired. Scoped per request.
 /// </summary>
 internal sealed class PasswordSignIn(
     UserManager<ApplicationUser> userManager,
@@ -35,11 +37,22 @@ internal sealed class PasswordSignIn(
     TimeProvider timeProvider,
     ILogger<PasswordSignIn> logger)
 {
+    /// <summary>The one message of every refused sign-in, so that it reveals neither whether a user exists nor whether they are locked out.</summary>
+    public const string RefusalMessage = "The user name or password is wrong, or the account is locked. Try again later.";
+
     /// <summary>The message of a right initial password that expired.</summary>
     public const string InitialPasswordExpiredMessage = "This initial password has expired. Ask an administrator to reset your password.";
 
+    // Logged in place of a typed name that matches no user, which may be a password typed into the wrong field.
+    private const string UnknownUserName = "(unknown user)";
+
+    private static readonly ApplicationUser DummyUser = new();
+
     // The authentication method Identity's PasswordSignInAsync records.
     private static readonly Claim[] PasswordMethodClaims = [new("amr", "pwd")];
+
+    // Created once with the hasher of the first refusal; a benign race creates it twice at most.
+    private static string? _dummyPasswordHash;
 
     /// <summary>
     /// Signs in the user named <paramref name="userName"/> with <paramref name="password"/> from the request
@@ -51,10 +64,10 @@ internal sealed class PasswordSignIn(
     // also stores the failed access, which an unknown name does not.
     public async Task<PasswordSignInOutcome> SignInAsync(HttpContext context, string userName, string password, bool isPersistent)
     {
-        var user = await SignInRefusals.FindUserAsync(userManager, userName);
+        var user = await FindUserAsync(userName);
         if (user is null || user.IsBuiltIn)
         {
-            SignInRefusals.VerifyDummyPassword(passwordHasher, password);
+            VerifyDummyPassword(passwordHasher, password);
             await RefuseAsync(context, user, wasLockedOut: false);
             return PasswordSignInOutcome.Refused;
         }
@@ -68,7 +81,7 @@ internal sealed class PasswordSignIn(
         // Identity verifies no hash for a user without a password or locked out.
         if (user.PasswordHash is null || wasLockedOut)
         {
-            SignInRefusals.VerifyDummyPassword(passwordHasher, password);
+            VerifyDummyPassword(passwordHasher, password);
         }
 
         var result = await signInManager.CheckPasswordSignInAsync(user, password, lockoutOnFailure: true);
@@ -81,21 +94,11 @@ internal sealed class PasswordSignIn(
         return await SignInWithVerifiedPasswordAsync(context, user, isPersistent);
     }
 
-    private async Task<PasswordSignInOutcome> SignInWithVerifiedPasswordAsync(HttpContext context, ApplicationUser user, bool isPersistent)
+    /// <summary>Logs that <paramref name="user"/> is locked out now and shows it in <paramref name="userStore"/>.</summary>
+    public static async Task LogLockoutAsync(ILogger logger, UserStore userStore, ApplicationUser user)
     {
-        // Only after the password is verified, so that the message reveals nothing to someone who does not know it. The
-        // right password counts as no failed access.
-        if (user.IsInitialPasswordExpired(timeProvider.GetUtcNow()))
-        {
-            AuthenticationEvents.SignInFailed(logger, user.UserName ?? user.Id, SignInRefusals.GetRemoteAddress(context));
-            return PasswordSignInOutcome.InitialPasswordExpired;
-        }
-
-        // A person who must set a password gets a session that ends with the browser, as with the empty password.
-        var mustChangePassword = user.MustChangePassword;
-        await signInManager.SignInWithClaimsAsync(user, isPersistent && !mustChangePassword, PasswordMethodClaims);
-        await SignedInAsync(context, user);
-        return mustChangePassword ? PasswordSignInOutcome.SignedInToSetPassword : PasswordSignInOutcome.SignedIn;
+        AuthenticationEvents.LockedOut(logger, user.UserName ?? user.Id);
+        await userStore.RefreshUserAsync(user.Id, CancellationToken.None);
     }
 
     // Only the seeded or reset administrator, until they set a password. The store confines the session to setting it, see
@@ -104,22 +107,70 @@ internal sealed class PasswordSignIn(
     {
         if (!user.AllowsEmptyPassword || user.PasswordHash is not null || wasLockedOut)
         {
-            SignInRefusals.VerifyDummyPassword(passwordHasher, string.Empty);
+            VerifyDummyPassword(passwordHasher, string.Empty);
             await RefuseAsync(context, user, wasLockedOut);
             return PasswordSignInOutcome.Refused;
         }
 
-        await signInManager.SignInAsync(user, isPersistent: false);
-        await SignedInAsync(context, user);
-        return PasswordSignInOutcome.SignedInToSetPassword;
+        return await SignInWithVerifiedPasswordAsync(context, user, isPersistent: false);
     }
 
-    private async Task SignedInAsync(HttpContext context, ApplicationUser user)
+    private async Task<PasswordSignInOutcome> SignInWithVerifiedPasswordAsync(HttpContext context, ApplicationUser user, bool isPersistent)
     {
+        // Only after the password is verified, so that the message reveals nothing to someone who does not know it. The
+        // right password counts as no failed access.
+        if (user.IsInitialPasswordExpired(timeProvider.GetUtcNow()))
+        {
+            AuthenticationEvents.SignInFailed(logger, user.UserName ?? user.Id, GetRemoteAddress(context));
+            return PasswordSignInOutcome.InitialPasswordExpired;
+        }
+
+        var mustChangePassword = user.MustChangePassword;
+        await signInManager.SignInWithClaimsAsync(user, isPersistent && !mustChangePassword, PasswordMethodClaims);
         await userStore.RecordSignInAsync(user.Id, CancellationToken.None);
-        AuthenticationEvents.SignInSucceeded(logger, user.UserName ?? user.Id, SignInRefusals.GetRemoteAddress(context));
+        AuthenticationEvents.SignInSucceeded(logger, user.UserName ?? user.Id, GetRemoteAddress(context));
+        return mustChangePassword ? PasswordSignInOutcome.SignedInToSetPassword : PasswordSignInOutcome.SignedIn;
     }
 
-    private Task RefuseAsync(HttpContext context, ApplicationUser? user, bool wasLockedOut) =>
-        SignInRefusals.LogAsync(logger, userManager, userStore, context, user, wasLockedOut);
+    // The user named by the typed name trimmed and lowercased, compared ordinally; null when the typed name holds a
+    // character outside ASCII, breaks the NameRules or names no user.
+    private async Task<ApplicationUser?> FindUserAsync(string typedUserName)
+    {
+        // Identity finds a name ignoring case, which maps some letters outside ASCII, such as the Kelvin sign, to ASCII ones.
+        var trimmed = typedUserName.Trim();
+        if (!Ascii.IsValid(trimmed))
+        {
+            return null;
+        }
+
+        var userName = trimmed.ToLowerInvariant();
+        if (NameRules.GetNameError(userName, "user name") is not null)
+        {
+            return null;
+        }
+
+        var user = await userManager.FindByNameAsync(userName);
+        return string.Equals(user?.UserName, userName, StringComparison.Ordinal) ? user : null;
+    }
+
+    // Verifies the password against a fixed hash, so that refusing an attempt without verifying a stored password, such as
+    // for a user who does not exist, takes as long as refusing a wrong password.
+    private static void VerifyDummyPassword(IPasswordHasher<ApplicationUser> passwordHasher, string password)
+    {
+        var dummyHash = _dummyPasswordHash ??= passwordHasher.HashPassword(DummyUser, Guid.NewGuid().ToString());
+        _ = passwordHasher.VerifyHashedPassword(DummyUser, dummyHash, password);
+    }
+
+    // Logs a refused attempt for the user, null when no user has the typed name, and a lockout the attempt started.
+    private async Task RefuseAsync(HttpContext context, ApplicationUser? user, bool wasLockedOut)
+    {
+        if (user is { IsBuiltIn: false } && !wasLockedOut && await userManager.IsLockedOutAsync(user))
+        {
+            await LogLockoutAsync(logger, userStore, user);
+        }
+
+        AuthenticationEvents.SignInFailed(logger, user?.UserName ?? UnknownUserName, GetRemoteAddress(context));
+    }
+
+    private static string GetRemoteAddress(HttpContext context) => context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
 }

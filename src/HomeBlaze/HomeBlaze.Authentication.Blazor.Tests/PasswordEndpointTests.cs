@@ -1,5 +1,8 @@
 using System.Net;
+using HomeBlaze.Authentication.Data;
 using HomeBlaze.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 using static HomeBlaze.Authentication.Blazor.Tests.AccountTestForms;
 
@@ -289,16 +292,28 @@ public class PasswordEndpointTests
         Assert.Equal("/", await TestBrowser.GetAccountRedirectAsync(await SignInAsync(newBrowser, "kid", reset.InitialPassword!)));
     }
 
-    [Fact]
-    public async Task WhenTheLastSaveOfAFirstPasswordFails_ThenNothingIsStoredAndTheSessionCanSetItAgain()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhenTheLastSaveOfARequiredPasswordFails_ThenNothingIsStoredAndTheSessionCanSetItAgain(bool hasInitialPassword)
     {
         // Arrange
         await using var host = await AuthenticationTestHost.StartAsync();
+        var userName = AdminSeeding.AdminUserName;
+        var password = string.Empty;
+        if (hasInitialPassword)
+        {
+            var added = await host.AdministrationAsAdmin.AddUserAsync("mom", null, [BuiltInRoles.ReaderName], CancellationToken.None);
+            Assert.True(added.Succeeded, added.Error);
+            (userName, password) = ("mom", added.InitialPassword!);
+        }
+
         using var browser = host.CreateBrowser();
-        await SignInAsync(browser, AdminSeeding.AdminUserName, string.Empty);
+        Assert.Equal("/", await TestBrowser.GetAccountRedirectAsync(await SignInAsync(browser, userName, password)));
+        var hashBefore = await GetPasswordHashAsync(host, userName);
         host.FailingUserValidator.IsRefusing = true;
         var refused = await SetPasswordAsync(browser, Password);
-        var hadPassword = await HasPasswordAsync(host, AdminSeeding.AdminUserName);
+        var hashAfterRefusal = await GetPasswordHashAsync(host, userName);
         host.FailingUserValidator.IsRefusing = false;
 
         // Act
@@ -306,7 +321,7 @@ public class PasswordEndpointTests
 
         // Assert
         Assert.Equal([FailingUserValidator.Error], await TestBrowser.GetAccountErrorsAsync(refused));
-        Assert.False(hadPassword);
+        Assert.Equal(hashBefore, hashAfterRefusal);
         Assert.Equal("/", await TestBrowser.GetAccountRedirectAsync(response));
         Assert.Equal(HttpStatusCode.OK, (await browser.GetAsync("/protected")).StatusCode);
     }
@@ -328,5 +343,12 @@ public class PasswordEndpointTests
         Assert.Equal("/", await TestBrowser.GetAccountRedirectAsync(response));
         Assert.False(browser.HasSessionCookie);
         Assert.False(await HasPasswordAsync(host, AdminSeeding.AdminUserName));
+    }
+
+    private static async Task<string?> GetPasswordHashAsync(AuthenticationTestHost host, string userName)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        return (await userManager.FindByNameAsync(userName))!.PasswordHash;
     }
 }

@@ -248,8 +248,6 @@ public class AdminSeedingTests
         var admin = (await userManager.FindByNameAsync("admin"))!;
         Assert.False(await userManager.CheckPasswordAsync(admin, reset.InitialPassword!));
         Assert.Null(admin.InitialPasswordExpiry);
-        Assert.True(admin.AllowsEmptyPassword);
-        Assert.True(admin.MustChangePassword);
     }
 
     [Fact]

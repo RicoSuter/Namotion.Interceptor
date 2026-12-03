@@ -69,7 +69,7 @@ public static class AdminSeeding
                     return SeedOutcome.MarkerWithoutUsers;
                 }
 
-                var admin = new ApplicationUser { UserName = AdminUserName, AllowsEmptyPassword = true, MustChangePassword = true, LockoutEnabled = true };
+                var admin = new ApplicationUser { UserName = AdminUserName, AllowsEmptyPassword = true, LockoutEnabled = true };
                 IdentityStorage.ThrowIfFailed(await userManager.CreateAsync(admin));
                 IdentityStorage.ThrowIfFailed(await userManager.AddToRoleAsync(admin, BuiltInRoles.EverythingName));
                 // Before the commit: a marker that cannot be written rolls the admin back, and a commit that fails
@@ -99,8 +99,8 @@ public static class AdminSeeding
     }
 
     /// <summary>
-    /// Creates <see cref="AdminUserName"/> when missing, sets its roles to <see cref="BuiltInRoles.EverythingName"/> alone, clears its
-    /// password and the expiry of an initial password so that it signs in with an empty password and must set one, unlocks it, updates the security stamp
+    /// Creates <see cref="AdminUserName"/> when missing, sets its roles to <see cref="BuiltInRoles.EverythingName"/> alone, removes its
+    /// password, an initial password included, so that it signs in with an empty password and must set one, unlocks it, updates the security stamp
     /// of every user so that every session ends, and writes the seed marker. The missing built-in roles and users are
     /// created too.
     /// </summary>
@@ -133,7 +133,6 @@ public static class AdminSeeding
 
             admin.InitialPasswordExpiry = null;
             admin.AllowsEmptyPassword = true;
-            admin.MustChangePassword = true;
             IdentityStorage.ThrowIfFailed(await userManager.UpdateAsync(admin));
             // Identity refuses to change the lockout end of a user whose lockout is disabled.
             IdentityStorage.ThrowIfFailed(await userManager.SetLockoutEnabledAsync(admin, true));

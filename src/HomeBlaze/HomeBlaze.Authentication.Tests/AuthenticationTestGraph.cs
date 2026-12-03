@@ -1,5 +1,6 @@
 using HomeBlaze.AI.Mcp;
 using HomeBlaze.Authentication.Data;
+using HomeBlaze.Authentication.Internal;
 using HomeBlaze.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -228,26 +229,20 @@ internal sealed class AuthenticationTestGraph : IAsyncDisposable
         await using var scope = _services.CreateAsyncScope();
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
         var user = (await userManager.FindByNameAsync(userName))!;
-        if (await userManager.HasPasswordAsync(user))
-        {
-            Assert.True((await userManager.RemovePasswordAsync(user)).Succeeded);
-        }
-
-        Assert.True((await userManager.AddPasswordAsync(user, password)).Succeeded);
-        user.MustChangePassword = false;
-        user.InitialPasswordExpiry = null;
-        Assert.True((await userManager.UpdateAsync(user)).Succeeded);
+        user.PasswordHash = userManager.PasswordHasher.HashPassword(user, password);
+        user.ClearRequiredPasswordChange();
+        // As setting a password does, which ends the other sessions of the user.
+        Assert.True((await userManager.UpdateSecurityStampAsync(user)).Succeeded);
         await UserStore.LoadAsync(CancellationToken.None);
     }
 
     /// <summary>Gets the stored user named <paramref name="userName"/> and whether <paramref name="password"/> is their password.</summary>
-    public async Task<(ApplicationUser User, bool IsPassword, int TokenCount)> GetStoredUserAsync(string userName, string password)
+    public async Task<(ApplicationUser User, bool IsPassword)> GetStoredUserAsync(string userName, string password)
     {
         await using var scope = _services.CreateAsyncScope();
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        var context = scope.ServiceProvider.GetRequiredService<AuthenticationDbContext>();
         var user = (await userManager.FindByNameAsync(userName))!;
-        return (user, await userManager.CheckPasswordAsync(user, password), await context.UserTokens.CountAsync(token => token.UserId == user.Id));
+        return (user, await userManager.CheckPasswordAsync(user, password));
     }
 
     /// <summary>Gets the user administration of the user with <paramref name="userId"/>; null for nobody signed in.</summary>
@@ -260,11 +255,11 @@ internal sealed class AuthenticationTestGraph : IAsyncDisposable
         return await context.Users.Where(user => user.Id == userId).Select(user => user.SecurityStamp).SingleAsync();
     }
 
-    /// <summary>Counts the stored roles and tokens, such as a key, of the user with <paramref name="userId"/>.</summary>
-    public async Task<(int Roles, int Tokens)> CountRolesAndTokensAsync(string userId)
+    /// <summary>Counts the stored role assignments of the user with <paramref name="userId"/>.</summary>
+    public async Task<int> CountRolesAsync(string userId)
     {
         await using var context = _database.CreateContext();
-        return (await context.UserRoles.CountAsync(role => role.UserId == userId), await context.UserTokens.CountAsync(token => token.UserId == userId));
+        return await context.UserRoles.CountAsync(role => role.UserId == userId);
     }
 
     /// <summary>Gets the names of the built-in role rows of the database.</summary>
@@ -301,15 +296,7 @@ internal sealed class AuthenticationTestGraph : IAsyncDisposable
         services.AddSingleton<TestUserValidator>();
         services.AddSingleton<IUserValidator<ApplicationUser>>(provider => provider.GetRequiredService<TestUserValidator>());
         services.AddDbContext<AuthenticationDbContext>(options => options.UseSqlite($"Data Source={database.Path}"));
-        // The password policy of the app, which the generated initial passwords meet.
-        services.AddIdentityCore<ApplicationUser>(options =>
-            {
-                options.Password.RequiredLength = 10;
-                options.Password.RequireNonAlphanumeric = false;
-                options.Password.RequireUppercase = false;
-                options.Password.RequireLowercase = false;
-                options.Password.RequireDigit = false;
-            })
+        services.AddIdentityCore<ApplicationUser>(AuthenticationDatabaseServiceCollectionExtensions.ConfigureIdentityOptions)
             .AddRoles<ApplicationRole>()
             .AddEntityFrameworkStores<AuthenticationDbContext>()
             .AddDefaultTokenProviders();

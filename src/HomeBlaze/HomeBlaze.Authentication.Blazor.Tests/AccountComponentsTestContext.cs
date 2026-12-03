@@ -60,7 +60,6 @@ public abstract class AccountComponentsTestContext : BunitContext, IAsyncLifetim
         Services.AddSingleton(_graph.CurrentUser);
         Services.AddSingleton<IUserPermissions>(_graph.Permissions);
         Services.AddSingleton(_graph.Services.GetRequiredService<IAuthorizationService>());
-        Services.AddSingleton(_graph.Services.GetRequiredService<AccountPasswords>());
         Services.AddSingleton(_graph.AuthenticationStateProvider);
         Services.AddSingleton(_graph.UserStore);
         Services.AddSingleton(_graph.Services.GetRequiredService<IOptions<IdentityOptions>>());

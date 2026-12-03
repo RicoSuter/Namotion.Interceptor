@@ -213,8 +213,7 @@ internal sealed class AuthenticationTestHost : IAsyncDisposable
         {
             // As after setting a password, which every endpoint but the app and the password endpoint requires first.
             var user = (await userManager.FindByNameAsync(userName ?? AdminSeeding.AdminUserName))!;
-            user.MustChangePassword = false;
-            user.AllowsEmptyPassword = false;
+            user.ClearRequiredPasswordChange();
             await userManager.UpdateAsync(user);
             await userStore.RefreshUserAsync(user.Id, CancellationToken.None);
             await signInManager.SignInAsync(user, isPersistent: false);
@@ -256,7 +255,7 @@ internal sealed class AuthenticationTestHost : IAsyncDisposable
     /// <summary>Creates a client of the test server, which follows no redirect.</summary>
     public HttpClient CreateClient() => _application.GetTestClient();
 
-    /// <summary>The validator that fails storing a user once their first password is set, see <see cref="Blazor.Tests.FailingUserValidator"/>.</summary>
+    /// <summary>The validator that fails storing a user once they set a required password, see <see cref="Blazor.Tests.FailingUserValidator"/>.</summary>
     public FailingUserValidator FailingUserValidator => Services.GetRequiredService<FailingUserValidator>();
 
     /// <summary>Holds the requests to <see cref="HoldPath"/>.</summary>
@@ -291,8 +290,7 @@ internal sealed class AuthenticationTestHost : IAsyncDisposable
         var userManager = services.GetRequiredService<UserManager<ApplicationUser>>();
         var user = (await userManager.FindByNameAsync(userName))!;
         // As after setting a password, without which the person may do nothing.
-        user.MustChangePassword = false;
-        user.AllowsEmptyPassword = false;
+        user.ClearRequiredPasswordChange();
         Assert.True((await userManager.UpdateAsync(user)).Succeeded);
         await services.GetRequiredService<UserStore>().RefreshUserAsync(user.Id, CancellationToken.None);
         var principal = await services.GetRequiredService<IUserClaimsPrincipalFactory<ApplicationUser>>().CreateAsync(user);
@@ -311,16 +309,10 @@ internal sealed class AuthenticationTestHost : IAsyncDisposable
         {
             var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
             var user = (await userManager.FindByNameAsync(userName))!;
-            if (await userManager.HasPasswordAsync(user))
-            {
-                Assert.True((await userManager.RemovePasswordAsync(user)).Succeeded);
-            }
-
-            Assert.True((await userManager.AddPasswordAsync(user, password)).Succeeded);
-            user.AllowsEmptyPassword = false;
-            user.MustChangePassword = false;
-            user.InitialPasswordExpiry = null;
-            Assert.True((await userManager.UpdateAsync(user)).Succeeded);
+            user.PasswordHash = userManager.PasswordHasher.HashPassword(user, password);
+            user.ClearRequiredPasswordChange();
+            // As setting a password does, which ends the other sessions of the user.
+            Assert.True((await userManager.UpdateSecurityStampAsync(user)).Succeeded);
         }
 
         await UserStore.LoadAsync(CancellationToken.None);

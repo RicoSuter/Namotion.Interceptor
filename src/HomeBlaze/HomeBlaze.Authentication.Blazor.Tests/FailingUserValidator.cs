@@ -5,7 +5,7 @@ namespace HomeBlaze.Authentication.Blazor.Tests;
 
 /// <summary>
 /// While <see cref="IsRefusing"/>, refuses to store a user who has a password and need not change it, which fails the
-/// last save of setting a first password after the password itself was saved.
+/// last save of setting a required password, after the password itself was saved.
 /// </summary>
 internal sealed class FailingUserValidator : IUserValidator<ApplicationUser>
 {
@@ -25,5 +25,5 @@ internal sealed class FailingUserValidator : IUserValidator<ApplicationUser>
             : IdentityResult.Success);
 
     private static bool HasChosenPassword(ApplicationUser user) =>
-        user.PasswordHash is not null && !user.MustChangePassword && !user.AllowsEmptyPassword;
+        user.PasswordHash is not null && !user.MustChangePassword;
 }

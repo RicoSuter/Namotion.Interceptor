@@ -25,18 +25,7 @@ internal static class AuthenticationDatabaseServiceCollectionExtensions
             () => serviceProvider.GetRequiredService<IDbContextFactory<AuthenticationDbContext>>().CreateDbContext(),
             serviceProvider.GetRequiredService<ILogger<AuthenticationDatabase>>()));
 
-        services.AddIdentityCore<ApplicationUser>(options =>
-            {
-                options.User.RequireUniqueEmail = false;
-                options.Lockout.AllowedForNewUsers = true;
-                options.Lockout.MaxFailedAccessAttempts = 5;
-                options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
-                options.Password.RequiredLength = 10;
-                options.Password.RequireNonAlphanumeric = false;
-                options.Password.RequireUppercase = false;
-                options.Password.RequireLowercase = false;
-                options.Password.RequireDigit = false;
-            })
+        services.AddIdentityCore<ApplicationUser>(ConfigureIdentityOptions)
             .AddRoles<ApplicationRole>()
             .AddEntityFrameworkStores<AuthenticationDbContext>()
             .AddSignInManager()
@@ -44,6 +33,20 @@ internal static class AuthenticationDatabaseServiceCollectionExtensions
             // In place of the factory that AddRoles registers, which adds role claims: the roles are read from the user
             // store on every decision, and a change of roles keeps the security stamp, so role claims would go stale.
             .AddClaimsPrincipalFactory<UserClaimsPrincipalFactory<ApplicationUser>>();
+    }
+
+    /// <summary>Sets the user, lockout and password rules of HomeBlaze, which the generated initial passwords meet.</summary>
+    public static void ConfigureIdentityOptions(IdentityOptions options)
+    {
+        options.User.RequireUniqueEmail = false;
+        options.Lockout.AllowedForNewUsers = true;
+        options.Lockout.MaxFailedAccessAttempts = 5;
+        options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
+        options.Password.RequiredLength = 10;
+        options.Password.RequireNonAlphanumeric = false;
+        options.Password.RequireUppercase = false;
+        options.Password.RequireLowercase = false;
+        options.Password.RequireDigit = false;
     }
 
     private static void ConfigureDatabase(IServiceProvider serviceProvider, DbContextOptionsBuilder options) =>

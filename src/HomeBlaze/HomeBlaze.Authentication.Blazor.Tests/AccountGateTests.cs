@@ -16,24 +16,7 @@ public sealed class AccountGateTests : AccountComponentsTestContext
     private const string AppMarkup = "<p data-testid=\"app\">the app</p>";
 
     [Fact]
-    public async Task WhenAVisitorWithoutRolesIsNotSignedIn_ThenOnlyTheFrameAndTheSignInDialogShow()
-    {
-        // Arrange
-        await UseGraphAsync(roles: null);
-
-        // Act
-        var gate = RenderGate();
-
-        // Assert
-        await gate.WaitForAssertionAsync(() => Assert.NotEmpty(gate.FindAll("[data-testid=sign-in-dialog]")));
-        Assert.Equal("true", gate.Find("[data-testid=shell]").GetAttribute("data-frame-only"));
-        Assert.Empty(gate.FindAll("[data-testid=app]"));
-        Assert.Empty(gate.FindAll(".mud-dialog .mud-button-close"));
-        Assert.Equal("/", gate.Find("[data-testid=sign-in-form] input[name=returnUrl]").GetAttribute("value"));
-    }
-
-    [Fact]
-    public async Task WhenAVisitorGetsTheSignInDialog_ThenTheResponseIsNeitherCachedNorSentOnAsAReferrer()
+    public async Task WhenAVisitorWithoutRolesIsNotSignedIn_ThenOnlyTheFrameAndTheSignInDialogShowAndTheResponseIsNeitherCachedNorSentOnAsAReferrer()
     {
         // Arrange
         await UseGraphAsync(roles: null);
@@ -44,7 +27,10 @@ public sealed class AccountGateTests : AccountComponentsTestContext
 
         // Assert
         await gate.WaitForAssertionAsync(() => Assert.NotEmpty(gate.FindAll("[data-testid=sign-in-dialog]")));
+        Assert.Equal("true", gate.Find("[data-testid=shell]").GetAttribute("data-frame-only"));
         Assert.Empty(gate.FindAll("[data-testid=app]"));
+        Assert.Empty(gate.FindAll(".mud-dialog .mud-button-close"));
+        Assert.Equal("/", gate.Find("[data-testid=sign-in-form] input[name=returnUrl]").GetAttribute("value"));
         Assert.Equal("no-referrer", context.Response.Headers["Referrer-Policy"]);
         Assert.Equal("no-cache, no-store", context.Response.Headers.CacheControl);
         Assert.Equal("no-cache", context.Response.Headers.Pragma);

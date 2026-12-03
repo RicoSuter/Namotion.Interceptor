@@ -63,7 +63,7 @@ A file `authentication.db.seeded` next to the database file records that this se
 
 Adding a user and resetting a password give the user a random initial password, which signs in for 24 hours and is shown once, to the person who did it, in the dialog "Initial password for NAME" with a button that copies it. The password is kept only by that dialog, so note it before you click "Done", and pass it on to the person in a safe way. They sign in with their user name and the initial password in the usual sign-in dialog and then must choose their own password, see "Must change the password" above; the initial password cannot be chosen again. Their own password replaces it, so the initial password no longer signs in.
 
-After 24 hours the initial password is refused. A wrong password gives the usual message, but the right initial password once it expired gives "This initial password has expired. Ask an administrator to reset your password." and does not count as a wrong password. A reset gives a new initial password.
+After 24 hours the initial password is refused. A wrong password gives the usual message, but the right initial password once it expired gives "This initial password has expired. Ask an administrator to reset your password." and does not count as a wrong password. A session that signed in with it before gets the same message when it sets a password. A reset gives a new initial password.
 
 ### Recovery
 

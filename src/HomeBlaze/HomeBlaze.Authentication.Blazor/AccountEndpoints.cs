@@ -74,7 +74,7 @@ public static class AccountEndpoints
             // The root shows the dialog that sets the password, while any other address answers 403.
             PasswordSignInOutcome.SignedInToSetPassword => Redirect(RootPath),
             PasswordSignInOutcome.InitialPasswordExpired => Error(PasswordSignIn.InitialPasswordExpiredMessage),
-            _ => Error(SignInRefusals.Message)
+            _ => Error(PasswordSignIn.RefusalMessage)
         };
     }
 
@@ -171,7 +171,6 @@ public static class AccountEndpoints
     {
         services.AddScoped<PasswordSignIn>();
         services.AddScoped<PasswordChange>();
-        services.AddSingleton<Components.AccountPasswords>();
         services.AddScoped<Components.RequestTransport>();
     }
 }
