@@ -1,9 +1,17 @@
+using System.Collections.Immutable;
+
 namespace Namotion.ZWave.CommandClasses;
 
 public sealed partial record ThermostatSetpointReport
 {
+    // The temperature scales of Thermostat Setpoint, as zwave-js names them.
+    private static readonly ImmutableArray<ZWaveScale> Scales = [new(0, "Celsius", "°C"), new(1, "Fahrenheit", "°F")];
+
     /// <summary>Gets the setpoint, or null when its size is not 1 to 4 bytes.</summary>
     public decimal? SetpointValue => ZWaveNumber.Decode(Value.Span, Precision);
+
+    /// <summary>Gets the scale with its unit, or null when the scale is unknown.</summary>
+    public ZWaveScale? ScaleDefinition => ZWaveScale.Find(Scales, Scale);
 }
 
 public sealed partial record ThermostatSetpointSet

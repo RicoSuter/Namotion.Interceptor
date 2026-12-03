@@ -1,0 +1,21 @@
+using System.Collections.Immutable;
+
+namespace Namotion.ZWave.CommandClasses;
+
+/// <summary>
+/// A report whose fields carry readings, which <see cref="GetValues"/> gives as named values without knowledge of its
+/// command class. The records of the command classes without readings, such as Association or Version, and the
+/// supported, capability and logging reports do not implement it.
+/// </summary>
+public interface IZWaveValueReport : IZWaveCommand
+{
+    /// <summary>Gets the label of the report in zwave.xml without the trailing "Report", such as "Thermostat Setpoint".</summary>
+    string Label { get; }
+
+    /// <summary>
+    /// Gets the values of the report: the same names in the same order for every report of the type, where a field the
+    /// report lacks has neither a number nor a text. Byte blocks other than decimal values and repeated groups are left
+    /// out. Never throws.
+    /// </summary>
+    ImmutableArray<ZWaveReportValue> GetValues();
+}
