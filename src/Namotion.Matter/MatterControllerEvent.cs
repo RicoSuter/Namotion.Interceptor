@@ -7,23 +7,13 @@ public abstract record MatterControllerEvent;
 /// <param name="Node">The node.</param>
 public sealed record MatterNodeAddedEvent(MatterNode Node) : MatterControllerEvent;
 
-/// <summary>A node's structure, availability or set of attributes changed; the node replaces the previous one.</summary>
+/// <summary>A node's structure (such as an added or removed endpoint), availability or set of attributes changed; the node replaces the previous one.</summary>
 /// <param name="Node">The node.</param>
 public sealed record MatterNodeUpdatedEvent(MatterNode Node) : MatterControllerEvent;
 
 /// <summary>A node was removed.</summary>
 /// <param name="NodeId">The node ID.</param>
 public sealed record MatterNodeRemovedEvent(ulong NodeId) : MatterControllerEvent;
-
-/// <summary>An endpoint was added to a node.</summary>
-/// <param name="NodeId">The node ID.</param>
-/// <param name="Endpoint">The endpoint number.</param>
-public sealed record MatterEndpointAddedEvent(ulong NodeId, ushort Endpoint) : MatterControllerEvent;
-
-/// <summary>An endpoint was removed from a node.</summary>
-/// <param name="NodeId">The node ID.</param>
-/// <param name="Endpoint">The endpoint number.</param>
-public sealed record MatterEndpointRemovedEvent(ulong NodeId, ushort Endpoint) : MatterControllerEvent;
 
 /// <summary>An attribute value changed. A null value also means the attribute was removed.</summary>
 /// <param name="NodeId">The node ID.</param>

@@ -48,9 +48,8 @@ A connection is not reopened. When it is lost, also when the server announces it
 | Event | Meaning |
 |---|---|
 | `MatterNodeAddedEvent` | A node was commissioned or imported |
-| `MatterNodeUpdatedEvent` | A node's structure, availability or attribute set changed; it replaces the previous node |
+| `MatterNodeUpdatedEvent` | A node's structure (such as an added or removed endpoint), availability or attribute set changed; it replaces the previous node |
 | `MatterNodeRemovedEvent` | A node was removed |
-| `MatterEndpointAddedEvent`, `MatterEndpointRemovedEvent` | An endpoint was added to or removed from a node |
 | `MatterAttributeUpdatedEvent` | An attribute value changed; a null value also means the attribute was removed |
 | `MatterNodeEventReceivedEvent` | A node reported a Matter event, such as a button press; `TimestampType` (`DeviceUptime`, `Epoch` or `ServerTime`) names the clock of `Timestamp` |
 | `MatterServerInfoUpdatedEvent` | Credentials or other server information changed |
@@ -61,7 +60,7 @@ Node IDs of groups (0xFFFFFFFFFFFF0000 and above) are not supported: a method ta
 
 Received values are `MatterValue`: check `Kind` (`Null`, `Boolean`, `Number`, `String`, `List` or `Struct`), then read with `GetBoolean`, `GetInt64`, `GetUInt64`, `GetDouble`, `GetString`, `GetBytes`, `GetListLength`, `EnumerateList` or `TryGetField`. Structs in attribute values are keyed by field tag and structs in event data and command responses by field name, so `TryGetField(tag, name, out value)` takes both. `==` and `Equals` compare values by content; `GetHashCode` only hashes the kind, so a value is a poor dictionary key.
 
-Sent values implement `IMatterPayload`, which writes itself to an `IMatterValueWriter`. `MatterPayload.Empty` is the payload of a command without fields and `MatterPayload.Create` wraps a delegate. A payload that leaves a struct or list open throws `ArgumentException` before anything is sent:
+Sent values implement `IMatterPayload`, which writes itself to an `IMatterValueWriter`. `MatterPayload.Empty` is the payload of a command without fields and `MatterPayload.Create` wraps a delegate. A payload writes exactly one value and closes every struct and list it opens; one that does not throws `ArgumentException` before anything is sent:
 
 ```csharp
 await controller.InvokeAsync(nodeId, new CommandPath(endpoint, 8, 4), "moveToLevelWithOnOff", MatterPayload.Create(writer =>
@@ -128,7 +127,7 @@ var node = await controller.CommissionAsync(code, networkOnly: true);
 
 Commissioning has no timeout; canceling stops waiting, and a node that still gets commissioned arrives as `MatterNodeAddedEvent`. A failure throws `MatterException` with `CommissioningFailureReason`, such as `PasscodeMismatch` or `NotDiscovered`.
 
-`OpenCommissioningWindowAsync` opens a window through which another controller can commission a node and returns the codes to do so. The timeout is a whole number of seconds from 180 to 900, as the Matter specification allows; anything else throws `ArgumentOutOfRangeException`. `RemoveNodeAsync` decommissions a node.
+`RemoveNodeAsync` decommissions a node.
 
 ## Errors and Timeouts
 

@@ -196,25 +196,6 @@ public class MatterServerControllerRequestTests
     }
 
     [Fact]
-    public async Task WhenOpeningCommissioningWindow_ThenCodesAreRead()
-    {
-        // Arrange
-        await using var session = await FakeMatterServer.StartAndConnectAsync();
-        session.Server.Handler = _ => new JsonObject
-        {
-            ["setup_pin_code"] = 12345678, ["setup_manual_code"] = "35325335079", ["setup_qr_code"] = "MT:Y.ABCDEFG123456789"
-        };
-
-        // Act
-        var window = await session.Controller.OpenCommissioningWindowAsync(5, TimeSpan.FromMinutes(5));
-
-        // Assert
-        Assert.Equal(new MatterCommissioningWindow(12345678, "35325335079", "MT:Y.ABCDEFG123456789"), window);
-        var request = await session.Server.ReadRequestAsync("open_commissioning_window");
-        Assert.Equal(300, request["args"]!["timeout"]!.GetValue<int>());
-    }
-
-    [Fact]
     public async Task WhenServerDoesNotAnswer_ThenRequestTimesOut()
     {
         // Arrange
@@ -254,19 +235,6 @@ public class MatterServerControllerRequestTests
         Assert.Equal(Enumerable.Range(1, requestCount).Select(index => (uint)index), results.Select(payloads => payloads[0].SetupPinCode));
     }
 
-    [Theory]
-    [InlineData(179)]
-    [InlineData(901)]
-    [InlineData(300.5)]
-    public async Task WhenCommissioningWindowTimeoutIsInvalid_ThenArgumentOutOfRangeExceptionIsThrown(double seconds)
-    {
-        // Arrange
-        await using var session = await FakeMatterServer.StartAndConnectAsync();
-
-        // Act & Assert
-        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => session.Controller.OpenCommissioningWindowAsync(5, TimeSpan.FromSeconds(seconds)));
-    }
-
     [Fact]
     public async Task WhenNodeIdIsGroupId_ThenArgumentOutOfRangeExceptionIsThrown()
     {
@@ -279,13 +247,11 @@ public class MatterServerControllerRequestTests
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => session.Controller.WriteAttributeAsync(groupNodeId, new AttributePath(1, 6, 16385), value));
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => session.Controller.InvokeAsync(groupNodeId, new CommandPath(1, 6, 2), "toggle"));
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => session.Controller.RemoveNodeAsync(groupNodeId));
-        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => session.Controller.OpenCommissioningWindowAsync(groupNodeId, TimeSpan.FromMinutes(5)));
     }
 
     [Theory]
     [InlineData("start_listening")]
     [InlineData("parse_onboarding_payload")]
-    [InlineData("open_commissioning_window")]
     [InlineData("write_attribute")]
     public async Task WhenResultIsMalformed_ThenMatterExceptionWrapsTheReadError(string command)
     {
@@ -298,7 +264,6 @@ public class MatterServerControllerRequestTests
         {
             "start_listening" => session.Controller.StartListeningAsync(),
             "parse_onboarding_payload" => session.Controller.ParseOnboardingPayloadAsync("34970112332"),
-            "open_commissioning_window" => session.Controller.OpenCommissioningWindowAsync(5, TimeSpan.FromMinutes(5)),
             _ => session.Controller.WriteAttributeAsync(1, new AttributePath(1, 6, 16385), MatterPayload.Create(writer => writer.WriteUInt64(10)))
         });
 
@@ -420,25 +385,31 @@ public class MatterServerControllerRequestTests
         Assert.Same(closeError, exception.InnerException);
     }
 
+    public static TheoryData<string> MalformedPayloads => ["leaves a struct open", "closes a struct it did not open", "writes no value", "writes two values"];
+
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task WhenPayloadDoesNotCloseWhatItOpens_ThenArgumentExceptionIsThrownBeforeSending(bool leavesStructOpen)
+    [MemberData(nameof(MalformedPayloads))]
+    public async Task WhenPayloadDoesNotWriteExactlyOneBalancedValue_ThenArgumentExceptionIsThrownBeforeSending(string mistake)
     {
         // Arrange
         await using var session = await FakeMatterServer.StartAndConnectAsync();
         var payload = MatterPayload.Create(writer =>
         {
-            if (leavesStructOpen)
+            switch (mistake)
             {
-                writer.WriteStartStruct();
-                writer.WriteFieldName(0, "level");
-                writer.WriteUInt64(1);
-            }
-            else
-            {
-                writer.WriteUInt64(1);
-                writer.WriteEndStruct();
+                case "leaves a struct open":
+                    writer.WriteStartStruct();
+                    writer.WriteFieldName(0, "level");
+                    writer.WriteUInt64(1);
+                    break;
+                case "closes a struct it did not open":
+                    writer.WriteUInt64(1);
+                    writer.WriteEndStruct();
+                    break;
+                case "writes two values":
+                    writer.WriteUInt64(1);
+                    writer.WriteUInt64(2);
+                    break;
             }
         });
 
