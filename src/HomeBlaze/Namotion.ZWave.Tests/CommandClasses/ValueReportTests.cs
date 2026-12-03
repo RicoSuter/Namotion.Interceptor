@@ -10,7 +10,7 @@ public class ValueReportTests
     private const int MaximumPayloadLength = 40;
 
     [Fact]
-    public void WhenAThermostatSetpointIsReported_ThenItsTypeIsTheKeyAndItsValueADecimalWithItsUnit()
+    public void WhenAThermostatSetpointIsReported_ThenItsTypeIsTheKeyAndItsValueADecimalWithItsUnitAndScale()
     {
         // Act
         var report = Decode(0x43, 0x03, 0x01, 0x22, 0x00, 0xD7);
@@ -20,7 +20,27 @@ public class ValueReportTests
         Assert.Equal<ZWaveReportValue>(
         [
             new ZWaveReportValue("Setpoint Type", 1m, "Heating 1", null, true, null),
-            new ZWaveReportValue("Value", 21.5m, null, "°C", false, null)
+            new ZWaveReportValue("Value", 21.5m, null, "°C", false, 0)
+        ], report.GetValues());
+    }
+
+    [Theory]
+    [InlineData(0x24, 0, "kWh")]
+    [InlineData(0x34, 2, "W")]
+    public void WhenAMeterIsReported_ThenItsTypeAndRateTypeAreKeysAndItsValuesHaveTheirUnitAndScale(byte properties, int scale, string unit)
+    {
+        // Act
+        var report = Decode(0x32, 0x02, 0x21, properties, 0x00, 0x00, 0x03, 0xE8, 0x00, 0x3C, 0x00, 0x00, 0x03, 0x84, 0x00);
+
+        // Assert
+        Assert.Equal("Meter", report.Label);
+        Assert.Equal<ZWaveReportValue>(
+        [
+            new ZWaveReportValue("Meter Type", 1m, "Electric meter", null, true, null),
+            new ZWaveReportValue("Rate Type", 1m, "Import", null, true, null),
+            new ZWaveReportValue("Meter Value", 100.0m, null, unit, false, scale),
+            new ZWaveReportValue("Delta Time", 60m, null, null, false, null),
+            new ZWaveReportValue("Previous Meter Value", 90.0m, null, unit, false, scale)
         ], report.GetValues());
     }
 

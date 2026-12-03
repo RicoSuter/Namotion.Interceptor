@@ -71,12 +71,18 @@
   ],
 
   // The Event of a notification is its value, not a key, although Notification Get names it. The name of the Security
-  // Panel Zone Sensor Installed Report starts with COMMAND_CLASS_, so it matches no Get.
+  // Panel Zone Sensor Installed Report starts with COMMAND_CLASS_, so it matches no Get. Meter Get names no meter type,
+  // but a node can report several meter types on one endpoint.
   "valueReportKeys": [
     {
       "commandClass": "COMMAND_CLASS_NOTIFICATION",
       "command": "NOTIFICATION_REPORT",
       "keys": [ "V1 Alarm Type", "Notification Type" ]
+    },
+    {
+      "commandClass": "COMMAND_CLASS_METER",
+      "command": "METER_REPORT",
+      "keys": [ "Meter Type", "Rate Type" ]
     },
     {
       "commandClass": "COMMAND_CLASS_SECURITY_PANEL_ZONE_SENSOR",

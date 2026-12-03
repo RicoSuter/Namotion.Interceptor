@@ -286,7 +286,7 @@ public sealed partial record ThermostatSetpointReport : IZWaveCommand<Thermostat
         return
         [
             new("Setpoint Type", (byte)SetpointType, ZWaveEnumLabels.Get(SetpointType), null, true, null),
-            new("Value", ZWaveReportValues.DecodeNumber(Value, Precision), null, unit, false, unit is null ? (int?)Scale : null),
+            new("Value", ZWaveReportValues.DecodeNumber(Value, Precision), null, unit, false, (int?)Scale),
         ];
     }
 

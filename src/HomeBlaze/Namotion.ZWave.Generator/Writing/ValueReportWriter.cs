@@ -27,7 +27,7 @@ internal static class ValueReportWriter
         writer.Line("[");
         foreach (var value in plan.Values)
         {
-            writer.Line($"    new({CSharpText.Literal(value.Name)}, {GetNumber(value)}, {GetText(value)}, {GetUnit(value, plan)}, {(value.IsKey ? "true" : "false")}, {GetScale(value, plan)}),");
+            writer.Line($"    new({CSharpText.Literal(value.Name)}, {GetNumber(value)}, {GetText(value)}, {GetUnit(value, plan)}, {(value.IsKey ? "true" : "false")}, {GetScale(value)}),");
         }
 
         writer.Line("];");
@@ -80,14 +80,6 @@ internal static class ValueReportWriter
 
     private static string GetUnit(ReportValuePlan value, ValueReportPlan plan) => value.Kind == ReportValueKind.Decimal && plan.HasUnitTable ? UnitLocal : "null";
 
-    // A decimal without a known unit keeps its scale, so that two scales never share a value.
-    private static string GetScale(ReportValuePlan value, ValueReportPlan plan)
-    {
-        if (value.Kind != ReportValueKind.Decimal || value.ScaleExpression is not { } scale)
-        {
-            return "null";
-        }
-
-        return plan.HasUnitTable ? $"{UnitLocal} is null ? (int?){scale} : null" : $"(int?){scale}";
-    }
+    private static string GetScale(ReportValuePlan value)
+        => value.Kind == ReportValueKind.Decimal && value.ScaleExpression is { } scale ? $"(int?){scale}" : "null";
 }

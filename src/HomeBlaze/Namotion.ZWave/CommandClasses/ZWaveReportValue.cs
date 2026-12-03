@@ -8,5 +8,5 @@ namespace Namotion.ZWave.CommandClasses;
 /// <param name="Text">The label of a named value, such as "Heating 1"; null for a number without a name.</param>
 /// <param name="Unit">The unit of a decimal from its scale, such as "°C"; null when the scale has no known unit or the value is not a decimal.</param>
 /// <param name="IsKey">Whether the value identifies the instance that the other values of the report belong to, such as the setpoint type.</param>
-/// <param name="Scale">The scale of a decimal without a known unit, which tells it apart from the same value in another scale; null otherwise.</param>
+/// <param name="Scale">The scale of a decimal, which tells it apart from the same value in another scale; null for other values.</param>
 public readonly record struct ZWaveReportValue(string Name, decimal? Number, string? Text, string? Unit, bool IsKey, int? Scale);

@@ -299,11 +299,11 @@ public sealed partial record MeterReport : IZWaveCommand<MeterReport>, IZWaveVal
         var unit = ScaleDefinition?.Unit;
         return
         [
-            new("Meter Type", (byte)MeterType, ZWaveEnumLabels.Get(MeterType), null, false, null),
+            new("Meter Type", (byte)MeterType, ZWaveEnumLabels.Get(MeterType), null, true, null),
             new("Rate Type", (byte)RateType, ZWaveEnumLabels.Get(RateType), null, true, null),
-            new("Meter Value", ZWaveReportValues.DecodeNumber(MeterValue, Precision), null, unit, false, unit is null ? (int?)Scale : null),
+            new("Meter Value", ZWaveReportValues.DecodeNumber(MeterValue, Precision), null, unit, false, (int?)Scale),
             new("Delta Time", DeltaTime, null, null, false, null),
-            new("Previous Meter Value", ZWaveReportValues.DecodeNumber(PreviousMeterValue, Precision), null, unit, false, unit is null ? (int?)Scale : null),
+            new("Previous Meter Value", ZWaveReportValues.DecodeNumber(PreviousMeterValue, Precision), null, unit, false, (int?)Scale),
         ];
     }
 

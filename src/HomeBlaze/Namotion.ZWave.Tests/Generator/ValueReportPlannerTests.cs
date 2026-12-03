@@ -109,13 +109,14 @@ public class ValueReportPlannerTests
     }
 
     [Fact]
-    public void WhenTheMeterReportIsPlanned_ThenItsScaleFieldsAreNoValuesAndItsScaleIsTheCombinedOne()
+    public void WhenTheMeterReportIsPlanned_ThenItsTypesAreKeysItsScaleFieldsAreNoValuesAndItsScaleIsTheCombinedOne()
     {
         // Act
         var plan = GetValueReport("MeterReport");
 
         // Assert
         Assert.Equal(["Meter Type", "Rate Type", "Meter Value", "Delta Time", "Previous Meter Value"], plan.Values.Select(value => value.Name));
+        Assert.Equal(["Meter Type", "Rate Type"], plan.Values.Where(value => value.IsKey).Select(value => value.Name));
         Assert.All(plan.Values.Where(value => value.Kind == ReportValueKind.Decimal), value => Assert.Equal("Scale", value.ScaleExpression));
     }
 

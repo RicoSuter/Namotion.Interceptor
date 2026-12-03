@@ -608,7 +608,7 @@ public sealed partial record SensorMultilevelReport : IZWaveCommand<SensorMultil
         return
         [
             new("Sensor Type", (byte)SensorType, ZWaveEnumLabels.Get(SensorType), null, true, null),
-            new("Sensor Value", ZWaveReportValues.DecodeNumber(SensorValue, Precision), null, unit, false, unit is null ? (int?)Scale : null),
+            new("Sensor Value", ZWaveReportValues.DecodeNumber(SensorValue, Precision), null, unit, false, (int?)Scale),
         ];
     }
 
