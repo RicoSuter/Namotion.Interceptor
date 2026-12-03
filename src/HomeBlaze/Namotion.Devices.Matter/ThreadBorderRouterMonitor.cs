@@ -27,11 +27,6 @@ internal sealed class ThreadBorderRouterMonitor(MatterController controller, ILo
     // The URL that everything below belongs to, as well as what the controller shows. Used only by the loop.
     private string? _url;
 
-    // The network whose creation was sent but which is not known to be turned on. Set before the request, because a
-    // request without an answer can have created the network. Only the name tells whether it did, not the answer: one
-    // that says there is a network already can be the answer to a repeated request.
-    private string? _createdNetworkName;
-
     private string? _loggedProblem;
 
     /// <summary>Gets or sets the clock of the check interval and the request timeout; set it before the controller starts.</summary>
@@ -59,7 +54,6 @@ internal sealed class ThreadBorderRouterMonitor(MatterController controller, ILo
             {
                 if (session.ThreadBorderRouterUrl != _url)
                 {
-                    _createdNetworkName = null;
                     _loggedProblem = null;
                     _datasetSync.Reset();
                     controller.ApplyThreadBorderRouter(null, null, null, null, null);
@@ -120,13 +114,14 @@ internal sealed class ThreadBorderRouterMonitor(MatterController controller, ILo
 
         using var client = new ThreadBorderRouterClient(url, TimeProvider);
         string? serverProblem = null;
+        var isCreated = false;
         var dataset = await client.GetActiveDatasetAsync(cancellationToken);
         if (dataset is null)
         {
-            (dataset, serverProblem) = await CreateNetworkAsync(client, session, cancellationToken);
+            (dataset, isCreated, serverProblem) = await CreateNetworkAsync(client, session, cancellationToken);
         }
 
-        var (state, stateProblem) = await EnsureEnabledAsync(client, dataset, cancellationToken);
+        var (state, stateProblem) = await EnsureEnabledAsync(client, dataset, isCreated, cancellationToken);
         if (dataset is not null)
         {
             serverProblem = await _datasetSync.SendAsync(session, dataset, cancellationToken);
@@ -142,30 +137,23 @@ internal sealed class ThreadBorderRouterMonitor(MatterController controller, ILo
         LogProblem(problem);
     }
 
-    /// <summary>Gets the state, after turning Thread on when this controller created the network.</summary>
-    private async Task<(ThreadBorderRouterState State, string? Problem)> EnsureEnabledAsync(
-        ThreadBorderRouterClient client, ThreadDataset? dataset, CancellationToken cancellationToken)
+    /// <summary>Gets the state, after turning Thread on when this check created the network.</summary>
+    private static async Task<(ThreadBorderRouterState State, string? Problem)> EnsureEnabledAsync(
+        ThreadBorderRouterClient client, ThreadDataset? dataset, bool isCreated, CancellationToken cancellationToken)
     {
         var state = await client.GetStateAsync(cancellationToken);
-        if (state != ThreadBorderRouterState.Disabled)
-        {
-            _createdNetworkName = null;
-            return (state, null);
-        }
-
-        if (dataset is null)
+        if (state != ThreadBorderRouterState.Disabled || dataset is null)
         {
             return (state, null);
         }
 
-        // Any other network may have been turned off on purpose.
-        if (dataset.NetworkName != _createdNetworkName)
+        // Any other network may have been turned off on purpose, and the border router starts its network when it starts.
+        if (!isCreated)
         {
             return (state, "Thread is turned off on the border router, although it has a network. Restart the border router to turn it on.");
         }
 
         await client.EnableAsync(cancellationToken);
-        _createdNetworkName = null;
         return (await client.GetStateAsync(cancellationToken), null);
     }
 
@@ -173,7 +161,7 @@ internal sealed class ThreadBorderRouterMonitor(MatterController controller, ILo
     /// Creates a network when the server has none. Between the server's answer and the border router's write, another
     /// client can still give the server one, or the connection can be lost without being noticed yet.
     /// </summary>
-    private async Task<(ThreadDataset? Dataset, string? Problem)> CreateNetworkAsync(
+    private async Task<(ThreadDataset? Dataset, bool IsCreated, string? Problem)> CreateNetworkAsync(
         ThreadBorderRouterClient client, MatterSession session, CancellationToken cancellationToken)
     {
         // 0xFFFF is the broadcast PAN ID; the upper bound is exclusive.
@@ -185,17 +173,17 @@ internal sealed class ThreadBorderRouterMonitor(MatterController controller, ILo
         var (canCreate, problem) = await ThreadDatasetSync.CheckHasNoNetworkAsync(session, cancellationToken);
         if (!canCreate)
         {
-            return (null, problem);
+            return (null, false, problem);
         }
 
-        _createdNetworkName = networkName;
-        if (await client.TryCreateNetworkAsync(networkName, panId, DefaultChannel, cancellationToken))
+        var isCreated = await client.TryCreateNetworkAsync(networkName, panId, DefaultChannel, cancellationToken);
+        if (isCreated)
         {
             logger.LogInformation("Created the Thread network {NetworkName} on the border router.", networkName);
         }
 
         var dataset = await client.GetActiveDatasetAsync(cancellationToken);
-        return (dataset, dataset is not null
+        return (dataset, isCreated, dataset is not null
             ? null
             : "The border router did not accept a new Thread network, because Thread is turned on without one. Restart the border router.");
     }

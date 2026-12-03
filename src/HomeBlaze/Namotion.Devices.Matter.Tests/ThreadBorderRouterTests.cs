@@ -210,62 +210,6 @@ public class ThreadBorderRouterTests
     }
 
     [Fact]
-    public async Task WhenTheAnswerToTheCreationIsLost_ThenTheCreatedNetworkIsStillTurnedOn()
-    {
-        // Arrange: the network is created, but the request fails
-        await using var router = await FakeThreadBorderRouter.StartAsync();
-        var isFirst = true;
-        router.Override = async context =>
-        {
-            if ($"{context.Request.Method} {context.Request.Path}" != Put || !isFirst)
-            {
-                return false;
-            }
-
-            isFirst = false;
-            var body = await System.Text.Json.Nodes.JsonNode.ParseAsync(context.Request.Body);
-            router.Dataset = FakeThreadBorderRouter.CreateDataset(body!["networkName"]!.GetValue<string>());
-            context.Abort();
-            return true;
-        };
-
-        // Act
-        await using var session = await ThreadBorderRouterTestSession.StartAsync(router.Url);
-        await session.CheckUntilAsync(() => session.Controller.ThreadState == ThreadBorderRouterState.Leader);
-
-        // Assert
-        Assert.Single(ReadRequests(router), request => request == Put);
-        Assert.Null(session.Controller.ThreadProblem);
-    }
-
-    [Fact]
-    public async Task WhenTheCreationIsRepeatedAndAnsweredWith412_ThenTheCreatedNetworkIsStillTurnedOn()
-    {
-        // Arrange: the border router gets the request twice, and the second answer arrives
-        await using var router = await FakeThreadBorderRouter.StartAsync();
-        router.Override = async context =>
-        {
-            if ($"{context.Request.Method} {context.Request.Path}" != Put)
-            {
-                return false;
-            }
-
-            var body = await System.Text.Json.Nodes.JsonNode.ParseAsync(context.Request.Body);
-            router.Dataset ??= FakeThreadBorderRouter.CreateDataset(body!["networkName"]!.GetValue<string>());
-            context.Response.StatusCode = StatusCodes.Status412PreconditionFailed;
-            return true;
-        };
-
-        // Act
-        await using var session = await ThreadBorderRouterTestSession.StartAsync(router.Url);
-        await AsyncTestHelpers.WaitUntilAsync(() => session.Controller.ThreadState == ThreadBorderRouterState.Leader || session.Controller.ThreadProblem is not null);
-
-        // Assert
-        Assert.Null(session.Controller.ThreadProblem);
-        Assert.Equal("leader", router.State);
-    }
-
-    [Fact]
     public async Task WhenAnExistingNetworkIsTurnedOff_ThenItStaysOffAndThePageSaysSo()
     {
         // Arrange
