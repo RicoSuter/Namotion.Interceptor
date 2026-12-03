@@ -114,7 +114,7 @@ public class ValueReportTests
         Assert.Equal<ZWaveReportValue>(
         [
             new ZWaveReportValue { Id = "SetpointType", Name = "Setpoint Type", Number = 15m, IsKey = true },
-            new ZWaveReportValue { Id = "Value", Name = "Value", Number = 45m, Scale = 0 }
+            new ZWaveReportValue { Id = "Value", Name = "Value", Number = 45m, Unit = "%", Scale = 0 }
         ], report.GetValues());
     }
 
@@ -208,7 +208,7 @@ public class ValueReportTests
         Assert.Equal<ZWaveReportValue>(
         [
             new ZWaveReportValue { Id = "SetpointType", Name = "Setpoint Type", Number = 1m, Text = "Humidifier", TextId = "Humidifier", IsKey = true },
-            new ZWaveReportValue { Id = "Value", Name = "Value", Number = 45m, Scale = 0 }
+            new ZWaveReportValue { Id = "Value", Name = "Value", Number = 45m, Unit = "%", Scale = 0 }
         ], report.GetValues());
     }
 

@@ -407,6 +407,18 @@ public class ValueReportPlannerTests
         Assert.Equal("Scale", plan.Values.Single(value => value.Kind == ReportValueKind.Decimal).ScaleExpression);
     }
 
+    [Theory]
+    [InlineData("ThermostatSetpointReport")]
+    [InlineData("HumidityControlSetpointReport")]
+    public void WhenASetpointReportIsPlanned_ThenItHasAUnitTable(string typeName)
+    {
+        // Act
+        var plan = GetValueReport(typeName);
+
+        // Assert
+        Assert.True(plan.HasUnitTable);
+    }
+
     [Fact]
     public void WhenTheGetNamesTheScaleOfADecimal_ThenTheScaleIsNoKey()
     {

@@ -18,6 +18,19 @@ public class SemanticTests
         Assert.Equal("°F", fahrenheit.ScaleDefinition!.Unit);
     }
 
+    [Theory]
+    [InlineData(0x01, "Percentage", "%")]
+    [InlineData(0x09, "Absolute", "g/m³")]
+    public void WhenAHumidityControlSetpointReports_ThenItsScaleHasItsUnit(byte precisionScaleSize, string label, string unit)
+    {
+        // Act
+        var report = Decode<HumidityControlSetpointReport>(0x64, 0x03, 0x01, precisionScaleSize, 0x2D);
+
+        // Assert
+        Assert.Equal(label, report.ScaleDefinition!.Label);
+        Assert.Equal(unit, report.ScaleDefinition.Unit);
+    }
+
     [Fact]
     public void WhenAMeterReports_ThenTheValuePreviousValueAndScaleAreRead()
     {

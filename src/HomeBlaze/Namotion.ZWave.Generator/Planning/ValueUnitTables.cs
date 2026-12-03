@@ -11,7 +11,8 @@ internal static class ValueUnitTables
     {
         [("COMMAND_CLASS_SENSOR_MULTILEVEL", "SENSOR_MULTILEVEL_REPORT")] = new(null, []),
         [("COMMAND_CLASS_METER", "METER_REPORT")] = new("Scale", ["Scale bit 2", "Scale 2"]),
-        [("COMMAND_CLASS_THERMOSTAT_SETPOINT", "THERMOSTAT_SETPOINT_REPORT")] = new(null, [])
+        [("COMMAND_CLASS_THERMOSTAT_SETPOINT", "THERMOSTAT_SETPOINT_REPORT")] = new(null, []),
+        [("COMMAND_CLASS_HUMIDITY_CONTROL_SETPOINT", "HUMIDITY_CONTROL_SETPOINT_REPORT")] = new(null, [])
     };
 
     /// <summary>Gets the unit table of a report, or null when its decimals have none.</summary>

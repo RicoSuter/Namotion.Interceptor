@@ -3643,6 +3643,7 @@ namespace Namotion.ZWave.CommandClasses
         public HumidityControlSetpointReport() { }
         public required byte Precision { get; init; }
         public required Namotion.ZWave.CommandClasses.HumidityControlSetpointScale Scale { get; init; }
+        public Namotion.ZWave.CommandClasses.ZWaveScale? ScaleDefinition { get; }
         public required Namotion.ZWave.CommandClasses.HumidityControlSetpointSetpointType SetpointType { get; init; }
         public required System.ReadOnlyMemory<byte> Value { get; init; }
         public static Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
