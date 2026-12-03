@@ -152,7 +152,7 @@ public sealed class RuleCardTests : RoleEditorTestContext
 
         // Assert
         Assert.Contains(
-            "Unknown tag; use one of state, configuration, secret, query, operation, requires-confirmation, subjects, attribute, metadata.",
+            "Unknown tag; use one of state, configuration, secret, query, operation, requires-confirmation, subjects, attribute, metadata, page-text.",
             component.Find("[data-testid='role-edit-allow-rule-0'] [data-testid='rule-tags']").TextContent);
         Assert.Empty(GetChips(GetCards(component, "allow")[0], "rule-tags"));
     }

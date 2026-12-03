@@ -38,17 +38,17 @@ public sealed class AgentRolesTests : IAsyncLifetime
     private readonly List<IAsyncDisposable> _disposables = [];
 
     [Fact]
-    public void WhenAnAgentIsCreated_ThenItsRolesAreOperator()
+    public void WhenAnAgentIsCreated_ThenItsRoleIsAgent()
     {
         // Act
         var agent = new FakeAgent(AgentTestContext.CreateServices(new AgentTestRoot()));
 
         // Assert
-        Assert.Equal([BuiltInRoles.OperatorName], agent.Roles);
+        Assert.Equal([BuiltInRoles.AgentName], agent.Roles);
     }
 
     [Fact]
-    public void WhenTheRolesAreSetToNull_ThenTheyAreOperator()
+    public void WhenTheRolesAreSetToNull_ThenTheyAreAgent()
     {
         // Arrange
         var agent = new FakeAgent(AgentTestContext.CreateServices(new AgentTestRoot()));
@@ -57,7 +57,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
         agent.Roles = null!;
 
         // Assert
-        Assert.Equal([BuiltInRoles.OperatorName], agent.Roles);
+        Assert.Equal([BuiltInRoles.AgentName], agent.Roles);
     }
 
     [Fact]
@@ -471,7 +471,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
         await agent.SendMessageAsync("Read the notes.", CancellationToken.None);
 
         // Assert
-        Assert.Equal([BuiltInRoles.OperatorName], agent.Roles);
+        Assert.Equal([BuiltInRoles.AgentName], agent.Roles);
         Assert.Equal("Device: [Pump]", evaluated?.Trim());
     }
 
@@ -603,7 +603,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
         await agent.SendMessageAsync("Add a role.", CancellationToken.None);
 
         // Assert
-        Assert.Equal([BuiltInRoles.OperatorName], agent.Roles);
+        Assert.Equal([BuiltInRoles.AgentName], agent.Roles);
         Assert.Equal(4, results.Count);
         Assert.All(results, result => Assert.Contains("With the permission to edit page layout", result));
         var knownSubjects = ((IInterceptorSubject)graph.Root).Context.GetService<ISubjectRegistry>().KnownSubjects.Keys;

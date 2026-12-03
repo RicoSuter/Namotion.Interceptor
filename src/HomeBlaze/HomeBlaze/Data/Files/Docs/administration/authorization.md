@@ -10,7 +10,7 @@ Roles decide what the built-in [AI agents](ai-agents.md) and the clients of the 
 On this page:
 
 - [Roles and Allowed Tools](#roles-and-allowed-tools): the two gates of an agent
-- [Built-in Roles](#built-in-roles): `reader`, `operator` and `everything`
+- [Built-in Roles](#built-in-roles): `reader`, `operator`, `agent` and `everything`
 - [Custom Roles](#custom-roles): creating the `Authorization` subject and adding, renaming and deleting roles
 - [Editing a Role](#editing-a-role): the rule cards and the [preview](#previewing-a-role) of what a role allows
 - [Rules and Selectors](#rules-and-selectors): what a rule matches and how rules combine
@@ -45,12 +45,14 @@ The built-in roles are defined in code, always available and cannot be changed. 
 |------|--------|
 | `reader` | `read` and `history` on every member; `execute` on `query` |
 | `operator` | Everything `reader` allows, and `write` on every member and `execute` on `operation` |
+| `agent` | Everything `operator` allows, and `execute` on `page-text` |
 | `everything` | Every action on every member |
 
-The [system rules](#system-rules) apply to all three, so even `everything` never reads a secret, writes configuration, runs an operation that requires confirmation or reaches an agent.
+The [system rules](#system-rules) apply to all four, so even `everything` never reads a secret, writes configuration, runs an operation that requires confirmation or reaches an agent.
 
 - **`reader`** reads every member, also one without a marker, such as a derived title, a property without `[State]` or `[Configuration]` and non-secret configuration. The tools list only state, but such a value reaches a client through page expressions. Read on operations lets `list_methods` list them without allowing them to run.
-- **`operator`** allows every write and every operation that the system rules leave, which makes it the default of an agent: `AllowedTools` decides which tools the agent has, and the system rules keep secrets, configuration writes, operations that require confirmation and agents out of reach.
+- **`operator`** allows every write and every operation that the system rules leave, except the operations that rewrite the text of a page, `page-text`, such as **Replace Content** and **Replace Text** of a Markdown page.
+- **`agent`** adds the `page-text` operations to `operator`, which makes it the default of an agent: `AllowedTools` decides which tools the agent has, and the system rules keep secrets, configuration writes, operations that require confirmation and agents out of reach.
 - The built-in roles are broad on purpose; restrict an agent with a custom role.
 - **`everything`** is the role of `/mcp`.
 
@@ -64,11 +66,12 @@ Rules select members by tag. HomeBlaze tags each member from its markers:
 | `configuration` | A property marked `[Configuration]` |
 | `secret` | A configuration property marked as secret, which also has `configuration` |
 | `query` | A method marked `[Query]` |
-| `operation` | A method marked `[Operation]` |
+| `operation` | A method marked `[Operation]`, unless it has `page-text` |
 | `requires-confirmation` | An operation that requires confirmation, which also has `operation` |
 | `subjects` | A property that can hold subjects, such as the children of a folder |
 | `attribute` | An attribute of a property, such as its metadata |
 | `metadata` | The metadata of a subject, `HomeBlaze:Metadata`, or of a property, `Temperature@HomeBlaze:Metadata`, which is also an `attribute` |
+| `page-text` | An operation that rewrites the text of a page, marked `[PageText]`: **Replace Content** and **Replace Text** of a Markdown page, which the Markdown tools of agents run. It does not have `operation`, so a rule on `operation` neither allows nor denies it |
 
 A member can have several tags, such as a property that is both `[State]` and `[Configuration]`. A tag that is not in this table makes the role fail to compile, so a misspelled tag in a `deny` cannot silently match nothing.
 
@@ -331,7 +334,7 @@ Each agent has the setting `Roles`, a list of role names:
 }
 ```
 
-- **Default**: `["operator"]`, for a new agent and for a file without the setting, so `AllowedTools` is the gate of such an agent. Restrict an agent with `reader` or a custom role.
+- **Default**: `["agent"]`, for a new agent and for a file without the setting, so `AllowedTools` is the gate of such an agent. Restrict an agent with `reader` or a custom role.
 - **Edit form**: the field "Roles" offers the built-in roles and the custom roles, and each selected role shows as a chip below it. A name that is no role, such as a deleted custom role or the old name of a renamed one, shows as an error chip with the tooltip "Unknown role" that can be removed, and so does a custom role that exists but cannot be used, such as one whose name breaks the rule for names, with the reason as its tooltip. At least one role is required, as an agent without roles is denied everything.
 - **Settings tab**: lists the roles, and the reason when the agent is denied everything.
 - **When it applies**: each tool call takes the policy of the agent's roles when it starts and decides the whole call with it, so a change of the agent's roles, or of a role with its operations, in its dialog or in `Authorization.json`, applies to the next tool call, also within a running turn and on the MCP route of a CLI agent. The tools a turn offers, its `AllowedTools`, and the "Invalid roles" status are taken when the turn starts.

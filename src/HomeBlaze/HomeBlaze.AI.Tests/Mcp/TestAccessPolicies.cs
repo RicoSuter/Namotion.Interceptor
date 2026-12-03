@@ -11,8 +11,11 @@ internal static class TestAccessPolicies
     /// <summary>The policy of the external MCP server over the graph of <paramref name="root"/>.</summary>
     public static AuthorizationMcpAccessPolicy Everything(IInterceptorSubject root) => Create(BuiltInRoles.EverythingName, root);
 
-    /// <summary>The policy of agents today over the graph of <paramref name="root"/>.</summary>
+    /// <summary>The policy of the built-in role operator over the graph of <paramref name="root"/>.</summary>
     public static AuthorizationMcpAccessPolicy Operator(IInterceptorSubject root) => Create(BuiltInRoles.OperatorName, root);
+
+    /// <summary>The policy of the default role of agents over the graph of <paramref name="root"/>.</summary>
+    public static AuthorizationMcpAccessPolicy Agent(IInterceptorSubject root) => Create(BuiltInRoles.AgentName, root);
 
     /// <summary>
     /// Compiles the policy of the built-in roles and <paramref name="customRoles"/> for <paramref name="roleName"/> over
