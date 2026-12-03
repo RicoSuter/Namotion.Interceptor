@@ -66,7 +66,7 @@ internal static class KeyedValueReads
             state.GetCapabilityReport<SwitchColorSupportedReport>(),
             static (SwitchColorSupportedReport supported) => supported.GetSupportedColorComponents(),
             static component => new SwitchColorGet { ColorComponentId = component },
-            static (SwitchColorReport report, byte component) => report.ColorComponentId == component,
+            static (SwitchColorReport report, SwitchColorColorComponentId component) => report.ColorComponentId == component,
             cancellationToken),
         ZWaveCommandClassId.HumidityControlSetpoint => RefreshPerKeyAsync(
             network,

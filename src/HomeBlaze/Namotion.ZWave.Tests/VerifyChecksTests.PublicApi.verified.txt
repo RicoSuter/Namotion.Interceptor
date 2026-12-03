@@ -9095,10 +9095,22 @@ namespace Namotion.ZWave.CommandClasses
         Off = 0,
         On = 255,
     }
+    public enum SwitchColorColorComponentId : byte
+    {
+        WarmWhite = 0,
+        ColdWhite = 1,
+        Red = 2,
+        Green = 3,
+        Blue = 4,
+        Amber = 5,
+        Cyan = 6,
+        Purple = 7,
+        Index = 8,
+    }
     public sealed class SwitchColorGet : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.SwitchColorGet>, System.IEquatable<Namotion.ZWave.CommandClasses.SwitchColorGet>
     {
         public SwitchColorGet() { }
-        public required byte ColorComponentId { get; init; }
+        public required Namotion.ZWave.CommandClasses.SwitchColorColorComponentId ColorComponentId { get; init; }
         public static Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
         public static byte CommandId { get; }
         public static byte MinimumVersion { get; }
@@ -9108,7 +9120,7 @@ namespace Namotion.ZWave.CommandClasses
     public sealed class SwitchColorReport : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.SwitchColorReport>, Namotion.ZWave.CommandClasses.IZWaveValueReport, System.IEquatable<Namotion.ZWave.CommandClasses.SwitchColorReport>
     {
         public SwitchColorReport() { }
-        public required byte ColorComponentId { get; init; }
+        public required Namotion.ZWave.CommandClasses.SwitchColorColorComponentId ColorComponentId { get; init; }
         public required byte CurrentValue { get; init; }
         public byte? Duration { get; init; }
         public byte? TargetValue { get; init; }
@@ -9135,13 +9147,13 @@ namespace Namotion.ZWave.CommandClasses
     public sealed class SwitchColorSetEntry : System.IEquatable<Namotion.ZWave.CommandClasses.SwitchColorSetEntry>
     {
         public SwitchColorSetEntry() { }
-        public required byte ColorComponentId { get; init; }
+        public required Namotion.ZWave.CommandClasses.SwitchColorColorComponentId ColorComponentId { get; init; }
         public required byte Value { get; init; }
     }
     public sealed class SwitchColorStartLevelChange : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.SwitchColorStartLevelChange>, System.IEquatable<Namotion.ZWave.CommandClasses.SwitchColorStartLevelChange>
     {
         public SwitchColorStartLevelChange() { }
-        public required byte ColorComponentId { get; init; }
+        public required Namotion.ZWave.CommandClasses.SwitchColorColorComponentId ColorComponentId { get; init; }
         public byte? Duration { get; init; }
         public required bool IgnoreStartState { get; init; }
         public required byte StartLevel { get; init; }
@@ -9155,7 +9167,7 @@ namespace Namotion.ZWave.CommandClasses
     public sealed class SwitchColorStopLevelChange : Namotion.ZWave.CommandClasses.IZWaveCommand, Namotion.ZWave.CommandClasses.IZWaveCommand<Namotion.ZWave.CommandClasses.SwitchColorStopLevelChange>, System.IEquatable<Namotion.ZWave.CommandClasses.SwitchColorStopLevelChange>
     {
         public SwitchColorStopLevelChange() { }
-        public required byte ColorComponentId { get; init; }
+        public required Namotion.ZWave.CommandClasses.SwitchColorColorComponentId ColorComponentId { get; init; }
         public static Namotion.ZWave.CommandClasses.ZWaveCommandClassId CommandClassId { get; }
         public static byte CommandId { get; }
         public static byte MinimumVersion { get; }
@@ -9179,7 +9191,7 @@ namespace Namotion.ZWave.CommandClasses
         public static byte CommandId { get; }
         public static byte MinimumVersion { get; }
         public void EncodePayload(System.Buffers.IBufferWriter<byte> buffer, byte version) { }
-        public System.Collections.Immutable.ImmutableArray<byte> GetSupportedColorComponents() { }
+        public System.Collections.Immutable.ImmutableArray<Namotion.ZWave.CommandClasses.SwitchColorColorComponentId> GetSupportedColorComponents() { }
         public static bool TryDecode(System.ReadOnlySpan<byte> payload, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.ZWave.CommandClasses.SwitchColorSupportedReport? command) { }
     }
     public sealed class SwitchMultilevelApi : Namotion.ZWave.CommandClasses.ZWaveCommandClassApi

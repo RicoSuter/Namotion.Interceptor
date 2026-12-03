@@ -8,6 +8,19 @@ namespace Namotion.ZWave.Tests.Generator;
 
 public class ZWaveXmlReaderTests
 {
+    private const string ComponentCommandClass = """
+        <cmd_class key="0xF0" version="1" name="COMMAND_CLASS_TEST">
+          <cmd key="0x01" name="TEST_GET"><param key="0x00" name="Component" type="BYTE" /></cmd>
+          <cmd key="0x02" name="TEST_SET">
+            <param key="0x00" name="Properties1" type="STRUCT_BYTE"><bitfield key="0x00" fieldname="Count" fieldmask="0x1F" /></param>
+            <variant_group key="0x01" name="vg1" paramOffs="0x00" sizemask="0x1F" sizeoffs="0x00">
+              <param key="0x00" name="Component" type="BYTE" />
+              <param key="0x01" name="Value" type="BYTE" />
+            </variant_group>
+          </cmd>
+        </cmd_class>
+        """;
+
     private const string SwitchBinary = """
         <cmd_class key="0x25" version="1" name="COMMAND_CLASS_SWITCH_BINARY" help="Command Class Binary Switch">
           <cmd key="0x01" name="SWITCH_BINARY_SET"><param key="0x00" name="Switch Value" type="BYTE" /></cmd>
@@ -649,6 +662,61 @@ public class ZWaveXmlReaderTests
     }
 
     [Fact]
+    public void WhenANamedValuesOverrideNamesAByteParameter_ThenItHasTheValuesInEveryCommandAndGroupOfTheCommandClass()
+    {
+        // Arrange
+        var overrides = CreateNamedValuesOverride("Component");
+
+        // Act
+        var commandClass = Read(ComponentCommandClass, overrides).Single();
+
+        // Assert
+        var expected = new[] { new NamedValue("First", 0), new NamedValue("Second", 1) };
+        var get = commandClass.Commands.Single(command => command.XmlName == "TEST_GET");
+        var set = commandClass.Commands.Single(command => command.XmlName == "TEST_SET");
+        Assert.Equal(expected, Assert.IsType<IntegerParameter>(get.Parameters.Single()).Values);
+        Assert.Equal(expected, Assert.IsType<IntegerParameter>(Assert.IsType<GroupParameter>(set.Parameters[1]).Parameters[0]).Values);
+        Assert.Empty(Assert.IsType<IntegerParameter>(Assert.IsType<GroupParameter>(set.Parameters[1]).Parameters[1]).Values);
+    }
+
+    [Fact]
+    public void WhenANamedValuesOverrideMatchesNoParameter_ThenReadingFails()
+    {
+        // Arrange
+        var overrides = CreateNamedValuesOverride("Missing");
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidDataException>(() => Read(ComponentCommandClass, overrides));
+        Assert.Equal("overrides.json has entries that match nothing in zwave.xml: COMMAND_CLASS_TEST 'Missing'.", exception.Message);
+    }
+
+    [Theory]
+    [InlineData("""<param key="0x00" name="Component" type="WORD" />""")]
+    [InlineData("""<param key="0x00" name="Component" type="CONST"><const key="0x00" flagname="Zero" flagmask="0x00" /></param>""")]
+    public void WhenANamedValuesOverrideNamesAParameterThatIsNoByteOrHasNamedValues_ThenReadingFails(string parameter)
+    {
+        // Arrange
+        var xml = $"""<cmd_class key="0xF0" version="1" name="COMMAND_CLASS_TEST"><cmd key="0x01" name="TEST_GET">{parameter}</cmd></cmd_class>""";
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidDataException>(() => Read(xml, CreateNamedValuesOverride("Component")));
+        Assert.Contains("COMMAND_CLASS_TEST TEST_GET 'Component'", exception.Message);
+    }
+
+    [Fact]
+    public void WhenReadingTheEmbeddedDefinitions_ThenTheColorComponentsOfColorSwitchHaveNames()
+    {
+        // Act
+        var commandClass = ZWaveDefinitions.LoadCommandClasses().Single(candidate => candidate.XmlName == "COMMAND_CLASS_SWITCH_COLOR");
+
+        // Assert
+        var report = commandClass.Commands.Single(command => command.XmlName == "SWITCH_COLOR_REPORT");
+        Assert.Equal(
+            ["Warm White", "Cold White", "Red", "Green", "Blue", "Amber", "Cyan", "Purple", "Index"],
+            Assert.IsType<IntegerParameter>(report.Parameters[0]).Values.Select(value => value.Name));
+    }
+
+    [Fact]
     public void WhenReadingTheEmbeddedDefinitions_ThenEveryCommandClassButTheProtocolIsRead()
     {
         // Act
@@ -666,6 +734,11 @@ public class ZWaveXmlReaderTests
     private static ZWaveGeneratorOverrides CreateConditionalOverride(string parameter, string whenParameter, string mask = "0x80") => new()
     {
         ConditionalParameters = [new ConditionalParameterOverride { CommandClass = "COMMAND_CLASS_NOTIFICATION", Command = "NOTIFICATION_REPORT", Parameter = parameter, WhenParameter = whenParameter, Mask = mask }]
+    };
+
+    private static ZWaveGeneratorOverrides CreateNamedValuesOverride(string parameter) => new()
+    {
+        NamedValues = [new NamedValuesOverride { CommandClass = "COMMAND_CLASS_TEST", Parameter = parameter, Values = ["First", "Second"] }]
     };
 
     private static IReadOnlyList<CommandClassModel> Read(string commandClasses, ZWaveGeneratorOverrides? overrides = null)

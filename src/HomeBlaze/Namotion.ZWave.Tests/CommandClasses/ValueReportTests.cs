@@ -119,7 +119,7 @@ public class ValueReportTests
     }
 
     [Fact]
-    public void WhenAColorSwitchReportsComponentZero_ThenTheReportHasValues()
+    public void WhenAColorSwitchReportsComponentZero_ThenTheReportHasValuesKeyedByWarmWhite()
     {
         // Act
         var report = Decode(0x33, 0x04, 0x00, 0x80);
@@ -127,7 +127,7 @@ public class ValueReportTests
         // Assert
         Assert.Equal<ZWaveReportValue>(
         [
-            new ZWaveReportValue { Id = "ColorComponentId", Name = "Color Component ID", Number = 0m, IsKey = true },
+            new ZWaveReportValue { Id = "ColorComponentId", Name = "Color Component ID", Number = 0m, Text = "Warm White", TextId = "WarmWhite", IsKey = true },
             new ZWaveReportValue { Id = "CurrentValue", Name = "Current Value", Number = 128m },
             new ZWaveReportValue { Id = "TargetValue", Name = "Target Value" },
             new ZWaveReportValue { Id = "Duration", Name = "Duration" }

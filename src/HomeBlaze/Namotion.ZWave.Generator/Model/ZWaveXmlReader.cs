@@ -131,6 +131,7 @@ internal static class ZWaveXmlReader
         }
 
         parameters = usage.ApplyConditions(commandClassName, name, parameters);
+        parameters = usage.ApplyNamedValues(commandClassName, name, parameters);
         return LayoutValidator.TryValidate(parameters, minimumVersion, out var validationReason)
             ? new CommandModel(id, name, help, minimumVersion, parameters, null)
             : Opaque(validationReason);

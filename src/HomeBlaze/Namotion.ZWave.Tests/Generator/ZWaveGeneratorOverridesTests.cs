@@ -22,7 +22,8 @@ public class ZWaveGeneratorOverridesTests
         // Act
         var overrides = ZWaveGeneratorOverrides.Parse("""
             { "excludedCommandClasses": [ "A" ], "opaqueCommands": [], "conditionalParameters": [], "valueReportExcludedCommandClasses": [ "B" ],
-              "valueReportKeys": [ { "commandClass": "C", "command": "D", "keys": [ "E" ] } ] }
+              "valueReportKeys": [ { "commandClass": "C", "command": "D", "keys": [ "E" ] } ],
+              "namedValues": [ { "commandClass": "F", "parameter": "G", "values": [ "H", "I" ] } ] }
             """);
 
         // Assert
@@ -30,6 +31,7 @@ public class ZWaveGeneratorOverridesTests
         Assert.Empty(overrides.OpaqueCommands);
         Assert.Equal(["B"], overrides.ValueReportExcludedCommandClasses);
         Assert.Equal(["E"], overrides.ValueReportKeys.Single().Keys);
+        Assert.Equal(["H", "I"], overrides.NamedValues.Single().Values);
     }
 
     [Theory]
@@ -44,22 +46,42 @@ public class ZWaveGeneratorOverridesTests
     }
 
     [Theory]
-    [InlineData("""{ "excludedCommandClasses": null, "opaqueCommands": [], "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [] }""")]
-    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": null, "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [] }""")]
-    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [], "conditionalParameters": null, "valueReportExcludedCommandClasses": [], "valueReportKeys": [] }""")]
-    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [] }""")]
-    [InlineData("""{ "excludedCommandClasses": [ null ], "opaqueCommands": [], "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [] }""")]
-    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [ null ], "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [] }""")]
-    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [ { "commandClass": "A", "command": "B", "reason": null } ], "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [] }""")]
-    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [], "conditionalParameters": [], "valueReportKeys": [] }""")]
-    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [], "conditionalParameters": [], "valueReportExcludedCommandClasses": [] }""")]
-    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [], "conditionalParameters": [], "valueReportExcludedCommandClasses": [ null ], "valueReportKeys": [] }""")]
-    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [], "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [ { "commandClass": "A", "command": "B", "keys": [ null ] } ] }""")]
-    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [], "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [ { "commandClass": "A", "command": "B", "keys": [] } ] }""")]
-    public void WhenTheJsonHasAMissingOrNullListOrEntryOrEmptyKeys_ThenParsingFails(string json)
+    [InlineData("""{ "excludedCommandClasses": null, "opaqueCommands": [], "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [], "namedValues": [] }""")]
+    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": null, "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [], "namedValues": [] }""")]
+    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [], "conditionalParameters": null, "valueReportExcludedCommandClasses": [], "valueReportKeys": [], "namedValues": [] }""")]
+    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [], "namedValues": [] }""")]
+    [InlineData("""{ "excludedCommandClasses": [ null ], "opaqueCommands": [], "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [], "namedValues": [] }""")]
+    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [ null ], "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [], "namedValues": [] }""")]
+    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [ { "commandClass": "A", "command": "B", "reason": null } ], "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [], "namedValues": [] }""")]
+    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [], "conditionalParameters": [], "valueReportKeys": [], "namedValues": [] }""")]
+    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [], "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "namedValues": [] }""")]
+    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [], "conditionalParameters": [], "valueReportExcludedCommandClasses": [ null ], "valueReportKeys": [], "namedValues": [] }""")]
+    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [], "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [ { "commandClass": "A", "command": "B", "keys": [ null ] } ], "namedValues": [] }""")]
+    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [], "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [ { "commandClass": "A", "command": "B", "keys": [] } ], "namedValues": [] }""")]
+    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [], "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [] }""")]
+    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [], "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [], "namedValues": null }""")]
+    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [], "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [], "namedValues": [ null ] }""")]
+    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [], "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [], "namedValues": [ { "commandClass": "A", "parameter": "B", "values": [ null ] } ] }""")]
+    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [], "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [], "namedValues": [ { "commandClass": "A", "parameter": "B", "values": [] } ] }""")]
+    public void WhenTheJsonHasAMissingOrNullListOrEntryOrAnEmptyKeyOrValueList_ThenParsingFails(string json)
     {
         // Act & Assert
         Assert.Throws<InvalidDataException>(() => ZWaveGeneratorOverrides.Parse(json));
+    }
+
+    [Fact]
+    public void WhenNamedValuesHaveMoreValuesThanAByteHolds_ThenParsingFails()
+    {
+        // Arrange
+        var values = string.Join(", ", Enumerable.Range(0, 257).Select(value => $"\"V{value}\""));
+        var json = $$"""
+            { "excludedCommandClasses": [], "opaqueCommands": [], "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [],
+              "namedValues": [ { "commandClass": "A", "parameter": "B", "values": [ {{values}} ] } ] }
+            """;
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidDataException>(() => ZWaveGeneratorOverrides.Parse(json));
+        Assert.Contains("A 'B'", exception.Message);
     }
 
     [Theory]

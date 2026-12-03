@@ -290,7 +290,9 @@ public class SemanticTests
         var report = Decode<SwitchColorSupportedReport>(0x33, 0x02, 0x1C, 0x01);
 
         // Assert
-        Assert.Equal<byte>([2, 3, 4, 8], report.GetSupportedColorComponents());
+        Assert.Equal<SwitchColorColorComponentId>(
+            [SwitchColorColorComponentId.Red, SwitchColorColorComponentId.Green, SwitchColorColorComponentId.Blue, SwitchColorColorComponentId.Index],
+            report.GetSupportedColorComponents());
     }
 
     [Fact]

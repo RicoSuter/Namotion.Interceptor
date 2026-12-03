@@ -93,5 +93,15 @@
       "command": "COMMAND_CLASS_SECURITY_PANEL_ZONE_SENSOR_INSTALLED_REPORT",
       "keys": [ "Zone number" ]
     }
+  ],
+
+  // Values that zwave.xml leaves unnamed, by their parameter in every command of the command class: the value of a name is
+  // its index. Color Switch names its color components in the specification only.
+  "namedValues": [
+    {
+      "commandClass": "COMMAND_CLASS_SWITCH_COLOR",
+      "parameter": "Color Component ID",
+      "values": [ "Warm White", "Cold White", "Red", "Green", "Blue", "Amber", "Cyan", "Purple", "Index" ]
+    }
   ]
 }

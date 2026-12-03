@@ -138,7 +138,7 @@ public class KeyedValueReadTests
 
         // Assert
         var commands = node.Received.Skip(receivedBefore).Select(item => item.Command).ToList();
-        Assert.Equal<byte>([2, 3], commands.OfType<SwitchColorGet>().Select(get => get.ColorComponentId));
+        Assert.Equal([SwitchColorColorComponentId.Red, SwitchColorColorComponentId.Green], commands.OfType<SwitchColorGet>().Select(get => get.ColorComponentId));
         Assert.Equal(
             [HumidityControlSetpointSetpointType.Humidifier, HumidityControlSetpointSetpointType.Dehumidifier],
             commands.OfType<HumidityControlSetpointGet>().Select(get => get.SetpointType));

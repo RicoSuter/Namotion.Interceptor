@@ -93,6 +93,35 @@ internal sealed class OverrideUsage(ZWaveGeneratorOverrides overrides)
     }
 
     /// <summary>
+    /// Gives the byte parameters that a named values override names, also those in groups, its values.
+    /// </summary>
+    /// <exception cref="InvalidDataException">A named parameter is no byte or already has named values in zwave.xml.</exception>
+    public IReadOnlyList<ParameterModel> ApplyNamedValues(string commandClass, string command, IReadOnlyList<ParameterModel> parameters)
+    {
+        var entry = overrides.NamedValues.FirstOrDefault(candidate => candidate.CommandClass == commandClass);
+        return entry is null ? parameters : ApplyNamedValues(entry, command, parameters);
+    }
+
+    private List<ParameterModel> ApplyNamedValues(NamedValuesOverride entry, string command, IReadOnlyList<ParameterModel> parameters)
+        => parameters.Select(parameter => parameter switch
+        {
+            GroupParameter group => group with { Parameters = ApplyNamedValues(entry, command, group.Parameters) },
+            _ when parameter.XmlName == entry.Parameter => WithNamedValues(entry, command, parameter),
+            _ => parameter
+        }).ToList();
+
+    private IntegerParameter WithNamedValues(NamedValuesOverride entry, string command, ParameterModel parameter)
+    {
+        if (parameter is not IntegerParameter { Width: 1, Values.Count: 0 } integer)
+        {
+            throw new InvalidDataException($"The named values override for {entry.CommandClass} {command} '{entry.Parameter}' needs a byte parameter without named values in zwave.xml.");
+        }
+
+        _usedEntries.Add(entry);
+        return integer with { Values = entry.Values.Select((name, value) => new NamedValue(name, (byte)value)).ToList() };
+    }
+
+    /// <summary>
     /// Fails when a conditional parameter override targets a command that is generated opaque, by an override, its layout or its validation.
     /// </summary>
     public void ThrowIfConditionalParameters(string commandClass, string command, string opaqueReason)
@@ -111,6 +140,7 @@ internal sealed class OverrideUsage(ZWaveGeneratorOverrides overrides)
             .Concat(overrides.ConditionalParameters.Where(entry => !_usedEntries.Contains(entry)).Select(entry => $"{entry.CommandClass} {entry.Command} {entry.Parameter}"))
             .Concat(overrides.ValueReportExcludedCommandClasses.Where(name => !_usedValueReportExclusions.Contains(name)))
             .Concat(overrides.ValueReportKeys.Where(entry => !_usedEntries.Contains(entry)).Select(entry => $"{entry.CommandClass} {entry.Command}"))
+            .Concat(overrides.NamedValues.Where(entry => !_usedEntries.Contains(entry)).Select(entry => $"{entry.CommandClass} '{entry.Parameter}'"))
             .ToArray();
         if (unused.Length > 0)
         {
