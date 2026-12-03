@@ -12,9 +12,6 @@ public enum AccountGateOutcome
     /// <summary>The shell with the dialog that signs a visitor in.</summary>
     SignIn,
 
-    /// <summary>The shell with the dialog that redeems a setup code.</summary>
-    Setup,
-
     /// <summary>The shell with the dialog that sets the password of a person who must change it.</summary>
     SetPassword
 }

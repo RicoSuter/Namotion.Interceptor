@@ -173,15 +173,15 @@ public partial class User : ITitleProvider
         ThrowIfRefused(await administration.RemoveAsync(UserName, cancellationToken));
     }
 
-    /// <summary>Removes the password, ends the user's sessions and returns a one-time setup code.</summary>
-    [Operation(Title = "Reset Password", Description = "Removes the password of the user and ends their sessions; they set a new one with a one-time setup code, shown next.", Icon = "LockReset", RequiresAdministration = true, RequiresConfirmation = true)]
+    /// <summary>Replaces the password with an initial password, ends the user's sessions and returns the initial password.</summary>
+    [Operation(Title = "Reset Password", Description = "Replaces the password of the user with an initial password, shown next, and ends their sessions; they sign in with it once to choose a new one.", Icon = "LockReset", RequiresAdministration = true, RequiresConfirmation = true)]
     public async Task<OneTimeSecret> ResetPasswordAsync([FromServices] IUserAdministration administration, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(administration);
 
         var result = await administration.ResetPasswordAsync(UserName, cancellationToken);
         ThrowIfRefused(result);
-        return Authorization.CreateSetupCodeSecret(UserName, result.SetupCode!);
+        return Authorization.CreateInitialPasswordSecret(UserName, result.InitialPassword!);
     }
 
     /// <summary>Locks the user until unlocked and ends their sessions.</summary>

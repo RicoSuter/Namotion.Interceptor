@@ -130,8 +130,8 @@ public partial class Authorization : IConfigurable, IIconProvider
     public Task AddRoleAsync(string name, [FromServices] IRoleStore roleStore, CancellationToken cancellationToken) =>
         RoleEdits.AddAsync(this, name, roleStore, cancellationToken);
 
-    /// <summary>Adds a user without a password, holding <paramref name="roles"/>, and returns their one-time setup code.</summary>
-    [Operation(Title = "Add User", Description = "Adds a user without a password. They set one with a one-time setup code, shown next. Only the roles you hold can be assigned.", Icon = "PersonAdd", RequiresAdministration = true)]
+    /// <summary>Adds a user holding <paramref name="roles"/> and returns their initial password.</summary>
+    [Operation(Title = "Add User", Description = "Adds a user with an initial password, shown next, with which they sign in once to choose their own. Only the roles you hold can be assigned.", Icon = "PersonAdd", RequiresAdministration = true)]
     public async Task<OneTimeSecret> AddUserAsync(
         [FromServices] IUserAdministration administration,
         string userName,
@@ -144,19 +144,15 @@ public partial class Authorization : IConfigurable, IIconProvider
 
         var result = await administration.AddUserAsync(userName, email, roles, cancellationToken);
         User.ThrowIfRefused(result);
-        return CreateSetupCodeSecret(userName.Trim(), result.SetupCode!);
+        return CreateInitialPasswordSecret(userName.Trim(), result.InitialPassword!);
     }
 
-    /// <summary>The page on which a user redeems a setup code, relative to the base address of the application.</summary>
-    internal const string SetupPagePath = "account/setup";
-
-    internal static OneTimeSecret CreateSetupCodeSecret(string userName, string setupCode) =>
+    internal static OneTimeSecret CreateInitialPasswordSecret(string userName, string initialPassword) =>
         new(
-            $"Setup code for {userName}",
+            $"Initial password for {userName}",
             string.Create(CultureInfo.InvariantCulture,
-                $"Give {userName} this setup code, which is shown only now. It is valid for {UserChangeResult.SetupCodeLifetime.TotalHours:0} hours and works once: they enter it with their user name on the setup page and then choose a password."),
-            setupCode,
-            SetupPagePath);
+                $"Pass this password on to {userName} in a safe way; it is shown only now. They sign in with their user name and this password within {UserChangeResult.InitialPasswordLifetime.TotalHours:0} hours and then must choose their own password."),
+            initialPassword);
 
     public Task ApplyConfigurationAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 }

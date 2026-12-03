@@ -48,7 +48,7 @@ public class AuthenticationPipelineTests
 
     [Theory]
     [InlineData("unlock")]
-    [InlineData("redeem")]
+    [InlineData("reset")]
     public async Task WhenAPersonIsActiveAgainAfterALockOrAReset_ThenACookieFromBeforeIsStillRefused(string change)
     {
         // Arrange
@@ -69,7 +69,8 @@ public class AuthenticationPipelineTests
         {
             var reset = await administration.ResetPasswordAsync("kid", CancellationToken.None);
             Assert.True(reset.Succeeded, reset.Error);
-            Assert.Equal("/", await TestBrowser.GetAccountRedirectAsync(await AccountTestForms.RedeemSetupCodeAsync(newBrowser, "kid", reset.SetupCode!)));
+            Assert.Equal("/", await TestBrowser.GetAccountRedirectAsync(await AccountTestForms.SignInAsync(newBrowser, "kid", reset.InitialPassword!)));
+            Assert.Equal("/", await TestBrowser.GetAccountRedirectAsync(await AccountTestForms.SetPasswordAsync(newBrowser, AccountTestForms.Password)));
         }
 
         // Act

@@ -41,7 +41,7 @@ public sealed class UserStore : IMcpClientAccess
     /// <param name="roleStore">Knows the custom roles that may be assigned, and reports their renames.</param>
     /// <param name="projection">Shows the stored users in the graph.</param>
     /// <param name="gate">Runs the changes of roles and users one at a time.</param>
-    /// <param name="timeProvider">Gives the time of lockouts and of setup codes.</param>
+    /// <param name="timeProvider">Gives the time of lockouts and of the expiry of initial passwords.</param>
     internal UserStore(
         IServiceScopeFactory scopeFactory,
         AuthorizationService authorizationService,
@@ -173,8 +173,8 @@ public sealed class UserStore : IMcpClientAccess
     }
 
     /// <summary>
-    /// Whether the person with <paramref name="userId"/> may do nothing but set a password: they must change it, as after
-    /// a reset or a setup code, or sign in with an empty one. True for a user the store does not know.
+    /// Whether the person with <paramref name="userId"/> may do nothing but set a password: they must change it, as with
+    /// the initial password of an added or reset user, or sign in with an empty one. True for a user the store does not know.
     /// </summary>
     public bool RequiresPasswordChange(string userId)
     {
@@ -357,7 +357,7 @@ public sealed class UserStore : IMcpClientAccess
         var actor = GetActorName(_state, actingUserId);
         Publish(_state.With(user));
         EventLog.UserAdded(userName, roles, actor);
-        return (new UserChangeResult(true, null, committed.SetupCode), user.Id);
+        return (new UserChangeResult(true, null, committed.InitialPassword), user.Id);
     }
 
     // The caller holds _gate.
@@ -402,7 +402,7 @@ public sealed class UserStore : IMcpClientAccess
         Publish(committed.User is { } user ? state.With(user) : state.Without(target.Id));
         EventLog.UserChanged(target.UserName, change, change.Roles, actor);
 
-        return (new UserChangeResult(true, null, committed.SetupCode), target.Id);
+        return (new UserChangeResult(true, null, committed.InitialPassword), target.Id);
     }
 
     // The caller holds _gate. The key is returned once and only its hash is kept.

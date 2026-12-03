@@ -17,7 +17,7 @@ namespace HomeBlaze.Authentication.Blazor;
 /// <summary>Adds the sign-in of people to the web application: the session cookie, the fallback policy and the request pipeline.</summary>
 public static class AuthenticationWebExtensions
 {
-    /// <summary>The rate limiter policy of the sign-in, password and setup endpoints; <see cref="LoginRateLimit"/> describes its limits.</summary>
+    /// <summary>The rate limiter policy of the sign-in, password and display name endpoints; <see cref="LoginRateLimit"/> describes its limits.</summary>
     public const string LoginRateLimitPolicy = "homeblaze-login";
 
     /// <summary>

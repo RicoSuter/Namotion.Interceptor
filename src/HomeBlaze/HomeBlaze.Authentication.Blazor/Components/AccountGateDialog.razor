@@ -24,7 +24,6 @@
         var dialog = Outcome switch
         {
             AccountGateOutcome.SignIn => await SignInDialog.ShowAsync(DialogService, ReturnUrl, isClosable: false),
-            AccountGateOutcome.Setup => await SetupDialog.ShowAsync(DialogService, isClosable: false),
             AccountGateOutcome.SetPassword => await SetPasswordDialog.ShowAsync(DialogService, ReturnUrl),
             _ => null
         };

@@ -25,9 +25,6 @@ public partial class WidgetOperationGuardTests
         // The metadata store, not an operation, which the component checks with CanWrite on the metadata member as agents are.
         ("HomeBlaze.Host/Components/Browser/SubjectPropertyPanel.razor", "SetOrderAsync"),
         ("HomeBlaze.Components/Metadata/MetadataEditDialog.razor", "SetMetadataAsync"),
-
-        // The setup code store of the Identity user, not the operation of a user.
-        ("HomeBlaze.Authentication.Blazor/PasswordChange.cs", "RemoveAsync"),
     ];
 
     // Edit components that people who are no full administrators open too, so they are scanned like widgets.

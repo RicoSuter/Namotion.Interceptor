@@ -285,7 +285,8 @@ public class PasswordEndpointTests
 
         // Assert
         Assert.Equal("/", await TestBrowser.GetAccountRedirectAsync(response, HttpStatusCode.Unauthorized));
-        Assert.False(await HasPasswordAsync(host, "kid"));
+        using var newBrowser = host.CreateBrowser();
+        Assert.Equal("/", await TestBrowser.GetAccountRedirectAsync(await SignInAsync(newBrowser, "kid", reset.InitialPassword!)));
     }
 
     [Fact]

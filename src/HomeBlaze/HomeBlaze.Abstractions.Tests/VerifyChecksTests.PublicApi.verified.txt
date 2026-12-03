@@ -761,8 +761,7 @@ namespace HomeBlaze.Abstractions
     }
     public sealed class OneTimeSecret : System.IEquatable<HomeBlaze.Abstractions.OneTimeSecret>
     {
-        public OneTimeSecret(string Title, string Message, string Secret, string? LinkPath = null) { }
-        public string? LinkPath { get; init; }
+        public OneTimeSecret(string Title, string Message, string Secret) { }
         public string Message { get; init; }
         public string Secret { get; init; }
         public string Title { get; init; }

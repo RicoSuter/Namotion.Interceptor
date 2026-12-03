@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using System.Security.Cryptography;
 using System.Text;
 using HomeBlaze.Authentication.Data;
 using HomeBlaze.Authorization;
@@ -77,12 +78,12 @@ internal static class UserDatabase
         return UserEntry.From(stored, user.Roles);
     }
 
-    /// <summary>Adds a user without a password holding <paramref name="roles"/>, which are normalized, with a setup code.</summary>
-    /// <returns>The user as written and their setup code, or why the database refused it.</returns>
+    /// <summary>Adds a user holding <paramref name="roles"/>, which are normalized, with an initial password.</summary>
+    /// <returns>The user as written and their initial password, or why the database refused it.</returns>
     public static Task<CommitResult> AddUserAsync(
         IServiceScopeFactory scopeFactory, string userName, string? email, ReadOnlyCollection<string> roles, TimeProvider timeProvider, CancellationToken cancellationToken)
     {
-        var user = new ApplicationUser { UserName = userName, Email = email, MustChangePassword = true };
+        var user = new ApplicationUser { UserName = userName, Email = email };
         return CommitAsync(scopeFactory, async userManager =>
         {
             var error = IdentityStorage.GetError(await userManager.CreateAsync(user));
@@ -92,7 +93,7 @@ internal static class UserDatabase
             }
 
             return error is null
-                ? await CreateSetupCodeAsync(userManager, user, timeProvider) with { User = UserEntry.From(user, roles) }
+                ? await SetInitialPasswordAsync(userManager, user, timeProvider) with { User = UserEntry.From(user, roles) }
                 : new CommitResult(error);
         }, cancellationToken);
     }
@@ -102,7 +103,7 @@ internal static class UserDatabase
     /// stamp, which ends their sessions.
     /// </summary>
     /// <returns>
-    /// The user as written, null for a removal, and the setup code of a reset, or why the database refused the change.
+    /// The user as written, null for a removal, and the initial password of a reset, or why the database refused the change.
     /// </returns>
     public static Task<CommitResult> ChangeUserAsync(
         IServiceScopeFactory scopeFactory, UserEntry target, UserChange change, TimeProvider timeProvider, CancellationToken cancellationToken) =>
@@ -168,19 +169,23 @@ internal static class UserDatabase
         }
 
         user.AllowsEmptyPassword = false;
-        var setupCode = await CreateSetupCodeAsync(userManager, user, timeProvider);
-        if (setupCode.Error is not null)
+        var initialPassword = await SetInitialPasswordAsync(userManager, user, timeProvider);
+        if (initialPassword.Error is not null)
         {
-            return setupCode;
+            return initialPassword;
         }
 
-        return IdentityStorage.GetError(await userManager.UpdateSecurityStampAsync(user)) is { } stampError ? new CommitResult(stampError) : setupCode;
+        return IdentityStorage.GetError(await userManager.UpdateSecurityStampAsync(user)) is { } stampError ? new CommitResult(stampError) : initialPassword;
     }
 
-    private static async Task<CommitResult> CreateSetupCodeAsync(UserManager<ApplicationUser> userManager, ApplicationUser user, TimeProvider timeProvider)
+    // Gives the user, who has no password, a random one that expires and must be changed, and stores the user.
+    private static async Task<CommitResult> SetInitialPasswordAsync(UserManager<ApplicationUser> userManager, ApplicationUser user, TimeProvider timeProvider)
     {
-        var (code, error) = await SetupCodes.CreateAsync(userManager, user, timeProvider);
-        return error is null ? new CommitResult(null, code) : new CommitResult($"The setup code could not be stored: {error}");
+        var password = Convert.ToHexString(RandomNumberGenerator.GetBytes(10));
+        user.MustChangePassword = true;
+        user.InitialPasswordExpiry = timeProvider.GetUtcNow().Add(UserChangeResult.InitialPasswordLifetime);
+        var error = IdentityStorage.GetError(await userManager.AddPasswordAsync(user, password));
+        return error is null ? new CommitResult(null, password) : new CommitResult($"The initial password could not be stored: {error}");
     }
 
     private static async Task<string?> SetLockedAsync(UserManager<ApplicationUser> userManager, ApplicationUser user, bool isLocked)
@@ -224,15 +229,15 @@ internal static class UserDatabase
 
 /// <summary>The outcome of a write of <see cref="UserDatabase"/>.</summary>
 /// <param name="Error">Why the database refused the write; null when it was committed.</param>
-/// <param name="SetupCode">The setup code the write created, or null.</param>
+/// <param name="InitialPassword">The initial password the write created, or null.</param>
 /// <param name="McpKey">The key the write created, or null.</param>
 /// <param name="User">The added or changed user as written, or null.</param>
-internal readonly record struct CommitResult(string? Error, string? SetupCode = null, string? McpKey = null, UserEntry? User = null)
+internal readonly record struct CommitResult(string? Error, string? InitialPassword = null, string? McpKey = null, UserEntry? User = null)
 {
     // The secrets never reach a log or a debugger display through ToString.
     private bool PrintMembers(StringBuilder builder)
     {
-        builder.Append(CultureInfo.InvariantCulture, $"Error = {Error}, HasSetupCode = {SetupCode is not null}, UserId = {User?.Id}, HasMcpKey = {McpKey is not null}");
+        builder.Append(CultureInfo.InvariantCulture, $"Error = {Error}, HasInitialPassword = {InitialPassword is not null}, UserId = {User?.Id}, HasMcpKey = {McpKey is not null}");
         return true;
     }
 }

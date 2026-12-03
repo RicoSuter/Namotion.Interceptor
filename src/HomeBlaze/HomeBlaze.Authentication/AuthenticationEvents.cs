@@ -4,7 +4,7 @@ namespace HomeBlaze.Authentication;
 
 /// <summary>
 /// The structured log events of sign-ins and of changes to users, roles and the key of the MCP user, the forensics an
-/// operator has. They never carry passwords, setup codes or keys.
+/// operator has. They never carry passwords or keys.
 /// </summary>
 public static partial class AuthenticationEvents
 {
@@ -24,13 +24,9 @@ public static partial class AuthenticationEvents
     [LoggerMessage(EventId = 3004, Level = LogLevel.Information, Message = "The user {UserName} changed their password.")]
     public static partial void PasswordChanged(ILogger logger, string userName);
 
-    /// <summary>A setup code was created for a user.</summary>
-    [LoggerMessage(EventId = 3005, Level = LogLevel.Information, Message = "A setup code for {UserName} was created by {Actor}.")]
-    public static partial void SetupCodeCreated(ILogger logger, string userName, string actor);
-
-    /// <summary>A user set their password with a setup code.</summary>
-    [LoggerMessage(EventId = 3006, Level = LogLevel.Information, Message = "The user {UserName} used their setup code.")]
-    public static partial void SetupCodeRedeemed(ILogger logger, string userName);
+    /// <summary>An initial password was created for a user.</summary>
+    [LoggerMessage(EventId = 3005, Level = LogLevel.Information, Message = "An initial password for {UserName} was created by {Actor}.")]
+    public static partial void InitialPasswordCreated(ILogger logger, string userName, string actor);
 
     /// <summary>A user was added, removed, reset, locked, unlocked or given other roles.</summary>
     [LoggerMessage(EventId = 3007, Level = LogLevel.Information, Message = "The user {UserName} was changed by {Actor}: {Change}.")]

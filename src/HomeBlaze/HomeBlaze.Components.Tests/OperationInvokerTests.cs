@@ -310,7 +310,7 @@ public class OperationInvokerTests
     {
         // Arrange
         var dialogService = new Mock<IDialogService>();
-        var secret = new OneTimeSecret("Setup code for mom", "Give mom this setup code.", "ABCD1234", "account/setup");
+        var secret = new OneTimeSecret("Initial password for mom", "Pass this password on to mom.", "ABCD1234");
         var method = new MethodMetadata(_ => secret) { Kind = MethodKind.Operation, Title = "Add User" };
         DialogParameters? shownParameters = null;
         string? shownTitle = null;
@@ -325,9 +325,8 @@ public class OperationInvokerTests
         // Assert
         Assert.Equal(OperationOutcome.Succeeded, result.Outcome);
         Assert.Null(result.Value);
-        Assert.Equal("Setup code for mom", shownTitle);
+        Assert.Equal("Initial password for mom", shownTitle);
         Assert.Equal("ABCD1234", shownParameters![nameof(OneTimeSecretDialog.Secret)]);
-        Assert.Equal("account/setup", shownParameters[nameof(OneTimeSecretDialog.Link)]);
         Assert.DoesNotContain("ABCD1234", secret.ToString(), StringComparison.Ordinal);
         VerifyShown<MethodResultDialog>(dialogService, Times.Never());
     }
@@ -341,7 +340,7 @@ public class OperationInvokerTests
         var method = new MethodMetadata(_ =>
         {
             lifetime.Cancel();
-            return new OneTimeSecret("Setup code for mom", "Give mom this setup code.", "ABCD1234", "account/setup");
+            return new OneTimeSecret("Initial password for mom", "Pass this password on to mom.", "ABCD1234");
         })
         { Kind = MethodKind.Operation, Title = "Add User" };
 

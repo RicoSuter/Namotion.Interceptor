@@ -110,7 +110,7 @@ internal sealed class AuthenticationTestHost : IAsyncDisposable
     public static Task<AuthenticationTestHost> StartAsync(IReadOnlyDictionary<string, string> files) =>
         StartCoreAsync(new HostSetup { Files = files });
 
-    /// <summary>Starts the host with <paramref name="timeProvider"/> as its clock, such as of setup codes, and waits until the authentication startup completed.</summary>
+    /// <summary>Starts the host with <paramref name="timeProvider"/> as its clock, such as of initial passwords, and waits until the authentication startup completed.</summary>
     public static Task<AuthenticationTestHost> StartAsync(TimeProvider timeProvider) =>
         StartCoreAsync(new HostSetup { TimeProvider = timeProvider });
 
@@ -311,9 +311,15 @@ internal sealed class AuthenticationTestHost : IAsyncDisposable
         {
             var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
             var user = (await userManager.FindByNameAsync(userName))!;
+            if (await userManager.HasPasswordAsync(user))
+            {
+                Assert.True((await userManager.RemovePasswordAsync(user)).Succeeded);
+            }
+
             Assert.True((await userManager.AddPasswordAsync(user, password)).Succeeded);
             user.AllowsEmptyPassword = false;
             user.MustChangePassword = false;
+            user.InitialPasswordExpiry = null;
             Assert.True((await userManager.UpdateAsync(user)).Succeeded);
         }
 

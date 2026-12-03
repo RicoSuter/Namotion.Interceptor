@@ -18,7 +18,7 @@ internal sealed partial class AuthenticationEventLog(ILogger logger)
     public void UserAdded(string userName, IReadOnlyCollection<string> roleNames, string actor)
     {
         AuthenticationEvents.UserChanged(logger, userName, $"added with the roles {FormatRoles(roleNames)}", actor);
-        AuthenticationEvents.SetupCodeCreated(logger, userName, actor);
+        AuthenticationEvents.InitialPasswordCreated(logger, userName, actor);
     }
 
     public void UserChanged(string userName, UserChange change, IReadOnlyCollection<string>? roleNames, string actor)
@@ -36,7 +36,7 @@ internal sealed partial class AuthenticationEventLog(ILogger logger)
         AuthenticationEvents.UserChanged(logger, userName, description, actor);
         if (change.Action == UserAction.Reset)
         {
-            AuthenticationEvents.SetupCodeCreated(logger, userName, actor);
+            AuthenticationEvents.InitialPasswordCreated(logger, userName, actor);
         }
     }
 

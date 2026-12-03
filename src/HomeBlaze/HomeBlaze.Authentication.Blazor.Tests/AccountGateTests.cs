@@ -33,19 +33,17 @@ public sealed class AccountGateTests : AccountComponentsTestContext
     }
 
     [Fact]
-    public async Task WhenAVisitorOpensTheSetupPage_ThenTheSetupDialogShowsAndTheResponseIsNeitherCachedNorSentOnAsAReferrer()
+    public async Task WhenAVisitorGetsTheSignInDialog_ThenTheResponseIsNeitherCachedNorSentOnAsAReferrer()
     {
         // Arrange
         await UseGraphAsync(roles: null);
-        Services.GetRequiredService<NavigationManager>().NavigateTo("account/setup");
         var context = new DefaultHttpContext();
 
         // Act
         var gate = RenderGate(context);
 
         // Assert
-        await gate.WaitForAssertionAsync(() => Assert.NotEmpty(gate.FindAll("[data-testid=setup-dialog]")));
-        Assert.Empty(gate.FindAll("[data-testid=sign-in-dialog]"));
+        await gate.WaitForAssertionAsync(() => Assert.NotEmpty(gate.FindAll("[data-testid=sign-in-dialog]")));
         Assert.Empty(gate.FindAll("[data-testid=app]"));
         Assert.Equal("no-referrer", context.Response.Headers["Referrer-Policy"]);
         Assert.Equal("no-cache, no-store", context.Response.Headers.CacheControl);
@@ -178,14 +176,11 @@ public sealed class AccountGateTests : AccountComponentsTestContext
         });
     }
 
-    [Theory]
-    [InlineData("")]
-    [InlineData("account/setup")]
-    public async Task WhenTheGateAllowsAVisitor_ThenNoReferrerPolicyIsSet(string address)
+    [Fact]
+    public async Task WhenTheGateAllowsAVisitor_ThenNoReferrerPolicyIsSet()
     {
         // Arrange
         await UseGraphAsync(roles: null, anonymousRoles: [BuiltInRoles.ReaderName]);
-        Services.GetRequiredService<NavigationManager>().NavigateTo(address);
         var context = new DefaultHttpContext();
 
         // Act

@@ -19,8 +19,8 @@ internal enum PasswordChangeOutcome
 }
 
 /// <summary>
-/// Sets the first password of the signed-in person, or changes it with their current password, and ends their other
-/// sessions. Scoped per request.
+/// Sets the password of the signed-in person who must change it, or changes it with their current password, and ends
+/// their other sessions. Scoped per request.
 /// </summary>
 internal sealed class PasswordChange(
     AuthenticationDbContext database,
@@ -35,9 +35,13 @@ internal sealed class PasswordChange(
     /// <summary>The error while the person is locked out after failed attempts with their password.</summary>
     public const string LockedOutError = "Too many wrong passwords. Try again in a few minutes.";
 
+    /// <summary>The error of a new password that is the initial password.</summary>
+    public const string InitialPasswordReusedError = "Choose a password other than the initial password.";
+
     /// <summary>
     /// Stores <paramref name="newPassword"/> for the person of <paramref name="context"/>, verifying
-    /// <paramref name="currentPassword"/> when they have a password, and returns the outcome and the errors of a refusal.
+    /// <paramref name="currentPassword"/> unless they must change their password, and returns the outcome and the errors
+    /// of a refusal.
     /// </summary>
     public async Task<(PasswordChangeOutcome Outcome, IReadOnlyList<string> Errors)> ChangeAsync(
         HttpContext context, string currentPassword, string newPassword, string confirmPassword)
@@ -52,9 +56,9 @@ internal sealed class PasswordChange(
 
         // A lockout ends no session, so another session of the user could keep guessing the current password; it is
         // refused without signing the session out, as anyone can start the lockout by failing to sign in as the user.
-        // Without a current password there is nothing to guess, so the first password can still be set.
-        var hasPassword = await userManager.HasPasswordAsync(user);
-        if (hasPassword && await userManager.IsLockedOutAsync(user))
+        // Without a current password to enter there is nothing to guess, so a required password can still be set.
+        var mode = GetStoreMode(user);
+        if (mode == StoreMode.Change && await userManager.IsLockedOutAsync(user))
         {
             return (PasswordChangeOutcome.Refused, [LockedOutError]);
         }
@@ -64,7 +68,13 @@ internal sealed class PasswordChange(
             return (PasswordChangeOutcome.Refused, [MismatchError]);
         }
 
-        var result = await StorePasswordAsync(database, userManager, user, hasPassword, currentPassword, newPassword);
+        if (mode == StoreMode.Replace &&
+            userManager.PasswordHasher.VerifyHashedPassword(user, user.PasswordHash!, newPassword) != PasswordVerificationResult.Failed)
+        {
+            return (PasswordChangeOutcome.Refused, [InitialPasswordReusedError]);
+        }
+
+        var result = await StorePasswordAsync(database, userManager, user, mode, currentPassword, newPassword);
         if (!result.Succeeded)
         {
             return await RefuseAsync(user, result);
@@ -87,35 +97,42 @@ internal sealed class PasswordChange(
         return (PasswordChangeOutcome.Changed, []);
     }
 
-    /// <summary>
-    /// Adds <paramref name="newPassword"/> to <paramref name="user"/>, who has none, removes a pending setup code, clears
-    /// the required password change and the empty password, and renews the security stamp, which ends the other sessions
-    /// of the user. When it fails, nothing is stored and <paramref name="user"/> is reloaded as stored.
-    /// </summary>
-    public static Task<IdentityResult> AddPasswordAsync(
-        AuthenticationDbContext database, UserManager<ApplicationUser> userManager, ApplicationUser user, string newPassword) =>
-        StorePasswordAsync(database, userManager, user, hasPassword: false, currentPassword: string.Empty, newPassword);
+    // A person who must change their password signed in with the initial or the empty password in this session, as a
+    // reset ends every session, so they are not asked for it again; the initial password is replaced.
+    private static StoreMode GetStoreMode(ApplicationUser user)
+    {
+        if (user.PasswordHash is null)
+        {
+            return StoreMode.Add;
+        }
+
+        return user.MustChangePassword ? StoreMode.Replace : StoreMode.Change;
+    }
 
     // Several saves, so in one transaction: a password stored without the stamp would be refused to the person and end
     // their session at the next stamp check.
     private static async Task<IdentityResult> StorePasswordAsync(
-        AuthenticationDbContext database, UserManager<ApplicationUser> userManager, ApplicationUser user, bool hasPassword,
+        AuthenticationDbContext database, UserManager<ApplicationUser> userManager, ApplicationUser user, StoreMode mode,
         string currentPassword, string newPassword)
     {
         await using var transaction = await database.Database.BeginTransactionAsync();
-        var result = hasPassword
-            ? await userManager.ChangePasswordAsync(user, currentPassword, newPassword)
-            : await userManager.AddPasswordAsync(user, newPassword);
-        if (result.Succeeded)
+        var result = mode switch
         {
-            result = await SetupCodes.RemoveAsync(userManager, user);
+            StoreMode.Change => await userManager.ChangePasswordAsync(user, currentPassword, newPassword),
+            StoreMode.Replace => await userManager.RemovePasswordAsync(user),
+            _ => IdentityResult.Success
+        };
+        if (result.Succeeded && mode != StoreMode.Change)
+        {
+            result = await userManager.AddPasswordAsync(user, newPassword);
         }
 
         if (result.Succeeded)
         {
             user.MustChangePassword = false;
             user.AllowsEmptyPassword = false;
-            // Also stores both flags, and ends the other sessions of the user.
+            user.InitialPasswordExpiry = null;
+            // Also stores the flags and the expiry, and ends the other sessions of the user.
             result = await userManager.UpdateSecurityStampAsync(user);
         }
 
@@ -161,5 +178,17 @@ internal sealed class PasswordChange(
     {
         await signInManager.SignOutAsync();
         return (PasswordChangeOutcome.SignedOut, []);
+    }
+
+    private enum StoreMode
+    {
+        // The user has no password, such as the seeded administrator.
+        Add,
+
+        // The user must change the password they have, such as an initial password.
+        Replace,
+
+        // The user changes their own password, which they enter.
+        Change
     }
 }

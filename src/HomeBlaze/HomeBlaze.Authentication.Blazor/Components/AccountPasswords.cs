@@ -8,10 +8,11 @@ namespace HomeBlaze.Authentication.Blazor.Components;
 internal sealed class AccountPasswords(IServiceScopeFactory scopeFactory)
 {
     /// <summary>
-    /// Whether the user with <paramref name="userId"/> has a password, read in a scope of its own, as a circuit outlives
-    /// the user manager of a request; true when the user is not known, so that the current password is asked for.
+    /// Whether the user with <paramref name="userId"/> enters their current password to change it: they have one and need
+    /// not change it, see <see cref="PasswordChange"/>. Read in a scope of its own, as a circuit outlives the user manager
+    /// of a request; true when the user is not known, so that the current password is asked for.
     /// </summary>
-    public async Task<bool> HasPasswordAsync(string? userId)
+    public async Task<bool> RequiresCurrentPasswordAsync(string? userId)
     {
         if (userId is null)
         {
@@ -20,6 +21,6 @@ internal sealed class AccountPasswords(IServiceScopeFactory scopeFactory)
 
         await using var scope = scopeFactory.CreateAsyncScope();
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        return await userManager.FindByIdAsync(userId) is not { } user || await userManager.HasPasswordAsync(user);
+        return await userManager.FindByIdAsync(userId) is not { } user || (user.PasswordHash is not null && !user.MustChangePassword);
     }
 }

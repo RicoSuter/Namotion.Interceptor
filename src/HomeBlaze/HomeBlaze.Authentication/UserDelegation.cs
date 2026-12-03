@@ -64,7 +64,7 @@ internal static class UserDelegation
         }
 
         var isOwnAccount = string.Equals(actor.UserId, target.UserId, StringComparison.Ordinal);
-        // The reset would end the session of the person before its setup code is shown, leaving them with neither.
+        // The reset would end the session of the person before its initial password is shown, leaving them with neither.
         if (isOwnAccount && action == UserAction.Reset)
         {
             return OwnPasswordResetRefusal;

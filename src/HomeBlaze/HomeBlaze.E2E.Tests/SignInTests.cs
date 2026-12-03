@@ -149,7 +149,7 @@ public class SignInTests
     }
 
     [Fact]
-    public async Task WhenASetupCodeIsCreatedWithTheAddUserOperation_ThenTheSetupDialogSetsThePasswordAndSignsTheNewUserIn()
+    public async Task WhenAnInitialPasswordIsCreatedWithTheAddUserOperation_ThenTheNewUserSignsInWithItAndMustSetTheirOwn()
     {
         // Arrange
         var managerName = TestNames.Create("manager");
@@ -167,20 +167,28 @@ public class SignInTests
             await SubjectBrowserPage.ExecuteAsync(dialog);
             var secret = page.GetByTestId("one-time-secret-value");
             await Assertions.Expect(secret).Not.ToBeEmptyAsync();
-            var setupCode = (await secret.InnerTextAsync()).Trim();
-            await Assertions.Expect(page.GetByTestId("one-time-secret-link")).ToHaveTextAsync($"{_fixture.ServerAddress}account/setup");
+            await Assertions.Expect(page.GetByRole(AriaRole.Dialog).Filter(new() { Has = secret })).ToContainTextAsync($"Initial password for {addedName}");
+            var initialPassword = (await secret.InnerTextAsync()).Trim();
 
             // Act
-            var setupPage = await _fixture.CreatePageAsync();
-            var response = await setupPage.GotoAsync($"{_fixture.ServerAddress}account/setup");
-            await setupPage.Locator("#setup-user-name").FillAsync(addedName);
-            await setupPage.Locator("#setup-code").FillAsync(setupCode);
-            await SetPasswordAsync(setupPage, "setup");
+            var newUserPage = await _fixture.CreatePageAsync();
+            await _fixture.SignInAsync(newUserPage, addedName, initialPassword);
 
             // Assert
-            Assert.Contains("no-store", response!.Headers["cache-control"], StringComparison.Ordinal);
-            Assert.Equal("no-referrer", response.Headers["referrer-policy"]);
-            await AssertSignedInAsync(setupPage, addedName);
+            await Assertions.Expect(newUserPage.GetByTestId("set-password-dialog")).ToBeVisibleAsync();
+            await Assertions.Expect(newUserPage.Locator("#set-password-current")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
+            await Assertions.Expect(newUserPage.Locator("#nav-drawer")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
+
+            // Act
+            await newUserPage.GetByRole(AriaRole.Dialog).WaitForDialogFocusAsync();
+            await SetPasswordAsync(newUserPage, "set-password");
+
+            // Assert
+            await AssertSignedInAsync(newUserPage, addedName);
+            var initialPasswordPage = await _fixture.CreatePageAsync();
+            await initialPasswordPage.GotoAsync(_fixture.ServerAddress);
+            await PlaywrightFixture.FillSignInDialogAsync(initialPasswordPage, addedName, initialPassword);
+            await Assertions.Expect(initialPasswordPage.GetByTestId("account-form-errors")).ToHaveTextAsync(InvalidSignIn);
             var signInPage = await _fixture.CreatePageAsync();
             await _fixture.SignInAsync(signInPage, addedName, NewPassword);
             await AssertSignedInAsync(signInPage, addedName);

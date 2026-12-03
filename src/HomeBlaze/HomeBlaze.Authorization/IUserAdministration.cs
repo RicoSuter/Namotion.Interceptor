@@ -11,13 +11,19 @@ namespace HomeBlaze.Authorization;
 /// </summary>
 public interface IUserAdministration
 {
-    /// <summary>Adds a user without a password, holding <paramref name="roles"/>, and creates their setup code.</summary>
+    /// <summary>
+    /// Adds a user holding <paramref name="roles"/> with a random initial password, which they must change once they
+    /// signed in with it.
+    /// </summary>
     Task<UserChangeResult> AddUserAsync(string userName, string? email, IReadOnlyCollection<string> roles, CancellationToken cancellationToken);
 
     /// <summary>Removes the user.</summary>
     Task<UserChangeResult> RemoveAsync(string userName, CancellationToken cancellationToken);
 
-    /// <summary>Removes the user's password, ends their sessions and creates a setup code.</summary>
+    /// <summary>
+    /// Replaces the user's password with a random initial password, which they must change once they signed in with it,
+    /// and ends their sessions.
+    /// </summary>
     Task<UserChangeResult> ResetPasswordAsync(string userName, CancellationToken cancellationToken);
 
     /// <summary>Locks the user until unlocked, ending their sessions, or unlocks them.</summary>
@@ -48,17 +54,17 @@ public interface IUserAdministration
 /// <summary>The outcome of a change of <see cref="IUserAdministration"/>.</summary>
 /// <param name="Succeeded">Whether the change was committed.</param>
 /// <param name="Error">Why the change was refused; null when it succeeded.</param>
-/// <param name="SetupCode">The one-time setup code of an added or reset user, shown once; otherwise null.</param>
+/// <param name="InitialPassword">The initial password of an added or reset user, shown once; otherwise null.</param>
 /// <param name="McpKey">The created key of the built-in user <see cref="NameRules.McpUserName"/>, shown once; otherwise null.</param>
-public readonly record struct UserChangeResult(bool Succeeded, string? Error, string? SetupCode = null, string? McpKey = null)
+public readonly record struct UserChangeResult(bool Succeeded, string? Error, string? InitialPassword = null, string? McpKey = null)
 {
-    /// <summary>How long a setup code is valid after it was created.</summary>
-    public static TimeSpan SetupCodeLifetime { get; } = TimeSpan.FromHours(24);
+    /// <summary>How long an initial password signs in after it was created.</summary>
+    public static TimeSpan InitialPasswordLifetime { get; } = TimeSpan.FromHours(24);
 
     // The secrets never reach a log or a debugger display through ToString.
     private bool PrintMembers(StringBuilder builder)
     {
-        builder.Append(CultureInfo.InvariantCulture, $"Succeeded = {Succeeded}, Error = {Error}, HasSetupCode = {SetupCode is not null}, HasMcpKey = {McpKey is not null}");
+        builder.Append(CultureInfo.InvariantCulture, $"Succeeded = {Succeeded}, Error = {Error}, HasInitialPassword = {InitialPassword is not null}, HasMcpKey = {McpKey is not null}");
         return true;
     }
 }
