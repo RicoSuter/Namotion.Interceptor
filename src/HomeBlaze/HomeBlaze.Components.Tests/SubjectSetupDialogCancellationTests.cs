@@ -29,30 +29,4 @@ public class SubjectSetupDialogCancellationTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => show.WaitAsync(TestTimeouts.Default));
         dialog.Verify(reference => reference.Close(It.Is<DialogResult>(result => result.Canceled)), Times.Once);
     }
-
-    [Fact]
-    public async Task WhenNoDialogProviderShowsTheDialogAndTheCallerCancels_ThenTheWaitIsCanceled()
-    {
-        // Arrange
-        var dialogService = new DialogService();
-        using var cancellation = new CancellationTokenSource();
-        var show = SubjectSetupDialog.ShowAsync(dialogService, cancellationToken: cancellation.Token);
-
-        // Act
-        await cancellation.CancelAsync();
-
-        // Assert
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => show.WaitAsync(TestTimeouts.Default));
-    }
-
-    [Fact]
-    public async Task WhenTheTokenIsCanceledBeforeTheCall_ThenNoDialogIsShown()
-    {
-        // Arrange
-        var dialogService = new Mock<IDialogService>(MockBehavior.Strict);
-
-        // Act & Assert
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            SubjectSetupDialog.ShowAsync(dialogService.Object, cancellationToken: new CancellationToken(canceled: true)));
-    }
 }

@@ -911,8 +911,7 @@ public partial class FluentStorageContainer :
         => StorageMetadataMethods.RunAsync(() => MetadataStoreExtensions.SetOrderAsync(this, names, cancellationToken));
 
     /// <summary>
-    /// Opens the create subject dialog to add new subjects to this storage. Only a person can answer the dialog, so agents
-    /// and automations cannot call it.
+    /// Opens the create subject dialog to add new subjects to this storage.
     /// </summary>
     [Operation(Title = "Create", Icon = "Add", Position = 1)]
     [ExcludeFrom(ExclusionTarget.Agents | ExclusionTarget.Automations)]

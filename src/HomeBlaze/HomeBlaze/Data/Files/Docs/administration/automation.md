@@ -201,7 +201,7 @@ The actions under **Then, in this order** run one after the other:
 
 | Action | What it does |
 |---|---|
-| **Call operation** | Calls an operation of a subject, such as `/Living/Blinds/Close`, and waits until it completes, at most one minute. Operations that require confirmation by a person or are [excluded from automations](../development/building-subjects.md#excluding-subjects-and-methods), such as **Create** of a storage folder, which opens a dialog, are refused, queries are no operations, and a disabled operation fails. |
+| **Call operation** | Calls an operation of a subject, such as `/Living/Blinds/Close`, and waits until it completes, at most one minute. Operations that require confirmation by a person or are [excluded from automations](../development/building-subjects.md#excluding-subjects-and-methods) are refused, queries are no operations, and a disabled operation fails. |
 | **Set property** | Writes a property that is writable and is no configuration. |
 | **Change state** | Changes the state of this automation. A change to the current state does nothing. |
 

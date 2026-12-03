@@ -122,8 +122,7 @@ public partial class VirtualFolder : ITitleProvider, IIconProvider, IStorageCont
         => Storage.DeleteSubjectAsync(subject, cancellationToken);
 
     /// <summary>
-    /// Opens the create subject dialog to add new subjects to this folder. Only a person can answer the dialog, so agents
-    /// and automations cannot call it.
+    /// Opens the create subject dialog to add new subjects to this folder.
     /// </summary>
     [Operation(Title = "Create", Icon = "Add", Position = 1)]
     [ExcludeFrom(ExclusionTarget.Agents | ExclusionTarget.Automations)]

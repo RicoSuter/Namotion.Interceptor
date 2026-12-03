@@ -231,6 +231,8 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
         Assert.DoesNotContain(folderMethodsForPeople, method => method.Title is "Get Order" or "Set Order");
         Assert.Contains(storageMethodsForAgents, method => method.Title == "Set Metadata");
         Assert.Contains(folderMethodsForAgents, method => method.Title == "Set Order");
+        Assert.DoesNotContain(storage.TryGetRegisteredSubject()!.GetAllMethods(ExclusionTarget.Automations), method => method.Title == "Create");
+        Assert.DoesNotContain(folder.TryGetRegisteredSubject()!.GetAllMethods(ExclusionTarget.Automations), method => method.Title == "Create");
     }
 
     [Theory]

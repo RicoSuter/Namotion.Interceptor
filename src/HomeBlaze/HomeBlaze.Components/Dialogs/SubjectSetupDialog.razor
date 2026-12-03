@@ -573,7 +573,6 @@
             { setupDialog => setupDialog.Options, options }
         };
 
-        cancellationToken.ThrowIfCancellationRequested();
         var dialog = await dialogService.ShowAsync<SubjectSetupDialog>("Create subject", parameters, dialogOptions);
         DialogResult? result;
         try

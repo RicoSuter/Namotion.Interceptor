@@ -77,7 +77,7 @@ public partial int TargetSpeed_Minimum { get; set; }
 ```
 
 ### `[ExcludeFrom]`
-Keeps a subject type or a method out of user interfaces, agents or automations: `[ExcludeFrom(ExclusionTarget.UserInterface)]`, `Agents`, `Automations`, a combination such as `Agents | Automations`, or `All`. `Automations` applies to methods only. It decides where something is offered, not who may reach it. See [Building Subjects: Excluding Subjects and Methods](development/building-subjects.md#excluding-subjects-and-methods).
+Keeps a subject type or a method out of user interfaces, agents or automations (`ExclusionTarget` flags). It decides where something is offered, not who may reach it. See [Building Subjects: Excluding Subjects and Methods](development/building-subjects.md#excluding-subjects-and-methods).
 
 ---
 
