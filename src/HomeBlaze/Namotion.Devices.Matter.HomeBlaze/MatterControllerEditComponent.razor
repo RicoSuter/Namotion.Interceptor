@@ -5,7 +5,7 @@
     <MudTextField @bind-Value="_serverUrl" @bind-Value:after="OnFieldChanged"
                   Label="Server URL"
                   HelperText="The server's socket (unix:///path) or WebSocket URL (ws://host:5580/ws)"
-                  Validation="@(new Func<string?, string?>(MatterLinks.GetServerUrlError))"
+                  Validation="@(new Func<string?, string?>(MatterController.GetServerUrlError))"
                   Immediate="true"
                   data-testid="matter-edit-server-url" />
 
@@ -32,7 +32,7 @@
     private string? _originalServerUrl;
     private int _originalRetryIntervalSeconds;
 
-    public bool IsValid => MatterLinks.GetServerUrlError(_serverUrl) is null && _retryIntervalSeconds >= 1;
+    public bool IsValid => MatterController.GetServerUrlError(_serverUrl) is null && _retryIntervalSeconds >= 1;
 
     public bool IsDirty => _serverUrl != _originalServerUrl || _retryIntervalSeconds != _originalRetryIntervalSeconds;
 
