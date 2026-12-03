@@ -4,9 +4,8 @@ public class RecordEqualityTests
 {
     private static PermissionRule CreateRule() => new()
     {
-        Paths = ["/Rooms[Kitchen]", "/Wifi"],
+        Paths = ["Rooms[Kitchen]", "Wifi"],
         Types = ["Light"],
-        Members = ["Bright*"],
         Tags = ["Secret"],
         Actions = [PermissionAction.Read, PermissionAction.Write]
     };
@@ -70,7 +69,7 @@ public class RecordEqualityTests
     {
         // Arrange
         var first = CreateRule();
-        var second = CreateRule() with { Members = ["Brightness"] };
+        var second = CreateRule() with { Types = ["ILight"] };
 
         // Act
         var equal = first.Equals(second);
@@ -84,7 +83,7 @@ public class RecordEqualityTests
     {
         // Arrange
         var first = CreateRule();
-        var second = CreateRule() with { Paths = ["/Wifi", "/Rooms[Kitchen]"] };
+        var second = CreateRule() with { Paths = ["Wifi", "Rooms[Kitchen]"] };
 
         // Act
         var equal = first.Equals(second);

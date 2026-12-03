@@ -12,16 +12,45 @@ namespace Namotion.Interceptor.Authorization.Internal;
 internal sealed class PathPattern
 {
     private const string AnySegments = "**";
+    private const string AnyText = "*";
     private const char Quote = '\'';
 
     private readonly Segment[] _segments;
 
+    // The glob the member's segment must match in every match, or null when the pattern ends in **.
+    private readonly string? _memberGlob;
+
     private PathPattern(Segment[] segments)
     {
         _segments = segments;
+        _memberGlob = segments[^1].IsAnySegments ? null : segments[^1].Name;
+        if (segments[0].IsAnySegments)
+        {
+            // A member path ends in the member's segment, so ** alone, or ** and one segment without an index, matches
+            // every member path that ends in a matching segment, whatever comes before it.
+            SegmentGlob = segments.Length switch
+            {
+                1 => AnyText,
+                2 when segments[1].Index is null => segments[1].Name,
+                _ => null
+            };
+        }
     }
 
-    /// <exception cref="AuthorizationException">The pattern is empty, contains a control or format character, does not start with the path separator, is malformed, has an empty segment, has a segment with leading or trailing whitespace, or matches no member because it has no segment or its last segment has an index.</exception>
+    /// <summary>
+    /// Gets the glob over the member's segment that this pattern equals on every member path, or null when the pattern
+    /// depends on the member's location. Set for <c>**</c> alone (<c>*</c>) and for <c>**</c> followed by one segment
+    /// without an index (that segment).
+    /// </summary>
+    public string? SegmentGlob { get; }
+
+    /// <summary>
+    /// Whether some path of the member's subject could make the pattern match a member with this segment: false when
+    /// the pattern's last segment is not <c>**</c> and does not match the segment, whatever the subject's paths are.
+    /// </summary>
+    public bool CanMatchMember(string memberSegment) => _memberGlob is null || Glob.IsMatch(_memberGlob, memberSegment);
+
+    /// <exception cref="AuthorizationException">The pattern is empty, contains a control or format character, starts with the path separator, is malformed, has an empty segment, has a segment with leading or trailing whitespace, or matches no member because it has no segment or its last segment has an index.</exception>
     public static PathPattern Parse(string pattern, PathProviderBase pathProvider, string? roleName)
     {
         if (pattern.Length == 0)
@@ -34,12 +63,13 @@ internal sealed class PathPattern
             throw new AuthorizationException($"Path pattern '{pattern}' of {PolicyCompiler.DescribeOwner(roleName)} contains an invisible (control or format) character.");
         }
 
-        // Absolute only, so that a path has one spelling and a pattern written for another separator fails instead of
-        // compiling as one segment that matches nothing.
+        // A pattern is spelled like the registry's paths. The parser skips a leading separator, so accepting one would
+        // give every pattern a second spelling.
         var separator = pathProvider.PathSeparator;
-        if (pattern[0] != separator)
+        if (pattern[0] == separator)
         {
-            throw new AuthorizationException($"Path pattern '{pattern}' of {PolicyCompiler.DescribeOwner(roleName)} must start with the path separator '{separator}'.");
+            throw new AuthorizationException(
+                $"Path pattern '{pattern}' of {PolicyCompiler.DescribeOwner(roleName)} starts with the path separator '{separator}'; patterns start at the root, so remove the leading separator.");
         }
 
         if (!pathProvider.TryParsePath(pattern, out var parsed, out var error))
@@ -49,12 +79,12 @@ internal sealed class PathPattern
 
         if (parsed.Count == 0)
         {
-            ThrowMatchesNoMember(pattern, prefix: separator.ToString(), roleName);
+            ThrowMatchesNoMember(pattern, prefix: string.Empty, roleName);
         }
 
         if (HasEmptySegment(pattern, pathProvider))
         {
-            throw new AuthorizationException($"Path pattern '{pattern}' of {PolicyCompiler.DescribeOwner(roleName)} has an empty segment; '{separator}' may only start a pattern and separate segments.");
+            throw new AuthorizationException($"Path pattern '{pattern}' of {PolicyCompiler.DescribeOwner(roleName)} has an empty segment; '{separator}' may only separate segments.");
         }
 
         var segments = ToSegments(parsed, pattern, roleName);
@@ -92,12 +122,12 @@ internal sealed class PathPattern
             $"Path pattern '{pattern}' of {PolicyCompiler.DescribeOwner(roleName)} matches no member; use '{prefix}**' for the subject and everything below it, or '{prefix}*' for its members.");
 
     // The registry's parser skips empty segments, so a doubled or trailing separator would otherwise compile as a
-    // pattern other than the one written. Only called for a well-formed pattern, so it starts with the separator and
-    // every index is closed.
+    // pattern other than the one written. Only called for a well-formed pattern that does not start with the separator,
+    // so every index is closed.
     private static bool HasEmptySegment(string pattern, PathProviderBase pathProvider)
     {
         var separator = pathProvider.PathSeparator;
-        var position = 1;
+        var position = 0;
         var atSegmentStart = true;
         while (position < pattern.Length)
         {

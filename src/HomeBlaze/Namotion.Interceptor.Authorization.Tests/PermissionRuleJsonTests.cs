@@ -12,9 +12,8 @@ public class PermissionRuleJsonTests
         // Arrange
         var rule = new PermissionRule
         {
-            Paths = ["/Home/Kitchen", "/Line/Machines[*]"],
+            Paths = ["Home/Kitchen", "Line/Machines[*]"],
             Types = ["ILight"],
-            Members = ["TurnOn", "Brightness"],
             Tags = ["state"],
             Actions = [PermissionAction.Read, new PermissionAction("execute")]
         };
@@ -25,7 +24,7 @@ public class PermissionRuleJsonTests
 
         // Assert
         Assert.Equal(
-            """{"paths":["/Home/Kitchen","/Line/Machines[*]"],"types":["ILight"],"members":["TurnOn","Brightness"],"tags":["state"],"actions":["read","execute"]}""",
+            """{"paths":["Home/Kitchen","Line/Machines[*]"],"types":["ILight"],"tags":["state"],"actions":["read","execute"]}""",
             json);
         Assert.Equal(rule, roundTrip);
     }
@@ -45,7 +44,6 @@ public class PermissionRuleJsonTests
         Assert.Equal(rule, roundTrip);
         Assert.True(roundTrip.Paths.IsEmpty);
         Assert.True(roundTrip.Types.IsEmpty);
-        Assert.True(roundTrip.Members.IsEmpty);
         Assert.True(roundTrip.Tags.IsEmpty);
     }
 
@@ -82,7 +80,7 @@ public class PermissionRuleJsonTests
     public void WhenPropertyNamesDifferInCase_ThenTheyAreRead()
     {
         // Arrange
-        const string json = """{ "PATHS": ["/Home"], "Types": ["ILight"], "mEmBeRs": ["TurnOn"], "Tags": ["state"], "Actions": ["write"] }""";
+        const string json = """{ "PATHS": ["Home"], "Types": ["ILight"], "tAgS": ["state"], "Actions": ["write"] }""";
 
         // Act
         var rule = JsonSerializer.Deserialize<PermissionRule>(json);
@@ -90,9 +88,8 @@ public class PermissionRuleJsonTests
         // Assert
         Assert.Equal(new PermissionRule
         {
-            Paths = ["/Home"],
+            Paths = ["Home"],
             Types = ["ILight"],
-            Members = ["TurnOn"],
             Tags = ["state"],
             Actions = [PermissionAction.Write]
         }, rule);
@@ -111,15 +108,17 @@ public class PermissionRuleJsonTests
         Assert.Equal(["state"], rule.Tags.AsEnumerable());
     }
 
-    [Fact]
-    public void WhenPropertyIsUnknown_ThenReadingThrowsNamingIt()
+    [Theory]
+    [InlineData("path")]
+    [InlineData("members")]
+    public void WhenPropertyIsUnknown_ThenReadingThrowsNamingIt(string propertyName)
     {
         // Arrange
-        const string json = """{ "path": ["/Home"], "actions": ["read"] }""";
+        var json = $$"""{ "{{propertyName}}": ["Home"], "actions": ["read"] }""";
 
         // Act & Assert
         var exception = Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<PermissionRule>(json));
-        Assert.Contains("'path'", exception.Message);
+        Assert.Contains($"'{propertyName}'", exception.Message);
     }
 
     [Fact]
@@ -152,7 +151,7 @@ public class PermissionRuleJsonTests
     public void WhenPropertyIsRepeated_ThenReadingThrowsNamingIt()
     {
         // Arrange
-        const string json = """{ "paths": ["/Home/Kitchen"], "Paths": ["/"], "actions": ["read"] }""";
+        const string json = """{ "paths": ["Home/Kitchen"], "Paths": ["/"], "actions": ["read"] }""";
 
         // Act & Assert
         var exception = Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<PermissionRule>(json));
@@ -162,7 +161,6 @@ public class PermissionRuleJsonTests
     [Theory]
     [InlineData("paths")]
     [InlineData("types")]
-    [InlineData("members")]
     [InlineData("tags")]
     [InlineData("actions")]
     public void WhenArrayIsNull_ThenReadingThrows(string propertyName)
@@ -177,7 +175,7 @@ public class PermissionRuleJsonTests
     [Theory]
     [InlineData("[]")]
     [InlineData("\"rule\"")]
-    [InlineData("""{ "paths": "/Home" }""")]
+    [InlineData("""{ "paths": "Home" }""")]
     [InlineData("""{ "paths": [1] }""")]
     [InlineData("""{ "paths": [null] }""")]
     [InlineData("""{ "tags": [["state"]] }""")]
@@ -227,7 +225,7 @@ public class PermissionRuleJsonTests
             Rules =
             [
                 new PermissionRule { Tags = ["state"], Actions = [PermissionAction.Read] },
-                new PermissionRule { Paths = ["/Home/Bedroom"], Types = ["ILight"], Actions = [PermissionAction.Write] }
+                new PermissionRule { Paths = ["Home/Bedroom"], Types = ["ILight"], Actions = [PermissionAction.Write] }
             ],
             Comment = "not persisted"
         };
@@ -238,7 +236,7 @@ public class PermissionRuleJsonTests
 
         // Assert
         Assert.Equal(
-            """{"Rules":[{"tags":["state"],"actions":["read"]},{"paths":["/Home/Bedroom"],"types":["ILight"],"actions":["write"]}]}""",
+            """{"Rules":[{"tags":["state"],"actions":["read"]},{"paths":["Home/Bedroom"],"types":["ILight"],"actions":["write"]}]}""",
             json);
         Assert.Equal(holder.Rules.AsEnumerable(), roundTrip.Rules.AsEnumerable());
     }
@@ -247,13 +245,12 @@ public class PermissionRuleJsonTests
     public void WhenARuleIsCreatedWithDefaultLists_ThenTheListsAreEmpty()
     {
         // Act
-        var rule = new PermissionRule { Paths = default, Types = default, Members = default, Tags = default, Actions = default };
+        var rule = new PermissionRule { Paths = default, Types = default, Tags = default, Actions = default };
         var copy = rule with { Tags = default };
 
         // Assert
         Assert.True(rule.Paths.IsEmpty);
         Assert.True(rule.Types.IsEmpty);
-        Assert.True(rule.Members.IsEmpty);
         Assert.True(rule.Tags.IsEmpty);
         Assert.True(rule.Actions.IsEmpty);
         Assert.True(copy.Tags.IsEmpty);

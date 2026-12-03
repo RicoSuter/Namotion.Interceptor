@@ -23,8 +23,8 @@ public class PermissionRuleTextTests
         // Arrange
         var rule = new PermissionRule
         {
-            Paths = ["/Devices/**", "/Kitchen/*"],
-            Members = ["Is*"],
+            Paths = ["Devices/**", "Kitchen/*"],
+            Types = ["ILight"],
             Tags = ["query"],
             Actions = [PermissionAction.Read]
         };
@@ -33,6 +33,6 @@ public class PermissionRuleTextTests
         var text = rule.ToString();
 
         // Assert
-        Assert.Equal("read · paths: /Devices/**, /Kitchen/* · members: Is* · tags: query", text);
+        Assert.Equal("read · paths: Devices/**, Kitchen/* · types: ILight · tags: query", text);
     }
 }

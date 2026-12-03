@@ -18,7 +18,7 @@ public class ConfiguredRootTests
         var root = new Home(context);
         var other = new Home(context);
         var policy = AuthorizationDefinition.Create(
-            [Role("Reader", allow: [Rule([PermissionAction.Read], paths: ["/*"])])], [],
+            [Role("Reader", allow: [Rule([PermissionAction.Read], paths: ["*"])])], [],
             KnownActions, SlashPaths, root).Compile(["Reader"]);
 
         // Act
@@ -57,7 +57,7 @@ public class ConfiguredRootTests
         var context = CreateContext();
         var root = new Home(context);
         var first = Member(root, nameof(Home.Wifi));
-        var policy = Compile(root, Role("Reader", allow: [Rule([PermissionAction.Read], paths: ["/*"])]));
+        var policy = Compile(root, Role("Reader", allow: [Rule([PermissionAction.Read], paths: ["*"])]));
         var subjectContext = ((IInterceptorSubject)root).Context;
 
         // Act
@@ -81,7 +81,7 @@ public class ConfiguredRootTests
         var wifi = new Wifi();
         var root = new Home(context) { Wifi = wifi };
         var first = Member(wifi, nameof(Wifi.Ssid));
-        var policy = Compile(root, Role("Reader", allow: [Rule([PermissionAction.Read], paths: ["/Wifi/*"])]));
+        var policy = Compile(root, Role("Reader", allow: [Rule([PermissionAction.Read], paths: ["Wifi/*"])]));
         var wifiContext = ((IInterceptorSubject)wifi).Context;
         var rootContext = ((IInterceptorSubject)root).Context;
         Assert.True(policy.CanRead(first));
@@ -112,7 +112,7 @@ public class ConfiguredRootTests
         root2.Wifi = wifi;
         var inRegistry1 = Registered(wifi);
         var inRegistry2 = context2.GetService<ISubjectRegistry>().TryGetRegisteredSubject(wifi)!;
-        var policy = Compile(root2, Role("Reader", allow: [Rule([PermissionAction.Read], paths: ["/Wifi/*", "/Wifi"])]));
+        var policy = Compile(root2, Role("Reader", allow: [Rule([PermissionAction.Read], paths: ["Wifi/*", "Wifi"])]));
 
         // Act
         var canReadInRegistry2 = policy.CanRead(inRegistry2.TryGetProperty(nameof(Wifi.Ssid))!);
@@ -135,7 +135,7 @@ public class ConfiguredRootTests
         var room = new Room { Lights = new Dictionary<string, Light> { ["Desk"] = light } };
         var home = new Home(context) { Rooms = new Dictionary<string, Room> { ["Office"] = room } };
         var member = Member(light, nameof(Light.Brightness));
-        var policy = Compile(home, Role("Reader", allow: [Rule([PermissionAction.Read], paths: ["/Spare/*", "/Spare"])]));
+        var policy = Compile(home, Role("Reader", allow: [Rule([PermissionAction.Read], paths: ["Spare/*", "Spare"])]));
         context.AddService(new OnRoomDetach(room, () => home.Spare = light));
         Assert.False(policy.CanRead(member));
 

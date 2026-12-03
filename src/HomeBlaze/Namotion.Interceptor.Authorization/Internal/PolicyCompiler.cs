@@ -105,15 +105,15 @@ internal static class PolicyCompiler
             actions |= bit;
         }
 
-        var paths = Normalize(rule.Paths, roleName, "path");
+        var (segmentGlobs, paths) = CompilePaths(Normalize(rule.Paths, roleName, "path"), pathProvider, roleName);
         var compiled = new CompiledRule
         {
             Role = role,
             Rule = rule,
             Actions = actions,
-            Paths = paths is null ? null : Array.ConvertAll(paths, path => PathPattern.Parse(path, pathProvider, roleName)),
+            SegmentGlobs = segmentGlobs,
+            Paths = paths,
             Types = Normalize(rule.Types, roleName, "type"),
-            Members = Normalize(rule.Members, roleName, "member"),
             Tags = Normalize(rule.Tags, roleName, "tag")
         };
 
@@ -124,6 +124,35 @@ internal static class PolicyCompiler
         }
 
         return compiled;
+    }
+
+    // Splits the patterns into globs over the member's segment and patterns that need the subject's paths. A glob of
+    // stars only matches every member, so the selector then matches everything and both are null, as without paths.
+    private static (string[]? SegmentGlobs, PathPattern[]? Paths) CompilePaths(string[]? patterns, PathProviderBase pathProvider, string? roleName)
+    {
+        if (patterns is null)
+        {
+            return (null, null);
+        }
+
+        List<string>? segmentGlobs = null;
+        List<PathPattern>? paths = null;
+        var matchesEveryMember = false;
+        foreach (var text in patterns)
+        {
+            var pattern = PathPattern.Parse(text, pathProvider, roleName);
+            if (pattern.SegmentGlob is { } segmentGlob)
+            {
+                matchesEveryMember |= segmentGlob.AsSpan().TrimStart('*').IsEmpty;
+                (segmentGlobs ??= []).Add(segmentGlob);
+            }
+            else
+            {
+                (paths ??= []).Add(pattern);
+            }
+        }
+
+        return matchesEveryMember ? (null, null) : (segmentGlobs?.ToArray(), paths?.ToArray());
     }
 
     private static string[]? Normalize(ImmutableArray<string> values, string? roleName, string kind)

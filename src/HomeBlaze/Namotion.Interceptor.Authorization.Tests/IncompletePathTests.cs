@@ -19,8 +19,8 @@ public class IncompletePathTests
         var kitchen = home.Rooms["Kitchen"];
         var ceiling = Member(kitchen.Lights["Ceiling"], nameof(Light.Brightness));
         var lamp = Member(home.Rooms["Bedroom"].Lights["Lamp"], nameof(Light.Brightness));
-        var deny = Compile(home, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["/Rooms[Kitchen]/**"])]));
-        var allow = Compile(home, Role("Reader", allow: [Rule(Read, paths: ["/Rooms[Kitchen]/**"])]));
+        var deny = Compile(home, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["Rooms[Kitchen]/**"])]));
+        var allow = Compile(home, Role("Reader", allow: [Rule(Read, paths: ["Rooms[Kitchen]/**"])]));
 
         // Act
         var denyCanReadCeiling = deny.CanRead(ceiling);
@@ -43,8 +43,8 @@ public class IncompletePathTests
         home.Spare = spare;
         var brightness = Member(spare, nameof(Light.Brightness));
         var ssid = Member(home.Wifi!, nameof(Wifi.Ssid));
-        var deny = CompileExcludingSpare(home, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["/Rooms[Bedroom]/**"])]));
-        var allow = CompileExcludingSpare(home, Role("Reader", allow: [Rule(Read, paths: ["/**"])]));
+        var deny = CompileExcludingSpare(home, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["Rooms[Bedroom]/**"])]));
+        var allow = CompileExcludingSpare(home, Role("Reader", allow: [Rule(Read, paths: ["*/**"])]));
 
         // Act
         var denyCanReadBrightness = deny.CanRead(brightness);
@@ -59,6 +59,122 @@ public class IncompletePathTests
         Assert.True(denyCanReadSsid);
         Assert.False(allowCanReadBrightness);
         Assert.True(allowCanReadSsid);
+    }
+
+    [Fact]
+    public void WhenADenyHasALocationIndependentPatternAndThePathsCannotBeListed_ThenItDeniesOnlyTheNamedMember()
+    {
+        // Arrange
+        var home = Create();
+        var spare = new Light();
+        home.Spare = spare;
+        var brightness = Member(spare, nameof(Light.Brightness));
+        var isOn = Member(spare, nameof(Light.IsOn));
+        var policy = CompileExcludingSpare(home, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["**/Brightness"])]));
+
+        // Act
+        var canReadBrightness = policy.CanRead(brightness);
+        var canReadIsOn = policy.CanRead(isOn);
+
+        // Assert
+        Assert.False(canReadBrightness);
+        Assert.True(canReadIsOn);
+    }
+
+    [Fact]
+    public void WhenAnAllowHasALocationIndependentPatternAndThePathsCannotBeListed_ThenItAllowsTheNamedMember()
+    {
+        // Arrange
+        var home = Create();
+        var spare = new Light();
+        home.Spare = spare;
+        var brightness = Member(spare, nameof(Light.Brightness));
+        var isOn = Member(spare, nameof(Light.IsOn));
+        var policy = CompileExcludingSpare(home, Role("Reader", allow: [Rule(Read, paths: ["**/Brightness"])]));
+
+        // Act
+        var canReadBrightness = policy.CanRead(brightness);
+        var canReadIsOn = policy.CanRead(isOn);
+
+        // Assert
+        Assert.True(canReadBrightness);
+        Assert.False(canReadIsOn);
+    }
+
+    [Fact]
+    public void WhenAPatternIsAnySegmentsAlone_ThenTheRuleMatchesAsWithoutPaths()
+    {
+        // Arrange
+        var home = Create();
+        var spare = new Light();
+        home.Spare = spare;
+        var members = new[] { Member(spare, nameof(Light.Brightness)), Member(home.Wifi!, nameof(Wifi.Ssid)), Member(home, nameof(Home.Rooms)) };
+        var allowAnySegments = CompileExcludingSpare(home, Role("Reader", allow: [Rule(Read, paths: ["**"])]));
+        var allowWithoutPaths = CompileExcludingSpare(home, Role("Reader", allow: [Rule(Read)]));
+        var denyAnySegments = CompileExcludingSpare(home, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["**"])]));
+        var denyWithoutPaths = CompileExcludingSpare(home, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read)]));
+
+        // Act
+        var allowAnySegmentsCanRead = members.Select(allowAnySegments.CanRead).ToArray();
+        var allowWithoutPathsCanRead = members.Select(allowWithoutPaths.CanRead).ToArray();
+        var denyAnySegmentsCanRead = members.Select(denyAnySegments.CanRead).ToArray();
+        var denyWithoutPathsCanRead = members.Select(denyWithoutPaths.CanRead).ToArray();
+
+        // Assert
+        Assert.Equal([true, true, true], allowAnySegmentsCanRead);
+        Assert.Equal(allowWithoutPathsCanRead, allowAnySegmentsCanRead);
+        Assert.Equal([false, false, false], denyAnySegmentsCanRead);
+        Assert.Equal(denyWithoutPathsCanRead, denyAnySegmentsCanRead);
+    }
+
+    [Fact]
+    public void WhenADenyMixesALocationIndependentAndAnOrdinaryPattern_ThenOnlyTheOrdinaryPatternFailsClosed()
+    {
+        // Arrange
+        var home = Create();
+        var spare = new Light();
+        home.Spare = spare;
+        var ceiling = home.Rooms["Kitchen"].Lights["Ceiling"];
+        var lamp = home.Rooms["Bedroom"].Lights["Lamp"];
+        var policy = CompileExcludingSpare(home, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["**/Brightness", "Rooms[Bedroom]/**"])]));
+
+        // Act
+        var canReadSpareIsOn = policy.CanRead(Member(spare, nameof(Light.IsOn)));
+        var canReadCeilingBrightness = policy.CanRead(Member(ceiling, nameof(Light.Brightness)));
+        var canReadCeilingIsOn = policy.CanRead(Member(ceiling, nameof(Light.IsOn)));
+        var canReadLampIsOn = policy.CanRead(Member(lamp, nameof(Light.IsOn)));
+
+        // Assert
+        Assert.False(canReadSpareIsOn);
+        Assert.False(canReadCeilingBrightness);
+        Assert.True(canReadCeilingIsOn);
+        Assert.False(canReadLampIsOn);
+    }
+
+    [Fact]
+    public void WhenAnAllowMixesALocationIndependentAndAnOrdinaryPattern_ThenEitherPatternAllows()
+    {
+        // Arrange
+        var home = Create();
+        var spare = new Light();
+        home.Spare = spare;
+        var ceiling = home.Rooms["Kitchen"].Lights["Ceiling"];
+        var lamp = home.Rooms["Bedroom"].Lights["Lamp"];
+        var policy = CompileExcludingSpare(home, Role("Reader", allow: [Rule(Read, paths: ["**/Brightness", "Rooms[Kitchen]/**"])]));
+
+        // Act
+        var canReadSpareBrightness = policy.CanRead(Member(spare, nameof(Light.Brightness)));
+        var canReadSpareIsOn = policy.CanRead(Member(spare, nameof(Light.IsOn)));
+        var canReadCeilingIsOn = policy.CanRead(Member(ceiling, nameof(Light.IsOn)));
+        var canReadLampBrightness = policy.CanRead(Member(lamp, nameof(Light.Brightness)));
+        var canReadLampIsOn = policy.CanRead(Member(lamp, nameof(Light.IsOn)));
+
+        // Assert
+        Assert.True(canReadSpareBrightness);
+        Assert.False(canReadSpareIsOn);
+        Assert.True(canReadCeilingIsOn);
+        Assert.True(canReadLampBrightness);
+        Assert.False(canReadLampIsOn);
     }
 
     [Theory]
@@ -79,8 +195,8 @@ public class IncompletePathTests
         }
 
         var member = Member(current, nameof(Person.Children));
-        var deny = Compile(root, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["/Nope/**"])]));
-        var allow = Compile(root, Role("Reader", allow: [Rule(Read, paths: ["/**"])]));
+        var deny = Compile(root, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["Nope/**"])]));
+        var allow = Compile(root, Role("Reader", allow: [Rule(Read, paths: ["*/**"])]));
 
         // Act
         var denyCanRead = deny.CanRead(member);
@@ -98,8 +214,8 @@ public class IncompletePathTests
         var home = Create();
         var wifi = home.Wifi!;
         var password = Member(wifi, nameof(Wifi.Password));
-        var deny = Compile(home, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["/Wifi/**"])]));
-        var allow = Compile(home, Role("Reader", allow: [Rule(Read, paths: ["/**"])]));
+        var deny = Compile(home, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["Wifi/**"])]));
+        var allow = Compile(home, Role("Reader", allow: [Rule(Read, paths: ["*/**"])]));
 
         // Act
         var denyCanReadBefore = deny.CanRead(password);
@@ -133,7 +249,7 @@ public class IncompletePathTests
         var ceilingBrightness = Member(kitchen.Lights["Ceiling"], nameof(Light.Brightness));
         var deskBrightness = Member(desk, nameof(Light.Brightness));
         var registeredAnnex = Registered(annex);
-        var policy = Compile(home, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["/Rooms[Kitchen]/**"])]));
+        var policy = Compile(home, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["Rooms[Kitchen]/**"])]));
 
         bool? ceilingReadable = null;
         bool? deskReadable = null;
@@ -168,7 +284,7 @@ public class IncompletePathTests
         // Arrange
         var home = Create();
         var kitchen = Registered(home.Rooms["Kitchen"]);
-        var policy = Compile(home, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, members: ["Rooms"])]));
+        var policy = Compile(home, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["**/Rooms"])]));
 
         // Act
         var canReadBefore = policy.IsVisible(kitchen);
@@ -187,8 +303,8 @@ public class IncompletePathTests
         // Arrange
         var home = Create();
         var unattached = new Wifi(CreateContext());
-        var deny = Compile([Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["/Wifi/**"])])], ["Reader"], systemDeny: [], root: home);
-        var allow = Compile([Role("Reader", allow: [Rule(Read, paths: ["/*"])])], ["Reader"], systemDeny: [], root: home);
+        var deny = Compile([Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["Wifi/**"])])], ["Reader"], systemDeny: [], root: home);
+        var allow = Compile([Role("Reader", allow: [Rule(Read, paths: ["*"])])], ["Reader"], systemDeny: [], root: home);
 
         // Act
         var denyCanReadRooms = deny.CanRead(Member(home, nameof(Home.Rooms)));
@@ -231,8 +347,8 @@ public class IncompletePathTests
         var second = new Room(context) { Neighbor = first };
         first.Neighbor = second;
         var lights = Member(first, nameof(Room.Lights));
-        var deny = Compile(first, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["/**"])]));
-        var allow = Compile(first, Role("Reader", allow: [Rule(Read, paths: ["/**"])]));
+        var deny = Compile(first, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["*/**"])]));
+        var allow = Compile(first, Role("Reader", allow: [Rule(Read, paths: ["*/**"])]));
 
         // Act
         var denyCanReadLights = deny.CanRead(lights);
@@ -254,7 +370,7 @@ public class IncompletePathTests
         kitchen.Opposite = bedroom;
         bedroom.Neighbor = kitchen;
         bedroom.Opposite = kitchen;
-        var policy = Compile(home, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, members: ["Rooms"])]));
+        var policy = Compile(home, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["**/Rooms"])]));
 
         // Act
         var decision = policy.ExplainVisibility(Registered(kitchen));
@@ -278,7 +394,7 @@ public class IncompletePathTests
         bedroom.Opposite = kitchen;
         office.Neighbor = kitchen;
         office.Opposite = bedroom;
-        var policy = Compile(home, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, members: ["Rooms"])]));
+        var policy = Compile(home, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["**/Rooms"])]));
 
         // Act
         var decision = policy.ExplainVisibility(Registered(kitchen));

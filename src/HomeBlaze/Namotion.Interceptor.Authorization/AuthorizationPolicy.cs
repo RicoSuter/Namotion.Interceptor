@@ -1,6 +1,5 @@
 using System.Collections.Frozen;
 using System.Collections.Immutable;
-using System.Text;
 using Namotion.Interceptor.Authorization.Internal;
 using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Registry.Paths;
@@ -210,22 +209,24 @@ public sealed class AuthorizationPolicy
         return null;
     }
 
-    // Selectors are checked cheapest first; the paths are enumerated once per evaluation and only when a rule with paths gets that far.
+    // Selectors are checked cheapest first: the action bit, the member's segment against the location-independent
+    // path patterns, the tags, the type, and the paths, which are enumerated once per evaluation and only when a rule
+    // with location-dependent patterns gets that far without a segment glob matching.
     private bool Matches(CompiledRule rule, ulong bit, bool isDeny, ref MatchContext context)
-        => (rule.Actions & bit) != 0 && MatchesMemberSelectors(rule, isDeny, ref context) && MatchesPaths(rule, isDeny, ref context);
-
-    private bool MatchesMemberSelectors(CompiledRule rule, bool isDeny, ref MatchContext context)
     {
-        if (rule.Members is not null)
+        if ((rule.Actions & bit) == 0)
         {
-            if (!context.IsMemberNameResolved)
-            {
-                context.MemberName = GetName(context.Member!);
-                context.IsMemberNameResolved = true;
-            }
+            return false;
+        }
 
-            // An unknown name fails closed like incomplete paths: a deny applies to it, an allow does not.
-            if (context.MemberName is null ? !isDeny : !Glob.IsMatchAny(rule.Members, context.MemberName))
+        var matchesPaths = !rule.HasPaths;
+        if (rule.SegmentGlobs is not null)
+        {
+            if (Glob.IsMatchAny(rule.SegmentGlobs, GetMemberSegment(ref context)))
+            {
+                matchesPaths = true;
+            }
+            else if (rule.Paths is null)
             {
                 return false;
             }
@@ -236,16 +237,17 @@ public sealed class AuthorizationPolicy
             return false;
         }
 
-        return rule.MatchesType(context.Parent.Subject);
+        return rule.MatchesType(context.Parent.Subject) && (matchesPaths || MatchesPaths(rule.Paths!, isDeny, ref context));
     }
 
     // A deny rule fails closed: when some path of the subject could not be written, it may be the one the rule names,
-    // and it matches the structural spellings of each link whether or not a property shadows them.
-    private bool MatchesPaths(CompiledRule rule, bool isDeny, ref MatchContext context)
+    // and it matches the structural spellings of each link whether or not a property shadows them. A pattern whose last
+    // segment does not match the member's segment matches through no path, so it neither enumerates nor fails closed.
+    private bool MatchesPaths(PathPattern[] patterns, bool isDeny, ref MatchContext context)
     {
-        if (rule.Paths is null)
+        if (!CanAnyMatchMember(patterns, GetMemberSegment(ref context)))
         {
-            return true;
+            return false;
         }
 
         if (!context.HasPaths)
@@ -259,9 +261,24 @@ public sealed class AuthorizationPolicy
             return true;
         }
 
-        context.MemberSegment ??= SubjectPaths.GetSegment(_pathProvider, context.Member!);
-        return context.Paths.AnyMatches(rule.Paths, context.MemberSegment, isDeny);
+        return context.Paths.AnyMatches(patterns, context.MemberSegment!, isDeny);
     }
+
+    private static bool CanAnyMatchMember(PathPattern[] patterns, string memberSegment)
+    {
+        foreach (var pattern in patterns)
+        {
+            if (pattern.CanMatchMember(memberSegment))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private string GetMemberSegment(ref MatchContext context)
+        => context.MemberSegment ??= SubjectPaths.GetSegment(_pathProvider, context.Member!);
 
     private ImmutableArray<string> GetTags(ref MatchContext context)
     {
@@ -278,36 +295,6 @@ public sealed class AuthorizationPolicy
         }
 
         return context.Tags;
-    }
-
-    /// <summary>
-    /// The name a member glob matches: the property name, or <c>Property@Attribute</c> for an attribute, nested for an
-    /// attribute of an attribute. Null when the attribute's chain of properties is broken: a property is missing or the
-    /// attributes name each other in a cycle, as the registry also tolerates.
-    /// </summary>
-    private static string? GetName(RegisteredSubjectProperty member)
-    {
-        if (!member.IsAttribute)
-        {
-            return member.Name;
-        }
-
-        var name = new StringBuilder(member.BrowseName);
-        var remainingSteps = member.Parent.Properties.Length;
-        var current = member;
-        while (current.IsAttribute)
-        {
-            var property = current.Parent.TryGetProperty(current.AttributeMetadata.PropertyName);
-            if (property is null || --remainingSteps < 0)
-            {
-                return null;
-            }
-
-            name.Insert(0, '@').Insert(0, property.IsAttribute ? property.BrowseName : property.Name);
-            current = property;
-        }
-
-        return name.ToString();
     }
 
     private static bool HasAllTags(ImmutableArray<string> memberTags, string[] requiredTags)
@@ -497,10 +484,8 @@ public sealed class AuthorizationPolicy
     {
         public RegisteredSubject Parent;
 
-        // Null for a described member, whose name, tags and segment are set from the start.
+        // Null for a described member, whose tags and segment are set from the start.
         public RegisteredSubjectProperty? Member;
-        public string? MemberName;
-        public bool IsMemberNameResolved;
         public ImmutableArray<string> Tags;
         public string? MemberSegment;
         public PathList Paths;
@@ -522,8 +507,6 @@ public sealed class AuthorizationPolicy
         {
             Parent = member.Parent;
             Member = member;
-            MemberName = null;
-            IsMemberNameResolved = false;
             Tags = default;
             MemberSegment = null;
         }
@@ -532,8 +515,6 @@ public sealed class AuthorizationPolicy
         {
             Parent = member.Parent!;
             Member = null;
-            MemberName = member.Name;
-            IsMemberNameResolved = true;
             Tags = member.Tags;
             MemberSegment = member.Segment;
         }
