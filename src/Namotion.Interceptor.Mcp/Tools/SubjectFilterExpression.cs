@@ -78,9 +78,9 @@ internal sealed class SubjectFilterExpression
     /// when its property is on a subject that is not readable, and a reference to a subject that is not readable reads as null.
     /// </summary>
     public bool Matches(
-        RegisteredSubject subject, PathProviderBase pathProvider, McpSubjectReadability readability, IList<IMcpValueFilter> valueFilters)
+        RegisteredSubject subject, PathProviderBase pathProvider, McpSubjectReadability readability, IList<IMcpValueTransformation> valueTransformations)
     {
-        var context = new FilterContext(subject, pathProvider, readability, valueFilters);
+        var context = new FilterContext(subject, pathProvider, readability, valueTransformations);
         return _expression.EvaluateCondition(ref context) == true;
     }
 
@@ -178,7 +178,7 @@ internal sealed class SubjectFilterExpression
     }
 
     private readonly struct FilterContext(
-        RegisteredSubject subject, PathProviderBase pathProvider, McpSubjectReadability readability, IList<IMcpValueFilter> valueFilters)
+        RegisteredSubject subject, PathProviderBase pathProvider, McpSubjectReadability readability, IList<IMcpValueTransformation> valueTransformations)
         : IExpressionContext
     {
         public ExpressionValue ResolvePath(string path)
@@ -189,7 +189,7 @@ internal sealed class SubjectFilterExpression
             }
 
             // Browse leaves out a referenced subject that is not readable, so the filter reads the reference as unset.
-            var value = McpToolHelper.ApplyValueFilters(property, property.GetValue(), valueFilters);
+            var value = McpToolHelper.ApplyValueTransformations(property, property.GetValue(), valueTransformations);
             return property.IsSubjectReference && value is IInterceptorSubject referenced && !readability.IsReadableWithPathCheck(referenced)
                 ? ExpressionValue.FromProperty(property, null)
                 : ExpressionValue.FromProperty(property, value);

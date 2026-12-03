@@ -17,12 +17,12 @@ public static class McpServerConfigurationExtensions
 
     /// <summary>
     /// Gets <paramref name="value"/>, a value of <paramref name="member"/>, after the
-    /// <see cref="McpServerConfiguration.ValueFilters"/>, applied in order: the value the built-in tools return for the
-    /// member. A tool of the application calls it for a member value it returns or compares, so that it shows what the
+    /// <see cref="McpServerConfiguration.ValueTransformations"/>, applied in order: the value the built-in tools return
+    /// for the member. A tool of the application calls it for a member value it returns or compares, so that it shows what the
     /// built-in tools show. Call it only for a member the client may read.
     /// </summary>
-    public static object? ApplyValueFilters(this McpServerConfiguration configuration, RegisteredSubjectProperty member, object? value)
-        => McpToolHelper.ApplyValueFilters(member, value, configuration.ValueFilters);
+    public static object? ApplyValueTransformations(this McpServerConfiguration configuration, RegisteredSubjectProperty member, object? value)
+        => McpToolHelper.ApplyValueTransformations(member, value, configuration.ValueTransformations);
 
     /// <summary>
     /// Resolves a property path from <paramref name="root"/> as get_property does: null when the path does not resolve
