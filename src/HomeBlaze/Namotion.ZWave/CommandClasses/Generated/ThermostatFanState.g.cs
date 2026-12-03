@@ -131,13 +131,10 @@ public sealed partial record ThermostatFanStateReport : IZWaveCommand<Thermostat
     string IZWaveValueReport.Label => "Thermostat Fan State";
 
     /// <inheritdoc />
-    public ImmutableArray<ZWaveReportValue> GetValues()
-    {
-        return
-        [
-            new("Fan Operating State", (byte)FanOperatingState, ZWaveEnumLabels.Get(FanOperatingState), null, false, null),
-        ];
-    }
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new("Fan Operating State", (byte)FanOperatingState, ZWaveEnumLabels.Get(FanOperatingState), null, false, null),
+    ];
 }
 
 /// <summary>

@@ -12,7 +12,10 @@ internal static class ValueReportPlanner
     private const string CommandClassPrefix = "Command Class ";
 
     private static readonly string[] LeftOutLabels = ["Reports to Follow", "Not Used"];
-    private static readonly string[] ExcludedReportSuffixes = ["_CAPABILITY_REPORT", "_CAPABILITIES_REPORT", "_LOGGING_REPORT"];
+    private static readonly string[] ExcludedReportSuffixes = ["_CAPABILITY_REPORT", "_CAPABILITIES_REPORT", "_LOGGING_REPORT", "_LOG_REPORT"];
+
+    // zwave.xml names placeholder values ("ReservedA", "not supported1", "Not to be used"), which get no text, like an unknown value.
+    private static readonly string[] PlaceholderLabelPrefixes = ["Reserved", "not supported", "Not to be used"];
     private static readonly char[] Digits = "0123456789".ToCharArray();
 
     private sealed record DecimalMembers(MemberPlan Precision, MemberPlan? Scale, MemberPlan? Size);
@@ -24,16 +27,23 @@ internal static class ValueReportPlanner
     /// applies to a command without values.
     /// </exception>
     public static IReadOnlyList<CommandClassPlan> Apply(IReadOnlyList<CommandClassPlan> plans)
-        => plans.Select(plan => plan with
+        => plans.Select(plan =>
         {
-            Commands = plan.Commands.Select(command => command with { ValueReport = Plan(plan.Model, command, plan.Commands, plan.Enums) }).ToList()
+            var labels = plan.Enums.ToDictionary(enumPlan => enumPlan.Name, CreateLabels, StringComparer.Ordinal);
+            return plan with
+            {
+                Commands = plan.Commands.Select(command => command with { ValueReport = Plan(plan.Model, command, plan.Commands, labels) }).ToList()
+            };
         }).ToList();
 
-    // Null for a command that is no report, a report of a left-out command class, a supported, capability or logging
+    private static EnumLabelsPlan CreateLabels(EnumPlan enumPlan)
+        => new(enumPlan.Name, enumPlan.Members.Where(member => !PlaceholderLabelPrefixes.Any(prefix => member.Summary.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))).ToList());
+
+    // Null for a command that is no report, a report of a left-out command class, a supported, capability or log
     // report, an opaque report, or one without a value besides its keys.
-    private static ValueReportPlan? Plan(CommandClassModel commandClass, CommandPlan command, IReadOnlyList<CommandPlan> commands, IReadOnlyList<EnumPlan> enums)
+    private static ValueReportPlan? Plan(CommandClassModel commandClass, CommandPlan command, IReadOnlyList<CommandPlan> commands, Dictionary<string, EnumLabelsPlan> labels)
     {
-        var plan = IsValueReport(commandClass, command) ? PlanValues(commandClass, command, commands, enums) : null;
+        var plan = IsValueReport(commandClass, command) ? PlanValues(commandClass, command, commands, labels) : null;
         if (plan is null && command.Model.ValueReportKeys is not null)
         {
             throw new InvalidDataException($"The value report keys override for {commandClass.XmlName} {command.Model.XmlName} applies to a command without values.");
@@ -57,7 +67,7 @@ internal static class ValueReportPlanner
                && !ExcludedReportSuffixes.Any(suffix => name.EndsWith(suffix, StringComparison.Ordinal));
     }
 
-    private static ValueReportPlan? PlanValues(CommandClassModel commandClass, CommandPlan command, IReadOnlyList<CommandPlan> commands, IReadOnlyList<EnumPlan> enums)
+    private static ValueReportPlan? PlanValues(CommandClassModel commandClass, CommandPlan command, IReadOnlyList<CommandPlan> commands, Dictionary<string, EnumLabelsPlan> labels)
     {
         var scope = command.Scope!;
         var getName = command.Model.XmlName[..^ReportSuffix.Length] + GetSuffix;
@@ -79,7 +89,7 @@ internal static class ValueReportPlanner
         var values = new List<ReportValuePlan>();
         foreach (var member in scope.Members.Where(member => !IsScaleOrPrecision(member, decimals, unitTable)))
         {
-            if (CreateValue(member, isKey(member), decimals, unitTable, enums) is { } value)
+            if (CreateValue(member, isKey(member), decimals, unitTable, labels) is { } value)
             {
                 values.Add(value);
             }
@@ -107,7 +117,7 @@ internal static class ValueReportPlanner
         return member => getLabels.Contains(GetLabel(member));
     }
 
-    private static ReportValuePlan? CreateValue(MemberPlan member, bool isKey, Dictionary<MemberPlan, DecimalMembers> decimals, ValueUnitTable? unitTable, IReadOnlyList<EnumPlan> enums)
+    private static ReportValuePlan? CreateValue(MemberPlan member, bool isKey, Dictionary<MemberPlan, DecimalMembers> decimals, ValueUnitTable? unitTable, Dictionary<string, EnumLabelsPlan> labels)
     {
         var label = GetLabel(member);
         if (decimals.TryGetValue(member, out var decimalMembers))
@@ -122,7 +132,7 @@ internal static class ValueReportPlanner
 
         return new ReportValuePlan(label, member.Field?.Kind == FieldKind.Flag ? ReportValueKind.Flag : ReportValueKind.Number, member, isKey)
         {
-            Enum = member.HasEnum ? enums.Single(enumPlan => enumPlan.Name == member.TypeName) : null
+            Labels = member.HasEnum ? labels[member.TypeName] : null
         };
     }
 

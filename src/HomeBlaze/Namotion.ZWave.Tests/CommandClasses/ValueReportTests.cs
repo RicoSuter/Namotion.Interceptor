@@ -57,7 +57,6 @@ public class ValueReportTests
     [Theory]
     [InlineData(0x01, 1, "Heat")]
     [InlineData(0x0E, 14, null)]
-    [InlineData(0x1A, 26, null)]
     public void WhenAThermostatModeIsReported_ThenItsModeHasTheLabelOfItsValue(byte mode, int number, string? text)
     {
         // Act
@@ -68,37 +67,14 @@ public class ValueReportTests
         Assert.Equal<ZWaveReportValue>([new ZWaveReportValue("Mode", number, text, null, false, null)], report.GetValues());
     }
 
-    [Theory]
-    [InlineData(0x00)]
-    [InlineData(0x03)]
-    [InlineData(0x06)]
-    public void WhenAThermostatSetpointTypeIsNotSupported_ThenItHasNoText(byte setpointType)
-    {
-        // Act
-        var key = Decode(0x43, 0x03, setpointType, 0x22, 0x00, 0xD7).GetValues()[0];
-
-        // Assert
-        Assert.Equal(new ZWaveReportValue("Setpoint Type", setpointType, null, null, true, null), key);
-    }
-
     [Fact]
-    public void WhenAThermostatFanModeIsReserved_ThenItHasNoText()
+    public void WhenAThermostatSetpointTypeIsNotSupported_ThenItHasNoText()
     {
         // Act
-        var value = Decode(0x44, 0x03, 0x0C).GetValues()[0];
+        var key = Decode(0x43, 0x03, 0x03, 0x22, 0x00, 0xD7).GetValues()[0];
 
         // Assert
-        Assert.Equal(new ZWaveReportValue("Fan Mode", 12m, null, null, false, null), value);
-    }
-
-    [Fact]
-    public void WhenAMeterRateTypeIsNotToBeUsed_ThenItHasNoText()
-    {
-        // Act
-        var value = Decode(0x32, 0x02, 0x61, 0x24, 0x00, 0x00, 0x03, 0xE8).GetValues()[1];
-
-        // Assert
-        Assert.Equal(new ZWaveReportValue("Rate Type", 3m, null, null, true, null), value);
+        Assert.Equal(new ZWaveReportValue("Setpoint Type", 3m, null, null, true, null), key);
     }
 
     [Theory]

@@ -177,21 +177,18 @@ public sealed partial record BatteryReport : IZWaveCommand<BatteryReport>, IZWav
     string IZWaveValueReport.Label => "Battery";
 
     /// <inheritdoc />
-    public ImmutableArray<ZWaveReportValue> GetValues()
-    {
-        return
-        [
-            new("Battery Level", BatteryLevel, null, null, false, null),
-            new("Replace/recharge", ReplaceRecharge, null, null, false, null),
-            new("Low fluid", ZWaveReportValues.Number(LowFluid), null, null, false, null),
-            new("Overheating", ZWaveReportValues.Number(Overheating), null, null, false, null),
-            new("Backup battery", ZWaveReportValues.Number(BackupBattery), null, null, false, null),
-            new("Rechargeable", ZWaveReportValues.Number(Rechargeable), null, null, false, null),
-            new("Charging Status", (byte?)ChargingStatus, ZWaveEnumLabels.Get(ChargingStatus), null, false, null),
-            new("Disconnected", ZWaveReportValues.Number(Disconnected), null, null, false, null),
-            new("Low Temperature Status", ZWaveReportValues.Number(LowTemperatureStatus), null, null, false, null),
-        ];
-    }
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new("Battery Level", BatteryLevel, null, null, false, null),
+        new("Replace/recharge", ReplaceRecharge, null, null, false, null),
+        new("Low fluid", ZWaveReportValues.Number(LowFluid), null, null, false, null),
+        new("Overheating", ZWaveReportValues.Number(Overheating), null, null, false, null),
+        new("Backup battery", ZWaveReportValues.Number(BackupBattery), null, null, false, null),
+        new("Rechargeable", ZWaveReportValues.Number(Rechargeable), null, null, false, null),
+        new("Charging Status", (byte?)ChargingStatus, ZWaveEnumLabels.Get(ChargingStatus), null, false, null),
+        new("Disconnected", ZWaveReportValues.Number(Disconnected), null, null, false, null),
+        new("Low Temperature Status", ZWaveReportValues.Number(LowTemperatureStatus), null, null, false, null),
+    ];
 }
 
 /// <summary>
@@ -295,14 +292,11 @@ public sealed partial record BatteryHealthReport : IZWaveCommand<BatteryHealthRe
     string IZWaveValueReport.Label => "Battery Health";
 
     /// <inheritdoc />
-    public ImmutableArray<ZWaveReportValue> GetValues()
-    {
-        return
-        [
-            new("Maximum Capacity", MaximumCapacity, null, null, false, null),
-            new("Battery Temperature", ZWaveReportValues.DecodeNumber(BatteryTemperature, Precision), null, null, false, (int?)Scale),
-        ];
-    }
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new("Maximum Capacity", MaximumCapacity, null, null, false, null),
+        new("Battery Temperature", ZWaveReportValues.DecodeNumber(BatteryTemperature, Precision), null, null, false, (int?)Scale),
+    ];
 
     /// <summary>
     /// Gets whether the other record has the same values; bytes and entries compare by content.

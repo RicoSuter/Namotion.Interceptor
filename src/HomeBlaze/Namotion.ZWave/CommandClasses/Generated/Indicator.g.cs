@@ -668,13 +668,10 @@ public sealed partial record IndicatorReport : IZWaveCommand<IndicatorReport>, I
     string IZWaveValueReport.Label => "Indicator";
 
     /// <inheritdoc />
-    public ImmutableArray<ZWaveReportValue> GetValues()
-    {
-        return
-        [
-            new("Indicator 0 Value", Indicator0Value, null, null, false, null),
-        ];
-    }
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new("Indicator 0 Value", Indicator0Value, null, null, false, null),
+    ];
 
     /// <summary>
     /// Gets whether the other record has the same values; bytes and entries compare by content.

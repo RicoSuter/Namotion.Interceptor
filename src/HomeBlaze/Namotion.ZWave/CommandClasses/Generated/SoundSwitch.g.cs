@@ -88,13 +88,10 @@ public sealed partial record SoundSwitchTonesNumberReport : IZWaveCommand<SoundS
     string IZWaveValueReport.Label => "Sound Switch Tones Number";
 
     /// <inheritdoc />
-    public ImmutableArray<ZWaveReportValue> GetValues()
-    {
-        return
-        [
-            new("Supported Tones", SupportedTones, null, null, false, null),
-        ];
-    }
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new("Supported Tones", SupportedTones, null, null, false, null),
+    ];
 }
 
 /// <summary>
@@ -206,14 +203,11 @@ public sealed partial record SoundSwitchToneInfoReport : IZWaveCommand<SoundSwit
     string IZWaveValueReport.Label => "Sound Switch Tone Info";
 
     /// <inheritdoc />
-    public ImmutableArray<ZWaveReportValue> GetValues()
-    {
-        return
-        [
-            new("Tone Identifier", ToneIdentifier, null, null, true, null),
-            new("Tone Duration", ToneDuration, null, null, false, null),
-        ];
-    }
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new("Tone Identifier", ToneIdentifier, null, null, true, null),
+        new("Tone Duration", ToneDuration, null, null, false, null),
+    ];
 
     /// <summary>
     /// Gets whether the other record has the same values; bytes and entries compare by content.
@@ -374,14 +368,11 @@ public sealed partial record SoundSwitchConfigurationReport : IZWaveCommand<Soun
     string IZWaveValueReport.Label => "Sound Switch Configuration";
 
     /// <inheritdoc />
-    public ImmutableArray<ZWaveReportValue> GetValues()
-    {
-        return
-        [
-            new("Volume", Volume, null, null, false, null),
-            new("Default Tone Identifer", DefaultToneIdentifer, null, null, false, null),
-        ];
-    }
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new("Volume", Volume, null, null, false, null),
+        new("Default Tone Identifer", DefaultToneIdentifer, null, null, false, null),
+    ];
 }
 
 /// <summary>
@@ -531,12 +522,9 @@ public sealed partial record SoundSwitchTonePlayReport : IZWaveCommand<SoundSwit
     string IZWaveValueReport.Label => "Sound Switch Tone Play";
 
     /// <inheritdoc />
-    public ImmutableArray<ZWaveReportValue> GetValues()
-    {
-        return
-        [
-            new("Tone Identifier", ToneIdentifier, null, null, false, null),
-            new("Play Command Tone Volume", PlayCommandToneVolume, null, null, false, null),
-        ];
-    }
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new("Tone Identifier", ToneIdentifier, null, null, false, null),
+        new("Play Command Tone Volume", PlayCommandToneVolume, null, null, false, null),
+    ];
 }

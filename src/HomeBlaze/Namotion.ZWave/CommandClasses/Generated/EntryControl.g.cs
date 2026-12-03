@@ -611,12 +611,9 @@ public sealed partial record EntryControlConfigurationReport : IZWaveCommand<Ent
     string IZWaveValueReport.Label => "Entry Control Configuration";
 
     /// <inheritdoc />
-    public ImmutableArray<ZWaveReportValue> GetValues()
-    {
-        return
-        [
-            new("Key Cache Size", KeyCacheSize, null, null, false, null),
-            new("Key Cache Timeout", KeyCacheTimeout, null, null, false, null),
-        ];
-    }
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new("Key Cache Size", KeyCacheSize, null, null, false, null),
+        new("Key Cache Timeout", KeyCacheTimeout, null, null, false, null),
+    ];
 }

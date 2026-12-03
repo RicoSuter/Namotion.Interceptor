@@ -284,25 +284,22 @@ public sealed partial record RateTblMonitorRateTblReport : IZWaveCommand<RateTbl
     string IZWaveValueReport.Label => "Rate Tbl";
 
     /// <inheritdoc />
-    public ImmutableArray<ZWaveReportValue> GetValues()
-    {
-        return
-        [
-            new("Rate Parameter Set ID", RateParameterSetId, null, null, true, null),
-            new("Rate Type", RateType, null, null, false, null),
-            new("Start Hour Local Time", StartHourLocalTime, null, null, false, null),
-            new("Start Minute Local Time", StartMinuteLocalTime, null, null, false, null),
-            new("Duration Minute", DurationMinute, null, null, false, null),
-            new("Consumption Scale", ConsumptionScale, null, null, false, null),
-            new("Consumption Precision", ConsumptionPrecision, null, null, false, null),
-            new("Min Consumption Value", MinConsumptionValue, null, null, false, null),
-            new("Max Consumption Value", MaxConsumptionValue, null, null, false, null),
-            new("Max Demand Scale", MaxDemandScale, null, null, false, null),
-            new("Max Demand Precision", MaxDemandPrecision, null, null, false, null),
-            new("Max Demand Value", MaxDemandValue, null, null, false, null),
-            new("DCP Rate ID", DcpRateId, null, null, false, null),
-        ];
-    }
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new("Rate Parameter Set ID", RateParameterSetId, null, null, true, null),
+        new("Rate Type", RateType, null, null, false, null),
+        new("Start Hour Local Time", StartHourLocalTime, null, null, false, null),
+        new("Start Minute Local Time", StartMinuteLocalTime, null, null, false, null),
+        new("Duration Minute", DurationMinute, null, null, false, null),
+        new("Consumption Scale", ConsumptionScale, null, null, false, null),
+        new("Consumption Precision", ConsumptionPrecision, null, null, false, null),
+        new("Min Consumption Value", MinConsumptionValue, null, null, false, null),
+        new("Max Consumption Value", MaxConsumptionValue, null, null, false, null),
+        new("Max Demand Scale", MaxDemandScale, null, null, false, null),
+        new("Max Demand Precision", MaxDemandPrecision, null, null, false, null),
+        new("Max Demand Value", MaxDemandValue, null, null, false, null),
+        new("DCP Rate ID", DcpRateId, null, null, false, null),
+    ];
 
     /// <summary>
     /// Gets whether the other record has the same values; bytes and entries compare by content.
@@ -425,13 +422,10 @@ public sealed partial record RateTblMonitorRateTblActiveRateReport : IZWaveComma
     string IZWaveValueReport.Label => "Rate Tbl Active Rate";
 
     /// <inheritdoc />
-    public ImmutableArray<ZWaveReportValue> GetValues()
-    {
-        return
-        [
-            new("Rate Parameter Set ID", RateParameterSetId, null, null, false, null),
-        ];
-    }
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new("Rate Parameter Set ID", RateParameterSetId, null, null, false, null),
+    ];
 }
 
 /// <summary>
@@ -602,20 +596,17 @@ public sealed partial record RateTblMonitorRateTblCurrentDataReport : IZWaveComm
     string IZWaveValueReport.Label => "Rate Tbl Current Data";
 
     /// <inheritdoc />
-    public ImmutableArray<ZWaveReportValue> GetValues()
-    {
-        return
-        [
-            new("Rate Parameter Set ID", RateParameterSetId, null, null, true, null),
-            new("Dataset", Dataset, null, null, false, null),
-            new("Year", Year, null, null, false, null),
-            new("Month", Month, null, null, false, null),
-            new("Day", Day, null, null, false, null),
-            new("Hour Local Time", HourLocalTime, null, null, false, null),
-            new("Minute Local Time", MinuteLocalTime, null, null, false, null),
-            new("Second Local Time", SecondLocalTime, null, null, false, null),
-        ];
-    }
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new("Rate Parameter Set ID", RateParameterSetId, null, null, true, null),
+        new("Dataset", Dataset, null, null, false, null),
+        new("Year", Year, null, null, false, null),
+        new("Month", Month, null, null, false, null),
+        new("Day", Day, null, null, false, null),
+        new("Hour Local Time", HourLocalTime, null, null, false, null),
+        new("Minute Local Time", MinuteLocalTime, null, null, false, null),
+        new("Second Local Time", SecondLocalTime, null, null, false, null),
+    ];
 
     /// <summary>
     /// Gets whether the other record has the same values; bytes and entries compare by content.
@@ -981,20 +972,17 @@ public sealed partial record RateTblMonitorRateTblHistoricalDataReport : IZWaveC
     string IZWaveValueReport.Label => "Rate Tbl Historical Data";
 
     /// <inheritdoc />
-    public ImmutableArray<ZWaveReportValue> GetValues()
-    {
-        return
-        [
-            new("Rate Parameter Set ID", RateParameterSetId, null, null, true, null),
-            new("Dataset", Dataset, null, null, false, null),
-            new("Year", Year, null, null, false, null),
-            new("Month", Month, null, null, false, null),
-            new("Day", Day, null, null, false, null),
-            new("Hour Local Time", HourLocalTime, null, null, false, null),
-            new("Minute Local Time", MinuteLocalTime, null, null, false, null),
-            new("Second Local Time", SecondLocalTime, null, null, false, null),
-        ];
-    }
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new("Rate Parameter Set ID", RateParameterSetId, null, null, true, null),
+        new("Dataset", Dataset, null, null, false, null),
+        new("Year", Year, null, null, false, null),
+        new("Month", Month, null, null, false, null),
+        new("Day", Day, null, null, false, null),
+        new("Hour Local Time", HourLocalTime, null, null, false, null),
+        new("Minute Local Time", MinuteLocalTime, null, null, false, null),
+        new("Second Local Time", SecondLocalTime, null, null, false, null),
+    ];
 
     /// <summary>
     /// Gets whether the other record has the same values; bytes and entries compare by content.

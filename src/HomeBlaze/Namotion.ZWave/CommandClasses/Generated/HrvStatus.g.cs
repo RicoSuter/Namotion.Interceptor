@@ -163,14 +163,11 @@ public sealed partial record HrvStatusReport : IZWaveCommand<HrvStatusReport>, I
     string IZWaveValueReport.Label => "Hrv Status";
 
     /// <inheritdoc />
-    public ImmutableArray<ZWaveReportValue> GetValues()
-    {
-        return
-        [
-            new("Status Parameter", (byte)StatusParameter, ZWaveEnumLabels.Get(StatusParameter), null, true, null),
-            new("Value", ZWaveReportValues.DecodeNumber(Value, Precision), null, null, false, (int?)Scale),
-        ];
-    }
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new("Status Parameter", (byte)StatusParameter, ZWaveEnumLabels.Get(StatusParameter), null, true, null),
+        new("Value", ZWaveReportValues.DecodeNumber(Value, Precision), null, null, false, (int?)Scale),
+    ];
 
     /// <summary>
     /// Gets whether the other record has the same values; bytes and entries compare by content.

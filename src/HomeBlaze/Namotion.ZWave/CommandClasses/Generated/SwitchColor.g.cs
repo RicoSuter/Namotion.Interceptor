@@ -210,16 +210,13 @@ public sealed partial record SwitchColorReport : IZWaveCommand<SwitchColorReport
     string IZWaveValueReport.Label => "Color Switch";
 
     /// <inheritdoc />
-    public ImmutableArray<ZWaveReportValue> GetValues()
-    {
-        return
-        [
-            new("Color Component ID", ColorComponentId, null, null, true, null),
-            new("Current Value", CurrentValue, null, null, false, null),
-            new("Target Value", TargetValue, null, null, false, null),
-            new("Duration", Duration, null, null, false, null),
-        ];
-    }
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new("Color Component ID", ColorComponentId, null, null, true, null),
+        new("Current Value", CurrentValue, null, null, false, null),
+        new("Target Value", TargetValue, null, null, false, null),
+        new("Duration", Duration, null, null, false, null),
+    ];
 }
 
 /// <summary>

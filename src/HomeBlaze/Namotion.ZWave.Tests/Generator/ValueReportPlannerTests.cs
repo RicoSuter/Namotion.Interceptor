@@ -134,6 +134,8 @@ public class ValueReportPlannerTests
     [InlineData("IrrigationValveTableReport")]
     [InlineData("IndicatorDescriptionReport")]
     [InlineData("AvRendererStatusReport")]
+    [InlineData("ChimneyFanAlarmLogReport")]
+    [InlineData("ThermostatOperatingStateLoggingReport")]
     public void WhenAReportIsLeftOutOrHasNoValueBesidesItsKeys_ThenItHasNoValues(string typeName)
     {
         // Act
@@ -160,8 +162,24 @@ public class ValueReportPlannerTests
         var plan = GetValueReport("ThermostatModeReport");
 
         // Assert
-        Assert.Equal("ThermostatModeMode", plan.Values.Single().Enum?.Name);
+        Assert.Equal("ThermostatModeMode", plan.Values.Single().Labels?.EnumName);
         Assert.Equal("ThermostatModeGet", plan.ParameterlessGet?.TypeName);
+    }
+
+    [Theory]
+    [InlineData("ThermostatModeReport", "Mode", "ReservedA", "Heat")]
+    [InlineData("ThermostatSetpointReport", "Setpoint Type", "NotSupported1", "Heating1")]
+    [InlineData("MeterReport", "Rate Type", "NotToBeUsed", "Import")]
+    public void WhenAnEnumValueIsAPlaceholder_ThenItHasNoLabelButStaysInTheEnum(string typeName, string valueName, string placeholder, string labeled)
+    {
+        // Act
+        var labels = GetValueReport(typeName).Values.Single(value => value.Name == valueName).Labels!;
+
+        // Assert
+        var enumPlan = Plans.SelectMany(plan => plan.Enums).Single(candidate => candidate.Name == labels.EnumName);
+        Assert.Contains(enumPlan.Members, member => member.Name == placeholder);
+        Assert.DoesNotContain(labels.Members, member => member.Name == placeholder);
+        Assert.Contains(labels.Members, member => member.Name == labeled);
     }
 
     [Fact]

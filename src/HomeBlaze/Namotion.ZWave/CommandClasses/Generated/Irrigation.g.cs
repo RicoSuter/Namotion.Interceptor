@@ -135,16 +135,13 @@ public sealed partial record IrrigationSystemInfoReport : IZWaveCommand<Irrigati
     string IZWaveValueReport.Label => "Irrigation System Info";
 
     /// <inheritdoc />
-    public ImmutableArray<ZWaveReportValue> GetValues()
-    {
-        return
-        [
-            new("Main Valve", ZWaveReportValues.Number(MainValve), null, null, false, null),
-            new("Total Number of Valves", TotalNumberOfValves, null, null, false, null),
-            new("Total Number of Valve Tables", TotalNumberOfValveTables, null, null, false, null),
-            new("Valve Table Max Size", ValveTableMaxSize, null, null, false, null),
-        ];
-    }
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new("Main Valve", ZWaveReportValues.Number(MainValve), null, null, false, null),
+        new("Total Number of Valves", TotalNumberOfValves, null, null, false, null),
+        new("Total Number of Valve Tables", TotalNumberOfValveTables, null, null, false, null),
+        new("Valve Table Max Size", ValveTableMaxSize, null, null, false, null),
+    ];
 }
 
 /// <summary>
@@ -310,19 +307,16 @@ public sealed partial record IrrigationSystemStatusReport : IZWaveCommand<Irriga
     string IZWaveValueReport.Label => "Irrigation System Status";
 
     /// <inheritdoc />
-    public ImmutableArray<ZWaveReportValue> GetValues()
-    {
-        return
-        [
-            new("System Voltage", SystemVoltage, null, null, false, null),
-            new("Sensor Status", (byte)SensorStatus, ZWaveEnumLabels.Get(SensorStatus), null, false, null),
-            new("Flow Value", ZWaveReportValues.DecodeNumber(FlowValue, FlowPrecision), null, null, false, (int?)FlowScale),
-            new("Pressure Value", ZWaveReportValues.DecodeNumber(PressureValue, PressurePrecision), null, null, false, (int?)PressureScale),
-            new("Shutoff Duration", ShutoffDuration, null, null, false, null),
-            new("Main Valve", ZWaveReportValues.Number(MainValve), null, null, false, null),
-            new("Valve ID", ValveId, null, null, false, null),
-        ];
-    }
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new("System Voltage", SystemVoltage, null, null, false, null),
+        new("Sensor Status", (byte)SensorStatus, ZWaveEnumLabels.Get(SensorStatus), null, false, null),
+        new("Flow Value", ZWaveReportValues.DecodeNumber(FlowValue, FlowPrecision), null, null, false, (int?)FlowScale),
+        new("Pressure Value", ZWaveReportValues.DecodeNumber(PressureValue, PressurePrecision), null, null, false, (int?)PressureScale),
+        new("Shutoff Duration", ShutoffDuration, null, null, false, null),
+        new("Main Valve", ZWaveReportValues.Number(MainValve), null, null, false, null),
+        new("Valve ID", ValveId, null, null, false, null),
+    ];
 
     /// <summary>
     /// Gets whether the other record has the same values; bytes and entries compare by content.
@@ -618,15 +612,12 @@ public sealed partial record IrrigationSystemConfigReport : IZWaveCommand<Irriga
     string IZWaveValueReport.Label => "Irrigation System Config";
 
     /// <inheritdoc />
-    public ImmutableArray<ZWaveReportValue> GetValues()
-    {
-        return
-        [
-            new("Main Valve Delay", MainValveDelay, null, null, false, null),
-            new("High Pressure Threshold Value", ZWaveReportValues.DecodeNumber(HighPressureThresholdValue, HighPressureThresholdPrecision), null, null, false, (int?)HighPressureThresholdScale),
-            new("Low Pressure Threshold Value", ZWaveReportValues.DecodeNumber(LowPressureThresholdValue, LowPressureThresholdPrecision), null, null, false, (int?)LowPressureThresholdScale),
-        ];
-    }
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new("Main Valve Delay", MainValveDelay, null, null, false, null),
+        new("High Pressure Threshold Value", ZWaveReportValues.DecodeNumber(HighPressureThresholdValue, HighPressureThresholdPrecision), null, null, false, (int?)HighPressureThresholdScale),
+        new("Low Pressure Threshold Value", ZWaveReportValues.DecodeNumber(LowPressureThresholdValue, LowPressureThresholdPrecision), null, null, false, (int?)LowPressureThresholdScale),
+    ];
 
     /// <summary>
     /// Gets whether the other record has the same values; bytes and entries compare by content.
@@ -787,16 +778,13 @@ public sealed partial record IrrigationValveInfoReport : IZWaveCommand<Irrigatio
     string IZWaveValueReport.Label => "Irrigation Valve Info";
 
     /// <inheritdoc />
-    public ImmutableArray<ZWaveReportValue> GetValues()
-    {
-        return
-        [
-            new("Main", ZWaveReportValues.Number(Main), null, null, false, null),
-            new("Connected", ZWaveReportValues.Number(Connected), null, null, false, null),
-            new("Valve ID", ValveId, null, null, true, null),
-            new("Nominal Current", NominalCurrent, null, null, false, null),
-        ];
-    }
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new("Main", ZWaveReportValues.Number(Main), null, null, false, null),
+        new("Connected", ZWaveReportValues.Number(Connected), null, null, false, null),
+        new("Valve ID", ValveId, null, null, true, null),
+        new("Nominal Current", NominalCurrent, null, null, false, null),
+    ];
 
     /// <summary>
     /// Gets whether the other record has the same values; bytes and entries compare by content.
@@ -1202,19 +1190,16 @@ public sealed partial record IrrigationValveConfigReport : IZWaveCommand<Irrigat
     string IZWaveValueReport.Label => "Irrigation Valve Config";
 
     /// <inheritdoc />
-    public ImmutableArray<ZWaveReportValue> GetValues()
-    {
-        return
-        [
-            new("Main Valve", ZWaveReportValues.Number(MainValve), null, null, true, null),
-            new("Valve ID", ValveId, null, null, true, null),
-            new("Nominal Current High Threshold", NominalCurrentHighThreshold, null, null, false, null),
-            new("Nominal Current Low Threshold", NominalCurrentLowThreshold, null, null, false, null),
-            new("Maximum Flow Value", ZWaveReportValues.DecodeNumber(MaximumFlowValue, MaximumFlowPrecision), null, null, false, (int?)MaximumFlowScale),
-            new("Flow High Threshold Value", ZWaveReportValues.DecodeNumber(FlowHighThresholdValue, FlowHighThresholdPrecision), null, null, false, (int?)FlowHighThresholdScale),
-            new("Flow Low Threshold Value", ZWaveReportValues.DecodeNumber(FlowLowThresholdValue, FlowLowThresholdPrecision), null, null, false, (int?)FlowLowThresholdScale),
-        ];
-    }
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new("Main Valve", ZWaveReportValues.Number(MainValve), null, null, true, null),
+        new("Valve ID", ValveId, null, null, true, null),
+        new("Nominal Current High Threshold", NominalCurrentHighThreshold, null, null, false, null),
+        new("Nominal Current Low Threshold", NominalCurrentLowThreshold, null, null, false, null),
+        new("Maximum Flow Value", ZWaveReportValues.DecodeNumber(MaximumFlowValue, MaximumFlowPrecision), null, null, false, (int?)MaximumFlowScale),
+        new("Flow High Threshold Value", ZWaveReportValues.DecodeNumber(FlowHighThresholdValue, FlowHighThresholdPrecision), null, null, false, (int?)FlowHighThresholdScale),
+        new("Flow Low Threshold Value", ZWaveReportValues.DecodeNumber(FlowLowThresholdValue, FlowLowThresholdPrecision), null, null, false, (int?)FlowLowThresholdScale),
+    ];
 
     /// <summary>
     /// Gets whether the other record has the same values; bytes and entries compare by content.

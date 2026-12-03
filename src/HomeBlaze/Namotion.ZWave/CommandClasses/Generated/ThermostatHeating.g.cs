@@ -201,13 +201,10 @@ public sealed partial record ThermostatHeatingModeReport : IZWaveCommand<Thermos
     string IZWaveValueReport.Label => "Thermostat Heating Mode";
 
     /// <inheritdoc />
-    public ImmutableArray<ZWaveReportValue> GetValues()
-    {
-        return
-        [
-            new("Mode", (byte)Mode, ZWaveEnumLabels.Get(Mode), null, false, null),
-        ];
-    }
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new("Mode", (byte)Mode, ZWaveEnumLabels.Get(Mode), null, false, null),
+    ];
 }
 
 /// <summary>
@@ -410,14 +407,11 @@ public sealed partial record ThermostatHeatingSetpointReport : IZWaveCommand<The
     string IZWaveValueReport.Label => "Thermostat Heating Setpoint";
 
     /// <inheritdoc />
-    public ImmutableArray<ZWaveReportValue> GetValues()
-    {
-        return
-        [
-            new("Setpoint Nr", SetpointNr, null, null, true, null),
-            new("Value", ZWaveReportValues.DecodeNumber(Value, Precision), null, null, false, (int?)Scale),
-        ];
-    }
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new("Setpoint Nr", SetpointNr, null, null, true, null),
+        new("Value", ZWaveReportValues.DecodeNumber(Value, Precision), null, null, false, (int?)Scale),
+    ];
 
     /// <summary>
     /// Gets whether the other record has the same values; bytes and entries compare by content.
@@ -520,13 +514,10 @@ public sealed partial record ThermostatHeatingRelayStatusReport : IZWaveCommand<
     string IZWaveValueReport.Label => "Thermostat Heating Relay Status";
 
     /// <inheritdoc />
-    public ImmutableArray<ZWaveReportValue> GetValues()
-    {
-        return
-        [
-            new("Relay Status", (byte)RelayStatus, ZWaveEnumLabels.Get(RelayStatus), null, false, null),
-        ];
-    }
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new("Relay Status", (byte)RelayStatus, ZWaveEnumLabels.Get(RelayStatus), null, false, null),
+    ];
 }
 
 /// <summary>
@@ -652,13 +643,10 @@ public sealed partial record ThermostatHeatingStatusReport : IZWaveCommand<Therm
     string IZWaveValueReport.Label => "Thermostat Heating Heating Status";
 
     /// <inheritdoc />
-    public ImmutableArray<ZWaveReportValue> GetValues()
-    {
-        return
-        [
-            new("Status", (byte)Status, ZWaveEnumLabels.Get(Status), null, false, null),
-        ];
-    }
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new("Status", (byte)Status, ZWaveEnumLabels.Get(Status), null, false, null),
+    ];
 }
 
 /// <summary>

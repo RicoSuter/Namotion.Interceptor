@@ -88,11 +88,8 @@ public sealed partial record MeterPulseReport : IZWaveCommand<MeterPulseReport>,
     string IZWaveValueReport.Label => "Meter Pulse";
 
     /// <inheritdoc />
-    public ImmutableArray<ZWaveReportValue> GetValues()
-    {
-        return
-        [
-            new("Pulse Count", PulseCount, null, null, false, null),
-        ];
-    }
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new("Pulse Count", PulseCount, null, null, false, null),
+    ];
 }

@@ -150,19 +150,16 @@ public sealed partial record BasicTariffInfoReport : IZWaveCommand<BasicTariffIn
     string IZWaveValueReport.Label => "Basic Tariff Info";
 
     /// <inheritdoc />
-    public ImmutableArray<ZWaveReportValue> GetValues()
-    {
-        return
-        [
-            new("Total No. Import Rates", TotalNoImportRates, null, null, false, null),
-            new("Dual", ZWaveReportValues.Number(Dual), null, null, false, null),
-            new("E1 Current Rate in Use", E1CurrentRateInUse, null, null, false, null),
-            new("E1 Rate Consumption Register", E1RateConsumptionRegister, null, null, false, null),
-            new("E1 Time for Next Rate Hours", E1TimeForNextRateHours, null, null, false, null),
-            new("E1 Time for Next Rate Minutes", E1TimeForNextRateMinutes, null, null, false, null),
-            new("E1 Time for Next Rate Seconds", E1TimeForNextRateSeconds, null, null, false, null),
-            new("E2 Current Rate in Use", E2CurrentRateInUse, null, null, false, null),
-            new("E2 Rate Consumption Register", E2RateConsumptionRegister, null, null, false, null),
-        ];
-    }
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new("Total No. Import Rates", TotalNoImportRates, null, null, false, null),
+        new("Dual", ZWaveReportValues.Number(Dual), null, null, false, null),
+        new("E1 Current Rate in Use", E1CurrentRateInUse, null, null, false, null),
+        new("E1 Rate Consumption Register", E1RateConsumptionRegister, null, null, false, null),
+        new("E1 Time for Next Rate Hours", E1TimeForNextRateHours, null, null, false, null),
+        new("E1 Time for Next Rate Minutes", E1TimeForNextRateMinutes, null, null, false, null),
+        new("E1 Time for Next Rate Seconds", E1TimeForNextRateSeconds, null, null, false, null),
+        new("E2 Current Rate in Use", E2CurrentRateInUse, null, null, false, null),
+        new("E2 Rate Consumption Register", E2RateConsumptionRegister, null, null, false, null),
+    ];
 }

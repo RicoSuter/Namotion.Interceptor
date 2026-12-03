@@ -240,18 +240,15 @@ public sealed partial record MeterTblPushConfigurationReport : IZWaveCommand<Met
     string IZWaveValueReport.Label => "Meter Tbl Push Configuration";
 
     /// <inheritdoc />
-    public ImmutableArray<ZWaveReportValue> GetValues()
-    {
-        return
-        [
-            new("Operating Status Push Mode", OperatingStatusPushMode, null, null, false, null),
-            new("PS", ZWaveReportValues.Number(Ps), null, null, false, null),
-            new("Push Dataset", PushDataset, null, null, false, null),
-            new("Interval Months", IntervalMonths, null, null, false, null),
-            new("Interval Days", IntervalDays, null, null, false, null),
-            new("Interval Hours", IntervalHours, null, null, false, null),
-            new("Interval Minutes", IntervalMinutes, null, null, false, null),
-            new("Push Node ID", PushNodeId, null, null, false, null),
-        ];
-    }
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new("Operating Status Push Mode", OperatingStatusPushMode, null, null, false, null),
+        new("PS", ZWaveReportValues.Number(Ps), null, null, false, null),
+        new("Push Dataset", PushDataset, null, null, false, null),
+        new("Interval Months", IntervalMonths, null, null, false, null),
+        new("Interval Days", IntervalDays, null, null, false, null),
+        new("Interval Hours", IntervalHours, null, null, false, null),
+        new("Interval Minutes", IntervalMinutes, null, null, false, null),
+        new("Push Node ID", PushNodeId, null, null, false, null),
+    ];
 }

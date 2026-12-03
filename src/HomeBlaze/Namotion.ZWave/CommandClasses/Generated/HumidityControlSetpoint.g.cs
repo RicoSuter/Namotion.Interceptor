@@ -288,14 +288,11 @@ public sealed partial record HumidityControlSetpointReport : IZWaveCommand<Humid
     string IZWaveValueReport.Label => "Humidity Control Setpoint";
 
     /// <inheritdoc />
-    public ImmutableArray<ZWaveReportValue> GetValues()
-    {
-        return
-        [
-            new("Setpoint Type", (byte)SetpointType, ZWaveEnumLabels.Get(SetpointType), null, true, null),
-            new("Value", ZWaveReportValues.DecodeNumber(Value, Precision), null, null, false, (int?)Scale),
-        ];
-    }
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new("Setpoint Type", (byte)SetpointType, ZWaveEnumLabels.Get(SetpointType), null, true, null),
+        new("Value", ZWaveReportValues.DecodeNumber(Value, Precision), null, null, false, (int?)Scale),
+    ];
 
     /// <summary>
     /// Gets whether the other record has the same values; bytes and entries compare by content.

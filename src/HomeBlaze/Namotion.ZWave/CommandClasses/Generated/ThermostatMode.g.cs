@@ -264,13 +264,10 @@ public sealed partial record ThermostatModeReport : IZWaveCommand<ThermostatMode
     string IZWaveValueReport.Label => "Thermostat Mode";
 
     /// <inheritdoc />
-    public ImmutableArray<ZWaveReportValue> GetValues()
-    {
-        return
-        [
-            new("Mode", (byte)Mode, ZWaveEnumLabels.Get(Mode), null, false, null),
-        ];
-    }
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new("Mode", (byte)Mode, ZWaveEnumLabels.Get(Mode), null, false, null),
+    ];
 
     /// <summary>
     /// Gets whether the other record has the same values; bytes and entries compare by content.

@@ -319,11 +319,8 @@ public sealed partial record CentralSceneConfigurationReport : IZWaveCommand<Cen
     string IZWaveValueReport.Label => "Central Scene Configuration";
 
     /// <inheritdoc />
-    public ImmutableArray<ZWaveReportValue> GetValues()
-    {
-        return
-        [
-            new("Slow Refresh", ZWaveReportValues.Number(SlowRefresh), null, null, false, null),
-        ];
-    }
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new("Slow Refresh", ZWaveReportValues.Number(SlowRefresh), null, null, false, null),
+    ];
 }

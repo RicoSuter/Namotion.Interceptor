@@ -339,20 +339,17 @@ public sealed partial record DoorLockOperationReport : IZWaveCommand<DoorLockOpe
     string IZWaveValueReport.Label => "Door Lock Operation";
 
     /// <inheritdoc />
-    public ImmutableArray<ZWaveReportValue> GetValues()
-    {
-        return
-        [
-            new("Current Door Lock Mode", (byte)CurrentDoorLockMode, ZWaveEnumLabels.Get(CurrentDoorLockMode), null, false, null),
-            new("Inside Door Handles Mode", InsideDoorHandlesMode, null, null, false, null),
-            new("Outside Door Handles Mode", OutsideDoorHandlesMode, null, null, false, null),
-            new("Door Condition", DoorCondition, null, null, false, null),
-            new("Remaining Lock Time Minutes", RemainingLockTimeMinutes, null, null, false, null),
-            new("Remaining Lock Time Seconds", RemainingLockTimeSeconds, null, null, false, null),
-            new("Target Door Lock Mode", (byte?)TargetDoorLockMode, ZWaveEnumLabels.Get(TargetDoorLockMode), null, false, null),
-            new("Duration", (byte?)Duration, ZWaveEnumLabels.Get(Duration), null, false, null),
-        ];
-    }
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new("Current Door Lock Mode", (byte)CurrentDoorLockMode, ZWaveEnumLabels.Get(CurrentDoorLockMode), null, false, null),
+        new("Inside Door Handles Mode", InsideDoorHandlesMode, null, null, false, null),
+        new("Outside Door Handles Mode", OutsideDoorHandlesMode, null, null, false, null),
+        new("Door Condition", DoorCondition, null, null, false, null),
+        new("Remaining Lock Time Minutes", RemainingLockTimeMinutes, null, null, false, null),
+        new("Remaining Lock Time Seconds", RemainingLockTimeSeconds, null, null, false, null),
+        new("Target Door Lock Mode", (byte?)TargetDoorLockMode, ZWaveEnumLabels.Get(TargetDoorLockMode), null, false, null),
+        new("Duration", (byte?)Duration, ZWaveEnumLabels.Get(Duration), null, false, null),
+    ];
 }
 
 /// <summary>
@@ -634,21 +631,18 @@ public sealed partial record DoorLockConfigurationReport : IZWaveCommand<DoorLoc
     string IZWaveValueReport.Label => "Door Lock Configuration";
 
     /// <inheritdoc />
-    public ImmutableArray<ZWaveReportValue> GetValues()
-    {
-        return
-        [
-            new("Operation Type", (byte)OperationType, ZWaveEnumLabels.Get(OperationType), null, false, null),
-            new("Inside Door Handles Enabled", InsideDoorHandlesEnabled, null, null, false, null),
-            new("Outside Door Handles Enabled", OutsideDoorHandlesEnabled, null, null, false, null),
-            new("Lock Timeout Minutes", LockTimeoutMinutes, null, null, false, null),
-            new("Lock Timeout Seconds", LockTimeoutSeconds, null, null, false, null),
-            new("Auto-relock time", AutoRelockTime, null, null, false, null),
-            new("Hold and release time", HoldAndReleaseTime, null, null, false, null),
-            new("TA", ZWaveReportValues.Number(Ta), null, null, false, null),
-            new("BTB", ZWaveReportValues.Number(Btb), null, null, false, null),
-        ];
-    }
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new("Operation Type", (byte)OperationType, ZWaveEnumLabels.Get(OperationType), null, false, null),
+        new("Inside Door Handles Enabled", InsideDoorHandlesEnabled, null, null, false, null),
+        new("Outside Door Handles Enabled", OutsideDoorHandlesEnabled, null, null, false, null),
+        new("Lock Timeout Minutes", LockTimeoutMinutes, null, null, false, null),
+        new("Lock Timeout Seconds", LockTimeoutSeconds, null, null, false, null),
+        new("Auto-relock time", AutoRelockTime, null, null, false, null),
+        new("Hold and release time", HoldAndReleaseTime, null, null, false, null),
+        new("TA", ZWaveReportValues.Number(Ta), null, null, false, null),
+        new("BTB", ZWaveReportValues.Number(Btb), null, null, false, null),
+    ];
 }
 
 /// <summary>

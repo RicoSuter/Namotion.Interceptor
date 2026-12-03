@@ -120,11 +120,8 @@ public sealed partial record SwitchToggleBinaryReport : IZWaveCommand<SwitchTogg
     string IZWaveValueReport.Label => "Switch Toggle Binary";
 
     /// <inheritdoc />
-    public ImmutableArray<ZWaveReportValue> GetValues()
-    {
-        return
-        [
-            new("Value", Value, null, null, false, null),
-        ];
-    }
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new("Value", Value, null, null, false, null),
+    ];
 }

@@ -34,10 +34,10 @@ internal static class CommandClassFileWriter
 
         var labeledEnums = commandClass.Commands
             .SelectMany(command => command.ValueReport?.Values ?? [])
-            .Select(value => value.Enum)
-            .OfType<EnumPlan>()
+            .Select(value => value.Labels)
+            .OfType<EnumLabelsPlan>()
             .Distinct()
-            .OrderBy(enumPlan => enumPlan.Name, StringComparer.Ordinal)
+            .OrderBy(labels => labels.EnumName, StringComparer.Ordinal)
             .ToList();
         if (labeledEnums.Count > 0)
         {

@@ -463,19 +463,16 @@ public sealed partial record NotificationReport : IZWaveCommand<NotificationRepo
     string IZWaveValueReport.Label => "Notification";
 
     /// <inheritdoc />
-    public ImmutableArray<ZWaveReportValue> GetValues()
-    {
-        return
-        [
-            new("V1 Alarm Type", V1AlarmType, null, null, true, null),
-            new("V1 Alarm Level", V1AlarmLevel, null, null, false, null),
-            new("Notification Status", (byte?)NotificationStatus, ZWaveEnumLabels.Get(NotificationStatus), null, false, null),
-            new("Notification Type", (byte?)NotificationType, ZWaveEnumLabels.Get(NotificationType), null, true, null),
-            new("Event", Event, null, null, false, null),
-            new("Sequence", ZWaveReportValues.Number(Sequence), null, null, false, null),
-            new("Sequence Number", SequenceNumber, null, null, false, null),
-        ];
-    }
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new("V1 Alarm Type", V1AlarmType, null, null, true, null),
+        new("V1 Alarm Level", V1AlarmLevel, null, null, false, null),
+        new("Notification Status", (byte?)NotificationStatus, ZWaveEnumLabels.Get(NotificationStatus), null, false, null),
+        new("Notification Type", (byte?)NotificationType, ZWaveEnumLabels.Get(NotificationType), null, true, null),
+        new("Event", Event, null, null, false, null),
+        new("Sequence", ZWaveReportValues.Number(Sequence), null, null, false, null),
+        new("Sequence Number", SequenceNumber, null, null, false, null),
+    ];
 
     /// <summary>
     /// Gets whether the other record has the same values; bytes and entries compare by content.

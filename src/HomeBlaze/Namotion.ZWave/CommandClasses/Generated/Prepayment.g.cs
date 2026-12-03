@@ -191,23 +191,20 @@ public sealed partial record PrepaymentBalanceReport : IZWaveCommand<PrepaymentB
     string IZWaveValueReport.Label => "Prepayment Balance";
 
     /// <inheritdoc />
-    public ImmutableArray<ZWaveReportValue> GetValues()
-    {
-        return
-        [
-            new("Meter type", MeterType, null, null, false, null),
-            new("Balance Type", BalanceType, null, null, true, null),
-            new("Scale", Scale, null, null, false, null),
-            new("Balance Precision", BalancePrecision, null, null, false, null),
-            new("Balance Value", BalanceValue, null, null, false, null),
-            new("Debt Precision", DebtPrecision, null, null, false, null),
-            new("Debt", Debt, null, null, false, null),
-            new("Emer Credit Precision", EmerCreditPrecision, null, null, false, null),
-            new("Emer Credit", EmerCredit, null, null, false, null),
-            new("Currency", Currency, null, null, false, null),
-            new("Debt Recovery Percentage", DebtRecoveryPercentage, null, null, false, null),
-        ];
-    }
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new("Meter type", MeterType, null, null, false, null),
+        new("Balance Type", BalanceType, null, null, true, null),
+        new("Scale", Scale, null, null, false, null),
+        new("Balance Precision", BalancePrecision, null, null, false, null),
+        new("Balance Value", BalanceValue, null, null, false, null),
+        new("Debt Precision", DebtPrecision, null, null, false, null),
+        new("Debt", Debt, null, null, false, null),
+        new("Emer Credit Precision", EmerCreditPrecision, null, null, false, null),
+        new("Emer Credit", EmerCredit, null, null, false, null),
+        new("Currency", Currency, null, null, false, null),
+        new("Debt Recovery Percentage", DebtRecoveryPercentage, null, null, false, null),
+    ];
 }
 
 /// <summary>

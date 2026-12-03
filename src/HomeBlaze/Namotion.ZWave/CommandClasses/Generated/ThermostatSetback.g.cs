@@ -167,14 +167,11 @@ public sealed partial record ThermostatSetbackReport : IZWaveCommand<ThermostatS
     string IZWaveValueReport.Label => "Thermostat Setback";
 
     /// <inheritdoc />
-    public ImmutableArray<ZWaveReportValue> GetValues()
-    {
-        return
-        [
-            new("Setback Type", (byte)SetbackType, ZWaveEnumLabels.Get(SetbackType), null, false, null),
-            new("Setback State", SetbackState, null, null, false, null),
-        ];
-    }
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new("Setback Type", (byte)SetbackType, ZWaveEnumLabels.Get(SetbackType), null, false, null),
+        new("Setback State", SetbackState, null, null, false, null),
+    ];
 }
 
 /// <summary>

@@ -9,9 +9,6 @@ internal static class ValueReportWriter
 {
     private const string UnitLocal = "unit";
 
-    // zwave.xml names placeholder values ("ReservedA", "not supported1", "Not to be used"), which get no text, like an unknown value.
-    private static readonly string[] PlaceholderLabelPrefixes = ["Reserved", "not supported", "Not to be used"];
-
     public static void WriteMembers(CodeWriter writer, ValueReportPlan plan)
     {
         writer.Line();
@@ -19,32 +16,30 @@ internal static class ValueReportWriter
         writer.Line($"string IZWaveValueReport.Label => {CSharpText.Literal(plan.Label)};");
         writer.Line();
         writer.Line("/// <inheritdoc />");
-        writer.Line("public ImmutableArray<ZWaveReportValue> GetValues()");
-        writer.Open();
         if (plan.HasUnitTable)
         {
+            writer.Line("public ImmutableArray<ZWaveReportValue> GetValues()");
+            writer.Open();
             writer.Line($"var {UnitLocal} = ScaleDefinition?.Unit;");
+            writer.Line("return");
+            WriteValues(writer, plan);
+            writer.Close();
         }
-
-        writer.Line("return");
-        writer.Line("[");
-        foreach (var value in plan.Values)
+        else
         {
-            writer.Line($"    new({CSharpText.Literal(value.Name)}, {GetNumber(value)}, {GetText(value)}, {GetUnit(value, plan)}, {(value.IsKey ? "true" : "false")}, {GetScale(value)}),");
+            writer.Line("public ImmutableArray<ZWaveReportValue> GetValues() =>");
+            WriteValues(writer, plan);
         }
-
-        writer.Line("];");
-        writer.Close();
     }
 
     /// <summary>Writes the labels of the enums whose values are texts of value reports, one overload per enum.</summary>
-    public static void WriteEnumLabels(CodeWriter writer, IReadOnlyList<EnumPlan> enums)
+    public static void WriteEnumLabels(CodeWriter writer, IReadOnlyList<EnumLabelsPlan> enums)
     {
         writer.Summary("The zwave.xml labels of the enum values that value reports give as text.");
         writer.Line("internal static partial class ZWaveEnumLabels");
         writer.Open();
         var isFirst = true;
-        foreach (var enumPlan in enums)
+        foreach (var labels in enums)
         {
             if (!isFirst)
             {
@@ -52,12 +47,12 @@ internal static class ValueReportWriter
             }
 
             isFirst = false;
-            writer.Summary($"Gets the label of a {enumPlan.Name} value, or null for a value without one.");
-            writer.Line($"public static string? Get({enumPlan.Name}? value) => value switch");
+            writer.Summary($"Gets the label of a {labels.EnumName} value, or null for a value without one.");
+            writer.Line($"public static string? Get({labels.EnumName}? value) => value switch");
             writer.Open();
-            foreach (var member in enumPlan.Members.Where(member => !IsPlaceholder(member.Summary)))
+            foreach (var member in labels.Members)
             {
-                writer.Line($"{enumPlan.Name}.{member.Name} => {CSharpText.Literal(member.Summary)},");
+                writer.Line($"{labels.EnumName}.{member.Name} => {CSharpText.Literal(member.Summary)},");
             }
 
             writer.Line("_ => null");
@@ -67,8 +62,16 @@ internal static class ValueReportWriter
         writer.Close();
     }
 
-    private static bool IsPlaceholder(string label)
-        => PlaceholderLabelPrefixes.Any(prefix => label.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
+    private static void WriteValues(CodeWriter writer, ValueReportPlan plan)
+    {
+        writer.Line("[");
+        foreach (var value in plan.Values)
+        {
+            writer.Line($"    new({CSharpText.Literal(value.Name)}, {GetNumber(value)}, {GetText(value)}, {GetUnit(value, plan)}, {(value.IsKey ? "true" : "false")}, {GetScale(value)}),");
+        }
+
+        writer.Line("];");
+    }
 
     private static string GetNumber(ReportValuePlan value)
     {
@@ -82,7 +85,7 @@ internal static class ValueReportWriter
         };
     }
 
-    private static string GetText(ReportValuePlan value) => value.Enum is null ? "null" : $"ZWaveEnumLabels.Get({value.Member.Name})";
+    private static string GetText(ReportValuePlan value) => value.Labels is null ? "null" : $"ZWaveEnumLabels.Get({value.Member.Name})";
 
     private static string GetUnit(ReportValuePlan value, ValueReportPlan plan) => value.Kind == ReportValueKind.Decimal && plan.HasUnitTable ? UnitLocal : "null";
 

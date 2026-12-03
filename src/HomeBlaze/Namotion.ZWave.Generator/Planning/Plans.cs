@@ -78,8 +78,8 @@ internal enum ReportValueKind
 /// </summary>
 internal sealed record ReportValuePlan(string Name, ReportValueKind Kind, MemberPlan Member, bool IsKey)
 {
-    /// <summary>Gets the enum whose labels are the texts of the member, or null.</summary>
-    public EnumPlan? Enum { get; init; }
+    /// <summary>Gets the labels of the member's enum, which are its texts, or null when it has no enum.</summary>
+    public EnumLabelsPlan? Labels { get; init; }
 
     /// <summary>Gets the precision of a decimal, or null for other kinds.</summary>
     public MemberPlan? Precision { get; init; }
@@ -87,6 +87,12 @@ internal sealed record ReportValuePlan(string Name, ReportValueKind Kind, Member
     /// <summary>Gets the C# expression of the scale of a decimal, or null when it has none.</summary>
     public string? ScaleExpression { get; init; }
 }
+
+/// <summary>
+/// The labels of an enum that values of reports give as text: its members without the placeholders, such as "ReservedA".
+/// One instance per enum and command class.
+/// </summary>
+internal sealed record EnumLabelsPlan(string EnumName, IReadOnlyList<EnumMemberPlan> Members);
 
 /// <summary>
 /// The values of a report, in the order of its members, and the parameterless Get that the refresh sends for it.

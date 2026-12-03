@@ -145,14 +145,11 @@ public sealed partial record EnergyProductionReport : IZWaveCommand<EnergyProduc
     string IZWaveValueReport.Label => "Energy Production";
 
     /// <inheritdoc />
-    public ImmutableArray<ZWaveReportValue> GetValues()
-    {
-        return
-        [
-            new("Parameter Number", (byte)ParameterNumber, ZWaveEnumLabels.Get(ParameterNumber), null, true, null),
-            new("Value", ZWaveReportValues.DecodeNumber(Value, Precision), null, null, false, (int?)Scale),
-        ];
-    }
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new("Parameter Number", (byte)ParameterNumber, ZWaveEnumLabels.Get(ParameterNumber), null, true, null),
+        new("Value", ZWaveReportValues.DecodeNumber(Value, Precision), null, null, false, (int?)Scale),
+    ];
 
     /// <summary>
     /// Gets whether the other record has the same values; bytes and entries compare by content.

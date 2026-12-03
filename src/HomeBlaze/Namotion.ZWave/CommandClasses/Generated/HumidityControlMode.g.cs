@@ -155,13 +155,10 @@ public sealed partial record HumidityControlModeReport : IZWaveCommand<HumidityC
     string IZWaveValueReport.Label => "Humidity Control Mode";
 
     /// <inheritdoc />
-    public ImmutableArray<ZWaveReportValue> GetValues()
-    {
-        return
-        [
-            new("Mode", (byte)Mode, ZWaveEnumLabels.Get(Mode), null, false, null),
-        ];
-    }
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new("Mode", (byte)Mode, ZWaveEnumLabels.Get(Mode), null, false, null),
+    ];
 }
 
 /// <summary>

@@ -168,22 +168,19 @@ public sealed partial record TariffTblMonitorTariffTblSupplierReport : IZWaveCom
     string IZWaveValueReport.Label => "Tariff Tbl Supplier";
 
     /// <inheritdoc />
-    public ImmutableArray<ZWaveReportValue> GetValues()
-    {
-        return
-        [
-            new("Year", Year, null, null, false, null),
-            new("Month", Month, null, null, false, null),
-            new("Day", Day, null, null, false, null),
-            new("Hour Local Time", HourLocalTime, null, null, false, null),
-            new("Minute Local Time", MinuteLocalTime, null, null, false, null),
-            new("Second Local Time", SecondLocalTime, null, null, false, null),
-            new("Currency", Currency, null, null, false, null),
-            new("Standing Charge Period", StandingChargePeriod, null, null, false, null),
-            new("Standing Charge Precision", StandingChargePrecision, null, null, false, null),
-            new("Standing Charge Value", StandingChargeValue, null, null, false, null),
-        ];
-    }
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new("Year", Year, null, null, false, null),
+        new("Month", Month, null, null, false, null),
+        new("Day", Day, null, null, false, null),
+        new("Hour Local Time", HourLocalTime, null, null, false, null),
+        new("Minute Local Time", MinuteLocalTime, null, null, false, null),
+        new("Second Local Time", SecondLocalTime, null, null, false, null),
+        new("Currency", Currency, null, null, false, null),
+        new("Standing Charge Period", StandingChargePeriod, null, null, false, null),
+        new("Standing Charge Precision", StandingChargePrecision, null, null, false, null),
+        new("Standing Charge Value", StandingChargeValue, null, null, false, null),
+    ];
 
     /// <summary>
     /// Gets whether the other record has the same values; bytes and entries compare by content.
@@ -328,15 +325,12 @@ public sealed partial record TariffTblMonitorTariffTblReport : IZWaveCommand<Tar
     string IZWaveValueReport.Label => "Tariff Tbl";
 
     /// <inheritdoc />
-    public ImmutableArray<ZWaveReportValue> GetValues()
-    {
-        return
-        [
-            new("Rate Parameter Set ID", RateParameterSetId, null, null, true, null),
-            new("Tariff Precision", TariffPrecision, null, null, false, null),
-            new("Tariff Value", TariffValue, null, null, false, null),
-        ];
-    }
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new("Rate Parameter Set ID", RateParameterSetId, null, null, true, null),
+        new("Tariff Precision", TariffPrecision, null, null, false, null),
+        new("Tariff Value", TariffValue, null, null, false, null),
+    ];
 }
 
 /// <summary>
@@ -622,25 +616,22 @@ public sealed partial record TariffTblMonitorTariffTblCostReport : IZWaveCommand
     string IZWaveValueReport.Label => "Tariff Tbl Cost";
 
     /// <inheritdoc />
-    public ImmutableArray<ZWaveReportValue> GetValues()
-    {
-        return
-        [
-            new("Rate Parameter Set ID", RateParameterSetId, null, null, true, null),
-            new("Rate Type", RateType, null, null, false, null),
-            new("Start Year", StartYear, null, null, true, null),
-            new("Start Month", StartMonth, null, null, true, null),
-            new("Start Day", StartDay, null, null, true, null),
-            new("Start Hour Local Time", StartHourLocalTime, null, null, true, null),
-            new("Start Minute Local Time", StartMinuteLocalTime, null, null, true, null),
-            new("Stop Year", StopYear, null, null, true, null),
-            new("Stop Month", StopMonth, null, null, true, null),
-            new("Stop Day", StopDay, null, null, true, null),
-            new("Stop Hour Local Time", StopHourLocalTime, null, null, true, null),
-            new("Stop Minute Local Time", StopMinuteLocalTime, null, null, true, null),
-            new("Currency", Currency, null, null, false, null),
-            new("Cost Precision", CostPrecision, null, null, false, null),
-            new("Cost Value", CostValue, null, null, false, null),
-        ];
-    }
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new("Rate Parameter Set ID", RateParameterSetId, null, null, true, null),
+        new("Rate Type", RateType, null, null, false, null),
+        new("Start Year", StartYear, null, null, true, null),
+        new("Start Month", StartMonth, null, null, true, null),
+        new("Start Day", StartDay, null, null, true, null),
+        new("Start Hour Local Time", StartHourLocalTime, null, null, true, null),
+        new("Start Minute Local Time", StartMinuteLocalTime, null, null, true, null),
+        new("Stop Year", StopYear, null, null, true, null),
+        new("Stop Month", StopMonth, null, null, true, null),
+        new("Stop Day", StopDay, null, null, true, null),
+        new("Stop Hour Local Time", StopHourLocalTime, null, null, true, null),
+        new("Stop Minute Local Time", StopMinuteLocalTime, null, null, true, null),
+        new("Currency", Currency, null, null, false, null),
+        new("Cost Precision", CostPrecision, null, null, false, null),
+        new("Cost Value", CostValue, null, null, false, null),
+    ];
 }

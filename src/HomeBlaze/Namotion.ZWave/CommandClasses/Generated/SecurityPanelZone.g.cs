@@ -190,14 +190,11 @@ public sealed partial record SecurityPanelZoneTypeReport : IZWaveCommand<Securit
     string IZWaveValueReport.Label => "Security Panel Zone Type";
 
     /// <inheritdoc />
-    public ImmutableArray<ZWaveReportValue> GetValues()
-    {
-        return
-        [
-            new("Zone Number", ZoneNumber, null, null, true, null),
-            new("Zone Type", ZoneType, null, null, false, null),
-        ];
-    }
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new("Zone Number", ZoneNumber, null, null, true, null),
+        new("Zone Type", ZoneType, null, null, false, null),
+    ];
 }
 
 /// <summary>
@@ -299,12 +296,9 @@ public sealed partial record SecurityPanelZoneStateReport : IZWaveCommand<Securi
     string IZWaveValueReport.Label => "Security Panel Zone State";
 
     /// <inheritdoc />
-    public ImmutableArray<ZWaveReportValue> GetValues()
-    {
-        return
-        [
-            new("Zone number", ZoneNumber, null, null, true, null),
-            new("Zone State", ZoneState, null, null, false, null),
-        ];
-    }
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new("Zone number", ZoneNumber, null, null, true, null),
+        new("Zone State", ZoneState, null, null, false, null),
+    ];
 }

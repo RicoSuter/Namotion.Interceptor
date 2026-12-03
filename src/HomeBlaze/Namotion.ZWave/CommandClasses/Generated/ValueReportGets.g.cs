@@ -60,7 +60,6 @@ internal static class ValueReportGets
         new(ChimneyFanModeGet.MinimumVersion, static (endpoint, cancellationToken) => endpoint.GetOrNullAsync<ChimneyFanModeReport>(new ChimneyFanModeGet(), null, cancellationToken)),
         new(ChimneyFanSetupGet.MinimumVersion, static (endpoint, cancellationToken) => endpoint.GetOrNullAsync<ChimneyFanSetupReport>(new ChimneyFanSetupGet(), null, cancellationToken)),
         new(ChimneyFanStatusGet.MinimumVersion, static (endpoint, cancellationToken) => endpoint.GetOrNullAsync<ChimneyFanStatusReport>(new ChimneyFanStatusGet(), null, cancellationToken)),
-        new(ChimneyFanAlarmLogGet.MinimumVersion, static (endpoint, cancellationToken) => endpoint.GetOrNullAsync<ChimneyFanAlarmLogReport>(new ChimneyFanAlarmLogGet(), null, cancellationToken)),
         new(ChimneyFanAlarmStatusGet.MinimumVersion, static (endpoint, cancellationToken) => endpoint.GetOrNullAsync<ChimneyFanAlarmStatusReport>(new ChimneyFanAlarmStatusGet(), null, cancellationToken)),
         new(ChimneyFanMinSpeedGet.MinimumVersion, static (endpoint, cancellationToken) => endpoint.GetOrNullAsync<ChimneyFanMinSpeedReport>(new ChimneyFanMinSpeedGet(), null, cancellationToken)),
     ];
