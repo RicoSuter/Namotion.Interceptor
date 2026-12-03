@@ -127,13 +127,13 @@ public partial class TemperatureAlarmCluster : MatterCluster, IObservable<Temper
 
     /// <summary>Invokes the Reset command (0x0000).</summary>
     [Operation(Title = "Reset")]
-    public Task ResetAsync(Definition.AlarmBitmap? alarms, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.Reset, Definition.CommandNames.Reset, new Definition.ResetRequest { Alarms = alarms ?? default }, cancellationToken);
+    public Task ResetAsync(Definition.AlarmBitmap alarms, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.Reset, Definition.CommandNames.Reset, new Definition.ResetRequest { Alarms = alarms }, cancellationToken);
 
     /// <summary>Invokes the ModifyEnabledAlarms command (0x0001).</summary>
     [Operation(Title = "Modify enabled alarms")]
-    public Task ModifyEnabledAlarmsAsync(Definition.AlarmBitmap? mask, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.ModifyEnabledAlarms, Definition.CommandNames.ModifyEnabledAlarms, new Definition.ModifyEnabledAlarmsRequest { Mask = mask ?? default }, cancellationToken);
+    public Task ModifyEnabledAlarmsAsync(Definition.AlarmBitmap mask, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.ModifyEnabledAlarms, Definition.CommandNames.ModifyEnabledAlarms, new Definition.ModifyEnabledAlarmsRequest { Mask = mask }, cancellationToken);
 
     /// <summary>Invokes the SetTemperatureAlarmThresholds command (0x0080).</summary>
     [Operation(Title = "Set temperature alarm thresholds")]
