@@ -271,7 +271,7 @@ internal sealed partial class MethodReadScan(MethodBase method, SubjectTypes sub
             return null;
         }
 
-        var instructions = MethodInstruction.Decode(lambda).OrderBy(pair => pair.Key).Select(pair => pair.Value).ToArray();
+        var instructions = WithoutCoverageHits(MethodInstruction.Decode(lambda).OrderBy(pair => pair.Key).Select(pair => pair.Value).ToList());
         if (instructions is not [var load, var call, .. var conversions, { OpCode.FlowControl: FlowControl.Return }] ||
             !conversions.All(IsValueConversion))
         {
@@ -279,6 +279,34 @@ internal sealed partial class MethodReadScan(MethodBase method, SubjectTypes sub
         }
 
         return IsLoadOfFirstParameter(load) && GetCalledGetter(call) is { } getter ? getter.Name[GetterPrefix.Length..] : null;
+    }
+
+    // Code coverage, which the tests collect on Linux in CI, inserts a call that records a hit, with its arguments, where a
+    // line starts; without the calls and their arguments the body is the one the compiler emitted.
+    private static List<MethodInstruction> WithoutCoverageHits(List<MethodInstruction> instructions)
+    {
+        var index = instructions.Count - 1;
+        while (index >= 0)
+        {
+            if (instructions[index] is { OpCode.FlowControl: FlowControl.Call, Operand: MethodBase called } &&
+                called.DeclaringType?.FullName?.StartsWith("Coverlet.", StringComparison.Ordinal) == true)
+            {
+                var start = Math.Max(0, index - called.GetParameters().Length);
+                instructions.RemoveRange(start, index - start + 1);
+                index = start - 1;
+            }
+            else
+            {
+                if (instructions[index].OpCode == OpCodes.Nop)
+                {
+                    instructions.RemoveAt(index);
+                }
+
+                index--;
+            }
+        }
+
+        return instructions;
     }
 
     private static bool IsValueConversion(MethodInstruction instruction) =>
