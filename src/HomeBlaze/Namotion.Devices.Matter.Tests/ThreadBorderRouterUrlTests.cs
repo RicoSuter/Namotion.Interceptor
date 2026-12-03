@@ -4,6 +4,7 @@ public class ThreadBorderRouterUrlTests
 {
     [Theory]
     [InlineData("unix:///data/Matter/Thread/otbr.sock", true)]
+    [InlineData("unix:///C:/HomeBlaze/data/Matter/Thread/otbr.sock", true)]
     [InlineData("http://127.0.0.1:8081", true)]
     [InlineData("https://router.local/", true)]
     [InlineData(null, true)]

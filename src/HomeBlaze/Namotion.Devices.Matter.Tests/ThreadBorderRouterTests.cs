@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Testing;
+using Namotion.Matter.Server;
 
 namespace Namotion.Devices.Matter.Tests;
 
@@ -312,10 +313,15 @@ public class ThreadBorderRouterTests
     }
 
     [Theory]
-    [InlineData("unix:///tmp/no-such-border-router.sock", "does not exist")]
-    [InlineData("http://127.0.0.1:1", "refused")]
-    public async Task WhenTheBorderRouterIsUnreachable_ThenTheHintNamesTheFirmwareWithoutClaimingToKnow(string url, string reason)
+    [InlineData(true, "does not exist")]
+    [InlineData(false, "refused")]
+    public async Task WhenTheBorderRouterIsUnreachable_ThenTheHintNamesTheFirmwareWithoutClaimingToKnow(bool useMissingSocket, string reason)
     {
+        // Arrange: a socket path that exists on every system's temporary folder, or a closed port
+        var url = useMissingSocket
+            ? MatterSocketUrl.FromPath(Path.Combine(Path.GetTempPath(), $"no-such-border-router-{Guid.NewGuid():N}.sock")).ToString()
+            : "http://127.0.0.1:1";
+
         // Act
         await using var session = await ThreadBorderRouterTestSession.StartAsync(url);
         await AsyncTestHelpers.WaitUntilAsync(() => session.Controller.ThreadProblem is not null);

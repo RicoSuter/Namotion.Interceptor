@@ -5,6 +5,7 @@ using Microsoft.Playwright;
 using Namotion.Devices.Matter;
 using Namotion.Devices.Matter.Tests;
 using Namotion.Interceptor.Testing;
+using Namotion.Matter.Server;
 using Namotion.Matter.Tests.Server;
 
 namespace HomeBlaze.E2E.Tests;
@@ -232,7 +233,8 @@ public class MatterControllerPageTests
     {
         // Arrange
         await using var server = await StartServerAsync([]);
-        var (name, controller) = await AddControllerAsync(server, "unix:///tmp/no-such-border-router.sock");
+        var missingSocket = MatterSocketUrl.FromPath(Path.Combine(Path.GetTempPath(), $"no-such-border-router-{Guid.NewGuid():N}.sock"));
+        var (name, controller) = await AddControllerAsync(server, missingSocket.ToString());
         try
         {
             // Act
