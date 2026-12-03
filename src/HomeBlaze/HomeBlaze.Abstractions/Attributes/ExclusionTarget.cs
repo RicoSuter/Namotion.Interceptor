@@ -25,12 +25,6 @@ public enum ExclusionTarget
     Agents = 2,
 
     /// <summary>
-    /// Automations: a method is not offered by the operation picker of the automation editor, and an automation's call
-    /// of it is refused. No effect on a type.
-    /// </summary>
-    Automations = 4,
-
-    /// <summary>
     /// Every target, also those added later.
     /// </summary>
     All = ~0

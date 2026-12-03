@@ -665,6 +665,36 @@ public class MethodPropertyInitializerTests
     }
 
     [Fact]
+    public void WhenAQueryImplementsAnInterfaceOperationThatRequiresAUserInterface_ThenItIsAnOperationThatRequiresAUserInterface()
+    {
+        // Arrange
+        var subject = new QueryPairingTestSubject(CreateContext());
+
+        // Act
+        var pair = GetMethod(subject, "Pair");
+
+        // Assert
+        Assert.Equal(MethodKind.Operation, pair.Kind);
+        Assert.True(pair.RequiresUserInterface);
+        Assert.False(pair.RequiresConfirmation);
+        Assert.Equal("Peek", pair.Title);
+    }
+
+    [Fact]
+    public void WhenAnOperationOverridesABaseOperationThatRequiresAUserInterface_ThenItStillRequiresAUserInterface()
+    {
+        // Arrange
+        var subject = new OwnUserInterfaceOperationOverrideSubject(CreateContext());
+
+        // Act
+        var setUp = GetMethod(subject, "SetUp");
+
+        // Assert
+        Assert.Equal("Set up now", setUp.Title);
+        Assert.True(setUp.RequiresUserInterface);
+    }
+
+    [Fact]
     public void WhenASubjectHasNoMethods_ThenNoMethodPropertiesAreRegistered()
     {
         // Arrange
@@ -1352,6 +1382,33 @@ public partial class FurtherGenericOperationOverrideSubject : ConfirmedGenericOp
 {
     [Operation(Title = "Apply now")]
     public override Task ApplyAsync<TValue>(TValue value) => Task.CompletedTask;
+}
+
+public interface IPairingTestController
+{
+    [Operation(RequiresUserInterface = true)]
+    Task PairAsync(CancellationToken cancellationToken);
+}
+
+[InterceptorSubject]
+public partial class QueryPairingTestSubject : IPairingTestController
+{
+    [Query(Title = "Peek")]
+    public Task PairAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+}
+
+[InterceptorSubject]
+public abstract partial class UserInterfaceOperationBaseSubject
+{
+    [Operation(RequiresUserInterface = true)]
+    public virtual Task SetUpAsync() => Task.CompletedTask;
+}
+
+[InterceptorSubject]
+public partial class OwnUserInterfaceOperationOverrideSubject : UserInterfaceOperationBaseSubject
+{
+    [Operation(Title = "Set up now")]
+    public override Task SetUpAsync() => Task.CompletedTask;
 }
 
 [InterceptorSubject]

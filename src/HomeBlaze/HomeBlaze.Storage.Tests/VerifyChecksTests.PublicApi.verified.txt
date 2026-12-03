@@ -169,8 +169,7 @@ namespace HomeBlaze.Storage
         public void ApplyStoredMetadata(Namotion.Interceptor.IInterceptorSubject subject, string? propertyName) { }
         public bool CanStoreMetadata(Namotion.Interceptor.IInterceptorSubject subject) { }
         public System.Threading.Tasks.Task ConnectAsync(System.Threading.CancellationToken cancellationToken) { }
-        [HomeBlaze.Abstractions.Attributes.ExcludeFrom(HomeBlaze.Abstractions.Attributes.ExclusionTarget.None | HomeBlaze.Abstractions.Attributes.ExclusionTarget.Agents | HomeBlaze.Abstractions.Attributes.ExclusionTarget.Automations)]
-        [HomeBlaze.Abstractions.Attributes.Operation(Icon="Add", Position=1, Title="Create")]
+        [HomeBlaze.Abstractions.Attributes.Operation(Icon="Add", Position=1, RequiresUserInterface=true, Title="Create")]
         public System.Threading.Tasks.Task CreateAsync([HomeBlaze.Abstractions.Attributes.FromServices] HomeBlaze.Storage.Abstractions.ISubjectSetupService subjectSetupService, System.Threading.CancellationToken cancellationToken) { }
         [HomeBlaze.Abstractions.Attributes.Operation(Description="Creates a new markdown file with the given name (ending in .md) and content in th" +
             "is folder.", Icon="NoteAdd", Position=2, Title="Create Markdown File")]
@@ -237,8 +236,7 @@ namespace HomeBlaze.Storage
         public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
         public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
         public System.Threading.Tasks.Task AddSubjectAsync(string path, Namotion.Interceptor.IInterceptorSubject subject, System.Threading.CancellationToken cancellationToken) { }
-        [HomeBlaze.Abstractions.Attributes.ExcludeFrom(HomeBlaze.Abstractions.Attributes.ExclusionTarget.None | HomeBlaze.Abstractions.Attributes.ExclusionTarget.Agents | HomeBlaze.Abstractions.Attributes.ExclusionTarget.Automations)]
-        [HomeBlaze.Abstractions.Attributes.Operation(Icon="Add", Position=1, Title="Create")]
+        [HomeBlaze.Abstractions.Attributes.Operation(Icon="Add", Position=1, RequiresUserInterface=true, Title="Create")]
         public System.Threading.Tasks.Task CreateAsync([HomeBlaze.Abstractions.Attributes.FromServices] HomeBlaze.Storage.Abstractions.ISubjectSetupService subjectSetupService, System.Threading.CancellationToken cancellationToken) { }
         [HomeBlaze.Abstractions.Attributes.Operation(Description="Creates a new markdown file with the given name (ending in .md) and content in th" +
             "is folder.", Icon="NoteAdd", Position=2, Title="Create Markdown File")]

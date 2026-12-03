@@ -231,8 +231,6 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
         Assert.DoesNotContain(folderMethodsForPeople, method => method.Title is "Get Order" or "Set Order");
         Assert.Contains(storageMethodsForAgents, method => method.Title == "Set Metadata");
         Assert.Contains(folderMethodsForAgents, method => method.Title == "Set Order");
-        Assert.DoesNotContain(storage.TryGetRegisteredSubject()!.GetAllMethods(ExclusionTarget.Automations), method => method.Title == "Create");
-        Assert.DoesNotContain(folder.TryGetRegisteredSubject()!.GetAllMethods(ExclusionTarget.Automations), method => method.Title == "Create");
     }
 
     [Theory]
@@ -240,7 +238,7 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
     [InlineData(false, "/Storage/Docs")]
     [InlineData(true, "/Storage")]
     [InlineData(true, "/Storage/Docs")]
-    public async Task WhenTheCreateOperationThatOpensADialogIsCalledThroughTheTools_ThenItIsNotListedAndIsRefusedAsMissing(bool forAgents, string path)
+    public async Task WhenTheCreateOperationThatOpensADialogIsCalledThroughTheTools_ThenItIsNotListedAndIsRefused(bool forAgents, string path)
     {
         // Arrange
         WriteFile("Docs/Readme.md", "# Readme");
@@ -248,13 +246,19 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
 
         // Act
         var methods = await CallAsync(tools["list_methods"], new { path });
+        var browse = await CallAsync(tools["browse"], new { path, depth = 0, includeMethods = true, format = "json" });
         var result = await CallAsync(tools["invoke_operation"], new { path, method = "Create" });
 
         // Assert
         var names = methods.GetProperty("methods").EnumerateArray().Select(method => method.GetProperty("name").GetString()).ToArray();
         Assert.Contains("CreateMarkdownFile", names);
         Assert.DoesNotContain("Create", names);
-        Assert.Equal("Method not found: Create", result.GetProperty("error").GetString());
+        var listedMethods = browse.GetProperty("result").GetProperty("methods").EnumerateArray().Select(method => method.GetString()).ToArray();
+        Assert.Contains("CreateMarkdownFile", listedMethods);
+        Assert.DoesNotContain("Create", listedMethods);
+        Assert.Equal(
+            "'Create' can only be completed by a person in the HomeBlaze UI and cannot be called through MCP.",
+            result.GetProperty("error").GetString());
     }
 
     [Fact]

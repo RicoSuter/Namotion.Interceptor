@@ -17,6 +17,14 @@ public class OperationAttribute : SubjectMethodAttribute
     public bool RequiresConfirmation { get; set; }
 
     /// <summary>
+    /// If true, only a person at a user interface can complete the operation, for example because it opens a dialog.
+    /// Such operations cannot be invoked through MCP, by agents or by automations. A method that implements an
+    /// interface operation or overrides a base class operation that sets this keeps the requirement and is an
+    /// operation, whatever its own attribute says.
+    /// </summary>
+    public bool RequiresUserInterface { get; set; }
+
+    /// <summary>
     /// What the operation is for; <see cref="OperationPurpose.None"/> by default. Independent of
     /// <see cref="RequiresConfirmation"/>, which still decides whether agents may call the operation. Ignored on an
     /// operation with a parameter that requires input.

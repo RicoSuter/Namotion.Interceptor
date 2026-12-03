@@ -90,7 +90,7 @@ internal class HomeBlazeMcpSubjectEnricher : IMcpSubjectEnricher
         }
 
         var methods = subject.GetAllMethods(ExclusionTarget.Agents)
-            .Where(method => !_isReadOnly || method.Kind == MethodKind.Query)
+            .Where(method => !method.RequiresUserInterface && (!_isReadOnly || method.Kind == MethodKind.Query))
             .Select(method => method.PropertyName)
             .ToArray();
 

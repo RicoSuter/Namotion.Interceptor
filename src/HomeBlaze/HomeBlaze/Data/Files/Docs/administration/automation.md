@@ -201,7 +201,7 @@ The actions under **Then, in this order** run one after the other:
 
 | Action | What it does |
 |---|---|
-| **Call operation** | Calls an operation of a subject, such as `/Living/Blinds/Close`, and waits until it completes, at most one minute. Operations that require confirmation by a person or are [excluded from automations](../development/building-subjects.md#excluding-subjects-and-methods) are refused, queries are no operations, and a disabled operation fails. |
+| **Call operation** | Calls an operation of a subject, such as `/Living/Blinds/Close`, and waits until it completes, at most one minute. Operations that require confirmation by a person or [a user interface](../development/building-subjects.md#operations) are refused, queries are no operations, and a disabled operation fails. |
 | **Set property** | Writes a property that is writable and is no configuration. |
 | **Change state** | Changes the state of this automation. A change to the current state does nothing. |
 
@@ -214,7 +214,7 @@ The arguments of an operation:
 
 **Set property** takes one value in the same way and writes the raw value of the property.
 
-Authorization has a seam but no rules yet: every operation the automation can see and every writable property is allowed, except operations that require confirmation or are excluded from automations. The automation asks an authorizer before each call and write, so rules can restrict it later, see [Missing Features](#missing-features).
+Authorization has a seam but no rules yet: every operation the automation can see and every writable property is allowed, except operations that require confirmation or a user interface. The automation asks an authorizer before each call and write, so rules can restrict it later, see [Missing Features](#missing-features).
 
 **On error** decides what a failed action does to the rest of the run: **Continue**, the default, runs the remaining actions; **Stop rule** skips them. Neither undoes actions that succeeded, including a state change, and nothing is retried. A failure is logged and recorded in the run of the rule.
 

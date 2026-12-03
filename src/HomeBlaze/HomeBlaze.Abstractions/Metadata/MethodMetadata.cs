@@ -82,6 +82,12 @@ public class MethodMetadata
     public bool RequiresConfirmation { get; init; }
 
     /// <summary>
+    /// Whether only a person at a user interface can complete this method; see
+    /// <see cref="Attributes.OperationAttribute.RequiresUserInterface"/>.
+    /// </summary>
+    public bool RequiresUserInterface { get; init; }
+
+    /// <summary>
     /// What the operation is for, see <see cref="OperationPurpose"/>; <see cref="OperationPurpose.None"/> for a query and
     /// for an operation with a parameter that requires input.
     /// </summary>

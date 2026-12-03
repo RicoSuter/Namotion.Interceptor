@@ -124,8 +124,7 @@ public partial class VirtualFolder : ITitleProvider, IIconProvider, IStorageCont
     /// <summary>
     /// Opens the create subject dialog to add new subjects to this folder.
     /// </summary>
-    [Operation(Title = "Create", Icon = "Add", Position = 1)]
-    [ExcludeFrom(ExclusionTarget.Agents | ExclusionTarget.Automations)]
+    [Operation(Title = "Create", Icon = "Add", Position = 1, RequiresUserInterface = true)]
     public Task CreateAsync([FromServices] ISubjectSetupService subjectSetupService, CancellationToken cancellationToken)
         => subjectSetupService.CreateSubjectsAndAddToStorageAsync(this, cancellationToken);
 

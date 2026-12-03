@@ -8,7 +8,7 @@ namespace HomeBlaze.Automation.Tests.Testing;
 
 /// <summary>
 /// Blinds with operations that succeed, fail, never end, wait for the test, ignore their cancellation, block their thread,
-/// need confirmation or are excluded from automations.
+/// need confirmation or need a user interface.
 /// </summary>
 [InterceptorSubject]
 public partial class TestBlinds
@@ -77,8 +77,7 @@ public partial class TestBlinds
     [Operation(RequiresConfirmation = true)]
     public void Calibrate() => Position = 0;
 
-    [Operation]
-    [ExcludeFrom(ExclusionTarget.Automations)]
+    [Operation(RequiresUserInterface = true)]
     public void Teach() => Position = 0;
 
     [Operation]
