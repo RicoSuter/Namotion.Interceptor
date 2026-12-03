@@ -428,11 +428,11 @@ public sealed class HomeBlazeMarkdownSearchToolTests : IDisposable
     }
 
     [Fact]
-    public async Task WhenNotesBelongToASubjectOfATypeHiddenFromAgents_ThenTheyAreNotSearched()
+    public async Task WhenNotesBelongToASubjectOfATypeThatIsNotBrowsable_ThenTheyAreNotSearched()
     {
         // Arrange
         var tool = await CreateToolAsync(
-            ("Docs/Hidden.json", $$"""{ "$type": "{{typeof(AgentExcludedDevice).FullName}}" }"""),
+            ("Docs/Hidden.json", $$"""{ "$type": "{{typeof(NonBrowsableDevice).FullName}}" }"""),
             ("Docs/Hidden.metadata.json", """{ "notes": "The freezer key hangs here." }"""));
 
         // Act
