@@ -323,7 +323,6 @@ public class AdminSeedingTests
 
         var services = new ServiceCollection();
         services.AddLogging();
-        services.AddDataProtection();
         services.AddHomeBlazeServices();
         services.AddHomeBlazeAuthorization(new RulePathProvider());
         services.AddHomeBlazeAuthentication(configuration);

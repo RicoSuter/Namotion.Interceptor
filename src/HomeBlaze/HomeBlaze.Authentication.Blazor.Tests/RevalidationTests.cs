@@ -264,15 +264,9 @@ public class RevalidationTests
             Assert.True(added.Succeeded, added.Error);
 
             var scope = host.Services.CreateAsyncScope();
-            var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-            var user = (await userManager.FindByNameAsync(userName))!;
-            // As after setting a password, without which the person may do nothing.
-            user.ClearRequiredPasswordChange();
-            Assert.True((await userManager.UpdateAsync(user)).Succeeded);
-            await host.UserStore.RefreshUserAsync(user.Id, CancellationToken.None);
-            var principal = await scope.ServiceProvider.GetRequiredService<IUserClaimsPrincipalFactory<ApplicationUser>>().CreateAsync(user);
+            await AuthenticationTestHost.SignInScopeAsync(scope.ServiceProvider, userName);
             var provider = (HomeBlazeRevalidatingAuthenticationStateProvider)scope.ServiceProvider.GetRequiredService<AuthenticationStateProvider>();
-            ((IHostEnvironmentAuthenticationStateProvider)provider).SetAuthenticationState(Task.FromResult(new AuthenticationState(principal)));
+            var principal = (await provider.GetAuthenticationStateAsync()).User;
             return new SignedInCircuit(scope, provider, principal);
         }
 

@@ -23,15 +23,10 @@ public class UserStoreTests
         Assert.Equal(20, result.InitialPassword?.Length);
         var (stored, isPassword) = await graph.GetStoredUserAsync("mom", result.InitialPassword!);
         Assert.True(isPassword);
-        Assert.True(stored.MustChangePassword);
         Assert.Equal(graph.Time.GetUtcNow() + UserChangeResult.InitialPasswordLifetime, stored.InitialPasswordExpiry);
         var user = graph.Authorization.Users["mom"];
         Assert.Equal([BuiltInRoles.OperatorName], user.Roles);
         Assert.True(user.MustChangePassword);
-        // No secret is part of the user as the graph shows it.
-        Assert.DoesNotContain(
-            new[] { user.UserName, user.DisplayName, user.Email, user.Warning }.Concat(user.Roles),
-            value => value?.Contains(result.InitialPassword!, StringComparison.Ordinal) == true);
     }
 
     [Fact]

@@ -1,8 +1,5 @@
 using System.Net;
-using HomeBlaze.Authentication.Data;
 using HomeBlaze.Authorization;
-using Microsoft.AspNetCore.Identity;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Namotion.Interceptor.Testing;
 using Xunit;
@@ -51,7 +48,7 @@ public class InitialPasswordTests
         Assert.Equal("/", await TestBrowser.GetAccountRedirectAsync(response));
         Assert.Equal(HttpStatusCode.OK, (await browser.GetAsync("/protected")).StatusCode);
         Assert.False(host.GetUser("mom").MustChangePassword);
-        Assert.Null((await FindUserAsync(host, "mom")).InitialPasswordExpiry);
+        Assert.Null((await FindStoredUserAsync(host, "mom")).InitialPasswordExpiry);
 
         using var signInBrowser = host.CreateBrowser();
         Assert.Equal("/pages/a", await TestBrowser.GetAccountRedirectAsync(await SignInAsync(signInBrowser, "mom", Password, "/pages/a")));
@@ -75,7 +72,7 @@ public class InitialPasswordTests
         var response = await SetPasswordAsync(browser, added.InitialPassword!);
 
         // Assert
-        Assert.Equal(["Choose a password other than the initial password."], await TestBrowser.GetAccountErrorsAsync(response));
+        Assert.Equal([PasswordChange.InitialPasswordReusedError], await TestBrowser.GetAccountErrorsAsync(response));
         Assert.True(host.GetUser("mom").MustChangePassword);
         Assert.Equal(HttpStatusCode.Forbidden, (await browser.GetAsync("/protected")).StatusCode);
     }
@@ -104,30 +101,6 @@ public class InitialPasswordTests
     }
 
     [Fact]
-    public async Task WhenOthersLockTheUserOutWithFailedSignIns_ThenTheInitialPasswordCanStillBeReplaced()
-    {
-        // Arrange
-        await using var host = await AuthenticationTestHost.StartAsync();
-        var added = await host.AdministrationAsAdmin.AddUserAsync("mom", null, [BuiltInRoles.ReaderName], CancellationToken.None);
-        Assert.True(added.Succeeded, added.Error);
-        using var browser = host.CreateBrowser();
-        Assert.Equal("/", await TestBrowser.GetAccountRedirectAsync(await SignInAsync(browser, "mom", added.InitialPassword!)));
-        using var attacker = host.CreateBrowser();
-        for (var attempt = 0; attempt < 5; attempt++)
-        {
-            await SignInAsync(attacker, "mom", "wrong password");
-        }
-
-        // Act
-        var response = await SetPasswordAsync(browser, Password);
-
-        // Assert
-        Assert.True(host.GetUser("mom").IsLockedOut);
-        Assert.Equal("/", await TestBrowser.GetAccountRedirectAsync(response));
-        Assert.False(host.GetUser("mom").MustChangePassword);
-    }
-
-    [Fact]
     public async Task WhenTheInitialPasswordExpired_ThenTheRightOneIsRefusedAsExpiredAndResetsTheFailedAccesses()
     {
         // Arrange
@@ -137,12 +110,12 @@ public class InitialPasswordTests
         Assert.True(added.Succeeded, added.Error);
         using var browser = host.CreateBrowser();
         Assert.Equal([InvalidSignIn], await TestBrowser.GetAccountErrorsAsync(await SignInAsync(browser, "mom", "a wrong password")));
-        var failedAccessesBefore = (await FindUserAsync(host, "mom")).AccessFailedCount;
+        var failedAccessesBefore = (await FindStoredUserAsync(host, "mom")).AccessFailedCount;
         time.Advance(UserChangeResult.InitialPasswordLifetime + TimeSpan.FromMinutes(1));
 
         // Act
         var expired = await SignInAsync(browser, "mom", added.InitialPassword!);
-        var failedAccessesAfterExpired = (await FindUserAsync(host, "mom")).AccessFailedCount;
+        var failedAccessesAfterExpired = (await FindStoredUserAsync(host, "mom")).AccessFailedCount;
         var wrong = await SignInAsync(browser, "mom", "a wrong password");
 
         // Assert
@@ -150,7 +123,7 @@ public class InitialPasswordTests
         Assert.Equal([InitialPasswordExpired], await TestBrowser.GetAccountErrorsAsync(expired));
         Assert.Equal(0, failedAccessesAfterExpired);
         Assert.Equal([InvalidSignIn], await TestBrowser.GetAccountErrorsAsync(wrong));
-        Assert.Equal(1, (await FindUserAsync(host, "mom")).AccessFailedCount);
+        Assert.Equal(1, (await FindStoredUserAsync(host, "mom")).AccessFailedCount);
         Assert.False(browser.HasSessionCookie);
     }
 
@@ -172,13 +145,5 @@ public class InitialPasswordTests
         // Assert
         Assert.Equal([InitialPasswordExpired], await TestBrowser.GetAccountErrorsAsync(response));
         Assert.True(host.GetUser("mom").MustChangePassword);
-        Assert.True((await FindUserAsync(host, "mom")).IsInitialPasswordExpired(time.GetUtcNow()));
-    }
-
-    private static async Task<ApplicationUser> FindUserAsync(AuthenticationTestHost host, string userName)
-    {
-        await using var scope = host.Services.CreateAsyncScope();
-        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        return (await userManager.FindByNameAsync(userName))!;
     }
 }

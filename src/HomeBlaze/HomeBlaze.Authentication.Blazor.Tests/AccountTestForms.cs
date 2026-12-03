@@ -37,10 +37,10 @@ internal static class AccountTestForms
             ["returnUrl"] = returnUrl ?? string.Empty
         }, withToken);
 
-    public static async Task<bool> HasPasswordAsync(AuthenticationTestHost host, string userName)
+    public static async Task<ApplicationUser> FindStoredUserAsync(AuthenticationTestHost host, string userName)
     {
         await using var scope = host.Services.CreateAsyncScope();
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        return await userManager.HasPasswordAsync((await userManager.FindByNameAsync(userName))!);
+        return (await userManager.FindByNameAsync(userName))!;
     }
 }

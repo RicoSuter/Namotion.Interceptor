@@ -126,14 +126,10 @@ public static class AdminSeeding
                 IdentityStorage.ThrowIfFailed(await userManager.CreateAsync(admin));
             }
 
-            if (await userManager.HasPasswordAsync(admin))
-            {
-                IdentityStorage.ThrowIfFailed(await userManager.RemovePasswordAsync(admin));
-            }
-
             admin.InitialPasswordExpiry = null;
             admin.AllowsEmptyPassword = true;
-            IdentityStorage.ThrowIfFailed(await userManager.UpdateAsync(admin));
+            // Also stores the user.
+            IdentityStorage.ThrowIfFailed(await userManager.RemovePasswordAsync(admin));
             // Identity refuses to change the lockout end of a user whose lockout is disabled.
             IdentityStorage.ThrowIfFailed(await userManager.SetLockoutEnabledAsync(admin, true));
             IdentityStorage.ThrowIfFailed(await userManager.SetLockoutEndDateAsync(admin, null));

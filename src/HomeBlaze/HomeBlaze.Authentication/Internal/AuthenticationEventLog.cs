@@ -15,11 +15,8 @@ internal sealed partial class AuthenticationEventLog(ILogger logger)
     /// <summary>A log that writes nothing.</summary>
     public static AuthenticationEventLog Silent { get; } = new(NullLogger.Instance);
 
-    public void UserAdded(string userName, IReadOnlyCollection<string> roleNames, string actor)
-    {
+    public void UserAdded(string userName, IReadOnlyCollection<string> roleNames, string actor) =>
         AuthenticationEvents.UserChanged(logger, userName, $"added with the roles {FormatRoles(roleNames)}", actor);
-        AuthenticationEvents.InitialPasswordCreated(logger, userName, actor);
-    }
 
     public void UserChanged(string userName, UserChange change, IReadOnlyCollection<string>? roleNames, string actor)
     {
@@ -34,10 +31,6 @@ internal sealed partial class AuthenticationEventLog(ILogger logger)
         };
 
         AuthenticationEvents.UserChanged(logger, userName, description, actor);
-        if (change.Action == UserAction.Reset)
-        {
-            AuthenticationEvents.InitialPasswordCreated(logger, userName, actor);
-        }
     }
 
     public void McpKeyChanged(bool isCreated, string actor) =>

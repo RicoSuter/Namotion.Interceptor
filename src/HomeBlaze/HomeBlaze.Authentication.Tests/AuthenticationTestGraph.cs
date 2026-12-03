@@ -292,14 +292,12 @@ internal sealed class AuthenticationTestGraph : IAsyncDisposable
     {
         var services = new ServiceCollection();
         services.AddLogging();
-        services.AddDataProtection();
         services.AddSingleton<TestUserValidator>();
         services.AddSingleton<IUserValidator<ApplicationUser>>(provider => provider.GetRequiredService<TestUserValidator>());
         services.AddDbContext<AuthenticationDbContext>(options => options.UseSqlite($"Data Source={database.Path}"));
         services.AddIdentityCore<ApplicationUser>(AuthenticationDatabaseServiceCollectionExtensions.ConfigureIdentityOptions)
             .AddRoles<ApplicationRole>()
-            .AddEntityFrameworkStores<AuthenticationDbContext>()
-            .AddDefaultTokenProviders();
+            .AddEntityFrameworkStores<AuthenticationDbContext>();
         return services.BuildServiceProvider();
     }
 

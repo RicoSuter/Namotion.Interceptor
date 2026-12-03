@@ -84,17 +84,16 @@ internal static class UserDatabase
         IServiceScopeFactory scopeFactory, string userName, string? email, ReadOnlyCollection<string> roles, TimeProvider timeProvider, CancellationToken cancellationToken)
     {
         var user = new ApplicationUser { UserName = userName, Email = email };
+        var password = PrepareInitialPassword(user, timeProvider);
         return CommitAsync(scopeFactory, async userManager =>
         {
-            var error = IdentityStorage.GetError(await userManager.CreateAsync(user));
+            var error = IdentityStorage.GetError(await userManager.CreateAsync(user, password));
             if (error is null && roles.Count > 0)
             {
                 error = IdentityStorage.GetError(await userManager.AddToRolesAsync(user, roles));
             }
 
-            return error is null
-                ? await SetInitialPasswordAsync(userManager, user, timeProvider) with { User = UserEntry.From(user, roles) }
-                : new CommitResult(error);
+            return error is null ? new CommitResult(null, password, User: UserEntry.From(user, roles)) : new CommitResult(error);
         }, cancellationToken);
     }
 
@@ -170,16 +169,16 @@ internal static class UserDatabase
         }
 
         user.AllowsEmptyPassword = false;
-        return await SetInitialPasswordAsync(userManager, user, timeProvider);
+        var password = PrepareInitialPassword(user, timeProvider);
+        var addError = IdentityStorage.GetError(await userManager.AddPasswordAsync(user, password));
+        return addError is null ? new CommitResult(null, password) : new CommitResult($"The initial password could not be stored: {addError}");
     }
 
-    // Gives the user, who has no password, a random one that expires and must be changed, and stores the user.
-    private static async Task<CommitResult> SetInitialPasswordAsync(UserManager<ApplicationUser> userManager, ApplicationUser user, TimeProvider timeProvider)
+    // Creates a random initial password for the user, which expires and must be changed, without storing it.
+    private static string PrepareInitialPassword(ApplicationUser user, TimeProvider timeProvider)
     {
-        var password = RandomNumberGenerator.GetHexString(20);
         user.InitialPasswordExpiry = timeProvider.GetUtcNow().Add(UserChangeResult.InitialPasswordLifetime);
-        var error = IdentityStorage.GetError(await userManager.AddPasswordAsync(user, password));
-        return error is null ? new CommitResult(null, password) : new CommitResult($"The initial password could not be stored: {error}");
+        return RandomNumberGenerator.GetHexString(20, lowercase: true);
     }
 
     private static async Task<string?> SetLockedAsync(UserManager<ApplicationUser> userManager, ApplicationUser user, bool isLocked)
