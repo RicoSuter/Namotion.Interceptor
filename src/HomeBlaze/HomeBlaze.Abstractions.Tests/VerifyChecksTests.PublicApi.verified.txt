@@ -58,6 +58,11 @@ namespace HomeBlaze.Abstractions.Attributes
         public PageLayoutAttribute() { }
     }
     [System.AttributeUsage(System.AttributeTargets.Method)]
+    public sealed class PageTextAttribute : System.Attribute
+    {
+        public PageTextAttribute() { }
+    }
+    [System.AttributeUsage(System.AttributeTargets.Method)]
     public class QueryAttribute : HomeBlaze.Abstractions.Attributes.SubjectMethodAttribute
     {
         public QueryAttribute() { }

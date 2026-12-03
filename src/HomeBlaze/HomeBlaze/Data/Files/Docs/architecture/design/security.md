@@ -18,7 +18,7 @@ Authorization is role-based, with roles as data. The generic engine is the libra
 |------|----------------|
 | Actions | `read`, `write` (built into the library), `execute` and `history` (`AuthorizationActions`) |
 | Tags | `HomeBlazeMemberTagProvider` tags members from the existing markers: `state`, `configuration`, `secret`, `query`, `operation`, `requires-confirmation`, `subjects`, `attribute`, `metadata`. No subject type needs an attribute of its own. The tags of a member are cached until an attribute is added to it, and only a property of type `MethodMetadata` is read |
-| Built-in roles | `reader` (read and history on every member, execute on queries), `operator` (`reader`, write on every member, execute on operations) and `everything` in code (`BuiltInRoles`), always present, not editable, names reserved. They are broad: `operator` allows every write and operation the system rules leave, so `AllowedTools` decides what an agent does; restriction is the job of custom roles |
+| Built-in roles | `reader` (read and history on every member, execute on queries), `operator` (`reader`, write on every member, execute on operations but not on those tagged `page-text`), `agent` (`operator` and execute on `page-text`) and `everything` in code (`BuiltInRoles`), always present, not editable, names reserved. They are broad: `agent` allows every write and operation the system rules leave, so `AllowedTools` decides what an agent does; restriction is the job of custom roles |
 | Custom roles | The `Roles` dictionary of the single `Authorization` subject, a `[Configuration, InlinePaths]` dictionary of `Role` subjects with `Includes`, `Allow` and `Deny`, stored in a JSON file such as `Files/Authorization.json` |
 | System rules | `SystemRules`, compiled into every policy as the library's system deny rules |
 | Policies | `AuthorizationService.GetPolicy(roleNames)` |
@@ -43,7 +43,7 @@ Authorization is role-based, with roles as data. The generic engine is the libra
 
 | Principal | Policy |
 |-----------|--------|
-| Built-in agent | Its `Roles`, default `["operator"]`, which allows every write and operation the system rules leave, so `AllowedTools` is the gate of an agent with the default. A chat turn and a background run take `AllowedTools` once; each tool call, also one through the MCP route of a CLI agent, fetches the policy of the current `Roles` (`AuthorizationMcpAccessPolicy.BeginCall`, cached per compiled snapshot) and decides the whole call with it, so a removed role is refused at the next call while a call stays consistent. Roles that yield `DenyAll`, also an empty list, show "Invalid roles: ..." in the agent's status, and the turn runs with tools that deny everything |
+| Built-in agent | Its `Roles`, default `["agent"]`, which allows every write and operation the system rules leave, so `AllowedTools` is the gate of an agent with the default. A chat turn and a background run take `AllowedTools` once; each tool call, also one through the MCP route of a CLI agent, fetches the policy of the current `Roles` (`AuthorizationMcpAccessPolicy.BeginCall`, cached per compiled snapshot) and decides the whole call with it, so a removed role is refused at the next call while a call stays consistent. Roles that yield `DenyAll`, also an empty list, show "Invalid roles: ..." in the agent's status, and the turn runs with tools that deny everything |
 | Watch paths of an agent | The agent's `Roles`, read when a background run starts, so the background message holds only what the agent's tools may read, and a watched change starts a run only when the roles allow to read the property and show its subject |
 | External `/mcp` | `everything` with the system rules, and `McpServer:ReadOnly` |
 | People in the browser | No policy yet |
@@ -93,7 +93,7 @@ Planned. Today every `/mcp` client shares the `everything` policy. With a client
 | Decision | Choice | Rationale |
 |----------|--------|-----------|
 | Authorization model | Roles as data, rules selecting by path, type, member and tag, compiled per principal | Operators define roles without code; subject types need no attributes, as tags come from existing markers |
-| Built-in roles | `reader`, `operator`, `everything` in code | Always available, so an installation without `Authorization.json` works, and `operator` leaves the choice of tools to `AllowedTools` |
+| Built-in roles | `reader`, `operator`, `agent`, `everything` in code | Always available, so an installation without `Authorization.json` works, and `agent` leaves the choice of tools to `AllowedTools` |
 | System rules | Fixed deny rules for every non-human client | Secrets, configuration, confirmation, agents and the roles themselves must never depend on a role being written correctly |
 | Two gates for agents | `AllowedTools` decides the tools, roles what they reach | Tools stay a coarse, visible switch; roles add the fine-grained scope |
 | Several `Authorization` subjects | None is used | Merging two role sets silently could grant more than either intends |

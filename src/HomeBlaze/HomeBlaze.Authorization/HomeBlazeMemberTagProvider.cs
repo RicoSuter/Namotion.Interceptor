@@ -13,7 +13,8 @@ namespace HomeBlaze.Authorization;
 
 /// <summary>
 /// Tags members from the HomeBlaze markers, see <see cref="MemberTags"/>: state, configuration and secrets, queries,
-/// operations and whether they require confirmation, properties holding subjects, attributes and metadata.
+/// operations and whether they require confirmation, operations that rewrite page text, properties holding subjects,
+/// attributes and metadata.
 /// </summary>
 /// <remarks>
 /// Thread-safe; returns a shared array per combination of tags. The tags of a member are
@@ -32,7 +33,8 @@ public sealed class HomeBlazeMemberTagProvider : IMemberTagProvider
         MemberTags.RequiresConfirmation,
         MemberTags.Subjects,
         MemberTags.Attribute,
-        MemberTags.Metadata
+        MemberTags.Metadata,
+        MemberTags.PageText
     ];
 
     private static readonly string[]?[] TagsByMarkers = new string[]?[1 << TagNames.Length];
@@ -52,7 +54,8 @@ public sealed class HomeBlazeMemberTagProvider : IMemberTagProvider
         RequiresConfirmation = 1 << 5,
         Subjects = 1 << 6,
         Attribute = 1 << 7,
-        Metadata = 1 << 8
+        Metadata = 1 << 8,
+        PageText = 1 << 9
     }
 
     // The tags of each member with the number of its attributes when they were computed: markers are attributes
@@ -159,7 +162,22 @@ public sealed class HomeBlazeMemberTagProvider : IMemberTagProvider
             return Markers.Query;
         }
 
-        return method.RequiresConfirmation ? Markers.Operation | Markers.RequiresConfirmation : Markers.Operation;
+        var kind = IsPageText(member) ? Markers.PageText : Markers.Operation;
+        return method.RequiresConfirmation ? kind | Markers.RequiresConfirmation : kind;
+    }
+
+    // The attributes of the method are the reflection attributes of the member that holds it.
+    private static bool IsPageText(RegisteredSubjectProperty member)
+    {
+        foreach (var attribute in member.ReflectionAttributes)
+        {
+            if (attribute is PageTextAttribute)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static string[] CreateTags(int index)

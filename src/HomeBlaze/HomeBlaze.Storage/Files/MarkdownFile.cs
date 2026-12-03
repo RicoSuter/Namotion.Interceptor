@@ -296,6 +296,7 @@ public partial class MarkdownFile : IStorageFile, ITitleProvider, IIconProvider,
     /// <exception cref="IOException">The secret store cannot be written. Nothing is written.</exception>
     /// <exception cref="UnauthorizedAccessException">The secret store cannot be written. Nothing is written.</exception>
     [Operation(Title = "Replace Content", Description = "Replaces the whole markdown source of this file.", Icon = "EditNote")]
+    [PageText]
     public async Task ReplaceContentAsync(string content, CancellationToken cancellationToken)
     {
         EnsureNotWithinWrite();
@@ -329,6 +330,7 @@ public partial class MarkdownFile : IStorageFile, ITitleProvider, IIconProvider,
     /// <exception cref="IOException">The secret store cannot be written. Nothing is written.</exception>
     /// <exception cref="UnauthorizedAccessException">The secret store cannot be written. Nothing is written.</exception>
     [Operation(Title = "Replace Text", Description = "Replaces one exact, unique passage of the markdown source.", Icon = "FindReplace")]
+    [PageText]
     public async Task ReplaceTextAsync(string oldText, string newText, CancellationToken cancellationToken)
     {
         EnsureNotWithinWrite();
