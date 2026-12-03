@@ -6,6 +6,7 @@ namespace Namotion.ZWave.Generator.Model;
 internal sealed class OverrideUsage(ZWaveGeneratorOverrides overrides)
 {
     private readonly HashSet<string> _usedExclusions = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _usedValueReportExclusions = new(StringComparer.Ordinal);
     private readonly HashSet<object> _usedEntries = new(ReferenceEqualityComparer.Instance);
 
     public bool IsExcluded(string commandClass)
@@ -17,6 +18,31 @@ internal sealed class OverrideUsage(ZWaveGeneratorOverrides overrides)
 
         _usedExclusions.Add(commandClass);
         return true;
+    }
+
+    /// <summary>Gets whether the reports of the command class carry values, which valueReportExcludedCommandClasses denies.</summary>
+    public bool HasValueReports(string commandClass)
+    {
+        if (!overrides.ValueReportExcludedCommandClasses.Contains(commandClass, StringComparer.Ordinal))
+        {
+            return true;
+        }
+
+        _usedValueReportExclusions.Add(commandClass);
+        return false;
+    }
+
+    /// <summary>Gets the corrected keys of a value report, or null when the rule of the matching Get decides them.</summary>
+    public IReadOnlyList<string>? FindValueReportKeys(string commandClass, string command)
+    {
+        var entry = overrides.ValueReportKeys.FirstOrDefault(candidate => candidate.CommandClass == commandClass && candidate.Command == command);
+        if (entry is null)
+        {
+            return null;
+        }
+
+        _usedEntries.Add(entry);
+        return entry.Keys;
     }
 
     public string? FindOpaqueReason(string commandClass, string command)
@@ -83,6 +109,8 @@ internal sealed class OverrideUsage(ZWaveGeneratorOverrides overrides)
         var unused = overrides.ExcludedCommandClasses.Where(name => !_usedExclusions.Contains(name))
             .Concat(overrides.OpaqueCommands.Where(entry => !_usedEntries.Contains(entry)).Select(entry => $"{entry.CommandClass} {entry.Command}"))
             .Concat(overrides.ConditionalParameters.Where(entry => !_usedEntries.Contains(entry)).Select(entry => $"{entry.CommandClass} {entry.Command} {entry.Parameter}"))
+            .Concat(overrides.ValueReportExcludedCommandClasses.Where(name => !_usedValueReportExclusions.Contains(name)))
+            .Concat(overrides.ValueReportKeys.Where(entry => !_usedEntries.Contains(entry)).Select(entry => $"{entry.CommandClass} {entry.Command}"))
             .ToArray();
         if (unused.Length > 0)
         {

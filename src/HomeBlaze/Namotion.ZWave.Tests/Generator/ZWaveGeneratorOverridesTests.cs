@@ -20,11 +20,16 @@ public class ZWaveGeneratorOverridesTests
     public void WhenEveryListIsGiven_ThenParsingSucceeds()
     {
         // Act
-        var overrides = ZWaveGeneratorOverrides.Parse("""{ "excludedCommandClasses": [ "A" ], "opaqueCommands": [], "conditionalParameters": [] }""");
+        var overrides = ZWaveGeneratorOverrides.Parse("""
+            { "excludedCommandClasses": [ "A" ], "opaqueCommands": [], "conditionalParameters": [], "valueReportExcludedCommandClasses": [ "B" ],
+              "valueReportKeys": [ { "commandClass": "C", "command": "D", "keys": [ "E" ] } ] }
+            """);
 
         // Assert
         Assert.Equal(["A"], overrides.ExcludedCommandClasses);
         Assert.Empty(overrides.OpaqueCommands);
+        Assert.Equal(["B"], overrides.ValueReportExcludedCommandClasses);
+        Assert.Equal(["E"], overrides.ValueReportKeys.Single().Keys);
     }
 
     [Theory]
@@ -39,13 +44,18 @@ public class ZWaveGeneratorOverridesTests
     }
 
     [Theory]
-    [InlineData("""{ "excludedCommandClasses": null, "opaqueCommands": [], "conditionalParameters": [] }""")]
-    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": null, "conditionalParameters": [] }""")]
-    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [], "conditionalParameters": null }""")]
-    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [] }""")]
-    [InlineData("""{ "excludedCommandClasses": [ null ], "opaqueCommands": [], "conditionalParameters": [] }""")]
-    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [ null ], "conditionalParameters": [] }""")]
-    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [ { "commandClass": "A", "command": "B", "reason": null } ], "conditionalParameters": [] }""")]
+    [InlineData("""{ "excludedCommandClasses": null, "opaqueCommands": [], "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [] }""")]
+    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": null, "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [] }""")]
+    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [], "conditionalParameters": null, "valueReportExcludedCommandClasses": [], "valueReportKeys": [] }""")]
+    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [] }""")]
+    [InlineData("""{ "excludedCommandClasses": [ null ], "opaqueCommands": [], "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [] }""")]
+    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [ null ], "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [] }""")]
+    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [ { "commandClass": "A", "command": "B", "reason": null } ], "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [] }""")]
+    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [], "conditionalParameters": [], "valueReportKeys": [] }""")]
+    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [], "conditionalParameters": [], "valueReportExcludedCommandClasses": [] }""")]
+    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [], "conditionalParameters": [], "valueReportExcludedCommandClasses": [ null ], "valueReportKeys": [] }""")]
+    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [], "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [ { "commandClass": "A", "command": "B", "keys": [ null ] } ] }""")]
+    [InlineData("""{ "excludedCommandClasses": [], "opaqueCommands": [], "conditionalParameters": [], "valueReportExcludedCommandClasses": [], "valueReportKeys": [ { "commandClass": "A", "command": "B", "keys": [] } ] }""")]
     public void WhenTheJsonHasAMissingOrNullListOrEntry_ThenParsingFails(string json)
     {
         // Act & Assert

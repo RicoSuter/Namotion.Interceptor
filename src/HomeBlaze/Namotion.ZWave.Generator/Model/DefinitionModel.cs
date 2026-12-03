@@ -3,7 +3,11 @@ namespace Namotion.ZWave.Generator.Model;
 /// <summary>
 /// A command class in its latest version, with every command merged across its versions.
 /// </summary>
-internal sealed record CommandClassModel(byte Id, string XmlName, string Help, byte LatestVersion, IReadOnlyList<CommandModel> Commands);
+internal sealed record CommandClassModel(byte Id, string XmlName, string Help, byte LatestVersion, IReadOnlyList<CommandModel> Commands)
+{
+    /// <summary>Gets whether overrides.json allows the reports of the command class to carry values.</summary>
+    public bool HasValueReports { get; init; } = true;
+}
 
 /// <summary>
 /// A command with the layout of the latest version, or with an <see cref="OpaqueReason"/> and no parameters when the layout cannot be modeled.
@@ -16,6 +20,9 @@ internal sealed record CommandModel(byte Id, string XmlName, string Help, byte M
     /// Gets the bits of the command byte that hold the command ID (cmd_mask); the other bits carry data. 0xFF for most commands.
     /// </summary>
     public byte CommandMask { get; init; } = byte.MaxValue;
+
+    /// <summary>Gets the zwave.xml labels of the values that overrides.json makes the keys of the report, or null when its Get decides them.</summary>
+    public IReadOnlyList<string>? ValueReportKeys { get; init; }
 }
 
 /// <summary>
