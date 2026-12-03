@@ -813,6 +813,24 @@ public class UserStoreTests
     }
 
     [Fact]
+    public async Task WhenAnotherFullAdministratorResetsTheSeededAdmin_ThenItNoLongerAllowsAnEmptyPasswordAndIsClaimed()
+    {
+        // Arrange
+        await using var graph = await AuthenticationTestGraph.CreateAsync();
+        await graph.AddUserAsync("boss", [BuiltInRoles.EverythingName]);
+
+        // Act
+        var result = await graph.AdministrationAs(graph.UserStore.GetUserId("boss")).ResetPasswordAsync(AdminSeeding.AdminUserName, CancellationToken.None);
+
+        // Assert
+        Assert.True(result.Succeeded, result.Error);
+        var (admin, isPassword) = await graph.GetStoredUserAsync(AdminSeeding.AdminUserName, result.InitialPassword!);
+        Assert.True(isPassword);
+        Assert.False(admin.AllowsEmptyPassword);
+        Assert.False(graph.UserStore.IsSeededAdministratorUnclaimed);
+    }
+
+    [Fact]
     public async Task WhenAPersonSetsTheirPasswordOrIsUnknown_ThenOnlyTheUnknownOneMustChangeIt()
     {
         // Arrange
