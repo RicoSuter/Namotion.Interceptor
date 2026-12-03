@@ -30,7 +30,7 @@ public static class GeneratedFiles
     }
 
     /// <summary>Writes the files into a directory and deletes the generated files there that are no longer generated.</summary>
-    public static async Task WriteAsync(string directory, IReadOnlyDictionary<string, string> files)
+    private static async Task WriteAsync(string directory, IReadOnlyDictionary<string, string> files)
     {
         Directory.CreateDirectory(directory);
         foreach (var stalePath in Directory.EnumerateFiles(directory, FilePattern).Where(path => !files.ContainsKey(Path.GetFileName(path))).ToArray())
