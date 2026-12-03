@@ -1,4 +1,3 @@
-@using HomeBlaze.Abstractions.Attributes
 @using HomeBlaze.Components.Abstractions.Pages
 @using HomeBlaze.Services.Metadata
 @using HomeBlaze.Storage.Abstractions
@@ -183,7 +182,7 @@
             ? MetadataSearch.GetTags(
                 root,
                 member => Permissions.CanShow(member.Parent) && Permissions.CanRead(member),
-                static subject => subject.IsExcludedFrom(ExclusionTarget.UserInterface),
+                static subject => !subject.IsBrowsable(),
                 property => property.IsShownAsValue() && Permissions.CanRead(property))
             : [];
         if (PropertyName is null)

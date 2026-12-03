@@ -1,6 +1,5 @@
 using System.Collections.Immutable;
 using HomeBlaze.Abstractions;
-using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components.Abstractions.Attributes;
 using HomeBlaze.Components.Abstractions.Pages;
@@ -37,7 +36,7 @@ public class NavigationItemResolver
 
     /// <summary>
     /// Gets navigation items for direct children of a subject, in the order of <see cref="ChildOrdering"/>. A child whose
-    /// type is excluded from user interfaces is left out with what it holds, and so is a child that the viewer may not see
+    /// type is not browsable is left out with what it holds, and so is a child that the viewer may not see
     /// (<see cref="IUserPermissions.CanShow"/>) or that leads to no page the viewer may see.
     /// </summary>
     public IEnumerable<NavigationItem> GetChildItems(IInterceptorSubject parent, IUserPermissions permissions)
@@ -64,7 +63,7 @@ public class NavigationItemResolver
             foreach (var childInfo in prop.Children)
             {
                 var child = childInfo.Subject;
-                if (child == null || child.IsExcludedFrom(ExclusionTarget.UserInterface) ||
+                if (child == null || !child.IsBrowsable() ||
                     permissions is not null && !permissions.CanShow(child))
                     continue;
 
@@ -260,7 +259,7 @@ public class NavigationItemResolver
             foreach (var childInfo in prop.Children)
             {
                 var child = childInfo.Subject;
-                if (child == null || child.IsExcludedFrom(ExclusionTarget.UserInterface))
+                if (child == null || !child.IsBrowsable())
                     continue;
 
                 if (sidebarOnly && child.GetNavigationLocation() != NavigationLocation.NavBar)

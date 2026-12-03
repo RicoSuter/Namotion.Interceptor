@@ -1,4 +1,3 @@
-using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Metadata;
 using HomeBlaze.Components.Dialogs;
 using HomeBlaze.Components.Tests.Models;
@@ -20,7 +19,7 @@ public sealed class OperationTestGraph
     private readonly Mock<IDialogService> _dialogs = new();
     private int _invocationCount;
 
-    private OperationTestGraph(bool requiresConfirmation, bool hasInputParameter, ExclusionTarget excludedFrom)
+    private OperationTestGraph(bool requiresConfirmation, bool hasInputParameter, bool isBrowsable)
     {
         Method = new MethodMetadata(_ =>
         {
@@ -31,7 +30,7 @@ public sealed class OperationTestGraph
             Title = "Run",
             Kind = MethodKind.Operation,
             RequiresConfirmation = requiresConfirmation,
-            ExcludedFrom = excludedFrom,
+            IsBrowsable = isBrowsable,
             Parameters = hasInputParameter ? [new MethodParameter { Name = "speed", Type = typeof(int) }] : []
         };
         Operation = CreateMember(Method);
@@ -90,8 +89,8 @@ public sealed class OperationTestGraph
     public List<Exception> ShownErrors { get; } = [];
 
     public static OperationTestGraph Create(
-        bool requiresConfirmation = false, bool hasInputParameter = false, ExclusionTarget excludedFrom = ExclusionTarget.None) =>
-        new(requiresConfirmation, hasInputParameter, excludedFrom);
+        bool requiresConfirmation = false, bool hasInputParameter = false, bool isBrowsable = true) =>
+        new(requiresConfirmation, hasInputParameter, isBrowsable);
 
     /// <summary>Registers the method as a member of a new subject and returns that member.</summary>
     public static RegisteredSubjectProperty CreateMember(MethodMetadata method)

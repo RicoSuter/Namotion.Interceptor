@@ -657,16 +657,42 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
         var folder = (VirtualFolder)storage.Children["Docs"];
 
         // Act
-        var storageMethodsForPeople = storage.TryGetRegisteredSubject()!.GetAllMethods(ExclusionTarget.UserInterface);
-        var storageMethodsForAgents = storage.TryGetRegisteredSubject()!.GetAllMethods(ExclusionTarget.Agents);
-        var folderMethodsForPeople = folder.TryGetRegisteredSubject()!.GetAllMethods(ExclusionTarget.UserInterface);
-        var folderMethodsForAgents = folder.TryGetRegisteredSubject()!.GetAllMethods(ExclusionTarget.Agents);
+        var storageMethodsForPeople = storage.TryGetRegisteredSubject()!.GetAllMethods(browsableOnly: true);
+        var storageMethodsForAgents = storage.TryGetRegisteredSubject()!.GetAllMethods(browsableOnly: false);
+        var folderMethodsForPeople = folder.TryGetRegisteredSubject()!.GetAllMethods(browsableOnly: true);
+        var folderMethodsForAgents = folder.TryGetRegisteredSubject()!.GetAllMethods(browsableOnly: false);
 
         // Assert
         Assert.DoesNotContain(storageMethodsForPeople, method => method.Title is "Set Metadata" or "Get Order" or "Set Order");
         Assert.DoesNotContain(folderMethodsForPeople, method => method.Title is "Get Order" or "Set Order");
         Assert.Contains(storageMethodsForAgents, method => method.Title == "Set Metadata");
         Assert.Contains(folderMethodsForAgents, method => method.Title == "Set Order");
+    }
+
+    [Theory]
+    [InlineData("/Storage")]
+    [InlineData("/Storage/Docs")]
+    public async Task WhenTheCreateOperationThatOpensADialogIsCalledThroughTheTools_ThenItIsNotListedAndIsRefused(string path)
+    {
+        // Arrange
+        WriteFile("Docs/Readme.md", "# Readme");
+        var (tools, _) = await CreateToolsAsync();
+
+        // Act
+        var methods = await CallAsync(tools["list_methods"], new { path });
+        var browse = await CallAsync(tools["browse"], new { path, depth = 0, includeMethods = true, format = "json" });
+        var result = await CallAsync(tools["invoke_operation"], new { path, method = "Create" });
+
+        // Assert
+        var names = methods.GetProperty("methods").EnumerateArray().Select(method => method.GetProperty("name").GetString()).ToArray();
+        Assert.Contains("CreateMarkdownFile", names);
+        Assert.DoesNotContain("Create", names);
+        var listedMethods = browse.GetProperty("result").GetProperty("methods").EnumerateArray().Select(method => method.GetString()).ToArray();
+        Assert.Contains("CreateMarkdownFile", listedMethods);
+        Assert.DoesNotContain("Create", listedMethods);
+        Assert.Equal(
+            "'Create' can only be completed by a person in the HomeBlaze UI and cannot be called through MCP.",
+            result.GetProperty("error").GetString());
     }
 
     [Fact]
@@ -697,7 +723,7 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
         // Arrange
         WriteFile("Docs/Pump.json", """{ "speed": 1 }""");
         WriteFile("Docs/Pump.metadata.json", """{ "tags": ["floor-2"] }""");
-        WriteFile("Docs/Hidden.json", $$"""{ "$type": "{{typeof(AgentExcludedDevice).FullName}}" }""");
+        WriteFile("Docs/Hidden.json", $$"""{ "$type": "{{typeof(NonBrowsableDevice).FullName}}" }""");
         WriteFile("Docs/Hidden.metadata.json", """{ "tags": ["floor-2"] }""");
         WriteFile("Docs/Device.json", $$"""{ "$type": "{{typeof(MetadataSearchTestDevice).FullName}}" }""");
         WriteFile("Docs/Device.metadata.json", """{ "tags": ["floor-2"], "$properties": { "Host": { "tags": ["floor-2"] } } }""");
@@ -740,7 +766,7 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
         // Arrange
         WriteFile("Docs/Device.json", $$"""{ "$type": "{{typeof(MetadataSearchTestDevice).FullName}}" }""");
         WriteFile("Docs/Device.metadata.json", """{ "$properties": { "Host": { "comment": "kitchen" } } }""");
-        WriteFile("Docs/Hidden.json", $$"""{ "$type": "{{typeof(AgentExcludedDevice).FullName}}" }""");
+        WriteFile("Docs/Hidden.json", $$"""{ "$type": "{{typeof(NonBrowsableDevice).FullName}}" }""");
         WriteFile("Docs/Hidden.metadata.json", """{ "comment": "kitchen" }""");
         WriteFile("Probe.md", $"Metadata: {{{{ /Storage/{path} }}}}");
         var (tools, storage) = await CreateToolsAsync();

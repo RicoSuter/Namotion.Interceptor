@@ -634,13 +634,13 @@ public class HomeBlazeMcpToolProviderTests
     }
 
     [Fact]
-    public async Task WhenListMethods_ThenTheMethodsExcludedFromAgentsAreLeftOut()
+    public async Task WhenListMethods_ThenOnlyTheMethodsThatRequireAUserInterfaceAreLeftOut()
     {
         // Arrange
         var (room, factory) = CreateTestSetup();
-        AddMethod(room, "Everywhere", ExclusionTarget.None, () => { });
-        AddMethod(room, "NotForAgents", ExclusionTarget.Agents, () => { });
-        AddMethod(room, "NotInUserInterface", ExclusionTarget.UserInterface, () => { });
+        AddMethod(room, "Everywhere", () => { });
+        AddMethod(room, "NeedsUserInterface", () => { }, requiresUserInterface: true);
+        AddMethod(room, "NotBrowsable", () => { }, isBrowsable: false);
         var tool = factory.CreateTools().First(t => t.Name == "list_methods");
 
         // Act
@@ -649,36 +649,36 @@ public class HomeBlazeMcpToolProviderTests
         // Assert
         var names = JsonSerializer.SerializeToElement(result).GetProperty("methods").EnumerateArray()
             .Select(method => method.GetProperty("name").GetString());
-        Assert.Equal(["Everywhere", "NotInUserInterface"], names);
+        Assert.Equal(["Everywhere", "NotBrowsable"], names);
     }
 
     [Fact]
-    public async Task WhenInvokeMethodExcludedFromAgents_ThenItIsNotFoundAndNotInvoked()
+    public async Task WhenInvokeOperationCallsAnOperationThatRequiresAUserInterface_ThenItIsRefusedWithoutInvoking()
     {
         // Arrange
         var (room, factory) = CreateTestSetup();
         var isInvoked = false;
-        AddMethod(room, "NotForAgents", ExclusionTarget.Agents, () => isInvoked = true);
+        AddMethod(room, "NeedsUserInterface", () => isInvoked = true, requiresUserInterface: true);
 
         // Act
-        var error = await InvokeForErrorAsync(factory, "NotForAgents", parameters: null);
+        var error = await InvokeForErrorAsync(factory, "NeedsUserInterface", parameters: null, toolName: "invoke_operation");
 
         // Assert
-        Assert.Equal("Method not found: NotForAgents", error);
+        Assert.Equal("'NeedsUserInterface' can only be completed by a person in the HomeBlaze UI and cannot be called through MCP.", error);
         Assert.False(isInvoked);
     }
 
     [Fact]
-    public async Task WhenInvokeMethodExcludedFromTheUserInterface_ThenItIsInvoked()
+    public async Task WhenInvokeMethodThatIsNotBrowsable_ThenItIsInvoked()
     {
         // Arrange
         var (room, factory) = CreateTestSetup();
         var isInvoked = false;
-        AddMethod(room, "NotInUserInterface", ExclusionTarget.UserInterface, () => isInvoked = true);
+        AddMethod(room, "NotBrowsable", () => isInvoked = true, isBrowsable: false);
         var tool = factory.CreateTools().First(t => t.Name == "invoke_operation");
 
         // Act
-        var input = JsonSerializer.SerializeToElement(new { path = "", method = "NotInUserInterface" });
+        var input = JsonSerializer.SerializeToElement(new { path = "", method = "NotBrowsable" });
         var result = await tool.Handler(input, CancellationToken.None);
 
         // Assert
@@ -882,7 +882,7 @@ public class HomeBlazeMcpToolProviderTests
     private static void AddMethod(TestThing room, MethodMetadata method) =>
         room.TryGetRegisteredSubject()!.AddProperty<MethodMetadata>(method.PropertyName, _ => method);
 
-    private static void AddMethod(TestThing room, string name, ExclusionTarget excludedFrom, Action invoke)
+    private static void AddMethod(TestThing room, string name, Action invoke, bool isBrowsable = true, bool requiresUserInterface = false)
     {
         room.TryGetRegisteredSubject()!.AddProperty<MethodMetadata>(name, _ => new MethodMetadata(_ =>
         {
@@ -893,7 +893,8 @@ public class HomeBlazeMcpToolProviderTests
             Kind = MethodKind.Operation,
             Title = name,
             PropertyName = name,
-            ExcludedFrom = excludedFrom
+            IsBrowsable = isBrowsable,
+            RequiresUserInterface = requiresUserInterface
         });
     }
 

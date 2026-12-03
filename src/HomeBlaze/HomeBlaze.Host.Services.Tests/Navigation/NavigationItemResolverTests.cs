@@ -1,7 +1,7 @@
+using System.ComponentModel;
 using System.Collections.Immutable;
 using System.Text.Json;
 using HomeBlaze.Abstractions;
-using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components.Abstractions.Attributes;
 using HomeBlaze.Components.Abstractions.Pages;
@@ -455,7 +455,7 @@ public class NavigationItemResolverTests
     }
 
     [Fact]
-    public void WhenAChildIsExcludedFromTheUserInterface_ThenNavigationLeavesItOutWithWhatItHolds()
+    public void WhenAChildIsNotBrowsable_ThenNavigationLeavesItOutWithWhatItHolds()
     {
         // Arrange
         var root = CreateFolder(new()
@@ -577,7 +577,7 @@ public class NavigationTestTopBarFolderPageComponent
 }
 
 [InterceptorSubject]
-[ExcludeFrom(ExclusionTarget.UserInterface)]
+[Browsable(false)]
 public partial class NavigationTestHiddenPage
 {
 }

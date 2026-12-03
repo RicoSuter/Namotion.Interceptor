@@ -34,9 +34,10 @@ public sealed class AutomationTargetsTests : IDisposable
     [Theory]
     [InlineData("Close", true)]
     [InlineData("Calibrate", false)]
+    [InlineData("Teach", false)]
     [InlineData("GetPosition", false)]
     [InlineData("Position", false)]
-    public void WhenEverythingIsAllowed_ThenOnlyOperationsWithoutConfirmationCanBeCalled(string member, bool expected)
+    public void WhenEverythingIsAllowed_ThenOnlyOperationsWithoutConfirmationOrUserInterfaceCanBeCalled(string member, bool expected)
     {
         // Act
         var canCall = AutomationTargets.CanCall(Member(member), Permissions(BuiltInRoles.EverythingName));

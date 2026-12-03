@@ -115,9 +115,9 @@ public class MethodPropertyInitializer : ILifecycleHandler
 
         var metadata = new MethodMetadata(subject, method)
         {
-            // A query that implements or overrides an operation requiring confirmation runs as that operation, so it
-            // cannot be invoked as a query either.
-            Kind = traits.RequiresConfirmation || traits.RequiresAdministration ? MethodKind.Operation : kind,
+            // A query that implements or overrides an operation requiring confirmation, administration or a user interface
+            // runs as that operation, so it cannot be invoked as a query either.
+            Kind = traits.RequiresConfirmation || traits.RequiresAdministration || traits.RequiresUserInterface ? MethodKind.Operation : kind,
             PropertyName = propertyName,
             Title = attribute.Title ?? propertyName,
             Description = attribute.Description,
@@ -126,8 +126,9 @@ public class MethodPropertyInitializer : ILifecycleHandler
             Category = traits.Category,
             RequiresConfirmation = traits.RequiresConfirmation,
             RequiresAdministration = traits.RequiresAdministration,
+            RequiresUserInterface = traits.RequiresUserInterface,
             Purpose = GetPurpose(operationAttribute, traits.Parameters),
-            ExcludedFrom = traits.ExcludedFrom,
+            IsBrowsable = traits.IsBrowsable,
             Parameters = traits.Parameters,
             ResultType = resultType,
         };
@@ -172,8 +173,11 @@ public class MethodPropertyInitializer : ILifecycleHandler
         return returnType;
     }
 
-    /// <summary>The category, the confirmation, the parameters and the exclusion of a discovered method of one subject type.</summary>
-    private readonly record struct MethodTraits(string? Category, bool RequiresConfirmation, bool RequiresAdministration, MethodParameter[] Parameters, ExclusionTarget ExcludedFrom);
+    /// <summary>
+    /// The traits of a discovered method of one subject type.
+    /// </summary>
+    private readonly record struct MethodTraits(
+        string? Category, bool RequiresConfirmation, bool RequiresAdministration, bool RequiresUserInterface, MethodParameter[] Parameters, bool IsBrowsable);
 
     /// <summary>The interface maps of a subject type and the traits of its methods, computed once per method.</summary>
     private sealed class SubjectTypeMethods
@@ -201,26 +205,21 @@ public class MethodPropertyInitializer : ILifecycleHandler
             // An explicit implementation is not a public class method, so the interface method decides for it.
             var classMethod = implementation is { IsPublic: true, DeclaringType.IsInterface: false } ? implementation : null;
 
-            var excludedFrom = GetExcludedFrom(method) | (classMethod is not null ? GetExcludedFrom(classMethod) : ExclusionTarget.None);
-            foreach (var implementedMethod in implementedMethods)
-            {
-                excludedFrom |= GetExcludedFrom(implementedMethod);
-            }
+            var isBrowsable = !IsNotBrowsable(method) &&
+                (classMethod is null || !IsNotBrowsable(classMethod)) &&
+                !implementedMethods.Exists(IsNotBrowsable);
 
             return new MethodTraits(
                 FindCategory(method, isInterfaceMethod, classMethod, implementedMethods),
-                RequiresConfirmation(method) ||
-                (classMethod is not null && AnyOverriddenMethod(classMethod, RequiresConfirmation)) ||
-                implementedMethods.Exists(RequiresConfirmation),
-                RequiresAdministration(method) ||
-                (classMethod is not null && AnyOverriddenMethod(classMethod, RequiresAdministration)) ||
-                implementedMethods.Exists(RequiresAdministration),
+                Requires(method, classMethod, implementedMethods, static attribute => attribute.RequiresConfirmation),
+                Requires(method, classMethod, implementedMethods, static attribute => attribute.RequiresAdministration),
+                Requires(method, classMethod, implementedMethods, static attribute => attribute.RequiresUserInterface),
                 CreateParameters(method),
-                excludedFrom);
+                isBrowsable);
         }
 
-        private static ExclusionTarget GetExcludedFrom(MethodInfo method) =>
-            method.GetCustomAttribute<ExcludeFromAttribute>()?.Targets ?? ExclusionTarget.None;
+        private static bool IsNotBrowsable(MethodInfo method) =>
+            method.GetCustomAttribute<BrowsableAttribute>() is { Browsable: false };
 
         private static MethodParameter[] CreateParameters(MethodInfo method)
         {
@@ -277,15 +276,20 @@ public class MethodPropertyInitializer : ILifecycleHandler
             return null;
         }
 
-        private static bool RequiresConfirmation(MethodInfo method) =>
-            method.GetCustomAttribute<OperationAttribute>() is { RequiresConfirmation: true };
+        private static bool Requires(
+            MethodInfo method, MethodInfo? classMethod, List<MethodInfo> implementedMethods, Func<OperationAttribute, bool> requirement)
+        {
+            bool RequiredBy(MethodInfo candidate) =>
+                candidate.GetCustomAttribute<OperationAttribute>() is { } attribute && requirement(attribute);
 
-        private static bool RequiresAdministration(MethodInfo method) =>
-            method.GetCustomAttribute<OperationAttribute>() is { RequiresAdministration: true };
+            return RequiredBy(method) ||
+                (classMethod is not null && AnyOverriddenMethodRequires(classMethod, RequiredBy)) ||
+                implementedMethods.Exists(RequiredBy);
+        }
 
         // Every level, not only the base definition: an intermediate override may add the requirement, and an own
         // attribute on a further override hides the inherited one.
-        private static bool AnyOverriddenMethod(MethodInfo method, Func<MethodInfo, bool> predicate)
+        private static bool AnyOverriddenMethodRequires(MethodInfo method, Predicate<MethodInfo> requirement)
         {
             var baseDefinition = method.GetBaseDefinition();
             var current = method;
@@ -294,10 +298,10 @@ public class MethodPropertyInitializer : ILifecycleHandler
                 var overridden = FindOverriddenMethod(baseType, current, baseDefinition);
                 if (overridden is null)
                 {
-                    return predicate(baseDefinition);
+                    return requirement(baseDefinition);
                 }
 
-                if (predicate(overridden))
+                if (requirement(overridden))
                 {
                     return true;
                 }

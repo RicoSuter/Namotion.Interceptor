@@ -38,7 +38,7 @@ public static class UserPermissionsExtensions
 
     /// <summary>
     /// Gets the method of the member when the user may run it from a user interface: the member holds a method that is
-    /// not excluded from user interfaces, and <see cref="IUserPermissions.CanInvoke"/> allows the member.
+    /// <see cref="MethodMetadata.IsBrowsable"/>, and <see cref="IUserPermissions.CanInvoke"/> allows the member.
     /// </summary>
     /// <param name="permissions">The permissions of the person who runs the method.</param>
     /// <param name="member">The member that holds the method.</param>
@@ -46,8 +46,8 @@ public static class UserPermissionsExtensions
     public static bool TryGetInvocableMethod(
         this IUserPermissions permissions, RegisteredSubjectProperty member, [NotNullWhen(true)] out MethodMetadata? method)
     {
-        // A method excluded from user interfaces is meant for agents only, such as one that skips the checks of the UI.
-        if (member.GetValue() is MethodMetadata candidate && !candidate.IsExcludedFrom(ExclusionTarget.UserInterface) && permissions.CanInvoke(member))
+        // A method that is not browsable is meant for agents only, such as one that skips the checks of the UI.
+        if (member.GetValue() is MethodMetadata candidate && candidate.IsBrowsable && permissions.CanInvoke(member))
         {
             method = candidate;
             return true;

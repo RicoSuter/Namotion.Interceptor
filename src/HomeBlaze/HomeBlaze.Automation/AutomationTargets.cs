@@ -27,7 +27,7 @@ public static class AutomationTargets
 
     /// <summary>Gets whether an automation with the permissions may call the operation that the property holds.</summary>
     public static bool CanCall(RegisteredSubjectProperty property, AuthorizationResult permissions) =>
-        property.TryGetMethodMetadata() is { Kind: MethodKind.Operation, RequiresConfirmation: false } &&
+        property.TryGetMethodMetadata() is { Kind: MethodKind.Operation, RequiresConfirmation: false, RequiresUserInterface: false } &&
         permissions.Policy.IsAllowed(property, AuthorizationActions.Execute);
 
     /// <summary>Gets whether an automation with the permissions may write the property.</summary>
@@ -55,7 +55,14 @@ public static class AutomationTargets
             return $"{path} is a query, not an operation";
         }
 
-        return method.RequiresConfirmation ? $"{path} requires confirmation by a person and cannot be called by an automation" : null;
+        if (method.RequiresConfirmation)
+        {
+            return $"{path} requires confirmation by a person and cannot be called by an automation";
+        }
+
+        return method.RequiresUserInterface
+            ? $"{path} can only be completed by a person at a user interface and cannot be called by an automation"
+            : null;
     }
 
     /// <summary>

@@ -35,6 +35,7 @@ public class ActionTargetCheckTests
         // Act
         var query = check.Check("r", Invoke("/Blinds/GetPosition"));
         var confirmation = check.Check("r", Invoke("/Blinds/Calibrate"));
+        var userInterface = check.Check("r", Invoke("/Blinds/Teach"));
         var property = check.Check("r", Invoke("/Blinds/Position"));
         var configuration = check.Check("r", Set("/Blinds/Label", "x"));
         var readOnly = check.Check("r", Set("/Blinds/Level", "1"));
@@ -42,6 +43,7 @@ public class ActionTargetCheckTests
         // Assert
         Assert.Equal("/Blinds/GetPosition is a query, not an operation", query);
         Assert.Equal("/Blinds/Calibrate requires confirmation by a person and cannot be called by an automation", confirmation);
+        Assert.Equal("/Blinds/Teach can only be completed by a person at a user interface and cannot be called by an automation", userInterface);
         Assert.Equal("No operation at /Blinds/Position", property);
         Assert.Equal("/Blinds/Label is configuration, which an automation cannot change", configuration);
         Assert.Equal("/Blinds/Level is read-only", readOnly);

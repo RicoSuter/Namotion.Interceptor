@@ -374,14 +374,14 @@ public sealed class RoleOperationsTests
         var kitchen = _authorization.Roles["kitchen"].TryGetRegisteredSubject()!;
 
         // Act
-        var deleteOperation = kitchen.GetDeleteOperation(ExclusionTarget.UserInterface);
+        var deleteOperation = kitchen.GetDeleteOperation(browsableOnly: true);
 
         // Assert
         Assert.NotNull(deleteOperation);
         Assert.Equal("Delete", deleteOperation.PropertyName);
         Assert.Equal(OperationPurpose.Delete, deleteOperation.Purpose);
         Assert.True(deleteOperation.RequiresConfirmation);
-        Assert.DoesNotContain(kitchen.GetAllMethods(ExclusionTarget.UserInterface, excludeMethodsWithPurpose: true), method => method.PropertyName == "Delete");
+        Assert.DoesNotContain(kitchen.GetAllMethods(browsableOnly: true, excludeMethodsWithPurpose: true), method => method.PropertyName == "Delete");
     }
 
     [Fact]
@@ -391,13 +391,13 @@ public sealed class RoleOperationsTests
         var kitchen = _authorization.Roles["kitchen"].TryGetRegisteredSubject()!;
 
         // Act
-        var editOperation = kitchen.GetEditOperation(ExclusionTarget.UserInterface);
+        var editOperation = kitchen.GetEditOperation(browsableOnly: true);
 
         // Assert
         Assert.NotNull(editOperation);
         Assert.Equal("Edit", editOperation.PropertyName);
         Assert.Equal(OperationPurpose.Edit, editOperation.Purpose);
-        Assert.DoesNotContain(kitchen.GetAllMethods(ExclusionTarget.UserInterface, excludeMethodsWithPurpose: true), method => method.PropertyName == "Edit");
+        Assert.DoesNotContain(kitchen.GetAllMethods(browsableOnly: true, excludeMethodsWithPurpose: true), method => method.PropertyName == "Edit");
     }
 
     // Records the changes and, unless told to refuse, applies them to the Authorization as the role store does: every
