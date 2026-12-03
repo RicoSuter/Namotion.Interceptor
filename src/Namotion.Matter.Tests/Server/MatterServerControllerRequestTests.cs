@@ -193,6 +193,71 @@ public class MatterServerControllerRequestTests
         Assert.Equal("secret", wifi["args"]!["credentials"]!.GetValue<string>());
         var thread = await session.Server.ReadRequestAsync("set_thread_dataset");
         Assert.Equal("0e080000000000010000", thread["args"]!["dataset"]!.GetValue<string>());
+        Assert.False(thread["args"]!.AsObject().ContainsKey("id"));
+    }
+
+    [Fact]
+    public async Task WhenAThreadEntryIsNamed_ThenItsIdIsSentWithTheDatasetAndWhenCommissioning()
+    {
+        // Arrange
+        await using var session = await FakeMatterServer.StartAndConnectAsync();
+        session.Server.Handler = request => request["command"]!.GetValue<string>() == "commission_with_code" 
+            ? new JsonObject { ["node_id"] = 5, ["available"] = true, ["attributes"] = new JsonObject() }
+            : null;
+
+        // Act
+        await session.Controller.SetThreadDatasetAsync("0e080000000000010000", id: "home");
+        await session.Controller.CommissionAsync("34970112332", networkOnly: false, threadDatasetId: "home");
+        await session.Controller.CommissionAsync("34970112332", networkOnly: false);
+
+        // Assert
+        var thread = await session.Server.ReadRequestAsync("set_thread_dataset");
+        Assert.Equal("home", thread["args"]!["id"]!.GetValue<string>());
+        var named = await session.Server.ReadRequestAsync("commission_with_code");
+        Assert.Equal("home", named["args"]!["thread_dataset_id"]!.GetValue<string>());
+        var unnamed = await session.Server.ReadRequestAsync("commission_with_code");
+        Assert.False(unnamed["args"]!.AsObject().ContainsKey("thread_dataset_id"));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    public async Task WhenAThreadEntryIdIsEmpty_ThenNothingIsSent(string id)
+    {
+        // Arrange
+        await using var session = await FakeMatterServer.StartAndConnectAsync();
+
+        // Act & Assert
+        await Assert.ThrowsAsync<ArgumentException>(() => session.Controller.SetThreadDatasetAsync("0e080000000000010000", id));
+        await Assert.ThrowsAsync<ArgumentException>(() => session.Controller.CommissionAsync("34970112332", networkOnly: false, threadDatasetId: id));
+        Assert.False(session.Server.Requests.Reader.TryRead(out _));
+    }
+
+    [Fact]
+    public async Task WhenGettingCredentials_ThenSummariesAreReadAndMissingThreadValuesAreNull()
+    {
+        // Arrange
+        await using var session = await FakeMatterServer.StartAndConnectAsync();
+        session.Server.Handler = _ => new JsonObject
+        {
+            ["wifi"] = new JsonArray(new JsonObject { ["id"] = "default", ["ssid"] = "" }),
+            ["thread"] = new JsonArray(
+                new JsonObject { ["id"] = "default" },
+                new JsonObject { ["id"] = "Other", ["networkName"] = "Home-1A2B", ["extPanId"] = "1122334455667788" })
+        };
+
+        // Act
+        var credentials = await session.Controller.GetCredentialsAsync();
+
+        // Assert
+        Assert.Equal([new MatterWifiCredentialSummary(MatterCredentialSummaries.DefaultId, "")], credentials.Wifi);
+        Assert.Equal(
+            [
+                new MatterThreadCredentialSummary(MatterCredentialSummaries.DefaultId, null, null),
+                new MatterThreadCredentialSummary("Other", "Home-1A2B", "1122334455667788")
+            ],
+            credentials.Thread);
+        Assert.Equal("get_all_credentials", (await session.Server.ReadRequestAsync("get_all_credentials"))["command"]!.GetValue<string>());
     }
 
     [Fact]
@@ -336,7 +401,7 @@ public class MatterServerControllerRequestTests
         await using var session = await FakeMatterServer.StartAndConnectAsync(new MatterServerOptions { RequestTimeout = TimeSpan.FromMilliseconds(200) });
         session.Server.LeaveUnansweredRequestsOpen = true;
         using var cancellation = new CancellationTokenSource();
-        var commissioning = session.Controller.CommissionAsync("34970112332", networkOnly: true, cancellation.Token);
+        var commissioning = session.Controller.CommissionAsync("34970112332", networkOnly: true, cancellationToken: cancellation.Token);
         await session.Server.ReadRequestAsync("commission_with_code");
 
         // A request sent later times out, while commissioning, which has no request timeout, keeps waiting

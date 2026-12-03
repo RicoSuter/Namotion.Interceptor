@@ -128,7 +128,7 @@ public partial class MatterController : BackgroundService,
     {
         try
         {
-            return (await RequestAsync(connection => connection.CommissionAsync(code, networkOnly, cancellationToken), " The device can still appear in the list.")).NodeId;
+            return (await RequestAsync(connection => connection.CommissionAsync(code, networkOnly, cancellationToken: cancellationToken), " The device can still appear in the list.")).NodeId;
         }
         catch (MatterException exception)
         {
@@ -159,7 +159,7 @@ public partial class MatterController : BackgroundService,
     /// <summary>Sets the Thread dataset, as hex TLV, the server sends to Thread devices; HomeBlaze does not store it.</summary>
     /// <exception cref="InvalidOperationException">The controller is not connected, or its connection ended.</exception>
     public Task SetThreadDatasetAsync(string dataset, CancellationToken cancellationToken)
-        => RequestAsync(connection => connection.SetThreadDatasetAsync(dataset, cancellationToken));
+        => RequestAsync(connection => connection.SetThreadDatasetAsync(dataset, cancellationToken: cancellationToken));
 
     /// <inheritdoc />
     public Task ApplyConfigurationAsync(CancellationToken cancellationToken)

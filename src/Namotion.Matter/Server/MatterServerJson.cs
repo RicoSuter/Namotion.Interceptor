@@ -102,6 +102,26 @@ internal static class MatterServerJson
         return payloads;
     }
 
+    public static MatterCredentialSummaries ReadCredentials(JsonElement result)
+    {
+        var wifi = new List<MatterWifiCredentialSummary>();
+        foreach (var entry in result.GetProperty("wifi").EnumerateArray())
+        {
+            wifi.Add(new MatterWifiCredentialSummary(entry.GetProperty("id").GetString() ?? "", entry.GetProperty("ssid").GetString() ?? ""));
+        }
+
+        var thread = new List<MatterThreadCredentialSummary>();
+        foreach (var entry in result.GetProperty("thread").EnumerateArray())
+        {
+            thread.Add(new MatterThreadCredentialSummary(
+                entry.GetProperty("id").GetString() ?? "",
+                entry.TryGetProperty("networkName", out var networkName) ? networkName.GetString() : null,
+                entry.TryGetProperty("extPanId", out var extendedPanId) ? extendedPanId.GetString() : null));
+        }
+
+        return new MatterCredentialSummaries(wifi, thread);
+    }
+
     private static MatterOnboardingPayload ReadOnboardingPayload(JsonElement payload) => new(
         payload.GetProperty("setup_pin_code").GetUInt32(),
         payload.TryGetProperty("discriminator", out var discriminator) ? discriminator.GetUInt16() : null,
