@@ -4,10 +4,7 @@ using Namotion.ZWave.CommandClasses;
 namespace Namotion.ZWave.Network;
 
 /// <summary>
-/// Reads the current values of a node, once per connection in the interview and on request: Basic (see
-/// <see cref="BasicRefresh"/>), switches, battery, sensors, meters, sensor alarms and notification states, per endpoint,
-/// in the types and scales of the capability reports. The reports reach consumers as
-/// <see cref="ZWaveNode.CommandReceived"/> like any other; a missing report is ignored.
+/// Reads the current values as <see cref="ZWaveNode.RefreshValuesAsync"/> describes.
 /// </summary>
 internal sealed class DynamicRefresh(ZWaveNetwork network, ZWaveNode node)
 {
@@ -49,21 +46,36 @@ internal sealed class DynamicRefresh(ZWaveNetwork network, ZWaveNode node)
         }
     }
 
-    // A reinterview may set an endpoint aside while it or an earlier one is read. Every value to read is decided from the
+    // A reinterview may set an endpoint aside while it or another one is read. Every value to read is decided from the
     // one state read here, so the next Get then throws instead of the values being skipped because the state was emptied.
     private async Task ReadAsync(CancellationToken cancellationToken)
     {
+        var withoutTypedRefresh = new List<(ZWaveEndpoint Endpoint, EndpointState State, ZWaveCommandClassId CommandClass)>();
         foreach (var endpoint in node.Endpoints)
         {
             var state = CommandEncoding.GetAvailableState(endpoint);
             foreach (var commandClass in state.Supported.Keys.Order())
             {
-                await RefreshAsync(endpoint, state, commandClass, cancellationToken).ConfigureAwait(false);
+                if (RefreshTypedAsync(endpoint, state, commandClass, cancellationToken) is { } refresh)
+                {
+                    await refresh.ConfigureAwait(false);
+                }
+                else
+                {
+                    withoutTypedRefresh.Add((endpoint, state, commandClass));
+                }
             }
+        }
+
+        // After the typed values of every endpoint, which matter more while a sleeping node is awake for a few frames only.
+        foreach (var (endpoint, state, commandClass) in withoutTypedRefresh)
+        {
+            await (KeyedValueReads.RefreshAsync(network, endpoint, state, commandClass, cancellationToken) ?? RefreshValueReportsAsync(endpoint, state, commandClass, cancellationToken)).ConfigureAwait(false);
         }
     }
 
-    private static Task RefreshAsync(ZWaveEndpoint endpoint, EndpointState state, ZWaveCommandClassId commandClass, CancellationToken cancellationToken) => commandClass switch
+    // Null for a command class without a typed refresh.
+    private static Task? RefreshTypedAsync(ZWaveEndpoint endpoint, EndpointState state, ZWaveCommandClassId commandClass, CancellationToken cancellationToken) => commandClass switch
     {
         ZWaveCommandClassId.SensorBinary => SensorRefresh.RunBinaryAsync(endpoint, state, cancellationToken),
         ZWaveCommandClassId.SensorMultilevel => SensorRefresh.RunMultilevelAsync(endpoint, state, cancellationToken),
@@ -73,14 +85,28 @@ internal sealed class DynamicRefresh(ZWaveNetwork network, ZWaveNode node)
         _ => RefreshWithSingleGetAsync(endpoint, state, commandClass, cancellationToken)
     };
 
-    private static Task RefreshWithSingleGetAsync(ZWaveEndpoint endpoint, EndpointState state, ZWaveCommandClassId commandClass, CancellationToken cancellationToken) => commandClass switch
+    // A command class with a typed refresh is not read through ValueReportGets, so Battery Health is not read on refresh.
+    private static Task? RefreshWithSingleGetAsync(ZWaveEndpoint endpoint, EndpointState state, ZWaveCommandClassId commandClass, CancellationToken cancellationToken) => commandClass switch
     {
         ZWaveCommandClassId.Basic => BasicRefresh.RunAsync(endpoint, state, cancellationToken),
         ZWaveCommandClassId.SwitchBinary => endpoint.GetOrNullAsync<SwitchBinaryReport>(new SwitchBinaryGet(), null, cancellationToken),
         ZWaveCommandClassId.SwitchMultilevel => endpoint.GetOrNullAsync<SwitchMultilevelReport>(new SwitchMultilevelGet(), null, cancellationToken),
         ZWaveCommandClassId.Battery => endpoint.GetOrNullAsync<BatteryReport>(new BatteryGet(), null, cancellationToken),
-        _ => Task.CompletedTask
+        _ => null
     };
+
+    // A Get that the endpoint's version of the command class does not have yet is skipped.
+    private static async Task RefreshValueReportsAsync(ZWaveEndpoint endpoint, EndpointState state, ZWaveCommandClassId commandClass, CancellationToken cancellationToken)
+    {
+        var version = CommandEncoding.GetInterviewVersion(state, commandClass);
+        foreach (var get in ValueReportGets.Get(commandClass))
+        {
+            if (get.MinimumVersion <= version)
+            {
+                await get.ReadAsync(endpoint, cancellationToken).ConfigureAwait(false);
+            }
+        }
+    }
 
     // A scale the endpoint's version cannot carry is skipped.
     private static async Task RefreshMeterAsync(ZWaveEndpoint endpoint, EndpointState state, CancellationToken cancellationToken)

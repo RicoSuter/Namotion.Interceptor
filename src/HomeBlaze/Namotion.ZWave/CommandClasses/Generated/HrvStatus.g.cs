@@ -91,7 +91,7 @@ public sealed partial record HrvStatusGet : IZWaveCommand<HrvStatusGet>
 /// <summary>
 /// Hrv Status Report (HRV_STATUS_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record HrvStatusReport : IZWaveCommand<HrvStatusReport>
+public sealed partial record HrvStatusReport : IZWaveCommand<HrvStatusReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.HrvStatus;
@@ -158,6 +158,19 @@ public sealed partial record HrvStatusReport : IZWaveCommand<HrvStatusReport>
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(Size, 0x07, 0, nameof(Size)) | ZWaveEncoding.Field(Scale, 0x18, 3, nameof(Scale)) | ZWaveEncoding.Field(Precision, 0xE0, 5, nameof(Precision))));
         ZWaveEncoding.WriteBytes(buffer, Value.Span);
     }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Id => "HrvStatus";
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Hrv Status";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new() { Id = "StatusParameter", Label = "Status Parameter", Number = (byte)StatusParameter, Text = ZWaveEnumLabels.Get(StatusParameter)?.Label, TextId = ZWaveEnumLabels.Get(StatusParameter)?.Id, IsKey = true },
+        new() { Id = "Value", Label = "Value", Number = ZWaveReportValues.DecodeNumber(Value, Precision, Size), Scale = (int?)Scale },
+    ];
 
     /// <summary>
     /// Gets whether the other record has the same values; bytes and entries compare by content.
@@ -272,4 +285,25 @@ public sealed partial record HrvStatusSupportedReport : IZWaveCommand<HrvStatusS
         ZWaveEquality.AddBytes(ref hash, BitMask);
         return hash.ToHashCode();
     }
+}
+
+/// <summary>
+/// The zwave.xml labels and the member names of the enum values that value reports give as text.
+/// </summary>
+internal static partial class ZWaveEnumLabels
+{
+    /// <summary>
+    /// Gets the label and member name of a HrvStatusStatusParameter value, or null for a value without a label.
+    /// </summary>
+    public static (string Label, string Id)? Get(HrvStatusStatusParameter? value) => value switch
+    {
+        HrvStatusStatusParameter.OutdoorAirTemperature => ("Outdoor Air temperature", "OutdoorAirTemperature"),
+        HrvStatusStatusParameter.SupplyAirTemperature => ("Supply Air temperature", "SupplyAirTemperature"),
+        HrvStatusStatusParameter.ExhaustAirTemperature => ("Exhaust Air temperature", "ExhaustAirTemperature"),
+        HrvStatusStatusParameter.DischargeAirTemperature => ("Discharge Air temperature", "DischargeAirTemperature"),
+        HrvStatusStatusParameter.RoomTemperature => ("Room temperature", "RoomTemperature"),
+        HrvStatusStatusParameter.RelativeHumidityInRoom => ("Relative Humidity in room", "RelativeHumidityInRoom"),
+        HrvStatusStatusParameter.RemainingFilterLife => ("Remaining filter life", "RemainingFilterLife"),
+        _ => null
+    };
 }
