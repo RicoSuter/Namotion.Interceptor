@@ -24,12 +24,12 @@ internal static class AgentOrderAccess
     internal const string SetOrderMethodName = "SetOrder";
 
     /// <summary>
-    /// Creates the value filter that leaves out of the order in the metadata of a folder or of the root of a storage, and
-    /// out of its ChildOrder, the names of the children that the tools do not list, so that the tools
-    /// and page expressions name no hidden child.
+    /// Creates the value transformation that leaves out of the order in the metadata of a folder or of the root of a
+    /// storage, and out of its ChildOrder, the names of the children that the tools do not list, so that the tools and
+    /// page expressions name no hidden child.
     /// </summary>
-    public static IMcpValueFilter CreateOrderFilter(McpServerConfiguration configuration, Func<IInterceptorSubject> rootSubjectProvider)
-        => new OrderFilter(configuration, rootSubjectProvider);
+    public static IMcpValueTransformation CreateOrderTransformation(McpServerConfiguration configuration, Func<IInterceptorSubject> rootSubjectProvider)
+        => new OrderTransformation(configuration, rootSubjectProvider);
 
     /// <summary>
     /// Gets why SetOrder of a folder or of the root of a storage is refused, or null when it is not: the access policy
@@ -114,9 +114,9 @@ internal static class AgentOrderAccess
     private static string GetToolPath(RegisteredSubject folder, McpServerConfiguration configuration, IInterceptorSubject root)
         => (root.TryGetRegisteredSubject() is { } registeredRoot ? configuration.TryGetSubjectPath(registeredRoot, folder) : null) ?? "/";
 
-    private sealed class OrderFilter(McpServerConfiguration configuration, Func<IInterceptorSubject> rootSubjectProvider) : IMcpValueFilter
+    private sealed class OrderTransformation(McpServerConfiguration configuration, Func<IInterceptorSubject> rootSubjectProvider) : IMcpValueTransformation
     {
-        public object? Filter(RegisteredSubjectProperty member, object? value) =>
+        public object? Transform(RegisteredSubjectProperty member, object? value) =>
             ChildOrdering.FilterOrder(
                 member,
                 value,
