@@ -88,7 +88,7 @@ var node = await controller.CommissionAsync(code, networkOnly: true);
 
 Commissioning has no timeout; canceling stops waiting, and a node that still gets commissioned arrives as `MatterNodeAddedEvent`. A failure throws `MatterException` with `CommissioningFailureReason`, such as `PasscodeMismatch` or `NotDiscovered`.
 
-`OpenCommissioningWindowAsync` opens a window through which another controller can commission a node and returns the codes to do so. The timeout is a whole number of seconds from 180 to 900, as the Matter specification allows; anything else throws `ArgumentOutOfRangeException`. `RemoveNodeAsync` decommissions a node.
+`RemoveNodeAsync` decommissions a node.
 
 ## Errors and Timeouts
 

@@ -86,11 +86,6 @@ internal static class MatterServerJson
         return nodes;
     }
 
-    public static MatterCommissioningWindow ReadCommissioningWindow(JsonElement result) => new(
-        result.GetProperty("setup_pin_code").GetUInt32(),
-        result.GetProperty("setup_manual_code").GetString() ?? "",
-        result.GetProperty("setup_qr_code").GetString() ?? "");
-
     public static IReadOnlyList<MatterOnboardingPayload> ReadOnboardingPayloads(JsonElement result)
     {
         if (result.GetProperty("type").GetString() == "manual")

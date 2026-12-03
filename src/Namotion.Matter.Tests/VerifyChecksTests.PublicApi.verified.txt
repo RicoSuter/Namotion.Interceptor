@@ -35,7 +35,6 @@ namespace Namotion.Matter
         Namotion.Matter.MatterServerInfo ServerInfo { get; }
         System.Threading.Tasks.Task<Namotion.Matter.MatterNode> CommissionAsync(string code, bool networkOnly, System.Threading.CancellationToken cancellationToken = default);
         System.Threading.Tasks.Task<Namotion.Matter.MatterValue> InvokeAsync(ulong nodeId, Namotion.Matter.CommandPath path, string commandName, Namotion.Matter.IMatterPayload? payload = null, System.TimeSpan? timedRequestTimeout = default, System.Threading.CancellationToken cancellationToken = default);
-        System.Threading.Tasks.Task<Namotion.Matter.MatterCommissioningWindow> OpenCommissioningWindowAsync(ulong nodeId, System.TimeSpan timeout, System.Threading.CancellationToken cancellationToken = default);
         System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Namotion.Matter.MatterOnboardingPayload>> ParseOnboardingPayloadAsync(string code, System.Threading.CancellationToken cancellationToken = default);
         System.Threading.Tasks.Task RemoveNodeAsync(ulong nodeId, System.Threading.CancellationToken cancellationToken = default);
         System.Threading.Tasks.Task SetThreadDatasetAsync(string dataset, System.Threading.CancellationToken cancellationToken = default);
@@ -77,13 +76,6 @@ namespace Namotion.Matter
         InvalidPayload = 3,
         AttestationRejected = 4,
         Timeout = 5,
-    }
-    public sealed class MatterCommissioningWindow : System.IEquatable<Namotion.Matter.MatterCommissioningWindow>
-    {
-        public MatterCommissioningWindow(uint SetupPinCode, string ManualCode, string QrCode) { }
-        public string ManualCode { get; init; }
-        public string QrCode { get; init; }
-        public uint SetupPinCode { get; init; }
     }
     public abstract class MatterControllerEvent : System.IEquatable<Namotion.Matter.MatterControllerEvent>
     {
@@ -257,7 +249,6 @@ namespace Namotion.Matter.Server
         public System.Threading.Tasks.Task<Namotion.Matter.MatterNode> CommissionAsync(string code, bool networkOnly, System.Threading.CancellationToken cancellationToken = default) { }
         public System.Threading.Tasks.ValueTask DisposeAsync() { }
         public System.Threading.Tasks.Task<Namotion.Matter.MatterValue> InvokeAsync(ulong nodeId, Namotion.Matter.CommandPath path, string commandName, Namotion.Matter.IMatterPayload? payload = null, System.TimeSpan? timedRequestTimeout = default, System.Threading.CancellationToken cancellationToken = default) { }
-        public System.Threading.Tasks.Task<Namotion.Matter.MatterCommissioningWindow> OpenCommissioningWindowAsync(ulong nodeId, System.TimeSpan timeout, System.Threading.CancellationToken cancellationToken = default) { }
         public System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Namotion.Matter.MatterOnboardingPayload>> ParseOnboardingPayloadAsync(string code, System.Threading.CancellationToken cancellationToken = default) { }
         public System.Threading.Tasks.Task RemoveNodeAsync(ulong nodeId, System.Threading.CancellationToken cancellationToken = default) { }
         public System.Threading.Tasks.Task SetThreadDatasetAsync(string dataset, System.Threading.CancellationToken cancellationToken = default) { }

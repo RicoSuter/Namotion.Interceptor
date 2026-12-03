@@ -66,7 +66,7 @@ HomeBlaze process                                       matterjs-server containe
 - Connection, server information (version, Bluetooth, whether Wi-Fi credentials and a Thread dataset are set) and a snapshot of all nodes with their attributes and endpoint structure.
 - Events: server information updated, node added, updated and removed, attribute changed, Matter event received (node, endpoint, cluster, event ID, event number, priority, timestamp, payload). `server_shutdown` ends the connection like a server close, and `Events` completes with an error.
 - `WriteAttributeAsync` and `InvokeAsync`. There is no explicit read: the server subscribes to every node, so the node snapshot and attribute events always hold the current values.
-- `CommissionAsync(code, networkOnly)`, `ParseOnboardingPayloadAsync(code)`, `SetWifiCredentialsAsync`, `SetThreadDatasetAsync`, `RemoveNodeAsync`, `OpenCommissioningWindowAsync`.
+- `CommissionAsync(code, networkOnly)`, `ParseOnboardingPayloadAsync(code)`, `SetWifiCredentialsAsync`, `SetThreadDatasetAsync`, `RemoveNodeAsync`.
 - Pull request 3 adds `GetNodeAsync`, whose result the library delivers as a `MatterNodeUpdatedEvent` in the event channel at the position the response arrived, so the consumer applies it in order with the other events. Pull request 4 adds the credential summaries.
 
 Values cross the boundary as an opaque `MatterValue`, which generated code decodes into the C# type of the attribute, field or event. The WebSocket backend fills it from JSON; a native backend would fill it from TLV. JSON shapes do not appear in the public API. Outgoing values (command payloads, attribute writes) are written through a backend-neutral `IMatterValueWriter`.

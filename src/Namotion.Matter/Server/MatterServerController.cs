@@ -13,8 +13,6 @@ public sealed class MatterServerController : IMatterController
 {
     private const ulong FirstGroupNodeId = 0xFFFF_FFFF_FFFF_0000;
     private static readonly TimeSpan MaxTimedRequestTimeout = TimeSpan.FromMilliseconds(ushort.MaxValue);
-    private static readonly TimeSpan MinCommissioningWindowTimeout = TimeSpan.FromSeconds(180);
-    private static readonly TimeSpan MaxCommissioningWindowTimeout = TimeSpan.FromSeconds(900);
 
     private readonly MatterServerConnection _connection;
     private readonly Channel<MatterControllerEvent> _events = Channel.CreateUnbounded<MatterControllerEvent>(
@@ -168,25 +166,6 @@ public sealed class MatterServerController : IMatterController
     {
         ThrowIfGroupNodeId(nodeId);
         return _connection.SendRequestAsync("remove_node", writer => writer.WriteNumber("node_id", nodeId), cancellationToken);
-    }
-
-    /// <inheritdoc />
-    public async Task<MatterCommissioningWindow> OpenCommissioningWindowAsync(ulong nodeId, TimeSpan timeout, CancellationToken cancellationToken = default)
-    {
-        ThrowIfGroupNodeId(nodeId);
-        if (timeout < MinCommissioningWindowTimeout || timeout > MaxCommissioningWindowTimeout || timeout.Ticks % TimeSpan.TicksPerSecond != 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(timeout), timeout, "A commissioning window timeout is a whole number of seconds from 180 to 900.");
-        }
-
-        var seconds = (int)timeout.TotalSeconds;
-        var result = await _connection.SendRequestAsync("open_commissioning_window", writer =>
-        {
-            writer.WriteNumber("node_id", nodeId);
-            writer.WriteNumber("timeout", seconds);
-        }, cancellationToken).ConfigureAwait(false);
-
-        return MatterServerResults.ReadCommissioningWindow(result);
     }
 
     /// <inheritdoc />
