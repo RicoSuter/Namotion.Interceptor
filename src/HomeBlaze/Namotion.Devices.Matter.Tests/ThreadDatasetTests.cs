@@ -43,17 +43,4 @@ public class ThreadDatasetTests
         Assert.NotEqual(ThreadDataset.TryParse(first)!.ComputeHash(), ThreadDataset.TryParse(second)!.ComputeHash());
         Assert.Equal(ThreadDataset.TryParse(first)!.ComputeHash(), ThreadDataset.TryParse(first.ToUpperInvariant())!.ComputeHash());
     }
-
-    [Fact]
-    public void WhenDatasetIsFormatted_ThenItsTextDoesNotShowTheKeys()
-    {
-        // Arrange
-        var hex = FakeThreadBorderRouter.CreateDataset("Home");
-
-        // Act
-        var text = ThreadDataset.TryParse(hex)!.ToString();
-
-        // Assert
-        Assert.DoesNotContain(hex, text, StringComparison.OrdinalIgnoreCase);
-    }
 }

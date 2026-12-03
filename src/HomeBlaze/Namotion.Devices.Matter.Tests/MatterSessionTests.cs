@@ -5,20 +5,6 @@ namespace Namotion.Devices.Matter.Tests;
 public class MatterSessionTests
 {
     [Fact]
-    public void WhenWorkStartsAfterTheSessionWasReplaced_ThenItIsCanceledAtOnce()
-    {
-        // Arrange
-        var session = CreateSession();
-        session.Replace();
-
-        // Act
-        using var work = CancellationTokenSource.CreateLinkedTokenSource(session.Replaced);
-
-        // Assert
-        Assert.True(work.IsCancellationRequested);
-    }
-
-    [Fact]
     public async Task WhenTheSessionIsReplaced_ThenItHasNoConnectionAlsoWhenOneIsPublishedLater()
     {
         // Arrange

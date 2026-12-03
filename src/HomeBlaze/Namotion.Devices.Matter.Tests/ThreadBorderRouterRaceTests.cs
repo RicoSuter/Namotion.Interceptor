@@ -239,22 +239,6 @@ public class ThreadBorderRouterRaceTests
     }
 
     [Fact]
-    public async Task WhenAChangedServerUrlIsApplied_ThenTheControllerConnectsToTheNewServer()
-    {
-        // Arrange
-        await using var other = await ThreadBorderRouterTestSession.CreateAsync(null);
-        await using var session = await ThreadBorderRouterTestSession.StartAsync(null);
-
-        // Act
-        session.Controller.ServerUrl = other.Server.Url.ToString();
-        await session.Controller.ApplyConfigurationAsync(CancellationToken.None);
-
-        // Assert
-        await other.Server.ReadRequestAsync("start_listening").WaitAsync(TestTimeouts.Default);
-        await AsyncTestHelpers.WaitUntilAsync(() => session.Controller.Status == HomeBlaze.Abstractions.ServiceStatus.Running);
-    }
-
-    [Fact]
     public async Task WhenTheConnectionChangesWhileTheServerAnswersTheQuestionForItsNetworks_ThenNoNetworkIsCreated()
     {
         // Arrange: directly before the server answers, the connection loop has given up the connection

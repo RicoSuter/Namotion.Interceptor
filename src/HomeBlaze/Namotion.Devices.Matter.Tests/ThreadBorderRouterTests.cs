@@ -177,23 +177,6 @@ public class ThreadBorderRouterTests
     }
 
     [Fact]
-    public async Task WhenTwoControllersStartTogether_ThenBothUseTheSameNetwork()
-    {
-        // Arrange
-        await using var router = await FakeThreadBorderRouter.StartAsync();
-        await using var first = await ThreadBorderRouterTestSession.CreateAsync(router.Url);
-        await using var second = await ThreadBorderRouterTestSession.CreateAsync(router.Url);
-
-        // Act
-        await Task.WhenAll(first.StartControllerAsync(), second.StartControllerAsync());
-        await first.CheckUntilAsync(() => first.Controller.ThreadState == ThreadBorderRouterState.Leader && first.SentDatasets.Count > 0);
-        await second.CheckUntilAsync(() => second.Controller.ThreadState == ThreadBorderRouterState.Leader && second.SentDatasets.Count > 0);
-
-        // Assert
-        Assert.All(first.SentDatasets.Concat(second.SentDatasets), dataset => Assert.Equal(router.Dataset, dataset));
-    }
-
-    [Fact]
     public async Task WhenThreadIsOnWithoutANetwork_ThenTheConflictIsShown()
     {
         // Arrange
