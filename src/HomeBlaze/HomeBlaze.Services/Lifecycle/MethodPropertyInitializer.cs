@@ -213,8 +213,8 @@ public class MethodPropertyInitializer : ILifecycleHandler
 
             return new MethodTraits(
                 FindCategory(method, isInterfaceMethod, classMethod, implementedMethods),
-                Requires(method, classMethod, implementedMethods, RequiresConfirmation),
-                Requires(method, classMethod, implementedMethods, RequiresUserInterface),
+                Requires(method, classMethod, implementedMethods, static attribute => attribute.RequiresConfirmation),
+                Requires(method, classMethod, implementedMethods, static attribute => attribute.RequiresUserInterface),
                 CreateParameters(method),
                 isBrowsable);
         }
@@ -276,16 +276,15 @@ public class MethodPropertyInitializer : ILifecycleHandler
         }
 
         private static bool Requires(
-            MethodInfo method, MethodInfo? classMethod, List<MethodInfo> implementedMethods, Predicate<MethodInfo> requirement) =>
-            requirement(method) ||
-            (classMethod is not null && AnyOverriddenMethodRequires(classMethod, requirement)) ||
-            implementedMethods.Exists(requirement);
+            MethodInfo method, MethodInfo? classMethod, List<MethodInfo> implementedMethods, Func<OperationAttribute, bool> requirement)
+        {
+            bool RequiredBy(MethodInfo candidate) =>
+                candidate.GetCustomAttribute<OperationAttribute>() is { } attribute && requirement(attribute);
 
-        private static bool RequiresConfirmation(MethodInfo method) =>
-            method.GetCustomAttribute<OperationAttribute>() is { RequiresConfirmation: true };
-
-        private static bool RequiresUserInterface(MethodInfo method) =>
-            method.GetCustomAttribute<OperationAttribute>() is { RequiresUserInterface: true };
+            return RequiredBy(method) ||
+                (classMethod is not null && AnyOverriddenMethodRequires(classMethod, RequiredBy)) ||
+                implementedMethods.Exists(RequiredBy);
+        }
 
         // Every level, not only the base definition: an intermediate override may add the requirement, and an own
         // attribute on a further override hides the inherited one.

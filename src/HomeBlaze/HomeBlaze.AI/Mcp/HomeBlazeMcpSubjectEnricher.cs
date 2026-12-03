@@ -89,8 +89,8 @@ internal class HomeBlazeMcpSubjectEnricher : IMcpSubjectEnricher
             metadata["$interfaces"] = interfaces;
         }
 
-        var methods = subject.GetAllMethods(browsableOnly: false)
-            .Where(method => !method.RequiresUserInterface && (!_isReadOnly || method.Kind == MethodKind.Query))
+        var methods = ToolMethods.Get(subject)
+            .Where(method => !_isReadOnly || method.Kind == MethodKind.Query)
             .Select(method => method.PropertyName)
             .ToArray();
 

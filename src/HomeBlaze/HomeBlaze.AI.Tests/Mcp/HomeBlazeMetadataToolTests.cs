@@ -234,15 +234,13 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
     }
 
     [Theory]
-    [InlineData(false, "/Storage")]
-    [InlineData(false, "/Storage/Docs")]
-    [InlineData(true, "/Storage")]
-    [InlineData(true, "/Storage/Docs")]
-    public async Task WhenTheCreateOperationThatOpensADialogIsCalledThroughTheTools_ThenItIsNotListedAndIsRefused(bool forAgents, string path)
+    [InlineData("/Storage")]
+    [InlineData("/Storage/Docs")]
+    public async Task WhenTheCreateOperationThatOpensADialogIsCalledThroughTheTools_ThenItIsNotListedAndIsRefused(string path)
     {
         // Arrange
         WriteFile("Docs/Readme.md", "# Readme");
-        var (tools, _) = await CreateToolsAsync(forAgents);
+        var (tools, _) = await CreateToolsAsync();
 
         // Act
         var methods = await CallAsync(tools["list_methods"], new { path });

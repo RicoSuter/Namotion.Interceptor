@@ -528,7 +528,6 @@
     /// </summary>
     /// <param name="dialogService">The dialog service.</param>
     /// <param name="options">The options, or null for a dialog that asks for no name.</param>
-    /// <param name="cancellationToken">Closes the dialog and ends the wait for it when canceled.</param>
     /// <returns>
     /// The created subject and its name, or null if canceled. Always null when <see cref="SubjectSetupOptions.OnCreatedAsync"/>
     /// is set, which receives each created subject instead.
@@ -537,11 +536,9 @@
     /// <see cref="SubjectSetupOptions.OnCreatedAsync"/> is set together with <see cref="SubjectSetupOptions.BeforeSave"/>
     /// or without <see cref="SubjectSetupOptions.NameField"/>.
     /// </exception>
-    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled.</exception>
     public static async Task<CreateSubjectResult?> ShowAsync(
         IDialogService dialogService,
-        SubjectSetupOptions? options = null,
-        CancellationToken cancellationToken = default)
+        SubjectSetupOptions? options = null)
     {
         options ??= new SubjectSetupOptions();
         if (options.OnCreatedAsync is not null)
@@ -574,18 +571,7 @@
         };
 
         var dialog = await dialogService.ShowAsync<SubjectSetupDialog>("Create subject", parameters, dialogOptions);
-        DialogResult? result;
-        try
-        {
-            // The result never completes when no dialog provider shows the dialog, so the wait ends on cancellation
-            // whether or not closing the dialog completes it.
-            result = await dialog.Result.WaitAsync(cancellationToken);
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            dialog.Close(DialogResult.Cancel());
-            throw;
-        }
+        var result = await dialog.Result;
 
         if (result?.Canceled != false || options.OnCreatedAsync is not null)
             return null;

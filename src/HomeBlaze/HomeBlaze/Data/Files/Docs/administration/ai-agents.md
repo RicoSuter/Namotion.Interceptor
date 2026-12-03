@@ -241,7 +241,7 @@ Each turn offers exactly the tools in `AllowedTools`, plus `update_memory`. This
 | `update_memory` | always | Changes the agent's memory |
 | `web_search`, `web_fetch` | off | Search the web and load pages, see [Web tools](#web-tools) |
 
-Only methods marked `[Query]` or `[Operation]` are visible to the tools, including those that are not [browsable](../development/building-subjects.md#operations) in the UI, but not those that require a user interface. A string result longer than 64K characters is cut and ends with a `[truncated: N characters]` line. How agents read, find and change metadata, such as [notes, links and tags](metadata.md#notes-links-and-tags), and the order of folders is in [Metadata: Agents](metadata.md#agents).
+Only methods marked `[Query]` or `[Operation]` are visible to the tools, including those that are not [browsable](../development/building-subjects.md#operations) in the UI. A string result longer than 64K characters is cut and ends with a `[truncated: N characters]` line. How agents read, find and change metadata, such as [notes, links and tags](metadata.md#notes-links-and-tags), and the order of folders is in [Metadata: Agents](metadata.md#agents).
 
 ### Reading pages and documents
 
