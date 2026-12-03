@@ -1,3 +1,4 @@
+using System.Net.WebSockets;
 using Microsoft.Extensions.Logging;
 using Namotion.Devices.Matter.Clusters;
 using Namotion.Matter;
@@ -18,7 +19,7 @@ internal sealed class MatterEventApplier(MatterController controller, ILogger lo
     /// </summary>
     public async Task RunAsync(MatterSession session, Uri serverUrl, CancellationToken cancellationToken)
     {
-        await using var connection = await MatterServerController.ConnectAsync(serverUrl, logger: logger, cancellationToken: cancellationToken);
+        await using var connection = await ConnectAsync(serverUrl, cancellationToken);
         var nodes = await connection.StartListeningAsync(cancellationToken);
         try
         {
@@ -37,6 +38,20 @@ internal sealed class MatterEventApplier(MatterController controller, ILogger lo
         {
             // Before the connection is disposed, so that no request starts on a disposed connection.
             session.Connection = null;
+        }
+    }
+
+    /// <exception cref="WebSocketException">The server refused the connection; for a missing socket file, the message names it.</exception>
+    private async Task<MatterServerController> ConnectAsync(Uri serverUrl, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await MatterServerController.ConnectAsync(serverUrl, logger: logger, cancellationToken: cancellationToken);
+        }
+        catch (WebSocketException exception) when (serverUrl.Scheme == "unix" && !File.Exists(serverUrl.AbsolutePath))
+        {
+            // The socket client only reports that it could not connect.
+            throw new WebSocketException($"The socket {serverUrl.AbsolutePath} does not exist. Start the Matter server (compose profile `matter`).", exception);
         }
     }
 

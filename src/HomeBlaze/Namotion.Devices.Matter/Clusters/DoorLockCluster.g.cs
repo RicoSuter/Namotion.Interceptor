@@ -426,8 +426,8 @@ public partial class DoorLockCluster : MatterCluster, IObservable<DoorLockDoorLo
         => InvokeAsync(Definition.Commands.UnlockWithTimeout, Definition.CommandNames.UnlockWithTimeout, request, cancellationToken, isTimed: true);
 
     /// <summary>Invokes the SetWeekDaySchedule command (0x000B).</summary>
-    public Task SetWeekDayScheduleAsync(int weekDayIndex, int userIndex, Definition.DaysMaskBitmap daysMask, int startHour, int startMinute, int endHour, int endMinute, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.SetWeekDaySchedule, Definition.CommandNames.SetWeekDaySchedule, new Definition.SetWeekDayScheduleRequest { WeekDayIndex = ToUInt8(weekDayIndex, nameof(weekDayIndex)), UserIndex = ToUInt16(userIndex, nameof(userIndex)), DaysMask = daysMask, StartHour = ToUInt8(startHour, nameof(startHour)), StartMinute = ToUInt8(startMinute, nameof(startMinute)), EndHour = ToUInt8(endHour, nameof(endHour)), EndMinute = ToUInt8(endMinute, nameof(endMinute)) }, cancellationToken);
+    public Task SetWeekDayScheduleAsync(int weekDayIndex, int userIndex, Definition.DaysMaskBitmap? daysMask, int startHour, int startMinute, int endHour, int endMinute, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.SetWeekDaySchedule, Definition.CommandNames.SetWeekDaySchedule, new Definition.SetWeekDayScheduleRequest { WeekDayIndex = ToUInt8(weekDayIndex, nameof(weekDayIndex)), UserIndex = ToUInt16(userIndex, nameof(userIndex)), DaysMask = daysMask ?? default, StartHour = ToUInt8(startHour, nameof(startHour)), StartMinute = ToUInt8(startMinute, nameof(startMinute)), EndHour = ToUInt8(endHour, nameof(endHour)), EndMinute = ToUInt8(endMinute, nameof(endMinute)) }, cancellationToken);
 
     /// <summary>Invokes the GetWeekDaySchedule command (0x000C).</summary>
     public async Task<Definition.GetWeekDayScheduleResponse> GetWeekDayScheduleAsync(int weekDayIndex, int userIndex, CancellationToken cancellationToken = default)

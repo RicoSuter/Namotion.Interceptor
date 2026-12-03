@@ -5,7 +5,7 @@
     <MudTextField @bind-Value="_serverUrl" @bind-Value:after="OnFieldChanged"
                   Label="Server URL"
                   HelperText="The server's socket (unix:///path) or WebSocket URL (ws://host:5580/ws)"
-                  Validation="@(new Func<string?, string?>(ValidateServerUrl))"
+                  Validation="@(new Func<string?, string?>(MatterLinks.GetServerUrlError))"
                   Immediate="true"
                   data-testid="matter-edit-server-url" />
 
@@ -42,7 +42,7 @@
     private int _originalRetryIntervalSeconds;
     private string? _originalThreadBorderRouterUrl;
 
-    public bool IsValid => ValidateServerUrl(_serverUrl) is null && _retryIntervalSeconds >= 1 &&
+    public bool IsValid => MatterLinks.GetServerUrlError(_serverUrl) is null && _retryIntervalSeconds >= 1 &&
         ValidateThreadBorderRouterUrl(_threadBorderRouterUrl) is null;
 
     public bool IsDirty => _serverUrl != _originalServerUrl || _retryIntervalSeconds != _originalRetryIntervalSeconds ||
@@ -66,11 +66,6 @@
         _originalRetryIntervalSeconds = _retryIntervalSeconds;
         _originalThreadBorderRouterUrl = GetThreadBorderRouterUrl();
     }
-
-    private static string? ValidateServerUrl(string? serverUrl)
-        => Uri.TryCreate(serverUrl, UriKind.Absolute, out var url) && url.Scheme is "unix" or "ws" or "wss"
-            ? null
-            : "Enter a unix://, ws:// or wss:// URL.";
 
     private static string? ValidateThreadBorderRouterUrl(string? url)
         => string.IsNullOrWhiteSpace(url) || ThreadBorderRouterUrl.IsValid(url.Trim())

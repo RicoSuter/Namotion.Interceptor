@@ -256,7 +256,7 @@ public partial class MatterController : BackgroundService,
         }
         catch (Exception exception) when (exception is ObjectDisposedException or WebSocketException)
         {
-            throw CreateConnectionEndedException(exception, consequence: null);
+            throw CreateConnectionEndedException(exception);
         }
     }
 
@@ -471,7 +471,7 @@ public partial class MatterController : BackgroundService,
     /// Explains a request that the end of the connection failed: a configuration change or stopping disposes the
     /// connection, and a lost connection fails its requests with the error that closed it.
     /// </summary>
-    private static InvalidOperationException CreateConnectionEndedException(Exception exception, string? consequence)
+    private static InvalidOperationException CreateConnectionEndedException(Exception exception, string? consequence = null)
         => new((exception is ObjectDisposedException
             ? "The connection to the Matter server was closed."
             : "The connection to the Matter server was lost.") + consequence, exception);

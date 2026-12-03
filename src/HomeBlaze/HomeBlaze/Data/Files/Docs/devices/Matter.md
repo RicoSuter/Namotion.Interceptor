@@ -28,7 +28,7 @@ Create a **Matter controller** (group Integrations). There is one per installati
 
 | Property | Type | Default | Description |
 |----------|------|---------|-------------|
-| `ServerUrl` | string | `unix:///data/Matter/Server/matter.sock` | The server's socket (`unix:///path`) or WebSocket URL (`ws://host:5580/ws`) |
+| `ServerUrl` | string | `unix:///data/Matter/Server/matter.sock` | The server's socket by its absolute path (`unix:///path`) or WebSocket URL (`ws://host:5580/ws`) |
 | `RetryInterval` | TimeSpan | 30 s | Wait before connecting again after a failed or lost connection; zero or less uses the default |
 
 ```json
@@ -131,6 +131,7 @@ The controller's **Commission device** operation does the same from the subject 
 
 - A device that is already on your network, such as a device shared from Apple Home, Google Home or Alexa, or a bridge, is found on the network. In the other ecosystem, choose the option that turns on pairing mode or shares the device with another controller, and use the code it shows.
 - A new Wi-Fi or Thread device is commissioned over Bluetooth, which needs a Bluetooth adapter on the server (uncomment the Bluetooth lines of the compose service: the D-Bus mount, `BLUETOOTH_ADAPTER` and `NOBLE_BINDINGS: dbus`, which makes the server use the adapter through BlueZ) and the Wi-Fi credentials or the Thread dataset that the server hands to the device. When a QR code names only Bluetooth and one of them is missing, the panel says so, offers to set them and does not start.
+- A QR code that names neither Bluetooth nor the network, such as one that names only the device's own Wi-Fi access point, cannot be used: the server does not commission through that access point, so the panel and the operation say so and do not start.
 - A manual code does not say how the device can be found, so the server tries Bluetooth when it has an adapter.
 
 The panel and the operation report a failure in plain words, such as "The pairing code is not valid.", "No device found. Is it in pairing mode and on the same network?" or "The device rejected the pairing code."; the log holds the server's technical error.
@@ -202,7 +203,7 @@ The REST API of the Thread border router has no authentication either, returns t
 ## Troubleshooting
 
 - **"bind source path does not exist" when starting the profile**: `data/Matter/Server` is missing; create it with the setup command.
-- **Status `Error` with a message about the socket**: the `matter` profile is not running, or `data/Matter/Server` is not owned by user 1000. Fix the owner with `sudo chown -R 1000:1000 data/Matter/Server`. Check `docker compose --profile matter logs matter-server`.
+- **"The socket ... does not exist. Start the Matter server (compose profile `matter`)."**: the server is not running, or `data/Matter/Server` is not owned by user 1000, so it cannot create the socket. Start the profile with `docker compose --profile matter up -d`, fix the owner with `sudo chown -R 1000:1000 data/Matter/Server`, and check `docker compose --profile matter logs matter-server`.
 - **"The Matter server has schema version ..."**: the server is older than matterjs-server 1.6; update the image.
 - **Device not found during commissioning**: the device is not in pairing mode, or IPv6 or mDNS does not reach it. The server must run with host networking on the same network as the device.
 - **"bind source path does not exist" when starting the `thread` profile**: `data/Matter/Thread` is missing; create it with the command in [Start the border router](#start-the-border-router).

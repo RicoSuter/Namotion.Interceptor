@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using HomeBlaze.Abstractions.Devices.Light;
 using HomeBlaze.Abstractions.Sensors;
+using Namotion.Devices.Matter.Clusters;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Tracking;
 using Namotion.Matter.Clusters;
@@ -177,6 +178,22 @@ public class MatterDeviceMappingTests
         var arguments = (await session.Server.ReadRequestAsync("device_command"))["args"]!;
         Assert.Equal("moveToColor", arguments["command_name"]!.GetValue<string>());
         Assert.Equal(MatterConversions.ToChromaticity(MatterConversions.ToXy("#FF0000").X), arguments["payload"]!["colorX"]!.GetValue<ushort>());
+    }
+
+    [Fact]
+    public async Task WhenBitmapParameterIsLeftEmpty_ThenNoFlagsAreSent()
+    {
+        // Arrange
+        await using var session = await MatterTestSession.StartAsync(MatterNodeBuilder.CreateLight().Build());
+        var onOff = (OnOffCluster)session.Controller.Nodes[7].Devices[1].Clusters[OnOff.Id];
+
+        // Act
+        await onOff.OnWithTimedOffAsync(null, 100, 0);
+
+        // Assert
+        var arguments = (await session.Server.ReadRequestAsync("device_command"))["args"]!;
+        Assert.Equal("onWithTimedOff", arguments["command_name"]!.GetValue<string>());
+        Assert.Equal(0, arguments["payload"]!["onOffControl"]!.GetValue<int>());
     }
 
     [Fact]

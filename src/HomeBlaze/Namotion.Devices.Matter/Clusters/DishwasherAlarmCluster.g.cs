@@ -85,13 +85,13 @@ public partial class DishwasherAlarmCluster : MatterCluster, IObservable<Dishwas
 
     /// <summary>Invokes the Reset command (0x0000).</summary>
     [Operation(Title = "Reset")]
-    public Task ResetAsync(Definition.AlarmBitmap alarms, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.Reset, Definition.CommandNames.Reset, new Definition.ResetRequest { Alarms = alarms }, cancellationToken);
+    public Task ResetAsync(Definition.AlarmBitmap? alarms, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.Reset, Definition.CommandNames.Reset, new Definition.ResetRequest { Alarms = alarms ?? default }, cancellationToken);
 
     /// <summary>Invokes the ModifyEnabledAlarms command (0x0001).</summary>
     [Operation(Title = "Modify enabled alarms")]
-    public Task ModifyEnabledAlarmsAsync(Definition.AlarmBitmap mask, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.ModifyEnabledAlarms, Definition.CommandNames.ModifyEnabledAlarms, new Definition.ModifyEnabledAlarmsRequest { Mask = mask }, cancellationToken);
+    public Task ModifyEnabledAlarmsAsync(Definition.AlarmBitmap? mask, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.ModifyEnabledAlarms, Definition.CommandNames.ModifyEnabledAlarms, new Definition.ModifyEnabledAlarmsRequest { Mask = mask ?? default }, cancellationToken);
 }
 
 /// <summary>The Notify event (0x0000) of the DishwasherAlarm cluster.</summary>

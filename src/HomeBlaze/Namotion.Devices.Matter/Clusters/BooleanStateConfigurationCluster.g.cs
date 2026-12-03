@@ -120,13 +120,13 @@ public partial class BooleanStateConfigurationCluster : MatterCluster, IObservab
 
     /// <summary>Invokes the SuppressAlarm command (0x0000).</summary>
     [Operation(Title = "Suppress alarm")]
-    public Task SuppressAlarmAsync(Definition.AlarmModeBitmap alarmsToSuppress, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.SuppressAlarm, Definition.CommandNames.SuppressAlarm, new Definition.SuppressAlarmRequest { AlarmsToSuppress = alarmsToSuppress }, cancellationToken);
+    public Task SuppressAlarmAsync(Definition.AlarmModeBitmap? alarmsToSuppress, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.SuppressAlarm, Definition.CommandNames.SuppressAlarm, new Definition.SuppressAlarmRequest { AlarmsToSuppress = alarmsToSuppress ?? default }, cancellationToken);
 
     /// <summary>Invokes the EnableDisableAlarm command (0x0001).</summary>
     [Operation(Title = "Enable disable alarm")]
-    public Task EnableDisableAlarmAsync(Definition.AlarmModeBitmap alarmsToEnableDisable, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.EnableDisableAlarm, Definition.CommandNames.EnableDisableAlarm, new Definition.EnableDisableAlarmRequest { AlarmsToEnableDisable = alarmsToEnableDisable }, cancellationToken);
+    public Task EnableDisableAlarmAsync(Definition.AlarmModeBitmap? alarmsToEnableDisable, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.EnableDisableAlarm, Definition.CommandNames.EnableDisableAlarm, new Definition.EnableDisableAlarmRequest { AlarmsToEnableDisable = alarmsToEnableDisable ?? default }, cancellationToken);
 
     /// <summary>Writes the CurrentSensitivityLevel attribute (0x0000); the new value arrives as an attribute update.</summary>
     public Task SetCurrentSensitivityLevelAsync(byte value, CancellationToken cancellationToken = default)

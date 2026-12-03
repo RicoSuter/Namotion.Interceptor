@@ -258,8 +258,9 @@ public static class SubjectCodeWriter
         {
             var fields = command.Fields.Where(IsSimple).ToArray();
             var parameters = string.Concat(fields.Select(field =>
-                $"{SubjectTypes.GetParameterTypeName(field.Type, owner => QualifyOwner(owner, cluster))}{(field.IsNullable || field.IsOptional ? "?" : "")} {ParameterName(field.Name)}, "));
-            var initializers = fields.Select(field => $"{field.Name} = {SubjectTypes.GetParameterConversion(field.Type, ParameterName(field.Name))}");
+                $"{SubjectTypes.GetParameterTypeName(field.Type, owner => QualifyOwner(owner, cluster))}{(field.IsNullable || field.IsOptional || IsEmptyBitmap(field) ? "?" : "")} {ParameterName(field.Name)}, "));
+            var initializers = fields.Select(field =>
+                $"{field.Name} = {SubjectTypes.GetParameterConversion(field.Type, ParameterName(field.Name))}{(IsEmptyBitmap(field) ? " ?? default" : "")}");
             var payload = command.Payload is null ? "null" : $"new {GetTypeName(command.Payload, cluster)} {{ {string.Join(", ", initializers)} }}";
             WriteCommandMethod(writer, cluster, command, parameters, payload, GetOperationAttribute(cluster, command, operations));
         }
@@ -397,6 +398,10 @@ public static class SubjectCodeWriter
         // An optional field of another type, such as the PIN code of a door lock command, is sent absent by that
         // method; the method that takes the payload class sets it.
         => command.Fields.All(field => field.IsOptional || IsSimple(field));
+
+    // A mandatory bitmap parameter is nullable and null sends no flags, so that the operation dialog, which offers one
+    // flag at a time, can also send none.
+    private static bool IsEmptyBitmap(FieldDefinition field) => field.Type.Kind == TypeKind.Bitmap && !field.IsNullable && !field.IsOptional;
 
     private static bool IsSimple(FieldDefinition field) => SubjectTypes.GetParameterTypeName(field.Type, static owner => owner) is not null;
 
