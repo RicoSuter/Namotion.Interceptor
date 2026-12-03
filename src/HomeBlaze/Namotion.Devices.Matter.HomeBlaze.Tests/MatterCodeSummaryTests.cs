@@ -11,7 +11,6 @@ public class MatterCodeSummaryTests
     [InlineData(MatterDiscoveryCapabilities.OnNetwork, true, "The device can be found on the network. The Matter server searches it on the network.")]
     [InlineData(MatterDiscoveryCapabilities.OnNetwork | MatterDiscoveryCapabilities.Bluetooth, false, "The device can be found over Bluetooth or on the network. The Matter server searches it over Bluetooth and on the network.")]
     [InlineData(MatterDiscoveryCapabilities.Bluetooth, false, "The device can be found over Bluetooth. The Matter server searches it over Bluetooth and on the network.")]
-    [InlineData(MatterDiscoveryCapabilities.SoftAccessPoint, true, "The code names only the device's own Wi-Fi access point, which the Matter server does not use. The Matter server searches it on the network.")]
     public void WhenCodeIsAQrCode_ThenSummaryNamesItsMethodAndTheSearch(MatterDiscoveryCapabilities capabilities, bool networkOnly, string expectedMethod)
     {
         // Arrange
@@ -50,6 +49,21 @@ public class MatterCodeSummaryTests
 
         // Assert
         Assert.Equal("The device can be found over Bluetooth.", summary.Method);
+    }
+
+    [Theory]
+    [InlineData(MatterDiscoveryCapabilities.SoftAccessPoint, "The device can be found only through its own Wi-Fi access point.")]
+    [InlineData(MatterDiscoveryCapabilities.None, "The code names no way to find the device.")]
+    public void WhenCodeNamesNeitherBluetoothNorTheNetwork_ThenSummaryStatesOnlyWhatTheCodeNames(MatterDiscoveryCapabilities capabilities, string expectedMethod)
+    {
+        // Arrange: the plan's problem says that the Matter server cannot use it
+        var plan = new MatterCommissioningPlan(NetworkOnly: false, capabilities, Problem: "The code names neither Bluetooth nor the network.", [CreatePayload(capabilities)]);
+
+        // Act
+        var summary = MatterCodeSummary.Create(plan);
+
+        // Assert
+        Assert.Equal(expectedMethod, summary.Method);
     }
 
     [Fact]
