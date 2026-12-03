@@ -8,10 +8,10 @@ using Namotion.Interceptor.Tracking;
 
 namespace Namotion.Interceptor.Mcp.Tests.Tools;
 
-public class ValueFilterTests
+public class ValueTransformationTests
 {
     [Fact]
-    public async Task WhenAValueFilterIsConfigured_ThenGetPropertyReturnsTheFilteredValueAndAttributes()
+    public async Task WhenAValueTransformationIsConfigured_ThenGetPropertyReturnsTheTransformedValueAndAttributes()
     {
         // Arrange
         var room = CreateRoom();
@@ -25,7 +25,7 @@ public class ValueFilterTests
     }
 
     [Fact]
-    public async Task WhenAValueFilterIsConfigured_ThenBrowseListsTheFilteredValueAndAttributes()
+    public async Task WhenAValueTransformationIsConfigured_ThenBrowseListsTheTransformedValueAndAttributes()
     {
         // Arrange
         var room = CreateRoom();
@@ -41,7 +41,7 @@ public class ValueFilterTests
     }
 
     [Fact]
-    public async Task WhenAValueFilterIsConfigured_ThenSearchFiltersOnAndListsTheFilteredValue()
+    public async Task WhenAValueTransformationIsConfigured_ThenSearchFiltersOnAndListsTheTransformedValue()
     {
         // Arrange
         var room = CreateRoom();
@@ -56,7 +56,7 @@ public class ValueFilterTests
     }
 
     [Fact]
-    public async Task WhenAValueFilterIsConfigured_ThenSetPropertyReturnsTheFilteredPreviousValue()
+    public async Task WhenAValueTransformationIsConfigured_ThenSetPropertyReturnsTheTransformedPreviousValue()
     {
         // Arrange
         var room = CreateRoom();
@@ -70,7 +70,7 @@ public class ValueFilterTests
     }
 
     [Fact]
-    public void WhenSeveralValueFiltersAreConfigured_ThenApplyValueFiltersRunsThemInOrder()
+    public void WhenSeveralValueTransformationsAreConfigured_ThenApplyValueTransformationsRunsThemInOrder()
     {
         // Arrange
         var room = CreateRoom();
@@ -78,11 +78,11 @@ public class ValueFilterTests
         var configuration = new McpServerConfiguration
         {
             PathProvider = DefaultPathProvider.Instance,
-            ValueFilters = { new AppendingValueFilter("1"), new AppendingValueFilter("2") }
+            ValueTransformations = { new AppendingValueTransformation("1"), new AppendingValueTransformation("2") }
         };
 
         // Act
-        var value = configuration.ApplyValueFilters(name, name.GetValue());
+        var value = configuration.ApplyValueTransformations(name, name.GetValue());
 
         // Assert
         Assert.Equal("Kitchen12", value);
@@ -108,17 +108,17 @@ public class ValueFilterTests
     {
         PathProvider = DefaultPathProvider.Instance,
         IsReadOnly = false,
-        ValueFilters = { new TestValueFilter() }
+        ValueTransformations = { new TestValueTransformation() }
     };
 
-    private sealed class AppendingValueFilter(string suffix) : IMcpValueFilter
+    private sealed class AppendingValueTransformation(string suffix) : IMcpValueTransformation
     {
-        public object? Filter(RegisteredSubjectProperty member, object? value) => value + suffix;
+        public object? Transform(RegisteredSubjectProperty member, object? value) => value + suffix;
     }
 
-    private sealed class TestValueFilter : IMcpValueFilter
+    private sealed class TestValueTransformation : IMcpValueTransformation
     {
-        public object? Filter(RegisteredSubjectProperty member, object? value) => member.Name switch
+        public object? Transform(RegisteredSubjectProperty member, object? value) => member.Name switch
         {
             nameof(TestRoom.Temperature) => 0m,
             "Temperature@Unit" => "hidden",

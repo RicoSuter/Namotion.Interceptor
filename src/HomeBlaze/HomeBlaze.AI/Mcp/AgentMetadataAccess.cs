@@ -29,8 +29,8 @@ internal static class AgentMetadataAccess
     /// <summary>
     /// Gets the first 100 matches of SearchMetadata of a storage that the tools list, whose metadata member the access
     /// policy of <paramref name="configuration"/> allows to read at its path, as get_property reads it, and whose metadata
-    /// still matches the input arguments as the value filters of the configuration show it, and no match for a result of
-    /// SearchMetadata of a storage that is no array of matches; any other result is returned unchanged.
+    /// still matches the input arguments as the value transformations of the configuration show it, and no match for a
+    /// result of SearchMetadata of a storage that is no array of matches; any other result is returned unchanged.
     /// </summary>
     public static object? FilterSearchMetadataResult(
         RegisteredSubject subject, MethodMetadata method, object?[] arguments, object? result, McpServerConfiguration configuration)
@@ -159,8 +159,8 @@ internal static class AgentMetadataAccess
             IsMetadataReadable(configuration, storage, target, match.Path, match.Property);
     }
 
-    // A value filter can leave out the part of the metadata that matched, such as a hidden child in the order of a folder,
-    // so the match must hold for the metadata as the tools show it, or it confirms what they hide.
+    // A value transformation can leave out the part of the metadata that matched, such as a hidden child in the order of
+    // a folder, so the match must hold for the metadata as the tools show it, or it confirms what they hide.
     private static bool MatchesShownMetadata(
         RegisteredSubject storage, MetadataSearchMatch match, McpServerConfiguration configuration, string? tag, string? key, string? value)
     {
@@ -173,7 +173,7 @@ internal static class AgentMetadataAccess
             return false;
         }
 
-        var shown = configuration.ApplyValueFilters(member, metadata);
+        var shown = configuration.ApplyValueTransformations(member, metadata);
         return ReferenceEquals(shown, metadata) ||
             (shown is ImmutableDictionary<string, JsonElement> shownMetadata && MetadataSearch.IsMatch(shownMetadata, tag, key, value));
     }

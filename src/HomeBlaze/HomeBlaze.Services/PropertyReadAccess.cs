@@ -17,33 +17,34 @@ public static class PropertyReadAccess
     public static bool CanRead(RegisteredSubjectProperty property) => AccessOnFlow.Value?.CanRead?.Invoke(property) ?? true;
 
     /// <summary>
-    /// Gets the value of the property as it is shown on the current flow: its value after the value filter of the scope,
-    /// such as one that leaves out what the caller may not read. Call it only for a property <see cref="CanRead"/> allows.
+    /// Gets the value of the property as it is shown on the current flow: its value after the value transformation of the
+    /// scope, such as one that leaves out what the caller may not read. Call it only for a property
+    /// <see cref="CanRead"/> allows.
     /// </summary>
     /// <param name="property">The property whose value is shown.</param>
     public static object? GetValue(RegisteredSubjectProperty property)
     {
         var value = property.GetValue();
-        return AccessOnFlow.Value?.FilterValue is { } filterValue ? filterValue(property, value) : value;
+        return AccessOnFlow.Value?.TransformValue is { } transformValue ? transformValue(property, value) : value;
     }
 
     /// <summary>
-    /// Sets the read check and the value filter of the current flow until the returned scope is disposed, which restores
-    /// those before it. A caller that reads for someone sets them either way, so that those of the flow it runs on never
-    /// carry over.
+    /// Sets the read check and the value transformation of the current flow until the returned scope is disposed, which
+    /// restores those before it. A caller that reads for someone sets them either way, so that those of the flow it runs
+    /// on never carry over.
     /// </summary>
     /// <param name="canRead">Whether a property may be read; called concurrently and must not throw. Null allows every property.</param>
-    /// <param name="filterValue">Gets the value shown for a readable property from its value; called concurrently and
+    /// <param name="transformValue">Gets the value shown for a readable property from its value; called concurrently and
     /// must not throw. Null shows every value as it is.</param>
     public static IDisposable Enter(
-        Func<RegisteredSubjectProperty, bool>? canRead, Func<RegisteredSubjectProperty, object?, object?>? filterValue = null)
+        Func<RegisteredSubjectProperty, bool>? canRead, Func<RegisteredSubjectProperty, object?, object?>? transformValue = null)
     {
         var previous = AccessOnFlow.Value;
-        AccessOnFlow.Value = canRead is null && filterValue is null ? null : new Access(canRead, filterValue);
+        AccessOnFlow.Value = canRead is null && transformValue is null ? null : new Access(canRead, transformValue);
         return new Scope(previous);
     }
 
-    private sealed record Access(Func<RegisteredSubjectProperty, bool>? CanRead, Func<RegisteredSubjectProperty, object?, object?>? FilterValue);
+    private sealed record Access(Func<RegisteredSubjectProperty, bool>? CanRead, Func<RegisteredSubjectProperty, object?, object?>? TransformValue);
 
     private sealed class Scope(Access? previous) : IDisposable
     {

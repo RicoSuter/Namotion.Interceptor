@@ -19,9 +19,9 @@ namespace Namotion.Interceptor.Mcp.Abstractions
     {
         System.Collections.Generic.IEnumerable<Namotion.Interceptor.Mcp.Abstractions.McpTypeInfo> GetTypes();
     }
-    public interface IMcpValueFilter
+    public interface IMcpValueTransformation
     {
-        object? Filter(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member, object? value);
+        object? Transform(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member, object? value);
     }
     public static class McpAccessActions
     {
@@ -62,11 +62,11 @@ namespace Namotion.Interceptor.Mcp
         public System.Collections.Generic.IDictionary<string, string> ToolDescriptionAdditions { get; init; }
         public System.Collections.Generic.IList<Namotion.Interceptor.Mcp.Abstractions.IMcpToolProvider> ToolProviders { get; init; }
         public System.Collections.Generic.IList<Namotion.Interceptor.Mcp.Abstractions.IMcpTypeProvider> TypeProviders { get; init; }
-        public System.Collections.Generic.IList<Namotion.Interceptor.Mcp.Abstractions.IMcpValueFilter> ValueFilters { get; init; }
+        public System.Collections.Generic.IList<Namotion.Interceptor.Mcp.Abstractions.IMcpValueTransformation> ValueTransformations { get; init; }
     }
     public static class McpServerConfigurationExtensions
     {
-        public static object? ApplyValueFilters(this Namotion.Interceptor.Mcp.McpServerConfiguration configuration, Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member, object? value) { }
+        public static object? ApplyValueTransformations(this Namotion.Interceptor.Mcp.McpServerConfiguration configuration, Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member, object? value) { }
         public static bool IsAllowed(this Namotion.Interceptor.Mcp.McpServerConfiguration configuration, Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member, string action) { }
         [return: System.Runtime.CompilerServices.TupleElementNames(new string[] {
                 "Property",

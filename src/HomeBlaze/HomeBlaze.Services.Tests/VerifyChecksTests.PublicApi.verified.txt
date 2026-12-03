@@ -114,7 +114,7 @@ namespace HomeBlaze.Services
     public static class PropertyReadAccess
     {
         public static bool CanRead(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property) { }
-        public static System.IDisposable Enter(System.Func<Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty, bool>? canRead, System.Func<Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty, object?, object?>? filterValue = null) { }
+        public static System.IDisposable Enter(System.Func<Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty, bool>? canRead, System.Func<Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty, object?, object?>? transformValue = null) { }
         public static object? GetValue(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property) { }
     }
     public static class RegisteredSubjectMethodExtensions
