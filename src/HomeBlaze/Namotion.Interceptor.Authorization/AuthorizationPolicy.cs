@@ -213,12 +213,10 @@ public sealed class AuthorizationPolicy
     // path patterns, the tags, the type, and the paths, which are enumerated once per evaluation and only when a rule
     // with location-dependent patterns gets that far without a segment glob matching.
     private bool Matches(CompiledRule rule, ulong bit, bool isDeny, ref MatchContext context)
-    {
-        if ((rule.Actions & bit) == 0)
-        {
-            return false;
-        }
+        => (rule.Actions & bit) != 0 && MatchesSelectors(rule, isDeny, ref context);
 
+    private bool MatchesSelectors(CompiledRule rule, bool isDeny, ref MatchContext context)
+    {
         var matchesPaths = !rule.HasPaths;
         if (rule.SegmentGlobs is not null)
         {
