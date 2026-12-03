@@ -104,7 +104,7 @@ public partial class OnOffCluster : MatterCluster
     /// <summary>Invokes the OnWithTimedOff command (0x0042).</summary>
     [Operation(Title = "On with timed off")]
     public Task OnWithTimedOffAsync(Definition.OnOffControlBitmap? onOffControl, int onTime, int offWaitTime, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.OnWithTimedOff, Definition.CommandNames.OnWithTimedOff, new Definition.OnWithTimedOffRequest { OnOffControl = onOffControl ?? default, OnTime = ToUInt16(onTime, nameof(onTime)), OffWaitTime = ToUInt16(offWaitTime, nameof(offWaitTime)) }, cancellationToken);
+        => InvokeAsync(Definition.Commands.OnWithTimedOff, Definition.CommandNames.OnWithTimedOff, new Definition.OnWithTimedOffRequest { OnOffControl = onOffControl ?? 0, OnTime = ToUInt16(onTime, nameof(onTime)), OffWaitTime = ToUInt16(offWaitTime, nameof(offWaitTime)) }, cancellationToken);
 
     /// <summary>Writes the OnTime attribute (0x4001); the new value arrives as an attribute update.</summary>
     public Task SetOnTimeAsync(ushort value, CancellationToken cancellationToken = default)

@@ -126,6 +126,8 @@ namespace Namotion.Devices.Matter
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
         public System.Threading.Tasks.Task SetThreadDatasetAsync(string dataset, System.Threading.CancellationToken cancellationToken) { }
         public System.Threading.Tasks.Task SetWifiCredentialsAsync(string ssid, string password, System.Threading.CancellationToken cancellationToken) { }
+        public static string? GetServerUrlError(string? serverUrl) { }
+        public static bool IsSocketUrl(System.Uri url) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
     public class MatterDevice : HomeBlaze.Abstractions.Devices.IDeviceInfo, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Networking.IConnectionState, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged

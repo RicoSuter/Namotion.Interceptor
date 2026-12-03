@@ -29,7 +29,7 @@ Create a **Matter controller** (group Integrations). There is one per installati
 | Property | Type | Default | Description |
 |----------|------|---------|-------------|
 | `ServerUrl` | string | `unix:///data/Matter/Server/matter.sock` | The server's socket by its absolute path (`unix:///path`) or WebSocket URL (`ws://host:5580/ws`) |
-| `RetryInterval` | TimeSpan | 30 s | Wait before connecting again after a failed or lost connection; zero or less uses the default |
+| `RetryInterval` | TimeSpan | 30 s | Wait before connecting again after a failed or lost connection; zero or less uses the default, and at most about 24.8 days is waited |
 
 ```json
 {
@@ -203,7 +203,7 @@ The REST API of the Thread border router has no authentication either, returns t
 ## Troubleshooting
 
 - **"bind source path does not exist" when starting the profile**: `data/Matter/Server` is missing; create it with the setup command.
-- **"The socket ... does not exist. Start the Matter server (compose profile `matter`)."**: the server is not running, or `data/Matter/Server` is not owned by user 1000, so it cannot create the socket. Start the profile with `docker compose --profile matter up -d`, fix the owner with `sudo chown -R 1000:1000 data/Matter/Server`, and check `docker compose --profile matter logs matter-server`.
+- **"The socket ... does not exist. Start the Matter server (compose profile "matter")."**: the server is not running, or `data/Matter/Server` is not owned by user 1000, so it cannot create the socket. Start the profile with `docker compose --profile matter up -d`, fix the owner with `sudo chown -R 1000:1000 data/Matter/Server`, and check `docker compose --profile matter logs matter-server`.
 - **"The Matter server has schema version ..."**: the server is older than matterjs-server 1.6; update the image.
 - **Device not found during commissioning**: the device is not in pairing mode, or IPv6 or mDNS does not reach it. The server must run with host networking on the same network as the device.
 - **"bind source path does not exist" when starting the `thread` profile**: `data/Matter/Thread` is missing; create it with the command in [Start the border router](#start-the-border-router).

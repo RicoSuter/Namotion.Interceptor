@@ -408,97 +408,97 @@ public partial class ColorControlCluster : MatterCluster
     /// <summary>Invokes the MoveToHue command (0x0000).</summary>
     [Operation(Title = "Move to hue")]
     public Task MoveToHueAsync(int hue, Definition.DirectionEnum direction, int transitionTime, Definition.OptionsBitmap? optionsMask, Definition.OptionsBitmap? optionsOverride, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.MoveToHue, Definition.CommandNames.MoveToHue, new Definition.MoveToHueRequest { Hue = ToUInt8(hue, nameof(hue)), Direction = direction, TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask ?? default, OptionsOverride = optionsOverride ?? default }, cancellationToken);
+        => InvokeAsync(Definition.Commands.MoveToHue, Definition.CommandNames.MoveToHue, new Definition.MoveToHueRequest { Hue = ToUInt8(hue, nameof(hue)), Direction = direction, TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask ?? 0, OptionsOverride = optionsOverride ?? 0 }, cancellationToken);
 
     /// <summary>Invokes the MoveHue command (0x0001).</summary>
     [Operation(Title = "Move hue")]
     public Task MoveHueAsync(Definition.MoveModeEnum moveMode, int rate, Definition.OptionsBitmap? optionsMask, Definition.OptionsBitmap? optionsOverride, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.MoveHue, Definition.CommandNames.MoveHue, new Definition.MoveHueRequest { MoveMode = moveMode, Rate = ToUInt8(rate, nameof(rate)), OptionsMask = optionsMask ?? default, OptionsOverride = optionsOverride ?? default }, cancellationToken);
+        => InvokeAsync(Definition.Commands.MoveHue, Definition.CommandNames.MoveHue, new Definition.MoveHueRequest { MoveMode = moveMode, Rate = ToUInt8(rate, nameof(rate)), OptionsMask = optionsMask ?? 0, OptionsOverride = optionsOverride ?? 0 }, cancellationToken);
 
     /// <summary>Invokes the StepHue command (0x0002).</summary>
     [Operation(Title = "Step hue")]
     public Task StepHueAsync(Definition.StepModeEnum stepMode, int stepSize, int transitionTime, Definition.OptionsBitmap? optionsMask, Definition.OptionsBitmap? optionsOverride, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.StepHue, Definition.CommandNames.StepHue, new Definition.StepHueRequest { StepMode = stepMode, StepSize = ToUInt8(stepSize, nameof(stepSize)), TransitionTime = ToUInt8(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask ?? default, OptionsOverride = optionsOverride ?? default }, cancellationToken);
+        => InvokeAsync(Definition.Commands.StepHue, Definition.CommandNames.StepHue, new Definition.StepHueRequest { StepMode = stepMode, StepSize = ToUInt8(stepSize, nameof(stepSize)), TransitionTime = ToUInt8(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask ?? 0, OptionsOverride = optionsOverride ?? 0 }, cancellationToken);
 
     /// <summary>Invokes the MoveToSaturation command (0x0003).</summary>
     [Operation(Title = "Move to saturation")]
     public Task MoveToSaturationAsync(int saturation, int transitionTime, Definition.OptionsBitmap? optionsMask, Definition.OptionsBitmap? optionsOverride, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.MoveToSaturation, Definition.CommandNames.MoveToSaturation, new Definition.MoveToSaturationRequest { Saturation = ToUInt8(saturation, nameof(saturation)), TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask ?? default, OptionsOverride = optionsOverride ?? default }, cancellationToken);
+        => InvokeAsync(Definition.Commands.MoveToSaturation, Definition.CommandNames.MoveToSaturation, new Definition.MoveToSaturationRequest { Saturation = ToUInt8(saturation, nameof(saturation)), TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask ?? 0, OptionsOverride = optionsOverride ?? 0 }, cancellationToken);
 
     /// <summary>Invokes the MoveSaturation command (0x0004).</summary>
     [Operation(Title = "Move saturation")]
     public Task MoveSaturationAsync(Definition.MoveModeEnum moveMode, int rate, Definition.OptionsBitmap? optionsMask, Definition.OptionsBitmap? optionsOverride, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.MoveSaturation, Definition.CommandNames.MoveSaturation, new Definition.MoveSaturationRequest { MoveMode = moveMode, Rate = ToUInt8(rate, nameof(rate)), OptionsMask = optionsMask ?? default, OptionsOverride = optionsOverride ?? default }, cancellationToken);
+        => InvokeAsync(Definition.Commands.MoveSaturation, Definition.CommandNames.MoveSaturation, new Definition.MoveSaturationRequest { MoveMode = moveMode, Rate = ToUInt8(rate, nameof(rate)), OptionsMask = optionsMask ?? 0, OptionsOverride = optionsOverride ?? 0 }, cancellationToken);
 
     /// <summary>Invokes the StepSaturation command (0x0005).</summary>
     [Operation(Title = "Step saturation")]
     public Task StepSaturationAsync(Definition.StepModeEnum stepMode, int stepSize, int transitionTime, Definition.OptionsBitmap? optionsMask, Definition.OptionsBitmap? optionsOverride, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.StepSaturation, Definition.CommandNames.StepSaturation, new Definition.StepSaturationRequest { StepMode = stepMode, StepSize = ToUInt8(stepSize, nameof(stepSize)), TransitionTime = ToUInt8(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask ?? default, OptionsOverride = optionsOverride ?? default }, cancellationToken);
+        => InvokeAsync(Definition.Commands.StepSaturation, Definition.CommandNames.StepSaturation, new Definition.StepSaturationRequest { StepMode = stepMode, StepSize = ToUInt8(stepSize, nameof(stepSize)), TransitionTime = ToUInt8(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask ?? 0, OptionsOverride = optionsOverride ?? 0 }, cancellationToken);
 
     /// <summary>Invokes the MoveToHueAndSaturation command (0x0006).</summary>
     [Operation(Title = "Move to hue and saturation")]
     public Task MoveToHueAndSaturationAsync(int hue, int saturation, int transitionTime, Definition.OptionsBitmap? optionsMask, Definition.OptionsBitmap? optionsOverride, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.MoveToHueAndSaturation, Definition.CommandNames.MoveToHueAndSaturation, new Definition.MoveToHueAndSaturationRequest { Hue = ToUInt8(hue, nameof(hue)), Saturation = ToUInt8(saturation, nameof(saturation)), TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask ?? default, OptionsOverride = optionsOverride ?? default }, cancellationToken);
+        => InvokeAsync(Definition.Commands.MoveToHueAndSaturation, Definition.CommandNames.MoveToHueAndSaturation, new Definition.MoveToHueAndSaturationRequest { Hue = ToUInt8(hue, nameof(hue)), Saturation = ToUInt8(saturation, nameof(saturation)), TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask ?? 0, OptionsOverride = optionsOverride ?? 0 }, cancellationToken);
 
     /// <summary>Invokes the MoveToColor command (0x0007).</summary>
     [Operation(Title = "Move to color")]
     public Task MoveToColorAsync(int colorX, int colorY, int transitionTime, Definition.OptionsBitmap? optionsMask, Definition.OptionsBitmap? optionsOverride, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.MoveToColor, Definition.CommandNames.MoveToColor, new Definition.MoveToColorRequest { ColorX = ToUInt16(colorX, nameof(colorX)), ColorY = ToUInt16(colorY, nameof(colorY)), TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask ?? default, OptionsOverride = optionsOverride ?? default }, cancellationToken);
+        => InvokeAsync(Definition.Commands.MoveToColor, Definition.CommandNames.MoveToColor, new Definition.MoveToColorRequest { ColorX = ToUInt16(colorX, nameof(colorX)), ColorY = ToUInt16(colorY, nameof(colorY)), TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask ?? 0, OptionsOverride = optionsOverride ?? 0 }, cancellationToken);
 
     /// <summary>Invokes the MoveColor command (0x0008).</summary>
     [Operation(Title = "Move color")]
     public Task MoveColorAsync(int rateX, int rateY, Definition.OptionsBitmap? optionsMask, Definition.OptionsBitmap? optionsOverride, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.MoveColor, Definition.CommandNames.MoveColor, new Definition.MoveColorRequest { RateX = ToInt16(rateX, nameof(rateX)), RateY = ToInt16(rateY, nameof(rateY)), OptionsMask = optionsMask ?? default, OptionsOverride = optionsOverride ?? default }, cancellationToken);
+        => InvokeAsync(Definition.Commands.MoveColor, Definition.CommandNames.MoveColor, new Definition.MoveColorRequest { RateX = ToInt16(rateX, nameof(rateX)), RateY = ToInt16(rateY, nameof(rateY)), OptionsMask = optionsMask ?? 0, OptionsOverride = optionsOverride ?? 0 }, cancellationToken);
 
     /// <summary>Invokes the StepColor command (0x0009).</summary>
     [Operation(Title = "Step color")]
     public Task StepColorAsync(int stepX, int stepY, int transitionTime, Definition.OptionsBitmap? optionsMask, Definition.OptionsBitmap? optionsOverride, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.StepColor, Definition.CommandNames.StepColor, new Definition.StepColorRequest { StepX = ToInt16(stepX, nameof(stepX)), StepY = ToInt16(stepY, nameof(stepY)), TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask ?? default, OptionsOverride = optionsOverride ?? default }, cancellationToken);
+        => InvokeAsync(Definition.Commands.StepColor, Definition.CommandNames.StepColor, new Definition.StepColorRequest { StepX = ToInt16(stepX, nameof(stepX)), StepY = ToInt16(stepY, nameof(stepY)), TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask ?? 0, OptionsOverride = optionsOverride ?? 0 }, cancellationToken);
 
     /// <summary>Invokes the MoveToColorTemperature command (0x000A).</summary>
     [Operation(Title = "Move to color temperature")]
     public Task MoveToColorTemperatureAsync(int colorTemperatureMireds, int transitionTime, Definition.OptionsBitmap? optionsMask, Definition.OptionsBitmap? optionsOverride, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.MoveToColorTemperature, Definition.CommandNames.MoveToColorTemperature, new Definition.MoveToColorTemperatureRequest { ColorTemperatureMireds = ToUInt16(colorTemperatureMireds, nameof(colorTemperatureMireds)), TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask ?? default, OptionsOverride = optionsOverride ?? default }, cancellationToken);
+        => InvokeAsync(Definition.Commands.MoveToColorTemperature, Definition.CommandNames.MoveToColorTemperature, new Definition.MoveToColorTemperatureRequest { ColorTemperatureMireds = ToUInt16(colorTemperatureMireds, nameof(colorTemperatureMireds)), TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask ?? 0, OptionsOverride = optionsOverride ?? 0 }, cancellationToken);
 
     /// <summary>Invokes the EnhancedMoveToHue command (0x0040).</summary>
     [Operation(Title = "Enhanced move to hue")]
     public Task EnhancedMoveToHueAsync(int enhancedHue, Definition.DirectionEnum direction, int transitionTime, Definition.OptionsBitmap? optionsMask, Definition.OptionsBitmap? optionsOverride, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.EnhancedMoveToHue, Definition.CommandNames.EnhancedMoveToHue, new Definition.EnhancedMoveToHueRequest { EnhancedHue = ToUInt16(enhancedHue, nameof(enhancedHue)), Direction = direction, TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask ?? default, OptionsOverride = optionsOverride ?? default }, cancellationToken);
+        => InvokeAsync(Definition.Commands.EnhancedMoveToHue, Definition.CommandNames.EnhancedMoveToHue, new Definition.EnhancedMoveToHueRequest { EnhancedHue = ToUInt16(enhancedHue, nameof(enhancedHue)), Direction = direction, TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask ?? 0, OptionsOverride = optionsOverride ?? 0 }, cancellationToken);
 
     /// <summary>Invokes the EnhancedMoveHue command (0x0041).</summary>
     [Operation(Title = "Enhanced move hue")]
     public Task EnhancedMoveHueAsync(Definition.MoveModeEnum moveMode, int rate, Definition.OptionsBitmap? optionsMask, Definition.OptionsBitmap? optionsOverride, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.EnhancedMoveHue, Definition.CommandNames.EnhancedMoveHue, new Definition.EnhancedMoveHueRequest { MoveMode = moveMode, Rate = ToUInt16(rate, nameof(rate)), OptionsMask = optionsMask ?? default, OptionsOverride = optionsOverride ?? default }, cancellationToken);
+        => InvokeAsync(Definition.Commands.EnhancedMoveHue, Definition.CommandNames.EnhancedMoveHue, new Definition.EnhancedMoveHueRequest { MoveMode = moveMode, Rate = ToUInt16(rate, nameof(rate)), OptionsMask = optionsMask ?? 0, OptionsOverride = optionsOverride ?? 0 }, cancellationToken);
 
     /// <summary>Invokes the EnhancedStepHue command (0x0042).</summary>
     [Operation(Title = "Enhanced step hue")]
     public Task EnhancedStepHueAsync(Definition.StepModeEnum stepMode, int stepSize, int transitionTime, Definition.OptionsBitmap? optionsMask, Definition.OptionsBitmap? optionsOverride, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.EnhancedStepHue, Definition.CommandNames.EnhancedStepHue, new Definition.EnhancedStepHueRequest { StepMode = stepMode, StepSize = ToUInt16(stepSize, nameof(stepSize)), TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask ?? default, OptionsOverride = optionsOverride ?? default }, cancellationToken);
+        => InvokeAsync(Definition.Commands.EnhancedStepHue, Definition.CommandNames.EnhancedStepHue, new Definition.EnhancedStepHueRequest { StepMode = stepMode, StepSize = ToUInt16(stepSize, nameof(stepSize)), TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask ?? 0, OptionsOverride = optionsOverride ?? 0 }, cancellationToken);
 
     /// <summary>Invokes the EnhancedMoveToHueAndSaturation command (0x0043).</summary>
     [Operation(Title = "Enhanced move to hue and saturation")]
     public Task EnhancedMoveToHueAndSaturationAsync(int enhancedHue, int saturation, int transitionTime, Definition.OptionsBitmap? optionsMask, Definition.OptionsBitmap? optionsOverride, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.EnhancedMoveToHueAndSaturation, Definition.CommandNames.EnhancedMoveToHueAndSaturation, new Definition.EnhancedMoveToHueAndSaturationRequest { EnhancedHue = ToUInt16(enhancedHue, nameof(enhancedHue)), Saturation = ToUInt8(saturation, nameof(saturation)), TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask ?? default, OptionsOverride = optionsOverride ?? default }, cancellationToken);
+        => InvokeAsync(Definition.Commands.EnhancedMoveToHueAndSaturation, Definition.CommandNames.EnhancedMoveToHueAndSaturation, new Definition.EnhancedMoveToHueAndSaturationRequest { EnhancedHue = ToUInt16(enhancedHue, nameof(enhancedHue)), Saturation = ToUInt8(saturation, nameof(saturation)), TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)), OptionsMask = optionsMask ?? 0, OptionsOverride = optionsOverride ?? 0 }, cancellationToken);
 
     /// <summary>Invokes the ColorLoopSet command (0x0044).</summary>
     [Operation(Title = "Color loop set")]
-    public Task ColorLoopSetAsync(Definition.UpdateFlagsBitmap? updateFlags, Definition.ColorLoopActionEnum action, Definition.ColorLoopDirectionEnum direction, int time, int startHue, Definition.OptionsBitmap? optionsMask, Definition.OptionsBitmap? optionsOverride, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.ColorLoopSet, Definition.CommandNames.ColorLoopSet, new Definition.ColorLoopSetRequest { UpdateFlags = updateFlags ?? default, Action = action, Direction = direction, Time = ToUInt16(time, nameof(time)), StartHue = ToUInt16(startHue, nameof(startHue)), OptionsMask = optionsMask ?? default, OptionsOverride = optionsOverride ?? default }, cancellationToken);
+    public Task ColorLoopSetAsync(Definition.UpdateFlagsBitmap updateFlags, Definition.ColorLoopActionEnum action, Definition.ColorLoopDirectionEnum direction, int time, int startHue, Definition.OptionsBitmap? optionsMask, Definition.OptionsBitmap? optionsOverride, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.ColorLoopSet, Definition.CommandNames.ColorLoopSet, new Definition.ColorLoopSetRequest { UpdateFlags = updateFlags, Action = action, Direction = direction, Time = ToUInt16(time, nameof(time)), StartHue = ToUInt16(startHue, nameof(startHue)), OptionsMask = optionsMask ?? 0, OptionsOverride = optionsOverride ?? 0 }, cancellationToken);
 
     /// <summary>Invokes the StopMoveStep command (0x0047).</summary>
     [Operation(Title = "Stop move step")]
     public Task StopMoveStepAsync(Definition.OptionsBitmap? optionsMask, Definition.OptionsBitmap? optionsOverride, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.StopMoveStep, Definition.CommandNames.StopMoveStep, new Definition.StopMoveStepRequest { OptionsMask = optionsMask ?? default, OptionsOverride = optionsOverride ?? default }, cancellationToken);
+        => InvokeAsync(Definition.Commands.StopMoveStep, Definition.CommandNames.StopMoveStep, new Definition.StopMoveStepRequest { OptionsMask = optionsMask ?? 0, OptionsOverride = optionsOverride ?? 0 }, cancellationToken);
 
     /// <summary>Invokes the MoveColorTemperature command (0x004B).</summary>
     [Operation(Title = "Move color temperature")]
     public Task MoveColorTemperatureAsync(Definition.MoveModeEnum moveMode, int rate, int colorTemperatureMinimumMireds, int colorTemperatureMaximumMireds, Definition.OptionsBitmap? optionsMask, Definition.OptionsBitmap? optionsOverride, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.MoveColorTemperature, Definition.CommandNames.MoveColorTemperature, new Definition.MoveColorTemperatureRequest { MoveMode = moveMode, Rate = ToUInt16(rate, nameof(rate)), ColorTemperatureMinimumMireds = ToUInt16(colorTemperatureMinimumMireds, nameof(colorTemperatureMinimumMireds)), ColorTemperatureMaximumMireds = ToUInt16(colorTemperatureMaximumMireds, nameof(colorTemperatureMaximumMireds)), OptionsMask = optionsMask ?? default, OptionsOverride = optionsOverride ?? default }, cancellationToken);
+        => InvokeAsync(Definition.Commands.MoveColorTemperature, Definition.CommandNames.MoveColorTemperature, new Definition.MoveColorTemperatureRequest { MoveMode = moveMode, Rate = ToUInt16(rate, nameof(rate)), ColorTemperatureMinimumMireds = ToUInt16(colorTemperatureMinimumMireds, nameof(colorTemperatureMinimumMireds)), ColorTemperatureMaximumMireds = ToUInt16(colorTemperatureMaximumMireds, nameof(colorTemperatureMaximumMireds)), OptionsMask = optionsMask ?? 0, OptionsOverride = optionsOverride ?? 0 }, cancellationToken);
 
     /// <summary>Invokes the StepColorTemperature command (0x004C).</summary>
     [Operation(Title = "Step color temperature")]
     public Task StepColorTemperatureAsync(Definition.StepModeEnum stepMode, int stepSize, int transitionTime, int colorTemperatureMinimumMireds, int colorTemperatureMaximumMireds, Definition.OptionsBitmap? optionsMask, Definition.OptionsBitmap? optionsOverride, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.StepColorTemperature, Definition.CommandNames.StepColorTemperature, new Definition.StepColorTemperatureRequest { StepMode = stepMode, StepSize = ToUInt16(stepSize, nameof(stepSize)), TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)), ColorTemperatureMinimumMireds = ToUInt16(colorTemperatureMinimumMireds, nameof(colorTemperatureMinimumMireds)), ColorTemperatureMaximumMireds = ToUInt16(colorTemperatureMaximumMireds, nameof(colorTemperatureMaximumMireds)), OptionsMask = optionsMask ?? default, OptionsOverride = optionsOverride ?? default }, cancellationToken);
+        => InvokeAsync(Definition.Commands.StepColorTemperature, Definition.CommandNames.StepColorTemperature, new Definition.StepColorTemperatureRequest { StepMode = stepMode, StepSize = ToUInt16(stepSize, nameof(stepSize)), TransitionTime = ToUInt16(transitionTime, nameof(transitionTime)), ColorTemperatureMinimumMireds = ToUInt16(colorTemperatureMinimumMireds, nameof(colorTemperatureMinimumMireds)), ColorTemperatureMaximumMireds = ToUInt16(colorTemperatureMaximumMireds, nameof(colorTemperatureMaximumMireds)), OptionsMask = optionsMask ?? 0, OptionsOverride = optionsOverride ?? 0 }, cancellationToken);
 
     /// <summary>Writes the Options attribute (0x000F); the new value arrives as an attribute update.</summary>
     public Task SetOptionsAsync(Definition.OptionsBitmap value, CancellationToken cancellationToken = default)

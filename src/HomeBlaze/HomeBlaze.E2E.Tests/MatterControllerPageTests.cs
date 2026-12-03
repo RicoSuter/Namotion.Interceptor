@@ -279,6 +279,33 @@ public class MatterControllerPageTests
     }
 
     [Fact]
+    public async Task WhenACodeNamesOnlyTheDevicesAccessPoint_ThenThePanelSaysSoWithoutOfferingCredentials()
+    {
+        // Arrange
+        await using var server = await StartServerAsync(new() { ["parse_onboarding_payload"] = () => CreateQrPayload(capabilities: 1) });
+        var (name, controller) = await AddControllerAsync(server);
+        try
+        {
+            var page = await OpenReadyPageAsync(name);
+
+            // Act
+            await StartAddingAsync(page, "MT:Y.K900C415FRI436C00");
+
+            // Assert
+            await Assertions.Expect(page.GetByTestId("matter-add-result")).ToContainTextAsync("names neither Bluetooth nor the network");
+            await Assertions.Expect(page.GetByTestId("matter-add-set-credentials")).ToHaveCountAsync(0);
+            while (server.Requests.Reader.TryRead(out var request))
+            {
+                Assert.NotEqual("commission_with_code", request["command"]!.GetValue<string>());
+            }
+        }
+        finally
+        {
+            _fixture.RemoveSubjectFromRoot(name, controller);
+        }
+    }
+
+    [Fact]
     public async Task WhenCommissioningSucceeds_ThenTheNewNodeIsSelectedAndMarkedOnceItArrives()
     {
         // Arrange

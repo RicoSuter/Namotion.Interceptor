@@ -24,7 +24,10 @@ internal sealed record MatterCodeSummary(string? Identity, string Method)
             (true, true) => "The device can be found over Bluetooth or on the network.",
             (true, false) => "The device can be found over Bluetooth.",
             (false, true) => "The device can be found on the network.",
-            _ => "The code names only the device's own Wi-Fi access point, which the Matter server does not use."
+
+            // The plan's problem says that the Matter server cannot use this, so the summary only states it.
+            _ when (capabilities & MatterDiscoveryCapabilities.SoftAccessPoint) != 0 => "The device can be found only through its own Wi-Fi access point.",
+            _ => "The code names no way to find the device."
         };
 
         return new MatterCodeSummary(GetIdentity(plan.Payloads), method + search);

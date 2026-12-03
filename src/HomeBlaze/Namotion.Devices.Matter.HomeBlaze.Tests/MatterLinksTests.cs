@@ -29,22 +29,4 @@ public class MatterLinksTests
         // Assert
         Assert.Null(url);
     }
-
-    [Theory]
-    [InlineData("unix:///data/Matter/Server/matter.sock", null)]
-    [InlineData("ws://192.168.1.20:5580/ws", null)]
-    [InlineData("wss://matter.example.com/ws", null)]
-    [InlineData("unix:relative.sock", "Enter the socket as an absolute path: unix:///path/to/socket.")]
-    [InlineData("unix://data/Matter/Server/matter.sock", "Enter the socket as an absolute path: unix:///path/to/socket.")]
-    [InlineData("http://192.168.1.20:5580/ws", "Enter a unix://, ws:// or wss:// URL.")]
-    [InlineData("not a url", "Enter a unix://, ws:// or wss:// URL.")]
-    [InlineData(null, "Enter a unix://, ws:// or wss:// URL.")]
-    public void WhenServerUrlIsChecked_ThenOnlyAnAbsoluteSocketOrAWebSocketIsAccepted(string? serverUrl, string? expectedError)
-    {
-        // Act
-        var error = MatterLinks.GetServerUrlError(serverUrl);
-
-        // Assert
-        Assert.Equal(expectedError, error);
-    }
 }

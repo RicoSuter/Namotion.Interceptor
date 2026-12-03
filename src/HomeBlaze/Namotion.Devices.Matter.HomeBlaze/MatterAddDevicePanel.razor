@@ -93,8 +93,10 @@
             _summary = MatterCodeSummary.Create(plan);
             if (plan.Problem is { } problem)
             {
-                // With Bluetooth on the server, the only problem a plan reports is missing Wi-Fi credentials and Thread dataset.
-                _result = new Result(Severity.Warning, problem, OffersCredentials: Controller.IsBluetoothEnabled == true);
+                // With Bluetooth on the server, a code that names Bluetooth fails only for missing Wi-Fi credentials and Thread
+                // dataset; a code that names neither Bluetooth nor the network fails whatever is set.
+                var needsCredentials = Controller.IsBluetoothEnabled == true && (plan.Capabilities & Namotion.Matter.MatterDiscoveryCapabilities.Bluetooth) != 0;
+                _result = new Result(Severity.Warning, problem, OffersCredentials: needsCredentials);
                 return;
             }
 

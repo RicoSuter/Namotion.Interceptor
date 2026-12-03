@@ -22,6 +22,34 @@ public class GeneratedSubjectTests
     }
 
     [Theory]
+    [InlineData("OnOff.OnWithTimedOff.OnTime")]
+    [InlineData("OnOff.OnWithTimedOff.NoSuchField")]
+    [InlineData("OnOff.NoSuchCommand.OnOffControl")]
+    [InlineData("OnOff.OnWithTimedOff")]
+    public void WhenOptionalBitmapNamesNoBitmapField_ThenGenerationFails(string entry)
+    {
+        // Arrange
+        var operations = new OperationLists { OptionalBitmaps = [entry] };
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidDataException>(() => SubjectCodeWriter.Generate(DataModelLoader.LoadBuiltIn(), operations));
+        Assert.Contains(entry, exception.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(typeof(BooleanStateConfigurationCluster), nameof(BooleanStateConfigurationCluster.EnableDisableAlarmAsync))]
+    [InlineData(typeof(TemperatureAlarmCluster), nameof(TemperatureAlarmCluster.ModifyEnabledAlarmsAsync))]
+    public void WhenCommandTakesAMandatoryBitmap_ThenItsParameterIsRequired(Type clusterType, string methodName)
+    {
+        // Act
+        var parameter = clusterType.GetMethod(methodName)!.GetParameters()[0];
+
+        // Assert
+        Assert.True(parameter.ParameterType.IsEnum);
+        Assert.False(parameter.HasDefaultValue);
+    }
+
+    [Theory]
     [InlineData(typeof(OnOffCluster), nameof(OnOffCluster.OnAsync), true, false)]
     [InlineData(typeof(LevelControlCluster), nameof(LevelControlCluster.MoveToLevelWithOnOffAsync), true, false)]
     [InlineData(typeof(DoorLockCluster), nameof(DoorLockCluster.UnlockDoorAsync), true, true)]

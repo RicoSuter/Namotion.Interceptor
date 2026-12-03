@@ -1,3 +1,4 @@
+using System.Net.Sockets;
 using System.Net.WebSockets;
 using Microsoft.Extensions.Logging;
 using Namotion.Devices.Matter.Clusters;
@@ -48,11 +49,25 @@ internal sealed class MatterEventApplier(MatterController controller, ILogger lo
         {
             return await MatterServerController.ConnectAsync(serverUrl, logger: logger, cancellationToken: cancellationToken);
         }
-        catch (WebSocketException exception) when (serverUrl.Scheme == "unix" && !File.Exists(serverUrl.AbsolutePath))
+        catch (WebSocketException exception) when (serverUrl.Scheme == "unix" && IsMissingSocket(exception))
         {
             // The socket client only reports that it could not connect.
-            throw new WebSocketException($"The socket {serverUrl.AbsolutePath} does not exist. Start the Matter server (compose profile `matter`).", exception);
+            throw new WebSocketException($"The socket {serverUrl.LocalPath} does not exist. Start the Matter server (compose profile \"matter\").", exception);
         }
+    }
+
+    /// <summary>Gets whether connecting to a Unix domain socket failed because no socket file exists at its path.</summary>
+    private static bool IsMissingSocket(Exception exception)
+    {
+        for (var inner = exception.InnerException; inner is not null; inner = inner.InnerException)
+        {
+            if (inner is SocketException socketException)
+            {
+                return socketException.SocketErrorCode == SocketError.AddressNotAvailable;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>
