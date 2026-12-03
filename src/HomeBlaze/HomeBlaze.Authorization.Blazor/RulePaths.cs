@@ -12,33 +12,34 @@ namespace HomeBlaze.Authorization.Blazor;
 internal static class RulePaths
 {
     /// <summary>
-    /// Gets the path of a member as path patterns match it, such as <c>/Devices/Kitchen/Temperature</c>, or null when
+    /// Gets the path of a member as path patterns match it, such as <c>Devices/Kitchen/Temperature</c>, or null when
     /// its subject has no path. Of a subject with several paths, the first is given.
     /// </summary>
     public static string? GetMemberPath(RegisteredSubjectProperty member, PathProviderBase pathProvider)
     {
-        if (GetSubjectPathPrefix(member.Parent, pathProvider) is not { } subjectPath)
+        if (GetSubjectPath(member.Parent, pathProvider) is not { } subjectPath)
         {
             return null;
         }
 
         // As the policy names a member: the provider's segment, or the browse name when the provider excludes it.
         var segment = pathProvider.TryGetPropertySegment(member, out var providerSegment) ? providerSegment : member.BrowseName;
-        return string.Concat(subjectPath, pathProvider.PathSeparator.ToString(), segment);
+        return subjectPath.Length == 0 ? segment : string.Concat(subjectPath, pathProvider.PathSeparator.ToString(), segment);
     }
 
     /// <summary>
     /// Gets the pattern a path picked in the subject tree, a canonical path, starts as: <c>/**</c> appended to the path of
-    /// a subject or of a member that can hold subjects, so that it covers what is below; the path of any other member,
-    /// as patterns spell it; or the path as given when it names neither.
+    /// a subject or of a member that can hold subjects, so that it covers what is below, and <c>**</c> for the root; the
+    /// path of any other member, as patterns spell it; or the path as given, without its leading separator, when it
+    /// names neither.
     /// </summary>
     public static string GetPickedPattern(string path, SubjectPathResolver pathResolver, PathProviderBase pathProvider)
     {
         var separator = pathProvider.PathSeparator.ToString();
         if (pathResolver.ResolveSubject(path, PathStyle.Canonical)?.TryGetRegisteredSubject() is { } subject &&
-            GetSubjectPathPrefix(subject, pathProvider) is { } subjectPath)
+            GetSubjectPath(subject, pathProvider) is { } subjectPath)
         {
-            return string.Concat(subjectPath, separator, "**");
+            return subjectPath.Length == 0 ? "**" : string.Concat(subjectPath, separator, "**");
         }
 
         if (ResolveMember(path, pathResolver) is { } member && GetMemberPath(member, pathProvider) is { } memberPath)
@@ -46,7 +47,7 @@ internal static class RulePaths
             return member.CanContainSubjects ? string.Concat(memberPath, separator, "**") : memberPath;
         }
 
-        return path;
+        return path.StartsWith('/') ? path[1..] : path;
     }
 
     /// <summary>
@@ -72,8 +73,8 @@ internal static class RulePaths
     public static bool IsMarker(RegisteredSubjectProperty member) =>
         member.IsAttribute && member.AttributeMetadata.AttributeName is KnownAttributes.State or KnownAttributes.Configuration;
 
-    // The path with its leading separator, empty for a subject without parents, or null when it has none.
-    private static string? GetSubjectPathPrefix(RegisteredSubject subject, PathProviderBase pathProvider)
+    // The path as patterns spell it, without a leading separator, empty for a subject without parents, or null when it has none.
+    private static string? GetSubjectPath(RegisteredSubject subject, PathProviderBase pathProvider)
     {
         var parents = subject.Parents;
         if (parents.Length == 0)
@@ -82,7 +83,6 @@ internal static class RulePaths
         }
 
         var parent = parents[0];
-        var path = parent.Property.TryGetPath(pathProvider, rootSubject: null, parent.Index);
-        return path is null ? null : pathProvider.PathSeparator + path;
+        return parent.Property.TryGetPath(pathProvider, rootSubject: null, parent.Index);
     }
 }

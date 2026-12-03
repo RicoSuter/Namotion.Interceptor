@@ -51,9 +51,9 @@ public sealed class RolePreviewTests : RoleEditorTestContext
         await ChoosePathAsync(component, "/Devices/Child");
 
         // Assert
-        Assert.Equal("/Devices/Child/Temperature", component.Find("[data-testid='role-preview-path-Temperature']").TextContent.Trim());
-        Assert.Equal("/Devices/Child/Start", component.Find("[data-testid='role-preview-path-Start']").TextContent.Trim());
-        Assert.Equal("/Devices/Child/Minimum", component.Find("[data-testid='role-preview-path-Temperature@Minimum']").TextContent.Trim());
+        Assert.Equal("Devices/Child/Temperature", component.Find("[data-testid='role-preview-path-Temperature']").TextContent.Trim());
+        Assert.Equal("Devices/Child/Start", component.Find("[data-testid='role-preview-path-Start']").TextContent.Trim());
+        Assert.Equal("Devices/Child/Minimum", component.Find("[data-testid='role-preview-path-Temperature@Minimum']").TextContent.Trim());
         Assert.Contains("role-preview-member-path", component.Find("[data-testid='role-preview-path-Start']").ClassName);
     }
 
@@ -93,7 +93,7 @@ public sealed class RolePreviewTests : RoleEditorTestContext
 
         // Assert
         const string expected =
-            "Denied by kitchen: deny write · paths: /Devices/* · members: Temperature. " +
+            "Denied by kitchen: deny write · paths: Devices/Temperature. " +
             "It overrides kitchen: allow read, write.";
         Assert.Equal($"Temperature, write: {expected}", component.Find("[data-testid='role-preview-explanation']").TextContent.Trim());
         Assert.Contains(component.FindComponents<MudTooltip>(), tooltip => tooltip.Instance.Text == expected);

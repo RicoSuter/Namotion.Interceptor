@@ -15,6 +15,8 @@ namespace HomeBlaze.Authorization.Tests;
 
 public sealed class AuthorizationServiceTests : IDisposable
 {
+    private const string PlainPattern = "**/" + nameof(TagTestSubject.Plain);
+
     private readonly IInterceptorSubjectContext _context;
     private readonly AuthorizationService _service;
     private readonly TestRoot _root;
@@ -175,7 +177,7 @@ public sealed class AuthorizationServiceTests : IDisposable
     public async Task WhenARoleHasABadPattern_ThenPrincipalsNamingItAreDeniedAndItsStatusIsSetWhileOtherRolesWork()
     {
         // Arrange
-        var bad = new Role { Allow = [new PermissionRule { Paths = ["Home"], Actions = [PermissionAction.Read] }] };
+        var bad = new Role { Allow = [new PermissionRule { Paths = ["/Home"], Actions = [PermissionAction.Read] }] };
         var good = new Role { Allow = [ReadPlain()] };
         AddAuthorization(("bad", bad), ("good", good));
 
@@ -193,46 +195,30 @@ public sealed class AuthorizationServiceTests : IDisposable
     }
 
     [Theory]
-    [InlineData("Home/**")]
-    [InlineData("Home")]
-    public async Task WhenAPatternDoesNotStartWithTheSeparator_ThenTheRoleIsDeniedAndItsStatusSaysItMustStartWithIt(string pattern)
+    [InlineData("/Home/**")]
+    [InlineData("/Home")]
+    [InlineData("/")]
+    public async Task WhenAPatternStartsWithTheSeparator_ThenTheRoleIsDeniedAndItsStatusSaysToRemoveIt(string pattern)
     {
         // Arrange
-        var role = new Role { Deny = [new PermissionRule { Paths = ["/Home/**", pattern], Actions = [PermissionAction.Read] }] };
+        var role = new Role { Deny = [new PermissionRule { Paths = ["Home/**", pattern], Actions = [PermissionAction.Read] }] };
         AddAuthorization(("custom", role));
 
         // Act
         var result = _service.GetPolicy(["custom"]);
 
         // Assert
-        var expected = $"Path pattern '{pattern}' of role 'custom' must start with the path separator '/'.";
+        var expected = $"Path pattern '{pattern}' of role 'custom' starts with the path separator '/'; patterns start at the root, so remove the leading separator.";
         Assert.Same(AuthorizationPolicy.DenyAll, result.Policy);
         Assert.Equal(expected, result.Error);
         await StatusAssert.EqualAsync(expected, () => role.Status);
     }
 
     [Fact]
-    public async Task WhenAPatternIsTheSeparatorAlone_ThenTheRoleIsDeniedWithAHintThatStartsWithTheSeparator()
+    public async Task WhenAnIncludedRoleHasAPatternThatStartsWithTheSeparator_ThenPrincipalsOfTheIncludingRoleAreDenied()
     {
         // Arrange
-        var role = new Role { Deny = [new PermissionRule { Paths = ["/"], Actions = [PermissionAction.Read] }] };
-        AddAuthorization(("custom", role));
-
-        // Act
-        var result = _service.GetPolicy(["custom"]);
-
-        // Assert
-        Assert.Same(AuthorizationPolicy.DenyAll, result.Policy);
-        await StatusAssert.EqualAsync(
-            "Path pattern '/' of role 'custom' matches no member; use '/**' for the subject and everything below it, or '/*' for its members.",
-            () => role.Status);
-    }
-
-    [Fact]
-    public async Task WhenAnIncludedRoleHasAPatternWithoutTheSeparator_ThenPrincipalsOfTheIncludingRoleAreDenied()
-    {
-        // Arrange
-        var included = new Role { Allow = [new PermissionRule { Paths = ["Home/**"], Actions = [PermissionAction.Read] }] };
+        var included = new Role { Allow = [new PermissionRule { Paths = ["/Home/**"], Actions = [PermissionAction.Read] }] };
         var including = new Role { Includes = ["included"], Allow = [ReadPlain()] };
         AddAuthorization(("included", included), ("including", including));
 
@@ -241,7 +227,7 @@ public sealed class AuthorizationServiceTests : IDisposable
 
         // Assert
         Assert.Same(AuthorizationPolicy.DenyAll, result.Policy);
-        Assert.Equal("Path pattern 'Home/**' of role 'included' must start with the path separator '/'.", result.Error);
+        Assert.Equal("Path pattern '/Home/**' of role 'included' starts with the path separator '/'; patterns start at the root, so remove the leading separator.", result.Error);
         await StatusAssert.EqualAsync(result.Error, () => including.Status);
     }
 
@@ -290,7 +276,7 @@ public sealed class AuthorizationServiceTests : IDisposable
     public async Task WhenACustomRoleHasABuiltInName_ThenItIsNotUsedAndItsStatusSaysTheNameIsReserved()
     {
         // Arrange
-        var reserved = new Role { Allow = [new PermissionRule { Members = [nameof(TagTestSubject.Plain)], Actions = [PermissionAction.Write] }] };
+        var reserved = new Role { Allow = [new PermissionRule { Paths = [PlainPattern], Actions = [PermissionAction.Write] }] };
         AddAuthorization(("reader", reserved));
 
         // Act
@@ -778,7 +764,7 @@ public sealed class AuthorizationServiceTests : IDisposable
         await StatusAssert.EqualAsync(null, () => role.Status);
 
         // Act
-        role.Allow = [new PermissionRule { Paths = ["Home"], Actions = [PermissionAction.Read] }];
+        role.Allow = [new PermissionRule { Paths = ["/Home"], Actions = [PermissionAction.Read] }];
 
         // Assert
         await StatusAssert.ContainsAsync("'custom'", () => role.Status);
@@ -810,7 +796,7 @@ public sealed class AuthorizationServiceTests : IDisposable
         var role = new Role
         {
             Allow = [ReadPlain()],
-            Deny = [new PermissionRule { Paths = ["/Kitchen"], Actions = [PermissionAction.Read] }]
+            Deny = [new PermissionRule { Paths = ["Kitchen"], Actions = [PermissionAction.Read] }]
         };
         AddAuthorizationWithKitchen(("custom", role));
 
@@ -822,7 +808,7 @@ public sealed class AuthorizationServiceTests : IDisposable
         Assert.NotSame(AuthorizationPolicy.DenyAll, result.Policy);
         Assert.True(result.Policy.CanRead(Member(nameof(TagTestSubject.Plain))));
         await StatusAssert.EqualAsync(
-            "Path pattern '/Kitchen' names a subject, not a member, and matches nothing; use '/Kitchen/**' for the subject and everything below it, or '/Kitchen/*' for its members.",
+            "Path pattern 'Kitchen' names a subject, not a member, and matches nothing; use 'Kitchen/**' for the subject and everything below it, or 'Kitchen/*' for its members.",
             () => role.Warning);
         await StatusAssert.EqualAsync(null, () => role.Status);
     }
@@ -833,8 +819,8 @@ public sealed class AuthorizationServiceTests : IDisposable
         // Arrange
         var role = new Role
         {
-            Allow = [new PermissionRule { Paths = ["/Kitchen", "/Authorization"], Actions = [PermissionAction.Read] }],
-            Deny = [new PermissionRule { Paths = ["/Kitchen"], Actions = [PermissionAction.Read] }]
+            Allow = [new PermissionRule { Paths = ["Kitchen", "Authorization"], Actions = [PermissionAction.Read] }],
+            Deny = [new PermissionRule { Paths = ["Kitchen"], Actions = [PermissionAction.Read] }]
         };
         AddAuthorizationWithKitchen(("custom", role));
 
@@ -843,17 +829,17 @@ public sealed class AuthorizationServiceTests : IDisposable
 
         // Assert
         await StatusAssert.EqualAsync(
-            "Path pattern '/Kitchen' names a subject, not a member, and matches nothing; use '/Kitchen/**' for the subject and everything below it, or '/Kitchen/*' for its members. " +
-            "Path pattern '/Authorization' names a subject, not a member, and matches nothing; use '/Authorization/**' for the subject and everything below it, or '/Authorization/*' for its members.",
+            "Path pattern 'Kitchen' names a subject, not a member, and matches nothing; use 'Kitchen/**' for the subject and everything below it, or 'Kitchen/*' for its members. " +
+            "Path pattern 'Authorization' names a subject, not a member, and matches nothing; use 'Authorization/**' for the subject and everything below it, or 'Authorization/*' for its members.",
             () => role.Warning);
     }
 
     [Theory]
-    [InlineData("/Kitchen/**")]
-    [InlineData("/Kitchen/*")]
-    [InlineData("/Kitchen/Plain")]
-    [InlineData("/Kitchen/Child")]
-    [InlineData("/Missing")]
+    [InlineData("Kitchen/**")]
+    [InlineData("Kitchen/*")]
+    [InlineData("Kitchen/Plain")]
+    [InlineData("Kitchen/Child")]
+    [InlineData("Missing")]
     public async Task WhenAPatternDoesNotNameAnEntry_ThenTheRoleHasNoWarning(string pattern)
     {
         // Arrange
@@ -873,7 +859,7 @@ public sealed class AuthorizationServiceTests : IDisposable
     public async Task WhenAPatternWithAWildcardWouldNameAnEntry_ThenItIsNotChecked()
     {
         // Arrange
-        var role = new Role { Deny = [new PermissionRule { Paths = ["/Kitchen*"], Actions = [PermissionAction.Read] }] };
+        var role = new Role { Deny = [new PermissionRule { Paths = ["Kitchen*"], Actions = [PermissionAction.Read] }] };
         _root.Children = new Dictionary<string, IInterceptorSubject>
         {
             ["Kitchen*"] = new TagTestSubject(),
@@ -892,13 +878,13 @@ public sealed class AuthorizationServiceTests : IDisposable
     public async Task WhenTheRuleNamingAnEntryIsFixed_ThenTheWarningIsCleared()
     {
         // Arrange
-        var role = new Role { Deny = [new PermissionRule { Paths = ["/Kitchen"], Actions = [PermissionAction.Read] }] };
+        var role = new Role { Deny = [new PermissionRule { Paths = ["Kitchen"], Actions = [PermissionAction.Read] }] };
         AddAuthorizationWithKitchen(("custom", role));
         _ = _service.GetPolicy(["custom"]);
         await StatusAssert.NotNullAsync(() => role.Warning);
 
         // Act
-        role.Deny = [new PermissionRule { Paths = ["/Kitchen/**"], Actions = [PermissionAction.Read] }];
+        role.Deny = [new PermissionRule { Paths = ["Kitchen/**"], Actions = [PermissionAction.Read] }];
 
         // Assert
         await StatusAssert.EqualAsync(null, () => role.Warning);
@@ -912,7 +898,7 @@ public sealed class AuthorizationServiceTests : IDisposable
         var role = new Role
         {
             Allow = [ReadPlain()],
-            Deny = [new PermissionRule { Paths = ["/Kitchen/Broken/Plain"], Actions = [PermissionAction.Read] }]
+            Deny = [new PermissionRule { Paths = ["Kitchen/Broken/Plain"], Actions = [PermissionAction.Read] }]
         };
         _root.Children = new Dictionary<string, IInterceptorSubject>
         {
@@ -1046,5 +1032,5 @@ public sealed class AuthorizationServiceTests : IDisposable
     private RegisteredSubjectProperty Member(string name) => _subject.TryGetProperty(name)!;
 
     private static PermissionRule ReadPlain() =>
-        new() { Members = [nameof(TagTestSubject.Plain)], Actions = [PermissionAction.Read] };
+        new() { Paths = [PlainPattern], Actions = [PermissionAction.Read] };
 }

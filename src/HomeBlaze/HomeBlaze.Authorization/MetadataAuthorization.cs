@@ -38,5 +38,5 @@ public static class MetadataAuthorization
 
     // The name is also the segment, as the path provider of the rules names the member.
     private static MemberDescription Describe(RegisteredSubject subject, string name, bool isAttribute) =>
-        new(subject, name, HomeBlazeMemberTagProvider.GetMetadataTags(isAttribute), segment: name);
+        new(subject, HomeBlazeMemberTagProvider.GetMetadataTags(isAttribute), segment: name);
 }

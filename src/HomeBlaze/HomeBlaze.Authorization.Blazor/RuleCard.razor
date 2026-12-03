@@ -7,7 +7,7 @@
 <MudPaper Outlined="true" Class="pa-2" data-testid="@TestId">
     <MudGrid Spacing="1">
         <MudItem xs="12" md="6">
-            <ChipListInput @ref="_paths" Label="Paths" Placeholder="/Devices/Sonos/*" HelperText="Member paths; * matches one segment and ** any depth, as in /Devices/**/Volume. One path at a time, as a path can contain commas."
+            <ChipListInput @ref="_paths" Label="Paths" Placeholder="Devices/Sonos/*" HelperText="Member paths from the root, without a leading /, as in Devices/**/Volume; * matches one segment, ** any depth, and **/TurnOn a member by name anywhere. One path at a time, as a path can contain commas."
                            Values="@_rule.Paths" ValuesChanged="@(values => ChangeAsync(_rule with { Paths = [.. values] }))"
                            Validator="@ValidatePath" Warning="@WarnPath" Pick="@PickPathAsync" SplitsAtCommas="false"
                            HasInvalidTextChanged="@ReportInvalidTextAsync" TestId="rule-paths" />
@@ -16,11 +16,6 @@
             <ChipListInput @ref="_types" Label="Types" HelperText="Subject types or interfaces, by simple or full name, case-sensitive."
                            Values="@_rule.Types" ValuesChanged="@(values => ChangeAsync(_rule with { Types = [.. values] }))"
                            Suggestions="@TypeNames" Validator="@ValidateTypeName" Warning="@WarnTypeName" HasInvalidTextChanged="@ReportInvalidTextAsync" TestId="rule-types" />
-        </MudItem>
-        <MudItem xs="12" md="6">
-            <ChipListInput @ref="_members" Label="Members" Placeholder="Set*" HelperText="Member names, case-sensitive; * matches any text."
-                           Values="@_rule.Members" ValuesChanged="@(values => ChangeAsync(_rule with { Members = [.. values] }))"
-                           Validator="@ValidateMemberName" HasInvalidTextChanged="@ReportInvalidTextAsync" TestId="rule-members" />
         </MudItem>
         <MudItem xs="12" md="6">
             <ChipListInput @ref="_tags" Label="Tags" HelperText="Tags a member must all carry."
@@ -43,7 +38,7 @@
     {
         <MudText Typo="Typo.caption" Color="Color.Error">Select at least one action.</MudText>
     }
-    @if (_rule.Paths.IsEmpty && _rule.Types.IsEmpty && _rule.Members.IsEmpty && _rule.Tags.IsEmpty)
+    @if (_rule.Paths.IsEmpty && _rule.Types.IsEmpty && _rule.Tags.IsEmpty)
     {
         @* Saving is not blocked, as a rule for every member is valid, but an allow rule should never be one by accident. *@
         <MudAlert Severity="@(IsDeny ? Severity.Warning : Severity.Error)" Dense="true" Class="mt-1"
@@ -65,7 +60,6 @@
     private PermissionRule _rule = null!;
     private ChipListInput? _paths;
     private ChipListInput? _types;
-    private ChipListInput? _members;
     private ChipListInput? _tags;
     private bool _reportedInvalidText;
 
@@ -102,15 +96,14 @@
     /// neither added nor dropped.
     /// </summary>
     internal bool HasInvalidText =>
-        _paths?.HasInvalidText == true || _types?.HasInvalidText == true ||
-        _members?.HasInvalidText == true || _tags?.HasInvalidText == true;
+        _paths?.HasInvalidText == true || _types?.HasInvalidText == true || _tags?.HasInvalidText == true;
 
     /// <summary>
     /// Adds the valid text typed into each selector field and not added yet, so that a save never drops it.
     /// </summary>
     internal async Task CommitTextAsync()
     {
-        foreach (var input in new[] { _paths, _types, _members, _tags }.OfType<ChipListInput>())
+        foreach (var input in new[] { _paths, _types, _tags }.OfType<ChipListInput>())
         {
             await input.CommitTextAsync();
         }
@@ -129,10 +122,8 @@
         return MemberTags.All.Contains(tag, StringComparer.OrdinalIgnoreCase) ? null : $"Unknown tag; use one of {string.Join(", ", MemberTags.All)}.";
     }
 
-    // No type or member name has whitespace, so a rule naming one would never match.
+    // No type name has whitespace, so a rule naming one would never match.
     private static string? ValidateTypeName(string name) => HasWhiteSpace(name) ? "A type name contains no whitespace." : null;
-
-    private static string? ValidateMemberName(string name) => HasWhiteSpace(name) ? "A member name contains no whitespace." : null;
 
     private static bool HasWhiteSpace(string text) => text.Any(char.IsWhiteSpace);
 
@@ -155,14 +146,15 @@
     private string? WarnPath(string pattern) =>
         LooksLikeSeveralPaths(pattern) ? SeveralPathsHint : AuthorizationService.GetPathPatternWarning(pattern);
 
-    // A comma followed by the separator, directly or after a space, rather starts another pasted path than continues a name.
+    // A comma followed, directly or after a space, by the separator, as in pasted absolute paths, or by a wildcard, as in
+    // **/TurnOn, **/TurnOff, rather starts another path than continues a name.
     private bool LooksLikeSeveralPaths(string pattern)
     {
         var separator = AuthorizationService.PathProvider.PathSeparator;
         for (var comma = pattern.IndexOf(','); comma >= 0; comma = pattern.IndexOf(',', comma + 1))
         {
             var next = comma + 1 < pattern.Length && pattern[comma + 1] == ' ' ? comma + 2 : comma + 1;
-            if (next < pattern.Length && pattern[next] == separator)
+            if (next < pattern.Length && (pattern[next] == separator || pattern[next] == '*'))
             {
                 return true;
             }

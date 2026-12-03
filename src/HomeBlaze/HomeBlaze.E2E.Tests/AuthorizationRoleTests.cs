@@ -29,7 +29,7 @@ public class AuthorizationRoleTests
     private const string RenamedRoleName = "state-watcher";
     private const string TypeName = "IConfigurable";
     private const string FolderPath = "/Agents";
-    private const string FolderPattern = "/Agents/**";
+    private const string FolderPattern = "Agents/**";
 
     private readonly PlaywrightFixture _fixture;
     private readonly ITestOutputHelper _output;

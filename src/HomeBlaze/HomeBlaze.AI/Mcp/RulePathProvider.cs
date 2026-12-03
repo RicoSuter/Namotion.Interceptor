@@ -33,9 +33,9 @@ public class RulePathProvider : StateAttributePathProvider
         return segment is not null;
     }
 
-    // Property@Attribute, nested for an attribute of an attribute, as the members selector of a rule names it: an
-    // attribute declared in C# has a property name of its own, such as Temperature_Unit, that no tool shows. Null when the
-    // chain of properties is broken, as the registry tolerates.
+    // Property@Attribute, nested for an attribute of an attribute, as the tools show it under its property: an attribute
+    // declared in C# has a property name of its own, such as Temperature_Unit, that no tool shows. Null when the chain of
+    // properties is broken, as the registry tolerates.
     private static string? GetAttributeName(RegisteredSubjectProperty attribute)
     {
         var name = attribute.BrowseName;

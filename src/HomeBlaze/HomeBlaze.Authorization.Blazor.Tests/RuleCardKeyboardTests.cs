@@ -37,14 +37,14 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
         var component = RenderEditor(role);
 
         // Act
-        await component.Find($"[data-testid='{Card}'] button[aria-label='Remove TurnOn']").ClickAsync(new MouseEventArgs());
+        await component.Find($"[data-testid='{Card}'] button[aria-label='Remove **/TurnOn']").ClickAsync(new MouseEventArgs());
 
         // Assert
-        Assert.Equal(["TurnOff"], component.Instance.GetEditedRole().Allow[0].Members.ToArray());
+        Assert.Equal(["**/TurnOff"], component.Instance.GetEditedRole().Allow[0].Paths.ToArray());
     }
 
     [Theory]
-    [InlineData("rule-members")]
+    [InlineData("rule-paths")]
     [InlineData("rule-types")]
     public async Task WhenBackspaceIsPressedInTheEmptyField_ThenTheLastChipIsRemoved(string input)
     {
@@ -57,11 +57,11 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
 
         // Assert
         var rule = component.Instance.GetEditedRole().Allow[0];
-        Assert.Equal(input == "rule-members" ? ["TurnOn"] : ["TestRoot"], input == "rule-members" ? rule.Members.ToArray() : rule.Types.ToArray());
+        Assert.Equal(input == "rule-paths" ? ["**/TurnOn"] : ["TestRoot"], input == "rule-paths" ? rule.Paths.ToArray() : rule.Types.ToArray());
     }
 
     [Theory]
-    [InlineData("rule-members")]
+    [InlineData("rule-paths")]
     [InlineData("rule-types")]
     public async Task WhenBackspaceIsPressedInAFieldWithText_ThenNoChipIsRemoved(string input)
     {
@@ -76,11 +76,11 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
         // Assert
         var rule = component.Instance.GetEditedRole().Allow[0];
         Assert.Equal(["TestRoot"], rule.Types.ToArray());
-        Assert.Equal(["TurnOn"], rule.Members.ToArray());
+        Assert.Equal(["**/TurnOn"], rule.Paths.ToArray());
     }
 
     [Theory]
-    [InlineData("rule-members")]
+    [InlineData("rule-paths")]
     [InlineData("rule-types")]
     public async Task WhenBackspaceIsHeldDownInTheEmptyField_ThenOnlyTheLastChipIsRemoved(string input)
     {
@@ -95,11 +95,11 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
 
         // Assert
         var rule = component.Instance.GetEditedRole().Allow[0];
-        Assert.Equal(input == "rule-members" ? ["TurnOn", "TurnOff"] : ["TestRoot", "Role"], input == "rule-members" ? rule.Members.ToArray() : rule.Types.ToArray());
+        Assert.Equal(input == "rule-paths" ? ["**/TurnOn", "**/TurnOff"] : ["TestRoot", "Role"], input == "rule-paths" ? rule.Paths.ToArray() : rule.Types.ToArray());
     }
 
     [Theory]
-    [InlineData("rule-members")]
+    [InlineData("rule-paths")]
     [InlineData("rule-types")]
     public async Task WhenTheRemoveButtonOfTheLastChipIsPressed_ThenTheFieldGetsTheFocus(string input)
     {
@@ -123,10 +123,10 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
         var component = RenderEditor(role);
 
         // Act
-        await RemoveChipAsync(component, Card, "rule-members", 0);
+        await RemoveChipAsync(component, Card, "rule-paths", 0);
 
         // Assert
-        Assert.Equal(["TurnOff"], component.Instance.GetEditedRole().Allow[0].Members.ToArray());
+        Assert.Equal(["**/TurnOff"], component.Instance.GetEditedRole().Allow[0].Paths.ToArray());
         Assert.Empty(JSInterop.Invocations["Blazor._internal.domWrapper.focus"]);
     }
 

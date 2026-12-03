@@ -11,14 +11,14 @@ public sealed class RulePathsTests : IDisposable
     public void Dispose() => _graph.Dispose();
 
     [Theory]
-    [InlineData("/Devices", "/Devices/**")] // a subject in a folder
-    [InlineData("/", "/**")] // the root
-    [InlineData("/Devices/Child", "/Devices/Child/**")] // a property holding a subject
-    [InlineData("/Devices/Temperature", "/Devices/Temperature")] // a value
-    [InlineData("/Devices/Child/Password", "/Devices/Child/Password")] // a value below a reference
-    [InlineData("/Devices/Start", "/Devices/Start")] // a method
-    [InlineData("/Devices/Temperature_Minimum", "/Devices/Minimum")] // an attribute, as the path provider spells it
-    [InlineData("/Nowhere", "/Nowhere")] // nothing
+    [InlineData("/Devices", "Devices/**")] // a subject in a folder
+    [InlineData("/", "**")] // the root
+    [InlineData("/Devices/Child", "Devices/Child/**")] // a property holding a subject
+    [InlineData("/Devices/Temperature", "Devices/Temperature")] // a value
+    [InlineData("/Devices/Child/Password", "Devices/Child/Password")] // a value below a reference
+    [InlineData("/Devices/Start", "Devices/Start")] // a method
+    [InlineData("/Devices/Temperature_Minimum", "Devices/Minimum")] // an attribute, as the path provider spells it
+    [InlineData("/Nowhere", "Nowhere")] // nothing
     public void WhenAPathIsPicked_ThenTheSubjectsAndWhatHoldsThemGetTheBranchAndOtherMembersTheirPath(string path, string expectedPattern)
     {
         // Act
@@ -50,7 +50,7 @@ public sealed class RulePathsTests : IDisposable
             Assert.True(decision.AllowedByRule is not null, $"'{paths[index]}' does not match {members[index].Name}.");
         }
 
-        Assert.Contains("/Devices/Child/Temperature", paths);
-        Assert.Contains("/Devices/Child/Start", paths);
+        Assert.Contains("Devices/Child/Temperature", paths);
+        Assert.Contains("Devices/Child/Start", paths);
     }
 }

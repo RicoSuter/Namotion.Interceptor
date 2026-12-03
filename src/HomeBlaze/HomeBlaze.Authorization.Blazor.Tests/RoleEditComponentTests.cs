@@ -31,7 +31,7 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
         Assert.Equal(BuiltInRoles.ReaderName, component.Find("[data-testid='role-edit-include-reader']").TextContent.Trim());
 
         var allowCard = Assert.Single(GetCards(component, "allow"));
-        Assert.Equal(["/Devices/**"], GetChips(allowCard, "rule-paths"));
+        Assert.Equal(["Devices/**"], GetChips(allowCard, "rule-paths"));
         Assert.Equal("any", allowCard.QuerySelector("[data-testid='rule-types-any']")?.TextContent.Trim());
         Assert.Equal([true, false, true, false, false], GetActionStates(component, 0));
 
@@ -211,7 +211,7 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
 
         // Assert
         var card = Assert.Single(GetCards(component, "allow"));
-        Assert.Equal(["/Second"], GetChips(card, "rule-paths"));
+        Assert.Equal(["Second"], GetChips(card, "rule-paths"));
         Assert.True(component.Instance.IsDirty);
     }
 
@@ -330,7 +330,7 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
 
         // Assert
         var alert = component.Find("[data-testid='role-edit-warning']");
-        Assert.Contains("Path pattern '/Devices' names a subject, not a member", alert.TextContent);
+        Assert.Contains("Path pattern 'Devices' names a subject, not a member", alert.TextContent);
         Assert.Contains("mud-alert-text-warning", alert.ClassName);
         Assert.Empty(component.FindAll("[data-testid='role-edit-status']"));
     }
@@ -343,10 +343,10 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
         var component = RenderEditor(role);
 
         // Act
-        await EnterTextAsync(component, "role-edit-deny-rule-0", "rule-paths", "/Devices");
+        await EnterTextAsync(component, "role-edit-deny-rule-0", "rule-paths", "Devices");
 
         // Assert
-        Assert.StartsWith("Path pattern '/Devices' names a subject, not a member",
+        Assert.StartsWith("Path pattern 'Devices' names a subject, not a member",
             component.Find("[data-testid='role-edit-warning']").TextContent.Trim());
         Assert.Null(role.Warning);
     }

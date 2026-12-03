@@ -127,18 +127,18 @@ public sealed class AuthorizationServicePreviewTests : IDisposable
     }
 
     [Fact]
-    public void WhenTheEditedRoleHasAPathPatternWithoutALeadingSeparator_ThenThePreviewReturnsTheError()
+    public void WhenTheEditedRoleHasAPathPatternWithALeadingSeparator_ThenThePreviewReturnsTheError()
     {
         // Act
         var result = _service.PreviewPolicy(new AuthorizationRole { Name = "custom", Allow = [ReadHome()] }, PrincipalKind.NonHuman);
 
         // Assert
         Assert.Same(AuthorizationPolicy.DenyAll, result.Policy);
-        Assert.Equal("Path pattern 'Home/**' of role 'custom' must start with the path separator '/'.", result.Error);
+        Assert.Equal("Path pattern '/Home/**' of role 'custom' starts with the path separator '/'; patterns start at the root, so remove the leading separator.", result.Error);
     }
 
     [Fact]
-    public void WhenTheEditedRoleIncludesASavedRoleWithAPathPatternWithoutALeadingSeparator_ThenThePreviewReturnsItsError()
+    public void WhenTheEditedRoleIncludesASavedRoleWithAPathPatternWithALeadingSeparator_ThenThePreviewReturnsItsError()
     {
         // Arrange
         AddAuthorization(("bad", new Role { Allow = [ReadHome()] }));
@@ -148,11 +148,11 @@ public sealed class AuthorizationServicePreviewTests : IDisposable
 
         // Assert
         Assert.Same(AuthorizationPolicy.DenyAll, result.Policy);
-        Assert.Equal("Path pattern 'Home/**' of role 'bad' must start with the path separator '/'.", result.Error);
+        Assert.Equal("Path pattern '/Home/**' of role 'bad' starts with the path separator '/'; patterns start at the root, so remove the leading separator.", result.Error);
     }
 
     [Fact]
-    public void WhenTheEditedRoleFixesTheSavedRoleWithAPathPatternWithoutALeadingSeparator_ThenThePreviewHasNoError()
+    public void WhenTheEditedRoleFixesTheSavedRoleWithAPathPatternWithALeadingSeparator_ThenThePreviewHasNoError()
     {
         // Arrange
         AddAuthorization(("bad", new Role { Allow = [ReadHome()] }));
@@ -170,7 +170,7 @@ public sealed class AuthorizationServicePreviewTests : IDisposable
     {
         // Arrange
         var good = new Role { Allow = [ReadPlain()] };
-        var bad = new Role { Allow = [new PermissionRule { Paths = ["Home"], Actions = [PermissionAction.Read] }] };
+        var bad = new Role { Allow = [new PermissionRule { Paths = ["/Home"], Actions = [PermissionAction.Read] }] };
         AddAuthorization(("good", good), ("bad", bad));
         var goodBefore = _service.GetPolicy(["good"]);
         await StatusAssert.NotNullAsync(() => bad.Status);
@@ -192,8 +192,9 @@ public sealed class AuthorizationServicePreviewTests : IDisposable
     }
 
     [Theory]
-    [InlineData("/Devices/**")]
-    [InlineData("/Devices/Motor")]
+    [InlineData("Devices/**")]
+    [InlineData("Devices/Motor")]
+    [InlineData("**/Motor")]
     public void WhenAPathPatternIsValid_ThenValidationReturnsNoError(string pattern)
     {
         // Act
@@ -205,12 +206,13 @@ public sealed class AuthorizationServicePreviewTests : IDisposable
 
     [Theory]
     [InlineData("", "A rule has an empty path.")]
-    [InlineData("Devices", "Path pattern 'Devices' must start with the path separator '/'.")]
-    [InlineData("/ a", "Path pattern '/ a' has a segment with leading or trailing whitespace.")]
-    [InlineData("/Devices[", "Path pattern '/Devices[' is malformed: ")]
-    [InlineData("/", "Path pattern '/' matches no member; use '/**' for the subject and everything below it, or '/*' for its members.")]
-    [InlineData("/a//b", "Path pattern '/a//b' has an empty segment; '/' may only start a pattern and separate segments.")]
-    [InlineData("/Devices/", "Path pattern '/Devices/' has an empty segment; '/' may only start a pattern and separate segments.")]
+    [InlineData("/Devices", "Path pattern '/Devices' starts with the path separator '/'; patterns start at the root, so remove the leading separator.")]
+    [InlineData("/", "Path pattern '/' starts with the path separator '/'; patterns start at the root, so remove the leading separator.")]
+    [InlineData("Devices/ a", "Path pattern 'Devices/ a' has a segment with leading or trailing whitespace.")]
+    [InlineData("Devices[", "Path pattern 'Devices[' is malformed: ")]
+    [InlineData("Line/Machines[CNC1]", "Path pattern 'Line/Machines[CNC1]' matches no member; use 'Line/Machines[CNC1]/**' for the subject and everything below it, or 'Line/Machines[CNC1]/*' for its members.")]
+    [InlineData("a//b", "Path pattern 'a//b' has an empty segment; '/' may only separate segments.")]
+    [InlineData("Devices/", "Path pattern 'Devices/' has an empty segment; '/' may only separate segments.")]
     public void WhenAPathPatternIsInvalid_ThenValidationReturnsTheErrorWithoutNamingARole(string pattern, string expectedStart)
     {
         // Act
@@ -226,10 +228,10 @@ public sealed class AuthorizationServicePreviewTests : IDisposable
     public void WhenAPathPatternIsValidatedAgain_ThenTheCachedErrorIsReturned()
     {
         // Arrange
-        var first = _service.ValidatePathPattern("Devices");
+        var first = _service.ValidatePathPattern("/Devices");
 
         // Act
-        var second = _service.ValidatePathPattern("Devices");
+        var second = _service.ValidatePathPattern("/Devices");
 
         // Assert
         Assert.NotNull(first);
@@ -243,11 +245,11 @@ public sealed class AuthorizationServicePreviewTests : IDisposable
         _root.Children = new Dictionary<string, IInterceptorSubject> { ["Kitchen"] = new TagTestSubject() };
 
         // Act
-        var warning = _service.GetPathPatternWarning("/Kitchen");
+        var warning = _service.GetPathPatternWarning("Kitchen");
 
         // Assert
         Assert.Equal(
-            "Path pattern '/Kitchen' names a subject, not a member, and matches nothing; use '/Kitchen/**' for the subject and everything below it, or '/Kitchen/*' for its members.",
+            "Path pattern 'Kitchen' names a subject, not a member, and matches nothing; use 'Kitchen/**' for the subject and everything below it, or 'Kitchen/*' for its members.",
             warning);
     }
 
@@ -273,13 +275,13 @@ public sealed class AuthorizationServicePreviewTests : IDisposable
     public void WhenTheGraphChangesAfterAPatternWasChecked_ThenItsWarningFollowsTheGraph()
     {
         // Arrange
-        Assert.Null(_service.GetPathPatternWarning("/Kitchen"));
+        Assert.Null(_service.GetPathPatternWarning("Kitchen"));
 
         // Act
         _root.Children = new Dictionary<string, IInterceptorSubject> { ["Kitchen"] = new TagTestSubject() };
-        var warningWithKitchen = _service.GetPathPatternWarning("/Kitchen");
+        var warningWithKitchen = _service.GetPathPatternWarning("Kitchen");
         _root.Children = new Dictionary<string, IInterceptorSubject>();
-        var warningWithoutKitchen = _service.GetPathPatternWarning("/Kitchen");
+        var warningWithoutKitchen = _service.GetPathPatternWarning("Kitchen");
 
         // Assert
         Assert.NotNull(warningWithKitchen);
@@ -293,7 +295,7 @@ public sealed class AuthorizationServicePreviewTests : IDisposable
         _root.Children = new Dictionary<string, IInterceptorSubject> { ["Kitchen"] = new ThrowingGetterSubject() };
 
         // Act
-        var warning = _service.GetPathPatternWarning("/Kitchen/Broken/Plain");
+        var warning = _service.GetPathPatternWarning("Kitchen/Broken/Plain");
 
         // Assert
         Assert.Null(warning);
@@ -324,14 +326,14 @@ public sealed class AuthorizationServicePreviewTests : IDisposable
         var withoutKitchen = new TestRoot();
         var folder = new CollectionTestSubject { Items = [withKitchen, withoutKitchen] };
         _root.Children = new Dictionary<string, IInterceptorSubject> { ["Folder"] = folder };
-        Assert.NotNull(_service.GetPathPatternWarning("/Folder/Items[0]/Kitchen"));
+        Assert.NotNull(_service.GetPathPatternWarning("Folder/Items[0]/Kitchen"));
 
         // Act: the same entries in another order, which attaches and detaches nothing.
         folder.Items = [withoutKitchen, withKitchen];
 
         // Assert
-        Assert.Null(_service.GetPathPatternWarning("/Folder/Items[0]/Kitchen"));
-        Assert.NotNull(_service.GetPathPatternWarning("/Folder/Items[1]/Kitchen"));
+        Assert.Null(_service.GetPathPatternWarning("Folder/Items[0]/Kitchen"));
+        Assert.NotNull(_service.GetPathPatternWarning("Folder/Items[1]/Kitchen"));
     }
 
     [Fact]
@@ -342,15 +344,15 @@ public sealed class AuthorizationServicePreviewTests : IDisposable
         var other = new TestRoot();
         var folder = new TestRoot { Children = new Dictionary<string, IInterceptorSubject> { ["A"] = withKitchen, ["B"] = other } };
         _root.Children = new Dictionary<string, IInterceptorSubject> { ["Folder"] = folder };
-        Assert.NotNull(_service.GetPathPatternWarning("/Folder/A/Kitchen"));
-        Assert.Null(_service.GetPathPatternWarning("/Folder/B/Kitchen"));
+        Assert.NotNull(_service.GetPathPatternWarning("Folder/A/Kitchen"));
+        Assert.Null(_service.GetPathPatternWarning("Folder/B/Kitchen"));
 
         // Act: the same subjects swapped between the keys, which attaches and detaches nothing.
         folder.Children = new Dictionary<string, IInterceptorSubject> { ["A"] = other, ["B"] = withKitchen };
 
         // Assert
-        Assert.Null(_service.GetPathPatternWarning("/Folder/A/Kitchen"));
-        Assert.NotNull(_service.GetPathPatternWarning("/Folder/B/Kitchen"));
+        Assert.Null(_service.GetPathPatternWarning("Folder/A/Kitchen"));
+        Assert.NotNull(_service.GetPathPatternWarning("Folder/B/Kitchen"));
     }
 
     [Fact]
@@ -369,7 +371,7 @@ public sealed class AuthorizationServicePreviewTests : IDisposable
 
         // Assert
         Assert.Null(validError);
-        Assert.Equal("Path pattern 'Kitchen' must start with the path separator '/'.", invalidError);
+        Assert.Equal("Path pattern '/Kitchen' starts with the path separator '/'; patterns start at the root, so remove the leading separator.", invalidError);
         Assert.Null(warning);
         Assert.Same(AuthorizationPolicy.DenyAll, preview.Policy);
         Assert.Equal(AuthorizationService.GraphNotLoadedError, preview.Error);
@@ -384,11 +386,11 @@ public sealed class AuthorizationServicePreviewTests : IDisposable
         IInterceptorSubject root = new TestRoot(context) { Children = new Dictionary<string, IInterceptorSubject> { ["Kitchen"] = new TagTestSubject() } };
         var other = new TestRoot(context);
         using var service = new AuthorizationService(context, new DefaultPathProvider('/'), () => Volatile.Read(ref root));
-        var warningBefore = service.GetPathPatternWarning("/Kitchen");
+        var warningBefore = service.GetPathPatternWarning("Kitchen");
 
         // Act
         Volatile.Write(ref root, other);
-        var warningAfter = service.GetPathPatternWarning("/Kitchen");
+        var warningAfter = service.GetPathPatternWarning("Kitchen");
 
         // Assert
         Assert.NotNull(warningBefore);
@@ -407,8 +409,8 @@ public sealed class AuthorizationServicePreviewTests : IDisposable
     private RegisteredSubjectProperty Member(string name) => _subject.TryGetProperty(name)!;
 
     private static PermissionRule ReadHome() =>
-        new() { Paths = ["Home/**"], Actions = [PermissionAction.Read] };
+        new() { Paths = ["/Home/**"], Actions = [PermissionAction.Read] };
 
     private static PermissionRule ReadPlain() =>
-        new() { Members = [nameof(TagTestSubject.Plain)], Actions = [PermissionAction.Read] };
+        new() { Paths = [$"**/{nameof(TagTestSubject.Plain)}"], Actions = [PermissionAction.Read] };
 }
