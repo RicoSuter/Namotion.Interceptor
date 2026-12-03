@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using Microsoft.Extensions.Logging;
 using Namotion.Devices.ZWave.Mapping;
 using Namotion.ZWave.CommandClasses;
@@ -239,43 +238,21 @@ public partial class ZWaveDevice
         }
     }
 
-    // Each value besides the keys updates its entry, which the first value with its name creates. A value without a number
-    // and a text, of a field the report lacks, changes nothing.
+    // Each value besides the keys updates its entry, which the first value with its name creates; a value without a number
+    // and a text, of a field the report lacks, changes nothing. As for a meter entry, the label is built for the first
+    // reading only.
     private void ApplyValueReport(IZWaveValueReport report, byte endpoint, DateTimeOffset timestamp)
     {
         var values = report.GetValues();
         var reportName = ZWaveValueNames.GetReportName(report.Id, values);
         foreach (var value in values)
         {
-            if (!value.IsKey && value is not { Number: null, Text: null })
+            if (!value.IsKey && value is not { Number: null, Text: null } &&
+                GetOrCreate(new(ZWaveComponentKind.Value, endpoint, Name: ZWaveValueNames.GetValueName(reportName, value)), report.CommandClass) is ZWaveValue entry)
             {
-                ApplyReportValue(report, values, value, new(ZWaveComponentKind.Value, endpoint, Name: ZWaveValueNames.GetValueName(reportName, value)), timestamp);
+                entry.Apply(entry.Label ?? ZWaveValueNames.GetLabel(report.Label, values, value), value.Number, value.Text, value.Unit, timestamp);
             }
         }
-    }
-
-    // An entry of the name that holds another value keeps it, and this value is dropped. As for a meter entry, the label
-    // depends only on the entry's name and is built for the first reading only.
-    private void ApplyReportValue(IZWaveValueReport report, ImmutableArray<ZWaveReportValue> values, ZWaveReportValue value, ZWaveComponentKey key, DateTimeOffset timestamp)
-    {
-        var origin = new ZWaveValueOrigin(report.CommandClass, report.Command, value.Id);
-        var existing = ZWaveComponentSlots.Get(this, key);
-        if ((existing ?? GetOrCreate(key, report.CommandClass)) is not ZWaveValue entry)
-        {
-            return;
-        }
-
-        if (existing is null)
-        {
-            entry.Origin = origin;
-        }
-        else if (entry.Origin != origin)
-        {
-            _hub.Logger.LogDebug("Dropped the value {Value} of the {Report} report of node {NodeId}, endpoint {Endpoint}, as the entry {Entry} holds another value.", value.Id, report.Id, NodeId, key.Endpoint, key.Name);
-            return;
-        }
-
-        entry.Apply(entry.Label ?? ZWaveValueNames.GetLabel(report.Label, values, value), value.Number, value.Text, value.Unit, timestamp);
     }
 
     private void ApplyCentralScene(CentralSceneNotification notification, DateTimeOffset timestamp)

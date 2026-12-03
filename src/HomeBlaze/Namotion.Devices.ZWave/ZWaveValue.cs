@@ -47,9 +47,6 @@ public partial class ZWaveValue : ZWaveComponent, ITitleProvider, IIconProvider
     [Derived]
     public string IconName => ZWaveComponentPlan.PlansValues(Source) ? "Sensors" : "Tune";
 
-    /// <summary>Gets the report value that created the entry, or null for an entry of a command class whose values the planner plans (<see cref="ZWaveComponentPlan.PlansValues"/>).</summary>
-    internal ZWaveValueOrigin? Origin { get; set; }
-
     internal void Apply(string label, decimal? value, string? text, string? unit, DateTimeOffset timestamp)
     {
         Label = label;

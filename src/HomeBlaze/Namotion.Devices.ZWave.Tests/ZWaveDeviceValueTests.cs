@@ -148,22 +148,6 @@ public class ZWaveDeviceValueTests
     }
 
     [Fact]
-    public void WhenTwoValuesWouldGetTheSameName_ThenTheFirstEntryKeepsItsValue()
-    {
-        // Arrange
-        var device = CreateReconciled(Thermostat);
-        device.ApplyCommand(Received(new TestValueReport(ZWaveCommandClassId.ThermostatMode, 0x03, "ThermostatMode", "Thermostat Mode", new ZWaveReportValue { Id = "Mode", Label = "Mode", Number = 1m, Text = "Heat" })), Timestamp);
-
-        // Act
-        device.ApplyCommand(Received(new TestValueReport(ZWaveCommandClassId.ThermostatMode, 0x07, "ThermostatMode", "Thermostat Mode", new ZWaveReportValue { Id = "Mode", Label = "Mode", Number = 2m, Text = "Cool" })), Timestamp);
-
-        // Assert
-        var value = Assert.Single(device.Values).Value;
-        Assert.Equal(1m, value.Value);
-        Assert.Equal("Heat", value.Text);
-    }
-
-    [Fact]
     public void WhenAValueReportArrivesBeforeTheInterviewIsComplete_ThenNoEntryIsCreated()
     {
         // Arrange
