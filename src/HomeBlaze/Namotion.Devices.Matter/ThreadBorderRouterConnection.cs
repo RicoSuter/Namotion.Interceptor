@@ -17,12 +17,12 @@ internal sealed class ThreadBorderRouterConnection : IDisposable
     private readonly string? _socketPath;
     private readonly HttpClient _httpClient;
 
-    /// <param name="url">A URL that <see cref="ThreadBorderRouterUrl.TryParse"/> accepted.</param>
+    /// <param name="url">A URL that <see cref="MatterController.TryGetThreadBorderRouterUrl"/> accepted.</param>
     /// <param name="timeProvider">The clock of <see cref="RequestTimeout"/>.</param>
     public ThreadBorderRouterConnection(Uri url, TimeProvider timeProvider)
     {
         _timeProvider = timeProvider;
-        _socketPath = url.Scheme == ThreadBorderRouterUrl.UnixScheme ? url.LocalPath : null;
+        _socketPath = MatterController.IsSocketUrl(url) ? url.LocalPath : null;
 
         // No proxy and no redirects: the answers contain the network's keys and must come from the configured address only.
         var handler = new SocketsHttpHandler { UseProxy = false, AllowAutoRedirect = false, UseCookies = false };

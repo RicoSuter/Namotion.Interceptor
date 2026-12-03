@@ -67,10 +67,7 @@
         _originalThreadBorderRouterUrl = GetThreadBorderRouterUrl();
     }
 
-    private static string? ValidateThreadBorderRouterUrl(string? url)
-        => string.IsNullOrWhiteSpace(url) || ThreadBorderRouterUrl.IsValid(url.Trim())
-            ? null
-            : "Enter a unix:///path, http://host:port or https://host URL, or leave it empty.";
+    private static string? ValidateThreadBorderRouterUrl(string? url) => MatterController.GetThreadBorderRouterUrlError(url?.Trim());
 
     private string? GetThreadBorderRouterUrl() => string.IsNullOrWhiteSpace(_threadBorderRouterUrl) ? null : _threadBorderRouterUrl.Trim();
 

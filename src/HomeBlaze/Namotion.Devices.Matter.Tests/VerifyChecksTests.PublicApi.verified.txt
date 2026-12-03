@@ -125,6 +125,7 @@ namespace Namotion.Devices.Matter
         public System.Threading.Tasks.Task SetThreadDatasetAsync(string dataset, System.Threading.CancellationToken cancellationToken) { }
         public System.Threading.Tasks.Task SetWifiCredentialsAsync(string ssid, string password, System.Threading.CancellationToken cancellationToken) { }
         public static string? GetServerUrlError(string? serverUrl) { }
+        public static string? GetThreadBorderRouterUrlError(string? url) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
     public class MatterDevice : HomeBlaze.Abstractions.Devices.IDeviceInfo, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Networking.IConnectionState, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
@@ -309,9 +310,5 @@ namespace Namotion.Devices.Matter
         Child = 2,
         Router = 3,
         Leader = 4,
-    }
-    public static class ThreadBorderRouterUrl
-    {
-        public static bool IsValid(string? url) { }
     }
 }

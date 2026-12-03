@@ -109,8 +109,10 @@ internal sealed class ThreadBorderRouterMonitor(MatterController controller, ILo
 
     private async Task CheckAsync(MatterSession session, string urlText, CancellationToken cancellationToken)
     {
-        var url = ThreadBorderRouterUrl.TryParse(urlText) ?? throw new ThreadBorderRouterException(
-            "The URL of the Thread border router is not valid. Enter a unix:///path, http://host:port or https://host URL.");
+        if (!MatterController.TryGetThreadBorderRouterUrl(urlText, out var url))
+        {
+            throw new ThreadBorderRouterException($"The URL of the Thread border router is not valid. {MatterController.GetThreadBorderRouterUrlError(urlText)}");
+        }
 
         using var client = new ThreadBorderRouterClient(url, TimeProvider);
         string? serverProblem = null;

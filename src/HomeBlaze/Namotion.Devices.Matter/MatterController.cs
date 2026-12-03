@@ -150,6 +150,31 @@ public partial class MatterController : BackgroundService,
         return error;
     }
 
+    /// <summary>
+    /// Gets why a <see cref="ThreadBorderRouterUrl"/> cannot be used, or null when it can or is empty: a socket by its
+    /// absolute path, <c>unix:///path/to/socket</c>, or an <c>http://</c> or <c>https://</c> address without a path, user,
+    /// query or fragment.
+    /// </summary>
+    public static string? GetThreadBorderRouterUrlError(string? url)
+        => string.IsNullOrWhiteSpace(url) || TryGetThreadBorderRouterUrl(url, out _)
+            ? null
+            : "Enter a unix:///path, http://host:port or https://host URL, or leave it empty.";
+
+    /// <summary>Parses a <see cref="ThreadBorderRouterUrl"/>; returns false when it cannot be used, see <see cref="GetThreadBorderRouterUrlError"/>.</summary>
+    internal static bool TryGetThreadBorderRouterUrl(string? text, [NotNullWhen(true)] out Uri? url)
+    {
+        if (Uri.TryCreate(text, UriKind.Absolute, out url) && url is { UserInfo: "", Query: "", Fragment: "" } &&
+            (IsSocketUrl(url) || IsHttpAddress(url)))
+        {
+            return true;
+        }
+
+        url = null;
+        return false;
+    }
+
+    private static bool IsHttpAddress(Uri url) => url.Scheme is "http" or "https" && url.AbsolutePath == "/";
+
     /// <summary>Parses a <see cref="ServerUrl"/>; returns false with the reason when it cannot be used, see <see cref="GetServerUrlError"/>.</summary>
     internal static bool TryGetServerUrl(string? serverUrl, [NotNullWhen(true)] out Uri? url, [NotNullWhen(false)] out string? error)
     {
