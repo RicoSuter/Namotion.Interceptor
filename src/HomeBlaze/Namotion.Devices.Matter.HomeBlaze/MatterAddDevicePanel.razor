@@ -25,10 +25,7 @@
             {
                 <MudText Typo="Typo.body2">@identity</MudText>
             }
-            @if (summary.Method is { } method)
-            {
-                <MudText Typo="Typo.body2">@method</MudText>
-            }
+            <MudText Typo="Typo.body2">@summary.Method</MudText>
         </MudStack>
     }
 

@@ -5,33 +5,25 @@ namespace Namotion.Devices.Matter.HomeBlaze;
 
 /// <summary>What a decoded pairing code reveals about the device and how it will be searched, in plain words.</summary>
 /// <param name="Identity">The vendor and product IDs the code states, or null when it states none.</param>
-/// <param name="Method">
-/// How the device can be found and where the Matter server searches it, or null when the code names neither Bluetooth
-/// nor the network, which the plan's problem says.
-/// </param>
-internal sealed record MatterCodeSummary(string? Identity, string? Method)
+/// <param name="Method">How the device can be found and where the Matter server searches it.</param>
+internal sealed record MatterCodeSummary(string? Identity, string Method)
 {
     /// <summary>Describes a commissioning plan.</summary>
     public static MatterCodeSummary Create(MatterCommissioningPlan plan)
     {
         var search = GetSearch(plan);
-        if (plan.Capabilities is not { } capabilities)
-        {
-            return new MatterCodeSummary(GetIdentity(plan.Payloads), "The code does not say how the device can be found." + search);
-        }
-
+        var capabilities = plan.Capabilities ?? MatterDiscoveryCapabilities.None;
         var bluetooth = (capabilities & MatterDiscoveryCapabilities.Bluetooth) != 0;
         var onNetwork = (capabilities & MatterDiscoveryCapabilities.OnNetwork) != 0;
-        if (!bluetooth && !onNetwork)
-        {
-            return new MatterCodeSummary(GetIdentity(plan.Payloads), null);
-        }
-
         var method = (bluetooth, onNetwork) switch
         {
             (true, true) => "The device can be found over Bluetooth or on the network.",
             (true, false) => "The device can be found over Bluetooth.",
-            _ => "The device can be found on the network."
+            (false, true) => "The device can be found on the network.",
+            _ when (capabilities & MatterDiscoveryCapabilities.SoftAccessPoint) != 0 => "The code names only the device's own Wi-Fi access point, which the Matter server does not use.",
+
+            // A manual code, or a QR code without discovery capabilities.
+            _ => "The code does not say how the device can be found."
         };
 
         return new MatterCodeSummary(GetIdentity(plan.Payloads), method + search);
