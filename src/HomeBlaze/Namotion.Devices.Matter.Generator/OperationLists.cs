@@ -15,8 +15,8 @@ public sealed class OperationLists
     public IReadOnlyList<string> ConfirmedCommands { get; init; } = [];
 
     /// <summary>
-    /// Gets the bitmap fields, as <c>Cluster.Command.Field</c> with C# names, whose operation parameter may be left empty,
-    /// which sends no flags.
+    /// Gets the bitmap fields, with C# names, whose operation parameter may be left empty, which sends no flags: a bare
+    /// field name matches the field of that name in every command, <c>Cluster.Command.Field</c> one field.
     /// </summary>
     [JsonPropertyName("optionalBitmaps")]
     public IReadOnlyList<string> OptionalBitmaps { get; init; } = [];

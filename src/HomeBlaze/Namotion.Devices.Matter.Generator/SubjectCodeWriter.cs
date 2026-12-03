@@ -257,7 +257,7 @@ public static class SubjectCodeWriter
         if (HasFieldByFieldForm(command))
         {
             var fields = command.Fields.Where(IsSimple).ToArray();
-            var optionalBitmaps = fields.Where(field => operations.OptionalBitmaps.Contains($"{cluster.Name}.{command.Name}.{field.Name}")).ToHashSet();
+            var optionalBitmaps = fields.Where(field => operations.OptionalBitmaps.Any(entry => Matches(entry, cluster, command, field))).ToHashSet();
             var parameters = string.Concat(fields.Select(field =>
                 $"{SubjectTypes.GetParameterTypeName(field.Type, owner => QualifyOwner(owner, cluster))}{(field.IsNullable || field.IsOptional || optionalBitmaps.Contains(field) ? "?" : "")} {ParameterName(field.Name)}, "));
             var initializers = fields.Select(field =>
@@ -437,17 +437,30 @@ public static class SubjectCodeWriter
         }
     }
 
-    private static void ValidateOptionalBitmap(IReadOnlyList<ClusterDefinition> clusters, OperationLists operations, string name)
+    private static void ValidateOptionalBitmap(IReadOnlyList<ClusterDefinition> clusters, OperationLists operations, string entry)
     {
-        var parts = name.Split('.');
-        var cluster = parts.Length == 3 ? clusters.FirstOrDefault(candidate => candidate.Name == parts[0]) : null;
-        var command = cluster?.Commands.FirstOrDefault(candidate => candidate.IsRequest && candidate.Name == parts[1]);
-        var field = command?.Fields.FirstOrDefault(candidate => candidate.Name == parts[2]);
-        if (field is not { Type.Kind: TypeKind.Bitmap, IsNullable: false, IsOptional: false } || !IsOperation(cluster!, command!, operations))
+        var matches = clusters
+            .SelectMany(cluster => cluster.Commands.Where(command => command.IsRequest).SelectMany(command =>
+                command.Fields.Where(field => Matches(entry, cluster, command, field)).Select(field => (Cluster: cluster, Command: command, Field: field))))
+            .ToArray();
+        if (matches.Length == 0)
         {
-            throw new InvalidDataException($"The optional bitmap '{name}' is not a mandatory bitmap field of a command that gets an [Operation].");
+            throw new InvalidDataException($"The optional bitmap '{entry}' matches no command field.");
+        }
+
+        foreach (var (cluster, command, field) in matches)
+        {
+            if (field is not { Type.Kind: TypeKind.Bitmap, IsNullable: false, IsOptional: false } || !IsOperation(cluster, command, operations))
+            {
+                throw new InvalidDataException(
+                    $"The optional bitmap '{entry}' matches {cluster.Name}.{command.Name}.{field.Name}, which is not a mandatory bitmap field of a command that gets an [Operation].");
+            }
         }
     }
+
+    /// <summary>Gets whether an entry of the optional bitmaps names a field: by its name alone, or as <c>Cluster.Command.Field</c>.</summary>
+    private static bool Matches(string entry, ClusterDefinition cluster, CommandDefinition command, FieldDefinition field)
+        => entry.Contains('.') ? entry == $"{cluster.Name}.{command.Name}.{field.Name}" : entry == field.Name;
 
     private static (ClusterDefinition Cluster, CommandDefinition Command) FindRequestCommand(IReadOnlyList<ClusterDefinition> clusters, string name)
     {
