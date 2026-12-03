@@ -191,14 +191,15 @@ public class MatterAvailabilityTests
         var expected = $"The socket {socketPath} does not exist. Start the Matter server (compose profile \"matter\").";
         Assert.Equal(expected, statusMessage);
         var warning = Assert.Single(logger.Entries, entry => entry.Level >= LogLevel.Warning).Message;
-        Assert.StartsWith($"The connection to the Matter server failed: {expected} (", warning, StringComparison.Ordinal);
+        Assert.Equal($"The connection to the Matter server failed: {expected}", warning);
     }
 
     [Fact]
     public async Task WhenSocketUrlHasAHost_ThenStatusSaysTheUrlIsNotValidInsteadOfConnecting()
     {
         // Arrange
-        using var controller = new MatterController(new RecordingLogger<MatterController>()) { ServerUrl = "unix://data/Matter/Server/matter.sock" };
+        var logger = new RecordingLogger<MatterController>();
+        using var controller = new MatterController(logger) { ServerUrl = "unix://data/Matter/Server/matter.sock" };
         ((IInterceptorSubject)controller).Context.AddFallbackContext(InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry());
 
         // Act
@@ -215,7 +216,9 @@ public class MatterAvailabilityTests
         }
 
         // Assert
-        Assert.Equal("'unix://data/Matter/Server/matter.sock' is not a valid server URL. Enter the socket as an absolute path: unix:///path/to/socket.", statusMessage);
+        const string expected = "'unix://data/Matter/Server/matter.sock' is not a valid server URL. Enter the socket as an absolute path: unix:///path/to/socket.";
+        Assert.Equal(expected, statusMessage);
+        Assert.Equal(expected, Assert.Single(logger.Entries, entry => entry.Level >= LogLevel.Warning).Message);
     }
 
     [Fact]

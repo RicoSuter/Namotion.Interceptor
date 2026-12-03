@@ -26,6 +26,8 @@ public class GeneratedSubjectTests
     [InlineData("OnOff.OnWithTimedOff.NoSuchField")]
     [InlineData("OnOff.NoSuchCommand.OnOffControl")]
     [InlineData("OnOff.OnWithTimedOff")]
+    [InlineData("NoSuchField")]
+    [InlineData("TransitionTime")]
     public void WhenOptionalBitmapNamesNoBitmapField_ThenGenerationFails(string entry)
     {
         // Arrange
@@ -34,6 +36,20 @@ public class GeneratedSubjectTests
         // Act & Assert
         var exception = Assert.Throws<InvalidDataException>(() => SubjectCodeWriter.Generate(DataModelLoader.LoadBuiltIn(), operations));
         Assert.Contains(entry, exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WhenOptionalBitmapIsABareFieldName_ThenEveryCommandFieldWithThatNameMayBeLeftEmpty()
+    {
+        // Arrange
+        var operations = new OperationLists { OptionalBitmaps = ["OptionsMask"] };
+
+        // Act
+        var files = SubjectCodeWriter.Generate(DataModelLoader.LoadBuiltIn(), operations);
+
+        // Assert
+        Assert.Contains("Definition.OptionsBitmap? optionsMask, Definition.OptionsBitmap optionsOverride", files["LevelControlCluster.g.cs"], StringComparison.Ordinal);
+        Assert.Contains("Definition.OptionsBitmap? optionsMask, Definition.OptionsBitmap optionsOverride", files["ColorControlCluster.g.cs"], StringComparison.Ordinal);
     }
 
     [Theory]

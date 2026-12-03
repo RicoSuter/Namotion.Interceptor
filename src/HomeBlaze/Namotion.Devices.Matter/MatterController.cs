@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Diagnostics.CodeAnalysis;
 using System.Net.WebSockets;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
@@ -112,23 +113,40 @@ public partial class MatterController : BackgroundService,
 
     /// <summary>
     /// Gets why a <see cref="ServerUrl"/> cannot be used, or null when it can: a <c>ws://</c> or <c>wss://</c> URL, or a
-    /// socket (see <see cref="IsSocketUrl"/>).
+    /// socket by its absolute path, <c>unix:///path/to/socket</c>.
     /// </summary>
     public static string? GetServerUrlError(string? serverUrl)
     {
-        if (!Uri.TryCreate(serverUrl, UriKind.Absolute, out var url) || url.Scheme is not ("unix" or "ws" or "wss"))
+        TryGetServerUrl(serverUrl, out _, out var error);
+        return error;
+    }
+
+    /// <summary>Parses a <see cref="ServerUrl"/>; returns false with the reason when it cannot be used, see <see cref="GetServerUrlError"/>.</summary>
+    internal static bool TryGetServerUrl(string? serverUrl, [NotNullWhen(true)] out Uri? url, [NotNullWhen(false)] out string? error)
+    {
+        if (!Uri.TryCreate(serverUrl, UriKind.Absolute, out url) || url.Scheme is not ("unix" or "ws" or "wss"))
         {
-            return "Enter a unix://, ws:// or wss:// URL.";
+            error = "Enter a unix://, ws:// or wss:// URL.";
+        }
+        else if (url.Scheme == "unix" && !IsSocketUrl(url))
+        {
+            error = "Enter the socket as an absolute path: unix:///path/to/socket.";
+        }
+        else
+        {
+            error = null;
+            return true;
         }
 
-        return url.Scheme == "unix" && !IsSocketUrl(url) ? "Enter the socket as an absolute path: unix:///path/to/socket." : null;
+        url = null;
+        return false;
     }
 
     /// <summary>
     /// Gets whether a URL names a Unix domain socket by its absolute path, <c>unix:///path/to/socket</c>: without a host,
     /// which <c>unix://folder/socket</c> would read as one, and with a path that is not the root or a folder.
     /// </summary>
-    public static bool IsSocketUrl(Uri url)
+    internal static bool IsSocketUrl(Uri url)
     {
         if (!url.IsAbsoluteUri || url.Scheme != "unix" || url.Host.Length > 0)
         {
@@ -292,9 +310,10 @@ public partial class MatterController : BackgroundService,
     {
         while (!stoppingToken.IsCancellationRequested)
         {
-            var serverUrlError = GetServerUrlError(ServerUrl);
-            if (serverUrlError is not null || !Uri.TryCreate(ServerUrl, UriKind.Absolute, out var serverUrl))
+            if (!TryGetServerUrl(ServerUrl, out var serverUrl, out var serverUrlError))
             {
+                // Logged once: the wait ends only with a configuration change or stopping.
+                _logger.LogWarning("'{ServerUrl}' is not a valid server URL. {Reason}", ServerUrl, serverUrlError);
                 Status = ServiceStatus.Error;
                 StatusMessage = $"'{ServerUrl}' is not a valid server URL. {serverUrlError}";
                 await WaitAsync(Timeout.InfiniteTimeSpan, stoppingToken);
