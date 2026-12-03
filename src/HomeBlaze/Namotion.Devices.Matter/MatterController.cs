@@ -168,9 +168,13 @@ public partial class MatterController : BackgroundService,
             _connectionCancellation?.Cancel();
         }
 
-        if (_configurationChanged.CurrentCount == 0)
+        try
         {
             _configurationChanged.Release();
+        }
+        catch (SemaphoreFullException)
+        {
+            // A change is already signaled and not yet consumed, which covers this one.
         }
 
         return Task.CompletedTask;
