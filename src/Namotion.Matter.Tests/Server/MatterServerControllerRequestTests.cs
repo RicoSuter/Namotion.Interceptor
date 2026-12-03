@@ -201,7 +201,7 @@ public class MatterServerControllerRequestTests
     {
         // Arrange
         await using var session = await FakeMatterServer.StartAndConnectAsync();
-        session.Server.Handler = request => request["command"]!.GetValue<string>() == "commission_with_code" 
+        session.Server.Handler = request => request["command"]!.GetValue<string>() == "commission_with_code"
             ? new JsonObject { ["node_id"] = 5, ["available"] = true, ["attributes"] = new JsonObject() }
             : null;
 
