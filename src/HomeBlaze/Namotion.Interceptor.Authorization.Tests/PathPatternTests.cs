@@ -197,22 +197,19 @@ public class PathPatternTests
     }
 
     [Theory]
-    [InlineData("Rooms/**", "IsOn", true)]
-    [InlineData("Rooms/*/IsOn", "IsOn", true)]
-    [InlineData("Rooms/*/IsOn", "Brightness", false)]
-    [InlineData("Rooms/*/Is*", "IsOn", true)]
-    [InlineData("Rooms/*", "Brightness", true)]
-    [InlineData("Wifi", "Rooms", false)]
-    public void WhenAMemberSegmentIsChecked_ThenAPatternCanMatchItOnlyWhenItsLastSegmentIsAnySegmentsOrMatchesIt(string pattern, string memberSegment, bool expected)
+    [InlineData("Rooms/**", null)]
+    [InlineData("Rooms/*/IsOn", "IsOn")]
+    [InlineData("Rooms/*/Is*", "Is*")]
+    [InlineData("Rooms/*", "*")]
+    [InlineData("**/Rooms/**", null)]
+    [InlineData("Wifi", "Wifi")]
+    public void WhenPatternIsParsed_ThenItsMemberGlobIsItsLastSegmentUnlessThatIsAnySegments(string pattern, string? expectedMemberGlob)
     {
-        // Arrange
+        // Act
         var compiled = PathPattern.Parse(pattern, Policies.SlashPaths, "Test");
 
-        // Act
-        var result = compiled.CanMatchMember(memberSegment);
-
         // Assert
-        Assert.Equal(expected, result);
+        Assert.Equal(expectedMemberGlob, compiled.MemberGlob);
     }
 
     [Fact]
