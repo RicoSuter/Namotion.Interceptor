@@ -14,6 +14,9 @@ public static class BuiltInRoles
     /// <summary>The name of <see cref="Operator"/>.</summary>
     public const string OperatorName = "operator";
 
+    /// <summary>The name of <see cref="Agent"/>.</summary>
+    public const string AgentName = "agent";
+
     /// <summary>The name of <see cref="Everything"/>.</summary>
     public const string EverythingName = "everything";
 
@@ -32,8 +35,9 @@ public static class BuiltInRoles
     };
 
     /// <summary>
-    /// Includes <see cref="Reader"/>, writes every member and executes operations. Configuration, secrets and operations
-    /// that require confirmation stay blocked through the system rules.
+    /// Includes <see cref="Reader"/>, writes every member and executes operations, but not those that rewrite the text of
+    /// a page (<see cref="MemberTags.PageText"/>). Configuration, secrets and operations that require confirmation stay
+    /// blocked through the system rules.
     /// </summary>
     private static AuthorizationRole Operator { get; } = new()
     {
@@ -47,6 +51,17 @@ public static class BuiltInRoles
     };
 
     /// <summary>
+    /// Includes <see cref="Operator"/> and executes the operations that rewrite the text of a page, which
+    /// <see cref="Operator"/> leaves out: the default of an agent.
+    /// </summary>
+    private static AuthorizationRole Agent { get; } = new()
+    {
+        Name = AgentName,
+        Includes = [OperatorName],
+        Allow = [new PermissionRule { Tags = [MemberTags.PageText], Actions = [AuthorizationActions.Execute] }]
+    };
+
+    /// <summary>
     /// Allows every action on every member; the system rules still apply.
     /// </summary>
     private static AuthorizationRole Everything { get; } = new()
@@ -57,13 +72,14 @@ public static class BuiltInRoles
     };
 
     /// <summary>All built-in roles.</summary>
-    public static ImmutableArray<AuthorizationRole> All { get; } = [Reader, Operator, Everything];
+    public static ImmutableArray<AuthorizationRole> All { get; } = [Reader, Operator, Agent, Everything];
 
     /// <summary>Gets what the built-in role named <paramref name="name"/> allows, for people to read, or null for another name.</summary>
     public static string? GetDescription(string name) => name switch
     {
         ReaderName => "Reads every member and its history and executes queries.",
-        OperatorName => $"Includes {ReaderName}, writes every member and executes operations.",
+        OperatorName => $"Includes {ReaderName}, writes every member and executes operations, but not those that rewrite page text.",
+        AgentName => $"Includes {OperatorName} and executes the operations that rewrite page text.",
         EverythingName => "Allows every action on every member.",
         _ => null
     };
@@ -72,5 +88,6 @@ public static class BuiltInRoles
     public static bool IsBuiltIn(string name) =>
         string.Equals(name, ReaderName, StringComparison.Ordinal) ||
         string.Equals(name, OperatorName, StringComparison.Ordinal) ||
+        string.Equals(name, AgentName, StringComparison.Ordinal) ||
         string.Equals(name, EverythingName, StringComparison.Ordinal);
 }

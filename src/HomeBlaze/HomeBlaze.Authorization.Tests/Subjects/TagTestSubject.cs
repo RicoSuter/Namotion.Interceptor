@@ -41,4 +41,8 @@ public partial class TagTestSubject
 
     [Operation(RequiresAdministration = true)]
     public Task ConfigureAsync() => Task.CompletedTask;
+
+    [Operation]
+    [PageText]
+    public Task RewriteAsync(string text) => Task.CompletedTask;
 }

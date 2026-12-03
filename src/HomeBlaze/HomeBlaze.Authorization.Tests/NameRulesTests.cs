@@ -74,10 +74,10 @@ public class NameRulesTests
     public void WhenTheBuiltInNamesAreChecked_ThenEachFollowsTheRule()
     {
         // Arrange
-        string[] names = [NameRules.AnonymousUserName, NameRules.McpUserName, BuiltInRoles.ReaderName, BuiltInRoles.OperatorName, BuiltInRoles.EverythingName];
+        string[] names = [NameRules.AnonymousUserName, NameRules.McpUserName, BuiltInRoles.ReaderName, BuiltInRoles.OperatorName, BuiltInRoles.AgentName, BuiltInRoles.EverythingName];
 
         // Act & Assert
-        Assert.Equal(["anonymous", "mcp", "reader", "operator", "everything"], names);
+        Assert.Equal(["anonymous", "mcp", "reader", "operator", "agent", "everything"], names);
         Assert.All(names, name => Assert.Null(NameRules.GetNameError(name, "name")));
     }
 

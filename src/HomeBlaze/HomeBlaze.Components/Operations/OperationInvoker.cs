@@ -131,8 +131,7 @@ public static class OperationInvoker
     /// itself writes is not checked.
     /// </param>
     /// <param name="member">
-    /// The member that holds the operation or query; refused as not allowed when it holds none, or one excluded from user
-    /// interfaces.
+    /// The member that holds the operation or query; refused as not allowed when it holds none.
     /// </param>
     /// <param name="lifetime">
     /// Canceled when the caller goes away. From then on no dialog is shown and a method that has not started is
@@ -162,8 +161,8 @@ public static class OperationInvoker
             return new OperationInvocationResult(OperationOutcome.Canceled, null, null);
         }
 
-        // Checked before the prompt as well, so that nobody is asked for what they may not run, such as a method meant for
-        // agents only that a button is configured with.
+        // Checked before the prompt as well, so that nobody is asked for what they may not run, such as an operation that a
+        // button is configured with and that the roles of the person do not allow.
         if (!permissions.TryGetInvocableMethod(member, out var method))
         {
             return await DenyAsync(dialogService, null);

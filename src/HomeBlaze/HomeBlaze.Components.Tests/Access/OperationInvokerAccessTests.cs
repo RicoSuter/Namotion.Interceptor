@@ -64,7 +64,7 @@ public class OperationInvokerAccessTests
     }
 
     [Fact]
-    public async Task WhenTheOperationIsNotBrowsable_ThenItIsDeniedAlthoughTheUserMayInvokeIt()
+    public async Task WhenTheOperationIsNotBrowsable_ThenItRunsBecauseTheUserMayInvokeIt()
     {
         // Arrange
         var graph = OperationTestGraph.Create(isBrowsable: false);
@@ -74,9 +74,8 @@ public class OperationInvokerAccessTests
         var result = await OperationInvoker.InvokeAsync(graph.Dialogs, graph.Services, permissions, graph.Operation, CancellationToken.None);
 
         // Assert
-        Assert.Equal(OperationOutcome.Denied, result.Outcome);
-        Assert.Equal(0, graph.InvocationCount);
-        AssertRefused(graph);
+        Assert.Equal(OperationOutcome.Succeeded, result.Outcome);
+        Assert.Equal(1, graph.InvocationCount);
     }
 
     [Fact]

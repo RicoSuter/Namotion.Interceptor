@@ -61,6 +61,26 @@ public sealed class HomeBlazeMarkdownToolTests : IDisposable
     [Theory]
     [InlineData("edit_markdown", "ReplaceText")]
     [InlineData("write_markdown", "ReplaceContent")]
+    public async Task WhenAnOperatorRewritesPageText_ThenTheOperationIsRefusedAndNothingIsWritten(string toolName, string operationName)
+    {
+        // Arrange
+        var (root, storage, services) = await CreateGraphAsync();
+        var tools = CreateTools(services, root, accessPolicy: TestAccessPolicies.Operator(root));
+        object input = toolName == "edit_markdown"
+            ? new { path = NotesPath, old_text = "cold", new_text = "too warm" }
+            : new { path = NotesPath, content = "# Rewritten" };
+
+        // Act
+        var result = await CallAsync(tools[toolName], input);
+
+        // Assert
+        Assert.Equal($"Operation '{operationName}' is not permitted. The access policy does not allow it.", result.GetProperty("error").GetString());
+        Assert.Equal("# Notes\n\nThe freezer is cold.", GetNotes(storage).Content);
+    }
+
+    [Theory]
+    [InlineData("edit_markdown", "ReplaceText")]
+    [InlineData("write_markdown", "ReplaceContent")]
     public async Task WhenAReaderUsesAMarkdownTool_ThenTheOperationIsRefusedAndNothingIsWritten(string toolName, string operationName)
     {
         // Arrange
@@ -281,7 +301,7 @@ public sealed class HomeBlazeMarkdownToolTests : IDisposable
     private static Dictionary<string, McpToolInfo> CreateTools(
         IServiceProvider services, AgentTestRoot root, IMcpAccessPolicy? accessPolicy = null)
     {
-        var configuration = HomeBlazeMcpConfigurationFactory.Create(services, () => root, accessPolicy ?? TestAccessPolicies.Operator(root));
+        var configuration = HomeBlazeMcpConfigurationFactory.Create(services, () => root, accessPolicy ?? TestAccessPolicies.Agent(root));
         return new McpToolFactory(root, configuration).CreateTools().ToDictionary(tool => tool.Name);
     }
 

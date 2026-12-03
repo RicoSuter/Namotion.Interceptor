@@ -20,6 +20,7 @@ public class HomeBlazeMemberTagProviderTests
     [InlineData("Start", MemberTags.Operation)]
     [InlineData("Reset", MemberTags.Operation, MemberTags.RequiresConfirmation)]
     [InlineData("Configure", MemberTags.Operation, MemberTags.Administration)]
+    [InlineData("Rewrite", MemberTags.PageText)]
     [InlineData(nameof(TagTestSubject.Child), MemberTags.Subjects)]
     public void WhenAMemberHasMarkers_ThenItIsTaggedWithTheirTags(string memberName, params string[] expectedTags)
     {

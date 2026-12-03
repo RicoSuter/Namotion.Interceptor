@@ -37,8 +37,9 @@ public static class UserPermissionsExtensions
         subject.TryGetMethodMember(methodName) is { } member && permissions.CanInvoke(member);
 
     /// <summary>
-    /// Gets the method of the member when the user may run it from a user interface: the member holds a method that is
-    /// <see cref="MethodMetadata.IsBrowsable"/>, and <see cref="IUserPermissions.CanInvoke"/> allows the member.
+    /// Gets the method of the member when the user may run it: the member holds a method, and
+    /// <see cref="IUserPermissions.CanInvoke"/> allows the member. Whether the method is
+    /// <see cref="MethodMetadata.IsBrowsable"/> does not matter.
     /// </summary>
     /// <param name="permissions">The permissions of the person who runs the method.</param>
     /// <param name="member">The member that holds the method.</param>
@@ -46,8 +47,7 @@ public static class UserPermissionsExtensions
     public static bool TryGetInvocableMethod(
         this IUserPermissions permissions, RegisteredSubjectProperty member, [NotNullWhen(true)] out MethodMetadata? method)
     {
-        // A method that is not browsable is meant for agents only, such as one that skips the checks of the UI.
-        if (member.GetValue() is MethodMetadata candidate && candidate.IsBrowsable && permissions.CanInvoke(member))
+        if (member.GetValue() is MethodMetadata candidate && permissions.CanInvoke(member))
         {
             method = candidate;
             return true;
@@ -86,8 +86,7 @@ public static class UserPermissionsExtensions
     /// </summary>
     /// <param name="permissions">The permissions of the person who runs the method.</param>
     /// <param name="member">
-    /// The member that holds the method; <see cref="PermittedOperationOutcome.Denied"/> when it holds none, or one excluded
-    /// from user interfaces.
+    /// The member that holds the method; <see cref="PermittedOperationOutcome.Denied"/> when it holds none.
     /// </param>
     /// <param name="parameters">The values of the parameters that require input, in their order.</param>
     /// <param name="serviceProvider">Resolves the parameters of the method that come from services.</param>
