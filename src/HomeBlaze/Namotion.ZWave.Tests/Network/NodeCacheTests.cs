@@ -606,6 +606,52 @@ public class NodeCacheTests
     }
 
     [Fact]
+    public async Task WhenACachedThermostatIsConnectedAgain_ThenItsSetpointsAreReadWithoutAskingForItsSetpointTypesAgain()
+    {
+        // Arrange
+        var cache = new MemoryNodeCache();
+        await InterviewAsync(cache, CreateThermostat(20));
+        var thermostat = CreateThermostat(20);
+        var second = new SimulatedController(thermostat);
+
+        // Act
+        await using var reconnected = await second.ConnectAsync(new ZWaveControllerOptions { NodeCache = cache }).WaitAsync(TestTimeouts.Default);
+        reconnected.StartInterview();
+        await AsyncTestHelpers.WaitUntilAsync(() => reconnected.Nodes[20].State.IsDynamicRefreshDone);
+
+        // Assert
+        Assert.DoesNotContain(thermostat.Received, item => item.Command is ThermostatSetpointSupportedGet);
+        Assert.Equal(
+            [ThermostatSetpointSetpointType.Heating1, ThermostatSetpointSetpointType.Cooling1],
+            thermostat.Received.Select(item => item.Command).OfType<ThermostatSetpointGet>().Select(get => get.SetpointType));
+    }
+
+    [Fact]
+    public async Task WhenTheCachedThermostatSetpointWasInterviewedBeforeItsSetpointTypesWereRead_ThenItIsInterviewedAgainAndItsSetpointsAreRead()
+    {
+        // Arrange
+        var cache = new MemoryNodeCache();
+        await InterviewAsync(cache, CreateThermostat(20));
+        cache.Replace(snapshot => WithCapabilityReports(
+            WithRootCommandClasses(snapshot, 20, commandClass => commandClass.Id == ZWaveCommandClassId.ThermostatSetpoint ? commandClass with { InterviewRevision = 1 } : commandClass),
+            20,
+            reports => [.. reports.Where(report => !report.StartsWith("4305", StringComparison.Ordinal))]));
+        var thermostat = CreateThermostat(20);
+        var second = new SimulatedController(thermostat);
+
+        // Act
+        await using var reconnected = await second.ConnectAsync(new ZWaveControllerOptions { NodeCache = cache }).WaitAsync(TestTimeouts.Default);
+        reconnected.StartInterview();
+        await AsyncTestHelpers.WaitUntilAsync(() => reconnected.Nodes[20].State.IsDynamicRefreshDone);
+
+        // Assert
+        Assert.Single(thermostat.Received, item => item.Command is ThermostatSetpointSupportedGet);
+        Assert.Equal(
+            [ThermostatSetpointSetpointType.Heating1, ThermostatSetpointSetpointType.Cooling1],
+            thermostat.Received.Select(item => item.Command).OfType<ThermostatSetpointGet>().Select(get => get.SetpointType));
+    }
+
+    [Fact]
     public async Task WhenTheFinalSaveDoesNotCompleteWithinTheSaveTimeout_ThenDisposalCancelsItAndReturnsWithAWarning()
     {
         // Arrange
@@ -664,6 +710,10 @@ public class NodeCacheTests
             await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[node.NodeId].InterviewStage == ZWaveInterviewStage.Complete);
         }
     }
+
+    // A thermostat with Thermostat Setpoint v3 that supports Heating 1 and Cooling 1.
+    private static SimulatedNode CreateThermostat(byte nodeId)
+        => SimulatedNodes.Thermostat(nodeId, 3, [0x06], ThermostatSetpointSetpointType.Heating1, ThermostatSetpointSetpointType.Cooling1);
 
     // A binary switch whose node information lists Configuration, which it reports in version 0.
     private static SimulatedNode CreateSwitchWithConfigurationInVersionZero(byte nodeId) =>

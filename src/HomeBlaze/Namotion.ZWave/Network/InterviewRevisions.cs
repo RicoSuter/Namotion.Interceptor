@@ -15,7 +15,13 @@ internal static class InterviewRevisions
     public const int Initial = 1;
 
     // When the interview of a command class changes, raise its entry here (to 2 for the first change).
-    private static readonly FrozenDictionary<ZWaveCommandClassId, int> Changed = FrozenDictionary<ZWaveCommandClassId, int>.Empty;
+    private static readonly FrozenDictionary<ZWaveCommandClassId, int> Changed = new Dictionary<ZWaveCommandClassId, int>
+    {
+        // 2: the supported report is read, see KeyedValueReads.
+        [ZWaveCommandClassId.ThermostatSetpoint] = 2,
+        [ZWaveCommandClassId.SwitchColor] = 2,
+        [ZWaveCommandClassId.HumidityControlSetpoint] = 2
+    }.ToFrozenDictionary();
 
     /// <summary>The current revision of the interview of a command class.</summary>
     public static int Get(ZWaveCommandClassId commandClass) => Changed.GetValueOrDefault(commandClass, Initial);
