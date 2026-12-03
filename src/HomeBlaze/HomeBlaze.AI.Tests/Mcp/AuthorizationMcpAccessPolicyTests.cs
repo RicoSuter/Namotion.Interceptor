@@ -30,7 +30,7 @@ public class AuthorizationMcpAccessPolicyTests
         var role = new AuthorizationRole
         {
             Name = "OnlyOne",
-            Allow = [new PermissionRule { Paths = ["/**"], Actions = [new PermissionAction(allowedAction)] }]
+            Allow = [new PermissionRule { Paths = ["**"], Actions = [new PermissionAction(allowedAction)] }]
         };
         var member = GetStateMember();
         var accessPolicy = TestAccessPolicies.Create(role.Name, member.Parent.Subject, role);

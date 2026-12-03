@@ -91,7 +91,7 @@ public class GetPropertyHistoryAccessTests
         {
             Name = "NoChild",
             Includes = [BuiltInRoles.ReaderName],
-            Deny = [new PermissionRule { Members = [nameof(HistoryToolTestSubject.Child)], Actions = [PermissionAction.Read] }]
+            Deny = [new PermissionRule { Paths = ["**/" + nameof(HistoryToolTestSubject.Child)], Actions = [PermissionAction.Read] }]
         };
         var graph = CreateGraph(root => CreatePolicy(role.Name, root, role));
 
