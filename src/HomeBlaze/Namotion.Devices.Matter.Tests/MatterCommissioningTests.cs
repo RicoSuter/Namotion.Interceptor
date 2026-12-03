@@ -42,6 +42,19 @@ public class MatterCommissioningTests
         Assert.False(plan.NetworkOnly);
     }
 
+    [Theory]
+    [InlineData(MatterDiscoveryCapabilities.SoftAccessPoint)]
+    [InlineData(MatterDiscoveryCapabilities.None)]
+    public void WhenCodeNamesNeitherBluetoothNorTheNetwork_ThenCommissioningDoesNotStart(MatterDiscoveryCapabilities capabilities)
+    {
+        // Act
+        var plan = MatterCommissioning.Plan([CreatePayload(capabilities)], CreateServerInfo(bluetooth: true, wifi: true));
+
+        // Assert
+        Assert.Equal("The code names neither Bluetooth nor the network, which the Matter server needs to find the device.", plan.Problem);
+        Assert.Equal(capabilities, plan.Capabilities);
+    }
+
     [Fact]
     public void WhenCodeIsManual_ThenCapabilitiesAreUnknown()
     {
@@ -49,6 +62,7 @@ public class MatterCommissioningTests
         var plan = MatterCommissioning.Plan([CreatePayload(null)], CreateServerInfo(bluetooth: false));
 
         // Assert
+        Assert.Null(plan.Problem);
         Assert.Null(plan.Capabilities);
         Assert.True(plan.NetworkOnly);
     }
