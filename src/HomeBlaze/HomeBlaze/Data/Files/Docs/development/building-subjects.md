@@ -520,6 +520,7 @@ public partial class Motor
 | `Position` | Sort position in operations list | `1`, `2`, `3` |
 | `RequiresConfirmation` | Show confirmation dialog before executing | `true` |
 | `RequiresUserInterface` | Only a person at a user interface can complete the operation, for example because it opens a dialog | `true` |
+| `RequiresAdministration` | The operation changes what the application is or who may use it, such as creating subjects or managing users. A person needs `administer` on it instead of `execute`, and agents and MCP clients never run it. Inherited like confirmation | `true` |
 | `Purpose` | What the operation is for. `OperationPurpose.Delete` makes it the subject's Delete button in the browser and `OperationPurpose.Edit` its Edit button instead of an operation button | `OperationPurpose.Delete` |
 
 **Key points:**
@@ -538,9 +539,9 @@ public partial class Motor
 
 **Browsable:**
 
-`[Browsable(false)]` from `System.ComponentModel` keeps a method or a subject type out of user interfaces, and does not limit agents:
+`[Browsable(false)]` from `System.ComponentModel` keeps a method or a subject type out of the lists of user interfaces, and is no access control:
 
-- On an `[Operation]` or `[Query]`, also on an interface method it implements or a method it overrides, the method is not shown as a button and not offered by the path picker, the widget pickers or the operation picker of automations. It stays part of the subject's API: agents list and call it, but no user interface runs it, also not through a path that a person types into a widget, so that a method meant for agents, such as `ReplaceContent` of a page, cannot skip the checks of the UI. Use it for a method that gives an agent what a person does through other controls, such as `GetOrder` and `SetOrder` of a folder, whose order people change by dragging. Besides the roles of the agent, see [Authorization](../administration/authorization.md), only `RequiresConfirmation` and `RequiresUserInterface` keep an operation from agents
+- On an `[Operation]` or `[Query]`, also on an interface method it implements or a method it overrides, the method is not shown as a button and not offered by the path picker, the widget pickers or the operation picker of automations. It stays part of the subject's API: agents list and call it, and a path that a person types into a widget still runs it. Who may run it is decided by roles, see [Authorization](../administration/authorization.md): to keep an operation from the built-in roles of people, give it a tag that those roles do not allow, as `[PageText]` does for `ReplaceContent` of a page. Use `[Browsable(false)]` for a method that gives an agent what a person does through other controls, such as `GetOrder` and `SetOrder` of a folder, whose order people change by dragging. Besides the roles of the agent, only `RequiresConfirmation`, `RequiresAdministration` and `RequiresUserInterface` keep an operation from agents
 - On a subject class, the subjects of that type and of the types derived from it are internal parts of another subject, such as the parsed segments of a page. They are not listed or counted as children in the browser, not offered by the pickers, not walked by the navigation, and not listed by MCP `browse`, `search` and `list_types`, but are still reached by their path
 
 **Supported parameter types:**
