@@ -325,9 +325,9 @@ public sealed partial record WindowCoveringReport : IZWaveCommand<WindowCovering
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "ParameterId", Name = "Parameter ID", Number = (byte)ParameterId, Text = ZWaveEnumLabels.Get(ParameterId), TextId = ZWaveEnumLabels.GetId(ParameterId), IsKey = true },
-        new() { Id = "CurrentValue", Name = "Current Value", Number = CurrentValue },
-        new() { Id = "TargetValue", Name = "Target Value", Number = TargetValue },
+        new() { Id = "ParameterId", Label = "Parameter ID", Number = (byte)ParameterId, Text = ZWaveEnumLabels.Get(ParameterId), TextId = ZWaveEnumLabels.GetId(ParameterId), IsKey = true },
+        new() { Id = "CurrentValue", Label = "Current Value", Number = CurrentValue },
+        new() { Id = "TargetValue", Label = "Target Value", Number = TargetValue },
     ];
 }
 

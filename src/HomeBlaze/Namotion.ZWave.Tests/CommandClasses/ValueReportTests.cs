@@ -22,8 +22,8 @@ public class ValueReportTests
         Assert.Equal("Thermostat Setpoint", report.Label);
         Assert.Equal<ZWaveReportValue>(
         [
-            new ZWaveReportValue { Id = "SetpointType", Name = "Setpoint Type", Number = 1m, Text = "Heating 1", TextId = "Heating1", IsKey = true },
-            new ZWaveReportValue { Id = "Value", Name = "Value", Number = 21.5m, Unit = unit, Scale = scale }
+            new ZWaveReportValue { Id = "SetpointType", Label = "Setpoint Type", Number = 1m, Text = "Heating 1", TextId = "Heating1", IsKey = true },
+            new ZWaveReportValue { Id = "Value", Label = "Value", Number = 21.5m, Unit = unit, Scale = scale }
         ], report.GetValues());
     }
 
@@ -40,11 +40,11 @@ public class ValueReportTests
         Assert.Equal("Meter", report.Label);
         Assert.Equal<ZWaveReportValue>(
         [
-            new ZWaveReportValue { Id = "MeterType", Name = "Meter Type", Number = 1m, Text = "Electric meter", TextId = "ElectricMeter", IsKey = true },
-            new ZWaveReportValue { Id = "RateType", Name = "Rate Type", Number = 1m, Text = "Import", TextId = "Import", IsKey = true },
-            new ZWaveReportValue { Id = "MeterValue", Name = "Meter Value", Number = 100.0m, Unit = unit, Scale = scale },
-            new ZWaveReportValue { Id = "DeltaTime", Name = "Delta Time", Number = 60m },
-            new ZWaveReportValue { Id = "PreviousMeterValue", Name = "Previous Meter Value", Number = 90.0m, Unit = unit, Scale = scale }
+            new ZWaveReportValue { Id = "MeterType", Label = "Meter Type", Number = 1m, Text = "Electric meter", TextId = "ElectricMeter", IsKey = true },
+            new ZWaveReportValue { Id = "RateType", Label = "Rate Type", Number = 1m, Text = "Import", TextId = "Import", IsKey = true },
+            new ZWaveReportValue { Id = "MeterValue", Label = "Meter Value", Number = 100.0m, Unit = unit, Scale = scale },
+            new ZWaveReportValue { Id = "DeltaTime", Label = "Delta Time", Number = 60m },
+            new ZWaveReportValue { Id = "PreviousMeterValue", Label = "Previous Meter Value", Number = 90.0m, Unit = unit, Scale = scale }
         ], report.GetValues());
     }
 
@@ -57,11 +57,11 @@ public class ValueReportTests
         // Assert
         Assert.Equal<ZWaveReportValue>(
         [
-            new ZWaveReportValue { Id = "MeterType", Name = "Meter Type", Number = 1m, Text = "Electric meter", TextId = "ElectricMeter", IsKey = true },
-            new ZWaveReportValue { Id = "RateType", Name = "Rate Type", Number = 0m, IsKey = true },
-            new ZWaveReportValue { Id = "MeterValue", Name = "Meter Value", Number = 100.0m, Unit = "kWh", Scale = 0 },
-            new ZWaveReportValue { Id = "DeltaTime", Name = "Delta Time", Number = 60m },
-            new ZWaveReportValue { Id = "PreviousMeterValue", Name = "Previous Meter Value", Number = 90.0m, Unit = "kWh", Scale = 0 }
+            new ZWaveReportValue { Id = "MeterType", Label = "Meter Type", Number = 1m, Text = "Electric meter", TextId = "ElectricMeter", IsKey = true },
+            new ZWaveReportValue { Id = "RateType", Label = "Rate Type", Number = 0m, IsKey = true },
+            new ZWaveReportValue { Id = "MeterValue", Label = "Meter Value", Number = 100.0m, Unit = "kWh", Scale = 0 },
+            new ZWaveReportValue { Id = "DeltaTime", Label = "Delta Time", Number = 60m },
+            new ZWaveReportValue { Id = "PreviousMeterValue", Label = "Previous Meter Value", Number = 90.0m, Unit = "kWh", Scale = 0 }
         ], report.GetValues());
     }
 
@@ -75,7 +75,7 @@ public class ValueReportTests
 
         // Assert
         Assert.Equal("Thermostat Mode", report.Label);
-        Assert.Equal<ZWaveReportValue>([new ZWaveReportValue { Id = "Mode", Name = "Mode", Number = number, Text = text, TextId = textId }], report.GetValues());
+        Assert.Equal<ZWaveReportValue>([new ZWaveReportValue { Id = "Mode", Label = "Mode", Number = number, Text = text, TextId = textId }], report.GetValues());
     }
 
     [Theory]
@@ -100,7 +100,7 @@ public class ValueReportTests
         var values = report.GetValues();
 
         // Assert
-        Assert.Equal(new ZWaveReportValue { Id = "SetpointType", Name = "Setpoint Type", Number = 0x1F, IsKey = true }, values[0]);
+        Assert.Equal(new ZWaveReportValue { Id = "SetpointType", Label = "Setpoint Type", Number = 0x1F, IsKey = true }, values[0]);
         Assert.Equal(21.5m, values[1].Number);
     }
 
@@ -123,8 +123,8 @@ public class ValueReportTests
         // Assert
         Assert.Equal<ZWaveReportValue>(
         [
-            new ZWaveReportValue { Id = "SetpointType", Name = "Setpoint Type", Number = 15m, IsKey = true },
-            new ZWaveReportValue { Id = "Value", Name = "Value", Number = 45m, Unit = "%", Scale = 0 }
+            new ZWaveReportValue { Id = "SetpointType", Label = "Setpoint Type", Number = 15m, IsKey = true },
+            new ZWaveReportValue { Id = "Value", Label = "Value", Number = 45m, Unit = "%", Scale = 0 }
         ], report.GetValues());
     }
 
@@ -137,9 +137,9 @@ public class ValueReportTests
         // Assert
         Assert.Equal<ZWaveReportValue>(
         [
-            new ZWaveReportValue { Id = "ColorComponentId", Name = "Color Component ID", Number = 0m, Text = "Warm White", TextId = "WarmWhite", IsKey = true },
-            new ZWaveReportValue { Id = "CurrentValue", Name = "Current Value", Number = 128m },
-            new ZWaveReportValue { Id = "TargetValue", Name = "Target Value" }
+            new ZWaveReportValue { Id = "ColorComponentId", Label = "Color Component ID", Number = 0m, Text = "Warm White", TextId = "WarmWhite", IsKey = true },
+            new ZWaveReportValue { Id = "CurrentValue", Label = "Current Value", Number = 128m },
+            new ZWaveReportValue { Id = "TargetValue", Label = "Target Value" }
         ], report.GetValues());
     }
 
@@ -154,8 +154,8 @@ public class ValueReportTests
         // Assert
         Assert.Equal<ZWaveReportValue>(
         [
-            new ZWaveReportValue { Id = "FanMode", Name = "Fan Mode", Number = 2m, Text = "Auto High", TextId = "AutoHigh" },
-            new ZWaveReportValue { Id = "Off", Name = "Off", Number = off }
+            new ZWaveReportValue { Id = "FanMode", Label = "Fan Mode", Number = 2m, Text = "Auto High", TextId = "AutoHigh" },
+            new ZWaveReportValue { Id = "Off", Label = "Off", Number = off }
         ], report.GetValues());
     }
 
@@ -166,10 +166,10 @@ public class ValueReportTests
         var values = Decode(0x62, 0x03, 0xFF, 0x21, 0x00, 0xFE, 0xFE).GetValues();
 
         // Assert
-        Assert.Equal(new ZWaveReportValue { Id = "CurrentDoorLockMode", Name = "Current Door Lock Mode", Number = 255m, Text = "Door Secured", TextId = "DoorSecured" }, values[0]);
-        Assert.Equal(new ZWaveReportValue { Id = "InsideDoorHandlesMode", Name = "Inside Door Handles Mode", Number = 1m }, values[1]);
-        Assert.Equal(new ZWaveReportValue { Id = "OutsideDoorHandlesMode", Name = "Outside Door Handles Mode", Number = 2m }, values[2]);
-        Assert.Equal(new ZWaveReportValue { Id = "TargetDoorLockMode", Name = "Target Door Lock Mode" }, values[^1]);
+        Assert.Equal(new ZWaveReportValue { Id = "CurrentDoorLockMode", Label = "Current Door Lock Mode", Number = 255m, Text = "Door Secured", TextId = "DoorSecured" }, values[0]);
+        Assert.Equal(new ZWaveReportValue { Id = "InsideDoorHandlesMode", Label = "Inside Door Handles Mode", Number = 1m }, values[1]);
+        Assert.Equal(new ZWaveReportValue { Id = "OutsideDoorHandlesMode", Label = "Outside Door Handles Mode", Number = 2m }, values[2]);
+        Assert.Equal(new ZWaveReportValue { Id = "TargetDoorLockMode", Label = "Target Door Lock Mode" }, values[^1]);
         Assert.Equal(7, values.Length);
     }
 
@@ -183,8 +183,8 @@ public class ValueReportTests
         Assert.Equal("Protection", report.Label);
         Assert.Equal<ZWaveReportValue>(
         [
-            new ZWaveReportValue { Id = "LocalProtectionState", Name = "Local Protection State", Number = 2m },
-            new ZWaveReportValue { Id = "RfProtectionState", Name = "RF Protection State", Number = 1m }
+            new ZWaveReportValue { Id = "LocalProtectionState", Label = "Local Protection State", Number = 2m },
+            new ZWaveReportValue { Id = "RfProtectionState", Label = "RF Protection State", Number = 1m }
         ], report.GetValues());
     }
 
@@ -195,7 +195,7 @@ public class ValueReportTests
         var report = Decode(0x27, 0x03, 0xFF);
 
         // Assert
-        Assert.Equal<ZWaveReportValue>([new ZWaveReportValue { Id = "Mode", Name = "Mode", Number = 255m, Text = "included in the all on/all off functionality", TextId = "IncludedInTheAllOnAllOffFunctionality" }], report.GetValues());
+        Assert.Equal<ZWaveReportValue>([new ZWaveReportValue { Id = "Mode", Label = "Mode", Number = 255m, Text = "included in the all on/all off functionality", TextId = "IncludedInTheAllOnAllOffFunctionality" }], report.GetValues());
     }
 
     [Fact]
@@ -205,7 +205,7 @@ public class ValueReportTests
         var report = Decode(0x87, 0x03, 0x63);
 
         // Assert
-        Assert.Equal<ZWaveReportValue>([new ZWaveReportValue { Id = "Indicator0Value", Name = "Indicator 0 Value", Number = 99m }], report.GetValues());
+        Assert.Equal<ZWaveReportValue>([new ZWaveReportValue { Id = "Indicator0Value", Label = "Indicator 0 Value", Number = 99m }], report.GetValues());
     }
 
     [Fact]
@@ -217,8 +217,8 @@ public class ValueReportTests
         // Assert
         Assert.Equal<ZWaveReportValue>(
         [
-            new ZWaveReportValue { Id = "SetpointType", Name = "Setpoint Type", Number = 1m, Text = "Humidifier", TextId = "Humidifier", IsKey = true },
-            new ZWaveReportValue { Id = "Value", Name = "Value", Number = 45m, Unit = "%", Scale = 0 }
+            new ZWaveReportValue { Id = "SetpointType", Label = "Setpoint Type", Number = 1m, Text = "Humidifier", TextId = "Humidifier", IsKey = true },
+            new ZWaveReportValue { Id = "Value", Label = "Value", Number = 45m, Unit = "%", Scale = 0 }
         ], report.GetValues());
     }
 
@@ -237,8 +237,8 @@ public class ValueReportTests
         Assert.Equal("Hrv Status", report.Label);
         Assert.Equal<ZWaveReportValue>(
         [
-            new ZWaveReportValue { Id = "StatusParameter", Name = "Status Parameter", Number = 1m, Text = "Supply Air temperature", TextId = "SupplyAirTemperature", IsKey = true },
-            new ZWaveReportValue { Id = "Value", Name = "Value", Number = (decimal)number, Scale = 0 }
+            new ZWaveReportValue { Id = "StatusParameter", Label = "Status Parameter", Number = 1m, Text = "Supply Air temperature", TextId = "SupplyAirTemperature", IsKey = true },
+            new ZWaveReportValue { Id = "Value", Label = "Value", Number = (decimal)number, Scale = 0 }
         ], report.GetValues());
     }
 
@@ -251,7 +251,7 @@ public class ValueReportTests
         var value = Decode([0x37, 0x02, 0x00, .. payload]).GetValues()[1];
 
         // Assert
-        Assert.Equal(new ZWaveReportValue { Id = "Value", Name = "Value", Scale = 3 }, value);
+        Assert.Equal(new ZWaveReportValue { Id = "Value", Label = "Value", Scale = 3 }, value);
     }
 
     [Fact]

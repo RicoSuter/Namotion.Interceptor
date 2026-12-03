@@ -673,7 +673,7 @@ public sealed partial record IndicatorReport : IZWaveCommand<IndicatorReport>, I
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "Indicator0Value", Name = "Indicator 0 Value", Number = Indicator0Value },
+        new() { Id = "Indicator0Value", Label = "Indicator 0 Value", Number = Indicator0Value },
     ];
 
     /// <summary>

@@ -80,7 +80,7 @@ internal enum ReportValueKind
 /// A value of a report: one member, or for <see cref="ReportValueKind.Decimal"/> the value block with its precision and
 /// scale, which are no values of their own.
 /// </summary>
-internal sealed record ReportValuePlan(string Name, ReportValueKind Kind, MemberPlan Member, bool IsKey)
+internal sealed record ReportValuePlan(string Label, ReportValueKind Kind, MemberPlan Member, bool IsKey)
 {
     /// <summary>Gets the labels of the member's enum, which are its texts, or null when it has no enum.</summary>
     public EnumLabelsPlan? Labels { get; init; }

@@ -258,9 +258,9 @@ public sealed partial record SwitchColorReport : IZWaveCommand<SwitchColorReport
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "ColorComponentId", Name = "Color Component ID", Number = (byte)ColorComponentId, Text = ZWaveEnumLabels.Get(ColorComponentId), TextId = ZWaveEnumLabels.GetId(ColorComponentId), IsKey = true },
-        new() { Id = "CurrentValue", Name = "Current Value", Number = CurrentValue },
-        new() { Id = "TargetValue", Name = "Target Value", Number = TargetValue },
+        new() { Id = "ColorComponentId", Label = "Color Component ID", Number = (byte)ColorComponentId, Text = ZWaveEnumLabels.Get(ColorComponentId), TextId = ZWaveEnumLabels.GetId(ColorComponentId), IsKey = true },
+        new() { Id = "CurrentValue", Label = "Current Value", Number = CurrentValue },
+        new() { Id = "TargetValue", Label = "Target Value", Number = TargetValue },
     ];
 }
 

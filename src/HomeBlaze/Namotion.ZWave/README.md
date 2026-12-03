@@ -130,7 +130,7 @@ controller.CommandReceived += (_, args) =>
         case IZWaveValueReport report:
             foreach (var value in report.GetValues())
             {
-                Console.WriteLine($"{source}: {report.Label} {value.Name} {value.Text ?? value.Number?.ToString()} {value.Unit}");
+                Console.WriteLine($"{source}: {report.Label} {value.Label} {value.Text ?? value.Number?.ToString()} {value.Unit}");
             }
 
             break;

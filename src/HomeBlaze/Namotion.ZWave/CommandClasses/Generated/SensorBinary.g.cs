@@ -168,8 +168,8 @@ public sealed partial record SensorBinaryReport : IZWaveCommand<SensorBinaryRepo
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "SensorValue", Name = "Sensor Value", Number = (byte)SensorValue, Text = ZWaveEnumLabels.Get(SensorValue), TextId = ZWaveEnumLabels.GetId(SensorValue) },
-        new() { Id = "SensorType", Name = "Sensor Type", Number = SensorType, IsKey = true },
+        new() { Id = "SensorValue", Label = "Sensor Value", Number = (byte)SensorValue, Text = ZWaveEnumLabels.Get(SensorValue), TextId = ZWaveEnumLabels.GetId(SensorValue) },
+        new() { Id = "SensorType", Label = "Sensor Type", Number = SensorType, IsKey = true },
     ];
 }
 

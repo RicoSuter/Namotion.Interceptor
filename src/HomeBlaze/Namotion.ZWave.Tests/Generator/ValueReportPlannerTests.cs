@@ -30,7 +30,7 @@ public class ValueReportPlannerTests
         // Assert
         Assert.Equal("ThermostatSetpoint", plan.Id);
         Assert.Equal("Thermostat Setpoint", plan.Label);
-        Assert.Equal(["Setpoint Type"], plan.Values.Where(value => value.IsKey).Select(value => value.Name));
+        Assert.Equal(["Setpoint Type"], plan.Values.Where(value => value.IsKey).Select(value => value.Label));
         Assert.Null(plan.ParameterlessGet);
     }
 
@@ -42,7 +42,7 @@ public class ValueReportPlannerTests
         var value = plan.Values.Single(candidate => candidate.Kind == ReportValueKind.Decimal);
 
         // Assert
-        Assert.Equal(["Setpoint Type", "Value"], plan.Values.Select(candidate => candidate.Name));
+        Assert.Equal(["Setpoint Type", "Value"], plan.Values.Select(candidate => candidate.Label));
         Assert.Equal("Precision", value.Precision!.Name);
         Assert.Equal("Scale", value.ScaleExpression);
         Assert.True(plan.HasUnitTable);
@@ -56,11 +56,11 @@ public class ValueReportPlannerTests
         var decimals = plan.Values.Where(value => value.Kind == ReportValueKind.Decimal).ToList();
 
         // Assert
-        Assert.Equal(["Flow Value", "Pressure Value"], decimals.Select(value => value.Name));
+        Assert.Equal(["Flow Value", "Pressure Value"], decimals.Select(value => value.Label));
         Assert.Equal(["FlowPrecision", "PressurePrecision"], decimals.Select(value => value.Precision!.Name));
         Assert.Equal(["FlowScale", "PressureScale"], decimals.Select(value => value.ScaleExpression));
         Assert.False(plan.HasUnitTable);
-        Assert.DoesNotContain(plan.Values, value => value.Name.Contains("Size", StringComparison.Ordinal) || value.Name.Contains("Precision", StringComparison.Ordinal));
+        Assert.DoesNotContain(plan.Values, value => value.Label.Contains("Size", StringComparison.Ordinal) || value.Label.Contains("Precision", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -71,7 +71,7 @@ public class ValueReportPlannerTests
         var value = plan.Values.Single(candidate => candidate.Kind == ReportValueKind.Decimal);
 
         // Assert
-        Assert.Equal(["Status Parameter", "Value"], plan.Values.Select(candidate => candidate.Name));
+        Assert.Equal(["Status Parameter", "Value"], plan.Values.Select(candidate => candidate.Label));
         Assert.Equal("Precision", value.Precision!.Name);
         Assert.Equal("Size", value.Size!.Name);
         Assert.Equal("Scale", value.ScaleExpression);
@@ -94,8 +94,8 @@ public class ValueReportPlannerTests
         var plan = GetValueReport("ChimneyFanStatusReport");
 
         // Assert
-        Assert.DoesNotContain(plan.Values, value => value.Name == "Not Used");
-        Assert.Contains(plan.Values, value => value.Name == "Speed change Enable");
+        Assert.DoesNotContain(plan.Values, value => value.Label == "Not Used");
+        Assert.Contains(plan.Values, value => value.Label == "Speed change Enable");
     }
 
     [Theory]
@@ -108,8 +108,8 @@ public class ValueReportPlannerTests
         var plan = GetValueReport(typeName);
 
         // Assert
-        Assert.DoesNotContain(plan.Values, value => value.Name == "Duration");
-        Assert.Contains(plan.Values, value => value.Name == otherValue);
+        Assert.DoesNotContain(plan.Values, value => value.Label == "Duration");
+        Assert.Contains(plan.Values, value => value.Label == otherValue);
     }
 
     [Fact]
@@ -142,8 +142,8 @@ public class ValueReportPlannerTests
 
         // Assert
         Assert.Equal("Security Panel Zone Sensor Installed", plan.Label);
-        Assert.Equal(["Zone number"], plan.Values.Where(value => value.IsKey).Select(value => value.Name));
-        Assert.Contains(plan.Values, value => value is { Name: "Number of Sensors", IsKey: false });
+        Assert.Equal(["Zone number"], plan.Values.Where(value => value.IsKey).Select(value => value.Label));
+        Assert.Contains(plan.Values, value => value is { Label: "Number of Sensors", IsKey: false });
     }
 
     [Fact]
@@ -153,8 +153,8 @@ public class ValueReportPlannerTests
         var plan = GetValueReport("MeterReport");
 
         // Assert
-        Assert.Equal(["Meter Type", "Rate Type", "Meter Value", "Delta Time", "Previous Meter Value"], plan.Values.Select(value => value.Name));
-        Assert.Equal(["Meter Type", "Rate Type"], plan.Values.Where(value => value.IsKey).Select(value => value.Name));
+        Assert.Equal(["Meter Type", "Rate Type", "Meter Value", "Delta Time", "Previous Meter Value"], plan.Values.Select(value => value.Label));
+        Assert.Equal(["Meter Type", "Rate Type"], plan.Values.Where(value => value.IsKey).Select(value => value.Label));
         Assert.All(plan.Values.Where(value => value.Kind == ReportValueKind.Decimal), value => Assert.Equal("Scale", value.ScaleExpression));
     }
 
@@ -200,7 +200,7 @@ public class ValueReportPlannerTests
         var plan = GetValueReport("ThermostatModeReport");
 
         // Assert
-        Assert.Equal(["Mode"], plan.Values.Select(value => value.Name));
+        Assert.Equal(["Mode"], plan.Values.Select(value => value.Label));
     }
 
     [Fact]
@@ -221,7 +221,7 @@ public class ValueReportPlannerTests
     public void WhenAnEnumValueIsAPlaceholder_ThenItHasNoLabelButStaysInTheEnum(string typeName, string valueName, string placeholder, string labeled)
     {
         // Act
-        var labels = GetValueReport(typeName).Values.Single(value => value.Name == valueName).Labels!;
+        var labels = GetValueReport(typeName).Values.Single(value => value.Label == valueName).Labels!;
 
         // Assert
         var enumPlan = Plans.SelectMany(plan => plan.Enums).Single(candidate => candidate.Name == labels.EnumName);
@@ -282,7 +282,7 @@ public class ValueReportPlannerTests
     public void WhenTheEnumOfAKeyHasANotToBeUsedValue_ThenItHasNoLabelButDoesNotEmptyTheReport()
     {
         // Act
-        var labels = GetValueReport("MeterReport").Values.Single(value => value.Name == "Rate Type").Labels!;
+        var labels = GetValueReport("MeterReport").Values.Single(value => value.Label == "Rate Type").Labels!;
 
         // Assert
         Assert.DoesNotContain(labels.Members, member => member.Name == "NotToBeUsed");
@@ -311,7 +311,7 @@ public class ValueReportPlannerTests
         var plan = Plan(xml).Single().Commands.Single().ValueReport!;
 
         // Assert
-        Assert.Equal(["Level"], plan.Values.Select(value => value.Name));
+        Assert.Equal(["Level"], plan.Values.Select(value => value.Label));
     }
 
     [Fact]
@@ -321,7 +321,7 @@ public class ValueReportPlannerTests
         var plan = GetValueReport("SecurityPanelZoneStateReport");
 
         // Assert
-        Assert.Equal(["Zone number"], plan.Values.Where(value => value.IsKey).Select(value => value.Name));
+        Assert.Equal(["Zone number"], plan.Values.Where(value => value.IsKey).Select(value => value.Label));
     }
 
     [Fact]
@@ -442,7 +442,7 @@ public class ValueReportPlannerTests
         var plan = GetValueReport("HumidityControlSetpointReport");
 
         // Assert
-        Assert.Equal(["Setpoint Type", "Value"], plan.Values.Select(value => value.Name));
+        Assert.Equal(["Setpoint Type", "Value"], plan.Values.Select(value => value.Label));
         Assert.Equal("Scale", plan.Values.Single(value => value.Kind == ReportValueKind.Decimal).ScaleExpression);
     }
 
@@ -465,7 +465,7 @@ public class ValueReportPlannerTests
         var plan = GetValueReport("SensorMultilevelReport");
 
         // Assert
-        Assert.Equal(["Sensor Type"], plan.Values.Where(value => value.IsKey).Select(value => value.Name));
+        Assert.Equal(["Sensor Type"], plan.Values.Where(value => value.IsKey).Select(value => value.Label));
     }
 
     [Fact]
@@ -475,7 +475,7 @@ public class ValueReportPlannerTests
         var plan = GetValueReport("IndicatorReport");
 
         // Assert
-        Assert.Equal(["Indicator 0 Value"], plan.Values.Select(value => value.Name));
+        Assert.Equal(["Indicator 0 Value"], plan.Values.Select(value => value.Label));
         Assert.DoesNotContain(plan.Values, value => value.IsKey);
         Assert.Null(plan.ParameterlessGet);
     }
@@ -487,7 +487,7 @@ public class ValueReportPlannerTests
         var plan = GetValueReport("NotificationReport");
 
         // Assert
-        Assert.Equal(["V1 Alarm Type", "Notification Type"], plan.Values.Where(value => value.IsKey).Select(value => value.Name));
+        Assert.Equal(["V1 Alarm Type", "Notification Type"], plan.Values.Where(value => value.IsKey).Select(value => value.Label));
     }
 
     [Fact]

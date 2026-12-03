@@ -161,8 +161,8 @@ public sealed partial record ProtectionReport : IZWaveCommand<ProtectionReport>,
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "LocalProtectionState", Name = "Local Protection State", Number = LocalProtectionState },
-        new() { Id = "RfProtectionState", Name = "RF Protection State", Number = RfProtectionState },
+        new() { Id = "LocalProtectionState", Label = "Local Protection State", Number = LocalProtectionState },
+        new() { Id = "RfProtectionState", Label = "RF Protection State", Number = RfProtectionState },
     ];
 }
 

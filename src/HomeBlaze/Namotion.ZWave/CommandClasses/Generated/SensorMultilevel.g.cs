@@ -610,8 +610,8 @@ public sealed partial record SensorMultilevelReport : IZWaveCommand<SensorMultil
         var unit = ScaleDefinition?.Unit;
         return
         [
-            new() { Id = "SensorType", Name = "Sensor Type", Number = (byte)SensorType, Text = ZWaveEnumLabels.Get(SensorType), TextId = ZWaveEnumLabels.GetId(SensorType), IsKey = true },
-            new() { Id = "SensorValue", Name = "Sensor Value", Number = ZWaveReportValues.DecodeNumber(SensorValue, Precision), Unit = unit, Scale = (int?)Scale },
+            new() { Id = "SensorType", Label = "Sensor Type", Number = (byte)SensorType, Text = ZWaveEnumLabels.Get(SensorType), TextId = ZWaveEnumLabels.GetId(SensorType), IsKey = true },
+            new() { Id = "SensorValue", Label = "Sensor Value", Number = ZWaveReportValues.DecodeNumber(SensorValue, Precision), Unit = unit, Scale = (int?)Scale },
         ];
     }
 

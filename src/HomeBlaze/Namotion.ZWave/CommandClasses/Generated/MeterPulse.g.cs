@@ -93,6 +93,6 @@ public sealed partial record MeterPulseReport : IZWaveCommand<MeterPulseReport>,
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "PulseCount", Name = "Pulse Count", Number = PulseCount },
+        new() { Id = "PulseCount", Label = "Pulse Count", Number = PulseCount },
     ];
 }

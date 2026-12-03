@@ -276,7 +276,7 @@ public sealed partial record ChimneyFanStateReport : IZWaveCommand<ChimneyFanSta
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "State", Name = "State", Number = (byte)State, Text = ZWaveEnumLabels.Get(State), TextId = ZWaveEnumLabels.GetId(State) },
+        new() { Id = "State", Label = "State", Number = (byte)State, Text = ZWaveEnumLabels.Get(State), TextId = ZWaveEnumLabels.GetId(State) },
     ];
 }
 
@@ -408,7 +408,7 @@ public sealed partial record ChimneyFanSpeedReport : IZWaveCommand<ChimneyFanSpe
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "Speed", Name = "Speed", Number = Speed },
+        new() { Id = "Speed", Label = "Speed", Number = Speed },
     ];
 }
 
@@ -587,7 +587,7 @@ public sealed partial record ChimneyFanStartTempReport : IZWaveCommand<ChimneyFa
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "Value", Name = "Value", Number = ZWaveReportValues.DecodeNumber(Value, Precision), Scale = (int?)Scale },
+        new() { Id = "Value", Label = "Value", Number = ZWaveReportValues.DecodeNumber(Value, Precision), Scale = (int?)Scale },
     ];
 
     /// <summary>
@@ -785,7 +785,7 @@ public sealed partial record ChimneyFanStopTempReport : IZWaveCommand<ChimneyFan
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "Value", Name = "Value", Number = ZWaveReportValues.DecodeNumber(Value, Precision), Scale = (int?)Scale },
+        new() { Id = "Value", Label = "Value", Number = ZWaveReportValues.DecodeNumber(Value, Precision), Scale = (int?)Scale },
     ];
 
     /// <summary>
@@ -983,7 +983,7 @@ public sealed partial record ChimneyFanAlarmTempReport : IZWaveCommand<ChimneyFa
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "Value", Name = "Value", Number = ZWaveReportValues.DecodeNumber(Value, Precision), Scale = (int?)Scale },
+        new() { Id = "Value", Label = "Value", Number = ZWaveReportValues.DecodeNumber(Value, Precision), Scale = (int?)Scale },
     ];
 
     /// <summary>
@@ -1134,7 +1134,7 @@ public sealed partial record ChimneyFanBoostTimeReport : IZWaveCommand<ChimneyFa
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "Time", Name = "Time", Number = Time },
+        new() { Id = "Time", Label = "Time", Number = Time },
     ];
 }
 
@@ -1266,7 +1266,7 @@ public sealed partial record ChimneyFanStopTimeReport : IZWaveCommand<ChimneyFan
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "Time", Name = "Time", Number = Time },
+        new() { Id = "Time", Label = "Time", Number = Time },
     ];
 }
 
@@ -1398,7 +1398,7 @@ public sealed partial record ChimneyFanModeReport : IZWaveCommand<ChimneyFanMode
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "Mode", Name = "Mode", Number = (byte)Mode, Text = ZWaveEnumLabels.Get(Mode), TextId = ZWaveEnumLabels.GetId(Mode) },
+        new() { Id = "Mode", Label = "Mode", Number = (byte)Mode, Text = ZWaveEnumLabels.Get(Mode), TextId = ZWaveEnumLabels.GetId(Mode) },
     ];
 }
 
@@ -1749,13 +1749,13 @@ public sealed partial record ChimneyFanSetupReport : IZWaveCommand<ChimneyFanSet
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "Mode", Name = "Mode", Number = (byte)Mode, Text = ZWaveEnumLabels.Get(Mode), TextId = ZWaveEnumLabels.GetId(Mode) },
-        new() { Id = "BoostTime", Name = "Boost Time", Number = BoostTime },
-        new() { Id = "StopTime", Name = "Stop Time", Number = StopTime },
-        new() { Id = "MinSpeed", Name = "Min. Speed", Number = MinSpeed },
-        new() { Id = "StartTemperature", Name = "Start Temperature", Number = ZWaveReportValues.DecodeNumber(StartTemperature, Precision1), Scale = (int?)Scale1 },
-        new() { Id = "StopTemperature", Name = "Stop Temperature", Number = ZWaveReportValues.DecodeNumber(StopTemperature, Precision2), Scale = (int?)Scale2 },
-        new() { Id = "AlarmTemperatureValue", Name = "Alarm Temperature Value", Number = ZWaveReportValues.DecodeNumber(AlarmTemperatureValue, Precision3), Scale = (int?)Scale3 },
+        new() { Id = "Mode", Label = "Mode", Number = (byte)Mode, Text = ZWaveEnumLabels.Get(Mode), TextId = ZWaveEnumLabels.GetId(Mode) },
+        new() { Id = "BoostTime", Label = "Boost Time", Number = BoostTime },
+        new() { Id = "StopTime", Label = "Stop Time", Number = StopTime },
+        new() { Id = "MinSpeed", Label = "Min. Speed", Number = MinSpeed },
+        new() { Id = "StartTemperature", Label = "Start Temperature", Number = ZWaveReportValues.DecodeNumber(StartTemperature, Precision1), Scale = (int?)Scale1 },
+        new() { Id = "StopTemperature", Label = "Stop Temperature", Number = ZWaveReportValues.DecodeNumber(StopTemperature, Precision2), Scale = (int?)Scale2 },
+        new() { Id = "AlarmTemperatureValue", Label = "Alarm Temperature Value", Number = ZWaveReportValues.DecodeNumber(AlarmTemperatureValue, Precision3), Scale = (int?)Scale3 },
     ];
 
     /// <summary>
@@ -1956,15 +1956,15 @@ public sealed partial record ChimneyFanStatusReport : IZWaveCommand<ChimneyFanSt
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "State", Name = "State", Number = (byte)State, Text = ZWaveEnumLabels.Get(State), TextId = ZWaveEnumLabels.GetId(State) },
-        new() { Id = "Speed", Name = "Speed", Number = Speed },
-        new() { Id = "Service", Name = "Service", Number = ZWaveReportValues.Number(Service) },
-        new() { Id = "ExternalAlarm", Name = "External Alarm", Number = ZWaveReportValues.Number(ExternalAlarm) },
-        new() { Id = "SensorError", Name = "Sensor Error", Number = ZWaveReportValues.Number(SensorError) },
-        new() { Id = "AlarmTemperatureExceeded", Name = "Alarm Temperature Exceeded", Number = ZWaveReportValues.Number(AlarmTemperatureExceeded) },
-        new() { Id = "SpeedChangeEnable", Name = "Speed change Enable", Number = ZWaveReportValues.Number(SpeedChangeEnable) },
-        new() { Id = "StartTemperatureExceeded", Name = "Start Temperature Exceeded", Number = ZWaveReportValues.Number(StartTemperatureExceeded) },
-        new() { Id = "Value", Name = "Value", Number = ZWaveReportValues.DecodeNumber(Value, Precision), Scale = (int?)Scale },
+        new() { Id = "State", Label = "State", Number = (byte)State, Text = ZWaveEnumLabels.Get(State), TextId = ZWaveEnumLabels.GetId(State) },
+        new() { Id = "Speed", Label = "Speed", Number = Speed },
+        new() { Id = "Service", Label = "Service", Number = ZWaveReportValues.Number(Service) },
+        new() { Id = "ExternalAlarm", Label = "External Alarm", Number = ZWaveReportValues.Number(ExternalAlarm) },
+        new() { Id = "SensorError", Label = "Sensor Error", Number = ZWaveReportValues.Number(SensorError) },
+        new() { Id = "AlarmTemperatureExceeded", Label = "Alarm Temperature Exceeded", Number = ZWaveReportValues.Number(AlarmTemperatureExceeded) },
+        new() { Id = "SpeedChangeEnable", Label = "Speed change Enable", Number = ZWaveReportValues.Number(SpeedChangeEnable) },
+        new() { Id = "StartTemperatureExceeded", Label = "Start Temperature Exceeded", Number = ZWaveReportValues.Number(StartTemperatureExceeded) },
+        new() { Id = "Value", Label = "Value", Number = ZWaveReportValues.DecodeNumber(Value, Precision), Scale = (int?)Scale },
     ];
 
     /// <summary>
@@ -2435,12 +2435,12 @@ public sealed partial record ChimneyFanAlarmStatusReport : IZWaveCommand<Chimney
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "Service", Name = "Service", Number = ZWaveReportValues.Number(Service) },
-        new() { Id = "ExternalAlarm", Name = "External Alarm", Number = ZWaveReportValues.Number(ExternalAlarm) },
-        new() { Id = "SensorError", Name = "Sensor Error", Number = ZWaveReportValues.Number(SensorError) },
-        new() { Id = "AlarmTemperatureExceeded", Name = "Alarm Temperature Exceeded", Number = ZWaveReportValues.Number(AlarmTemperatureExceeded) },
-        new() { Id = "SpeedChangeEnable", Name = "Speed change Enable", Number = ZWaveReportValues.Number(SpeedChangeEnable) },
-        new() { Id = "StartTemperatureExceeded", Name = "Start Temperature Exceeded", Number = ZWaveReportValues.Number(StartTemperatureExceeded) },
+        new() { Id = "Service", Label = "Service", Number = ZWaveReportValues.Number(Service) },
+        new() { Id = "ExternalAlarm", Label = "External Alarm", Number = ZWaveReportValues.Number(ExternalAlarm) },
+        new() { Id = "SensorError", Label = "Sensor Error", Number = ZWaveReportValues.Number(SensorError) },
+        new() { Id = "AlarmTemperatureExceeded", Label = "Alarm Temperature Exceeded", Number = ZWaveReportValues.Number(AlarmTemperatureExceeded) },
+        new() { Id = "SpeedChangeEnable", Label = "Speed change Enable", Number = ZWaveReportValues.Number(SpeedChangeEnable) },
+        new() { Id = "StartTemperatureExceeded", Label = "Start Temperature Exceeded", Number = ZWaveReportValues.Number(StartTemperatureExceeded) },
     ];
 }
 
@@ -2572,7 +2572,7 @@ public sealed partial record ChimneyFanMinSpeedReport : IZWaveCommand<ChimneyFan
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "MinSpeed", Name = "Min Speed", Number = MinSpeed },
+        new() { Id = "MinSpeed", Label = "Min Speed", Number = MinSpeed },
     ];
 }
 

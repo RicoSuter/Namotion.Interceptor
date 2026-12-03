@@ -160,7 +160,7 @@ public sealed partial record SwitchAllReport : IZWaveCommand<SwitchAllReport>, I
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "Mode", Name = "Mode", Number = (byte)Mode, Text = ZWaveEnumLabels.Get(Mode), TextId = ZWaveEnumLabels.GetId(Mode) },
+        new() { Id = "Mode", Label = "Mode", Number = (byte)Mode, Text = ZWaveEnumLabels.Get(Mode), TextId = ZWaveEnumLabels.GetId(Mode) },
     ];
 }
 

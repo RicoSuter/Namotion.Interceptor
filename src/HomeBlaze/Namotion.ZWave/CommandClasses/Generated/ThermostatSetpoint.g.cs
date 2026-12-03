@@ -293,8 +293,8 @@ public sealed partial record ThermostatSetpointReport : IZWaveCommand<Thermostat
         var unit = ScaleDefinition?.Unit;
         return
         [
-            new() { Id = "SetpointType", Name = "Setpoint Type", Number = (byte)SetpointType, Text = ZWaveEnumLabels.Get(SetpointType), TextId = ZWaveEnumLabels.GetId(SetpointType), IsKey = true },
-            new() { Id = "Value", Name = "Value", Number = ZWaveReportValues.DecodeNumber(Value, Precision), Unit = unit, Scale = (int?)Scale },
+            new() { Id = "SetpointType", Label = "Setpoint Type", Number = (byte)SetpointType, Text = ZWaveEnumLabels.Get(SetpointType), TextId = ZWaveEnumLabels.GetId(SetpointType), IsKey = true },
+            new() { Id = "Value", Label = "Value", Number = ZWaveReportValues.DecodeNumber(Value, Precision), Unit = unit, Scale = (int?)Scale },
         ];
     }
 

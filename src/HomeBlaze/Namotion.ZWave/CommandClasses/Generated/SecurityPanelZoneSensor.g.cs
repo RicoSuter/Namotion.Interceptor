@@ -113,8 +113,8 @@ public sealed partial record SecurityPanelZoneSensorCommandClassSecurityPanelZon
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "ZoneNumber", Name = "Zone number", Number = ZoneNumber, IsKey = true },
-        new() { Id = "NumberOfSensors", Name = "Number of Sensors", Number = NumberOfSensors },
+        new() { Id = "ZoneNumber", Label = "Zone number", Number = ZoneNumber, IsKey = true },
+        new() { Id = "NumberOfSensors", Label = "Number of Sensors", Number = NumberOfSensors },
     ];
 }
 
@@ -238,9 +238,9 @@ public sealed partial record SecurityPanelZoneSensorTypeReport : IZWaveCommand<S
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "ZoneNumber", Name = "Zone Number", Number = ZoneNumber, IsKey = true },
-        new() { Id = "SensorNumber", Name = "Sensor Number", Number = SensorNumber, IsKey = true },
-        new() { Id = "ZWaveAlarmType", Name = "ZWave Alarm Type", Number = ZWaveAlarmType },
+        new() { Id = "ZoneNumber", Label = "Zone Number", Number = ZoneNumber, IsKey = true },
+        new() { Id = "SensorNumber", Label = "Sensor Number", Number = SensorNumber, IsKey = true },
+        new() { Id = "ZWaveAlarmType", Label = "ZWave Alarm Type", Number = ZWaveAlarmType },
     ];
 }
 
@@ -380,10 +380,10 @@ public sealed partial record SecurityPanelZoneSensorStateReport : IZWaveCommand<
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "ZoneNumber", Name = "Zone Number", Number = ZoneNumber, IsKey = true },
-        new() { Id = "SensorNumber", Name = "Sensor Number", Number = SensorNumber, IsKey = true },
-        new() { Id = "ZWaveAlarmType", Name = "ZWave Alarm Type", Number = ZWaveAlarmType },
-        new() { Id = "ZWaveAlarmEvent", Name = "ZWave Alarm Event", Number = ZWaveAlarmEvent },
-        new() { Id = "EventParameters", Name = "Event Parameters", Number = EventParameters },
+        new() { Id = "ZoneNumber", Label = "Zone Number", Number = ZoneNumber, IsKey = true },
+        new() { Id = "SensorNumber", Label = "Sensor Number", Number = SensorNumber, IsKey = true },
+        new() { Id = "ZWaveAlarmType", Label = "ZWave Alarm Type", Number = ZWaveAlarmType },
+        new() { Id = "ZWaveAlarmEvent", Label = "ZWave Alarm Event", Number = ZWaveAlarmEvent },
+        new() { Id = "EventParameters", Label = "Event Parameters", Number = EventParameters },
     ];
 }

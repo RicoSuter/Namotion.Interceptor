@@ -206,7 +206,7 @@ public sealed partial record ThermostatHeatingModeReport : IZWaveCommand<Thermos
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "Mode", Name = "Mode", Number = (byte)Mode, Text = ZWaveEnumLabels.Get(Mode), TextId = ZWaveEnumLabels.GetId(Mode) },
+        new() { Id = "Mode", Label = "Mode", Number = (byte)Mode, Text = ZWaveEnumLabels.Get(Mode), TextId = ZWaveEnumLabels.GetId(Mode) },
     ];
 }
 
@@ -415,8 +415,8 @@ public sealed partial record ThermostatHeatingSetpointReport : IZWaveCommand<The
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "SetpointNr", Name = "Setpoint Nr", Number = SetpointNr, IsKey = true },
-        new() { Id = "Value", Name = "Value", Number = ZWaveReportValues.DecodeNumber(Value, Precision), Scale = (int?)Scale },
+        new() { Id = "SetpointNr", Label = "Setpoint Nr", Number = SetpointNr, IsKey = true },
+        new() { Id = "Value", Label = "Value", Number = ZWaveReportValues.DecodeNumber(Value, Precision), Scale = (int?)Scale },
     ];
 
     /// <summary>
@@ -525,7 +525,7 @@ public sealed partial record ThermostatHeatingRelayStatusReport : IZWaveCommand<
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "RelayStatus", Name = "Relay Status", Number = (byte)RelayStatus, Text = ZWaveEnumLabels.Get(RelayStatus), TextId = ZWaveEnumLabels.GetId(RelayStatus) },
+        new() { Id = "RelayStatus", Label = "Relay Status", Number = (byte)RelayStatus, Text = ZWaveEnumLabels.Get(RelayStatus), TextId = ZWaveEnumLabels.GetId(RelayStatus) },
     ];
 }
 
@@ -657,7 +657,7 @@ public sealed partial record ThermostatHeatingStatusReport : IZWaveCommand<Therm
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "Status", Name = "Status", Number = (byte)Status, Text = ZWaveEnumLabels.Get(Status), TextId = ZWaveEnumLabels.GetId(Status) },
+        new() { Id = "Status", Label = "Status", Number = (byte)Status, Text = ZWaveEnumLabels.Get(Status), TextId = ZWaveEnumLabels.GetId(Status) },
     ];
 }
 

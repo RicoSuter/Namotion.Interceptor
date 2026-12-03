@@ -344,13 +344,13 @@ public sealed partial record DoorLockOperationReport : IZWaveCommand<DoorLockOpe
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "CurrentDoorLockMode", Name = "Current Door Lock Mode", Number = (byte)CurrentDoorLockMode, Text = ZWaveEnumLabels.Get(CurrentDoorLockMode), TextId = ZWaveEnumLabels.GetId(CurrentDoorLockMode) },
-        new() { Id = "InsideDoorHandlesMode", Name = "Inside Door Handles Mode", Number = InsideDoorHandlesMode },
-        new() { Id = "OutsideDoorHandlesMode", Name = "Outside Door Handles Mode", Number = OutsideDoorHandlesMode },
-        new() { Id = "DoorCondition", Name = "Door Condition", Number = DoorCondition },
-        new() { Id = "RemainingLockTimeMinutes", Name = "Remaining Lock Time Minutes", Number = RemainingLockTimeMinutes },
-        new() { Id = "RemainingLockTimeSeconds", Name = "Remaining Lock Time Seconds", Number = RemainingLockTimeSeconds },
-        new() { Id = "TargetDoorLockMode", Name = "Target Door Lock Mode", Number = (byte?)TargetDoorLockMode, Text = ZWaveEnumLabels.Get(TargetDoorLockMode), TextId = ZWaveEnumLabels.GetId(TargetDoorLockMode) },
+        new() { Id = "CurrentDoorLockMode", Label = "Current Door Lock Mode", Number = (byte)CurrentDoorLockMode, Text = ZWaveEnumLabels.Get(CurrentDoorLockMode), TextId = ZWaveEnumLabels.GetId(CurrentDoorLockMode) },
+        new() { Id = "InsideDoorHandlesMode", Label = "Inside Door Handles Mode", Number = InsideDoorHandlesMode },
+        new() { Id = "OutsideDoorHandlesMode", Label = "Outside Door Handles Mode", Number = OutsideDoorHandlesMode },
+        new() { Id = "DoorCondition", Label = "Door Condition", Number = DoorCondition },
+        new() { Id = "RemainingLockTimeMinutes", Label = "Remaining Lock Time Minutes", Number = RemainingLockTimeMinutes },
+        new() { Id = "RemainingLockTimeSeconds", Label = "Remaining Lock Time Seconds", Number = RemainingLockTimeSeconds },
+        new() { Id = "TargetDoorLockMode", Label = "Target Door Lock Mode", Number = (byte?)TargetDoorLockMode, Text = ZWaveEnumLabels.Get(TargetDoorLockMode), TextId = ZWaveEnumLabels.GetId(TargetDoorLockMode) },
     ];
 }
 

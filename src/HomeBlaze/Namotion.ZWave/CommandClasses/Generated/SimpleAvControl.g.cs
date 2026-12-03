@@ -223,7 +223,7 @@ public sealed partial record SimpleAvControlReport : IZWaveCommand<SimpleAvContr
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "NumberOfReports", Name = "Number of reports", Number = NumberOfReports },
+        new() { Id = "NumberOfReports", Label = "Number of reports", Number = NumberOfReports },
     ];
 }
 

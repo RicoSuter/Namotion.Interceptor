@@ -187,7 +187,7 @@ public sealed partial record HrvControlModeReport : IZWaveCommand<HrvControlMode
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "Mode", Name = "Mode", Number = (byte)Mode, Text = ZWaveEnumLabels.Get(Mode), TextId = ZWaveEnumLabels.GetId(Mode) },
+        new() { Id = "Mode", Label = "Mode", Number = (byte)Mode, Text = ZWaveEnumLabels.Get(Mode), TextId = ZWaveEnumLabels.GetId(Mode) },
     ];
 }
 
@@ -319,7 +319,7 @@ public sealed partial record HrvControlBypassReport : IZWaveCommand<HrvControlBy
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "Bypass", Name = "Bypass", Number = Bypass },
+        new() { Id = "Bypass", Label = "Bypass", Number = Bypass },
     ];
 }
 
@@ -451,7 +451,7 @@ public sealed partial record HrvControlVentilationRateReport : IZWaveCommand<Hrv
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "VentilationRate", Name = "Ventilation Rate", Number = VentilationRate },
+        new() { Id = "VentilationRate", Label = "Ventilation Rate", Number = VentilationRate },
     ];
 }
 

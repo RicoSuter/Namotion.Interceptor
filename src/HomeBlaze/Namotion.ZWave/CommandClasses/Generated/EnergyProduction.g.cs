@@ -150,8 +150,8 @@ public sealed partial record EnergyProductionReport : IZWaveCommand<EnergyProduc
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "ParameterNumber", Name = "Parameter Number", Number = (byte)ParameterNumber, Text = ZWaveEnumLabels.Get(ParameterNumber), TextId = ZWaveEnumLabels.GetId(ParameterNumber), IsKey = true },
-        new() { Id = "Value", Name = "Value", Number = ZWaveReportValues.DecodeNumber(Value, Precision), Scale = (int?)Scale },
+        new() { Id = "ParameterNumber", Label = "Parameter Number", Number = (byte)ParameterNumber, Text = ZWaveEnumLabels.Get(ParameterNumber), TextId = ZWaveEnumLabels.GetId(ParameterNumber), IsKey = true },
+        new() { Id = "Value", Label = "Value", Number = ZWaveReportValues.DecodeNumber(Value, Precision), Scale = (int?)Scale },
     ];
 
     /// <summary>

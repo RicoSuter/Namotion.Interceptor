@@ -236,13 +236,13 @@ internal static class ValueReportPlanner
 
     private static void ThrowIfInvalid(CommandClassModel commandClass, CommandPlan command, List<ReportValuePlan> values)
     {
-        var duplicate = values.GroupBy(value => value.Name, StringComparer.OrdinalIgnoreCase).FirstOrDefault(group => group.Count() > 1);
+        var duplicate = values.GroupBy(value => value.Label, StringComparer.OrdinalIgnoreCase).FirstOrDefault(group => group.Count() > 1);
         if (duplicate is not null)
         {
             throw new InvalidDataException($"{command.TypeName} would have two values named {duplicate.Key}.");
         }
 
-        var unknownKey = command.Model.ValueReportKeys?.FirstOrDefault(key => values.TrueForAll(value => value.Name != key));
+        var unknownKey = command.Model.ValueReportKeys?.FirstOrDefault(key => values.TrueForAll(value => value.Label != key));
         if (unknownKey is not null)
         {
             throw new InvalidDataException($"The value report keys override for {commandClass.XmlName} {command.Model.XmlName} names '{unknownKey}', which is no value of the report.");

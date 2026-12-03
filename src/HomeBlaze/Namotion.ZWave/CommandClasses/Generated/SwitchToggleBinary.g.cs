@@ -125,6 +125,6 @@ public sealed partial record SwitchToggleBinaryReport : IZWaveCommand<SwitchTogg
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "Value", Name = "Value", Number = Value },
+        new() { Id = "Value", Label = "Value", Number = Value },
     ];
 }

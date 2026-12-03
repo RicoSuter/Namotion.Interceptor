@@ -194,7 +194,7 @@ public sealed partial record BarrierOperatorReport : IZWaveCommand<BarrierOperat
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "State", Name = "State", Number = (byte)State, Text = ZWaveEnumLabels.Get(State), TextId = ZWaveEnumLabels.GetId(State) },
+        new() { Id = "State", Label = "State", Number = (byte)State, Text = ZWaveEnumLabels.Get(State), TextId = ZWaveEnumLabels.GetId(State) },
     ];
 }
 
@@ -445,8 +445,8 @@ public sealed partial record BarrierOperatorEventSignalingReport : IZWaveCommand
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "SubsystemType", Name = "Subsystem Type", Number = SubsystemType, IsKey = true },
-        new() { Id = "SubsystemState", Name = "Subsystem State", Number = (byte)SubsystemState, Text = ZWaveEnumLabels.Get(SubsystemState), TextId = ZWaveEnumLabels.GetId(SubsystemState) },
+        new() { Id = "SubsystemType", Label = "Subsystem Type", Number = SubsystemType, IsKey = true },
+        new() { Id = "SubsystemState", Label = "Subsystem State", Number = (byte)SubsystemState, Text = ZWaveEnumLabels.Get(SubsystemState), TextId = ZWaveEnumLabels.GetId(SubsystemState) },
     ];
 }
 

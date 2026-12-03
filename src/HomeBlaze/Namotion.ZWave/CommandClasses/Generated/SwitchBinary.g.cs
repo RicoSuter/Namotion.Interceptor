@@ -239,8 +239,8 @@ public sealed partial record SwitchBinaryReport : IZWaveCommand<SwitchBinaryRepo
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "CurrentValue", Name = "Current Value", Number = (byte)CurrentValue, Text = ZWaveEnumLabels.Get(CurrentValue), TextId = ZWaveEnumLabels.GetId(CurrentValue) },
-        new() { Id = "TargetValue", Name = "Target Value", Number = (byte?)TargetValue, Text = ZWaveEnumLabels.Get(TargetValue), TextId = ZWaveEnumLabels.GetId(TargetValue) },
+        new() { Id = "CurrentValue", Label = "Current Value", Number = (byte)CurrentValue, Text = ZWaveEnumLabels.Get(CurrentValue), TextId = ZWaveEnumLabels.GetId(CurrentValue) },
+        new() { Id = "TargetValue", Label = "Target Value", Number = (byte?)TargetValue, Text = ZWaveEnumLabels.Get(TargetValue), TextId = ZWaveEnumLabels.GetId(TargetValue) },
     ];
 }
 

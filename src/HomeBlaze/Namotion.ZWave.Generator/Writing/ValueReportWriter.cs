@@ -109,7 +109,7 @@ internal static class ValueReportWriter
     private static IEnumerable<string> GetInitializers(ReportValuePlan value, ValueReportPlan plan)
     {
         yield return $"Id = {CSharpText.Literal(value.Member.Name)}";
-        yield return $"Name = {CSharpText.Literal(value.Name)}";
+        yield return $"Label = {CSharpText.Literal(value.Label)}";
         yield return $"Number = {GetNumber(value)}";
         if (value.Labels is not null)
         {

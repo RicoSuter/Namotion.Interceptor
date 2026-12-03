@@ -169,7 +169,7 @@ public sealed partial record SecurityPanelModeReport : IZWaveCommand<SecurityPan
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "Mode", Name = "MODE", Number = Mode },
+        new() { Id = "Mode", Label = "MODE", Number = Mode },
     ];
 }
 

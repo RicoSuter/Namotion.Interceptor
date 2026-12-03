@@ -302,11 +302,11 @@ public sealed partial record MeterReport : IZWaveCommand<MeterReport>, IZWaveVal
         var unit = ScaleDefinition?.Unit;
         return
         [
-            new() { Id = "MeterType", Name = "Meter Type", Number = (byte)MeterType, Text = ZWaveEnumLabels.Get(MeterType), TextId = ZWaveEnumLabels.GetId(MeterType), IsKey = true },
-            new() { Id = "RateType", Name = "Rate Type", Number = (byte)RateType, Text = ZWaveEnumLabels.Get(RateType), TextId = ZWaveEnumLabels.GetId(RateType), IsKey = true },
-            new() { Id = "MeterValue", Name = "Meter Value", Number = ZWaveReportValues.DecodeNumber(MeterValue, Precision), Unit = unit, Scale = (int?)Scale },
-            new() { Id = "DeltaTime", Name = "Delta Time", Number = DeltaTime },
-            new() { Id = "PreviousMeterValue", Name = "Previous Meter Value", Number = ZWaveReportValues.DecodeNumber(PreviousMeterValue, Precision), Unit = unit, Scale = (int?)Scale },
+            new() { Id = "MeterType", Label = "Meter Type", Number = (byte)MeterType, Text = ZWaveEnumLabels.Get(MeterType), TextId = ZWaveEnumLabels.GetId(MeterType), IsKey = true },
+            new() { Id = "RateType", Label = "Rate Type", Number = (byte)RateType, Text = ZWaveEnumLabels.Get(RateType), TextId = ZWaveEnumLabels.GetId(RateType), IsKey = true },
+            new() { Id = "MeterValue", Label = "Meter Value", Number = ZWaveReportValues.DecodeNumber(MeterValue, Precision), Unit = unit, Scale = (int?)Scale },
+            new() { Id = "DeltaTime", Label = "Delta Time", Number = DeltaTime },
+            new() { Id = "PreviousMeterValue", Label = "Previous Meter Value", Number = ZWaveReportValues.DecodeNumber(PreviousMeterValue, Precision), Unit = unit, Scale = (int?)Scale },
         ];
     }
 

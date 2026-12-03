@@ -12127,7 +12127,7 @@ namespace Namotion.ZWave.CommandClasses
     {
         public required string Id { get; init; }
         public bool IsKey { get; init; }
-        public required string Name { get; init; }
+        public required string Label { get; init; }
         public decimal? Number { get; init; }
         public int? Scale { get; init; }
         public string? Text { get; init; }

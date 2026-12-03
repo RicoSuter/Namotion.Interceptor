@@ -168,8 +168,8 @@ public sealed partial record HrvStatusReport : IZWaveCommand<HrvStatusReport>, I
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "StatusParameter", Name = "Status Parameter", Number = (byte)StatusParameter, Text = ZWaveEnumLabels.Get(StatusParameter), TextId = ZWaveEnumLabels.GetId(StatusParameter), IsKey = true },
-        new() { Id = "Value", Name = "Value", Number = ZWaveReportValues.DecodeNumber(Value, Precision, Size), Scale = (int?)Scale },
+        new() { Id = "StatusParameter", Label = "Status Parameter", Number = (byte)StatusParameter, Text = ZWaveEnumLabels.Get(StatusParameter), TextId = ZWaveEnumLabels.GetId(StatusParameter), IsKey = true },
+        new() { Id = "Value", Label = "Value", Number = ZWaveReportValues.DecodeNumber(Value, Precision, Size), Scale = (int?)Scale },
     ];
 
     /// <summary>

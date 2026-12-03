@@ -137,6 +137,6 @@ public sealed partial record MtpWindowCoveringMoveToPositionReport : IZWaveComma
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "Value", Name = "Value", Number = Value },
+        new() { Id = "Value", Label = "Value", Number = Value },
     ];
 }

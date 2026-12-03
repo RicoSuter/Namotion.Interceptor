@@ -163,7 +163,7 @@ public sealed partial record BasicReport : IZWaveCommand<BasicReport>, IZWaveVal
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "CurrentValue", Name = "Current Value", Number = CurrentValue },
-        new() { Id = "TargetValue", Name = "Target Value", Number = TargetValue },
+        new() { Id = "CurrentValue", Label = "Current Value", Number = CurrentValue },
+        new() { Id = "TargetValue", Label = "Target Value", Number = TargetValue },
     ];
 }

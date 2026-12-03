@@ -140,10 +140,10 @@ public sealed partial record IrrigationSystemInfoReport : IZWaveCommand<Irrigati
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "MainValve", Name = "Main Valve", Number = ZWaveReportValues.Number(MainValve) },
-        new() { Id = "TotalNumberOfValves", Name = "Total Number of Valves", Number = TotalNumberOfValves },
-        new() { Id = "TotalNumberOfValveTables", Name = "Total Number of Valve Tables", Number = TotalNumberOfValveTables },
-        new() { Id = "ValveTableMaxSize", Name = "Valve Table Max Size", Number = ValveTableMaxSize },
+        new() { Id = "MainValve", Label = "Main Valve", Number = ZWaveReportValues.Number(MainValve) },
+        new() { Id = "TotalNumberOfValves", Label = "Total Number of Valves", Number = TotalNumberOfValves },
+        new() { Id = "TotalNumberOfValveTables", Label = "Total Number of Valve Tables", Number = TotalNumberOfValveTables },
+        new() { Id = "ValveTableMaxSize", Label = "Valve Table Max Size", Number = ValveTableMaxSize },
     ];
 }
 
@@ -315,13 +315,13 @@ public sealed partial record IrrigationSystemStatusReport : IZWaveCommand<Irriga
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "SystemVoltage", Name = "System Voltage", Number = SystemVoltage },
-        new() { Id = "SensorStatus", Name = "Sensor Status", Number = (byte)SensorStatus, Text = ZWaveEnumLabels.Get(SensorStatus), TextId = ZWaveEnumLabels.GetId(SensorStatus) },
-        new() { Id = "FlowValue", Name = "Flow Value", Number = ZWaveReportValues.DecodeNumber(FlowValue, FlowPrecision), Scale = (int?)FlowScale },
-        new() { Id = "PressureValue", Name = "Pressure Value", Number = ZWaveReportValues.DecodeNumber(PressureValue, PressurePrecision), Scale = (int?)PressureScale },
-        new() { Id = "ShutoffDuration", Name = "Shutoff Duration", Number = ShutoffDuration },
-        new() { Id = "MainValve", Name = "Main Valve", Number = ZWaveReportValues.Number(MainValve) },
-        new() { Id = "ValveId", Name = "Valve ID", Number = ValveId },
+        new() { Id = "SystemVoltage", Label = "System Voltage", Number = SystemVoltage },
+        new() { Id = "SensorStatus", Label = "Sensor Status", Number = (byte)SensorStatus, Text = ZWaveEnumLabels.Get(SensorStatus), TextId = ZWaveEnumLabels.GetId(SensorStatus) },
+        new() { Id = "FlowValue", Label = "Flow Value", Number = ZWaveReportValues.DecodeNumber(FlowValue, FlowPrecision), Scale = (int?)FlowScale },
+        new() { Id = "PressureValue", Label = "Pressure Value", Number = ZWaveReportValues.DecodeNumber(PressureValue, PressurePrecision), Scale = (int?)PressureScale },
+        new() { Id = "ShutoffDuration", Label = "Shutoff Duration", Number = ShutoffDuration },
+        new() { Id = "MainValve", Label = "Main Valve", Number = ZWaveReportValues.Number(MainValve) },
+        new() { Id = "ValveId", Label = "Valve ID", Number = ValveId },
     ];
 
     /// <summary>
@@ -778,10 +778,10 @@ public sealed partial record IrrigationValveInfoReport : IZWaveCommand<Irrigatio
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "Main", Name = "Main", Number = ZWaveReportValues.Number(Main) },
-        new() { Id = "Connected", Name = "Connected", Number = ZWaveReportValues.Number(Connected) },
-        new() { Id = "ValveId", Name = "Valve ID", Number = ValveId, IsKey = true },
-        new() { Id = "NominalCurrent", Name = "Nominal Current", Number = NominalCurrent },
+        new() { Id = "Main", Label = "Main", Number = ZWaveReportValues.Number(Main) },
+        new() { Id = "Connected", Label = "Connected", Number = ZWaveReportValues.Number(Connected) },
+        new() { Id = "ValveId", Label = "Valve ID", Number = ValveId, IsKey = true },
+        new() { Id = "NominalCurrent", Label = "Nominal Current", Number = NominalCurrent },
     ];
 
     /// <summary>

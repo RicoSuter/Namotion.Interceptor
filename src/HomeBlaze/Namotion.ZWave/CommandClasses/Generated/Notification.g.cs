@@ -468,13 +468,13 @@ public sealed partial record NotificationReport : IZWaveCommand<NotificationRepo
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "V1AlarmType", Name = "V1 Alarm Type", Number = V1AlarmType, IsKey = true },
-        new() { Id = "V1AlarmLevel", Name = "V1 Alarm Level", Number = V1AlarmLevel },
-        new() { Id = "NotificationStatus", Name = "Notification Status", Number = (byte?)NotificationStatus, Text = ZWaveEnumLabels.Get(NotificationStatus), TextId = ZWaveEnumLabels.GetId(NotificationStatus) },
-        new() { Id = "NotificationType", Name = "Notification Type", Number = (byte?)NotificationType, Text = ZWaveEnumLabels.Get(NotificationType), TextId = ZWaveEnumLabels.GetId(NotificationType), IsKey = true },
-        new() { Id = "Event", Name = "Event", Number = Event },
-        new() { Id = "Sequence", Name = "Sequence", Number = ZWaveReportValues.Number(Sequence) },
-        new() { Id = "SequenceNumber", Name = "Sequence Number", Number = SequenceNumber },
+        new() { Id = "V1AlarmType", Label = "V1 Alarm Type", Number = V1AlarmType, IsKey = true },
+        new() { Id = "V1AlarmLevel", Label = "V1 Alarm Level", Number = V1AlarmLevel },
+        new() { Id = "NotificationStatus", Label = "Notification Status", Number = (byte?)NotificationStatus, Text = ZWaveEnumLabels.Get(NotificationStatus), TextId = ZWaveEnumLabels.GetId(NotificationStatus) },
+        new() { Id = "NotificationType", Label = "Notification Type", Number = (byte?)NotificationType, Text = ZWaveEnumLabels.Get(NotificationType), TextId = ZWaveEnumLabels.GetId(NotificationType), IsKey = true },
+        new() { Id = "Event", Label = "Event", Number = Event },
+        new() { Id = "Sequence", Label = "Sequence", Number = ZWaveReportValues.Number(Sequence) },
+        new() { Id = "SequenceNumber", Label = "Sequence Number", Number = SequenceNumber },
     ];
 
     /// <summary>

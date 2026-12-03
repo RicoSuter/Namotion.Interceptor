@@ -93,7 +93,7 @@ public sealed partial record SoundSwitchTonesNumberReport : IZWaveCommand<SoundS
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "SupportedTones", Name = "Supported Tones", Number = SupportedTones },
+        new() { Id = "SupportedTones", Label = "Supported Tones", Number = SupportedTones },
     ];
 }
 
@@ -211,8 +211,8 @@ public sealed partial record SoundSwitchToneInfoReport : IZWaveCommand<SoundSwit
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "ToneIdentifier", Name = "Tone Identifier", Number = ToneIdentifier, IsKey = true },
-        new() { Id = "ToneDuration", Name = "Tone Duration", Number = ToneDuration },
+        new() { Id = "ToneIdentifier", Label = "Tone Identifier", Number = ToneIdentifier, IsKey = true },
+        new() { Id = "ToneDuration", Label = "Tone Duration", Number = ToneDuration },
     ];
 
     /// <summary>
@@ -523,7 +523,7 @@ public sealed partial record SoundSwitchTonePlayReport : IZWaveCommand<SoundSwit
     /// <inheritdoc />
     public ImmutableArray<ZWaveReportValue> GetValues() =>
     [
-        new() { Id = "ToneIdentifier", Name = "Tone Identifier", Number = ToneIdentifier },
-        new() { Id = "PlayCommandToneVolume", Name = "Play Command Tone Volume", Number = PlayCommandToneVolume },
+        new() { Id = "ToneIdentifier", Label = "Tone Identifier", Number = ToneIdentifier },
+        new() { Id = "PlayCommandToneVolume", Label = "Play Command Tone Volume", Number = PlayCommandToneVolume },
     ];
 }
