@@ -316,7 +316,7 @@ public sealed partial record SoundSwitchConfigurationGet : IZWaveCommand<SoundSw
 /// <summary>
 /// Sound Switch Configuration Report (SOUND_SWITCH_CONFIGURATION_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record SoundSwitchConfigurationReport : IZWaveCommand<SoundSwitchConfigurationReport>, IZWaveValueReport
+public sealed partial record SoundSwitchConfigurationReport : IZWaveCommand<SoundSwitchConfigurationReport>
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.SoundSwitch;
@@ -363,16 +363,6 @@ public sealed partial record SoundSwitchConfigurationReport : IZWaveCommand<Soun
         ZWaveEncoding.WriteByte(buffer, Volume);
         ZWaveEncoding.WriteByte(buffer, DefaultToneIdentifer);
     }
-
-    /// <inheritdoc />
-    string IZWaveValueReport.Label => "Sound Switch Configuration";
-
-    /// <inheritdoc />
-    public ImmutableArray<ZWaveReportValue> GetValues() =>
-    [
-        new("Volume", Volume, null, null, false, null),
-        new("Default Tone Identifer", DefaultToneIdentifer, null, null, false, null),
-    ];
 }
 
 /// <summary>

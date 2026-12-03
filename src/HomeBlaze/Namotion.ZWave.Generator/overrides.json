@@ -43,7 +43,9 @@
   ],
 
   // Command classes whose reports carry no readings: network and transport, management, credentials, schedules, demand
-  // control plans and logs, and the configuration of tables, scenes and media. Their records do not implement IZWaveValueReport.
+  // control plans and logs, and the configuration of tables, scenes and media. Also those whose readings would be wrong
+  // without hand-written support: the tariff and prepayment classes, an integer next to its own precision field, and
+  // Thermostat Setback, a signed value with special codes. Their records do not implement IZWaveValueReport.
   "valueReportExcludedCommandClasses": [
     "COMMAND_CLASS_NO_OPERATION", "COMMAND_CLASS_ZWAVE_LONG_RANGE", "COMMAND_CLASS_ZENSOR_NET", "COMMAND_CLASS_CONTROLLER_REPLICATION",
     "COMMAND_CLASS_ZIP", "COMMAND_CLASS_ZIP_6LOWPAN", "COMMAND_CLASS_ZIP_ND", "COMMAND_CLASS_ZIP_GATEWAY", "COMMAND_CLASS_ZIP_PORTAL",
@@ -67,7 +69,9 @@
     "COMMAND_CLASS_SCENE_ACTUATOR_CONF", "COMMAND_CLASS_SCENE_CONTROLLER_CONF", "COMMAND_CLASS_DCP_CONFIG", "COMMAND_CLASS_DCP_MONITOR",
     "COMMAND_CLASS_METER_TBL_CONFIG", "COMMAND_CLASS_METER_TBL_MONITOR", "COMMAND_CLASS_RATE_TBL_CONFIG", "COMMAND_CLASS_TARIFF_CONFIG",
     "COMMAND_CLASS_SCREEN_MD", "COMMAND_CLASS_SCREEN_ATTRIBUTES", "COMMAND_CLASS_AV_CONTENT_DIRECTORY_MD", "COMMAND_CLASS_AV_CONTENT_SEARCH_MD",
-    "COMMAND_CLASS_AV_TAGGING_MD", "COMMAND_CLASS_IR_REPEATER"
+    "COMMAND_CLASS_AV_TAGGING_MD", "COMMAND_CLASS_IR_REPEATER",
+    "COMMAND_CLASS_PREPAYMENT", "COMMAND_CLASS_TARIFF_TBL_MONITOR", "COMMAND_CLASS_RATE_TBL_MONITOR", "COMMAND_CLASS_BASIC_TARIFF_INFO",
+    "COMMAND_CLASS_THERMOSTAT_SETBACK"
   ],
 
   // The Event of a notification is its value, not a key, although Notification Get names it. The name of the Security

@@ -516,7 +516,7 @@ public sealed partial record IrrigationSystemConfigGet : IZWaveCommand<Irrigatio
 /// <summary>
 /// Irrigation System Config Report (IRRIGATION_SYSTEM_CONFIG_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record IrrigationSystemConfigReport : IZWaveCommand<IrrigationSystemConfigReport>, IZWaveValueReport
+public sealed partial record IrrigationSystemConfigReport : IZWaveCommand<IrrigationSystemConfigReport>
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.Irrigation;
@@ -607,17 +607,6 @@ public sealed partial record IrrigationSystemConfigReport : IZWaveCommand<Irriga
         ZWaveEncoding.WriteBytes(buffer, LowPressureThresholdValue.Span);
         ZWaveEncoding.WriteFixed(buffer, SensorPolarity.Span, 1, nameof(SensorPolarity));
     }
-
-    /// <inheritdoc />
-    string IZWaveValueReport.Label => "Irrigation System Config";
-
-    /// <inheritdoc />
-    public ImmutableArray<ZWaveReportValue> GetValues() =>
-    [
-        new("Main Valve Delay", MainValveDelay, null, null, false, null),
-        new("High Pressure Threshold Value", ZWaveReportValues.DecodeNumber(HighPressureThresholdValue, HighPressureThresholdPrecision), null, null, false, (int?)HighPressureThresholdScale),
-        new("Low Pressure Threshold Value", ZWaveReportValues.DecodeNumber(LowPressureThresholdValue, LowPressureThresholdPrecision), null, null, false, (int?)LowPressureThresholdScale),
-    ];
 
     /// <summary>
     /// Gets whether the other record has the same values; bytes and entries compare by content.
@@ -1048,7 +1037,7 @@ public sealed partial record IrrigationValveConfigGet : IZWaveCommand<Irrigation
 /// <summary>
 /// Irrigation Valve Config Report (IRRIGATION_VALVE_CONFIG_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record IrrigationValveConfigReport : IZWaveCommand<IrrigationValveConfigReport>, IZWaveValueReport
+public sealed partial record IrrigationValveConfigReport : IZWaveCommand<IrrigationValveConfigReport>
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.Irrigation;
@@ -1185,21 +1174,6 @@ public sealed partial record IrrigationValveConfigReport : IZWaveCommand<Irrigat
         ZWaveEncoding.WriteBytes(buffer, FlowLowThresholdValue.Span);
         ZWaveEncoding.WriteFixed(buffer, SensorUsage.Span, 1, nameof(SensorUsage));
     }
-
-    /// <inheritdoc />
-    string IZWaveValueReport.Label => "Irrigation Valve Config";
-
-    /// <inheritdoc />
-    public ImmutableArray<ZWaveReportValue> GetValues() =>
-    [
-        new("Main Valve", ZWaveReportValues.Number(MainValve), null, null, true, null),
-        new("Valve ID", ValveId, null, null, true, null),
-        new("Nominal Current High Threshold", NominalCurrentHighThreshold, null, null, false, null),
-        new("Nominal Current Low Threshold", NominalCurrentLowThreshold, null, null, false, null),
-        new("Maximum Flow Value", ZWaveReportValues.DecodeNumber(MaximumFlowValue, MaximumFlowPrecision), null, null, false, (int?)MaximumFlowScale),
-        new("Flow High Threshold Value", ZWaveReportValues.DecodeNumber(FlowHighThresholdValue, FlowHighThresholdPrecision), null, null, false, (int?)FlowHighThresholdScale),
-        new("Flow Low Threshold Value", ZWaveReportValues.DecodeNumber(FlowLowThresholdValue, FlowLowThresholdPrecision), null, null, false, (int?)FlowLowThresholdScale),
-    ];
 
     /// <summary>
     /// Gets whether the other record has the same values; bytes and entries compare by content.

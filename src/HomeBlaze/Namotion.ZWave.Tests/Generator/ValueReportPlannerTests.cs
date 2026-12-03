@@ -136,6 +136,14 @@ public class ValueReportPlannerTests
     [InlineData("AvRendererStatusReport")]
     [InlineData("ChimneyFanAlarmLogReport")]
     [InlineData("ThermostatOperatingStateLoggingReport")]
+    [InlineData("DoorLockConfigurationReport")]
+    [InlineData("IrrigationSystemConfigReport")]
+    [InlineData("IrrigationValveConfigReport")]
+    [InlineData("PrepaymentBalanceReport")]
+    [InlineData("TariffTblMonitorTariffTblReport")]
+    [InlineData("RateTblMonitorRateTblReport")]
+    [InlineData("BasicTariffInfoReport")]
+    [InlineData("ThermostatSetbackReport")]
     public void WhenAReportIsLeftOutOrHasNoValueBesidesItsKeys_ThenItHasNoValues(string typeName)
     {
         // Act
@@ -307,14 +315,24 @@ public class ValueReportPlannerTests
     }
 
     [Fact]
-    public void WhenAPrecisionFieldHasNoSizeFieldInItsByte_ThenItAndItsValueArePlainNumbers()
+    public void WhenAPrecisionFieldHasNoSizeFieldInItsByte_ThenPlanningFails()
     {
-        // Act
-        var plan = GetValueReport("PrepaymentBalanceReport");
+        // Arrange
+        const string xml = """
+            <cmd_class key="0xF0" version="1" name="COMMAND_CLASS_TEST" help="Command Class Test">
+              <cmd key="0x03" name="TEST_REPORT" help="Test Report">
+                <param key="0x00" name="Properties1" type="STRUCT_BYTE">
+                  <bitfield key="0x00" fieldname="Balance Precision" fieldmask="0xE0" shifter="5" />
+                  <bitfield key="0x01" fieldname="Reserved" fieldmask="0x1F" />
+                </param>
+                <param key="0x01" name="Balance Value" type="DWORD" />
+              </cmd>
+            </cmd_class>
+            """;
 
-        // Assert
-        Assert.Equal(ReportValueKind.Number, plan.Values.Single(value => value.Name == "Balance Precision").Kind);
-        Assert.Equal(ReportValueKind.Number, plan.Values.Single(value => value.Name == "Balance Value").Kind);
+        // Act & Assert
+        var exception = Assert.Throws<InvalidDataException>(() => Plan(xml));
+        Assert.Equal("TestReport has the precision field 'Balance Precision' without a size field in its byte; leave its command class out of the value reports.", exception.Message);
     }
 
     [Fact]

@@ -509,7 +509,7 @@ public sealed partial record DoorLockConfigurationGet : IZWaveCommand<DoorLockCo
 /// <summary>
 /// Door Lock Configuration Report (DOOR_LOCK_CONFIGURATION_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record DoorLockConfigurationReport : IZWaveCommand<DoorLockConfigurationReport>, IZWaveValueReport
+public sealed partial record DoorLockConfigurationReport : IZWaveCommand<DoorLockConfigurationReport>
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.DoorLock;
@@ -626,23 +626,6 @@ public sealed partial record DoorLockConfigurationReport : IZWaveCommand<DoorLoc
         if (Btb is null) throw ZWaveEncoding.MissingParameter(nameof(DoorLockConfigurationReport), nameof(Btb));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(Ta.GetValueOrDefault(), 0x01) | ZWaveEncoding.Flag(Btb.GetValueOrDefault(), 0x02)));
     }
-
-    /// <inheritdoc />
-    string IZWaveValueReport.Label => "Door Lock Configuration";
-
-    /// <inheritdoc />
-    public ImmutableArray<ZWaveReportValue> GetValues() =>
-    [
-        new("Operation Type", (byte)OperationType, ZWaveEnumLabels.Get(OperationType), null, false, null),
-        new("Inside Door Handles Enabled", InsideDoorHandlesEnabled, null, null, false, null),
-        new("Outside Door Handles Enabled", OutsideDoorHandlesEnabled, null, null, false, null),
-        new("Lock Timeout Minutes", LockTimeoutMinutes, null, null, false, null),
-        new("Lock Timeout Seconds", LockTimeoutSeconds, null, null, false, null),
-        new("Auto-relock time", AutoRelockTime, null, null, false, null),
-        new("Hold and release time", HoldAndReleaseTime, null, null, false, null),
-        new("TA", ZWaveReportValues.Number(Ta), null, null, false, null),
-        new("BTB", ZWaveReportValues.Number(Btb), null, null, false, null),
-    ];
 }
 
 /// <summary>
@@ -840,16 +823,6 @@ internal static partial class ZWaveEnumLabels
     {
         DoorLockDuration.AlreadyAtTheTargetValue => "Already at the Target Value",
         DoorLockDuration.UnknownDuration => "Unknown duration",
-        _ => null
-    };
-
-    /// <summary>
-    /// Gets the label of a DoorLockOperationType value, or null for a value without one.
-    /// </summary>
-    public static string? Get(DoorLockOperationType? value) => value switch
-    {
-        DoorLockOperationType.ConstantOperation => "Constant operation",
-        DoorLockOperationType.TimedOperation => "Timed operation",
         _ => null
     };
 

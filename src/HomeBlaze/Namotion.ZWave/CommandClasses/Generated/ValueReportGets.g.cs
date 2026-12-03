@@ -69,11 +69,6 @@ internal static class ValueReportGets
         new(MeterPulseGet.MinimumVersion, static (endpoint, cancellationToken) => endpoint.GetOrNullAsync<MeterPulseReport>(new MeterPulseGet(), null, cancellationToken)),
     ];
 
-    private static readonly ImmutableArray<ValueReportGet> BasicTariffInfo =
-    [
-        new(BasicTariffInfoGet.MinimumVersion, static (endpoint, cancellationToken) => endpoint.GetOrNullAsync<BasicTariffInfoReport>(new BasicTariffInfoGet(), null, cancellationToken)),
-    ];
-
     private static readonly ImmutableArray<ValueReportGet> ThermostatHeating =
     [
         new(ThermostatHeatingModeGet.MinimumVersion, static (endpoint, cancellationToken) => endpoint.GetOrNullAsync<ThermostatHeatingModeReport>(new ThermostatHeatingModeGet(), null, cancellationToken)),
@@ -86,11 +81,6 @@ internal static class ValueReportGets
         new(HrvControlModeGet.MinimumVersion, static (endpoint, cancellationToken) => endpoint.GetOrNullAsync<HrvControlModeReport>(new HrvControlModeGet(), null, cancellationToken)),
         new(HrvControlBypassGet.MinimumVersion, static (endpoint, cancellationToken) => endpoint.GetOrNullAsync<HrvControlBypassReport>(new HrvControlBypassGet(), null, cancellationToken)),
         new(HrvControlVentilationRateGet.MinimumVersion, static (endpoint, cancellationToken) => endpoint.GetOrNullAsync<HrvControlVentilationRateReport>(new HrvControlVentilationRateGet(), null, cancellationToken)),
-    ];
-
-    private static readonly ImmutableArray<ValueReportGet> MeterTblPush =
-    [
-        new(MeterTblPushConfigurationGet.MinimumVersion, static (endpoint, cancellationToken) => endpoint.GetOrNullAsync<MeterTblPushConfigurationReport>(new MeterTblPushConfigurationGet(), null, cancellationToken)),
     ];
 
     private static readonly ImmutableArray<ValueReportGet> ThermostatMode =
@@ -113,35 +103,14 @@ internal static class ValueReportGets
         new(ThermostatFanStateGet.MinimumVersion, static (endpoint, cancellationToken) => endpoint.GetOrNullAsync<ThermostatFanStateReport>(new ThermostatFanStateGet(), null, cancellationToken)),
     ];
 
-    private static readonly ImmutableArray<ValueReportGet> ThermostatSetback =
-    [
-        new(ThermostatSetbackGet.MinimumVersion, static (endpoint, cancellationToken) => endpoint.GetOrNullAsync<ThermostatSetbackReport>(new ThermostatSetbackGet(), null, cancellationToken)),
-    ];
-
-    private static readonly ImmutableArray<ValueReportGet> RateTblMonitor =
-    [
-        new(RateTblMonitorRateTblActiveRateGet.MinimumVersion, static (endpoint, cancellationToken) => endpoint.GetOrNullAsync<RateTblMonitorRateTblActiveRateReport>(new RateTblMonitorRateTblActiveRateGet(), null, cancellationToken)),
-    ];
-
-    private static readonly ImmutableArray<ValueReportGet> TariffTblMonitor =
-    [
-        new(TariffTblMonitorTariffTblSupplierGet.MinimumVersion, static (endpoint, cancellationToken) => endpoint.GetOrNullAsync<TariffTblMonitorTariffTblSupplierReport>(new TariffTblMonitorTariffTblSupplierGet(), null, cancellationToken)),
-    ];
-
     private static readonly ImmutableArray<ValueReportGet> MtpWindowCovering =
     [
         new(MtpWindowCoveringMoveToPositionGet.MinimumVersion, static (endpoint, cancellationToken) => endpoint.GetOrNullAsync<MtpWindowCoveringMoveToPositionReport>(new MtpWindowCoveringMoveToPositionGet(), null, cancellationToken)),
     ];
 
-    private static readonly ImmutableArray<ValueReportGet> CentralScene =
-    [
-        new(CentralSceneConfigurationGet.MinimumVersion, static (endpoint, cancellationToken) => endpoint.GetOrNullAsync<CentralSceneConfigurationReport>(new CentralSceneConfigurationGet(), null, cancellationToken)),
-    ];
-
     private static readonly ImmutableArray<ValueReportGet> DoorLock =
     [
         new(DoorLockOperationGet.MinimumVersion, static (endpoint, cancellationToken) => endpoint.GetOrNullAsync<DoorLockOperationReport>(new DoorLockOperationGet(), null, cancellationToken)),
-        new(DoorLockConfigurationGet.MinimumVersion, static (endpoint, cancellationToken) => endpoint.GetOrNullAsync<DoorLockConfigurationReport>(new DoorLockConfigurationGet(), null, cancellationToken)),
     ];
 
     private static readonly ImmutableArray<ValueReportGet> Dmx =
@@ -158,7 +127,6 @@ internal static class ValueReportGets
     [
         new(IrrigationSystemInfoGet.MinimumVersion, static (endpoint, cancellationToken) => endpoint.GetOrNullAsync<IrrigationSystemInfoReport>(new IrrigationSystemInfoGet(), null, cancellationToken)),
         new(IrrigationSystemStatusGet.MinimumVersion, static (endpoint, cancellationToken) => endpoint.GetOrNullAsync<IrrigationSystemStatusReport>(new IrrigationSystemStatusGet(), null, cancellationToken)),
-        new(IrrigationSystemConfigGet.MinimumVersion, static (endpoint, cancellationToken) => endpoint.GetOrNullAsync<IrrigationSystemConfigReport>(new IrrigationSystemConfigGet(), null, cancellationToken)),
     ];
 
     private static readonly ImmutableArray<ValueReportGet> HumidityControlMode =
@@ -169,11 +137,6 @@ internal static class ValueReportGets
     private static readonly ImmutableArray<ValueReportGet> HumidityControlOperatingState =
     [
         new(HumidityControlOperatingStateGet.MinimumVersion, static (endpoint, cancellationToken) => endpoint.GetOrNullAsync<HumidityControlOperatingStateReport>(new HumidityControlOperatingStateGet(), null, cancellationToken)),
-    ];
-
-    private static readonly ImmutableArray<ValueReportGet> EntryControl =
-    [
-        new(EntryControlConfigurationGet.MinimumVersion, static (endpoint, cancellationToken) => endpoint.GetOrNullAsync<EntryControlConfigurationReport>(new EntryControlConfigurationGet(), null, cancellationToken)),
     ];
 
     private static readonly ImmutableArray<ValueReportGet> Protection =
@@ -191,7 +154,6 @@ internal static class ValueReportGets
     private static readonly ImmutableArray<ValueReportGet> SoundSwitch =
     [
         new(SoundSwitchTonesNumberGet.MinimumVersion, static (endpoint, cancellationToken) => endpoint.GetOrNullAsync<SoundSwitchTonesNumberReport>(new SoundSwitchTonesNumberGet(), null, cancellationToken)),
-        new(SoundSwitchConfigurationGet.MinimumVersion, static (endpoint, cancellationToken) => endpoint.GetOrNullAsync<SoundSwitchConfigurationReport>(new SoundSwitchConfigurationGet(), null, cancellationToken)),
         new(SoundSwitchTonePlayGet.MinimumVersion, static (endpoint, cancellationToken) => endpoint.GetOrNullAsync<SoundSwitchTonePlayReport>(new SoundSwitchTonePlayGet(), null, cancellationToken)),
     ];
 
@@ -220,26 +182,19 @@ internal static class ValueReportGets
         ZWaveCommandClassId.SwitchToggleMultilevel => SwitchToggleMultilevel,
         ZWaveCommandClassId.ChimneyFan => ChimneyFan,
         ZWaveCommandClassId.MeterPulse => MeterPulse,
-        ZWaveCommandClassId.BasicTariffInfo => BasicTariffInfo,
         ZWaveCommandClassId.ThermostatHeating => ThermostatHeating,
         ZWaveCommandClassId.HrvControl => HrvControl,
-        ZWaveCommandClassId.MeterTblPush => MeterTblPush,
         ZWaveCommandClassId.ThermostatMode => ThermostatMode,
         ZWaveCommandClassId.ThermostatOperatingState => ThermostatOperatingState,
         ZWaveCommandClassId.ThermostatFanMode => ThermostatFanMode,
         ZWaveCommandClassId.ThermostatFanState => ThermostatFanState,
-        ZWaveCommandClassId.ThermostatSetback => ThermostatSetback,
-        ZWaveCommandClassId.RateTblMonitor => RateTblMonitor,
-        ZWaveCommandClassId.TariffTblMonitor => TariffTblMonitor,
         ZWaveCommandClassId.MtpWindowCovering => MtpWindowCovering,
-        ZWaveCommandClassId.CentralScene => CentralScene,
         ZWaveCommandClassId.DoorLock => DoorLock,
         ZWaveCommandClassId.Dmx => Dmx,
         ZWaveCommandClassId.BarrierOperator => BarrierOperator,
         ZWaveCommandClassId.Irrigation => Irrigation,
         ZWaveCommandClassId.HumidityControlMode => HumidityControlMode,
         ZWaveCommandClassId.HumidityControlOperatingState => HumidityControlOperatingState,
-        ZWaveCommandClassId.EntryControl => EntryControl,
         ZWaveCommandClassId.Protection => Protection,
         ZWaveCommandClassId.Lock => Lock,
         ZWaveCommandClassId.SoundSwitch => SoundSwitch,

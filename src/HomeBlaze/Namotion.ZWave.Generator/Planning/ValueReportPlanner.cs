@@ -12,7 +12,7 @@ internal static class ValueReportPlanner
     private const string CommandClassPrefix = "Command Class ";
 
     private static readonly string[] LeftOutLabels = ["Reports to Follow", "Not Used"];
-    private static readonly string[] ExcludedReportSuffixes = ["_CAPABILITY_REPORT", "_CAPABILITIES_REPORT", "_LOGGING_REPORT", "_LOG_REPORT"];
+    private static readonly string[] ExcludedReportSuffixes = ["_CAPABILITY_REPORT", "_CAPABILITIES_REPORT", "_LOGGING_REPORT", "_LOG_REPORT", "_CONFIGURATION_REPORT", "_CONFIG_REPORT"];
 
     // zwave.xml names placeholder values ("ReservedA", "not supported1", "Not to be used"), which get no text, like an unknown value.
     private static readonly string[] PlaceholderLabelPrefixes = ["Reserved", "not supported", "Not to be used"];
@@ -24,8 +24,8 @@ internal static class ValueReportPlanner
     /// <summary>Plans the values of every report of the command classes.</summary>
     /// <exception cref="InvalidDataException">
     /// Two values of a report would have the same name, a unit table finds no decimal or names a scale field the report
-    /// lacks, the size byte of a decimal has two precision or two scale fields, or a keys override names no value or
-    /// applies to a command without values.
+    /// lacks, the size byte of a decimal has two precision or two scale fields, a precision field has no size field in its
+    /// byte, or a keys override names no value or applies to a command without values.
     /// </exception>
     public static IReadOnlyList<CommandClassPlan> Apply(IReadOnlyList<CommandClassPlan> plans)
         => plans.Select(plan =>
@@ -40,8 +40,8 @@ internal static class ValueReportPlanner
     private static EnumLabelsPlan CreateLabels(EnumPlan enumPlan)
         => new(enumPlan.Name, enumPlan.Members.Where(member => !PlaceholderLabelPrefixes.Any(prefix => member.Summary.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))).ToList());
 
-    // Null for a command that is no report, a report of a left-out command class, a supported, capability or log
-    // report, an opaque report, or one without a value besides its keys.
+    // Null for a command that is no report, a report of a left-out command class, a supported, capability, log or
+    // configuration report, an opaque report, or one without a value besides its keys.
     private static ValueReportPlan? Plan(CommandClassModel commandClass, CommandPlan command, IReadOnlyList<CommandPlan> commands, Dictionary<string, EnumLabelsPlan> labels)
     {
         var plan = IsValueReport(commandClass, command) ? PlanValues(commandClass, command, commands, labels) : null;
@@ -81,6 +81,7 @@ internal static class ValueReportPlanner
         }
 
         var decimals = FindDecimals(scope);
+        ThrowIfPrecisionWithoutSize(command, scope, decimals);
         if (unitTable is not null && decimals.Count == 0)
         {
             throw new InvalidDataException($"{command.TypeName} has a unit table but no decimal value.");
@@ -177,6 +178,16 @@ internal static class ValueReportPlanner
             precisionMember,
             scale is null ? null : scope.FindMember(structByte.Key, scale.Mask),
             size is null ? null : scope.FindMember(structByte.Key, size.Mask));
+    }
+
+    // An integer next to its own precision field, as in the tariff classes, needs hand-written support to be read right.
+    private static void ThrowIfPrecisionWithoutSize(CommandPlan command, ScopePlan scope, Dictionary<MemberPlan, DecimalMembers> decimals)
+    {
+        var precision = scope.Members.FirstOrDefault(member => member.Field is { } field && IsBitsEndingIn(field, "Precision") && !decimals.Values.Any(value => value.Precision == member));
+        if (precision is not null)
+        {
+            throw new InvalidDataException($"{command.TypeName} has the precision field '{GetLabel(precision)}' without a size field in its byte; leave its command class out of the value reports.");
+        }
     }
 
     private static FieldModel? FindSingleField(ScopePlan scope, StructByteParameter structByte, Func<FieldModel, bool> predicate, string kind)
