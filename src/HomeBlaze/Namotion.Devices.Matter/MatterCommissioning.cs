@@ -4,10 +4,10 @@ namespace Namotion.Devices.Matter;
 
 /// <summary>How to commission a device with a pairing code, or why it cannot be commissioned yet.</summary>
 /// <param name="NetworkOnly">Whether to find the device only on the IP network, without Bluetooth.</param>
-/// <param name="IsMethodKnown">Whether the code states how the device can be found; a manual code does not.</param>
+/// <param name="Capabilities">How the code says the device can be found, over all its payloads, or null when it does not say; a manual code does not.</param>
 /// <param name="Problem">Why commissioning cannot start, in plain words, or null when it can.</param>
 /// <param name="Payloads">The decoded code, one payload per device it encodes.</param>
-public sealed record MatterCommissioningPlan(bool NetworkOnly, bool IsMethodKnown, string? Problem, IReadOnlyList<MatterOnboardingPayload> Payloads);
+public sealed record MatterCommissioningPlan(bool NetworkOnly, MatterDiscoveryCapabilities? Capabilities, string? Problem, IReadOnlyList<MatterOnboardingPayload> Payloads);
 
 /// <summary>Decides how to commission a device and explains commissioning failures.</summary>
 internal static class MatterCommissioning
@@ -23,7 +23,7 @@ internal static class MatterCommissioning
     {
         if (payloads.Count == 0 || payloads.Any(payload => payload.DiscoveryCapabilities is null))
         {
-            return new MatterCommissioningPlan(!serverInfo.BluetoothEnabled, IsMethodKnown: false, Problem: null, payloads);
+            return new MatterCommissioningPlan(!serverInfo.BluetoothEnabled, Capabilities: null, Problem: null, payloads);
         }
 
         var capabilities = payloads.Aggregate(MatterDiscoveryCapabilities.None, (all, payload) => all | payload.DiscoveryCapabilities!.Value);
@@ -33,16 +33,16 @@ internal static class MatterCommissioning
         {
             if (!serverInfo.BluetoothEnabled)
             {
-                return new MatterCommissioningPlan(false, true, "The device can only be added over Bluetooth, which the Matter server does not have.", payloads);
+                return new MatterCommissioningPlan(false, capabilities, "The device can only be added over Bluetooth, which the Matter server does not have.", payloads);
             }
 
             if (!serverInfo.WifiCredentialsSet && !serverInfo.ThreadCredentialsSet)
             {
-                return new MatterCommissioningPlan(false, true, "The device is added over Bluetooth and needs Wi-Fi credentials or a Thread dataset. Set them first.", payloads);
+                return new MatterCommissioningPlan(false, capabilities, "The device is added over Bluetooth and needs Wi-Fi credentials or a Thread dataset. Set them first.", payloads);
             }
         }
 
-        return new MatterCommissioningPlan(!serverInfo.BluetoothEnabled || !bluetooth, IsMethodKnown: true, Problem: null, payloads);
+        return new MatterCommissioningPlan(!serverInfo.BluetoothEnabled || !bluetooth, capabilities, Problem: null, payloads);
     }
 
     /// <summary>Gets why a commissioning request failed, in plain words.</summary>

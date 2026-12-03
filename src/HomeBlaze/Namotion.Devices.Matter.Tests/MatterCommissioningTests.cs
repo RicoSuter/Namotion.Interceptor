@@ -23,7 +23,7 @@ public class MatterCommissioningTests
 
         // Assert
         Assert.Null(plan.Problem);
-        Assert.True(plan.IsMethodKnown);
+        Assert.Equal(capabilities, plan.Capabilities);
         Assert.Equal(expectedNetworkOnly, plan.NetworkOnly);
     }
 
@@ -43,13 +43,13 @@ public class MatterCommissioningTests
     }
 
     [Fact]
-    public void WhenCodeIsManual_ThenMethodIsUnknown()
+    public void WhenCodeIsManual_ThenCapabilitiesAreUnknown()
     {
         // Act
         var plan = MatterCommissioning.Plan([CreatePayload(null)], CreateServerInfo(bluetooth: false));
 
         // Assert
-        Assert.False(plan.IsMethodKnown);
+        Assert.Null(plan.Capabilities);
         Assert.True(plan.NetworkOnly);
     }
 
