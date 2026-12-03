@@ -66,7 +66,7 @@ public sealed partial class MatterServerFixture : IAsyncLifetime
             // A Unix socket path is limited to about 100 bytes, so the socket stays at the top of the data directory.
             var socketPath = Path.Combine(_dataDirectory, "matter.sock");
             TcpUrl = new Uri($"ws://127.0.0.1:{port}/ws");
-            UnixUrl = new Uri("unix://" + socketPath);
+            UnixUrl = MatterSocketUrl.FromPath(socketPath);
 
             // The bundled DCL seed trusts the virtual light's test PAA; --dcl-offline keeps commissioning from waiting
             // for a DCL refresh over the network.

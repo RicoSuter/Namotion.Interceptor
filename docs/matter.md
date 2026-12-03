@@ -31,7 +31,7 @@ await foreach (var controllerEvent in controller.Events.ReadAllAsync(cancellatio
 }
 ```
 
-`MatterServerController` lives in `Namotion.Matter.Server`, everything else in `Namotion.Matter`. `ConnectAsync` takes `ws://host:5580/ws`, `wss://...` or `unix:///path/to/socket`, optional `MatterServerOptions` and an optional logger; its XML documentation lists the exceptions it throws.
+`MatterServerController` and `MatterSocketUrl` live in `Namotion.Matter.Server`, everything else in `Namotion.Matter`. `ConnectAsync` takes `ws://host:5580/ws`, `wss://...` or `unix:///path/to/socket` (`unix:///C:/path/to/socket` for a Windows path; `MatterSocketUrl.FromPath` creates it from a path), optional `MatterServerOptions` and an optional logger; its XML documentation lists the exceptions it throws.
 
 | Option | Default | Meaning |
 |---|---|---|
