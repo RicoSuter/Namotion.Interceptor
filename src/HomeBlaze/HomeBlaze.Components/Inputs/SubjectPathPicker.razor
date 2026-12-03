@@ -227,11 +227,11 @@
                 var isInlinePathsProperty = parent.Subject != null &&
                     InlinePathsAttribute.IsInlinePathsProperty(parent.Subject.GetType(), parent.Property.Name);
 
-                // For collection/dictionary, show child subjects by index. A subject excluded from user interfaces is
-                // not offered, nor what it holds.
+                // For collection/dictionary, show child subjects by index. A subject of a type that is not browsable
+                // is not offered, nor what it holds.
                 foreach (var child in parent.Property.Children)
                 {
-                    if (child.Subject.IsExcludedFrom(ExclusionTarget.UserInterface))
+                    if (!child.Subject.IsBrowsable())
                         continue;
 
                     var childKey = child.Index is { } index ? PathExtensions.FormatPathIndex(index) : "";
@@ -294,7 +294,7 @@
                 {
                     foreach (var child in property.Children)
                     {
-                        if (child.Subject.IsExcludedFrom(ExclusionTarget.UserInterface))
+                        if (!child.Subject.IsBrowsable())
                             continue;
 
                         var childKey = child.Index is { } index ? PathExtensions.FormatPathIndex(index) : "";
@@ -305,7 +305,7 @@
                 }
 
                 // A reference to a subject that is not offered is left out with what it holds.
-                if (property is { IsSubjectReference: true, Children.Length: > 0 } && property.Children[0].Subject.IsExcludedFrom(ExclusionTarget.UserInterface))
+                if (property is { IsSubjectReference: true, Children.Length: > 0 } && !property.Children[0].Subject.IsBrowsable())
                     continue;
 
                 // Determine if property has state attribute
@@ -315,7 +315,7 @@
                 var isExpandable = false;
                 if (property.IsSubjectDictionary || property.IsSubjectCollection)
                 {
-                    isExpandable = property.Children.Any(child => !child.Subject.IsExcludedFrom(ExclusionTarget.UserInterface));
+                    isExpandable = property.Children.Any(child => child.Subject.IsBrowsable());
                 }
                 else if (property is { IsSubjectReference: true, Children.Length: > 0 })
                 {
@@ -522,12 +522,12 @@
                 return true;
 
             // Collection/Dictionary with children that are offered - will be shown
-            if ((p.IsSubjectDictionary || p.IsSubjectCollection) && p.Children.Any(child => !child.Subject.IsExcludedFrom(ExclusionTarget.UserInterface)))
+            if ((p.IsSubjectDictionary || p.IsSubjectCollection) && p.Children.Any(child => child.Subject.IsBrowsable()))
                 return true;
 
             // Reference with an offered, expandable subject - will be shown
             if (p is { IsSubjectReference: true, Children.Length: > 0 })
-                return !p.Children[0].Subject.IsExcludedFrom(ExclusionTarget.UserInterface) && HasExpandableProperties(p.Children[0].Subject);
+                return p.Children[0].Subject.IsBrowsable() && HasExpandableProperties(p.Children[0].Subject);
 
             // Property with attributes that can be selected - will be shown
             return !p.IsAttribute && !p.CanContainSubjects && HasListedAttributes(p);
@@ -546,11 +546,11 @@
     }
 
     // Only a predicate that accepts an operation lists one, so the expression picker (no predicate) and the pickers
-    // for subjects never offer an operation. One excluded from user interfaces is not offered, but a path to it that
-    // a person types is still accepted.
+    // for subjects never offer an operation. One that is not browsable is not offered, but a path to it that a person
+    // types is still accepted.
     private bool IsListedMethod(RegisteredSubjectProperty property, MethodMetadata? method)
     {
-        return method is not null && !method.IsExcludedFrom(ExclusionTarget.UserInterface) && CanSelectProperty is not null && CanSelectProperty(property);
+        return method is not null && method.IsBrowsable && CanSelectProperty is not null && CanSelectProperty(property);
     }
 
     // A property without a State attribute is listed only when asked for; an operation is never listed as a value, and

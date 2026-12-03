@@ -26,7 +26,7 @@ Authorization is role-based, with roles as data. The generic engine is the libra
 
 ### System Rules
 
-`SystemRules` holds the deny rules listed in [System Rules](../../administration/authorization.md#system-rules), which apply to every non-human client. `LlmAgentBase` is named by its full type name, since `HomeBlaze.Authorization` does not reference `HomeBlaze.AI`. `McpMethodInvoker` has its own refusal of an operation that requires confirmation, checked before the policy, so the client is told the actual reason. `[ExcludeFrom]` stays separate: it decides what is offered, not who may reach it.
+`SystemRules` holds the deny rules listed in [System Rules](../../administration/authorization.md#system-rules), which apply to every non-human client. `LlmAgentBase` is named by its full type name, since `HomeBlaze.Authorization` does not reference `HomeBlaze.AI`. `McpMethodInvoker` has its own refusals of an operation that requires confirmation or a user interface, checked before the policy, so the client is told the actual reason. `[Browsable(false)]` stays separate: it decides what user interfaces list, not who may reach it.
 
 ### Policies
 

@@ -600,14 +600,14 @@ public sealed class RoleOperationsTests : IDisposable
         var kitchen = _authorization.Roles["kitchen"].TryGetRegisteredSubject()!;
 
         // Act
-        var deleteOperation = kitchen.GetDeleteOperation(ExclusionTarget.UserInterface);
+        var deleteOperation = kitchen.GetDeleteOperation(browsableOnly: true);
 
         // Assert
         Assert.NotNull(deleteOperation);
         Assert.Equal("Delete", deleteOperation.PropertyName);
         Assert.Equal(OperationPurpose.Delete, deleteOperation.Purpose);
         Assert.True(deleteOperation.RequiresConfirmation);
-        Assert.DoesNotContain(kitchen.GetAllMethods(ExclusionTarget.UserInterface, excludeMethodsWithPurpose: true), method => method.PropertyName == "Delete");
+        Assert.DoesNotContain(kitchen.GetAllMethods(browsableOnly: true, excludeMethodsWithPurpose: true), method => method.PropertyName == "Delete");
     }
 
     private (int Index, Role? Edited, string? Error) TryEdit(Role role, int index)
