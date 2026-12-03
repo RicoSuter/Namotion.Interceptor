@@ -82,7 +82,7 @@ public class AuthorizationPolicyTests
         // Arrange
         var home = Create();
         var reader = Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, tags: ["secret"])]);
-        var admin = Role("Admin", allow: [Rule(Read, members: ["Password"])], includes: ["Reader"]);
+        var admin = Role("Admin", allow: [Rule(Read, paths: ["**/Password"])], includes: ["Reader"]);
         var policy = Compile([reader, admin], ["Admin"], systemDeny: []);
 
         // Act
@@ -112,11 +112,11 @@ public class AuthorizationPolicyTests
     }
 
     [Fact]
-    public void WhenMemberGlobIsUsed_ThenOnlyMatchingMembersAreAllowed()
+    public void WhenALocationIndependentPatternEndsInASegmentGlob_ThenOnlyMatchingMembersAreAllowed()
     {
         // Arrange
         var home = Create();
-        var policy = Compile(Role("Reader", allow: [Rule(Read, members: ["Bright*"])]));
+        var policy = Compile(Role("Reader", allow: [Rule(Read, paths: ["**/Bright*"])]));
         var light = home.Rooms["Kitchen"].Lights["Ceiling"];
 
         // Act
@@ -146,23 +146,6 @@ public class AuthorizationPolicyTests
         // Assert
         Assert.True(canReadCeilingIsOn);
         Assert.False(canReadKitchenTemperature);
-    }
-
-    [Fact]
-    public void WhenMemberIsAnAttribute_ThenItIsNamedPropertyAtAttribute()
-    {
-        // Arrange
-        var home = Create();
-        var sensor = home.Rooms["Kitchen"].Sensor!;
-        var policy = Compile(Role("Reader", allow: [Rule(Read, members: ["Temperature@Unit"])]));
-
-        // Act
-        var canReadTemperatureUnit = policy.CanRead(Attribute(sensor, nameof(Sensor.Temperature), "Unit"));
-        var canReadSensorTemperature = policy.CanRead(Member(sensor, nameof(Sensor.Temperature)));
-
-        // Assert
-        Assert.True(canReadTemperatureUnit);
-        Assert.False(canReadSensorTemperature);
     }
 
     [Fact]
@@ -269,10 +252,10 @@ public class AuthorizationPolicyTests
     {
         // Act
         var exception = Assert.Throws<AuthorizationException>(
-            () => Compile([Role("Reader")], ["Reader"], systemDeny: [Rule(Read, paths: ["/"])]));
+            () => Compile([Role("Reader")], ["Reader"], systemDeny: [Rule(Read, paths: ["Wifi[0]"])]));
 
         // Assert
-        Assert.StartsWith("Path pattern '/' of the system rules matches no member", exception.Message);
+        Assert.StartsWith("Path pattern 'Wifi[0]' of the system rules matches no member", exception.Message);
     }
 
     [Fact]
@@ -357,7 +340,7 @@ public class AuthorizationPolicyTests
         ImmutableArray<string> tags = ["state"];
         var provider = new DelegateTagProvider(_ => throws ? throw new InvalidOperationException("tags") : tags);
         var policy = Policies.Compile(
-            [Role("Reader", allow: [Rule(Read, paths: ["/**"])], deny: [Rule(Read, tags: ["secret"])])], ["Reader"], [], provider, root: home);
+            [Role("Reader", allow: [Rule(Read, paths: ["*/**"])], deny: [Rule(Read, tags: ["secret"])])], ["Reader"], [], provider, root: home);
         Assert.True(policy.CanRead(member));
         throws = true;
         Assert.Throws<InvalidOperationException>(() => explain ? policy.Explain(member, PermissionAction.Read).IsAllowed : policy.CanRead(member));

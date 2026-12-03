@@ -470,7 +470,7 @@ public sealed class HomeBlazeMarkdownSearchToolTests : IDisposable
         {
             Name = "NoNotesPage",
             Includes = [BuiltInRoles.ReaderName],
-            Deny = [new PermissionRule { Paths = ["/Storage/Notes.md/ReadRawContent"], Actions = [AuthorizationActions.Execute] }]
+            Deny = [new PermissionRule { Paths = ["Storage/Notes.md/ReadRawContent"], Actions = [AuthorizationActions.Execute] }]
         };
         var (root, services) = await CreateGraphAsync([]);
         var accessPolicy = TestAccessPolicies.Create(role.Name, root, role);
@@ -494,7 +494,7 @@ public sealed class HomeBlazeMarkdownSearchToolTests : IDisposable
         {
             Name = "NoDocs",
             Includes = [BuiltInRoles.ReaderName],
-            Deny = [new PermissionRule { Paths = ["/Storage/Docs/**"], Actions = [PermissionAction.Read] }]
+            Deny = [new PermissionRule { Paths = ["Storage/Docs/**"], Actions = [PermissionAction.Read] }]
         };
         var (root, services) = await CreateGraphAsync([]);
         var tool = CreateTools(services, root, TestAccessPolicies.Create(role.Name, root, role))[HomeBlazeMarkdownSearchToolProvider.SearchMarkdownToolName];
@@ -538,7 +538,7 @@ public sealed class HomeBlazeMarkdownSearchToolTests : IDisposable
         {
             Name = "NoFolderMetadata",
             Includes = [BuiltInRoles.ReaderName],
-            Deny = [new PermissionRule { Paths = ["/Storage/Docs/*"], Tags = [MemberTags.Metadata], Actions = [PermissionAction.Read] }]
+            Deny = [new PermissionRule { Paths = ["Storage/Docs/*"], Tags = [MemberTags.Metadata], Actions = [PermissionAction.Read] }]
         };
         var (root, services) = await CreateGraphAsync([("Docs/.metadata.json", """{ "notes": "The folder gasket." }""")]);
         var tool = CreateTools(services, root, TestAccessPolicies.Create(role.Name, root, role))[HomeBlazeMarkdownSearchToolProvider.SearchMarkdownToolName];
@@ -571,7 +571,7 @@ public sealed class HomeBlazeMarkdownSearchToolTests : IDisposable
         {
             Name = "NoKitchenProperty",
             Includes = [BuiltInRoles.ReaderName],
-            Deny = [new PermissionRule { Paths = ["/House/Kitchen"], Actions = [PermissionAction.Read] }]
+            Deny = [new PermissionRule { Paths = ["House/Kitchen"], Actions = [PermissionAction.Read] }]
         };
         var tools = CreateTools(services, root, TestAccessPolicies.Create(role.Name, root, role));
 
@@ -669,7 +669,7 @@ public sealed class HomeBlazeMarkdownSearchToolTests : IDisposable
         {
             Name = "NoStorageChildren",
             Includes = [BuiltInRoles.ReaderName],
-            Deny = [new PermissionRule { Types = [nameof(FluentStorageContainer)], Members = [nameof(FluentStorageContainer.Children)], Actions = [PermissionAction.Read] }]
+            Deny = [new PermissionRule { Types = [nameof(FluentStorageContainer)], Paths = ["**/" + nameof(FluentStorageContainer.Children)], Actions = [PermissionAction.Read] }]
         };
         var tool = CreateTools(services, root, TestAccessPolicies.Create(role.Name, root, role))[HomeBlazeMarkdownSearchToolProvider.SearchMarkdownToolName];
 

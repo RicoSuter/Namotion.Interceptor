@@ -30,10 +30,6 @@ public class MetadataAuthorizationTests
     // A rule, and whether it matches the metadata of the subject and that of the property.
     public static TheoryData<string, string, bool, bool> Rules => new()
     {
-        { "members", KnownAttributes.Metadata, true, false },
-        { "members", PropertyMetadataName, false, true },
-        { "members", "*" + KnownAttributes.Metadata, true, true },
-        { "members", PropertyName, false, false },
         { "tags", MemberTags.Metadata, true, true },
         { "tags", MemberTags.Attribute, false, true },
         { "tags", MemberTags.State, false, false },
@@ -41,11 +37,15 @@ public class MetadataAuthorizationTests
         { "tags", MemberTags.Configuration, false, false },
         { "types", nameof(TestThing), true, true },
         { "types", nameof(TestFolder), false, false },
-        { "paths", "/Thing/" + KnownAttributes.Metadata, true, false },
-        { "paths", "/Thing/" + PropertyMetadataName, false, true },
-        { "paths", "/Thing/" + PropertyName, false, false },
-        { "paths", "/Thing/*", true, true },
-        { "paths", "/Other/**", false, false }
+        { "paths", "Thing/" + KnownAttributes.Metadata, true, false },
+        { "paths", "Thing/" + PropertyMetadataName, false, true },
+        { "paths", "Thing/" + PropertyName, false, false },
+        { "paths", "Thing/*", true, true },
+        { "paths", "Other/**", false, false },
+        { "paths", "**/" + KnownAttributes.Metadata, true, false },
+        { "paths", "**/" + PropertyMetadataName, false, true },
+        { "paths", "**/*" + KnownAttributes.Metadata, true, true },
+        { "paths", "**/" + PropertyName, false, false }
     };
 
     [Theory]
@@ -145,7 +145,7 @@ public class MetadataAuthorizationTests
         {
             Name = "writer",
             Allow = [new PermissionRule { Tags = [MemberTags.Metadata], Actions = [PermissionAction.Write] }],
-            Deny = [new PermissionRule { Members = ["Other"], Actions = [PermissionAction.Write] }]
+            Deny = [new PermissionRule { Paths = ["**/Other"], Actions = [PermissionAction.Write] }]
         }).Policy;
         var canWrite = policy.CanWriteMetadata(subject, null);
 
@@ -201,7 +201,6 @@ public class MetadataAuthorizationTests
         var rule = new PermissionRule { Actions = [PermissionAction.Write] };
         return selector switch
         {
-            "members" => rule with { Members = [value] },
             "tags" => rule with { Tags = [value] },
             "types" => rule with { Types = [value] },
             _ => rule with { Paths = [value] }

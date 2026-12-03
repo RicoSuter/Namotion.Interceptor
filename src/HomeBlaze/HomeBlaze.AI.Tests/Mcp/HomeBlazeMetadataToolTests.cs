@@ -191,7 +191,7 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
         {
             Name = "NoMetadataWrites",
             Includes = [BuiltInRoles.OperatorName],
-            Deny = [new PermissionRule { Members = [KnownAttributes.Metadata], Actions = [PermissionAction.Write] }]
+            Deny = [new PermissionRule { Paths = ["**/" + KnownAttributes.Metadata], Actions = [PermissionAction.Write] }]
         };
         var (tools, _) = await CreateToolsAsync(createAccessPolicy: root => TestAccessPolicies.Create(role.Name, root, role));
 
@@ -256,7 +256,7 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
             Includes = [BuiltInRoles.ReaderName],
             Allow =
             [
-                new PermissionRule { Members = ["SetMetadata"], Actions = [AuthorizationActions.Execute] },
+                new PermissionRule { Paths = ["**/SetMetadata"], Actions = [AuthorizationActions.Execute] },
                 new PermissionRule { Paths = [PumpFileSizeMetadataPath], Actions = [PermissionAction.Write] }
             ]
         };
@@ -275,9 +275,9 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
         Assert.Equal("x", pump.TryGetRegisteredSubject()!.TryGetProperty("FileSize")!.GetMetadata()!["comment"].GetString());
     }
 
-    private const string PumpMetadataPath = "/Storage/Docs/Pump.json/HomeBlaze:Metadata";
+    private const string PumpMetadataPath = "Storage/Docs/Pump.json/HomeBlaze:Metadata";
 
-    private const string PumpFileSizeMetadataPath = "/Storage/Docs/Pump.json/FileSize@HomeBlaze:Metadata";
+    private const string PumpFileSizeMetadataPath = "Storage/Docs/Pump.json/FileSize@HomeBlaze:Metadata";
 
     private static Task<JsonElement> SetPumpMetadataAsync(Dictionary<string, McpToolInfo> tools, string? property) =>
         CallAsync(tools["invoke_operation"], new
@@ -294,7 +294,7 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
         {
             Name = "NoDocs",
             Includes = [BuiltInRoles.OperatorName],
-            Deny = [new PermissionRule { Paths = ["/Storage/Docs/**"], Actions = [PermissionAction.Read] }]
+            Deny = [new PermissionRule { Paths = ["Storage/Docs/**"], Actions = [PermissionAction.Read] }]
         };
         var (tools, storage) = await CreateToolsAsync(createAccessPolicy: root => TestAccessPolicies.Create(role.Name, root, role));
 
@@ -563,7 +563,7 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
     {
         Name = "NoSecret",
         Includes = [BuiltInRoles.OperatorName],
-        Deny = [new PermissionRule { Paths = ["/Storage/Secret/**"], Actions = [PermissionAction.Read] }]
+        Deny = [new PermissionRule { Paths = ["Storage/Secret/**"], Actions = [PermissionAction.Read] }]
     };
 
     [Fact]
@@ -748,8 +748,8 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
             Includes = [BuiltInRoles.ReaderName],
             Deny =
             [
-                new PermissionRule { Paths = ["/Storage/Secret/**"], Actions = [PermissionAction.Read] },
-                new PermissionRule { Paths = ["/Storage/Docs/Fan.json/*"], Tags = [MemberTags.Metadata], Actions = [PermissionAction.Read] }
+                new PermissionRule { Paths = ["Storage/Secret/**"], Actions = [PermissionAction.Read] },
+                new PermissionRule { Paths = ["Storage/Docs/Fan.json/*"], Tags = [MemberTags.Metadata], Actions = [PermissionAction.Read] }
             ]
         };
         var (tools, _) = await CreateToolsAsync(createAccessPolicy: root => TestAccessPolicies.Create(role.Name, root, role));
@@ -774,7 +774,7 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
         {
             Name = "NoFolderMetadata",
             Includes = [BuiltInRoles.ReaderName],
-            Deny = [new PermissionRule { Paths = ["/Storage/Docs/*"], Tags = [MemberTags.Metadata], Actions = [PermissionAction.Read] }]
+            Deny = [new PermissionRule { Paths = ["Storage/Docs/*"], Tags = [MemberTags.Metadata], Actions = [PermissionAction.Read] }]
         };
         var (tools, _) = await CreateToolsAsync(createAccessPolicy: root => TestAccessPolicies.Create(role.Name, root, role));
 

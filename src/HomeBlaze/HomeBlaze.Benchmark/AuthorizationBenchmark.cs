@@ -56,13 +56,13 @@ public class AuthorizationBenchmark
         {
             new() { Tags = ["state"], Actions = [PermissionAction.Read] },
             new() { Tags = ["subjects"], Actions = [PermissionAction.Read] },
-            new() { Types = ["ILamp"], Members = ["Brightness", "IsOn"], Actions = [PermissionAction.Write, Execute] }
+            new() { Types = ["ILamp"], Paths = ["**.Brightness", "**.IsOn"], Actions = [PermissionAction.Write, Execute] }
         };
         var deny = new List<PermissionRule>();
         for (var i = 0; i < 10; i++)
         {
-            allow.Add(new PermissionRule { Paths = [$".Floors[Floor{i}].**"], Members = ["Set*"], Actions = [Execute] });
-            deny.Add(new PermissionRule { Paths = [$".Floors[Floor{40 + i}].**"], Actions = [PermissionAction.Write, Execute] });
+            allow.Add(new PermissionRule { Paths = [$"Floors[Floor{i}].**.Set*"], Actions = [Execute] });
+            deny.Add(new PermissionRule { Paths = [$"Floors[Floor{40 + i}].**"], Actions = [PermissionAction.Write, Execute] });
         }
 
         deny.Add(new PermissionRule { Tags = ["secret"], Actions = [PermissionAction.Read, PermissionAction.Write] });
@@ -70,7 +70,7 @@ public class AuthorizationBenchmark
         var role = new AuthorizationRole { Name = "Operator", Allow = [.. allow], Deny = [.. deny] };
         _policy = AuthorizationDefinition.Create([role], [], [PermissionAction.Read, PermissionAction.Write, Execute], DefaultPathProvider.Instance, building, new TagProvider()).Compile(["Operator"]);
 
-        deny.Add(new PermissionRule { Paths = [".Floors[Floor49].**"], Actions = [PermissionAction.Read] });
+        deny.Add(new PermissionRule { Paths = ["Floors[Floor49].**"], Actions = [PermissionAction.Read] });
         var readPathDenyRole = new AuthorizationRole { Name = "Operator", Allow = [.. allow], Deny = [.. deny] };
         _readPathDenyPolicy = AuthorizationDefinition.Create([readPathDenyRole], [], [PermissionAction.Read, PermissionAction.Write, Execute], DefaultPathProvider.Instance, building, new TagProvider()).Compile(["Operator"]);
 

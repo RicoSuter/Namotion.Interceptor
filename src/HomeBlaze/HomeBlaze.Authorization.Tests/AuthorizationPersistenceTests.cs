@@ -73,11 +73,11 @@ public class AuthorizationPersistenceTests
         Assert.False(role.TryGetProperty("usedByAgents", out _));
 
         var allow = Assert.Single(role.GetProperty("allow").EnumerateArray().ToArray());
-        Assert.Equal(["/Home"], allow.GetProperty("paths").EnumerateArray().Select(element => element.GetString()));
+        Assert.Equal(["Home/**/TurnOn", "Home/**/Brightness"], allow.GetProperty("paths").EnumerateArray().Select(element => element.GetString()));
         Assert.Equal(["read", "execute"], allow.GetProperty("actions").EnumerateArray().Select(element => element.GetString()));
 
         var deny = Assert.Single(role.GetProperty("deny").EnumerateArray().ToArray());
-        Assert.Equal("""{"paths":["/Home/Bedroom"],"actions":["write"]}""", JsonSerializer.Serialize(deny));
+        Assert.Equal("""{"paths":["Home/Bedroom"],"actions":["write"]}""", JsonSerializer.Serialize(deny));
     }
 
     [Fact]
@@ -126,9 +126,8 @@ public class AuthorizationPersistenceTests
             [
                 new PermissionRule
                 {
-                    Paths = ["/Home"],
+                    Paths = ["Home/**/TurnOn", "Home/**/Brightness"],
                     Types = ["ILight"],
-                    Members = ["TurnOn", "Brightness"],
                     Tags = ["state"],
                     Actions = [PermissionAction.Read, Execute]
                 }
@@ -137,7 +136,7 @@ public class AuthorizationPersistenceTests
             [
                 new PermissionRule
                 {
-                    Paths = ["/Home/Bedroom"],
+                    Paths = ["Home/Bedroom"],
                     Actions = [PermissionAction.Write]
                 }
             ]
