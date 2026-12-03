@@ -106,7 +106,7 @@ public sealed class FakeMatterServer : IAsyncDisposable
         server.Url = unixSocketPath is null
             ? new Uri(application.Services.GetRequiredService<IServer>().Features.GetRequiredFeature<IServerAddressesFeature>().Addresses
                 .Single().Replace("http://", "ws://", StringComparison.Ordinal) + "/ws")
-            : new Uri("unix://" + unixSocketPath);
+            : MatterSocketUrl.FromPath(unixSocketPath);
         return server;
     }
 

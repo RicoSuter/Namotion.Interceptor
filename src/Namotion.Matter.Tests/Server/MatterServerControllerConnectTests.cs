@@ -121,6 +121,13 @@ public class MatterServerControllerConnectTests
     }
 
     [Fact]
+    public async Task WhenSocketUrlHasAHost_ThenConnectThrowsInsteadOfOpeningAnotherPath()
+    {
+        // Act & Assert: unix://data/matter.sock would otherwise open /matter.sock
+        await Assert.ThrowsAsync<ArgumentException>(() => MatterServerController.ConnectAsync(new Uri("unix://data/matter.sock")));
+    }
+
+    [Fact]
     public async Task WhenUrlSchemeIsUnsupported_ThenConnectThrows()
     {
         // Act & Assert
