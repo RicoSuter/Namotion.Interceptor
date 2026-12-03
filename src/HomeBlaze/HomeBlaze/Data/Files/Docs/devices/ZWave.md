@@ -276,7 +276,7 @@ A held key without a further Key Held Down within 400 ms (60 seconds when the de
 
 A notification also updates the entry of its type in `Notifications` (`ZWaveNotification` with `NotificationType`, `Event`, `EventLabel` and `Status`), when the entry exists or its report is allowed to create it. This includes the version 1 alarms and the Sensor Alarm types without a component. The key is `"{endpoint}-{Type}"`, such as `"0-AccessControl"`, `"0-Alarm{type}"` for a version 1 alarm and `"0-SensorAlarm{type}"`.
 
-Readings without a contract go to `Values` (`ZWaveValue` with `Label`, `Value`, `Text` and `Unit`), read only. A Multilevel Sensor entry is named after its sensor type, such as `"0-Voltage"` (an unknown type is `"0-Type{n}"`), a meter entry after the meter type and quantity, such as `"0-ElectricVoltage"`, and a Binary Sensor entry `"0-Binary{Type}"` with the value 1 or 0. These entries show the Sensors icon.
+Readings without a contract go to `Values` (`ZWaveValue` with `Label`, `Value`, `Text` and `Unit`). A Multilevel Sensor entry is named after its sensor type, such as `"0-Voltage"` (an unknown type is `"0-Type{n}"`), a meter entry after the meter type and quantity, such as `"0-ElectricVoltage"`, and a Binary Sensor entry `"0-Binary{Type}"` with the value 1 or 0. These entries show the Sensors icon.
 
 ### Values of Other Command Classes
 
