@@ -77,7 +77,7 @@ internal static class HomeBlazeMcpConfigurationFactory
             AccessPolicy = accessPolicy
         };
 
-        configuration.ValueFilters.Add(AgentOrderAccess.CreateOrderFilter(configuration, rootSubjectProvider));
+        configuration.ValueTransformations.Add(AgentOrderAccess.CreateOrderTransformation(configuration, rootSubjectProvider));
         configuration.SubjectEnrichers.Add(new HomeBlazeMcpSubjectEnricher(
             typeProviders, configuration, HomeBlazeMcpSubjectEnricher.CreatePageUrlGetter(serviceProvider, configuration, rootSubjectProvider)));
 

@@ -20,7 +20,7 @@ namespace HomeBlaze.AI.Mcp;
 /// derived title; a member that holds metadata, of its subject or of a property, only when the tools list it. A subject
 /// is shown when the tools list it. A member of a subject, and a subject, below a subject of an excluded type of the
 /// configuration is neither readable nor shown. A readable value is shown as the tools return it, after the value
-/// filters of the configuration.
+/// transformations of the configuration.
 /// </summary>
 internal sealed class McpPageReadAccess
 {
@@ -108,7 +108,7 @@ internal sealed class McpPageReadAccess
     }
 
     // The value the tools return for the member, so that a page shows no more than get_property.
-    private object? GetValue(RegisteredSubjectProperty member) => _configuration.ApplyValueFilters(member, member.GetValue());
+    private object? GetValue(RegisteredSubjectProperty member) => _configuration.ApplyValueTransformations(member, member.GetValue());
 
     private sealed class Permissions(McpPageReadAccess access, IInterceptorSubject root) : IUserPermissions
     {
