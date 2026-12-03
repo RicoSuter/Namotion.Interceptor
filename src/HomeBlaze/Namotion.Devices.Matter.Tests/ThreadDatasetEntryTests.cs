@@ -87,6 +87,23 @@ public class ThreadDatasetEntryTests
     }
 
     [Fact]
+    public async Task WhenAnotherClientRemovedTheEntryBeforeCommissioning_ThenTheMessageSaysSoAndTheEntryIsWrittenAgain()
+    {
+        // Arrange
+        await using var router = await StartRouterAsync(ExtendedPanId);
+        await using var session = await ThreadBorderRouterTestSession.StartAsync(router.Url);
+        await AsyncTestHelpers.WaitUntilAsync(() => session.Controller.GetThreadEntryId() == EntryId);
+        session.ChangeNamedEntry(EntryId, null);
+
+        // Act
+        var refused = await Record.ExceptionAsync(() => session.Controller.CommissionAsync(QrCode, networkOnly: false, CancellationToken.None));
+
+        // Assert: the check that the refusal asks for writes the entry again, without waiting for the interval
+        Assert.Contains("no longer on the Matter server", Assert.IsType<InvalidOperationException>(refused).Message, StringComparison.Ordinal);
+        await AsyncTestHelpers.WaitUntilAsync(() => session.SentDatasets.Count == 2);
+    }
+
+    [Fact]
     public async Task WhenNoBorderRouterIsConfigured_ThenCommissioningNamesNoEntry()
     {
         // Arrange

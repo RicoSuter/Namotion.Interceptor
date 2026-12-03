@@ -233,7 +233,7 @@ internal sealed class ThreadBorderRouterTestSession : IAsyncDisposable
                 BeforeCredentialsAnswer?.Invoke();
                 return GetCredentials();
             case "commission_with_code":
-                return new JsonObject { ["node_id"] = 9, ["available"] = true, ["attributes"] = new JsonObject() };
+                return Commission(request["args"]!["thread_dataset_id"]?.GetValue<string>());
             case "parse_onboarding_payload":
                 return CodeCapabilities is { } capabilities
                     ? new JsonObject
@@ -251,6 +251,23 @@ internal sealed class ThreadBorderRouterTestSession : IAsyncDisposable
             default:
                 return null;
         }
+    }
+
+    /// <summary>Commissions node 9, and rejects an unknown entry ID before that, as matterjs-server does.</summary>
+    private JsonObject Commission(string? threadDatasetId)
+    {
+        lock (_lock)
+        {
+            if (threadDatasetId is not null && !_namedEntries.ContainsKey(threadDatasetId))
+            {
+                throw new FakeMatterServerErrorException(new JsonObject
+                {
+                    ["error_code"] = 8, ["details"] = $"Unknown thread_dataset_id: {threadDatasetId}"
+                });
+            }
+        }
+
+        return new JsonObject { ["node_id"] = 9, ["available"] = true, ["attributes"] = new JsonObject() };
     }
 
     private JsonObject GetCredentials()

@@ -193,10 +193,21 @@ public partial class MatterController : BackgroundService,
     public async Task<ulong> CommissionAsync(string code, bool networkOnly, CancellationToken cancellationToken)
     {
         var session = _session;
+        string? threadDatasetId = null;
         try
         {
-            return (await RequestAsync(connection => connection.CommissionAsync(
-                code, networkOnly, GetThreadDatasetId(session, connection, networkOnly), cancellationToken), " The device can still appear in the list.")).NodeId;
+            return (await RequestAsync(session, connection =>
+            {
+                threadDatasetId = GetThreadDatasetId(session, connection, networkOnly);
+                return connection.CommissionAsync(code, networkOnly, threadDatasetId, cancellationToken);
+            }, " The device can still appear in the list.")).NodeId;
+        }
+        catch (MatterException exception) when (threadDatasetId is not null && exception.ErrorCode == MatterErrorCode.InvalidArguments &&
+            exception.Message.Contains("thread_dataset_id", StringComparison.Ordinal))
+        {
+            // Another client removed the entry; the check writes it again.
+            ThreadBorderRouterMonitor.RequestCheck();
+            throw new InvalidOperationException("HomeBlaze's Thread entry is no longer on the Matter server. Try again in a moment.", exception);
         }
         catch (MatterException exception)
         {
@@ -211,7 +222,7 @@ public partial class MatterController : BackgroundService,
         try
         {
             var session = _session;
-            return await RequestAsync(async connection => MatterCommissioning.Plan(
+            return await RequestAsync(session, async connection => MatterCommissioning.Plan(
                 await connection.ParseOnboardingPayloadAsync(code, cancellationToken), connection.ServerInfo,
                 HasThreadDataset(session, connection), session.ThreadBorderRouterUrl is null ? null : GetThreadEntryProblem(session, connection)));
         }
@@ -255,9 +266,17 @@ public partial class MatterController : BackgroundService,
     /// <param name="request">The request.</param>
     /// <param name="consequence">What the end of the connection means for the request, appended to its message.</param>
     /// <exception cref="InvalidOperationException">The controller is not connected, or its connection was closed or lost while the request waited.</exception>
-    internal async Task<T> RequestAsync<T>(Func<IMatterController, Task<T>> request, string? consequence = null)
+    internal Task<T> RequestAsync<T>(Func<IMatterController, Task<T>> request, string? consequence = null)
+        => RequestAsync(_session, request, consequence);
+
+    /// <summary>Sends a request on the connection of a session, so that the caller's other reads of the session belong to it.</summary>
+    /// <param name="session">The session.</param>
+    /// <param name="request">The request.</param>
+    /// <param name="consequence">What the end of the connection means for the request, appended to its message.</param>
+    /// <exception cref="InvalidOperationException">The session has no connection, or it was closed or lost while the request waited.</exception>
+    private async Task<T> RequestAsync<T>(MatterSession session, Func<IMatterController, Task<T>> request, string? consequence = null)
     {
-        var connection = GetConnection();
+        var connection = GetConnection(session);
         try
         {
             return await request(connection);
@@ -268,10 +287,10 @@ public partial class MatterController : BackgroundService,
         }
     }
 
-    /// <inheritdoc cref="RequestAsync{T}"/>
+    /// <inheritdoc cref="RequestAsync{T}(Func{IMatterController, Task{T}}, string?)"/>
     internal async Task RequestAsync(Func<IMatterController, Task> request)
     {
-        var connection = GetConnection();
+        var connection = GetConnection(_session);
         try
         {
             await request(connection);
@@ -282,10 +301,10 @@ public partial class MatterController : BackgroundService,
         }
     }
 
-    /// <summary>Gets the current connection.</summary>
+    /// <summary>Gets the connection of a session.</summary>
     /// <exception cref="InvalidOperationException">The controller is not connected.</exception>
-    private IMatterController GetConnection()
-        => _session.Connection ?? throw new InvalidOperationException("The Matter controller is not connected. " + (StatusMessage ?? "It is connecting."));
+    private IMatterController GetConnection(MatterSession session)
+        => session.Connection ?? throw new InvalidOperationException("The Matter controller is not connected. " + (StatusMessage ?? "It is connecting."));
 
     /// <summary>Gets the checks of the Thread border router.</summary>
     internal ThreadBorderRouterMonitor ThreadBorderRouterMonitor { get; }
