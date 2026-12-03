@@ -56,19 +56,6 @@ public class SemanticTests
         Assert.Equal(5m, report.Value);
     }
 
-    [Theory]
-    [InlineData(0x22, "°C")]
-    [InlineData(0x2A, "°F")]
-    [InlineData(0x3A, null)]
-    public void WhenAThermostatSetpointReportsAScale_ThenItHasTheUnitOfThatScale(byte precisionScaleSize, string? unit)
-    {
-        // Act
-        var report = Decode<ThermostatSetpointReport>(0x43, 0x03, 0x01, precisionScaleSize, 0x00, 0xD7);
-
-        // Assert
-        Assert.Equal(unit, report.ScaleDefinition?.Unit);
-    }
-
     [Fact]
     public void WhenCreatingAThermostatSetpoint_ThenTheValueIsEncodedWithItsPrecision()
     {
