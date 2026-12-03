@@ -30,10 +30,6 @@ internal sealed class NodeInterview(ZWaveNetwork network, ZWaveController contro
 
     private readonly ILogger _logger = network.Logger;
 
-    // The capability interview of this run asked for the supported reports, so its refresh does not ask the node again
-    // for one it did not answer.
-    private bool _hasInterviewedCapabilities;
-
     /// <summary>
     /// Runs attempts until the interview is complete, an attempt failed while the node was dead or <see cref="ZWaveControllerOptions.InterviewAttempts"/>
     /// attempts failed. Each attempt and the reading of the current values waits for the <see cref="InterviewGate"/>, which
@@ -111,7 +107,6 @@ internal sealed class NodeInterview(ZWaveNetwork network, ZWaveController contro
 
         if (node.InterviewStage < ZWaveInterviewStage.CommandClasses)
         {
-            _hasInterviewedCapabilities = true;
             await new CommandClassInterview(network, node, isLastAttempt).RunAsync(cancellationToken).ConfigureAwait(false);
             await new CapabilityInterview(network, node).RunAsync(cancellationToken).ConfigureAwait(false);
             await SetStageAsync(ZWaveInterviewStage.CommandClasses).ConfigureAwait(false);
@@ -140,7 +135,7 @@ internal sealed class NodeInterview(ZWaveNetwork network, ZWaveController contro
             }
 
             var before = node.State;
-            await new DynamicRefresh(network, node, readsMissingSupportedReports: !_hasInterviewedCapabilities).RunAsync(cancellationToken).ConfigureAwait(false);
+            await new DynamicRefresh(network, node).RunAsync(cancellationToken).ConfigureAwait(false);
 
             // Ends as a dead interview, so that the values are read once the node is alive again; this is the only step a
             // node restored from the node cache as complete runs.

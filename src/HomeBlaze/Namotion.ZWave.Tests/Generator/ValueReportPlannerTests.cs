@@ -350,24 +350,16 @@ public class ValueReportPlannerTests
         Assert.Null(plan.ParameterlessGet);
     }
 
-    [Fact]
-    public void WhenOverridesNameTheKeysOfAReport_ThenTheyReplaceTheKeysOfItsGet()
+    [Theory]
+    [InlineData("NotificationReport", new[] { "V1 Alarm Type", "Notification Type" })]
+    [InlineData("IrrigationValveInfoReport", new[] { "Main", "Valve ID" })]
+    public void WhenOverridesNameTheKeysOfAReport_ThenTheyReplaceTheKeysOfItsGet(string typeName, string[] keys)
     {
         // Act
-        var plan = GetValueReport("NotificationReport");
+        var plan = GetValueReport(typeName);
 
         // Assert
-        Assert.Equal(["V1 Alarm Type", "Notification Type"], plan.Values.Where(value => value.IsKey).Select(value => value.Label));
-    }
-
-    [Fact]
-    public void WhenTheIrrigationValveInfoReportIsPlanned_ThenItsMainFlagWhichItsGetNamesMainValveIsAKeyBesideTheValveId()
-    {
-        // Act
-        var plan = GetValueReport("IrrigationValveInfoReport");
-
-        // Assert
-        Assert.Equal(["Main", "Valve ID"], plan.Values.Where(value => value.IsKey).Select(value => value.Label));
+        Assert.Equal(keys, plan.Values.Where(value => value.IsKey).Select(value => value.Label));
     }
 
     [Fact]

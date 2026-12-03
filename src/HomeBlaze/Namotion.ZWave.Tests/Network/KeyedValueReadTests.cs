@@ -168,32 +168,4 @@ public class KeyedValueReadTests
             [HumidityControlSetpointSetpointType.Humidifier, HumidityControlSetpointSetpointType.Dehumidifier],
             commands.OfType<HumidityControlSetpointGet>().Select(get => get.SetpointType));
     }
-
-    [Fact]
-    public async Task WhenAColorSwitchDoesNotAnswerItsSupportedGet_ThenTheInterviewAsksOnceAndTheNextRefreshAsksAgain()
-    {
-        // Arrange
-        var node = new SimulatedNode(20, SimulatedNodes.ListeningSwitchProtocolInfo, ZWaveCommandClassId.SwitchColor, ZWaveCommandClassId.ManufacturerSpecific, ZWaveCommandClassId.Version)
-            .On<SwitchColorSupportedGet>(_ => null)
-            .On<ManufacturerSpecificGet>(_ => new ManufacturerSpecificReport { ManufacturerId = 0x0086, ProductTypeId = 0x0001, ProductId = 0x005A })
-            .AnswersVersions(new() { [ZWaveCommandClassId.SwitchColor] = 3, [ZWaveCommandClassId.ManufacturerSpecific] = 2, [ZWaveCommandClassId.Version] = 2 }, firmware: (1, 0));
-        var simulator = new SimulatedController(node);
-        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
-        controller.StartInterview();
-        await AsyncTestHelpers.WaitUntilAsync(() => node.Received.Any(item => item.Command is SwitchColorSupportedGet) && simulator.Time.CountActiveTimers(ReportTimeout) == 1);
-        simulator.Time.Advance(ReportTimeout);
-        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[20].State.IsDynamicRefreshDone);
-        var supportedGetsOfInterview = node.Received.Count(item => item.Command is SwitchColorSupportedGet);
-
-        // Act
-        var refresh = controller.Nodes[20].RefreshValuesAsync();
-        await AsyncTestHelpers.WaitUntilAsync(() => node.Received.Count(item => item.Command is SwitchColorSupportedGet) == 2 && simulator.Time.CountActiveTimers(ReportTimeout) == 1);
-        simulator.Time.Advance(ReportTimeout);
-        await refresh.WaitAsync(TestTimeouts.Default);
-
-        // Assert
-        Assert.Equal(1, supportedGetsOfInterview);
-        Assert.Equal(2, node.Received.Count(item => item.Command is SwitchColorSupportedGet));
-        Assert.DoesNotContain(node.Received, item => item.Command is SwitchColorGet);
-    }
 }

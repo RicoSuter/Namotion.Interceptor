@@ -35,8 +35,8 @@ internal static class KeyedValueReads
     };
 
     /// <summary>
-    /// Sends one Get per key of the supported report, which is read first and stored when it is missing (see
-    /// <see cref="IsSupportedReportMissing"/>); without it nothing is read. Null for a command class without keyed value
+    /// Sends one Get per key of the supported report, which is read first and stored when the command class is interviewed
+    /// but the capability reports lack it; without it nothing is read. Null for a command class without keyed value
     /// reports.
     /// </summary>
     /// <exception cref="InvalidOperationException">A reinterview set the endpoint aside.</exception>
@@ -156,8 +156,7 @@ internal static class KeyedValueReads
         return (TSupported)reports[0];
     }
 
-    /// <summary>Gets whether the command class is interviewed but the capability reports lack its supported report.</summary>
-    public static bool IsSupportedReportMissing(EndpointState state, ZWaveCommandClassId commandClass) =>
+    private static bool IsSupportedReportMissing(EndpointState state, ZWaveCommandClassId commandClass) =>
         state.CommandClasses.TryGetValue(commandClass, out var commandClassState) &&
         commandClassState is { IsSupported: true, IsInterviewed: true } &&
         !state.CapabilityReports.Any(report => report.CommandClass == commandClass);
