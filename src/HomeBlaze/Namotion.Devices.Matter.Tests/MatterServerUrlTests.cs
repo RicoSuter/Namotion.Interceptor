@@ -4,6 +4,8 @@ public class MatterServerUrlTests
 {
     [Theory]
     [InlineData("unix:///data/Matter/Server/matter.sock", null)]
+    [InlineData("unix:///C:/Users/runneradmin/AppData/Local/Temp/matter.sock", null)]
+    [InlineData(@"unix://C:\Users\runneradmin\AppData\Local\Temp\matter.sock", null)]
     [InlineData("ws://192.168.1.20:5580/ws", null)]
     [InlineData("wss://matter.example.com/ws", null)]
     [InlineData("unix:relative.sock", "Enter the socket as an absolute path: unix:///path/to/socket.")]
