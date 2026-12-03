@@ -150,7 +150,16 @@ public class ValueReportPlannerTests
 
         // Assert
         Assert.Equal(["Mode"], plan.Values.Select(value => value.Name));
-        Assert.Equal("ThermostatModeMode", plan.Values[0].Enum?.Name);
+    }
+
+    [Fact]
+    public void WhenAReportHasAnEnumAndAGetWithoutMembers_ThenTheValueHasTheEnumAndTheGetIsParameterless()
+    {
+        // Act
+        var plan = GetValueReport("ThermostatModeReport");
+
+        // Assert
+        Assert.Equal("ThermostatModeMode", plan.Values.Single().Enum?.Name);
         Assert.Equal("ThermostatModeGet", plan.ParameterlessGet?.TypeName);
     }
 
@@ -201,6 +210,53 @@ public class ValueReportPlannerTests
         // Act & Assert
         var exception = Assert.Throws<InvalidDataException>(() => Plan(xml));
         Assert.Equal("ThermostatSetpointReport has a unit table but no decimal value.", exception.Message);
+    }
+
+    [Fact]
+    public void WhenAReportLacksAScaleFieldOfItsUnitTable_ThenPlanningFails()
+    {
+        // Arrange
+        const string xml = """
+            <cmd_class key="0x32" version="1" name="COMMAND_CLASS_METER" help="Command Class Meter">
+              <cmd key="0x02" name="METER_REPORT" help="Meter Report">
+                <param key="0x00" name="Properties1" type="STRUCT_BYTE">
+                  <bitfield key="0x00" fieldname="Size" fieldmask="0x07" />
+                  <bitfield key="0x01" fieldname="Scale bits 10" fieldmask="0x18" shifter="3" />
+                  <bitfield key="0x02" fieldname="Precision" fieldmask="0xE0" shifter="5" />
+                </param>
+                <param key="0x01" name="Meter Value" type="VARIANT"><variant paramoffs="0" sizemask="0x07" /></param>
+              </cmd>
+            </cmd_class>
+            """;
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidDataException>(() => Plan(xml));
+        Assert.Equal("The unit table of MeterReport names the scale field 'Scale bit 2', which the report lacks.", exception.Message);
+    }
+
+    [Theory]
+    [InlineData("Precision 2", "precision")]
+    [InlineData("Scale 2", "scale")]
+    public void WhenTheSizeByteOfADecimalHasTwoPrecisionOrScaleFields_ThenPlanningFails(string secondField, string kind)
+    {
+        // Arrange
+        var xml = $$"""
+            <cmd_class key="0xF0" version="1" name="COMMAND_CLASS_TEST" help="Command Class Test">
+              <cmd key="0x03" name="TEST_REPORT" help="Test Report">
+                <param key="0x00" name="Properties1" type="STRUCT_BYTE">
+                  <bitfield key="0x00" fieldname="Size" fieldmask="0x07" />
+                  <bitfield key="0x01" fieldname="{{secondField}}" fieldmask="0x08" shifter="3" />
+                  <bitfield key="0x02" fieldname="Scale" fieldmask="0x10" shifter="4" />
+                  <bitfield key="0x03" fieldname="Precision" fieldmask="0xE0" shifter="5" />
+                </param>
+                <param key="0x01" name="Value" type="VARIANT"><variant paramoffs="0" sizemask="0x07" /></param>
+              </cmd>
+            </cmd_class>
+            """;
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidDataException>(() => Plan(xml));
+        Assert.Equal($"The byte Properties1 of TestReport has more than one {kind} field.", exception.Message);
     }
 
     [Fact]
@@ -283,17 +339,6 @@ public class ValueReportPlannerTests
 
         // Assert
         Assert.Equal(["V1 Alarm Type", "Notification Type"], plan.Values.Where(value => value.IsKey).Select(value => value.Name));
-    }
-
-    [Fact]
-    public void WhenPlanningTheEmbeddedDefinitions_ThenNoReportHasTwoValuesOfTheSameName()
-    {
-        // Act
-        var reports = Plans.SelectMany(plan => plan.Commands).Where(command => command.ValueReport is not null).ToList();
-
-        // Assert
-        Assert.NotEmpty(reports);
-        Assert.All(reports, report => Assert.Equal(report.ValueReport!.Values.Count, report.ValueReport.Values.Select(value => value.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count()));
     }
 
     [Fact]

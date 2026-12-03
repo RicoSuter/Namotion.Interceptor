@@ -18,19 +18,20 @@ internal static class ValueReportPlanner
     private sealed record DecimalMembers(MemberPlan Precision, MemberPlan? Scale, MemberPlan? Size);
 
     /// <summary>Plans the values of every report of the command classes.</summary>
-    /// <exception cref="InvalidDataException">See <see cref="Plan"/>.</exception>
+    /// <exception cref="InvalidDataException">
+    /// Two values of a report would have the same name, a unit table finds no decimal or names a scale field the report
+    /// lacks, the size byte of a decimal has two precision or two scale fields, or a keys override names no value or
+    /// applies to a command without values.
+    /// </exception>
     public static IReadOnlyList<CommandClassPlan> Apply(IReadOnlyList<CommandClassPlan> plans)
         => plans.Select(plan => plan with
         {
             Commands = plan.Commands.Select(command => command with { ValueReport = Plan(plan.Model, command, plan.Commands, plan.Enums) }).ToList()
         }).ToList();
 
-    /// <summary>
-    /// Gets the values of a report, or null for a command that is no report, a report of a left-out command class, a
-    /// supported, capability or logging report, an opaque report, or one without a value besides its keys.
-    /// </summary>
-    /// <exception cref="InvalidDataException">Two values would have the same name, a unit table finds no decimal, or a keys override names no value or applies to a command without values.</exception>
-    public static ValueReportPlan? Plan(CommandClassModel commandClass, CommandPlan command, IReadOnlyList<CommandPlan> commands, IReadOnlyList<EnumPlan> enums)
+    // Null for a command that is no report, a report of a left-out command class, a supported, capability or logging
+    // report, an opaque report, or one without a value besides its keys.
+    private static ValueReportPlan? Plan(CommandClassModel commandClass, CommandPlan command, IReadOnlyList<CommandPlan> commands, IReadOnlyList<EnumPlan> enums)
     {
         var plan = IsValueReport(commandClass, command) ? PlanValues(commandClass, command, commands, enums) : null;
         if (plan is null && command.Model.ValueReportKeys is not null)
@@ -41,8 +42,7 @@ internal static class ValueReportPlanner
         return plan;
     }
 
-    /// <summary>Gets the zwave.xml label of a member: the field name of a field, otherwise the parameter name.</summary>
-    public static string GetLabel(MemberPlan member) => member.Field?.XmlName ?? member.Parameter.XmlName;
+    private static string GetLabel(MemberPlan member) => member.Field?.XmlName ?? member.Parameter.XmlName;
 
     private static bool IsValueReport(CommandClassModel commandClass, CommandPlan command)
     {
@@ -63,6 +63,12 @@ internal static class ValueReportPlanner
         var getName = command.Model.XmlName[..^ReportSuffix.Length] + GetSuffix;
         var get = commands.FirstOrDefault(candidate => candidate.Model.XmlName == getName && candidate.Scope is not null);
         var unitTable = ValueUnitTables.Find(commandClass.XmlName, command.Model.XmlName);
+        var missingScaleField = unitTable?.ScaleFields.FirstOrDefault(label => !scope.Members.Any(member => GetLabel(member) == label));
+        if (missingScaleField is not null)
+        {
+            throw new InvalidDataException($"The unit table of {command.TypeName} names the scale field '{missingScaleField}', which the report lacks.");
+        }
+
         var decimals = FindDecimals(scope);
         if (unitTable is not null && decimals.Count == 0)
         {
@@ -149,18 +155,30 @@ internal static class ValueReportPlanner
     private static DecimalMembers? FindDecimal(ScopePlan scope, BytesParameter bytes)
     {
         var structByte = FindSizeByte(scope, bytes);
-        var precision = structByte?.Fields.FirstOrDefault(IsPrecision);
-        if (structByte is null || precision is null || scope.FindMember(structByte.Key, precision.Mask) is not { } precisionMember)
+        if (structByte is null
+            || FindSingleField(scope, structByte, IsPrecision, "precision") is not { } precision
+            || scope.FindMember(structByte.Key, precision.Mask) is not { } precisionMember)
         {
             return null;
         }
 
-        var scale = structByte.Fields.FirstOrDefault(IsScale);
+        var scale = FindSingleField(scope, structByte, IsScale, "scale");
         var size = bytes.Size is RestSize ? structByte.Fields.First(IsSize) : null;
         return new DecimalMembers(
             precisionMember,
             scale is null ? null : scope.FindMember(structByte.Key, scale.Mask),
             size is null ? null : scope.FindMember(structByte.Key, size.Mask));
+    }
+
+    private static FieldModel? FindSingleField(ScopePlan scope, StructByteParameter structByte, Func<FieldModel, bool> predicate, string kind)
+    {
+        var fields = structByte.Fields.Where(predicate).Take(2).ToList();
+        if (fields.Count > 1)
+        {
+            throw new InvalidDataException($"The byte {structByte.XmlName} of {scope.TypeName} has more than one {kind} field.");
+        }
+
+        return fields.FirstOrDefault();
     }
 
     private static StructByteParameter? FindSizeByte(ScopePlan scope, BytesParameter bytes)
