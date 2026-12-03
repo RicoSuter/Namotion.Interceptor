@@ -188,10 +188,10 @@ public sealed class MatterServerController : IMatterController
     }
 
     /// <inheritdoc />
-    public async Task<MatterCredentialSummaries> GetCredentialsAsync(CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<MatterThreadCredentialSummary>> GetThreadCredentialsAsync(CancellationToken cancellationToken = default)
     {
         var result = await _connection.SendRequestAsync("get_all_credentials", null, cancellationToken).ConfigureAwait(false);
-        return MatterServerResults.ReadCredentials(result);
+        return MatterServerResults.ReadThreadCredentials(result);
     }
 
     /// <inheritdoc />

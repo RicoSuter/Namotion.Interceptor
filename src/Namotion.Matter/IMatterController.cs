@@ -89,8 +89,8 @@ public interface IMatterController : IAsyncDisposable
     /// <exception cref="ArgumentException"><paramref name="id"/> is empty or white space.</exception>
     Task SetThreadDatasetAsync(string dataset, string? id = null, CancellationToken cancellationToken = default);
 
-    /// <summary>Gets the stored Wi-Fi and Thread credentials without their secrets, which are never returned.</summary>
-    Task<MatterCredentialSummaries> GetCredentialsAsync(CancellationToken cancellationToken = default);
+    /// <summary>Gets the stored Thread networks without their keys, which are never returned.</summary>
+    Task<IReadOnlyList<MatterThreadCredentialSummary>> GetThreadCredentialsAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Decommissions and removes a node.</summary>
     Task RemoveNodeAsync(ulong nodeId, CancellationToken cancellationToken = default);

@@ -234,7 +234,7 @@ public class MatterServerControllerRequestTests
     }
 
     [Fact]
-    public async Task WhenGettingCredentials_ThenSummariesAreReadAndMissingThreadValuesAreNull()
+    public async Task WhenGettingThreadCredentials_ThenSummariesAreReadAndMissingValuesAreNull()
     {
         // Arrange
         await using var session = await FakeMatterServer.StartAndConnectAsync();
@@ -247,16 +247,15 @@ public class MatterServerControllerRequestTests
         };
 
         // Act
-        var credentials = await session.Controller.GetCredentialsAsync();
+        var credentials = await session.Controller.GetThreadCredentialsAsync();
 
         // Assert
-        Assert.Equal([new MatterWifiCredentialSummary(MatterCredentialSummaries.DefaultId, "")], credentials.Wifi);
         Assert.Equal(
             [
-                new MatterThreadCredentialSummary(MatterCredentialSummaries.DefaultId, null, null),
+                new MatterThreadCredentialSummary(MatterThreadCredentialSummary.DefaultId, null, null),
                 new MatterThreadCredentialSummary("Other", "Home-1A2B", "1122334455667788")
             ],
-            credentials.Thread);
+            credentials);
         Assert.Equal("get_all_credentials", (await session.Server.ReadRequestAsync("get_all_credentials"))["command"]!.GetValue<string>());
     }
 

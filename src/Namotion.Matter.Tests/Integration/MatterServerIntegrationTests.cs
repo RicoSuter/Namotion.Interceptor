@@ -37,13 +37,13 @@ public class MatterServerIntegrationTests(MatterServerFixture fixture)
 
         // Act
         await controller.SetThreadDatasetAsync(dataset, id);
-        var credentials = await controller.GetCredentialsAsync();
+        var credentials = await controller.GetThreadCredentialsAsync();
 
         // Assert: the server sends its information before it answers, so it is up to date here
-        Assert.Equal(new MatterThreadCredentialSummary(id, "Test", extendedPanId), Assert.Single(credentials.Thread, entry => entry.Id == id));
+        Assert.Equal(new MatterThreadCredentialSummary(id, "Test", extendedPanId), Assert.Single(credentials, entry => entry.Id == id));
         Assert.Equal(
-            new MatterThreadCredentialSummary(MatterCredentialSummaries.DefaultId, null, null),
-            Assert.Single(credentials.Thread, entry => entry.Id == MatterCredentialSummaries.DefaultId));
+            new MatterThreadCredentialSummary(MatterThreadCredentialSummary.DefaultId, null, null),
+            Assert.Single(credentials, entry => entry.Id == MatterThreadCredentialSummary.DefaultId));
         Assert.False(controller.ServerInfo.ThreadCredentialsSet);
         Assert.False(
             fixture.Output.Contains(networkKey, StringComparison.OrdinalIgnoreCase) || fixture.Output.Contains(pskc, StringComparison.OrdinalIgnoreCase),

@@ -37,11 +37,11 @@ public class MatterControllerIntegrationTests(MatterServerFixture fixture)
             // Assert
             var dataset = ThreadDataset.TryParse(router.Dataset!)!;
             Assert.Equal(dataset.EntryId, controller.ThreadDatasetId);
-            var credentials = await connection.GetCredentialsAsync();
-            var network = Assert.Single(credentials.Thread, entry => entry.Id == dataset.EntryId);
+            var credentials = await connection.GetThreadCredentialsAsync();
+            var network = Assert.Single(credentials, entry => entry.Id == dataset.EntryId);
             Assert.Equal(controller.ThreadNetworkName, network.NetworkName);
             Assert.Equal(dataset.ExtendedPanId, network.ExtendedPanId);
-            var defaultEntry = Assert.Single(credentials.Thread, entry => entry.Id == MatterCredentialSummaries.DefaultId);
+            var defaultEntry = Assert.Single(credentials, entry => entry.Id == MatterThreadCredentialSummary.DefaultId);
             Assert.Null(defaultEntry.NetworkName);
             Assert.False(connection.ServerInfo.ThreadCredentialsSet);
             Assert.Null(controller.ThreadProblem);

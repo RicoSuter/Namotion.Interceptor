@@ -33,10 +33,10 @@ internal sealed class ThreadDatasetSync(ILogger logger)
             return ThreadServerResult.NotConnected;
         }
 
-        MatterCredentialSummaries credentials;
+        IReadOnlyList<MatterThreadCredentialSummary> credentials;
         try
         {
-            credentials = await connection.GetCredentialsAsync(cancellationToken);
+            credentials = await connection.GetThreadCredentialsAsync(cancellationToken);
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
@@ -45,7 +45,7 @@ internal sealed class ThreadDatasetSync(ILogger logger)
         }
 
         // The default entry is always listed. When the server cannot read its dataset, only the server information tells that it is set.
-        if (connection.ServerInfo.ThreadCredentialsSet || credentials.Thread.Any(IsNetwork))
+        if (connection.ServerInfo.ThreadCredentialsSet || credentials.Any(IsNetwork))
         {
             // Devices can be in a network the server knows, and the border router's data of it may only be lost.
             return ThreadServerResult.Failed(
@@ -87,12 +87,12 @@ internal sealed class ThreadDatasetSync(ILogger logger)
     }
 
     private static bool IsNetwork(MatterThreadCredentialSummary entry)
-        => entry.Id != MatterCredentialSummaries.DefaultId || entry.NetworkName is not null || entry.ExtendedPanId is not null;
+        => entry.Id != MatterThreadCredentialSummary.DefaultId || entry.NetworkName is not null || entry.ExtendedPanId is not null;
 
     private static async Task<bool> HasEntryAsync(IMatterController connection, ThreadDataset dataset, CancellationToken cancellationToken)
     {
-        var credentials = await connection.GetCredentialsAsync(cancellationToken);
-        var entry = credentials.Thread.FirstOrDefault(candidate => string.Equals(candidate.Id, dataset.EntryId, StringComparison.OrdinalIgnoreCase));
+        var credentials = await connection.GetThreadCredentialsAsync(cancellationToken);
+        var entry = credentials.FirstOrDefault(candidate => string.Equals(candidate.Id, dataset.EntryId, StringComparison.OrdinalIgnoreCase));
 
         // An extended PAN ID the server cannot read tells nothing, so it must not lead to a write on every check.
         return entry is not null &&
