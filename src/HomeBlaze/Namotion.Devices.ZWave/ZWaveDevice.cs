@@ -76,7 +76,7 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
         CarbonMonoxideSensors = [];
         Buttons = [];
         Notifications = [];
-        Sensors = [];
+        Values = [];
     }
 
     /// <summary>Gets the node ID.</summary>

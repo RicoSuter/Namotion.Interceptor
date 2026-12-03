@@ -12,6 +12,9 @@ internal static class TestNodes
     /// <summary>Protocol info of a listening routing window covering (generic 0x09, specific 0x01).</summary>
     public static readonly byte[] ListeningWindowCoveringProtocolInfo = [0xD3, 0x9C, 0x01, 0x04, 0x09, 0x01];
 
+    /// <summary>Protocol info of a listening routing thermostat (generic 0x08, specific 0x06).</summary>
+    public static readonly byte[] ListeningThermostatProtocolInfo = [0xD3, 0x9C, 0x01, 0x04, 0x08, 0x06];
+
     /// <summary>
     /// A wall switch with two scene buttons: Binary Switch v1 (off), Central Scene v1 with two scenes, Manufacturer
     /// Specific v2 (ZW090) and Version v2.
@@ -33,6 +36,16 @@ internal static class TestNodes
             .On<CentralSceneSupportedGet>(_ => new CentralSceneSupportedReport { Payload = new byte[] { 1 } })
             .On<ManufacturerSpecificGet>(_ => new ManufacturerSpecificReport { ManufacturerId = 0x0086, ProductTypeId = 0x0001, ProductId = 0x005A })
             .AnswersVersions(new() { [ZWaveCommandClassId.SensorBinary] = 1, [ZWaveCommandClassId.CentralScene] = 1, [ZWaveCommandClassId.ManufacturerSpecific] = 2, [ZWaveCommandClassId.Version] = 2 }, firmware: (1, 0));
+
+    /// <summary>
+    /// A thermostat: Thermostat Mode v3 (heat), which no typed component maps, on the thermostat device class, Manufacturer
+    /// Specific v2 (ZW090) and Version v2.
+    /// </summary>
+    public static SimulatedNode Thermostat(byte nodeId) =>
+        new SimulatedNode(nodeId, ListeningThermostatProtocolInfo, ZWaveCommandClassId.ThermostatMode, ZWaveCommandClassId.ManufacturerSpecific, ZWaveCommandClassId.Version)
+            .On<ThermostatModeGet>(_ => new ThermostatModeReport { Mode = ThermostatModeMode.Heat })
+            .On<ManufacturerSpecificGet>(_ => new ManufacturerSpecificReport { ManufacturerId = 0x0086, ProductTypeId = 0x0001, ProductId = 0x005A })
+            .AnswersVersions(new() { [ZWaveCommandClassId.ThermostatMode] = 3, [ZWaveCommandClassId.ManufacturerSpecific] = 2, [ZWaveCommandClassId.Version] = 2 }, firmware: (1, 0));
 
     /// <summary>A Central Scene notification of scene 1, pressed once, with the given sequence number.</summary>
     public static CentralSceneNotification ScenePressedOnce(byte sequenceNumber) => new()
