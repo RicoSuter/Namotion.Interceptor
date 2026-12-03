@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using System.Diagnostics.CodeAnalysis;
 using System.Net.WebSockets;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
@@ -117,44 +116,8 @@ public partial class MatterController : BackgroundService,
     /// </summary>
     public static string? GetServerUrlError(string? serverUrl)
     {
-        TryGetServerUrl(serverUrl, out _, out var error);
+        MatterServerUrl.TryParse(serverUrl, out _, out var error);
         return error;
-    }
-
-    /// <summary>Parses a <see cref="ServerUrl"/>; returns false with the reason when it cannot be used, see <see cref="GetServerUrlError"/>.</summary>
-    internal static bool TryGetServerUrl(string? serverUrl, [NotNullWhen(true)] out Uri? url, [NotNullWhen(false)] out string? error)
-    {
-        if (!Uri.TryCreate(serverUrl, UriKind.Absolute, out url) || url.Scheme is not ("unix" or "ws" or "wss"))
-        {
-            error = "Enter a unix://, ws:// or wss:// URL.";
-        }
-        else if (url.Scheme == "unix" && !IsSocketUrl(url))
-        {
-            error = "Enter the socket as an absolute path: unix:///path/to/socket.";
-        }
-        else
-        {
-            error = null;
-            return true;
-        }
-
-        url = null;
-        return false;
-    }
-
-    /// <summary>
-    /// Gets whether a URL names a Unix domain socket by its absolute path, <c>unix:///path/to/socket</c>: without a host,
-    /// which <c>unix://folder/socket</c> would read as one, and with a path that is not the root or a folder.
-    /// </summary>
-    internal static bool IsSocketUrl(Uri url)
-    {
-        if (!url.IsAbsoluteUri || url.Scheme != "unix" || url.Host.Length > 0)
-        {
-            return false;
-        }
-
-        var path = url.LocalPath;
-        return path.Length > 1 && path[0] == '/' && path[^1] != '/';
     }
 
     /// <summary>Commissions a device with its QR code payload (<c>MT:...</c>) or manual pairing code; the node then appears in <see cref="Nodes"/>.</summary>
@@ -309,13 +272,13 @@ public partial class MatterController : BackgroundService,
     {
         while (!stoppingToken.IsCancellationRequested)
         {
-            if (!TryGetServerUrl(ServerUrl, out var serverUrl, out var serverUrlError))
+            if (!MatterServerUrl.TryParse(ServerUrl, out var serverUrl, out var serverUrlError))
             {
                 // Logged once: the wait ends only with a configuration change or stopping.
                 _logger.LogWarning("'{ServerUrl}' is not a valid server URL. {Reason}", ServerUrl, serverUrlError);
                 Status = ServiceStatus.Error;
                 StatusMessage = $"'{ServerUrl}' is not a valid server URL. {serverUrlError}";
-                await WaitAsync(Timeout.InfiniteTimeSpan, stoppingToken);
+                await WaitAsync(delay: null, stoppingToken);
                 continue;
             }
 
@@ -384,11 +347,20 @@ public partial class MatterController : BackgroundService,
     }
 
     /// <summary>Waits for the delay, a configuration change or stopping, whichever comes first.</summary>
-    private async Task WaitAsync(TimeSpan delay, CancellationToken stoppingToken)
+    /// <param name="delay">The longest wait, or null to wait only for a configuration change or stopping.</param>
+    /// <param name="stoppingToken">The token that stops the controller.</param>
+    private async Task WaitAsync(TimeSpan? delay, CancellationToken stoppingToken)
     {
         try
         {
-            await _configurationChanged.WaitAsync(delay, stoppingToken);
+            if (delay is { } timeout)
+            {
+                await _configurationChanged.WaitAsync(timeout, stoppingToken);
+            }
+            else
+            {
+                await _configurationChanged.WaitAsync(stoppingToken);
+            }
         }
         catch (OperationCanceledException)
         {

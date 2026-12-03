@@ -45,26 +45,28 @@ internal sealed class MatterEventApplier(MatterController controller, ILogger lo
         {
             return await MatterServerController.ConnectAsync(serverUrl, logger: logger, cancellationToken: cancellationToken);
         }
-        catch (WebSocketException exception) when (serverUrl.Scheme == "unix" && IsMissingSocket(exception))
+        catch (WebSocketException exception) when (MatterSocketUrl.TryGetPath(serverUrl, out var socketPath) && IsMissingSocket(exception, socketPath))
         {
             // The socket client only reports that it could not connect. The new message says why, so its socket error
             // is logged only for debugging and not carried as the cause of the connection error.
-            logger.LogDebug(exception, "The Matter server socket {Path} does not exist.", serverUrl.LocalPath);
-            throw new WebSocketException($"The socket {serverUrl.LocalPath} does not exist. Start the Matter server (compose profile \"matter\").");
+            logger.LogDebug(exception, "The Matter server socket {Path} does not exist.", socketPath);
+            throw new WebSocketException($"The socket {socketPath} does not exist. Start the Matter server (compose profile \"matter\").");
         }
     }
 
     /// <summary>
-    /// Gets whether connecting to a Unix domain socket failed because no socket file exists at its path, which Linux and
-    /// macOS report as <see cref="SocketError.AddressNotAvailable"/>.
+    /// Gets whether connecting to a Unix domain socket failed because no socket file exists at its path. Linux and macOS
+    /// report that as <see cref="SocketError.AddressNotAvailable"/>. Windows reports <see cref="SocketError.ConnectionRefused"/>,
+    /// as for a socket file without a server, so there the file is looked up as well.
     /// </summary>
-    private static bool IsMissingSocket(Exception exception)
+    private static bool IsMissingSocket(Exception exception, string socketPath)
     {
         for (var inner = exception.InnerException; inner is not null; inner = inner.InnerException)
         {
             if (inner is SocketException socketException)
             {
-                return socketException.SocketErrorCode == SocketError.AddressNotAvailable;
+                return socketException.SocketErrorCode == SocketError.AddressNotAvailable ||
+                       (OperatingSystem.IsWindows() && socketException.SocketErrorCode == SocketError.ConnectionRefused && !File.Exists(socketPath));
             }
         }
 
