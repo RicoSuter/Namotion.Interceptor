@@ -8,25 +8,6 @@ namespace HomeBlaze.Authentication.Blazor.Tests;
 
 public class KeepAliveEndpointTests
 {
-    [Fact]
-    public async Task WhenAPersistentSessionRequestsTheKeepAliveAfterHalfItsLifetime_ThenItAnswersNoContentNotCachedAndRenewsTheCookie()
-    {
-        // Arrange
-        var time = new FakeTimeProvider(DateTimeOffset.UtcNow);
-        await using var host = await AuthenticationTestHost.StartAsync(time);
-        using var browser = await SignInAsync(host, keepSignedIn: true);
-        time.Advance(TimeSpan.FromDays(8));
-
-        // Act
-        using var response = await browser.GetAsync(AccountEndpoints.KeepAlivePath);
-
-        // Assert
-        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-        Assert.True(response.Headers.CacheControl?.NoStore);
-        var renewed = Assert.Single(GetSessionCookies(response));
-        Assert.Equal(time.GetUtcNow().AddDays(14), renewed.Expires!.Value, TimeSpan.FromSeconds(1));
-    }
-
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -43,8 +24,14 @@ public class KeepAliveEndpointTests
 
         // Assert
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.True(response.Headers.CacheControl?.NoStore);
         var renewed = Assert.Single(GetSessionCookies(response));
         Assert.Equal(keepSignedIn, renewed.Expires.HasValue);
+        if (keepSignedIn)
+        {
+            Assert.Equal(time.GetUtcNow().AddDays(14), renewed.Expires!.Value, TimeSpan.FromSeconds(1));
+        }
+
         Assert.Equal(keepSignedIn, browser.IsSessionCookiePersistent);
     }
 
@@ -56,8 +43,8 @@ public class KeepAliveEndpointTests
         await using var host = await AuthenticationTestHost.StartAsync(time);
         using var browser = await SignInAsync(host, keepSignedIn: true);
         Assert.True((await host.AdministrationAsAdmin.SetLockedAsync("kid", true, CancellationToken.None)).Succeeded);
-        // Past half the lifetime, where an allowed session would be renewed.
-        time.Advance(TimeSpan.FromDays(8));
+        // Past the stamp interval, where an allowed session would be renewed.
+        time.Advance(TimeSpan.FromHours(1));
 
         // Act
         using var response = await browser.GetAsync(AccountEndpoints.KeepAlivePath);

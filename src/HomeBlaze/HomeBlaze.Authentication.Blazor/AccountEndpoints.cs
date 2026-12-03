@@ -60,11 +60,12 @@ public static class AccountEndpoints
 
         var group = endpoints.MapGroup(string.Empty);
         group.MapPost(SignInPath, SignInAsync).AllowAnonymous().RequireRateLimiting(AuthenticationWebExtensions.LoginRateLimitPolicy);
-        group.MapPost(PasswordPath, ChangePasswordAsync).RequireAuthorization().RequireRateLimiting(AuthenticationWebExtensions.LoginRateLimitPolicy);
+        group.MapPost(PasswordPath, ChangePasswordAsync).RequireAuthorization().RequireRateLimiting(AuthenticationWebExtensions.LoginRateLimitPolicy)
+            .WithMetadata(MustChangePasswordExemptMetadata.Instance);
         group.MapPost(DisplayNamePath, SetDisplayNameAsync).RequireAuthorization().RequireRateLimiting(AuthenticationWebExtensions.LoginRateLimitPolicy);
-        group.MapPost(LogoutPath, LogoutAsync).AllowAnonymous();
+        group.MapPost(LogoutPath, LogoutAsync).AllowAnonymous().WithMetadata(MustChangePasswordExemptMetadata.Instance);
         // Not behind the fallback policy, whose challenge would redirect a request that does not accept JSON to the app.
-        group.MapGet(KeepAlivePath, KeepAlive).AllowAnonymous();
+        group.MapGet(KeepAlivePath, KeepAlive).AllowAnonymous().WithMetadata(MustChangePasswordExemptMetadata.Instance);
         return group;
     }
 
