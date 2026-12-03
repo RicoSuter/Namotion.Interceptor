@@ -205,7 +205,7 @@
         if (!ReferenceEquals(Subject, _editedSubject))
         {
             _editedSubject = Subject;
-            _hasEditOperation = Subject?.TryGetRegisteredSubject()?.GetEditOperation(ExclusionTarget.UserInterface) is not null;
+            _hasEditOperation = Subject?.TryGetRegisteredSubject()?.GetEditOperation(browsableOnly: true) is not null;
             _hasConfigurationMembers = Subject?.HasConfigurationProperties() == true;
 
             // The editor of the previous subject is replaced with the next render, and must not answer for the new one until then.

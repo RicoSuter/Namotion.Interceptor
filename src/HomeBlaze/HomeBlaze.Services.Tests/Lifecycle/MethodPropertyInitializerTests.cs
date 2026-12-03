@@ -82,48 +82,46 @@ public class MethodPropertyInitializerTests
     }
 
     [Fact]
-    public void WhenAMethodIsExcluded_ThenItsMetadataHasTheTargets()
+    public void WhenAMethodIsMarkedNotBrowsable_ThenItsMetadataIsNotBrowsable()
     {
         // Arrange
-        var registered = new MethodExclusionTestSubject(CreateContext()).TryGetRegisteredSubject()!;
+        var registered = new BrowsableMethodTestSubject(CreateContext()).TryGetRegisteredSubject()!;
 
         // Act
         var everywhere = registered.TryGetProperty("Everywhere")?.GetValue() as MethodMetadata;
-        var notInUserInterface = registered.TryGetProperty("NotInUserInterface")?.GetValue() as MethodMetadata;
-        var notForAgents = registered.TryGetProperty("NotForAgents")?.GetValue() as MethodMetadata;
+        var notBrowsable = registered.TryGetProperty("NotBrowsable")?.GetValue() as MethodMetadata;
 
         // Assert
-        Assert.Equal(ExclusionTarget.None, everywhere?.ExcludedFrom);
-        Assert.Equal(ExclusionTarget.UserInterface, notInUserInterface?.ExcludedFrom);
-        Assert.Equal(ExclusionTarget.Agents, notForAgents?.ExcludedFrom);
+        Assert.True(everywhere?.IsBrowsable);
+        Assert.False(notBrowsable?.IsBrowsable);
     }
 
     [Fact]
-    public void WhenAnInterfaceMethodIsExcludedAndItsImplementationIsAnOperation_ThenTheExclusionApplies()
+    public void WhenAnInterfaceMethodIsNotBrowsableAndItsImplementationIsAnOperation_ThenItIsNotBrowsable()
     {
         // Arrange
-        var registered = new ReattributedExclusionMethodSubject(CreateContext()).TryGetRegisteredSubject()!;
+        var registered = new ReattributedNotBrowsableMethodSubject(CreateContext()).TryGetRegisteredSubject()!;
 
         // Act
         var metadata = registered.TryGetProperty("Mute")?.GetValue() as MethodMetadata;
 
         // Assert
         Assert.Equal("Class Mute", metadata?.Title);
-        Assert.Equal(ExclusionTarget.Agents, metadata?.ExcludedFrom);
+        Assert.False(metadata?.IsBrowsable);
     }
 
     [Fact]
-    public void WhenAnImplementationIsExcludedAndOnlyItsInterfaceMethodIsAnOperation_ThenTheExclusionApplies()
+    public void WhenAnImplementationIsNotBrowsableAndOnlyItsInterfaceMethodIsAnOperation_ThenItIsNotBrowsable()
     {
         // Arrange
-        var registered = new ReattributedExclusionMethodSubject(CreateContext()).TryGetRegisteredSubject()!;
+        var registered = new ReattributedNotBrowsableMethodSubject(CreateContext()).TryGetRegisteredSubject()!;
 
         // Act
         var metadata = registered.TryGetProperty("Unmute")?.GetValue() as MethodMetadata;
 
         // Assert
         Assert.Equal("Interface Unmute", metadata?.Title);
-        Assert.Equal(ExclusionTarget.UserInterface, metadata?.ExcludedFrom);
+        Assert.False(metadata?.IsBrowsable);
     }
 
     [Fact]
@@ -590,7 +588,7 @@ public class MethodPropertyInitializerTests
         var metadata = property!.GetValue() as MethodMetadata;
 
         // Assert — only one property registered for this method name
-        var allMethods = registered.GetAllMethods(ExclusionTarget.UserInterface);
+        var allMethods = registered.GetAllMethods(browsableOnly: true);
         Assert.Equal(1, allMethods.Count(m => m.Title == "Interface Op" || m.Title == "InterfaceOperation"));
     }
 
@@ -702,6 +700,36 @@ public class MethodPropertyInitializerTests
     }
 
     [Fact]
+    public void WhenAQueryImplementsAnInterfaceOperationThatRequiresAUserInterface_ThenItIsAnOperationThatRequiresAUserInterface()
+    {
+        // Arrange
+        var subject = new QueryPairingTestSubject(CreateContext());
+
+        // Act
+        var pair = GetMethod(subject, "Pair");
+
+        // Assert
+        Assert.Equal(MethodKind.Operation, pair.Kind);
+        Assert.True(pair.RequiresUserInterface);
+        Assert.False(pair.RequiresConfirmation);
+        Assert.Equal("Peek", pair.Title);
+    }
+
+    [Fact]
+    public void WhenAnOperationOverridesABaseOperationThatRequiresAUserInterface_ThenItStillRequiresAUserInterface()
+    {
+        // Arrange
+        var subject = new OwnUserInterfaceOperationOverrideSubject(CreateContext());
+
+        // Act
+        var setUp = GetMethod(subject, "SetUp");
+
+        // Assert
+        Assert.Equal("Set up now", setUp.Title);
+        Assert.True(setUp.RequiresUserInterface);
+    }
+
+    [Fact]
     public void WhenASubjectHasNoMethods_ThenNoMethodPropertiesAreRegistered()
     {
         // Arrange
@@ -710,7 +738,7 @@ public class MethodPropertyInitializerTests
         var registered = subject.TryGetRegisteredSubject()!;
 
         // Act
-        var methods = registered.GetAllMethods(ExclusionTarget.UserInterface);
+        var methods = registered.GetAllMethods(browsableOnly: true);
 
         // Assert
         Assert.Empty(methods);
@@ -1040,10 +1068,10 @@ public class MethodPropertyInitializerTests
     }
 }
 
-public interface IExclusionMethodInterface
+public interface INotBrowsableMethodInterface
 {
     [Operation(Title = "Interface Mute")]
-    [ExcludeFrom(ExclusionTarget.Agents)]
+    [Browsable(false)]
     Task MuteAsync();
 
     [Operation(Title = "Interface Unmute")]
@@ -1051,12 +1079,12 @@ public interface IExclusionMethodInterface
 }
 
 [InterceptorSubject]
-public partial class ReattributedExclusionMethodSubject : IExclusionMethodInterface
+public partial class ReattributedNotBrowsableMethodSubject : INotBrowsableMethodInterface
 {
     [Operation(Title = "Class Mute")]
     public Task MuteAsync() => Task.CompletedTask;
 
-    [ExcludeFrom(ExclusionTarget.UserInterface)]
+    [Browsable(false)]
     public Task UnmuteAsync() => Task.CompletedTask;
 }
 
@@ -1413,6 +1441,33 @@ public partial class FurtherGenericOperationOverrideSubject : ConfirmedGenericOp
 {
     [Operation(Title = "Apply now")]
     public override Task ApplyAsync<TValue>(TValue value) => Task.CompletedTask;
+}
+
+public interface IPairingTestController
+{
+    [Operation(RequiresUserInterface = true)]
+    Task PairAsync(CancellationToken cancellationToken);
+}
+
+[InterceptorSubject]
+public partial class QueryPairingTestSubject : IPairingTestController
+{
+    [Query(Title = "Peek")]
+    public Task PairAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+}
+
+[InterceptorSubject]
+public abstract partial class UserInterfaceOperationBaseSubject
+{
+    [Operation(RequiresUserInterface = true)]
+    public virtual Task SetUpAsync() => Task.CompletedTask;
+}
+
+[InterceptorSubject]
+public partial class OwnUserInterfaceOperationOverrideSubject : UserInterfaceOperationBaseSubject
+{
+    [Operation(Title = "Set up now")]
+    public override Task SetUpAsync() => Task.CompletedTask;
 }
 
 [InterceptorSubject]

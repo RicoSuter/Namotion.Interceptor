@@ -228,7 +228,7 @@
                 var isInlinePathsProperty = parent.Subject != null &&
                     InlinePathsAttribute.IsInlinePathsProperty(parent.Subject.GetType(), parent.Property.Name);
 
-                // For collection/dictionary, show child subjects by index. A subject excluded from user interfaces, or
+                // For collection/dictionary, show child subjects by index. A subject of a type that is not browsable, or
                 // that the viewer may not see, is not offered, nor what it holds.
                 foreach (var child in parent.Property.Children)
                 {
@@ -410,7 +410,7 @@
         Permissions.CanRead(attribute) && CanSelectProperty!(attribute);
 
     private bool IsOffered(IInterceptorSubject subject) =>
-        !subject.IsExcludedFrom(ExclusionTarget.UserInterface) && Permissions.CanShow(subject);
+        subject.IsBrowsable() && Permissions.CanShow(subject);
 
     private static bool IsUnderAttributeItem(PathTreeItem item, string targetPath)
     {
@@ -553,11 +553,11 @@
     }
 
     // Only a predicate that accepts an operation lists one, so the expression picker (no predicate) and the pickers
-    // for subjects never offer an operation. One excluded from user interfaces is not offered, but a path to it that
-    // a person types is still accepted.
+    // for subjects never offer an operation. One that is not browsable is not offered, but a path to it that a person
+    // types is still accepted.
     private bool IsListedMethod(RegisteredSubjectProperty property, MethodMetadata? method)
     {
-        return method is not null && !method.IsExcludedFrom(ExclusionTarget.UserInterface) && CanSelectProperty is not null && CanSelectProperty(property);
+        return method is not null && method.IsBrowsable && CanSelectProperty is not null && CanSelectProperty(property);
     }
 
     // A property without a State attribute is listed only when asked for; an operation is never listed as a value, and

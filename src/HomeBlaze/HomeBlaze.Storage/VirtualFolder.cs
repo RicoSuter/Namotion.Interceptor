@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Collections.Immutable;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
@@ -125,7 +126,7 @@ public partial class VirtualFolder : ITitleProvider, IIconProvider, IStorageCont
     /// <summary>
     /// Opens the create subject dialog to add new subjects to this folder.
     /// </summary>
-    [Operation(Title = "Create", Icon = "Add", Position = 1, RequiresAdministration = true)]
+    [Operation(Title = "Create", Icon = "Add", Position = 1, RequiresAdministration = true, RequiresUserInterface = true)]
     public Task CreateAsync([FromServices] ISubjectSetupService subjectSetupService, CancellationToken cancellationToken)
         => subjectSetupService.CreateSubjectsAndAddToStorageAsync(this, cancellationToken);
 
@@ -135,7 +136,7 @@ public partial class VirtualFolder : ITitleProvider, IIconProvider, IStorageCont
     /// </summary>
     /// <param name="permissions">The permissions of the reader; null shows no child.</param>
     [Query(Title = "Get Order", Description = StorageMetadataMethods.GetOrderDescription, Position = 3)]
-    [ExcludeFrom(ExclusionTarget.UserInterface)]
+    [Browsable(false)]
     public string[] GetOrder([FromServices] IUserPermissions? permissions)
         => permissions is null ? [] : StorageMetadataMethods.GetOrder(this, permissions);
 
@@ -144,7 +145,7 @@ public partial class VirtualFolder : ITitleProvider, IIconProvider, IStorageCont
     /// </summary>
     /// <exception cref="ArgumentException">A name is refused, or the write is refused; the message says why.</exception>
     [Operation(Title = "Set Order", Description = StorageMetadataMethods.SetOrderDescription, Position = 4)]
-    [ExcludeFrom(ExclusionTarget.UserInterface)]
+    [Browsable(false)]
     public Task SetOrderAsync(string[] names, CancellationToken cancellationToken)
         => StorageMetadataMethods.RunAsync(() => MetadataStoreExtensions.SetOrderAsync(this, names, cancellationToken));
 

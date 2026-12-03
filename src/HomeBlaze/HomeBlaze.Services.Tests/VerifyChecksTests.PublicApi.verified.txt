@@ -12,6 +12,11 @@ namespace HomeBlaze.Services
         public static System.Threading.Tasks.Task WriteAllBytesAsync(string path, System.ReadOnlyMemory<byte> content, System.Threading.CancellationToken cancellationToken) { }
         public static System.Threading.Tasks.Task WriteAllTextAsync(string path, string content, System.Threading.CancellationToken cancellationToken) { }
     }
+    public static class BrowsableExtensions
+    {
+        public static bool IsBrowsable(this Namotion.Interceptor.IInterceptorSubject subject) { }
+        public static bool IsBrowsable(System.Type type) { }
+    }
     public class ConfigurableSubjectSerializer
     {
         public const string TypeDiscriminatorPropertyName = "$type";
@@ -111,9 +116,9 @@ namespace HomeBlaze.Services
     {
         public static bool CanInvokeEditOperation(this HomeBlaze.Authorization.Abstractions.IUserPermissions permissions, Namotion.Interceptor.IInterceptorSubject subject) { }
         public static bool CanSaveThroughEditOperation(this HomeBlaze.Authorization.Abstractions.IUserPermissions permissions, Namotion.Interceptor.IInterceptorSubject subject) { }
-        public static System.Collections.Generic.IReadOnlyList<HomeBlaze.Abstractions.Metadata.MethodMetadata> GetAllMethods(this Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject, HomeBlaze.Abstractions.Attributes.ExclusionTarget target, bool excludeMethodsWithPurpose = false) { }
-        public static HomeBlaze.Abstractions.Metadata.MethodMetadata? GetDeleteOperation(this Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject, HomeBlaze.Abstractions.Attributes.ExclusionTarget target) { }
-        public static HomeBlaze.Abstractions.Metadata.MethodMetadata? GetEditOperation(this Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject, HomeBlaze.Abstractions.Attributes.ExclusionTarget target) { }
+        public static System.Collections.Generic.IReadOnlyList<HomeBlaze.Abstractions.Metadata.MethodMetadata> GetAllMethods(this Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject, bool browsableOnly, bool excludeMethodsWithPurpose = false) { }
+        public static HomeBlaze.Abstractions.Metadata.MethodMetadata? GetDeleteOperation(this Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject, bool browsableOnly) { }
+        public static HomeBlaze.Abstractions.Metadata.MethodMetadata? GetEditOperation(this Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject, bool browsableOnly) { }
         public static string? GetMethodDisabledReason(this Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty methodProperty) { }
         public static bool IsMethodEnabled(this Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty methodProperty) { }
         public static HomeBlaze.Abstractions.Metadata.MethodMetadata? TryGetMethodMetadata(this Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property) { }

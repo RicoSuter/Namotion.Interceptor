@@ -64,10 +64,10 @@ public class OperationInvokerAccessTests
     }
 
     [Fact]
-    public async Task WhenTheOperationIsExcludedFromUserInterfaces_ThenItIsDeniedAlthoughTheUserMayInvokeIt()
+    public async Task WhenTheOperationIsNotBrowsable_ThenItIsDeniedAlthoughTheUserMayInvokeIt()
     {
         // Arrange
-        var graph = OperationTestGraph.Create(excludedFrom: ExclusionTarget.UserInterface);
+        var graph = OperationTestGraph.Create(isBrowsable: false);
         var permissions = new TestUserPermissions();
 
         // Act

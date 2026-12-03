@@ -61,7 +61,7 @@ public class UserPermissionsExtensionsTests
     }
 
     [Fact]
-    public async Task WhenTheMethodIsExcludedFromUserInterfaces_ThenItDoesNotRunAlthoughTheUserMayInvokeIt()
+    public async Task WhenTheMethodIsNotBrowsable_ThenItDoesNotRunAlthoughTheUserMayInvokeIt()
     {
         // Arrange
         var invocationCount = 0;
@@ -71,7 +71,7 @@ public class UserPermissionsExtensionsTests
             return null;
         })
         {
-            ExcludedFrom = ExclusionTarget.UserInterface
+            IsBrowsable = false
         });
         var permissions = new TestUserPermissions();
 

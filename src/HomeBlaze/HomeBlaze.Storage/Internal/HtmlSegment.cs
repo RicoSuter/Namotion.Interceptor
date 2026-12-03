@@ -1,6 +1,5 @@
 using System.Collections.Immutable;
 using System.ComponentModel;
-using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Storage.Pages;
 using Namotion.Interceptor.Attributes;
 
@@ -11,7 +10,7 @@ namespace HomeBlaze.Storage.Internal;
 /// allow split HTML tags; in edit mode a segment that starts a block of text renders that block in a wrapper of its own.
 /// </summary>
 [InterceptorSubject]
-[ExcludeFrom(ExclusionTarget.All)]
+[Browsable(false)]
 [DisplayName("Text")]
 public partial class HtmlSegment
 {

@@ -246,7 +246,7 @@
     }
 
     private static bool IsOperation(RegisteredSubjectProperty property) =>
-        property.TryGetMethodMetadata() is { Kind: MethodKind.Operation, RequiresConfirmation: false };
+        property.TryGetMethodMetadata() is { Kind: MethodKind.Operation, RequiresConfirmation: false, RequiresUserInterface: false };
 
     private static bool IsWritable(RegisteredSubjectProperty property) =>
         property.TryGetMethodMetadata() is null && property.HasPublicSetter && !property.IsConfigurationProperty();
