@@ -10,9 +10,9 @@ using Microsoft.Extensions.DependencyInjection;
 namespace HomeBlaze.Authentication.Blazor;
 
 /// <summary>
-/// The account endpoints, which the dialogs of the app post their forms to, as only a request, not a circuit, can set the
-/// session cookie. Each answers in JSON: <c>{ "redirect": url }</c> to load next, or <c>{ "errors": [messages] }</c> with
-/// 400.
+/// The account endpoints, which the dialogs of the app post their forms to, and which an open page requests to keep its
+/// session alive, as only a request, not a circuit, can set or renew the session cookie. Each form endpoint answers in
+/// JSON: <c>{ "redirect": url }</c> to load next, or <c>{ "errors": [messages] }</c> with 400.
 /// </summary>
 public static class AccountEndpoints
 {
@@ -28,12 +28,16 @@ public static class AccountEndpoints
     /// <summary>The path of the endpoint that signs a person out.</summary>
     public const string LogoutPath = "/account/logout";
 
+    /// <summary>The path of the endpoint that an open page of a signed-in person requests in the background, see <see cref="MapHomeBlazeAccountEndpoints"/>.</summary>
+    public const string KeepAlivePath = "/account/keep-alive";
+
     private const string RootPath = "/";
 
     private const string TokenRefusal = "The form is outdated. Reload the page and try again.";
 
     /// <summary>
-    /// Maps the account endpoints, which need a valid antiforgery token, otherwise they answer 400 and change nothing:
+    /// Maps the account endpoints. All but the last need a valid antiforgery token, otherwise they answer 400 and change
+    /// nothing:
     /// <list type="bullet">
     /// <item><c>POST</c> <see cref="SignInPath"/> (<c>userName</c>, <c>password</c>, <c>rememberMe</c>, <c>returnUrl</c>),
     /// which redirects to the safe return URL, see <see cref="ReturnUrls.GetSafe"/>, or to the root for a person who must
@@ -45,8 +49,12 @@ public static class AccountEndpoints
     /// redirects to the safe return URL, or to the root with 401 when the session is refused before the endpoint.</item>
     /// <item><c>POST</c> <see cref="LogoutPath"/>, which signs the person out and redirects to the root; a request that is
     /// not signed in, such as one whose session expired, is redirected without a token.</item>
+    /// <item><c>GET</c> <see cref="KeepAlivePath"/>, which answers 204 to a signed-in session, whose cookie the sliding
+    /// expiration renews as for any request, and 401 without a redirect to any other request, never cached; the pipeline
+    /// refuses a person who must change their password with 403, see
+    /// <see cref="AuthenticationWebExtensions.UseHomeBlazeWebAuthentication"/>.</item>
     /// </list>
-    /// All but the last are rate limited with <see cref="AuthenticationWebExtensions.LoginRateLimitPolicy"/>.
+    /// The first three are rate limited with <see cref="AuthenticationWebExtensions.LoginRateLimitPolicy"/>.
     /// </summary>
     public static IEndpointConventionBuilder MapHomeBlazeAccountEndpoints(this IEndpointRouteBuilder endpoints)
     {
@@ -57,6 +65,8 @@ public static class AccountEndpoints
         group.MapPost(PasswordPath, ChangePasswordAsync).RequireAuthorization().RequireRateLimiting(AuthenticationWebExtensions.LoginRateLimitPolicy);
         group.MapPost(DisplayNamePath, SetDisplayNameAsync).RequireAuthorization().RequireRateLimiting(AuthenticationWebExtensions.LoginRateLimitPolicy);
         group.MapPost(LogoutPath, LogoutAsync).AllowAnonymous();
+        // Not behind the fallback policy, whose challenge would redirect a request that does not accept JSON to the app.
+        group.MapGet(KeepAlivePath, KeepAlive).AllowAnonymous();
         return group;
     }
 
@@ -127,6 +137,12 @@ public static class AccountEndpoints
 
         await signInManager.SignOutAsync();
         return redirect;
+    }
+
+    private static IResult KeepAlive(HttpContext context)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        return context.User.Identity?.IsAuthenticated == true ? TypedResults.NoContent() : TypedResults.Unauthorized();
     }
 
     // The form when it is one and holds a valid antiforgery token; otherwise null.

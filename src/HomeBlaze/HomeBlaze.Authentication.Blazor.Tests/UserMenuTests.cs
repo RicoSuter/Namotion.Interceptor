@@ -102,6 +102,40 @@ public sealed class UserMenuTests : AccountComponentsTestContext
         });
     }
 
+    [Fact]
+    public async Task WhenAPersonIsSignedIn_ThenTheMenuLoadsTheSignOutAndKeepAliveScripts()
+    {
+        // Arrange
+        await UseGraphAsync(roles: [BuiltInRoles.ReaderName]);
+
+        // Act
+        var menu = RenderMenu();
+
+        // Assert
+        await menu.WaitForAssertionAsync(() => Assert.Equal(
+            [SessionScripts.SignOutModulePath, SessionScripts.KeepAliveModulePath],
+            GetImportedModules()));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhenNobodyIsSignedIn_ThenTheMenuLoadsNoScriptOfTheSession(bool anonymousHasRoles)
+    {
+        // Arrange
+        await UseGraphAsync(roles: null, anonymousRoles: anonymousHasRoles ? [BuiltInRoles.ReaderName] : null);
+
+        // Act
+        var menu = RenderMenu();
+
+        // Assert
+        Assert.NotEmpty(menu.FindAll("[data-testid=user-menu-sign-in]"));
+        Assert.Empty(GetImportedModules());
+    }
+
+    private List<string?> GetImportedModules() =>
+        [.. JSInterop.Invocations.Where(invocation => invocation.Identifier == "import").Select(invocation => invocation.Arguments[0] as string)];
+
     private static async Task SetDisplayNameAsync(PermissionsTestGraph graph, string displayName)
     {
         var result = await graph.UserStore.SetOwnDisplayNameAsync(graph.UserStore.GetUserId(PermissionsTestGraph.TestUserName)!, displayName, CancellationToken.None);
