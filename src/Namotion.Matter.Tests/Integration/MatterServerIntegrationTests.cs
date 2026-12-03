@@ -20,6 +20,21 @@ public class MatterServerIntegrationTests(MatterServerFixture fixture)
         Assert.True(controller.ServerInfo.SchemaVersion >= MatterServerResults.MinimumServerSchemaVersion);
     }
 
+    [Theory]
+    [InlineData("MT:Y.K900C415FRI436C00", MatterDiscoveryCapabilities.None)]
+    [InlineData("MT:-24J042C00KA0648G00", MatterDiscoveryCapabilities.Bluetooth)]
+    public async Task WhenQrCodeIsParsed_ThenItsDiscoveryCapabilitiesAreReadAsTheServerDecodesThem(string code, MatterDiscoveryCapabilities expected)
+    {
+        // Arrange
+        await using var controller = await MatterServerController.ConnectAsync(fixture.TcpUrl);
+
+        // Act
+        var payloads = await controller.ParseOnboardingPayloadAsync(code);
+
+        // Assert
+        Assert.Equal(expected, Assert.Single(payloads).DiscoveryCapabilities);
+    }
+
     [Fact]
     public async Task WhenCommissioningVirtualLight_ThenItCanBeControlledAndRemoved()
     {
