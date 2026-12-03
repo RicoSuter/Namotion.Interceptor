@@ -44,6 +44,7 @@ public partial class MatterController : BackgroundService,
     private readonly ILogger<MatterController> _logger;
     private readonly MatterEventApplier _applier;
     private readonly Lock _sessionLock = new();
+    private readonly Lock _threadDatasetLock = new();
 
     // Released by ApplyConfigurationAsync, so a retry wait or a configuration error ends early.
     private readonly SemaphoreSlim _configurationChanged = new(0, 1);
@@ -324,8 +325,13 @@ public partial class MatterController : BackgroundService,
     /// </summary>
     internal void ShowThreadDatasetSet()
     {
-        var session = _session;
-        IsThreadDatasetSet = session.Connection is { } connection ? HasThreadDataset(session, connection) : null;
+        // The Thread checks and the connection loop both call this. Reading and writing under one lock makes the last
+        // call show the latest value, instead of an earlier call overwriting it.
+        lock (_threadDatasetLock)
+        {
+            var session = _session;
+            IsThreadDatasetSet = session.Connection is { } connection ? HasThreadDataset(session, connection) : null;
+        }
     }
 
     /// <summary>Clears the state of the Thread border router.</summary>
