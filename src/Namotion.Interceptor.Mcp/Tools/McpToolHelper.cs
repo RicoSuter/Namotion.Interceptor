@@ -22,17 +22,17 @@ internal static class McpToolHelper
 
     /// <summary>
     /// The value of the property or attribute as the tools return it: its value after the
-    /// <see cref="McpServerConfiguration.ValueFilters"/>.
+    /// <see cref="McpServerConfiguration.ValueTransformations"/>.
     /// </summary>
     internal static object? GetValue(RegisteredSubjectProperty property, McpServerConfiguration configuration)
-        => ApplyValueFilters(property, property.GetValue(), configuration.ValueFilters);
+        => ApplyValueTransformations(property, property.GetValue(), configuration.ValueTransformations);
 
-    /// <summary>The value after <paramref name="filters"/>, applied in order.</summary>
-    internal static object? ApplyValueFilters(RegisteredSubjectProperty property, object? value, IList<IMcpValueFilter> filters)
+    /// <summary>The value after <paramref name="transformations"/>, applied in order.</summary>
+    internal static object? ApplyValueTransformations(RegisteredSubjectProperty property, object? value, IList<IMcpValueTransformation> transformations)
     {
-        for (var index = 0; index < filters.Count; index++)
+        for (var index = 0; index < transformations.Count; index++)
         {
-            value = filters[index].Filter(property, value);
+            value = transformations[index].Transform(property, value);
         }
 
         return value;

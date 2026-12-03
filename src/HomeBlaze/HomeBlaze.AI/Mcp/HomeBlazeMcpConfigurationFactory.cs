@@ -78,7 +78,7 @@ internal static class HomeBlazeMcpConfigurationFactory
             AccessPolicy = isReadOnly ? new ReadOnlyModeAccessPolicy(accessPolicy) : accessPolicy
         };
 
-        configuration.ValueFilters.Add(AgentOrderAccess.CreateOrderFilter(configuration, rootSubjectProvider));
+        configuration.ValueTransformations.Add(AgentOrderAccess.CreateOrderTransformation(configuration, rootSubjectProvider));
         configuration.SubjectEnrichers.Add(new HomeBlazeMcpSubjectEnricher(
             typeProviders, configuration, isReadOnly, HomeBlazeMcpSubjectEnricher.CreatePageUrlGetter(serviceProvider, configuration, rootSubjectProvider)));
 
