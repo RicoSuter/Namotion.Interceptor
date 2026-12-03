@@ -16,13 +16,16 @@ internal sealed class MatterEventApplier(MatterController controller, ILogger lo
     /// Connects, applies the node snapshot and then the buffered events in arrival order, until the connection ends
     /// with the error that closed it or the token is canceled.
     /// </summary>
-    public async Task RunAsync(Uri serverUrl, CancellationToken cancellationToken)
+    public async Task RunAsync(MatterSession session, Uri serverUrl, CancellationToken cancellationToken)
     {
         await using var connection = await MatterServerController.ConnectAsync(serverUrl, logger: logger, cancellationToken: cancellationToken);
         var nodes = await connection.StartListeningAsync(cancellationToken);
         try
         {
-            controller.SetConnected(connection);
+            // Published once its snapshot is about to be applied.
+            session.Connection = connection;
+            controller.IsConnected = true;
+            ApplyServerInfo(connection.ServerInfo);
             ApplyNodes(nodes);
             controller.SetRunning();
             await foreach (var controllerEvent in connection.Events.ReadAllAsync(cancellationToken))
@@ -32,7 +35,8 @@ internal sealed class MatterEventApplier(MatterController controller, ILogger lo
         }
         finally
         {
-            controller.ClearConnection();
+            // Before the connection is disposed, so that no request starts on a disposed connection.
+            session.Connection = null;
         }
     }
 
@@ -58,6 +62,19 @@ internal sealed class MatterEventApplier(MatterController controller, ILogger lo
         controller.Nodes = next;
     }
 
+    /// <summary>Reports the controller and every node disconnected, and clears the server information and the readings.</summary>
+    public void Disconnect()
+    {
+        ApplyServerInfo(null);
+        foreach (var node in controller.Nodes.Values)
+        {
+            MatterNodeReconciler.Disconnect(node);
+        }
+
+        // Last, so that a reader that sees the controller disconnected also sees the readings cleared.
+        controller.IsConnected = false;
+    }
+
     /// <summary>Applies one event; an event that cannot be read is logged and skipped.</summary>
     public void Apply(MatterControllerEvent controllerEvent)
     {
@@ -81,7 +98,7 @@ internal sealed class MatterEventApplier(MatterController controller, ILogger lo
                     controller.Nodes = controller.Nodes.Where(entry => entry.Key != removed.NodeId).ToDictionary();
                     break;
                 case MatterServerInfoUpdatedEvent serverInfo:
-                    controller.ApplyServerInfo(serverInfo.ServerInfo);
+                    ApplyServerInfo(serverInfo.ServerInfo);
                     break;
             }
         }
@@ -96,6 +113,14 @@ internal sealed class MatterEventApplier(MatterController controller, ILogger lo
     public static DateTimeOffset GetTimestamp(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset receivedAt)
         // Device uptime and server time do not say when the event happened.
         => nodeEvent.TimestampType == MatterEventTimestampType.Epoch ? MatterTime.FromPosixMilliseconds(nodeEvent.Timestamp) : receivedAt;
+
+    private void ApplyServerInfo(MatterServerInfo? serverInfo)
+    {
+        controller.ServerVersion = serverInfo?.SdkVersion;
+        controller.IsBluetoothEnabled = serverInfo?.BluetoothEnabled;
+        controller.AreWifiCredentialsSet = serverInfo?.WifiCredentialsSet;
+        controller.ShowThreadDatasetSet();
+    }
 
     private void ApplyNode(Namotion.Matter.MatterNode node)
     {

@@ -1,0 +1,51 @@
+using Microsoft.Extensions.Time.Testing;
+
+namespace Namotion.Devices.Matter.Tests;
+
+/// <summary>
+/// A clock that tests advance. It counts the waits between two checks of the border router, so a test knows when the
+/// checks are idle, and runs an action when a request to the border router has its answer but nothing read it yet.
+/// </summary>
+internal sealed class ThreadBorderRouterTimeProvider : FakeTimeProvider
+{
+    private int _waitCount;
+
+    /// <summary>Gets how many times the checks began to wait for the next one.</summary>
+    public int WaitCount => Volatile.Read(ref _waitCount);
+
+    /// <summary>Gets or sets what runs when the timer of a request ends, which is after its answer arrived.</summary>
+    public Action? RequestAnswered { get; set; }
+
+    public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+    {
+        var timer = base.CreateTimer(callback, state, dueTime, period);
+        if (dueTime == ThreadBorderRouterConnection.RequestTimeout)
+        {
+            return new RequestTimer(timer, this);
+        }
+
+        if (dueTime == ThreadBorderRouterMonitor.CheckInterval)
+        {
+            Interlocked.Increment(ref _waitCount);
+        }
+
+        return timer;
+    }
+
+    private sealed class RequestTimer(ITimer timer, ThreadBorderRouterTimeProvider timeProvider) : ITimer
+    {
+        public bool Change(TimeSpan dueTime, TimeSpan period) => timer.Change(dueTime, period);
+
+        public void Dispose()
+        {
+            timer.Dispose();
+            timeProvider.RequestAnswered?.Invoke();
+        }
+
+        public ValueTask DisposeAsync()
+        {
+            Dispose();
+            return ValueTask.CompletedTask;
+        }
+    }
+}

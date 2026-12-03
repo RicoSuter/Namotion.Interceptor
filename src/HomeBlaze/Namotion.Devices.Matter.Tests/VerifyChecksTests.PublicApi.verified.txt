@@ -73,6 +73,8 @@ namespace Namotion.Devices.Matter
         [HomeBlaze.Abstractions.Attributes.State(Position=402)]
         public bool? AreWifiCredentialsSet { get; }
         [Namotion.Interceptor.Attributes.Derived]
+        public bool HasThreadBorderRouter { get; }
+        [Namotion.Interceptor.Attributes.Derived]
         public string? IconColor { get; }
         [Namotion.Interceptor.Attributes.Derived]
         public string IconName { get; }
@@ -94,6 +96,18 @@ namespace Namotion.Devices.Matter
         public HomeBlaze.Abstractions.ServiceStatus Status { get; }
         [HomeBlaze.Abstractions.Attributes.State]
         public string? StatusMessage { get; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public string? ThreadBorderRouterUrl { get; set; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=408)]
+        public string? ThreadDatasetId { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=406)]
+        public string? ThreadFirmware { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=405)]
+        public string? ThreadNetworkName { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=407)]
+        public string? ThreadProblem { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=404)]
+        public Namotion.Devices.Matter.ThreadBorderRouterState? ThreadState { get; }
         [Namotion.Interceptor.Attributes.Derived]
         public string? Title { get; }
         public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
@@ -288,5 +302,17 @@ namespace Namotion.Devices.Matter
         [Namotion.Interceptor.Attributes.Derived]
         public decimal? Temperature { get; }
         public new static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
+    }
+    public enum ThreadBorderRouterState
+    {
+        Disabled = 0,
+        Detached = 1,
+        Child = 2,
+        Router = 3,
+        Leader = 4,
+    }
+    public static class ThreadBorderRouterUrl
+    {
+        public static bool IsValid(string? url) { }
     }
 }
