@@ -28,6 +28,24 @@ public sealed class RulePathsTests : IDisposable
         Assert.Equal(expectedPattern, pattern);
     }
 
+    [Theory]
+    [InlineData("**", true)]
+    [InlineData("**/*", true)]
+    [InlineData("**/**", true)]
+    [InlineData("**/**/*", true)]
+    [InlineData("*", false)] // only the members of the root
+    [InlineData("**/TurnOn", false)]
+    [InlineData("Devices/**", false)]
+    [InlineData("*/**", false)]
+    public void WhenAPatternIsChecked_ThenOnlyAnySegmentsOptionallyFollowedByOneStarMatchEveryMember(string pattern, bool expected)
+    {
+        // Act
+        var matchesEveryMember = RulePaths.MatchesEveryMember(pattern, _graph.Service.PathProvider);
+
+        // Assert
+        Assert.Equal(expected, matchesEveryMember);
+    }
+
     [Fact]
     public void WhenTheMembersOfASubjectGetTheirPaths_ThenARuleWithEachPathMatchesThatMember()
     {
