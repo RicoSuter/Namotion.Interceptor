@@ -80,9 +80,9 @@ public sealed class RolePreviewTests : BunitContext, IAsyncLifetime
         await ChoosePathAsync(component, "/Devices/Child");
 
         // Assert
-        Assert.Equal("/Devices/Child/Temperature", component.Find("[data-testid='role-preview-path-Temperature']").TextContent.Trim());
-        Assert.Equal("/Devices/Child/Start", component.Find("[data-testid='role-preview-path-Start']").TextContent.Trim());
-        Assert.Equal("/Devices/Child/Minimum", component.Find("[data-testid='role-preview-path-Temperature@Minimum']").TextContent.Trim());
+        Assert.Equal("Devices/Child/Temperature", component.Find("[data-testid='role-preview-path-Temperature']").TextContent.Trim());
+        Assert.Equal("Devices/Child/Start", component.Find("[data-testid='role-preview-path-Start']").TextContent.Trim());
+        Assert.Equal("Devices/Child/Minimum", component.Find("[data-testid='role-preview-path-Temperature@Minimum']").TextContent.Trim());
         Assert.Contains("role-preview-member-path", component.Find("[data-testid='role-preview-path-Start']").ClassName);
     }
 
@@ -91,7 +91,7 @@ public sealed class RolePreviewTests : BunitContext, IAsyncLifetime
     {
         // Arrange
         var role = _graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Members = ["Start"], Actions = [AuthorizationActions.Execute] }];
+        role.Allow = [new PermissionRule { Paths = ["**/Start"], Actions = [AuthorizationActions.Execute] }];
         var component = RenderEditor(role);
         await ChoosePathAsync(component, "/Devices");
 
@@ -116,7 +116,7 @@ public sealed class RolePreviewTests : BunitContext, IAsyncLifetime
         // Arrange
         var role = _graph.GetRole("kitchen");
         role.Allow = [new PermissionRule { Actions = [PermissionAction.Read, PermissionAction.Write] }];
-        role.Deny = [new PermissionRule { Paths = ["/Devices/*"], Members = ["Temperature"], Actions = [PermissionAction.Write] }];
+        role.Deny = [new PermissionRule { Paths = ["Devices/Temperature"], Actions = [PermissionAction.Write] }];
         var component = RenderEditor(role);
         await ChoosePathAsync(component, "/Devices");
 
@@ -125,7 +125,7 @@ public sealed class RolePreviewTests : BunitContext, IAsyncLifetime
 
         // Assert
         const string expected =
-            "Denied by kitchen: deny write · paths: /Devices/* · members: Temperature. " +
+            "Denied by kitchen: deny write · paths: Devices/Temperature. " +
             "It overrides kitchen: allow read, write.";
         Assert.Equal($"Temperature, write: {expected}", component.Find("[data-testid='role-preview-explanation']").TextContent.Trim());
         Assert.Contains(component.FindComponents<MudTooltip>(), tooltip => tooltip.Instance.Text == expected);
@@ -155,7 +155,7 @@ public sealed class RolePreviewTests : BunitContext, IAsyncLifetime
     {
         // Arrange
         var role = _graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Members = ["Temperature"], Actions = [PermissionAction.Read] }];
+        role.Allow = [new PermissionRule { Paths = ["**/Temperature"], Actions = [PermissionAction.Read] }];
         var component = RenderEditor(role);
         await ChoosePathAsync(component, "/Devices");
 
@@ -231,14 +231,14 @@ public sealed class RolePreviewTests : BunitContext, IAsyncLifetime
     {
         // Arrange
         var garden = _graph.GetRole("garden");
-        garden.Allow = [new PermissionRule { Members = ["Temperature"], Actions = [PermissionAction.Read] }];
+        garden.Allow = [new PermissionRule { Paths = ["**/Temperature"], Actions = [PermissionAction.Read] }];
         var role = _graph.GetRole("kitchen");
         role.Includes = ["garden"];
         var component = RenderEditor(role);
         await ChoosePathAsync(component, "/Devices");
 
         // Act
-        garden.Allow = [new PermissionRule { Members = ["Temperature"], Actions = [PermissionAction.Write] }];
+        garden.Allow = [new PermissionRule { Paths = ["**/Temperature"], Actions = [PermissionAction.Write] }];
 
         // Assert
         await component.WaitForAssertionAsync(
@@ -272,7 +272,7 @@ public sealed class RolePreviewTests : BunitContext, IAsyncLifetime
         // Arrange
         var role = _graph.GetRole("kitchen");
         role.Allow = [new PermissionRule { Actions = [PermissionAction.Read] }];
-        role.Deny = [new PermissionRule { Paths = ["/Devices/*"], Members = ["Child"], Actions = [PermissionAction.Read] }];
+        role.Deny = [new PermissionRule { Paths = ["Devices/Child"], Actions = [PermissionAction.Read] }];
         var component = RenderEditor(role);
 
         // Act

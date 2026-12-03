@@ -20,7 +20,7 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
         // Arrange
         var role = Graph.GetRole("kitchen");
         role.Includes = ["reader"];
-        role.Allow = [new PermissionRule { Paths = ["/Devices/**"], Actions = [PermissionAction.Read, AuthorizationActions.Execute] }];
+        role.Allow = [new PermissionRule { Paths = ["Devices/**"], Actions = [PermissionAction.Read, AuthorizationActions.Execute] }];
         role.Deny = [new PermissionRule { Tags = [MemberTags.Secret], Actions = [PermissionAction.Read] }];
 
         // Act
@@ -33,7 +33,7 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
         Assert.Equal(BuiltInRoles.ReaderName, component.Find("[data-testid='role-edit-include-reader']").TextContent.Trim());
 
         var allowCard = Assert.Single(GetCards(component, "allow"));
-        Assert.Equal(["/Devices/**"], GetChips(allowCard, "rule-paths"));
+        Assert.Equal(["Devices/**"], GetChips(allowCard, "rule-paths"));
         Assert.Equal("any", allowCard.QuerySelector("[data-testid='rule-types-any']")?.TextContent.Trim());
         Assert.Equal([true, false, true, false], GetActionStates(component, 0));
 
@@ -197,8 +197,8 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
         var role = Graph.GetRole("kitchen");
         role.Allow =
         [
-            new PermissionRule { Paths = ["/First"], Actions = [PermissionAction.Read] },
-            new PermissionRule { Paths = ["/Second"], Actions = [PermissionAction.Read] }
+            new PermissionRule { Paths = ["First"], Actions = [PermissionAction.Read] },
+            new PermissionRule { Paths = ["Second"], Actions = [PermissionAction.Read] }
         ];
         var component = RenderEditor(role);
 
@@ -207,7 +207,7 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
 
         // Assert
         var card = Assert.Single(GetCards(component, "allow"));
-        Assert.Equal(["/Second"], GetChips(card, "rule-paths"));
+        Assert.Equal(["Second"], GetChips(card, "rule-paths"));
         Assert.True(component.Instance.IsDirty);
     }
 
@@ -217,11 +217,11 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
         // Arrange
         var role = Graph.GetRole("kitchen");
         role.Includes = [BuiltInRoles.ReaderName];
-        role.Allow = [new PermissionRule { Paths = ["/Devices/**"], Actions = [PermissionAction.Read] }];
+        role.Allow = [new PermissionRule { Paths = ["Devices/**"], Actions = [PermissionAction.Read] }];
         var component = RenderEditor(role);
         await component.Find("[data-testid='role-edit-add-deny']").ClickAsync(new MouseEventArgs());
         await SetActionAsync(component, 1, "write", true);
-        await EnterTextAsync(component, "role-edit-deny-rule-0", "rule-members", "Secret*");
+        await EnterTextAsync(component, "role-edit-deny-rule-0", "rule-paths", "**/Secret*");
 
         // Act
         await component.InvokeAsync(() => component.Instance.SaveAsync(CancellationToken.None));
@@ -230,8 +230,8 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
         var savedRole = Graph.GetRole("kitchen");
         Assert.NotSame(role, savedRole);
         Assert.Equal([BuiltInRoles.ReaderName], savedRole.Includes);
-        Assert.Equal([new PermissionRule { Paths = ["/Devices/**"], Actions = [PermissionAction.Read] }], savedRole.Allow);
-        Assert.Equal([new PermissionRule { Members = ["Secret*"], Actions = [PermissionAction.Write] }], savedRole.Deny);
+        Assert.Equal([new PermissionRule { Paths = ["Devices/**"], Actions = [PermissionAction.Read] }], savedRole.Allow);
+        Assert.Equal([new PermissionRule { Paths = ["**/Secret*"], Actions = [PermissionAction.Write] }], savedRole.Deny);
         Assert.Empty(role.Deny);
         Assert.False(component.Instance.IsDirty);
     }
@@ -347,7 +347,7 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
     {
         // Arrange
         var role = Graph.GetRole("kitchen");
-        role.Deny = [new PermissionRule { Paths = ["/Devices"], Actions = [PermissionAction.Read] }];
+        role.Deny = [new PermissionRule { Paths = ["Devices"], Actions = [PermissionAction.Read] }];
         await StatusAssert.NotNullAsync(() => role.Warning);
 
         // Act
@@ -355,7 +355,7 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
 
         // Assert
         var alert = component.Find("[data-testid='role-edit-warning']");
-        Assert.Contains("Path pattern '/Devices' names a subject, not a member", alert.TextContent);
+        Assert.Contains("Path pattern 'Devices' names a subject, not a member", alert.TextContent);
         Assert.Contains("mud-alert-text-warning", alert.ClassName);
         Assert.Empty(component.FindAll("[data-testid='role-edit-status']"));
     }
@@ -369,10 +369,10 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
         var component = RenderEditor(role);
 
         // Act
-        await EnterTextAsync(component, "role-edit-deny-rule-0", "rule-paths", "/Devices");
+        await EnterTextAsync(component, "role-edit-deny-rule-0", "rule-paths", "Devices");
 
         // Assert
-        Assert.StartsWith("Path pattern '/Devices' names a subject, not a member",
+        Assert.StartsWith("Path pattern 'Devices' names a subject, not a member",
             component.Find("[data-testid='role-edit-warning']").TextContent.Trim());
         Assert.Null(role.Warning);
     }
