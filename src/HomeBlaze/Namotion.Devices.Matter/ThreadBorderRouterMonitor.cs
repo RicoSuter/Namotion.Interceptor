@@ -24,9 +24,6 @@ internal sealed class ThreadBorderRouterMonitor(MatterController controller, ILo
         new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite });
     private readonly ThreadDatasetSync _datasetSync = new(logger);
 
-    // The URL that everything below belongs to, as well as what the controller shows. Used only by the loop.
-    private string? _url;
-
     private string? _loggedProblem;
 
     /// <summary>Gets or sets the clock of the check interval and the request timeout; set it before the controller starts.</summary>
@@ -47,24 +44,28 @@ internal sealed class ThreadBorderRouterMonitor(MatterController controller, ILo
     /// </summary>
     public async Task RunAsync(CancellationToken stoppingToken)
     {
+        // A run starts from nothing, so that a problem that stayed since the last run is logged again.
+        string? url = null;
+        _loggedProblem = null;
+        _datasetSync.Reset();
         while (!stoppingToken.IsCancellationRequested)
         {
             var session = controller.Session;
             try
             {
-                if (session.ThreadBorderRouterUrl != _url)
+                if (session.ThreadBorderRouterUrl != url)
                 {
                     _loggedProblem = null;
                     _datasetSync.Reset();
                     controller.ApplyThreadBorderRouter(null, null, null, null, null);
 
                     // Only now, so that a clear that failed is tried again.
-                    _url = session.ThreadBorderRouterUrl;
+                    url = session.ThreadBorderRouterUrl;
                 }
 
-                if (_url is not null)
+                if (url is not null)
                 {
-                    await RunCheckAsync(session, _url, stoppingToken);
+                    await RunCheckAsync(session, url, stoppingToken);
                 }
             }
             catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
@@ -72,7 +73,7 @@ internal sealed class ThreadBorderRouterMonitor(MatterController controller, ILo
                 ReportUnexpected(exception);
             }
 
-            await WaitAsync(_url is null && session.ThreadBorderRouterUrl is null ? Timeout.InfiniteTimeSpan : CheckInterval, stoppingToken);
+            await WaitAsync(url is null && session.ThreadBorderRouterUrl is null ? Timeout.InfiniteTimeSpan : CheckInterval, stoppingToken);
         }
 
         try

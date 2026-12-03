@@ -325,6 +325,24 @@ public class ThreadBorderRouterRaceTests
     }
 
     [Fact]
+    public async Task WhenTheControllerIsStartedAgain_ThenAProblemThatStayedIsLoggedAgain()
+    {
+        // Arrange
+        await using var router = await FakeThreadBorderRouter.StartAsync();
+        router.Override = RespondWithErrorAsync;
+        await using var session = await ThreadBorderRouterTestSession.StartAsync(router.Url);
+        await AsyncTestHelpers.WaitUntilAsync(() => CountStatus500(session) == 1);
+        await session.Controller.StopAsync(CancellationToken.None);
+
+        // Act
+        await session.StartControllerAsync();
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => CountStatus500(session) == 2, () => $"Logged: {CountStatus500(session)}");
+        Assert.NotNull(session.Controller.ThreadProblem);
+    }
+
+    [Fact]
     public async Task WhenClearingTheStatusMakesASubscriberThrow_ThenTheControllerStaysConnectedAndALaterCheckShowsTheNewBorderRouter()
     {
         // Arrange: a subscriber throws once when the state of the first border router is cleared for the second one
@@ -390,6 +408,9 @@ public class ThreadBorderRouterRaceTests
         Assert.Equal(ThreadBorderRouterState.Leader, session.Controller.ThreadState);
         Assert.Single(session.Logger.Entries, entry => entry.Text.Contains("could not be checked (NotSupportedException)", StringComparison.Ordinal));
     }
+
+    private static int CountStatus500(ThreadBorderRouterTestSession session)
+        => session.Logger.Entries.Count(entry => entry.Text.Contains("status 500", StringComparison.Ordinal));
 
     private static Task<bool> RespondWithErrorAsync(HttpContext context)
     {
