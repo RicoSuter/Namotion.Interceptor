@@ -107,6 +107,35 @@ public partial class MatterController : BackgroundService,
     [Derived]
     public string? IconColor => IsConnected ? "Success" : null;
 
+    /// <summary>
+    /// Gets why a <see cref="ServerUrl"/> cannot be used, or null when it can: a <c>ws://</c> or <c>wss://</c> URL, or a
+    /// socket (see <see cref="IsSocketUrl"/>).
+    /// </summary>
+    public static string? GetServerUrlError(string? serverUrl)
+    {
+        if (!Uri.TryCreate(serverUrl, UriKind.Absolute, out var url) || url.Scheme is not ("unix" or "ws" or "wss"))
+        {
+            return "Enter a unix://, ws:// or wss:// URL.";
+        }
+
+        return url.Scheme == "unix" && !IsSocketUrl(url) ? "Enter the socket as an absolute path: unix:///path/to/socket." : null;
+    }
+
+    /// <summary>
+    /// Gets whether a URL names a Unix domain socket by its absolute path, <c>unix:///path/to/socket</c>: without a host,
+    /// which <c>unix://folder/socket</c> would read as one, and with a path that is not the root or a folder.
+    /// </summary>
+    public static bool IsSocketUrl(Uri url)
+    {
+        if (!url.IsAbsoluteUri || url.Scheme != "unix" || url.Host.Length > 0)
+        {
+            return false;
+        }
+
+        var path = url.LocalPath;
+        return path.Length > 1 && path[0] == '/' && path[^1] != '/';
+    }
+
     /// <summary>Commissions a device with its QR code payload (<c>MT:...</c>) or manual pairing code; the node then appears in <see cref="Nodes"/>.</summary>
     /// <exception cref="InvalidOperationException">The controller is not connected, its connection ended, the device cannot be commissioned yet, or commissioning failed.</exception>
     [Operation(Title = "Commission device", Description = "Adds a Matter device with its QR code payload (MT:...) or its manual pairing code.")]
@@ -242,10 +271,11 @@ public partial class MatterController : BackgroundService,
     {
         while (!stoppingToken.IsCancellationRequested)
         {
-            if (!Uri.TryCreate(ServerUrl, UriKind.Absolute, out var serverUrl))
+            var serverUrlError = GetServerUrlError(ServerUrl);
+            if (serverUrlError is not null || !Uri.TryCreate(ServerUrl, UriKind.Absolute, out var serverUrl))
             {
                 Status = ServiceStatus.Error;
-                StatusMessage = $"'{ServerUrl}' is not a valid server URL.";
+                StatusMessage = $"'{ServerUrl}' is not a valid server URL. {serverUrlError}";
                 await WaitAsync(Timeout.InfiniteTimeSpan, stoppingToken);
                 continue;
             }

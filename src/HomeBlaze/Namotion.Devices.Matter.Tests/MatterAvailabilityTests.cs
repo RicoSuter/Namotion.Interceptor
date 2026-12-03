@@ -194,6 +194,30 @@ public class MatterAvailabilityTests
     }
 
     [Fact]
+    public async Task WhenSocketUrlHasAHost_ThenStatusSaysTheUrlIsNotValidInsteadOfConnecting()
+    {
+        // Arrange
+        using var controller = new MatterController(new RecordingLogger<MatterController>()) { ServerUrl = "unix://data/Matter/Server/matter.sock" };
+        ((IInterceptorSubject)controller).Context.AddFallbackContext(InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry());
+
+        // Act
+        await controller.StartAsync(CancellationToken.None);
+        string? statusMessage;
+        try
+        {
+            await AsyncTestHelpers.WaitUntilAsync(() => controller.Status == HomeBlaze.Abstractions.ServiceStatus.Error);
+            statusMessage = controller.StatusMessage;
+        }
+        finally
+        {
+            await controller.StopAsync(CancellationToken.None);
+        }
+
+        // Assert
+        Assert.Equal("'unix://data/Matter/Server/matter.sock' is not a valid server URL. Enter the socket as an absolute path: unix:///path/to/socket.", statusMessage);
+    }
+
+    [Fact]
     public async Task WhenServerUrlChanges_ThenControllerReconnectsAndKeepsItsSubjects()
     {
         // Arrange
