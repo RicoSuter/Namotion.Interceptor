@@ -1,5 +1,5 @@
+using System.ComponentModel;
 using HomeBlaze.Abstractions;
-using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Components.Abstractions.TimeZones;
 using HomeBlaze.Services;
 using HomeBlaze.Authorization.Abstractions;
@@ -15,7 +15,7 @@ namespace HomeBlaze.Storage.Internal;
 /// resolves from the page, and its first segment can be the name of a block on that page.
 /// </summary>
 [InterceptorSubject]
-[ExcludeFrom(ExclusionTarget.All)]
+[Browsable(false)]
 public partial class RenderExpression : ITitleProvider
 {
     private readonly SubjectPathResolver _pathResolver;

@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Metadata;
@@ -73,19 +74,18 @@ public interface ITestSensorInterface
 }
 
 [InterceptorSubject]
-[ExcludeFrom(ExclusionTarget.Agents)]
-public partial class AgentExcludedThing;
+[Browsable(false)]
+public partial class NonBrowsableThing;
 
 [InterceptorSubject]
-[ExcludeFrom(ExclusionTarget.Agents)]
-public partial class AgentExcludedDevice : IConfigurable
+[Browsable(false)]
+public partial class NonBrowsableDevice : IConfigurable
 {
     public Task ApplyConfigurationAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 }
 
 [InterceptorSubject]
-[ExcludeFrom(ExclusionTarget.UserInterface)]
-public partial class UserInterfaceExcludedThing;
+public partial class BrowsableThing;
 
 [InterceptorSubject]
 public partial class TestUnitThing

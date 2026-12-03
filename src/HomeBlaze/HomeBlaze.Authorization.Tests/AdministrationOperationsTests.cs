@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Reflection;
 using HomeBlaze.Abstractions.Attributes;
 using Xunit;
@@ -50,10 +51,10 @@ public class AdministrationOperationsTests
         var method = typeof(HomeBlaze.Storage.Files.MarkdownFile).GetMethod(methodName)!;
 
         // Act
-        var targets = method.GetCustomAttribute<ExcludeFromAttribute>()?.Targets ?? ExclusionTarget.None;
+        var browsable = method.GetCustomAttribute<BrowsableAttribute>();
 
         // Assert
-        Assert.True(targets.HasFlag(ExclusionTarget.UserInterface));
-        Assert.False(targets.HasFlag(ExclusionTarget.Agents));
+        Assert.False(browsable?.Browsable ?? true);
+        Assert.False(method.GetCustomAttribute<OperationAttribute>()!.RequiresUserInterface);
     }
 }

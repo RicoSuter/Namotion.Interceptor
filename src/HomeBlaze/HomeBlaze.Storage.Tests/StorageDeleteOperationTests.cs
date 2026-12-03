@@ -14,7 +14,7 @@ namespace HomeBlaze.Storage.Tests;
 public class StorageDeleteOperationTests : StorageTestBase
 {
     private static MethodMetadata? GetDeleteOperation(IInterceptorSubject subject)
-        => subject.TryGetRegisteredSubject()!.GetDeleteOperation(ExclusionTarget.None);
+        => subject.TryGetRegisteredSubject()!.GetDeleteOperation(browsableOnly: false);
 
     [Fact]
     public async Task WhenASubjectIsLoadedFromAFile_ThenItHasADeleteOperationThatRequiresConfirmationAndAdministration()

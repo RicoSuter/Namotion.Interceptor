@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Text;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
@@ -298,8 +299,9 @@ public partial class MarkdownFile : IStorageFile, ITitleProvider, IIconProvider,
     /// <exception cref="IOException">The secret store cannot be written. Nothing is written.</exception>
     /// <exception cref="UnauthorizedAccessException">The secret store cannot be written. Nothing is written.</exception>
     [Operation(Title = "Replace Content", Description = "Replaces the whole markdown source of this file.", Icon = "EditNote")]
-    // For agents only: a person changes the text in the page editor, which requires a full administrator.
-    [ExcludeFrom(ExclusionTarget.UserInterface)]
+    // For agents only: a person changes the text in the page editor, which requires a full administrator, and the UI does
+    // not run a method that is not browsable.
+    [Browsable(false)]
     public async Task ReplaceContentAsync(string content, CancellationToken cancellationToken)
     {
         EnsureNotWithinWrite();
@@ -334,7 +336,7 @@ public partial class MarkdownFile : IStorageFile, ITitleProvider, IIconProvider,
     /// <exception cref="UnauthorizedAccessException">The secret store cannot be written. Nothing is written.</exception>
     [Operation(Title = "Replace Text", Description = "Replaces one exact, unique passage of the markdown source.", Icon = "FindReplace")]
     // For agents only, as ReplaceContentAsync.
-    [ExcludeFrom(ExclusionTarget.UserInterface)]
+    [Browsable(false)]
     public async Task ReplaceTextAsync(string oldText, string newText, CancellationToken cancellationToken)
     {
         EnsureNotWithinWrite();
