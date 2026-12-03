@@ -278,10 +278,11 @@ public class MatterControllerPageTests
     }
 
     [Fact]
-    public async Task WhenACodeNamesOnlyTheDevicesAccessPoint_ThenThePanelSaysSoWithoutOfferingCredentials()
+    public async Task WhenACodeNamesNoWayToFindTheDevice_ThenThePanelSearchesOnTheNetworkWithoutOfferingCredentials()
     {
-        // Arrange
-        await using var server = await StartServerAsync(new() { ["parse_onboarding_payload"] = () => CreateQrPayload(capabilities: 1) });
+        // Arrange: the Matter server decodes this code with discovery capabilities 0
+        await using var server = await StartServerAsync(new() { ["parse_onboarding_payload"] = () => CreateQrPayload(capabilities: 0) });
+        server.LeaveUnansweredRequestsOpen = true;
         var (name, controller) = await AddControllerAsync(server);
         try
         {
@@ -291,12 +292,12 @@ public class MatterControllerPageTests
             await StartAddingAsync(page, "MT:Y.K900C415FRI436C00");
 
             // Assert
-            await Assertions.Expect(page.GetByTestId("matter-add-result")).ToContainTextAsync("names neither Bluetooth nor the network");
+            var request = await server.ReadRequestAsync("commission_with_code");
+            Assert.True(request["args"]!["network_only"]!.GetValue<bool>());
+            await Assertions.Expect(page.GetByTestId("matter-add-summary")).ToContainTextAsync(
+                "The code does not say how the device can be found. The Matter server searches it on the network.");
+            await Assertions.Expect(page.GetByTestId("matter-add-progress")).ToBeVisibleAsync();
             await Assertions.Expect(page.GetByTestId("matter-add-set-credentials")).ToHaveCountAsync(0);
-            while (server.Requests.Reader.TryRead(out var request))
-            {
-                Assert.NotEqual("commission_with_code", request["command"]!.GetValue<string>());
-            }
         }
         finally
         {

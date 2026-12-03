@@ -12,11 +12,7 @@ internal sealed record MatterCodeSummary(string? Identity, string Method)
     public static MatterCodeSummary Create(MatterCommissioningPlan plan)
     {
         var search = GetSearch(plan);
-        if (plan.Capabilities is not { } capabilities)
-        {
-            return new MatterCodeSummary(GetIdentity(plan.Payloads), "The code does not say how the device can be found." + search);
-        }
-
+        var capabilities = plan.Capabilities ?? MatterDiscoveryCapabilities.None;
         var bluetooth = (capabilities & MatterDiscoveryCapabilities.Bluetooth) != 0;
         var onNetwork = (capabilities & MatterDiscoveryCapabilities.OnNetwork) != 0;
         var method = (bluetooth, onNetwork) switch
@@ -24,10 +20,10 @@ internal sealed record MatterCodeSummary(string? Identity, string Method)
             (true, true) => "The device can be found over Bluetooth or on the network.",
             (true, false) => "The device can be found over Bluetooth.",
             (false, true) => "The device can be found on the network.",
+            _ when (capabilities & MatterDiscoveryCapabilities.SoftAccessPoint) != 0 => "The code names only the device's own Wi-Fi access point, which the Matter server does not use.",
 
-            // The plan's problem says that the Matter server cannot use this, so the summary only states it.
-            _ when (capabilities & MatterDiscoveryCapabilities.SoftAccessPoint) != 0 => "The device can be found only through its own Wi-Fi access point.",
-            _ => "The code names no way to find the device."
+            // A manual code, or a QR code without discovery capabilities.
+            _ => "The code does not say how the device can be found."
         };
 
         return new MatterCodeSummary(GetIdentity(plan.Payloads), method + search);

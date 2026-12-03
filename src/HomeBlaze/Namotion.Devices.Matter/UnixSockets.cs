@@ -6,8 +6,9 @@ namespace Namotion.Devices.Matter;
 internal static class UnixSockets
 {
     /// <summary>
-    /// Gets whether no socket file exists at the path: .NET reports that as an address that is not available. Any other
-    /// socket error, such as a folder without access, says nothing about whether the socket exists.
+    /// Gets whether no socket file exists at the path, which Linux and macOS report as
+    /// <see cref="SocketError.AddressNotAvailable"/>. Any other socket error, such as a folder without access, says nothing
+    /// about whether the socket exists.
     /// </summary>
     public static bool IsMissing(Exception exception)
     {

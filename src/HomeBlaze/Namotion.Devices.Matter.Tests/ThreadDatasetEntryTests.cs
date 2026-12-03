@@ -159,7 +159,7 @@ public class ThreadDatasetEntryTests
     }
 
     [Fact]
-    public async Task WhenTheEntryIsNotKnownYetAndTheCodeNamesNeitherWay_ThenThePlanSaysThatInsteadOfWaiting()
+    public async Task WhenTheEntryIsNotKnownYetAndTheCodeNamesNeitherWay_ThenItIsSearchedOnTheNetworkWithoutWaiting()
     {
         // Arrange
         await using var session = await StartWithoutEntryAsync(capabilities: 0, isDefaultSet: true);
@@ -168,7 +168,8 @@ public class ThreadDatasetEntryTests
         var plan = await session.Controller.PlanCommissioningAsync(QrCode, CancellationToken.None);
 
         // Assert
-        Assert.Contains("names neither Bluetooth nor the network", plan.Problem, StringComparison.Ordinal);
+        Assert.True(plan.NetworkOnly);
+        Assert.Null(plan.Problem);
     }
 
     [Fact]
